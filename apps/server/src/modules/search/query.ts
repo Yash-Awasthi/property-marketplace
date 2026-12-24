@@ -1,27 +1,29 @@
 import { type Db, type RawBuilder, sql } from "../../db.ts";
 import { metresBetween, type Point } from "../../geo.ts";
-import { and, conditions, type Filters } from "./filters.ts";
-
-const ORDER = {
-  best: sql`checks desc, confirmed desc, facts desc, id desc`,
-  newest: sql`published desc, id desc`,
-  price_low: sql`low asc, id desc`,
-  price_high: sql`high desc, id desc`,
-};
+import { settings, switches } from "../../settings.ts";
+import { and, conditions, type Filters, source } from "./filters.ts";
+import { before, published, SORTS } from "./order.ts";
 
 export interface Result {
   id: string;
   type: string;
   typedAddress: string;
+  /** Of the locality when `exactPlace` is false. */
   latitude: number;
   longitude: number;
+  exactPlace: boolean;
   areaSqft: number;
   bedrooms: number | null;
   nameEn: string;
   nameHi: string | null;
+  /** Prices and sellers that match the filters. */
   low: number;
   high: number;
   sellers: number;
+  /** The same for all sellers of the property with this intent. */
+  allLow: number;
+  allHigh: number;
+  allSellers: number;
   confirmed: Date;
   published: Date;
   frozen: boolean;
@@ -59,31 +61,34 @@ export async function search(
   skip: number,
   extra: RawBuilder<unknown>[] = [],
 ): Promise<Result[]> {
+  const ranked =
+    input.sort !== "best"
+      ? sql`ranked as (select *, row_number() over (order by ${SORTS[input.sort]}) as rank from found)`
+      : switches.publishedOrder
+        ? published(input)
+        : before;
   const { rows } = await sql<Omit<Result, "photos" | "photoCount">>`
     with found as (
       select o.property_id as id, min(o.price_paise) as low, max(o.price_paise) as high,
         count(distinct o.seller_id)::int as sellers, max(o.availability_confirmed_at) as confirmed,
-        min(o.published_at) as published
-      from offer o join property p on p.id = o.property_id
+        min(o.published_at) as published, min(p.area_sqft) as area,
+        min(seen.latitude) as latitude, min(seen.longitude) as longitude, bool_and(seen.exact) as exact_place
+      from ${source()}
       where ${and([...conditions(input), ...extra])}
       group by o.property_id
-    ), ranked as (
-      select f.*, p.type, p.typed_address, p.latitude, p.longitude, p.area_sqft, p.bedrooms, p.locality_id,
-        p.status = 'frozen' as frozen,
-        (p.location_from = 'site_visit')::int + (select count(distinct v.kind) from offer o join verification v on v.account_id = o.seller_id
-          where o.property_id = f.id and o.status = 'live' and v.result = 'passed' and (v.expires_at is null or v.expires_at > now()))::int as checks,
-        (select count(*) from jsonb_object_keys(p.details)) as facts
-      from found f join property p on p.id = f.id
-      order by ${input.sort === "best" ? sql`confirmed desc` : ORDER[input.sort]}
-      limit ${input.sort === "best" ? 1000 : take + skip}
-    )
-    select r.id, r.type, r.typed_address, r.latitude, r.longitude, r.area_sqft, r.bedrooms, r.low, r.high, r.sellers,
-      r.confirmed, r.published, r.frozen, l.name_en, l.name_hi,
+    ), ${ranked}
+    select r.id, p.type, p.typed_address, r.latitude, r.longitude, r.exact_place, p.area_sqft, p.bedrooms,
+      r.low, r.high, r.sellers, total.all_low, total.all_high, total.all_sellers,
+      r.confirmed, r.published, p.status = 'frozen' as frozen, l.name_en, l.name_hi,
       (select m.variants from media m join offer o on o.id = m.offer_id
         where o.property_id = r.id and o.status = 'live' and m.kind = 'photo' and m.state = 'ready'
         order by m.position, m.id limit 1) as photo
-    from ranked r join locality l on l.id = r.locality_id
-    order by ${ORDER[input.sort]}
+    from ranked r join property p on p.id = r.id join locality l on l.id = p.locality_id
+    cross join lateral (
+      select min(price_paise) as all_low, max(price_paise) as all_high, count(distinct seller_id)::int as all_sellers
+      from offer where property_id = r.id and status = 'live' and intent = ${input.intent}::offer_intent
+    ) total
+    order by r.rank
     limit ${take} offset ${skip}`.execute(db);
   return withPhotos(db, rows);
 }
@@ -91,7 +96,7 @@ export async function search(
 export async function count(db: Db, input: Partial<Filters> & { intent: Filters["intent"] }): Promise<number> {
   const { rows } = await sql<{ total: number }>`
     select count(*)::int as total from (
-      select 1 from offer o join property p on p.id = o.property_id where ${and(conditions(input))} group by o.property_id limit 1001
+      select 1 from ${source()} where ${and(conditions(input))} group by o.property_id limit ${settings.searchMost + 1}
     ) t`.execute(db);
   return rows[0]!.total;
 }

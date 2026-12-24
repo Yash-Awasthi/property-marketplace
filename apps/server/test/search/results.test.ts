@@ -90,8 +90,20 @@ test("three sellers of one property make one result with a price range", async (
   expect(page.items).toHaveLength(3);
 });
 
+test("a card gives the price that matches the filter, then the range of all sellers", async () => {
+  const { items } = (await find("bedrooms=2&maxPrice=305000000")).body;
+  expect(items[0]).toMatchObject({
+    low: 30_00_000_00,
+    high: 30_00_000_00,
+    sellers: 1,
+    allLow: 30_00_000_00,
+    allHigh: 32_00_000_00,
+    allSellers: 3,
+  });
+});
+
 test("the map groups points and shows single ones", async () => {
-  const query = `locality=${localityId}&box=81.8,21.5,82,21.7`;
+  const query = `locality=${localityId}&box=81.89,21.59,81.92,21.62`;
   const near = (await t.client().get(`/search/map?zoom=16&${query}`)).body.items;
   expect(near).toHaveLength(2);
   expect(near[0].id).toBeTruthy();
@@ -107,6 +119,26 @@ test("distances are given as straight lines, with nearby places", async () => {
   expect(body.basis).toBe("straight_line");
   expect(body.chosen.metres).toBeGreaterThan(1100);
   expect(body.chosen.metres).toBeLessThan(1125);
+});
+
+test("without the seller's yes no result, filter or map tells where the pin is", async () => {
+  const { propertyId } = await make.live(seller, {
+    publicPlace: false,
+    property: await make.home({
+      localityId,
+      latitude: 21.65,
+      longitude: 81.95,
+      typedAddress: "Main road, Searchpur, Raipur",
+    }),
+  });
+  const has = async (query: string) => ids(await find(query)).includes(propertyId);
+  const card = (await find("")).body.items.find((item: { id: string }) => item.id === propertyId);
+  expect(card).toMatchObject({ exactPlace: false, latitude: 21.6, longitude: 81.9 });
+  expect(await has("box=81.945,21.645,81.955,21.655")).toBe(false);
+  expect(await has("near=81.95,21.65&within=1")).toBe(false);
+  expect(await has("near=81.9,21.6&within=1")).toBe(true);
+  const map = (await t.client().get(`/search/map?zoom=16&locality=${localityId}&box=81.94,21.64,81.96,21.66`)).body;
+  expect(map.items).toEqual([]);
 });
 
 test("a price trend is shown only with enough records", async () => {
