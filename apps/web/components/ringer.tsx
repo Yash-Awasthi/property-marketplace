@@ -1,47 +1,19 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useEffect, useState } from "react";
-import { connect } from "@/lib/live";
+import { looksSignedIn } from "@/lib/api";
+import { takePlace } from "@/lib/live";
 import type { Language } from "@/lib/site";
-import { pick } from "@/lib/text";
-import ui from "./ui.module.css";
 
-interface Ringing {
-  conversationId: string;
-  callId: string;
-  medium: string;
-  name: string;
-}
+// Loaded only for someone signed in, so visitors of public pages do not carry the calls.
+const CallWindow = dynamic(() => import("@/app/[lang]/account/sections/call").then((m) => m.CallWindow), {
+  ssr: false,
+});
 
-/** Shows an incoming call on every account page, not only in the chat. */
+/** Rings and runs calls on whatever page holds it. */
 export function Ringer({ lang }: { lang: Language }) {
-  const t = pick(lang);
-  const [call, setCall] = useState<Ringing | null>(null);
-  useEffect(() => {
-    const live = connect({
-      onEvent: ({ type, data }) => {
-        if (type === "call.changed" && data.outcome === "ringing") setCall(data);
-        if (type === "call.changed" && data.ended) setCall((now) => (now?.callId === data.callId ? null : now));
-        if (type === "session.ended") location.assign(`/${lang}/sign-in`);
-      },
-    });
-    return () => live.close();
-  }, [lang]);
-  return (
-    <div role="alert">
-      {call && (
-        <div className={`${ui.note} ${ui.good}`}>
-          <p>
-            <strong>{t(`${call.name} is calling.`, `${call.name} का कॉल आ रहा है।`)}</strong>
-          </p>
-          <a
-            className={ui.button}
-            href={`/${lang}/account/messages/${call.conversationId}?call=${call.callId}&medium=${call.medium}`}
-          >
-            {t("Open the call", "कॉल खोलें")}
-          </a>
-        </div>
-      )}
-    </div>
-  );
+  const [first, setFirst] = useState(false);
+  useEffect(() => (looksSignedIn() ? takePlace(setFirst) : undefined), []);
+  return first ? <CallWindow lang={lang} /> : null;
 }

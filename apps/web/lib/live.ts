@@ -11,6 +11,10 @@ interface Handlers {
   onState?: (open: boolean) => void;
 }
 
+/** The session ended, or there is nothing here for a visitor. Coming back would change nothing. */
+const FINAL = [4401, 4408];
+const TOO_MANY = 1013;
+
 /** One live connection that comes back by itself, waiting longer after each failure. */
 export function connect({ onOpen, onEvent, onState }: Handlers) {
   let socket: WebSocket | null = null;
@@ -34,11 +38,13 @@ export function connect({ onOpen, onEvent, onState }: Handlers) {
         onOpen?.(send);
       } else onEvent(event);
     };
-    socket.onclose = () => {
+    socket.onclose = ({ code }) => {
       onState?.(false);
+      if (FINAL.includes(code)) closed = true;
       if (closed) return;
       failures++;
-      timer = setTimeout(open, Math.min(30_000, 500 * 2 ** failures) * (0.7 + Math.random() * 0.6));
+      const wait = code === TOO_MANY ? 60_000 : Math.min(30_000, 500 * 2 ** failures);
+      timer = setTimeout(open, wait * (0.7 + Math.random() * 0.6));
     };
   };
   const wake = () => {
@@ -59,5 +65,42 @@ export function connect({ onOpen, onEvent, onState }: Handlers) {
       document.removeEventListener("visibilitychange", wake);
       socket?.close();
     },
+  };
+}
+
+export type Medium = "browser_voice" | "browser_video";
+
+export interface CallStart {
+  /** The route that starts this call. */
+  path: string;
+  medium: Medium;
+  /** The other person, as shown while it rings. */
+  name: string;
+  conversationId?: string;
+  liveVideoCheckId?: string;
+}
+
+type Desk = (start: CallStart) => Promise<void>;
+let desk: Desk | null = null;
+/** The one place on the page that runs calls says so here. */
+export const setCallDesk = (next: Desk | null) => {
+  desk = next;
+};
+/** A button can be pressed a moment before that place has loaded, so it is waited for. False: it never came. */
+export async function startCall(start: CallStart): Promise<boolean> {
+  for (let tries = 0; !desk && tries < 100; tries++) await new Promise((done) => setTimeout(done, 100));
+  if (!desk) return false;
+  await desk(start);
+  return true;
+}
+
+const places: ((first: boolean) => void)[] = [];
+/** However many ringers a page holds, only the first one rings. */
+export function takePlace(set: (first: boolean) => void) {
+  places.push(set);
+  set(places[0] === set);
+  return () => {
+    places.splice(places.indexOf(set), 1);
+    places[0]?.(true);
   };
 }

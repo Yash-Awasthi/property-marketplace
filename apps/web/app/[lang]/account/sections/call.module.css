@@ -1,0 +1,29 @@
+.window {
+  position: fixed;
+  right: 12px;
+  bottom: 12px;
+  z-index: 30;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  width: min(380px, calc(100vw - 24px));
+  max-height: calc(100svh - 24px);
+  padding: 14px;
+  overflow-y: auto;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--sky);
+  box-shadow: 0 6px 24px rgb(0 0 0 / 20%);
+}
+
+.videos {
+  display: grid;
+  grid-template-columns: 2fr 1fr;
+  gap: 8px;
+}
+
+.videos video {
+  width: 100%;
+  border-radius: 6px;
+  background: var(--ink);
+}
