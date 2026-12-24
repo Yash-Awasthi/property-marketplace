@@ -42,4 +42,4 @@ select expect_refused('only known signals are kept', $$insert into fraud_signal 
 select expect_refused('a signal is raised once', $$insert into fraud_signal (kind, account_id, fingerprint) values ('same_number', '00000000-0000-7000-8000-000000000003', 'f1')$$, 'fraud_signal_fingerprint_key');
 select expect_refused('nobody decides a signal about themselves', $$update fraud_signal set decided_by = account_id where fingerprint = 'f1'$$, 'fraud_signal_check');
 select expect('only the worker removes messages', not has_table_privilege('marketplace_app', 'message', 'delete') and has_table_privilege('marketplace_worker', 'message', 'delete'));
-select expect('signals and listed papers are never removed', (select bool_and(not has_table_privilege(role, name, 'delete')) from unnest(array['marketplace_app', 'marketplace_worker']) as role, unnest(array['fraud_signal', 'offer_paper']) as name));
+select expect('only the worker ends signals and listed papers', (select bool_and(not has_table_privilege('marketplace_app', name, 'delete') and has_table_privilege('marketplace_worker', name, 'delete')) from unnest(array['fraud_signal', 'offer_paper']) as name));

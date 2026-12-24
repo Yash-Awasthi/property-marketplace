@@ -78,7 +78,7 @@ export function calls(app: FastifyInstance) {
       .parse(request.params);
     return change(request, async (trx, person) => {
       const call = await trx.selectFrom("callRecord").where("id", "=", id).selectAll().forUpdate().executeTakeFirst();
-      if (!call) throw new AppError("NOT_FOUND");
+      if (!call?.conversationId) throw new AppError("NOT_FOUND");
       const conversation = await member(trx, person, call.conversationId);
       const caller = call.startedBy === person.id;
       if (call.endedAt || (action !== "end" && (caller || call.outcome !== "ringing")))
