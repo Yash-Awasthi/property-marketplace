@@ -44,6 +44,10 @@ export function PropertyCard(props: Props) {
         ? rate(sale.low)
         : t(`${rate(sale.low)} to ${rate(sale.high)}`, `${rate(sale.low)} से ${rate(sale.high)}`)
       : null;
+  const rooms = props.bedrooms
+    ? t(`, ${props.bedrooms} ${props.bedrooms === 1 ? "bedroom" : "bedrooms"}`, `, ${props.bedrooms} बेडरूम`)
+    : "";
+  const what = `${typeName(lang, props.type)}${rooms}, ${props.place}`;
   return (
     <article className={`${styles.card} ${layout === "tile" ? styles.tile : styles.row}`}>
       <a href={props.href}>
@@ -62,7 +66,8 @@ export function PropertyCard(props: Props) {
               }
               width={set[0]!.width}
               height={set[0]!.height}
-              alt=""
+              // One description per card; the other collage pictures add nothing to it.
+              alt={index ? "" : t(`Photo: ${what}`, `फ़ोटो: ${what}`)}
               loading={props.first && !index ? "eager" : "lazy"}
               fetchPriority={props.first && !index ? "high" : "auto"}
             />
@@ -90,14 +95,7 @@ export function PropertyCard(props: Props) {
             {!prices.length && <p className={styles.price}>{t("Not available now", "अभी उपलब्ध नहीं")}</p>}
             {perSqft && <p className={styles.small}>{t(`${perSqft} per sq ft`, `${perSqft} प्रति वर्ग फुट`)}</p>}
           </div>
-          <Heading>
-            {typeName(lang, props.type)}
-            {props.bedrooms
-              ? t(`, ${props.bedrooms} ${props.bedrooms === 1 ? "bedroom" : "bedrooms"}`, `, ${props.bedrooms} बेडरूम`)
-              : ""}
-            {", "}
-            {props.place}
-          </Heading>
+          <Heading>{what}</Heading>
           <p className={styles.area}>{area(props.areaSqft, lang, props.type === "farmland")}</p>
           <p className={styles.address}>{props.address}</p>
           <div className={styles.foot}>

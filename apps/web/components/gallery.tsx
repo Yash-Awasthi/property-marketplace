@@ -1,7 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { createElement, useEffect, useRef, useState } from "react";
+import { createElement, type ReactNode, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import type { Language } from "@/lib/site";
 import { pick } from "@/lib/text";
 import type { MediaItem } from "@/lib/types";
@@ -12,11 +12,48 @@ const Panorama = dynamic(() => import("./panorama").then((module) => module.Pano
 const sizes = (item: MediaItem) => item.variants.map((variant) => `${variant.url} ${variant.width}w`).join(", ");
 const biggest = (item: MediaItem) => item.variants.at(-1)!;
 
-function Model({ src, label }: { src: string; label: string }) {
+/** A loading sign until the view reports that it is there, and words if it never will be. */
+function Waiting({ lang, children }: { lang: Language; children: (done: () => void, fail: () => void) => ReactNode }) {
+  const t = pick(lang);
+  const [state, setState] = useState<"loading" | "ready" | "failed">("loading");
+  if (state === "failed") {
+    return (
+      <p role="alert" className={styles.missing}>
+        {t("This could not be loaded. Close this and try again.", "यह लोड नहीं हो सका। इसे बंद करके फिर कोशिश करें।")}
+      </p>
+    );
+  }
+  return (
+    <>
+      {children(
+        () => setState("ready"),
+        () => setState("failed"),
+      )}
+      {state === "loading" && (
+        <p role="status" className={styles.wait}>
+          {t("Loading…", "लोड हो रहा है…")}
+        </p>
+      )}
+    </>
+  );
+}
+
+function Model({ src, label, done, fail }: { src: string; label: string; done: () => void; fail: () => void }) {
+  const model = useRef<HTMLElement>(null);
   useEffect(() => {
-    import("@google/model-viewer");
-  }, []);
+    import("@google/model-viewer").catch(fail);
+  }, [fail]);
+  useEffect(() => {
+    const element = model.current!;
+    element.addEventListener("load", done);
+    element.addEventListener("error", fail);
+    return () => {
+      element.removeEventListener("load", done);
+      element.removeEventListener("error", fail);
+    };
+  }, [done, fail]);
   return createElement("model-viewer", {
+    ref: model,
     src,
     alt: label,
     "camera-controls": true,
@@ -33,6 +70,7 @@ export function Gallery({ media, title, lang }: { media: MediaItem[]; title: str
   const gridToggle = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState<{ kind: MediaItem["kind"]; index: number; grid?: boolean } | null>(null);
   const [slide, setSlide] = useState(0);
+  const heading = useId();
   const photos = media.filter((item) => item.kind === "photo");
   const extras = (["video", "photo_360", "video_360", "model_3d", "hosted_tour", "floor_plan"] as const).filter(
     (kind) => media.some((item) => item.kind === kind),
@@ -46,16 +84,18 @@ export function Gallery({ media, title, lang }: { media: MediaItem[]; title: str
     hosted_tour: t("Virtual tour", "वर्चुअल टूर"),
     floor_plan: t("Floor plan", "फ़्लोर प्लान"),
   };
-  const show = (kind: MediaItem["kind"], index = 0, grid = false) => {
-    setOpen({ kind, index, grid });
-    dialog.current?.showModal();
-  };
+  const show = (kind: MediaItem["kind"], index = 0, grid = false) => setOpen({ kind, index, grid });
   const list = open ? media.filter((item) => item.kind === open.kind) : [];
   const current = open ? list[open.index] : undefined;
   const move = (by: number) => setOpen((now) => now && { ...now, index: (now.index + by + list.length) % list.length });
   const describe = (item: MediaItem, index: number) => item.label || `${title}, ${names[item.kind]} ${index + 1}`;
   const mark = (item: MediaItem) =>
     item.altered && <span className={styles.altered}>{t("Edited or staged image", "बदली या सजाई हुई तस्वीर")}</span>;
+
+  // Opened only once its content is there, so that it is announced by name.
+  useLayoutEffect(() => {
+    if (open && !dialog.current!.open) dialog.current!.showModal();
+  }, [open]);
 
   // Switching views removes the focused control, so move focus along with it.
   const grid = open?.grid;
@@ -117,7 +157,7 @@ export function Gallery({ media, title, lang }: { media: MediaItem[]; title: str
       <dialog
         ref={dialog}
         className={styles.dialog}
-        aria-label={open ? names[open.kind] : undefined}
+        aria-labelledby={open ? heading : undefined}
         onClose={() => setOpen(null)}
         onKeyDown={(event) => {
           if (open?.grid || list.length < 2 || open?.kind === "photo_360" || open?.kind === "video_360") return;
@@ -130,9 +170,14 @@ export function Gallery({ media, title, lang }: { media: MediaItem[]; title: str
         {open && current && (
           <>
             <div className={styles.head}>
-              <strong aria-live="polite">
-                {names[open.kind]}{" "}
-                {list.length > 1 && (open.grid ? `(${list.length})` : `${open.index + 1} / ${list.length}`)}
+              <strong id={heading} aria-live="polite" aria-atomic="true">
+                {names[open.kind]} {/* A 360 view has its own list of rooms and says its own position. */}
+                {list.length > 1 &&
+                  open.kind !== "photo_360" &&
+                  open.kind !== "video_360" &&
+                  (open.grid
+                    ? `(${list.length})`
+                    : t(`${open.index + 1} of ${list.length}`, `${list.length} में से ${open.index + 1}`))}
               </strong>
               <div className={styles.actions}>
                 {open.kind === "photo" && list.length > 1 && !open.grid && (
@@ -169,19 +214,36 @@ export function Gallery({ media, title, lang }: { media: MediaItem[]; title: str
             ) : (
               <div className={styles.stage}>
                 {(open.kind === "photo" || open.kind === "floor_plan") && (
-                  <>
-                    <img
-                      src={biggest(current).url}
-                      srcSet={sizes(current)}
-                      sizes="100vw"
-                      alt={describe(current, open.index)}
-                    />
-                    {mark(current)}
-                  </>
+                  <Waiting key={current.id} lang={lang}>
+                    {(done, fail) => (
+                      <>
+                        <img
+                          src={biggest(current).url}
+                          srcSet={sizes(current)}
+                          sizes="100vw"
+                          alt={describe(current, open.index)}
+                          onLoad={done}
+                          onError={fail}
+                        />
+                        {mark(current)}
+                      </>
+                    )}
+                  </Waiting>
                 )}
                 {open.kind === "video" && (
-                  // biome-ignore lint/a11y/useMediaCaption: sellers' videos rarely have speech and carry no caption file
-                  <video key={current.id} src={current.publicKey!} controls playsInline preload="metadata" />
+                  <Waiting key={current.id} lang={lang}>
+                    {(done, fail) => (
+                      // biome-ignore lint/a11y/useMediaCaption: sellers' videos rarely have speech and carry no caption file
+                      <video
+                        src={current.publicKey!}
+                        controls
+                        playsInline
+                        preload="metadata"
+                        onLoadedMetadata={done}
+                        onError={fail}
+                      />
+                    )}
+                  </Waiting>
                 )}
                 {(open.kind === "photo_360" || open.kind === "video_360") && (
                   <Panorama
@@ -195,16 +257,26 @@ export function Gallery({ media, title, lang }: { media: MediaItem[]; title: str
                     }))}
                   />
                 )}
-                {open.kind === "model_3d" && <Model src={current.publicKey!} label={describe(current, open.index)} />}
+                {open.kind === "model_3d" && (
+                  <Waiting key={current.id} lang={lang}>
+                    {(done, fail) => (
+                      <Model src={current.publicKey!} label={describe(current, open.index)} done={done} fail={fail} />
+                    )}
+                  </Waiting>
+                )}
                 {open.kind === "hosted_tour" && (
-                  <iframe
-                    key={current.id}
-                    src={current.hostedUrl!}
-                    title={describe(current, open.index)}
-                    allow="fullscreen; xr-spatial-tracking; gyroscope; accelerometer"
-                    sandbox="allow-scripts allow-same-origin allow-popups"
-                    referrerPolicy="strict-origin-when-cross-origin"
-                  />
+                  <Waiting key={current.id} lang={lang}>
+                    {(done) => (
+                      <iframe
+                        src={current.hostedUrl!}
+                        title={describe(current, open.index)}
+                        allow="fullscreen; xr-spatial-tracking; gyroscope; accelerometer"
+                        sandbox="allow-scripts allow-same-origin allow-popups"
+                        referrerPolicy="strict-origin-when-cross-origin"
+                        onLoad={done}
+                      />
+                    )}
+                  </Waiting>
                 )}
               </div>
             )}
