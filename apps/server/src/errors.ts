@@ -18,6 +18,21 @@ const ERRORS = {
     "आपके खोलने के बाद इसमें बदलाव हुआ है। नया रूप देखें।",
   ],
   CODE_WRONG: [422, "This code is wrong or has expired.", "यह कोड गलत है या इसकी समय सीमा खत्म हो गई।"],
+  NO_SMS: [
+    422,
+    "Sign-in by mobile number is not open yet. Use your email address.",
+    "मोबाइल नंबर से साइन इन अभी शुरू नहीं हुआ है। अपना ईमेल पता लिखें।",
+  ],
+  NO_EMAIL: [
+    422,
+    "Sign-in by email is not open. Use your mobile number.",
+    "ईमेल से साइन इन शुरू नहीं है। अपना मोबाइल नंबर लिखें।",
+  ],
+  NOT_SENT: [
+    503,
+    "We could not send the code just now. Try again in a minute.",
+    "अभी कोड नहीं भेजा जा सका। एक मिनट बाद फिर कोशिश करें।",
+  ],
   DETAILS_NEEDED: [
     422,
     "Add your name and confirm you are 18 or over.",

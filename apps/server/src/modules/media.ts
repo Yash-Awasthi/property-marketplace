@@ -8,11 +8,12 @@ import { decryptFile, same } from "../crypto.ts";
 import { asAccount, now, sql } from "../db.ts";
 import { env } from "../env.ts";
 import { AppError } from "../errors.ts";
-import { load, publicRoot, remove, writePart } from "../files.ts";
+import { load, move, publicRoot, remove, writePart } from "../files.ts";
 import { change, idParam, limit, signedIn } from "../http.ts";
 import { enqueue } from "../jobs.ts";
 import { evaluateOffer } from "../publishing.ts";
-import { settings } from "../settings.ts";
+import { recordSecurity } from "../security.ts";
+import { KEPT_FILES, settings } from "../settings.ts";
 import { ownOffer } from "./offers.ts";
 
 const KINDS = ["photo", "video", "photo_360", "video_360", "model_3d", "floor_plan", "hosted_tour"] as const;
@@ -267,19 +268,30 @@ export async function media(app: FastifyInstance) {
 
   app.delete("/media/:id", async (request, reply) => {
     const { id } = idParam.parse(request.params);
-    await change(request, async (trx, person) => {
+    const { held } = await change(request, async (trx, person) => {
       const item = await trx
         .selectFrom("media")
         .where("id", "=", id)
         .where("addedBy", "is", null)
-        .select("offerId")
+        .where((eb) => eb.or([eb("rejectedReason", "is", null), eb("rejectedReason", "not in", KEPT_FILES)]))
+        .select(["offerId", sql<boolean>`is_held(${person.id}::uuid)`.as("held")])
         .executeTakeFirst();
       if (!item) throw new AppError("NOT_FOUND");
       await ownOffer(trx, person, item.offerId);
-      await trx.deleteFrom("media").where("id", "=", id).execute();
+      // Under an order the photo leaves the site but stays as evidence. The seller sees no difference.
+      if (item.held) {
+        await trx
+          .updateTable("media")
+          .set({ state: "rejected", rejectedReason: "kept_aside" })
+          .where("id", "=", id)
+          .execute();
+      } else await trx.deleteFrom("media").where("id", "=", id).execute();
       await evaluateOffer(trx, item.offerId);
+      return { held: item.held };
     });
-    await Promise.all([remove(`public/${id}`), remove(`incoming/${id}`)]);
+    if (held) await move(`public/${id}`, `held/${id}`);
+    else await remove(`public/${id}`);
+    await remove(`incoming/${id}`);
     return reply.status(204).send();
   });
 
@@ -312,6 +324,8 @@ export async function media(app: FastifyInstance) {
       await audit(trx, person.id, "document.open", { type: "document", id }, null, {
         own: document.accountId === person.id,
       });
+      if (document.accountId !== person.id)
+        await recordSecurity(trx, request, "paper_opened", person.id, { document: id });
       const expires = Math.floor(Date.now() / 1000) + LINK_SECONDS;
       const sign = signature(id, person.id, expires).toString("base64url");
       return { url: `/v1/documents/${id}/file?expires=${expires}&sign=${sign}`, seconds: LINK_SECONDS };

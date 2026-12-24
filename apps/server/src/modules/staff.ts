@@ -1,7 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { audit } from "../audit.ts";
-import { keyedHash } from "../crypto.ts";
 import { asAccount, now, sql, type Trx } from "../db.ts";
 import type { RoleName } from "../db-types.ts";
 import { AppError } from "../errors.ts";
@@ -12,7 +11,7 @@ import { notify } from "../notify.ts";
 import { evaluateOffer, evaluateSeller, setStatus } from "../publishing.ts";
 import { settings } from "../settings.ts";
 import { stateRules } from "../state-rules.ts";
-import { contact } from "./identity.ts";
+import { accountOf, contact } from "./identity.ts";
 
 const reason = z.string().trim().min(5).max(1000);
 const verdict = z.object({ result: z.enum(["passed", "failed"]), reason });
@@ -553,13 +552,11 @@ export async function staffModule(app: FastifyInstance) {
     staff(request, "reviewer", "support");
     const body = z.object({ who: z.union([z.uuid(), contact]), reason }).parse(request.body);
     return change(request, async (trx, person) => {
+      const id = typeof body.who === "string" ? body.who : await accountOf(trx, body.who.value);
+      if (!id) throw new AppError("NOT_FOUND");
       const row = await trx
         .selectFrom("account")
-        .where((eb) =>
-          typeof body.who === "string"
-            ? eb("id", "=", body.who)
-            : eb(body.who.kind === "email" ? "emailHash" : "phoneHash", "=", keyedHash(body.who.value)),
-        )
+        .where("id", "=", id)
         .select((eb) => [
           "id",
           "displayName",
@@ -792,7 +789,7 @@ export async function staffModule(app: FastifyInstance) {
         .where("id", "=", id)
         .returning(["id", "kind", "result"])
         .executeTakeFirstOrThrow();
-      await sql`select set_document_end(${row.documentId}::uuid, 365)`.execute(trx);
+      await keepUntil(trx, row.documentId);
       await audit(trx, person.id, `paper.${body.result}`, { type: "paper", id }, body.reason);
       return saved;
     });

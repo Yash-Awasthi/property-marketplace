@@ -20,12 +20,13 @@ interface Notice {
 }
 
 function linkOf({ topic, data }: Notice): string {
-  if (data.conversationId) return `messages/${data.conversationId}`;
-  if (data.authorityId) return "requests";
-  if (data.offerId) return `offers/${data.offerId}`;
-  if (data.number) return `reports/${data.number}`;
-  if (data.searchId) return "saved";
-  return topic === "security" ? "settings" : topic === "visits" ? "visits" : "offers";
+  if (data.staff) return `staff/${data.staff}`;
+  if (data.conversationId) return `account/messages/${data.conversationId}`;
+  if (data.authorityId) return "account/requests";
+  if (data.offerId) return `account/offers/${data.offerId}`;
+  if (data.number) return `account/reports/${data.number}`;
+  if (data.searchId) return "account/saved";
+  return `account/${topic === "security" ? "settings" : topic === "visits" ? "visits" : "offers"}`;
 }
 
 export function Notices({ lang }: SectionProps) {
@@ -66,7 +67,7 @@ export function Notices({ lang }: SectionProps) {
         <ul className={ui.items}>
           {data?.items.map((item) => (
             <li key={item.id}>
-              <a href={`/${lang}/account/${linkOf(item)}`}>{item.readAt ? item.text : <strong>{item.text}</strong>}</a>
+              <a href={`/${lang}/${linkOf(item)}`}>{item.readAt ? item.text : <strong>{item.text}</strong>}</a>
               <p className={ui.help}>{dayTime(item.createdAt, lang)}</p>
             </li>
           ))}

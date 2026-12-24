@@ -1,9 +1,10 @@
 import { AxeBuilder } from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
+/** Photos have their own limit. Everything else keeps the one it had before the page showed any. */
 const LIMITS = {
-  en: { script: 170_000, font: 50_000, total: 240_000 },
-  hi: { script: 170_000, font: 220_000, total: 410_000 },
+  en: { script: 170_000, font: 50_000, page: 240_000, image: 150_000 },
+  hi: { script: 170_000, font: 220_000, page: 410_000, image: 150_000 },
 };
 
 for (const lang of ["en", "hi"] as const) {
@@ -25,11 +26,11 @@ for (const lang of ["en", "hi"] as const) {
     });
 
     test("stays inside the download limits", async ({ page }) => {
-      const used = { script: 0, font: 0, total: 0 };
+      const used = { script: 0, font: 0, page: 0, image: 0 };
       page.on("requestfinished", async (request) => {
         const { responseBodySize } = await request.sizes();
-        used.total += responseBodySize;
         const kind = request.resourceType();
+        used[kind === "image" ? "image" : "page"] += responseBodySize;
         if (kind === "script" || kind === "font") used[kind] += responseBodySize;
       });
       await page.goto(`/${lang}`, { waitUntil: "networkidle" });
@@ -37,7 +38,9 @@ for (const lang of ["en", "hi"] as const) {
       expect(used.script).toBeGreaterThan(0);
       expect(used.script).toBeLessThan(LIMITS[lang].script);
       expect(used.font).toBeLessThan(LIMITS[lang].font);
-      expect(used.total).toBeLessThan(LIMITS[lang].total);
+      expect(used.page).toBeLessThan(LIMITS[lang].page);
+      expect(used.image).toBeGreaterThan(0);
+      expect(used.image).toBeLessThan(LIMITS[lang].image);
     });
   });
 }

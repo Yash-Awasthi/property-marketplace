@@ -8,7 +8,7 @@ export const CHANNELS: Channel[] = ["site", "browser", "email", "sms"];
 
 /** Channels used until a person chooses. Text messages cost money and interrupt, so few use them. */
 export const DEFAULT_CHANNELS: Record<Topic, Channel[]> = {
-  security: ["site", "sms"],
+  security: ["site", "sms", "email"],
   messages: ["site", "browser"],
   visits: ["site", "browser", "sms"],
   offers: ["site", "browser"],

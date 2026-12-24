@@ -139,6 +139,29 @@ test("papers are deleted after their time, unless a case holds them", async () =
   expect((await person.get(`/documents/${held}/link`)).status).toBe(200);
 });
 
+test("an offer's papers stay until a year after it ends, checked or not", async () => {
+  const seller = await t.signIn("Papers of an offer");
+  const offer = await make.live(seller);
+  const { rows } = await t.owner.query("select document_id as id from authority where offer_id = $1", [offer.offerId]);
+  const paper = rows[0].id as string;
+  const unchecked = await make.document(seller);
+  const left = async () => {
+    await clock.deleteOldData(make.worker);
+    const links = [paper, unchecked].map(async (id) => (await seller.get(`/documents/${id}/link`)).status === 200);
+    return Promise.all(links);
+  };
+  await t.owner.query("update document set delete_after = now() - interval '1 day' where id = $1", [paper]);
+  expect(await left()).toEqual([true, true]);
+  await t.owner.query("update document set created_at = now() - interval '2 years' where id = $1", [unchecked]);
+  await seller.post(`/offers/${offer.offerId}/close`, { reason: "sold" });
+  expect(await left()).toEqual([true, false]);
+  // History cannot be edited, so its guard is off for this one statement.
+  await t.owner.query(`alter table offer_event disable trigger user;
+    update offer_event set recorded_at = now() - interval '2 years' where offer_id = '${offer.offerId}';
+    alter table offer_event enable trigger user`);
+  expect(await left()).toEqual([false, false]);
+});
+
 test("prices and the monthly report are counted, and a second run adds nothing", async () => {
   await make.live(await t.signIn("Priced"));
   for (let i = 0; i < 2; i++) {

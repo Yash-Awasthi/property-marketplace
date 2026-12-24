@@ -52,7 +52,8 @@ if (import.meta.main) {
   await handle("message.notify", 100, (data) => notifyMessage(db, data));
   await boss.schedule("clock", "* * * * *");
   await boss.work("clock", async () => tick(db, new Date().getMinutes() === 0));
-  await tick(db, true);
+  // Each failed task is logged and comes again with the clock. It must not stop the other jobs.
+  await tick(db, true).catch(() => {});
   console.log("worker ready");
 
   let stopping = false;

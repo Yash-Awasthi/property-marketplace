@@ -1,5 +1,5 @@
 import { createReadStream } from "node:fs";
-import { mkdir, open, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { mkdir, open, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import { dirname, join, resolve, sep } from "node:path";
 import type { Readable } from "node:stream";
 import { env } from "./env.ts";
@@ -43,6 +43,14 @@ export async function save(key: string, data: Buffer): Promise<void> {
   const path = pathOf(key);
   await mkdir(dirname(path), { recursive: true });
   await writeFile(path, data, { flush: true });
+}
+
+/** Moves a file or folder. Nothing happens if it is not there. */
+export async function move(from: string, to: string): Promise<void> {
+  await mkdir(dirname(pathOf(to)), { recursive: true });
+  await rename(pathOf(from), pathOf(to)).catch((error) => {
+    if (error.code !== "ENOENT") throw error;
+  });
 }
 
 export const load = (key: string) => readFile(pathOf(key));

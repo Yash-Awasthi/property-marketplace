@@ -13,6 +13,7 @@ import { env } from "../env.ts";
 import { AppError } from "../errors.ts";
 import { change, limit, type Person, signedIn } from "../http.ts";
 import { notify } from "../notify.ts";
+import { recordSecurity } from "../security.ts";
 import { startSession } from "./identity.ts";
 
 const rpID = new URL(env.SITE_URL).hostname;
@@ -109,6 +110,7 @@ export async function passkeys(app: FastifyInstance) {
           name: body.name,
         })
         .execute();
+      await recordSecurity(trx, request, "passkey_added", person.id);
       await notify(trx, person.id, "security", "passkey_added", `passkey:${credential.id}`);
     });
     return reply.status(201).send({ id: credential.id, name: body.name });
@@ -125,6 +127,7 @@ export async function passkeys(app: FastifyInstance) {
         .returning("accountId")
         .executeTakeFirst();
       if (!gone) throw new AppError("NOT_FOUND");
+      await recordSecurity(trx, request, "passkey_removed", person.id);
     });
     return reply.status(204).send();
   });

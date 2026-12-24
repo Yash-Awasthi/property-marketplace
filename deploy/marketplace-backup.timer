@@ -1,0 +1,10 @@
+[Unit]
+Description=Marketplace backup every night
+
+[Timer]
+OnCalendar=*-*-* 02:30:00 Asia/Kolkata
+RandomizedDelaySec=10m
+Persistent=true
+
+[Install]
+WantedBy=timers.target

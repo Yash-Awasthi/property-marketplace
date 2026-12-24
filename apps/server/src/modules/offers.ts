@@ -1,8 +1,8 @@
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { z } from "zod";
 import { audit } from "../audit.ts";
-import { keyedHash } from "../crypto.ts";
-import { lock, now, sql, type Trx } from "../db.ts";
+import { keyedHash, keyedHashes } from "../crypto.ts";
+import { asAccount, lock, now, sql, type Trx } from "../db.ts";
 import { AppError } from "../errors.ts";
 import { change, idParam, limit, type Person, signedIn } from "../http.ts";
 import { announce } from "../live.ts";
@@ -10,9 +10,9 @@ import { findMatches, findPlace, joinOrCreate, propertyInput } from "../matching
 import { notify } from "../notify.ts";
 import { evaluateOffer, loadOffer, refuseUnlawful, setStatus } from "../publishing.ts";
 import { LAND, settings } from "../settings.ts";
-import { sendText } from "../sms.ts";
+import { canReach, sendText } from "../sms.ts";
 import { rulesFor } from "../state-rules.ts";
-import { contact } from "./identity.ts";
+import { accountOf, contact, ownContact } from "./identity.ts";
 
 const paise = z.int().min(0).max(1e15);
 export const terms = z.strictObject({
@@ -124,6 +124,7 @@ async function fullOffer(trx: Trx, person: Person, id: string) {
   const media = await trx
     .selectFrom("media")
     .where("offerId", "=", id)
+    .where(sql<boolean>`rejected_reason is distinct from 'kept_aside'`)
     .select([
       "id",
       "kind",
@@ -458,15 +459,11 @@ export async function offers(app: FastifyInstance) {
       if (!(OPEN as readonly string[]).includes(offer.status)) throw new AppError("WRONG_STEP");
       let documentId: string | null = null;
       let ownerContactHash: Buffer | null = null;
+      let ownerId: string | null = null;
       if (body.kind === "owner_consent") {
         ownerContactHash = keyedHash(body.ownerContact.value);
-        const self = await trx
-          .selectFrom("account")
-          .where("id", "=", person.id)
-          .where((eb) => eb.or([eb("phoneHash", "=", ownerContactHash), eb("emailHash", "=", ownerContactHash)]))
-          .select("id")
-          .executeTakeFirst();
-        if (self)
+        ownerId = await accountOf(trx, body.ownerContact.value);
+        if (ownerId === person.id)
           throw new AppError("BAD_REQUEST", { fields: { ownerContact: "Enter the owner's number, not yours" } });
       } else {
         const document = await trx
@@ -484,23 +481,28 @@ export async function offers(app: FastifyInstance) {
         .values({ offerId: id, kind: body.kind, documentId, ownerContactHash })
         .returning(["id", "kind", "result", "createdAt"])
         .executeTakeFirstOrThrow();
-      if (ownerContactHash) {
-        const owner = await trx
-          .selectFrom("account")
-          .where((eb) => eb.or([eb("phoneHash", "=", ownerContactHash), eb("emailHash", "=", ownerContactHash)]))
-          .select("id")
-          .executeTakeFirst();
-        if (owner)
-          await notify(trx, owner.id, "offers", "broker_request", `authority:${row.id}`, { authorityId: row.id });
-      }
+      if (ownerId)
+        await notify(trx, ownerId, "offers", "broker_request", `authority:${row.id}`, { authorityId: row.id });
       await evaluateOffer(trx, id);
       return row;
     });
     if (body.kind === "owner_consent") {
-      await sendText(
-        body.ownerContact.value,
-        "A broker asks your permission to list your property. Sign in with this number to say yes or no. If you do not own one, say no.",
-      );
+      const to = body.ownerContact.value;
+      // The request is saved. The broker is told when the owner could not be reached and must be asked in person.
+      const ownerTold = canReach(to)
+        ? await sendText(
+            to,
+            "A broker asks your permission to list your property. Sign in with this number to say yes or no. If you do not own one, say no.",
+            "broker_request",
+          ).then(
+            () => true,
+            (error) => {
+              request.log.error({ err: error }, "owner not told");
+              return false;
+            },
+          )
+        : false;
+      return reply.status(201).send({ ...saved, ownerTold });
     }
     return reply.status(201).send(saved);
   });
@@ -531,26 +533,25 @@ export async function offers(app: FastifyInstance) {
   });
 
   /** Requests from brokers to the person who signs in with the number they were sent to. */
-  const forOwner = (trx: Trx, person: Person) =>
+  const ownHashes = async (trx: Trx) => {
+    const own = await ownContact(trx);
+    return [own.phone, own.email].flatMap((value) => (value ? keyedHashes(value) : []));
+  };
+  const forOwner = (trx: Trx, person: Person, hashes: Buffer[]) =>
     trx
       .selectFrom("authority")
-      .innerJoin("account as me", (join) => join.on("me.id", "=", person.id))
       .innerJoin("offer", "offer.id", "authority.offerId")
       .innerJoin("property", "property.id", "offer.propertyId")
       .innerJoin("account as broker", "broker.id", "offer.sellerId")
       .where("authority.kind", "=", "owner_consent")
       .where((eb) =>
-        eb.or([
-          eb("authority.ownerContactHash", "=", eb.ref("me.phoneHash")),
-          eb("authority.ownerContactHash", "=", eb.ref("me.emailHash")),
-          eb("authority.grantedBy", "=", person.id),
-        ]),
+        eb.or([eb("authority.ownerContactHash", "in", hashes), eb("authority.grantedBy", "=", person.id)]),
       );
 
   app.get("/me/consent-requests", async (request) => {
     const person = signedIn(request);
-    return db.transaction().execute(async (trx) => ({
-      items: await forOwner(trx, person)
+    return asAccount(db, person.id, async (trx) => ({
+      items: await forOwner(trx, person, await ownHashes(trx))
         .select([
           "authority.id",
           "authority.result",
@@ -574,7 +575,7 @@ export async function offers(app: FastifyInstance) {
     const { id } = idParam.parse(request.params);
     const { allow } = z.object({ allow: z.boolean() }).parse(request.body);
     return change(request, async (trx, person) => {
-      const row = await forOwner(trx, person)
+      const row = await forOwner(trx, person, await ownHashes(trx))
         .where("authority.id", "=", id)
         .where("authority.result", "=", "pending")
         .where("authority.grantedBy", "is", null)

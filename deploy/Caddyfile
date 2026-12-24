@@ -1,0 +1,12 @@
+# HTTPS certificates are made and renewed by themselves.
+example.in {
+	encode zstd gzip
+	request_body {
+		max_size 1100MB
+	}
+	# Health and figures are only for this server.
+	@inside path /health/* /metrics
+	respond @inside 404
+	reverse_proxy /v1/* 127.0.0.1:4320
+	reverse_proxy 127.0.0.1:4311
+}

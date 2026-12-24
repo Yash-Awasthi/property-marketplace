@@ -2,6 +2,7 @@
 
 import { type FormEvent, useState } from "react";
 import { Badge, Field, Problem, Waiting } from "@/components/forms";
+import { Scroll } from "@/components/scroll";
 import ui from "@/components/ui.module.css";
 import { useAction, useLoad } from "@/components/use";
 import { ApiError, api } from "@/lib/api";
@@ -97,7 +98,9 @@ export function StateRules({ lang }: { lang: Language }) {
             </p>
             <details>
               <summary>{t("Rules and sources", "नियम और स्रोत")}</summary>
-              <pre className={ui.scroll}>{JSON.stringify(set.rules, null, 2)}</pre>
+              <Scroll label={t("Rules", "नियम")}>
+                <pre>{JSON.stringify(set.rules, null, 2)}</pre>
+              </Scroll>
               <ul>
                 {set.sources.map((source) => (
                   <li key={source.title}>{source.url ? <a href={source.url}>{source.title}</a> : source.title}</li>
@@ -200,7 +203,7 @@ export function Audit({ lang }: { lang: Language }) {
       {!data ? (
         <Waiting error={error} lang={lang} retry={reload} />
       ) : (
-        <div className={ui.scroll}>
+        <Scroll label={t("Audit", "लेखा")}>
           <table className={ui.table}>
             <thead>
               <tr>
@@ -227,7 +230,7 @@ export function Audit({ lang }: { lang: Language }) {
               ))}
             </tbody>
           </table>
-        </div>
+        </Scroll>
       )}
       {data && data.items.length === 50 && (
         <button

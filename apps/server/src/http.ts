@@ -7,6 +7,9 @@ import { asAccount, type Db, now, sql, type Trx } from "./db.ts";
 import type { RoleName } from "./db-types.ts";
 import { env } from "./env.ts";
 import { AppError } from "./errors.ts";
+import { dailyLog } from "./log-files.ts";
+import { metrics } from "./metrics.ts";
+import { recordSecurity } from "./security.ts";
 
 export interface Person {
   id: string;
@@ -32,8 +35,10 @@ const CHANGES = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 export const languageOf = (request: FastifyRequest) =>
   request.person?.language ?? (request.headers["accept-language"]?.startsWith("hi") ? "hi" : "en");
 
+const file = env.LOG_DIR ? dailyLog(env.LOG_DIR, "api") : undefined;
 const logger: FastifyServerOptions["logger"] = env.NODE_ENV !== "test" && {
   level: "info",
+  ...(file && { stream: file }),
   serializers: {
     // Signed links, report codes, visit tokens and searched places never reach the log.
     req: ({ method, url, ip }) => ({
@@ -52,6 +57,8 @@ export function buildHttp(db: Db): FastifyInstance {
     trustProxy: (_address, hop) => hop < env.PROXY_HOPS,
     genReqId: () => crypto.randomUUID(),
   });
+  metrics(app, db);
+  if (file) app.addHook("onClose", () => file.close());
   app.decorate("db", db);
   app.decorateRequest("person", null);
   app.register(cookie);
@@ -66,12 +73,17 @@ export function buildHttp(db: Db): FastifyInstance {
     request.person = await findPerson(db, request.cookies[SESSION_COOKIE]);
   });
 
-  app.setErrorHandler((error, request, reply) => {
+  app.setErrorHandler(async (error, request, reply) => {
     const known = toAppError(error);
+    if ((known.code === "NOT_ALLOWED" || known.code === "PASSKEY_NEEDED") && request.url.startsWith("/v1/staff")) {
+      await recordSecurity(db, request, "staff_refused", request.person?.id ?? null, {
+        route: request.routeOptions.url,
+      }).catch((failure) => request.log.error({ err: failure }, "security event not saved"));
+    }
     if (known.status >= 500) request.log.error({ err: error }, "request failed");
     const wait = known.extra?.retryAfter;
     if (typeof wait === "number") reply.header("retry-after", wait);
-    reply.status(known.status).send({
+    return reply.status(known.status).send({
       code: known.code,
       message: known.text(languageOf(request)),
       fields: known.fields,

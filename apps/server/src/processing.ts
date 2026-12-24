@@ -5,6 +5,7 @@ import { encryptFile, sha256 } from "./crypto.ts";
 import { type Db, sql } from "./db.ts";
 import { env } from "./env.ts";
 import { load, pathOf, remove, save } from "./files.ts";
+import { malwareIn } from "./malware.ts";
 import { cleanGlb, cleanMovie } from "./media-formats.ts";
 import { notify } from "./notify.ts";
 import { evaluateOffer } from "./publishing.ts";
@@ -75,6 +76,7 @@ export async function processMedia(db: Db, mediaId: string): Promise<void> {
   if (item?.state !== "checking") return;
   const incoming = `incoming/${mediaId}`;
   try {
+    if (await malwareIn(pathOf(incoming))) throw new Refused("malware");
     let result: Awaited<ReturnType<typeof processImage>>;
     if (item.kind === "photo" || item.kind === "photo_360" || item.kind === "floor_plan") {
       result = await processImage(mediaId, item.kind, await load(incoming));
@@ -157,13 +159,14 @@ function documentType(data: Buffer): string | null {
 export async function processDocument(db: Db, documentId: string): Promise<void> {
   const item = await db.selectFrom("document").where("id", "=", documentId).selectAll().executeTakeFirst();
   if (item?.state !== "checking") return;
+  const infected = await malwareIn(pathOf(`incoming/${documentId}`));
   const data = await load(`incoming/${documentId}`);
   let contentType = documentType(data);
   // A PDF that runs programs or carries other files has no place among ownership papers.
   const active =
     contentType === "application/pdf" &&
     /\/(?:JavaScript|JS|Launch|EmbeddedFile|OpenAction)\b/.test(data.toString("latin1"));
-  const refused = !contentType ? "wrong_type" : active ? "active_content" : null;
+  const refused = infected ? "malware" : !contentType ? "wrong_type" : active ? "active_content" : null;
   if (!refused) {
     // A photo sent to a stranger must not carry the place where it was taken.
     const shared = item.kind === "chat" && contentType !== "application/pdf";

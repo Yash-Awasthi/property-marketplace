@@ -2,6 +2,7 @@ import type { Db } from "./db.ts";
 import { buildHttp } from "./http.ts";
 import { commerce } from "./modules/commerce.ts";
 import { conversations } from "./modules/conversations.ts";
+import { duties } from "./modules/duties.ts";
 import { identity } from "./modules/identity.ts";
 import { insights } from "./modules/insights.ts";
 import { liveSocket } from "./modules/live-socket.ts";
@@ -29,6 +30,7 @@ const MODULES = [
   liveSocket,
   trust,
   staffModule,
+  duties,
   commerce,
 ];
 

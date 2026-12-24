@@ -2,8 +2,9 @@ import type { NextConfig } from "next";
 
 const API_URL = process.env.API_URL ?? "http://127.0.0.1:4320";
 const dev = process.env.NODE_ENV === "development";
-/** Free street map without a key. A provider with an Indian boundary licence can replace it here. */
-const MAP = "https://tiles.openfreemap.org";
+/** Free street map without a key. Our own server, or one with the official border, replaces it by its address. */
+const MAP_STYLE = process.env.MAP_STYLE ?? "https://tiles.openfreemap.org/styles/liberty";
+const MAP = new URL(MAP_STYLE).origin;
 
 const policy = [
   "default-src 'self'",
@@ -22,6 +23,8 @@ const policy = [
 ].join("; ");
 
 const securityHeaders = [
+  // Browsers obey this only over HTTPS, so it does nothing in development.
+  { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" },
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
   { key: "Permissions-Policy", value: "camera=(self), microphone=(self), geolocation=(self), payment=()" },
@@ -34,7 +37,7 @@ const securityHeaders = [
 const config: NextConfig = {
   poweredByHeader: false,
   agentRules: false,
-  env: { API_DEVELOPMENT: process.env.API_DEVELOPMENT ?? "" },
+  env: { API_DEVELOPMENT: process.env.API_DEVELOPMENT ?? "", MAP_STYLE },
   reactStrictMode: true,
   // Media workers prepare images, so the server never resizes them.
   images: { unoptimized: true },

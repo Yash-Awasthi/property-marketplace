@@ -1,0 +1,230 @@
+import { stat } from "node:fs/promises";
+import { join } from "node:path";
+import { afterAll, beforeAll, expect, test } from "vitest";
+import * as clock from "../src/clock.ts";
+import { env } from "../src/env.ts";
+import { type Client, startTest, type Test } from "./help.ts";
+import { maker } from "./make.ts";
+
+let t: Test;
+let make: ReturnType<typeof maker>;
+let one: Client;
+let two: Client;
+let admin: Client;
+beforeAll(async () => {
+  t = await startTest();
+  make = maker(t);
+  [one, two] = await make.reviewers();
+  admin = await t.signIn("Duty admin");
+  await t.makeStaff(admin.id, "admin");
+});
+afterAll(async () => {
+  await make.stop();
+  await t.stop();
+});
+
+const ago = (hours: number) => new Date(Date.now() - hours * 3_600_000).toISOString();
+const order = (subjectType: string, subjectId: string | null, more: object = {}) => ({
+  kind: "court",
+  authority: "District Court, Raipur",
+  reference: "Case 12 of 2026",
+  demand: "Remove the listing and keep its records",
+  subjectType,
+  subjectId,
+  receivedAt: ago(0.1),
+  ...more,
+});
+const noticesOf = async (id: string, template: string) =>
+  (
+    await t.owner.query("select channel, dedupe_key from notification where account_id = $1 and template = $2", [
+      id,
+      template,
+    ])
+  ).rows;
+const there = (path: string) =>
+  stat(join(env.FILES_DIR, path)).then(
+    () => true,
+    () => false,
+  );
+
+test("an order has three hours, removes the offer and keeps the evidence", async () => {
+  const seller = await t.signIn("Ordered seller");
+  const { offerId } = await make.live(seller);
+  const made = await one.post("/staff/orders", order("offer", offerId));
+  expect(made.status).toBe(201);
+  const due = new Date(made.body.dueAt).getTime() - Date.now();
+  expect(due / 3_600_000).toBeCloseTo(2.9, 1);
+  const { items } = (await one.get("/staff/orders")).body;
+  expect(items.find((row: { id: string }) => row.id === made.body.id).holds).toEqual([
+    { accountId: seller.id, name: "Ordered seller" },
+  ]);
+
+  const { rows: photos } = await t.owner.query("select id from media where offer_id = $1 order by position", [offerId]);
+  expect((await seller.delete(`/media/${photos[0].id}`)).status).toBe(204);
+  // The seller sees it gone and the public cannot open it, but the file is kept.
+  expect(await there(`public/${photos[0].id}`)).toBe(false);
+  expect(await there(`held/${photos[0].id}`)).toBe(true);
+  await clock.deleteOldData(make.worker);
+  expect(await there(`held/${photos[0].id}`)).toBe(true);
+
+  const body = { action: "removed", outcome: "Removed as the court asked" };
+  expect((await two.post(`/staff/orders/${made.body.id}/decision`, body)).status).toBe(200);
+  expect((await two.post(`/staff/orders/${made.body.id}/decision`, body)).body.code).toBe("WRONG_STEP");
+  expect((await seller.get(`/offers/${offerId}`)).body.status).toBe("removed");
+  expect((await noticesOf(seller.id, "legal_order")).length).toBeGreaterThan(0);
+
+  // Ending the hold needs another person, and only then is anything deleted.
+  expect((await one.delete(`/staff/orders/${made.body.id}/holds/${seller.id}`)).body.code).toBe("SECOND_PERSON");
+  expect((await two.delete(`/staff/orders/${made.body.id}/holds/${seller.id}`)).status).toBe(204);
+  await clock.deleteOldData(make.worker);
+  expect(await there(`held/${photos[0].id}`)).toBe(false);
+});
+
+test("a hold keeps papers and contacts past their time, and a secret order tells nobody", async () => {
+  const person = await t.signIn("Held person");
+  const paper = await make.document(person);
+  const made = await one.post("/staff/orders", order("account", person.id, { kind: "police", secret: true }));
+  await t.owner.query("update document set delete_after = now() - interval '1 day' where id = $1", [paper]);
+  await person.post("/me/data-requests", { kind: "delete" });
+  await t.owner.query("update account set deleted_at = now() - interval '2 years' where id = $1", [person.id]);
+  await clock.deleteOldData(make.worker);
+  const kept = async () =>
+    (
+      await t.owner.query(
+        "select d.state, a.phone_encrypted is not null as contact from document d join account a on a.id = d.account_id where d.id = $1",
+        [paper],
+      )
+    ).rows[0];
+  expect(await kept()).toEqual({ state: "ready", contact: true });
+  await one.post(`/staff/orders/${made.body.id}/decision`, {
+    action: "information_given",
+    outcome: "Sign-in records given by sealed cover",
+  });
+  expect(await noticesOf(person.id, "legal_order")).toEqual([]);
+  await two.delete(`/staff/orders/${made.body.id}/holds/${person.id}`);
+  await clock.deleteOldData(make.worker);
+  expect(await kept()).toEqual({ state: "rejected", contact: false });
+});
+
+test("an order about one photo or a chat reaches the right people", async () => {
+  const seller = await t.signIn("Photo seller");
+  const buyer = await t.signIn("Photo buyer");
+  const { offerId } = await make.live(seller);
+  const chat = await buyer.post(`/offers/${offerId}/conversations`, {
+    message: { id: crypto.randomUUID(), body: "Is it free?" },
+  });
+  const { rows } = await t.owner.query("select id from media where offer_id = $1 limit 1", [offerId]);
+  const photo = await one.post("/staff/orders", order("media", rows[0].id));
+  await one.post(`/staff/orders/${photo.body.id}/decision`, { action: "removed", outcome: "The photo is closed" });
+  expect(await there(`public/${rows[0].id}`)).toBe(false);
+  expect(await there(`held/${rows[0].id}`)).toBe(true);
+
+  const about = await one.post("/staff/orders", order("conversation", chat.body.id));
+  const { items } = (await one.get("/staff/orders")).body;
+  const holds = items.find((row: { id: string }) => row.id === about.body.id).holds;
+  expect(holds.map((row: { accountId: string }) => row.accountId).sort()).toEqual([buyer.id, seller.id].sort());
+  // A chat or an account cannot be removed here.
+  const removed = await one.post(`/staff/orders/${about.body.id}/decision`, {
+    action: "removed",
+    outcome: "Remove it",
+  });
+  expect(removed.status).toBe(400);
+});
+
+test("only the right staff see orders and incidents", async () => {
+  const support = await t.signIn("Support only");
+  await t.makeStaff(support.id, "support");
+  const member = await t.signIn("Nobody special");
+  for (const who of [support, member]) {
+    expect((await who.get("/staff/orders")).status).toBe(403);
+    expect((await who.get("/staff/incidents")).status).toBe(403);
+  }
+  expect((await one.get("/staff/incidents")).status).toBe(403);
+  expect((await one.post("/staff/orders", order("offer", crypto.randomUUID()))).status).toBe(404);
+  expect((await one.post("/staff/orders", order("offer", null))).status).toBe(400);
+  expect((await one.post("/staff/orders", order("other", null, { receivedAt: ago(-5) }))).status).toBe(400);
+});
+
+test("an incident has its report times and tells each person once", async () => {
+  const hurt = await t.signIn("Affected person");
+  const other = await t.signIn("Unaffected person");
+  const made = await admin.post("/staff/incidents", {
+    title: "Lost backup disk",
+    whatHappened: "A disk was lost on the way to the office",
+    severity: "high",
+    personalData: true,
+    noticedAt: ago(1),
+  });
+  expect(made.status).toBe(201);
+  const { id, certInDue, boardDue } = made.body;
+  expect((new Date(certInDue).getTime() - Date.now()) / 3_600_000).toBeCloseTo(5, 1);
+  expect((new Date(boardDue).getTime() - Date.now()) / 3_600_000).toBeCloseTo(71, 1);
+
+  const path = `/staff/incidents/${id}`;
+  expect((await admin.post(`${path}/tell`)).body.code).toBe("WRONG_STEP");
+  await admin.patch(path, {
+    messageEn: "A disk with your details was lost. It was encrypted.",
+    messageHi: "आपकी जानकारी वाली एक डिस्क खो गई। वह एन्क्रिप्टेड थी।",
+  });
+  expect((await admin.post(`${path}/people`, { accountIds: [hurt.id, crypto.randomUUID()] })).body).toEqual({
+    added: 1,
+  });
+  expect((await hurt.get("/me/incidents")).body.items).toEqual([]);
+  expect((await admin.post(`${path}/tell`)).status).toBe(202);
+  await clock.tellIncidentPeople(make.worker);
+  await clock.tellIncidentPeople(make.worker);
+
+  const { items } = (await hurt.get("/me/incidents")).body;
+  expect(items).toHaveLength(1);
+  expect(items[0]).toMatchObject({ messageEn: "A disk with your details was lost. It was encrypted." });
+  expect(items[0]).not.toHaveProperty("whatHappened");
+  expect((await other.get("/me/incidents")).body.items).toEqual([]);
+  const notices = await noticesOf(hurt.id, "data_incident");
+  expect(new Set(notices.map((row) => row.channel)).size).toBe(notices.length);
+
+  // The words people read stay, and the case closes only after both duties.
+  expect((await admin.patch(path, { messageEn: "Something completely different now." })).body.code).toBe("WRONG_STEP");
+  const lessons = { lessons: "Disks now travel with two people and a seal." };
+  expect((await admin.post(`${path}/close`, lessons)).status).toBe(400);
+  await admin.patch(path, { boardReportAt: ago(0), boardReference: "DPB-1" });
+  expect((await admin.post(`${path}/close`, lessons)).status).toBe(200);
+});
+
+test("people of an incident can be chosen by when they were signed in", async () => {
+  const person = await t.signIn("Signed in that day");
+  await t.owner.query(
+    "update session set created_at = '2020-01-05', expires_at = '2020-02-04', revoked_at = '2020-01-06' where account_id = $1",
+    [person.id],
+  );
+  const made = await admin.post("/staff/incidents", {
+    title: "Old breach found",
+    whatHappened: "Found in an old log",
+    severity: "low",
+    personalData: true,
+    noticedAt: ago(1),
+  });
+  const people = (from: string, to: string) => admin.post(`/staff/incidents/${made.body.id}/people`, { from, to });
+  expect((await people("2020-01-07T00:00:00Z", "2020-01-08T00:00:00Z")).body.added).toBe(0);
+  expect((await people("2020-01-05T12:00:00Z", "2020-01-05T13:00:00Z")).body.added).toBe(1);
+  expect((await people("2020-01-05T13:00:00Z", "2020-01-05T12:00:00Z")).status).toBe(400);
+});
+
+test("administrators hear once before each deadline, and the person on call at most once an hour", async () => {
+  const near = await one.post("/staff/orders", order("other", null, { receivedAt: ago(2.8) }));
+  const calm = await one.post("/staff/orders", order("other", null, { receivedAt: ago(0.1) }));
+  await clock.raiseDuties(make.worker);
+  await clock.raiseDuties(make.worker);
+  const keys = (await noticesOf(admin.id, "duty_near")).map((row) => row.dedupe_key);
+  expect(keys).toContain(`order:${near.body.id}`);
+  expect(keys).not.toContain(`order:${calm.body.id}`);
+
+  const sent: string[] = [];
+  const send = async (_to: string, text: string) => void sent.push(text);
+  await t.owner.query("delete from system_run where name = 'alert'");
+  await clock.warnOnCall(make.worker, send, "a@b.in");
+  await clock.warnOnCall(make.worker, send, "a@b.in");
+  expect(sent).toHaveLength(1);
+  expect(sent[0]).toMatch(/\d+ orders are near or past their time/);
+  await clock.warnOnCall(make.worker, send, undefined);
+  expect(sent).toHaveLength(1);
+});

@@ -9,15 +9,18 @@ Status: draft 1, 24 December 2026. Working document for the privacy assessment, 
 | Phone, email                | Sign-in, security and chosen alerts | The person. Never other users                            | Hidden on deletion, erased after the one-year legal minimum                                              |
 | Name                        | Shown in chat and on offers         | People they contact, and visitors for sellers            | With the account                                                                                         |
 | Identity result             | Trust and safety                    | Others see only that it passed, and when                 | While active, plus one year                                                                              |
-| Ownership documents         | Check the right to sell or rent     | The uploader and assigned reviewer                       | One year after the check or offer closing, whichever is later. Sealed after closing, longer in a dispute |
+| Ownership documents         | Check the right to sell or rent     | The uploader and assigned reviewer                       | One year after the check or offer closing, whichever is later. Longer in a dispute                       |
 | Property location and media | The listing itself                  | Public                                                   | While listed. History is kept without personal details                                                   |
 | Device location             | Placing the pin, if allowed         | Only the chosen pin is public                            | Not kept separately                                                                                      |
 | Messages                    | Communication and complaints        | The two people. Staff only after a report or legal order | One year after the last message                                                                          |
 | Call details                | Safety and faults                   | The two people and limited staff                         | One year                                                                                                 |
-| Recordings                  | Only if both agree                  | The two people. Staff in a dispute                       | One year, sealed after 90 days                                                                           |
+| Recordings                  | Only if both agree                  | The two people. Staff in a dispute                       | One year                                                                                                 |
 | Visits and shared links     | Safety                              | The two people and the chosen trusted person             | One year. The link ends after the visit                                                                  |
 | Payments and invoices       | Tax and refunds                     | The person and finance staff                             | As tax law requires                                                                                      |
 | Device and access logs      | Security and legal duties           | Security staff                                           | One year                                                                                                 |
+| Security events             | Security and legal duties           | Administrators, with a recorded reason                   | One year                                                                                                 |
+| Nominee's name and contact  | Acting for a person who cannot      | The person. Support, with a recorded reason              | With the account                                                                                         |
+| Records under a legal order | Legal duty                          | Reviewers                                                | Until the hold ends                                                                                      |
 
 We do not collect religion, caste, contacts or continuous location, and we do not store Aadhaar numbers or card details. Whether land has a tribal owner is asked only to apply land law. It is treated as sensitive, shown only to reviewers, and never displayed or used for search.
 
@@ -29,7 +32,7 @@ Risk is judged before and after controls: low, medium or high.
 
 | Risk                                | Before | Control                                                                                           | After  |
 | ----------------------------------- | ------ | ------------------------------------------------------------------------------------------------- | ------ |
-| Ownership papers leak               | High   | Separate encrypted store, 5-minute links, view log, sealed store after closing                    | Medium |
+| Ownership papers leak               | High   | Separate encrypted store, 5-minute links, view log, opened only for a named case                  | Medium |
 | Exact pin puts an occupant at risk  | High   | Unit number hidden, visits need identity checks, no "empty now" wording, owner may ask for review | Medium |
 | Phone numbers are collected by bots | High   | Numbers never sent to browsers                                                                    | Low    |
 | Staff look at private chats         | High   | Access only for a case, reason needed, logged and sampled monthly                                 | Low    |
@@ -64,6 +67,8 @@ The medium risks need a named person to accept them before launch.
 | Without delay   | If personal data is affected, tell the people concerned and the Data Protection Board      | Privacy contact and lawyer |
 | Within 72 hours | Detailed report to the Board                                                               | Privacy contact            |
 | After recovery  | Fix the cause, review within 5 working days, track actions                                 | Lead                       |
+
+The Incidents page for administrators keeps the times, warns before each report is due, and tells the affected people. Reports to CERT-In and the Board are sent by hand.
 
 DPDP breach duties start on 13 May 2027. Plan to follow them from launch.
 

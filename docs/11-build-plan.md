@@ -78,6 +78,10 @@ Follows the [real estate plan](12-real-estate-plan.md). Order of work:
 
 Remaining, as numbered in the plan: R11 unit types, R12 commercial facts, R13 shared living, R14 locality reviews, R15 price history, R16 rent papers, R17 loans, movers and interiors, R18 registered prices.
 
+### Launch readiness stage
+
+Follows the [launch readiness plan](13-launch-readiness-plan.md). L1 to L12 are built. Its section 6 lists what code cannot finish.
+
 ## 3. Needed from outside
 
 | Item                                                                   | Needed before                |

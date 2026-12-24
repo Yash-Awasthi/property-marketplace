@@ -35,12 +35,9 @@ interface Props {
 }
 
 /** A relay server hides each person's internet address. Without one the browsers connect directly. */
-const servers = (): RTCConfiguration => {
-  const own = process.env.NEXT_PUBLIC_ICE_SERVERS;
-  if (!own) return { iceServers: [] };
-  const iceServers = JSON.parse(own) as RTCIceServer[];
-  const relay = iceServers.some((server) => [server.urls].flat().some((url) => url.startsWith("turn")));
-  return { iceServers, iceTransportPolicy: relay ? "relay" : "all" };
+const servers = async (): Promise<RTCConfiguration> => {
+  const { iceServers, relayOnly } = await api<{ iceServers: RTCIceServer[]; relayOnly: boolean }>("/me/relay");
+  return { iceServers, iceTransportPolicy: relayOnly ? "relay" : "all" };
 };
 
 export function CallPanel({ lang, conversationId, myId, otherName, canCall, events, send }: Props) {
@@ -75,10 +72,11 @@ export function CallPanel({ lang, conversationId, myId, otherName, canCall, even
 
   const prepare = useCallback(
     async (now: Current) => {
+      const relay = await servers();
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: now.medium === "browser_video" });
       local.current = stream;
       if (mine.current) mine.current.srcObject = stream;
-      const made = new RTCPeerConnection(servers());
+      const made = new RTCPeerConnection(relay);
       for (const track of stream.getTracks()) made.addTrack(track, stream);
       made.ontrack = ({ streams }) => {
         if (theirs.current) theirs.current.srcObject = streams[0]!;

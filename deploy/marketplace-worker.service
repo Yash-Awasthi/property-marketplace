@@ -1,0 +1,21 @@
+[Unit]
+Description=Marketplace worker
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+User=marketplace
+WorkingDirectory=/srv/marketplace/apps/server
+EnvironmentFile=/etc/marketplace/site.env
+ExecStart=/usr/bin/node src/worker.ts
+Restart=always
+RestartSec=2
+TimeoutStopSec=30
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ReadWritePaths=/var/lib/marketplace /var/log/marketplace /mnt/backup/marketplace
+
+[Install]
+WantedBy=multi-user.target

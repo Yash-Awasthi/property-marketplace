@@ -17,7 +17,8 @@ Status: draft 2, 24 December 2026. The schema is in [001_core.sql](../database/0
 | Trust          | complaint, complaint_reply, complaint_appeal, review, professional, referral, trust_report | Trust and support     |
 | Money          | product_setting, plan, subscription, campaign, payment, refund, payment_notice             | Billing and campaigns |
 | Staff          | staff_approval, staff_access, audit_event                                                  | Staff console         |
-| Shared         | notification, notification_choice, request_key, rate_limit                                 | Notifications, server |
+| Duties         | security_event, legal_order, legal_hold, data_incident, data_incident_person, nominee      | Duties, identity      |
+| Shared         | notification, notification_choice, request_key, rate_limit, system_run                     | Notifications, server |
 
 Background jobs use tables created by the job library.
 
@@ -28,7 +29,7 @@ Background jobs use tables created by the job library.
 - **Merging** keeps the old property and points it to the surviving one, so old links and history still work. The merge record lists what moved, so it can be undone. If one seller has offers on both, the older offer is closed first.
 - **Money** is a whole number of paise. Decimal rounding errors cannot occur.
 - **Identifiers** are time-ordered UUIDs. They do not reveal how many records exist, although they do reveal roughly when a record was made.
-- **Phone and email** have two forms: a keyed hash for finding an account and an encrypted value for sending messages. The key is kept outside the database.
+- **Phone and email** have two forms: a keyed hash for finding an account and an encrypted value for sending messages. The key is kept outside the database. The API's role cannot read either column. It asks `account_by_contact` with a known hash, or `own_contact` for the signed-in person.
 - **History** of price, status, consent and audit can only be added to. Only the scheduled retention job may remove old rows. This guards against mistakes in the application, not against a database administrator, so audit logs are also copied to separate storage.
 - **Private data** has row rules. The API must name the signed-in person in each transaction, or it sees no chats or ownership papers. Staff need a named reason and at most 8 hours of access to one item. The website has no database role. Other private tables, such as payments, visits and sessions, rely on checks in the API, so the interface tests must cover every role against them.
 - **Boundaries** use PostgreSQL's built-in shape for fast overlap checks, and keep the seller's original drawing.
@@ -55,6 +56,14 @@ These need more than one row or an outside fact, so the server checks them insid
 | `session.with_passkey`        | Staff work opens only in such a session                                               |
 | `media.added_by`              | Photos taken by staff on a visit. The seller cannot change them                       |
 | `document.content_hash`       | Finds one paper used by two accounts                                                  |
+| `security_event`              | Sign-ins, wrong codes, opened papers and similar. Added to only, deleted after a year  |
+| `legal_order`                 | An order, its time limit and what was done                                            |
+| `legal_hold`                  | Accounts whose records may not be deleted, and for which order                        |
+| `data_incident`               | An incident with its report times and the message to people                            |
+| `data_incident_person`        | Who is affected, and when each was told                                               |
+| `nominee`                     | Who may act for a person, with an encrypted contact                                   |
+| `system_run`                  | When the last backup and the last warning ran                                         |
+| `notification.attempts`, `next_try_at` | A failed notice is tried again up to five times                              |
 
 A file sent in a chat is a document of kind `chat`. A row rule lets the other member read it only when a message from the file's owner names it.
 

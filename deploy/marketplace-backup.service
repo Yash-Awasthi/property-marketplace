@@ -1,0 +1,18 @@
+[Unit]
+Description=Marketplace backup
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+User=marketplace
+WorkingDirectory=/srv/marketplace/apps/server
+EnvironmentFile=/etc/marketplace/site.env
+ExecStart=/usr/bin/node src/manage.ts backup
+Type=oneshot
+# One line: OWNER_DATABASE_URL=...
+EnvironmentFile=/etc/marketplace/owner.env
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ReadWritePaths=/mnt/backup/marketplace

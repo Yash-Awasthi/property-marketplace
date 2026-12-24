@@ -23,7 +23,7 @@ Status: draft 2, 24 December 2026. Matches the code in `apps/server/src/modules`
 }
 ```
 
-`message` is in the user's language. `code` never changes. No internal details are returned.
+`message` is in the user's language. `code` never changes. No internal details are returned. Sign-in can answer `NO_SMS` or `NO_EMAIL` when that sender is switched off, and `NOT_SENT` when the code could not be sent.
 
 | Status | Meaning                                                  |
 | ------ | -------------------------------------------------------- |
@@ -55,6 +55,8 @@ Status: draft 2, 24 December 2026. Matches the code in `apps/server/src/modules`
 | POST `/me/data-requests`            | Correct or delete data                  | Self   |
 | GET `/me/notifications`, POST `/me/notifications/read` | Notices | Self   |
 | GET, POST `/me/verifications`       | See or start checks                     | Self   |
+| GET, PUT, DELETE `/me/nominee`      | Who may act for this person             | Self   |
+| GET `/me/incidents`                 | Incidents that touched this person's data | Self |
 
 ### Properties and offers
 
@@ -121,6 +123,7 @@ Merged properties are left out of all four. Frozen ones are left out too, except
 | PUT `/conversations/{id}/call-permission` | Allow or stop calls                           | Members                 |
 | POST `/conversations/{id}/calls`          | Ring the other person                         | Members with permission |
 | POST `/calls/{id}/{action}`               | Answer, decline or end                        | Members                 |
+| GET `/me/relay`                           | Relay addresses with a password for a few hours | Signed in             |
 | POST `/conversations/{id}/visits`         | Propose a visit                               | Members                 |
 | POST `/visits/{id}/{action}`              | Accept, change, cancel or complete            | Members                 |
 | POST `/visits/{id}/share`                 | Create a private safety link                  | Members                 |
@@ -171,6 +174,15 @@ Merged properties are left out of all four. Frozen ones are left out too, except
 | POST `/staff/access`                       | Open one private item for a named case, for a limited time | Reviewer                       |
 | GET, POST `/staff/state-rules`             | View or add rule versions                                  | Administrator                  |
 | GET `/staff/audit`                         | Search the audit log                                       | Administrator                  |
+| GET, POST `/staff/orders`                  | List or record a legal order. `all=true` adds finished ones | Reviewer                      |
+| POST `/staff/orders/{id}/decision`         | Remove, give information, keep safe or refuse              | Reviewer                       |
+| POST `/staff/orders/{id}/holds`            | Keep one more account's records                            | Reviewer                       |
+| DELETE `/staff/orders/{id}/holds/{accountId}` | End a hold                                              | Reviewer who did not record the order |
+| GET, POST `/staff/incidents`, PATCH `/staff/incidents/{id}` | List, open or complete an incident        | Administrator                  |
+| POST `/staff/incidents/{id}/people`        | Add affected accounts, by id or by sign-in period          | Administrator                  |
+| POST `/staff/incidents/{id}/tell`, `/close` | Tell everyone once, then close with the lessons           | Administrator                  |
+| POST `/staff/security-events`              | One account's security events, with a recorded reason      | Administrator                  |
+| POST `/staff/accounts/{id}/nominee`        | Read a nominee, with a recorded reason                     | Support                        |
 
 ### Search engines
 
@@ -178,7 +190,7 @@ Merged properties are left out of all four. Frozen ones are left out too, except
 
 ### Health
 
-`/health/live` says the program runs. `/health/ready` says it can reach the database and storage. Neither reveals details.
+`/health/live` says the program runs. `/health/ready` says it can reach the database and storage. Neither reveals details. `/metrics` gives counts for monitoring and answers only to `METRICS_TOKEN`.
 
 ## 3. Live events
 

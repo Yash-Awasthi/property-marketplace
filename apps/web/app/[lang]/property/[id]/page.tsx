@@ -3,6 +3,7 @@ import { notFound, permanentRedirect } from "next/navigation";
 import { cache } from "react";
 import { Gallery } from "@/components/gallery";
 import { Page } from "@/components/page";
+import { Scroll } from "@/components/scroll";
 import ui from "@/components/ui.module.css";
 import { area, day, distance, money, priceRange } from "@/lib/format";
 import { load, loadOrNull } from "@/lib/server-api";
@@ -293,7 +294,7 @@ export default async function PropertyPage({ params }: PageProps<"/[lang]/proper
           {history && history.prices.length + history.events.length > 0 && (
             <section className={ui.section} id="history">
               <h2>{t("Price and status history", "कीमत और स्थिति का इतिहास")}</h2>
-              <div className={ui.scroll}>
+              <Scroll label={t("Price and status history", "कीमत और स्थिति का इतिहास")}>
                 <table className={ui.table}>
                   <thead>
                     <tr>
@@ -322,7 +323,7 @@ export default async function PropertyPage({ params }: PageProps<"/[lang]/proper
                       ))}
                   </tbody>
                 </table>
-              </div>
+              </Scroll>
             </section>
           )}
 
