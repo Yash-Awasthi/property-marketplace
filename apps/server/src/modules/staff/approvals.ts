@@ -122,9 +122,10 @@ export function approvals(app: FastifyInstance) {
           .values({ accountId: approval.subjectId, role, grantedBy: approval.requestedBy })
           .onConflict((conflict) => conflict.doNothing())
           .execute();
-      } else if (approval.action === "role.revoke.admin") {
+      } else if (approval.action.startsWith("role.revoke.")) {
+        const role = approval.action.slice("role.revoke.".length) as StaffRole;
         await refuseOwnCase(trx, person, approval.subjectId);
-        await takeRole(trx, person.id, approval.subjectId, "admin" satisfies StaffRole, approval.reason);
+        await takeRole(trx, person.id, approval.subjectId, role, approval.reason);
       } else if (approval.action === "passkey.reset") {
         await refuseOwnCase(trx, person, approval.subjectId);
         await trx.deleteFrom("passkey").where("accountId", "=", approval.subjectId).execute();

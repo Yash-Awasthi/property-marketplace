@@ -72,14 +72,10 @@ export function roles(app: FastifyInstance) {
     const body = z.object({ accountId: z.uuid(), role: staffRole, reason }).parse(request.body);
     return change(request, async (trx, person) => {
       await refuseOwnCase(trx, person, body.accountId);
-      if (body.role !== "admin") {
-        await takeRole(trx, person.id, body.accountId, body.role, body.reason);
-        return { removed: true };
-      }
       // Refused here already, so that nobody is asked to approve what cannot be done.
       if (!(await holds(trx, body.accountId, body.role))) throw new AppError("NOT_FOUND");
-      await keepEnoughAdmins(trx, body.accountId);
-      return askSecondPerson(trx, person, "role.revoke.admin", "account", body.accountId, body.reason);
+      if (body.role === "admin") await keepEnoughAdmins(trx, body.accountId);
+      return askSecondPerson(trx, person, `role.revoke.${body.role}`, "account", body.accountId, body.reason);
     });
   });
 }

@@ -213,7 +213,8 @@ test("from an empty database to a team, a removed role and a lost passkey", { ti
   expect((await again.get("/staff/queues")).status).toBe(200);
 
   const removed = await one.post("/staff/roles/remove", { accountId: again.id, role: "reviewer", reason: WHY });
-  expect(removed.body).toEqual({ removed: true });
+  expect(await rolesOf(again.id)).toContain("reviewer");
+  expect((await two.post(`/staff/approvals/${removed.body.id}`, { decision: "approved" })).status).toBe(200);
   expect((await again.get("/me")).status).toBe(401);
   expect(await rolesOf(again.id)).toEqual(["member"]);
   expect((await (await byCode(phones[2])).get("/staff/queues")).body.code).toBe("NOT_ALLOWED");
