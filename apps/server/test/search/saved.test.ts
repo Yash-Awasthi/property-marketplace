@@ -58,3 +58,33 @@ test("saved properties, comparison and saved searches belong to one person", asy
   expect((await seller.patch(`/me/searches/${saved.body.id}`, { frequency: "off" })).status).toBe(404);
   expect((await buyer.patch(`/me/searches/${saved.body.id}`, { frequency: "off" })).body.frequency).toBe("off");
 });
+
+test("only a public property can be saved or compared, and a closed one shows little", async () => {
+  const buyer = await t.signIn("Late collector");
+  const other = await t.signIn("Short seller");
+  const at = await make.home({ localityId, latitude: 21.83, longitude: 81.93 });
+  const open = await make.live(other, { property: at });
+  const draft = await other.post("/offers", {
+    intent: "sale",
+    sellerRole: "owner",
+    property: await make.home({ localityId, latitude: 21.84, longitude: 81.94 }),
+  });
+  expect((await buyer.put(`/me/saved/${draft.body.propertyId}`)).status).toBe(404);
+  expect((await buyer.put("/me/comparison", { properties: [draft.body.propertyId] })).status).toBe(404);
+
+  expect((await buyer.put(`/me/saved/${open.propertyId}`)).status).toBe(204);
+  expect((await buyer.put("/me/comparison", { properties: [open.propertyId] })).status).toBe(200);
+  await other.post(`/offers/${open.offerId}/close`, { reason: "sold" });
+
+  const [card] = (await buyer.get("/me/saved")).body.items;
+  expect(card).toMatchObject({ id: open.propertyId, page: "closed", typedAddress: "", photo: null, photos: [] });
+  expect([card.latitude, card.longitude]).toEqual([21.8, 81.9]);
+  expect((await t.client().get(`/properties?ids=${open.propertyId}`)).body.items).toEqual([]);
+  // What is there already may stay, but it is not added again.
+  const kept = await buyer.put("/me/comparison", { properties: [open.propertyId, made.cheap!.propertyId] });
+  expect(kept.status).toBe(200);
+  await buyer.put("/me/comparison", { properties: [] });
+  expect((await buyer.put("/me/comparison", { properties: [open.propertyId] })).status).toBe(404);
+  await buyer.delete(`/me/saved/${open.propertyId}`);
+  expect((await buyer.put(`/me/saved/${open.propertyId}`)).status).toBe(404);
+});
