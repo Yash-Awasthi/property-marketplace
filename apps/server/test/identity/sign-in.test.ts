@@ -1,12 +1,26 @@
 import { afterAll, beforeAll, expect, test } from "vitest";
-import { decrypt, encrypt, keyedHash } from "../src/crypto.ts";
-import { newPhone, startTest, type Test } from "./help.ts";
+import * as clock from "../../src/clock.ts";
+import { decrypt, encrypt, keyedHash } from "../../src/crypto.ts";
+import { newPhone, startTest, type Test } from "../help.ts";
+import { maker } from "../make.ts";
 
 let t: Test;
+let make: ReturnType<typeof maker>;
 beforeAll(async () => {
   t = await startTest();
+  make = maker(t);
 });
-afterAll(() => t.stop());
+afterAll(async () => {
+  await make.stop();
+  await t.stop();
+});
+
+const eventsOf = async (id: string) =>
+  (
+    await t.owner.query("select kind, address, device, details from security_event where account_id = $1 order by id", [
+      id,
+    ])
+  ).rows;
 
 test("a correct code signs in once and a used code is refused", async () => {
   const phone = newPhone();
@@ -129,47 +143,6 @@ test("another site cannot act for a signed-in person", async () => {
   expect((await person.get("/me")).body.name).toBe("Target");
 });
 
-test("refusing marketing leaves the account working, and each choice is recorded", async () => {
-  const person = await t.signIn("Consent");
-  await person.post("/me/consents", { purpose: "marketing", given: true });
-  await person.post("/me/consents", { purpose: "marketing", given: false });
-  const { items } = (await person.get("/me/consents")).body;
-  expect(items.find((item: { purpose: string }) => item.purpose === "marketing").given).toBe(false);
-  expect(items.find((item: { purpose: string }) => item.purpose === "service").given).toBe(true);
-  const { rowCount } = await t.owner.query("select 1 from consent where account_id = $1", [person.id]);
-  expect(rowCount).toBe(3);
-});
-
-test("repeating a request with the same key changes nothing twice", async () => {
-  const person = await t.signIn("Retry");
-  const headers = { "idempotency-key": crypto.randomUUID() };
-  const body = { kind: "download" };
-  const replies = await Promise.all([1, 2, 3].map(() => person.post("/me/data-requests", body, headers)));
-  expect(new Set(replies.map((reply) => reply.body.id)).size).toBe(1);
-  const reused = await person.post("/me/data-requests", { kind: "correct" }, headers);
-  expect(reused.body.code).toBe("KEY_REUSED");
-});
-
-test("security notices cannot be switched off", async () => {
-  const person = await t.signIn("Notices");
-  const off = await person.put("/me/notification-choices", {
-    choices: [{ topic: "security", channel: "site", enabled: false }],
-  });
-  expect(off.status).toBe(400);
-  const sms = await person.put("/me/notification-choices", {
-    choices: [{ topic: "messages", channel: "browser", enabled: false }],
-  });
-  expect(sms.body.topics.messages).toEqual(["site"]);
-});
-
-test("deleting an account signs it out, and the person can download first", async () => {
-  const person = await t.signIn("Leaving");
-  const copy = await person.get("/me/data");
-  expect(copy.body.account.phone).toBe(person.phone);
-  expect((await person.post("/me/data-requests", { kind: "delete" })).status).toBe(201);
-  expect((await person.get("/me")).status).toBe(401);
-});
-
 test("messages follow the person's language", async () => {
   const reply = await t.client().get("/me", { "accept-language": "hi-IN" });
   expect(reply.body.message).toBe("पहले साइन इन करें।");
@@ -180,4 +153,34 @@ test("unknown addresses and broken requests get plain errors", async () => {
   const broken = await t.client().post("/auth/codes", "{", { "content-type": "application/json" });
   expect(broken.body.code).toBe("BAD_REQUEST");
   expect(broken.body.requestId).toBeTruthy();
+});
+
+test("sign-ins, wrong codes and refused staff access leave events without secrets", async () => {
+  const phone = newPhone();
+  const person = await t.signIn("Watched", phone);
+  await t.client().post("/auth/codes", { contact: phone });
+  await t.client().post("/auth/sessions", { contact: phone, code: "000000" }, { "user-agent": "Odd browser" });
+  await person.get("/staff/queues");
+  const events = await eventsOf(person.id);
+  expect(events.map((event) => event.kind)).toEqual(["sign_in", "code_wrong", "staff_refused"]);
+  expect(events[1]).toMatchObject({ device: "Odd browser", details: { by: "phone" } });
+  expect(events[2]).toMatchObject({ address: person.ip, details: { route: "/v1/staff/queues" } });
+  expect(JSON.stringify(events)).not.toContain(phone.slice(3));
+  await expect(
+    t.owner.query("update security_event set kind = 'x' where account_id = $1", [person.id]),
+  ).rejects.toThrow();
+
+  const admin = await t.signIn("Reads events");
+  await t.makeStaff(admin.id, "admin");
+  const read = await admin.post("/staff/security-events", { accountId: person.id, reason: "Asked by the person" });
+  expect(read.body.items).toHaveLength(3);
+  expect((await person.post("/staff/security-events", { accountId: person.id, reason: "My own" })).status).toBe(403);
+
+  await t.owner.query("alter table security_event disable trigger security_event_fixed");
+  await t.owner.query("update security_event set recorded_at = now() - interval '2 years' where account_id = $1", [
+    person.id,
+  ]);
+  await t.owner.query("alter table security_event enable trigger security_event_fixed");
+  await clock.deleteOldData(make.worker);
+  expect(await eventsOf(person.id)).toEqual([]);
 });

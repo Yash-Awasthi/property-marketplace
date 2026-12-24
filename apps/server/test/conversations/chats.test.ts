@@ -1,10 +1,12 @@
+import sharp from "sharp";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import type { WebSocket } from "ws";
-import { env } from "../src/env.ts";
-import { SESSION_COOKIE } from "../src/http.ts";
-import { notifyMessage } from "../src/worker.ts";
-import { type Client, startTest, type Test } from "./help.ts";
-import { maker } from "./make.ts";
+import { env } from "../../src/env.ts";
+import { SESSION_COOKIE } from "../../src/http.ts";
+import { processDocument } from "../../src/processing.ts";
+import { notifyMessage } from "../../src/worker.ts";
+import { type Client, startTest, type Test } from "../help.ts";
+import { maker, picture } from "../make.ts";
 
 let t: Test;
 let make: ReturnType<typeof maker>;
@@ -48,6 +50,19 @@ async function live(who: Client | null, origin = env.SITE_URL) {
       expect.poll(() => events.find((event) => event.type === type), { timeout: 5000 }).toBeTruthy(),
     first: (type: string) => events.find((event) => event.type === type)?.data,
   };
+}
+
+const startChat = async (buyer: Client) => {
+  const chat = await buyer.post(`/offers/${offerId}/conversations`, {
+    message: { id: crypto.randomUUID(), body: "Is it available?" },
+  });
+  return chat.body.id as string;
+};
+async function chatFile(who: Client, data: Buffer) {
+  const made = await who.post("/documents", { kind: "chat", bytes: data.length });
+  await make.upload(who, "document", made.body.id, data);
+  await processDocument(make.worker, made.body.id);
+  return made.body.id as string;
 }
 
 test("a message sent again after a lost connection appears once", async () => {
@@ -177,94 +192,43 @@ test("a new account can start ten chats in a day", async () => {
   await t.owner.query("update offer set status = 'closed' where seller_id = $1", [other.id]);
 });
 
-test("calls need permission, identity checks and a waking hour", async () => {
-  const buyer = await t.signIn("Caller");
-  const id = await start(buyer);
-  const call = () => buyer.post(`/conversations/${id}/calls`, { medium: "browser_voice" });
-  expect((await call()).body.code).toBe("CALLS_OFF");
-  await seller.put(`/conversations/${id}/call-permission`, { allow: true });
-  expect((await call()).body.code).toBe("IDENTITY_NEEDED");
-  await make.verify(buyer);
+test("a file sent in a chat opens only for its two members, without the place it was taken", async () => {
+  const buyer = await t.signIn("File Buyer");
+  const outsider = await t.signIn("File Outsider");
+  const chat = await startChat(buyer);
+  const photo = await sharp(await picture())
+    .withExif({ IFD3: { GPSLatitudeRef: "N", GPSLatitude: "21/1 15/1 0/1" } })
+    .jpeg()
+    .toBuffer();
+  const documentId = await chatFile(seller, photo);
+  expect((await buyer.get(`/documents/${documentId}/link`)).status).toBe(404);
 
-  const hour =
-    Number(new Date().toLocaleString("en-GB", { timeZone: "Asia/Kolkata", hour: "2-digit", hour12: false })) % 24;
-  await seller.patch("/me", { quietFrom: hour, quietTo: (hour + 1) % 24 });
-  expect((await call()).body.code).toBe("QUIET_HOURS");
-  await buyer.put(`/conversations/${id}/call-permission`, { allow: true });
-
-  const [a, b] = await Promise.all([live(buyer), live(seller)]);
-  const ringing = await call();
-  expect(ringing.status).toBe(201);
-  await b.wait("call.changed");
-  // A browser that connects while it rings hears about it too, but the caller does not.
-  const [late, again] = await Promise.all([live(seller), live(buyer)]);
-  await late.wait("call.changed");
-  expect(late.first("call.changed")).toMatchObject({ callId: ringing.body.id, outcome: "ringing", name: "Caller" });
-  expect(again.first("call.changed")).toBeUndefined();
-  for (const { socket } of [late, again]) socket.terminate();
-  expect((await buyer.post(`/calls/${ringing.body.id}/answer`)).body.code).toBe("WRONG_STEP");
-  expect((await seller.post(`/calls/${ringing.body.id}/answer`)).body.outcome).toBe("answered");
-
-  a.send({ type: "call.signal", callId: ringing.body.id, signal: { sdp: '"'.repeat(9000) } });
-  await expect.poll(() => b.events.filter((event) => event.type === "call.signal").length).toBeGreaterThan(1);
-  const parts = b.events.filter((event) => event.type === "call.signal").map((event) => event.data);
-  const joined = parts
-    .sort((x, y) => x.part - y.part)
-    .map((part) => part.text)
-    .join("");
-  expect(JSON.parse(joined).sdp).toHaveLength(9000);
-
-  const consent = (who: Client, agree: boolean) => who.put(`/calls/${ringing.body.id}/recording-consent`, { agree });
-  expect((await consent(buyer, true)).body.recording).toBe(false);
-  expect((await consent(seller, true)).body.recording).toBe(true);
-  expect((await consent(buyer, false)).body.recording).toBe(false);
-  const { rows } = await t.owner.query("select stopped_at from recording where call_id = $1", [ringing.body.id]);
-  expect(rows[0].stopped_at).toBeTruthy();
-
-  expect((await buyer.post(`/calls/${ringing.body.id}/end`)).body.outcome).toBe("answered");
-  await seller.put(`/conversations/${id}/call-permission`, { allow: false });
-  expect((await call()).body.code).toBe("CALLS_OFF");
-  await seller.patch("/me", { quietFrom: 21, quietTo: 8 });
-  a.socket.terminate();
-  b.socket.terminate();
+  const message = { id: crypto.randomUUID(), body: "deed.jpg", documentId };
+  expect((await seller.post(`/conversations/${chat}/messages`, message)).body.warning).toBe("file");
+  expect((await outsider.get(`/documents/${documentId}/link`)).status).toBe(404);
+  const link = await buyer.get(`/documents/${documentId}/link`);
+  expect(link.status).toBe(200);
+  const file = await buyer.get(link.body.url.replace("/v1", ""));
+  expect((await sharp(file.body).metadata()).exif).toBeUndefined();
+  // The link belongs to the person it was made for.
+  expect((await outsider.get(link.body.url.replace("/v1", ""))).status).toBeGreaterThanOrEqual(400);
 });
 
-test("a visit exists only after the other side accepts, and can be shared safely", async () => {
-  const buyer = await t.signIn("Visitor Kumar");
-  const id = await start(buyer);
-  const startsAt = new Date(Date.now() + 7_200_000).toISOString();
-  const visit = (await buyer.post(`/conversations/${id}/visits`, { startsAt })).body;
-  expect((await buyer.post(`/visits/${visit.id}/confirm`)).body.code).toBe("WRONG_STEP");
-  expect((await seller.post(`/visits/${visit.id}/confirm`)).body.code).toBe("IDENTITY_NEEDED");
-  await make.verify(buyer);
-  expect((await buyer.post(`/visits/${visit.id}/share`)).body.code).toBe("WRONG_STEP");
-  expect((await seller.post(`/visits/${visit.id}/confirm`)).body.status).toBe("confirmed");
-
-  const { token } = (await seller.post(`/visits/${visit.id}/share`)).body;
-  const shared = (await t.client().get(`/shared-visits/${token}`)).body;
-  expect(shared).toMatchObject({ firstName: "Visitor", status: "confirmed" });
-  expect(JSON.stringify(shared)).not.toContain("Kumar");
-  expect((await t.client().get("/shared-visits/wrong")).status).toBe(404);
-
-  const moved = new Date(Date.now() + 10_800_000).toISOString();
-  expect((await buyer.post(`/visits/${visit.id}/change`, { startsAt: moved })).body.status).toBe("proposed");
-  expect((await t.client().get(`/shared-visits/${token}`)).status).toBe(404);
-  await seller.post(`/visits/${visit.id}/confirm`);
-
-  const review = { rating: 5, body: "Honest and on time." };
-  expect((await buyer.post(`/visits/${visit.id}/review`, review)).body.code).toBe("WRONG_STEP");
-  expect((await buyer.post(`/visits/${visit.id}/complete`)).body.code).toBe("WRONG_STEP");
-  await t.owner.query("update visit set starts_at = now() - interval '1 hour' where id = $1", [visit.id]);
-  expect((await buyer.post(`/visits/${visit.id}/complete`)).body.status).toBe("completed");
-  const written = await buyer.post(`/visits/${visit.id}/review`, review);
-  expect(written.status).toBe(201);
-  expect((await buyer.post(`/visits/${visit.id}/review`, review)).body.code).toBe("WRONG_STEP");
-  expect((await seller.post(`/reviews/${written.body.id}/reply`, { reply: "Thank you" })).status).toBe(200);
-  expect((await seller.post(`/reviews/${written.body.id}/reply`, { reply: "More" })).status).toBe(409);
-  expect((await t.client().get(`/sellers/${seller.id}`)).body.reviews[0]).toMatchObject({
-    author: "Visitor",
-    rating: 5,
-  });
+test("nobody can reach another person's paper by naming it in a message", async () => {
+  const attacker = await t.signIn("Attacker");
+  const chat = await startChat(attacker);
+  const deed = await make.document(seller);
+  const direct = { id: crypto.randomUUID(), body: "x", documentId: deed };
+  expect((await attacker.post(`/conversations/${chat}/messages`, direct)).status).toBe(404);
+  // Even a row written past the program's own check opens nothing.
+  await t.owner.query(
+    `insert into message (conversation_id, sequence, id, sender_id, kind, body, details)
+     select $1, last_sequence + 1, gen_random_uuid(), $2, 'document', 'x', jsonb_build_object('documentId', $3::text) from conversation where id = $1`,
+    [chat, attacker.id, deed],
+  );
+  expect((await attacker.get(`/documents/${deed}/link`)).status).toBe(404);
+  await t.owner.query("update document set kind = 'chat' where id = $1", [deed]);
+  expect((await attacker.get(`/documents/${deed}/link`)).status).toBe(404);
 });
 
 test("a frozen property takes no new contact, and old chats go on", async () => {
