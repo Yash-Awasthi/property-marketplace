@@ -102,6 +102,21 @@
   gap: 28px;
 }
 
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.filters input {
+  flex: 1;
+  min-width: 0;
+}
+
+.preview {
+  overflow-wrap: anywhere;
+}
+
 .link {
   min-height: 32px;
   border: 0;
