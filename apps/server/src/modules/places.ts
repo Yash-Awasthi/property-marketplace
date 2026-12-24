@@ -3,13 +3,14 @@ import { z } from "zod";
 import { sql } from "../db.ts";
 import { AppError } from "../errors.ts";
 import { change, idParam } from "../http.ts";
+import { holdsProperties } from "../matching.ts";
 import { plain, soundKey } from "../names.ts";
 import { settings } from "../settings.ts";
 import { stateRules } from "../state-rules.ts";
 
 /** A place and everything inside it: a city has its localities, a district its cities. */
-export const insideOf = (id: string) => sql<string>`(with recursive inside(id) as (
-  select ${id}::uuid union select l.id from locality l join inside i on l.parent_id = i.id) select id from inside)`;
+export const insideOf = (...ids: string[]) => sql<string>`(with recursive inside(id) as (
+  select unnest(${ids}::uuid[]) union select l.id from locality l join inside i on l.parent_id = i.id) select id from inside)`;
 
 /** Exact names first, then the start of a name, then the same sound, then what only resembles it. */
 function placeSearch(q: string) {
@@ -48,13 +49,19 @@ export async function places(app: FastifyInstance) {
   const { db } = app;
 
   app.get("/localities", async (request, reply) => {
-    const { q, state } = z
-      .object({ q: z.string().trim().min(2).max(80), state: z.string().length(2).optional() })
+    const { q, state, listing } = z
+      .object({
+        q: z.string().trim().min(2).max(80),
+        state: z.string().length(2).optional(),
+        /** For a listing: only the places a property can lie in. */
+        listing: z.literal("1").optional(),
+      })
       .parse(request.query);
     const { matches, tier, size, likeness } = placeSearch(q);
     const items = await db
       .selectFrom("locality")
       .$if(state !== undefined, (query) => query.where("stateCode", "=", state!))
+      .$if(listing !== undefined, (query) => query.where(holdsProperties))
       .where((eb) => eb.or(matches))
       .select(["id", "kind", "parentId", "nameEn", "nameHi", "district", "tehsil", "stateCode"])
       .select(["latitude", "longitude"])

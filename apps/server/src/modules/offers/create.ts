@@ -5,8 +5,8 @@ import { AppError } from "../../errors.ts";
 import { keepFacts } from "../../facts.ts";
 import { change, idParam, limit, type Person, signedIn } from "../../http.ts";
 import {
+  findListingPlace,
   findMatches,
-  findPlace,
   joinOrCreate,
   propertyInput,
   refuseWrongPlace,
@@ -48,7 +48,7 @@ export async function create(app: FastifyInstance) {
     await limit(db, `match:${person.id}`, 120, 3600);
     const input = propertyInput.parse(request.body);
     return db.transaction().execute(async (trx) => {
-      const place = await findPlace(trx, input.localityId);
+      const place = await findListingPlace(trx, input.localityId);
       await refuseWrongPlace(trx, place, input);
       const { exact, possible } = await findMatches(trx, input, place);
       if (exact[0]) {
