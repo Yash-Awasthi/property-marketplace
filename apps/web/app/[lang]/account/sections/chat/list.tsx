@@ -11,7 +11,10 @@ import { Thread } from "./thread";
 export interface Unsent {
   id: string;
   body: string;
+  documentId?: string;
   problem?: string;
+  /** Goes again by itself when the connection is back. */
+  retry?: boolean;
 }
 
 export function MessageList({
