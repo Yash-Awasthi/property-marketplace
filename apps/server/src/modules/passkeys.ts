@@ -8,13 +8,14 @@ import {
 } from "@simplewebauthn/server";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { type Db, now, sql } from "../db.ts";
+import { type Db, now, sql, type Trx } from "../db.ts";
 import { env } from "../env.ts";
 import { AppError } from "../errors.ts";
 import { change, limit, type Person, requireFresh, signedIn } from "../http.ts";
 import { notify } from "../notify.ts";
 import { recordSecurity } from "../security.ts";
 import { settings } from "../settings.ts";
+import { freshUntil } from "./identity/fresh.ts";
 import { startSession } from "./identity.ts";
 
 const rpID = new URL(env.SITE_URL).hostname;
@@ -170,21 +171,22 @@ export async function passkeys(app: FastifyInstance) {
   });
 
   app.post("/auth/passkey-sessions/new", async (request) => {
-    await limit(db, `passkey:${request.ip}`, 60, 3600);
+    await limit(db, `passkey:${request.ip}`, settings.codes.perAddress, 3600);
     const options = await generateAuthenticationOptions({ rpID, userVerification: "required" });
     await keep(db, options.challenge, null);
     return options;
   });
 
-  app.post("/auth/passkey-sessions", async (request, reply) => {
-    const body = answer.parse(request.body);
+  /** Checks the answer of a passkey and says whose it is. The owner is null in a question asked before sign-in. */
+  async function proven(given: unknown, owner: string | null) {
+    const body = answer.parse(given);
     const asked = await take(db, body.response.clientDataJSON);
     const key = await db
       .selectFrom("passkey")
       .where("credentialId", "=", Buffer.from(body.id, "base64url"))
       .selectAll()
       .executeTakeFirst();
-    if (!key || asked.accountId) throw new AppError("CODE_WRONG");
+    if (!key || asked.accountId !== owner || (owner && key.accountId !== owner)) throw new AppError("CODE_WRONG");
     const checked = await verifyAuthenticationResponse({
       response: body as unknown as AuthenticationResponseJSON,
       expectedChallenge: asked.challenge,
@@ -193,14 +195,43 @@ export async function passkeys(app: FastifyInstance) {
       credential: { id: body.id, publicKey: new Uint8Array(key.publicKey), counter: key.signCount },
     }).catch(() => null);
     if (!checked?.verified) throw new AppError("CODE_WRONG");
-    const account = await db.transaction().execute(async (trx) => {
-      await trx
+    const used = (trx: Trx) =>
+      trx
         .updateTable("passkey")
         .set({ signCount: checked.authenticationInfo.newCounter, lastUsedAt: now })
         .where("credentialId", "=", key.credentialId)
         .execute();
-      return startSession(trx, request, reply, key.accountId, true);
+    return { accountId: key.accountId, used };
+  }
+
+  app.post("/auth/passkey-sessions", async (request, reply) => {
+    const { accountId, used } = await proven(request.body, null);
+    const account = await db.transaction().execute(async (trx) => {
+      await used(trx);
+      return startSession(trx, request, reply, accountId, true);
     });
     return reply.status(201).send(account);
+  });
+
+  app.post("/auth/fresh/passkey/new", async (request) => {
+    const person = signedIn(request);
+    const keys = await db.selectFrom("passkey").where("accountId", "=", person.id).select("credentialId").execute();
+    if (!keys.length) throw new AppError("NOT_FOUND");
+    const options = await generateAuthenticationOptions({
+      rpID,
+      userVerification: "required",
+      allowCredentials: keys.map((key) => ({ id: key.credentialId.toString("base64url") })),
+    });
+    await ask(db, options.challenge, person.id);
+    return options;
+  });
+
+  app.post("/auth/fresh/passkey", async (request, reply) => {
+    const { used } = await proven(request.body, signedIn(request).id);
+    await change(request, async (trx, person) => {
+      await used(trx);
+      await trx.updateTable("session").set({ freshUntil }).where("id", "=", person.sessionId).execute();
+    });
+    return reply.status(204).send();
   });
 }

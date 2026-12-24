@@ -4,6 +4,7 @@ import { consents } from "./identity/consents.ts";
 import { contacts } from "./identity/contacts.ts";
 import { deletion } from "./identity/deletion.ts";
 import { dataExport } from "./identity/export.ts";
+import { fresh } from "./identity/fresh.ts";
 import { nominee } from "./identity/nominee.ts";
 import { notices } from "./identity/notices.ts";
 import { profile } from "./identity/profile.ts";
@@ -15,6 +16,7 @@ export { accountOf, contact, ownContact, startSession } from "./identity/shared.
 
 export async function identity(app: FastifyInstance) {
   signIn(app);
+  fresh(app);
   sessions(app);
   profile(app);
   contacts(app);

@@ -1,6 +1,7 @@
 import { type Db, sql } from "../db.ts";
 import { env } from "../env.ts";
 import { measureSystem } from "../metrics.ts";
+import { smsPerDay } from "../settings.ts";
 import { sendText } from "../sms.ts";
 
 /** One message an hour at most to the person on call, with everything that is wrong. */
@@ -15,6 +16,7 @@ export async function warnOnCall(db: Db, send = sendText, contact = env.ALERT_CO
     found.complaintsLate > 0 && `${found.complaintsLate} complaints are late`,
     found.ordersNear > 0 && `${found.ordersNear} orders are near or past their time`,
     found.incidentsNear > 0 && `${found.incidentsNear} incident reports are near or past their time`,
+    found.smsToday > smsPerDay && `the ${smsPerDay} text messages of today are used up`,
     env.BACKUP_DIR && (found.backupHours === null || found.backupHours > 26) && "the last backup is too old",
   ].filter(Boolean);
   if (!wrong.length) return;

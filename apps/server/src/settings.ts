@@ -28,6 +28,8 @@ export const settings = {
   administrators: 2,
   passkeyChallenges: 5,
   codes: { perRequester: 5, perAddress: 300, newPerAddress: 20 },
+  /** Zero bits a browser must find. Each more doubles the work. 16 take a phone a few seconds. */
+  smallTask: { bits: 16, mostBits: 22, minutes: 10 },
   checkMonths: { identity: 24, business: 12, live_video: 12, site_visit: 12 },
   checkReminderDays: 30,
   pauseAfterAskHours: 48,
@@ -116,3 +118,6 @@ export const deleteFrom = (process.env.DELETE_FROM ?? (process.env.NODE_ENV === 
   .split(",")
   .map((name) => name.trim())
   .filter(Boolean);
+
+/** The version of the privacy notice. A person who saw an earlier one is asked again after sign-in. */
+export const NOTICE_VERSION = "2026-12-draft";

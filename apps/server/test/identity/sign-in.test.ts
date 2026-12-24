@@ -1,6 +1,10 @@
+import { createHash } from "node:crypto";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import * as clock from "../../src/clock.ts";
 import { decrypt, encrypt, keyedHash } from "../../src/crypto.ts";
+import { SESSION_COOKIE } from "../../src/http.ts";
+import { measureSystem } from "../../src/metrics.ts";
+import { lastText } from "../../src/sms.ts";
 import { newPhone, startTest, type Test } from "../help.ts";
 import { maker } from "../make.ts";
 
@@ -70,12 +74,172 @@ test("an old code is refused", async () => {
   expect(reply.body.code).toBe("CODE_WRONG");
 });
 
-test("the sixth code request in an hour is refused with the waiting time", async () => {
-  const phone = newPhone();
-  for (let i = 0; i < 5; i++) expect((await t.client().post("/auth/codes", { contact: phone })).status).toBe(202);
-  const refused = await t.client().post("/auth/codes", { contact: phone });
-  expect(refused.status).toBe(429);
-  expect(Number(refused.headers["retry-after"])).toBeGreaterThan(3000);
+/** What the browser does with a small task. */
+function solve({ salt, bits, ends, signature }: { salt: string; bits: number; ends: string; signature: string }) {
+  for (let n = 0; ; n++) {
+    const hash = createHash("sha256").update(`${salt}:${n}`).digest();
+    if (hash.readUInt32BE(0) < 2 ** (32 - bits)) return { "small-task": `${salt}.${n}.${ends}.${signature}` };
+  }
+}
+
+test("many requests for a code cost work and are never refused", async () => {
+  const contact = newPhone();
+  const visitor = t.client();
+  for (let i = 0; i < 5; i++) expect((await visitor.post("/auth/codes", { contact })).status).toBe(202);
+  const asked = await visitor.post("/auth/codes", { contact });
+  expect(asked).toMatchObject({ status: 429, body: { code: "SMALL_TASK", task: { bits: 17 } } });
+  const wrong = { "small-task": `${asked.body.task.salt}.0.${asked.body.task.ends}.${asked.body.task.signature}` };
+  expect((await visitor.post("/auth/codes", { contact }, wrong)).body.task.bits).toBe(18);
+
+  const answer = solve(asked.body.task);
+  // Good for this number and this browser only, and only once.
+  expect((await visitor.post("/auth/codes", { contact: newPhone() }, answer)).status).toBe(202);
+  expect((await visitor.post("/auth/codes", { contact }, answer)).status).toBe(202);
+  expect((await visitor.post("/auth/codes", { contact }, answer)).body.code).toBe("SMALL_TASK");
+}, 40_000);
+
+test("the owner signs in while an attacker works on the same number", async () => {
+  const owner = await t.signIn("Owner");
+  const attacker = t.client();
+  const mine = t.client();
+  for (let i = 0; i < 5; i++) await attacker.post("/auth/codes", { contact: owner.phone });
+
+  const asked = await mine.post("/auth/codes", { contact: owner.phone });
+  expect(asked.body.code).toBe("SMALL_TASK");
+  expect((await mine.post("/auth/codes", { contact: owner.phone }, solve(asked.body.task))).status).toBe(202);
+  const code = t.codeFor(owner.phone);
+
+  // Neither wrong tries nor new codes of another browser touch the code of the owner.
+  await Promise.all(
+    Array.from({ length: 8 }, () => attacker.post("/auth/sessions", { contact: owner.phone, code: "000000" })),
+  );
+  expect((await attacker.post("/auth/sessions", { contact: owner.phone, code })).body.code).toBe("CODE_WRONG");
+  expect((await mine.post("/auth/sessions", { contact: owner.phone, code })).body.id).toBe(owner.id);
+}, 40_000);
+
+test("two hundred people behind one address sign in", async () => {
+  const people = [];
+  for (let i = 0; i < 200; i++) people.push(await t.signIn("Neighbour"));
+  const address = "100.64.0.1";
+  for (const { phone, id } of people) {
+    const visitor = t.client(undefined, address);
+    expect((await visitor.post("/auth/codes", { contact: phone })).status).toBe(202);
+    const reply = await visitor.post("/auth/sessions", { contact: phone, code: t.codeFor(phone) });
+    expect(reply.body.id).toBe(id);
+  }
+}, 120_000);
+
+test("after many new numbers from one address everybody there gets a task, so it tells nothing about a number", async () => {
+  const known = await t.signIn("Known here");
+  const address = "100.64.0.2";
+  for (let i = 0; i < 20; i++) {
+    expect((await t.client(undefined, address).post("/auth/codes", { contact: newPhone() })).status).toBe(202);
+  }
+  // The twenty-first new number starts it.
+  expect((await t.client(undefined, address).post("/auth/codes", { contact: newPhone() })).body.code).toBe(
+    "SMALL_TASK",
+  );
+  const asked = await t.client(undefined, address).post("/auth/codes", { contact: known.phone });
+  expect(asked.body.code).toBe("SMALL_TASK");
+});
+
+test("tries at the same moment are all refused in the normal way", async () => {
+  const contact = newPhone();
+  const visitor = t.client();
+  await visitor.post("/auth/codes", { contact });
+  const wrong = t.codeFor(contact) === "000000" ? "000001" : "000000";
+  const replies = await Promise.all(
+    Array.from({ length: 12 }, () => visitor.post("/auth/sessions", { contact, code: wrong })),
+  );
+  expect(replies.map((reply) => reply.body.code)).toEqual(Array(12).fill("CODE_WRONG"));
+});
+
+test("the total of a day stops text messages, and the person on call is told", async () => {
+  const day = new Date(Date.now() + 5.5 * 3_600_000).toISOString().slice(0, 10);
+  const { rows } = await t.owner.query(
+    `insert into rate_limit (bucket, hits, resets_at) values ($1, 100000, now() + interval '1 day')
+     on conflict (bucket) do update set hits = rate_limit.hits + 100000 returning hits`,
+    [`sms:${day}`],
+  );
+  try {
+    expect((await t.client().post("/auth/codes", { contact: newPhone() })).body.code).toBe("NO_SMS");
+    expect((await t.client().post("/auth/codes", { contact: "someone@example.in" })).status).toBe(202);
+    expect((await measureSystem(t.db)).smsToday).toBeGreaterThanOrEqual(rows[0].hits);
+  } finally {
+    await t.owner.query("update rate_limit set hits = hits - 100000 where bucket = $1", [`sms:${day}`]);
+  }
+});
+
+test("a code is written in the language of the page", async () => {
+  const contact = newPhone();
+  await t.client().post("/auth/codes", { contact }, { "accept-language": "hi" });
+  expect(lastText(contact)).toContain("साइन-इन कोड");
+});
+
+test("a banned person comes in only to appeal", async () => {
+  const person = await t.signIn("Banned");
+  await t.owner.query("update account set status = 'suspended' where id = $1", [person.id]);
+  const visitor = t.client();
+  await visitor.post("/auth/codes", { contact: person.phone });
+  const entered = await visitor.post("/auth/sessions", { contact: person.phone, code: t.codeFor(person.phone) });
+  expect(entered).toMatchObject({ status: 201, body: { appealOnly: true, noticeNeeded: false } });
+  const back = await t.signIn("Banned", person.phone);
+  expect((await back.get("/me/data")).status).toBe(200);
+  expect((await back.post("/offers", {})).body.code).toBe("APPEAL_ONLY");
+
+  // A lifted ban ends that session. It never becomes a full one.
+  await t.owner.query("update account set status = 'active' where id = $1", [person.id]);
+  expect((await back.get("/me")).body.code).toBe("SIGN_IN");
+});
+
+test("a fresh check needs a code sent to the person, and no other code will do", async () => {
+  const person = await t.signIn("Careful");
+  const old = "update session set created_at = now() - interval '1 hour' where account_id = $1";
+  await t.owner.query(old, [person.id]);
+  const change = () => person.post("/auth/passkeys/new");
+  expect((await change()).body.code).toBe("FRESH_CHECK");
+
+  const sent = await person.post("/auth/fresh/codes");
+  expect(sent.body.sentTo).toBe(`******${person.phone.slice(-4)}`);
+  const code = t.codeFor(person.phone);
+  const wrong = code === "000000" ? "000001" : "000000";
+  expect((await person.post("/auth/fresh", { code: wrong })).body.code).toBe("CODE_WRONG");
+  // The code confirms this session. It does not open another one.
+  expect((await person.post("/auth/sessions", { contact: person.phone, code })).body.code).toBe("CODE_WRONG");
+  expect((await person.post("/auth/fresh", { code })).status).toBe(204);
+  expect((await change()).status).toBe(200);
+  expect((await person.post("/auth/fresh", { code })).body.code).toBe("CODE_WRONG");
+
+  await t.owner.query("update session set fresh_until = now() - interval '1 minute' where account_id = $1", [
+    person.id,
+  ]);
+  expect((await change()).body.code).toBe("FRESH_CHECK");
+});
+
+test("a new version of the privacy notice is asked about once, in the language of the page", async () => {
+  const person = await t.signIn("Reader");
+  expect((await person.get("/me")).body.noticeNeeded).toBe(false);
+  await t.owner.query(
+    `insert into consent (account_id, purpose, notice_version, language, given, recorded_at)
+     values ($1, 'service', 'older', 'en', true, now() + interval '1 millisecond')`,
+    [person.id],
+  );
+  expect((await person.get("/me")).body.noticeNeeded).toBe(true);
+  await person.post("/me/consents", { purpose: "service", given: true }, { "accept-language": "hi" });
+  expect((await person.get("/me")).body.noticeNeeded).toBe(false);
+  const { rows } = await t.owner.query(
+    "select notice_version, language from consent where account_id = $1 order by recorded_at desc limit 1",
+    [person.id],
+  );
+  expect(rows[0]).toMatchObject({ language: "hi" });
+  expect(rows[0].notice_version).not.toBe("older");
+});
+
+test("signing out clears the cookie with the attributes it was set with", async () => {
+  const person = await t.signIn("Leaves");
+  const { headers } = await person.delete("/auth/sessions/current");
+  const cleared = [headers["set-cookie"]].flat().find((value) => String(value).startsWith(`${SESSION_COOKIE}=;`));
+  expect(cleared).toMatch(/Path=\/.*HttpOnly.*SameSite=Lax/);
 });
 
 test("known and unknown numbers get the same reply", async () => {
@@ -128,12 +292,16 @@ test("nobody can end another person's session", async () => {
   expect((await a.get("/me")).status).toBe(200);
 });
 
-test("a new device is announced to an existing account", async () => {
+test("a new device is announced to an existing account, a known one is not", async () => {
   const phone = newPhone();
   await t.signIn("Devices", phone);
   const again = await t.signIn("Devices", phone);
-  const { items } = (await again.get("/me/notifications")).body;
-  expect(items.map((item: { template: string }) => item.template)).toEqual(["new_sign_in"]);
+  const announced = async () =>
+    (await again.get("/me/notifications")).body.items.map((item: { template: string }) => item.template);
+  expect(await announced()).toEqual(["new_sign_in"]);
+  await again.post("/auth/codes", { contact: phone });
+  expect((await again.post("/auth/sessions", { contact: phone, code: t.codeFor(phone) })).status).toBe(201);
+  expect(await announced()).toEqual(["new_sign_in"]);
 });
 
 test("another site cannot act for a signed-in person", async () => {
@@ -158,8 +326,9 @@ test("unknown addresses and broken requests get plain errors", async () => {
 test("sign-ins, wrong codes and refused staff access leave events without secrets", async () => {
   const phone = newPhone();
   const person = await t.signIn("Watched", phone);
-  await t.client().post("/auth/codes", { contact: phone });
-  await t.client().post("/auth/sessions", { contact: phone, code: "000000" }, { "user-agent": "Odd browser" });
+  const odd = t.client();
+  await odd.post("/auth/codes", { contact: phone });
+  await odd.post("/auth/sessions", { contact: phone, code: "000000" }, { "user-agent": "Odd browser" });
   await person.get("/staff/queues");
   const events = await eventsOf(person.id);
   expect(events.map((event) => event.kind)).toEqual(["sign_in", "code_wrong", "staff_refused"]);
