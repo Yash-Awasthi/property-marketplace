@@ -131,7 +131,9 @@ export async function fullOffer(trx: Trx, person: Person, id: string) {
   const authority = await trx
     .selectFrom("authority")
     .where("offerId", "=", id)
-    .select(["id", "kind", "result", "note", "documentId", "revokedAt", "createdAt"])
+    .select(["id", "kind", "result", "note", "revokedAt", "createdAt"])
+    // The title of an owner who said yes is theirs. The broker learns only how it stands.
+    .select(sql<string | null>`case when granted_by is null then document_id end`.as("documentId"))
     .orderBy("createdAt")
     .execute();
   const activity = await trx

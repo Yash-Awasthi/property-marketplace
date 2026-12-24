@@ -5,6 +5,7 @@ import { AppError } from "../../errors.ts";
 import { change, idParam } from "../../http.ts";
 import { announce } from "../../live.ts";
 import { settings } from "../../settings.ts";
+import { findCall, mayGoOn } from "../calls.ts";
 import { member, saveMessage } from "./shared.ts";
 
 export function recording(app: FastifyInstance) {
@@ -13,10 +14,11 @@ export function recording(app: FastifyInstance) {
     const { id } = idParam.parse(request.params);
     const { agree } = z.object({ agree: z.boolean() }).parse(request.body);
     return change(request, async (trx, person) => {
-      const call = await trx.selectFrom("callRecord").where("id", "=", id).selectAll().forUpdate().executeTakeFirst();
-      if (!call?.conversationId) throw new AppError("NOT_FOUND");
+      const call = await findCall(trx, person.id, id, true);
+      // No video of a land check is kept.
+      if (!call.conversationId) throw new AppError("NOT_FOUND");
       const conversation = await member(trx, person, call.conversationId);
-      if (call.outcome !== "answered" || call.endedAt) throw new AppError("WRONG_STEP");
+      if (call.outcome !== "answered" || call.endedAt || !(await mayGoOn(trx, call))) throw new AppError("WRONG_STEP");
       const details = { callId: id, agree };
       const text = agree ? "I agree to record this call." : "I do not agree to record this call.";
       await saveMessage(trx, person, conversation.id, { id: crypto.randomUUID(), kind: "system", body: text, details });

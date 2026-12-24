@@ -42,7 +42,7 @@ test("a likely match asks first, then waits for a reviewer and can be merged and
   await make.verify(second);
   for (let i = 0; i < 3; i++) await make.photo(second, made.body.id);
   const paper = await second.post(`/offers/${made.body.id}/authority`, {
-    kind: "power_of_attorney",
+    kind: "title",
     documentId: await make.document(second),
   });
   await second.post(`/offers/${made.body.id}/submit`);

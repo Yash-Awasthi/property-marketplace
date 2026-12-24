@@ -11,11 +11,15 @@ export async function load<T>(path: string, lang: Language, asVisitor = false): 
   // Answers change all the time, so these pages are made for each visit and never during the build.
   await connection();
   // Limits count the visitor, not this server.
-  const from = (await headers()).get("x-forwarded-for");
+  const visitor = await headers();
+  const from = visitor.get("x-forwarded-for");
+  const agent = visitor.get("user-agent");
   const response = await fetch(`${API_URL}/v1${path}`, {
     headers: {
       "accept-language": lang,
       ...(from && { "x-forwarded-for": from }),
+      // Robots are told apart by it when views are counted.
+      ...(agent && { "user-agent": agent }),
       ...(asVisitor && { cookie: (await cookies()).toString() }),
     },
     cache: "no-store",
