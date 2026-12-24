@@ -81,7 +81,7 @@ export default async function Account({ params }: PageProps<"/[lang]/account/[[.
             </a>
           ))}
       </nav>
-      {name !== "messages" && <Ringer lang={lang} />}
+      <Ringer lang={lang} />
       <View lang={lang} id={id} />
     </Page>
   );
