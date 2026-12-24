@@ -1,8 +1,9 @@
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { checkLandAppointments } from "../../src/clock/live-checks.ts";
 import { endSilentCalls } from "../../src/modules/calls.ts";
+import { processMedia } from "../../src/processing.ts";
 import { type Client, startTest, type Test } from "../help.ts";
-import { maker } from "../make.ts";
+import { maker, picture } from "../make.ts";
 
 let t: Test;
 let make: ReturnType<typeof maker>;
@@ -33,15 +34,24 @@ async function plot(name: string) {
 const notices = async (who: Client) =>
   (await who.get("/me/notifications")).body.items.map((item: { template: string }) => item.template) as string[];
 
-/** Stands for the record of the visit itself, which has its own route and tests. */
+/** The record of a visit: two photos taken there and the position of the phone at the pin. */
 async function recordVisit(visitId: string, offerId: string) {
-  await sql(
-    `update site_visit v set visited_at = now(), latitude = p.latitude, longitude = p.longitude,
-       result = 'passed', expires_at = now() + interval '12 months'
-     from offer o join property p on p.id = o.property_id where o.id = v.offer_id and v.id = $1`,
-    [visitId],
+  for (let i = 0; i < 2; i++) {
+    const data = await picture();
+    const made = await reviewer.post(`/staff/site-visits/${visitId}/photos`, { bytes: data.length });
+    await make.upload(reviewer, "media", made.body.id, data);
+    await processMedia(make.worker, made.body.id);
+  }
+  const { rows } = await sql(
+    "select p.latitude, p.longitude from offer o join property p on p.id = o.property_id where o.id = $1",
+    [offerId],
   );
-  await make.evaluate(offerId);
+  const done = await reviewer.post(`/staff/site-visits/${visitId}/complete`, {
+    result: "passed",
+    reason: "Walked the boundary",
+    position: { latitude: rows[0].latitude, longitude: rows[0].longitude, accuracyM: 8 },
+  });
+  expect(done.status).toBe(200);
 }
 
 const visit = async (seller: Client, offerId: string) =>

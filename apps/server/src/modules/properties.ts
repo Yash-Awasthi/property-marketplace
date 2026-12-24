@@ -53,12 +53,13 @@ export async function sellersOf(db: Db, propertyId: string) {
       )`.as("authority"),
       sql<
         string | null
-      >`(select max(completed_at) from live_video_check l where l.offer_id = ${eb.ref("offer.id")} and l.result = 'passed')`.as(
+      >`(select max(completed_at) from live_video_check l where l.offer_id = ${eb.ref("offer.id")} and l.result = 'passed' and coalesce(l.expires_at > now(), true))`.as(
         "liveVideoAt",
       ),
       sql<{ visitedAt: string; staff: string } | null>`(
         select json_build_object('visitedAt', s.visited_at, 'staff', '')
-        from site_visit s where s.offer_id = ${eb.ref("offer.id")} and s.visited_at is not null order by s.visited_at desc limit 1
+        from site_visit s where s.offer_id = ${eb.ref("offer.id")} and s.result = 'passed' and coalesce(s.expires_at > now(), true)
+        order by s.visited_at desc limit 1
       )`.as("siteVisit"),
       sql<{ kind: string; result: string }[]>`(
         select coalesce(json_agg(json_build_object('kind', d.kind, 'result', d.result)), '[]')

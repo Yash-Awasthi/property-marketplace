@@ -87,6 +87,11 @@ const TEXTS: Record<string, [english: string, hindi: string]> = {
     "आपके स्वामित्व के कागज़ स्वीकार नहीं हुए। कारण देखने के लिए खोलें।",
   ],
   correction_passed: ["Your correction was made.", "आपका सुधार कर दिया गया।"],
+  facts_changed: [
+    "Our staff corrected the facts of a property you offer. Open it and see if they are right.",
+    "हमारे कर्मचारियों ने आपकी एक संपत्ति की जानकारी ठीक की है। खोलकर देखें कि सही है या नहीं।",
+  ],
+  site_visit_passed: ["Our visit to your property went well.", "आपकी संपत्ति पर हमारा दौरा सही रहा।"],
   correction_failed: ["Your correction was not accepted.", "आपका सुधार स्वीकार नहीं हुआ।"],
   live_video_passed: ["Your live video check passed.", "आपकी लाइव वीडियो जाँच सही रही।"],
   live_video_failed: [

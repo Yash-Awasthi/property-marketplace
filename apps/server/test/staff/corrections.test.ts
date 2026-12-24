@@ -20,30 +20,117 @@ afterAll(async () => {
   await t.stop();
 });
 
+const sql = (text: string, values: unknown[] = []) => t.owner.query(text, values);
+
+const factsOf = async (id: string) =>
+  (
+    await sql(
+      `select latitude, longitude, area_sqft::float8 as area, location_from, private_unit, boundary_geojson,
+         details -> 'area' as stated,
+         array(select key from property_identity i where i.property_id = p.id order by key) as keys
+       from property p where id = $1`,
+      [id],
+    )
+  ).rows[0];
+
+async function ask(who: Client, id: string, proposed: object) {
+  const asked = await who.post(`/properties/${id}/corrections`, { proposed, reason: "The record is not right" });
+  expect(asked.status).toBe(201);
+  return asked.body.id as string;
+}
+
+async function decide(id: string, result = "passed") {
+  const [reviewer] = await make.reviewers();
+  return reviewer.post(`/staff/corrections/${id}/decision`, { result, reason: "Matches the map" });
+}
+
 test("a correction to a public pin waits for a reviewer and stays in the history", async () => {
   const [reviewer] = await make.reviewers();
   const seller = await t.signIn("Corrector");
   const { propertyId } = await make.live(seller);
   const before = (await t.client().get(`/properties/${propertyId}`)).body.latitude;
-  const asked = await seller.post(`/properties/${propertyId}/corrections`, {
-    proposed: { latitude: before + 0.001 },
-    reason: "The pin was on the neighbour's house",
-  });
+  const id = await ask(seller, propertyId, { latitude: before + 0.0002 });
   expect((await t.client().get(`/properties/${propertyId}`)).body.latitude).toBe(before);
-  await reviewer.post(`/staff/corrections/${asked.body.id}/decision`, { result: "passed", reason: "Matches the map" });
-  expect((await t.client().get(`/properties/${propertyId}`)).body.latitude).toBeCloseTo(before + 0.001, 9);
-  const { rows } = await t.owner.query("select changed_by from property_change where property_id = $1", [propertyId]);
+  expect((await decide(id)).status).toBe(200);
+  expect((await t.client().get(`/properties/${propertyId}`)).body.latitude).toBeCloseTo(before + 0.0002, 9);
+  const { rows } = await sql("select changed_by from property_change where property_id = $1", [propertyId]);
   expect(rows[0].changed_by).toBe(reviewer.id);
+});
+
+test("a correction passes the checks of a new listing", async () => {
+  const seller = await t.signIn("Careless corrector");
+  const { propertyId } = await make.live(seller);
+  const before = await factsOf(propertyId);
+  const { latitude: y, longitude: x } = before;
+  const d = 0.0001;
+
+  const crossed = await ask(seller, propertyId, {
+    boundary: [
+      [x - d, y - d],
+      [x + d, y + d],
+      [x + d, y - d],
+      [x - d, y + d],
+    ],
+  });
+  expect((await decide(crossed)).body.problems.boundary.code).toBe("boundary_crossed");
+
+  const far = await ask(seller, propertyId, { latitude: y + 1 });
+  expect((await decide(far)).body.code).toBe("PIN_FAR");
+
+  const words = await ask(seller, propertyId, { typedAddress: "Lane 4, call 9876543210, Raipur" });
+  expect((await decide(words)).body.problems.typedAddress.code).toBe("contact_in_text");
+
+  expect(await factsOf(propertyId)).toEqual(before);
+  // What cannot be applied can still be refused.
+  expect((await decide(far, "failed")).status).toBe(200);
+});
+
+test("with two live offers both are checked again and both sellers are told", async () => {
+  const owner = await t.signIn("Owner of two");
+  const broker = await t.signIn("Broker of two");
+  const first = await make.live(owner);
+  const other = await make.live(broker, { propertyId: first.propertyId, role: "broker" });
+  const before = await factsOf(first.propertyId);
+
+  const id = await ask(owner, first.propertyId, { latitude: before.latitude + 0.0001, areaSqft: 1450 });
+  expect((await decide(id)).status).toBe(200);
+
+  const after = await factsOf(first.propertyId);
+  expect(after).toMatchObject({ area: 1450, location_from: "map", stated: { value: 1450, unit: "sqft" } });
+  expect(after.keys).toEqual(before.keys);
+  expect(after.private_unit).toBe(before.private_unit);
+  for (const offerId of [first.offerId, other.offerId]) expect(await make.statusOf(offerId)).toBe("live");
+  for (const who of [owner, broker]) {
+    const items = (await who.get("/me/notifications")).body.items;
+    expect(items.map((item: { template: string }) => item.template)).toContain("correction_passed");
+  }
+});
+
+test("a changed pin ends the visit and the call that saw the old one", async () => {
+  const seller = await t.signIn("Plot corrector");
+  const { offerId, propertyId, status } = await make.live(seller, { property: await make.plot("730/1") });
+  expect(status).toBe("live");
+  const before = await factsOf(propertyId);
+  const id = await ask(seller, propertyId, { longitude: before.longitude + 0.0001 });
+  expect((await decide(id)).status).toBe(200);
+  expect(await make.statusOf(offerId)).toBe("checking");
+  const { rows } = await sql(
+    "select kind, result, reason from offer_check where offer_id = $1 and kind in ('live_video', 'site_visit') order by kind",
+    [offerId],
+  );
+  expect(rows).toEqual([
+    { kind: "live_video", result: "expired", reason: "ended" },
+    { kind: "site_visit", result: "expired", reason: "ended" },
+  ]);
 });
 
 test("staff photos from a visit carry a date and staff number, and the seller cannot change them", async () => {
   const [reviewer] = await make.reviewers();
-  const at = new Date(Date.now() + 3_600_000).toISOString();
-  const visit = await seller.post(`/offers/${offerId}/site-visits`, { at });
+  const visitId = await make.book(seller, offerId, "site-visits");
   const data = await picture();
-  expect((await seller.post(`/staff/site-visits/${visit.body.id}/photos`, { bytes: data.length })).status).toBe(403);
-  const made = await reviewer!.post(`/staff/site-visits/${visit.body.id}/photos`, { bytes: data.length });
-  await make.upload(reviewer!, "media", made.body.id, data);
+  expect((await seller.post(`/staff/site-visits/${visitId}/photos`, { bytes: data.length })).status).toBe(403);
+  const made = await reviewer.post(`/staff/site-visits/${visitId}/photos`, { bytes: data.length });
+  await make.upload(reviewer, "media", made.body.id, data);
   await processMedia(make.worker, made.body.id);
   const { media } = (await t.client().get(`/properties/${propertyId}`)).body;
   const photo = media.find((item: { id: string }) => item.id === made.body.id);
