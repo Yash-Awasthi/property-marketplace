@@ -66,6 +66,8 @@ export function offers(app: FastifyInstance) {
             result: body.result,
             reason: body.reason,
             decidedBy: person.id,
+            decidedAt: now,
+            evidence: null,
           })),
         )
         .onConflict((conflict) =>
@@ -73,6 +75,9 @@ export function offers(app: FastifyInstance) {
             result: eb.ref("excluded.result"),
             reason: eb.ref("excluded.reason"),
             decidedBy: eb.ref("excluded.decidedBy"),
+            decidedAt: now,
+            // The others of a dispute were last checked before it began. For the rest the mark of what was shown stays.
+            evidence: body.check === "dispute" ? null : eb.ref("offerCheck.evidence"),
             updatedAt: now,
           })),
         )
