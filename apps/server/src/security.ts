@@ -11,7 +11,8 @@ export type SecurityKind =
   | "passkey_added"
   | "passkey_removed"
   | "account_deleted"
-  | "nominee_read";
+  | "nominee_read"
+  | "many_openings";
 
 /** Kept for a year as evidence. Never put a code, a token or a contact in details. */
 export const recordSecurity = (

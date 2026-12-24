@@ -189,6 +189,10 @@ const TEXTS: Record<string, [english: string, hindi: string]> = {
   ],
   sms_budget: ["Staff: the daily limit for text messages is reached.", "कर्मचारी: एसएमएस की दैनिक सीमा पूरी हो गई।"],
   disk_low: ["Staff: the disk is nearly full. New uploads are stopped.", "कर्मचारी: डिस्क लगभग भर गई है। नए अपलोड रुके हैं।"],
+  many_openings: [
+    "Staff: one person opened many private chats or papers in an hour. Look at the security log.",
+    "कर्मचारी: एक व्यक्ति ने एक घंटे में कई निजी चैट या कागज़ खोले। सुरक्षा लॉग देखें।",
+  ],
   job_late: ["Staff: a scheduled job is late.", "कर्मचारी: एक तय काम देर से चल रहा है।"],
   data_incident: ["Important: a security notice about your account.", "ज़रूरी: आपके खाते के बारे में सुरक्षा सूचना।"],
 };
