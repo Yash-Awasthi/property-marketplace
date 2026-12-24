@@ -31,9 +31,10 @@ beforeAll(async () => {
       place.offers.push(made.offerId);
     }
   };
-  // The 11th and 12th are dear offers that get hidden and closed.
+  // The 11th and 12th are dear offers that get hidden and closed. Two copies of each other one make 30 records.
   await fill(full, "prices-full", 82.2, 12);
   await fill(few, "prices-few", 82.4, 2);
+  for (const offerId of full.offers.slice(0, 10)) await copy(offerId, 2);
   await t.owner.query("update offer set status = 'paused' where id = $1", [full.offers[10]]);
   await t.owner.query("update offer set status = 'closed' where id = $1", [full.offers[11]]);
 }, 180_000);
@@ -42,6 +43,21 @@ afterAll(async () => {
   await t.stop();
 });
 
+/** Copies of one live offer, each on its own copy of the property. */
+const copy = (offerId: string, count: number) =>
+  t.owner.query(
+    `with source as (select * from offer where id = $1),
+     places as (
+       insert into property
+       select (jsonb_populate_record(null::property, to_jsonb(p) || jsonb_build_object('id', uuidv7()))).*
+       from property p, generate_series(1, $2::int) where p.id = (select property_id from source)
+       returning id)
+     insert into offer
+     select (jsonb_populate_record(null::offer, to_jsonb(source) || jsonb_build_object('id', uuidv7(), 'property_id', places.id))).*
+     from source, places`,
+    [offerId, count],
+  );
+
 const item = async (id: string) => {
   const { body } = await viewer.get("/prices?intent=sale&type=home");
   return body.items.find((row: { id: string }) => row.id === id);
@@ -49,14 +65,22 @@ const item = async (id: string) => {
 
 test("percentiles of live offers only", async () => {
   // Offers 1 to 10 cost i * 10,000 paise for each square foot.
-  expect(await item(full.id)).toMatchObject({ records: 10, low: 32_500, middle: 55_000, high: 77_500 });
+  expect(await item(full.id)).toMatchObject({ records: 30, low: 30_000, middle: 55_000, high: 80_000 });
 });
 
-test("under ten records gives no figures", async () => {
+test("under thirty records gives no figures", async () => {
   expect(await item(few.id)).toMatchObject({ records: 2, low: null, middle: null, high: null });
 });
 
 test("an estimate multiplies the same rates by the area", async () => {
   const { body } = await viewer.get(`/estimate?locality=${full.id}&type=home&intent=sale&area=500`);
-  expect(body).toEqual({ records: 10, low: 16_250_000, middle: 27_500_000, high: 38_750_000 });
+  expect(body).toEqual({ records: 30, low: 15_000_000, middle: 27_500_000, high: 40_000_000 });
+});
+
+test("a disputed property is in no figure", async () => {
+  await t.owner.query(
+    "update property set status = 'frozen' where id = (select property_id from offer where id = $1)",
+    [full.offers[0]],
+  );
+  expect(await item(full.id)).toMatchObject({ records: 29, low: null, middle: null, high: null });
 });
