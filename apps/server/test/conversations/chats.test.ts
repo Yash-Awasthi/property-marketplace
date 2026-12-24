@@ -1,8 +1,10 @@
 import sharp from "sharp";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import type { WebSocket } from "ws";
+import { asAccount, sql } from "../../src/db.ts";
 import { env } from "../../src/env.ts";
 import { SESSION_COOKIE } from "../../src/http.ts";
+import { chatPage } from "../../src/modules/conversations/chats.ts";
 import { processDocument } from "../../src/processing.ts";
 import { notifyMessage } from "../../src/worker.ts";
 import { type Client, startTest, type Test } from "../help.ts";
@@ -241,6 +243,151 @@ test("a frozen property takes no new contact, and old chats go on", async () => 
   const reply = await late.post(`/offers/${made.offerId}/conversations`, { message: text("Hello") });
   expect(reply.body.code).toBe("FROZEN");
   expect((await early.post(`/conversations/${id}/messages`, text("Still there?"))).status).toBe(201);
+});
+
+/** Every page of a list, one after the other. */
+async function pages(who: Client, url: string) {
+  const items: { id: string; [key: string]: unknown }[] = [];
+  let after = "";
+  for (let count = 0; count < 100; count++) {
+    const reply = await who.get(`${url}${url.includes("?") ? "&" : "?"}${after}`);
+    expect(reply.status).toBe(200);
+    items.push(...reply.body.items);
+    if (!reply.body.next) return items;
+    after = `after=${encodeURIComponent(reply.body.next)}`;
+  }
+  throw new Error("the list has no end");
+}
+const ids = (rows: { id: string }[]) => rows.map((row) => row.id);
+
+test("500 chats and 300 offers are listed to the last one, in order, with filters", { timeout: 120_000 }, async () => {
+  const busy = await t.signIn("Busy seller");
+  const [asha, ravi, meena] = await Promise.all(["Asha Verma", "Ravi Kumar", "Meena Nair"].map((n) => t.signIn(n)));
+  await t.owner.query(
+    `with source as (select * from offer where id = $1), places as (
+       insert into property (type, state_code, locality_id, typed_address, pin_code, latitude, longitude, location_from, area_sqft)
+       select 'home', p.state_code, p.locality_id, 'House ' || n || ', Station Road', p.pin_code, p.latitude, p.longitude, 'map', 900
+       from property p join source s on s.property_id = p.id cross join generate_series(1, 300) n returning id)
+     insert into offer (property_id, seller_id, seller_role, intent, status, price_paise, authority_checked_at, rule_set_id, published_at, availability_confirmed_at)
+     select places.id, $2, 'owner', 'sale', 'live', 100000, now(), source.rule_set_id, now(), now() from places, source`,
+    [offerId, busy.id],
+  );
+  // Seven chats share each time, so pages have to break ties.
+  for (const [buyer, count] of [
+    [asha!, 300],
+    [ravi!, 195],
+    [meena!, 5],
+  ] as const) {
+    await t.owner.query(
+      `insert into conversation (offer_id, buyer_id, seller_id, last_message_at)
+       select id, $2, $1, now() - make_interval(mins => (row_number() over (order by id))::int / 7)
+       from offer where seller_id = $1 order by id limit $3`,
+      [busy.id, buyer.id, count],
+    );
+  }
+  await t.owner.query("update conversation set last_message_at = null where buyer_id = $1", [meena!.id]);
+  await t.owner.query("analyze conversation");
+  const inOrder = async (where = "true", values: unknown[] = []) =>
+    ids(
+      (
+        await t.owner.query(
+          `select id from conversation where seller_id = $1 and ${where} order by last_message_at desc nulls last, id`,
+          [busy.id, ...values],
+        )
+      ).rows,
+    );
+
+  const all = await pages(busy, "/conversations");
+  expect(all).toHaveLength(500);
+  expect(ids(all)).toEqual(await inOrder());
+  expect(ids(await pages(busy, "/conversations?q=meena&limit=2"))).toEqual(await inOrder("buyer_id = $2", [meena!.id]));
+  expect(ids(await pages(busy, "/conversations?q=ravi%20K"))).toEqual(await inOrder("buyer_id = $2", [ravi!.id]));
+  expect(ids(await pages(asha!, "/conversations?q=busy&limit=70"))).toHaveLength(300);
+  expect((await busy.get("/conversations?q=%25")).body.items).toEqual([]);
+
+  const one = all[0]!;
+  const ofProperty = await pages(busy, `/conversations?property=${one.propertyId}&limit=1`);
+  expect(ids(ofProperty)).toEqual(await inOrder("offer_id = $2", [one.offerId]));
+
+  await t.owner.query("update offer set status = 'closed' where id = $1", [one.offerId]);
+  await t.owner.query("update conversation set last_message_at = now() - interval '91 days' where offer_id = $1", [
+    one.offerId,
+  ]);
+  const closed = await inOrder("offer_id = $2", [one.offerId]);
+  expect(ids(await pages(busy, "/conversations?state=closed"))).toEqual(closed);
+  expect(await pages(busy, "/conversations?state=open")).toHaveLength(500 - closed.length);
+  expect((await busy.get("/conversations?after=nonsense")).status).toBe(400);
+
+  const { rows } = await t.owner.query("select id from offer where seller_id = $1 order by updated_at desc, id", [
+    busy.id,
+  ]);
+  const first = await busy.get("/me/offers");
+  expect(first.body.items).toHaveLength(200);
+  expect(first.body.next).toBeTruthy();
+  expect(ids(await pages(busy, "/me/offers"))).toEqual(ids(rows));
+  expect(ids(await pages(busy, "/me/offers?limit=7&state=closed"))).toEqual([one.offerId]);
+  expect(ids(await pages(busy, `/me/offers?property=${one.propertyId}`))).toEqual([one.offerId]);
+  expect(await pages(busy, "/me/offers?q=station%20road&limit=90")).toHaveLength(300);
+  expect(await pages(busy, "/me/offers?q=shankar%20nagar")).toHaveLength(300);
+  expect(await pages(busy, "/me/offers?q=nowhere")).toEqual([]);
+
+  const plan = await asAccount(t.db, busy.id, async (trx) => {
+    await sql`set local enable_seqscan = off`.execute(trx);
+    await sql`set local enable_bitmapscan = off`.execute(trx);
+    return sql`explain ${chatPage(busy.id, 101, {})}`.execute(trx);
+  });
+  expect(JSON.stringify(plan.rows)).toContain("conversation_seller_last");
+});
+
+test("the door number shows from the confirmed visit until 30 days after a completed one", async () => {
+  await t.owner.query("update property set private_unit = 'B-204' where id = $1", [propertyId]);
+  const buyer = await t.signIn("Visitor at the door");
+  const id = await start(buyer);
+  const door = async () => (await buyer.get(`/conversations/${id}`)).body.privateUnit;
+  const { rows } = await t.owner.query(
+    "insert into visit (conversation_id, starts_at, status, proposed_by) values ($1, now(), 'proposed', $2) returning id",
+    [id, buyer.id],
+  );
+  const visit = (status: string, days: number) =>
+    t.owner.query("update visit set status = $2, starts_at = now() - make_interval(days => $3) where id = $1", [
+      rows[0].id,
+      status,
+      days,
+    ]);
+  expect(await door()).toBeNull();
+  await visit("confirmed", 0);
+  expect(await door()).toBe("B-204");
+  await visit("completed", 29);
+  expect(await door()).toBe("B-204");
+  await visit("completed", 31);
+  expect(await door()).toBeNull();
+  await visit("cancelled", 0);
+  expect(await door()).toBeNull();
+});
+
+test("a chat closes 90 days after the last message of an ended offer, and can still be read", async () => {
+  const other = await t.signIn("Ending seller");
+  const made = await make.live(other);
+  const buyer = await t.signIn("Late writer");
+  const id = await start(buyer, "Hello", made.offerId);
+  const quiet = (days: number) =>
+    t.owner.query("update conversation set last_message_at = now() - make_interval(days => $2) where id = $1", [
+      id,
+      days,
+    ]);
+  const closedAt = async () => (await buyer.get(`/conversations/${id}`)).body.closedAt;
+  const write = () => buyer.post(`/conversations/${id}/messages`, text("Still there?"));
+
+  await quiet(91);
+  expect(await closedAt()).toBeNull();
+  await t.owner.query("update offer set status = 'closed' where id = $1", [made.offerId]);
+  expect(await closedAt()).toBeTruthy();
+  expect((await write()).body.code).toBe("WRONG_STEP");
+  expect(await messagesOf(buyer, id)).toHaveLength(1);
+
+  await quiet(89);
+  expect(await closedAt()).toBeNull();
+  expect((await write()).status).toBe(201);
 });
 
 test("many unread messages make one notice, without their text", async () => {

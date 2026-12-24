@@ -1,6 +1,6 @@
 import * as webpush from "web-push";
 import { decrypt } from "./crypto.ts";
-import { type Db, now, sql, type Trx } from "./db.ts";
+import type { Db } from "./db.ts";
 import { env } from "./env.ts";
 import { DEFAULT_CHANNELS, oneMessage, type Topic } from "./notify.ts";
 import { type Delivery, deliverText } from "./sms.ts";
@@ -104,27 +104,4 @@ export async function deliver(db: Db, notice: Notice): Promise<Delivery> {
   if (result === "sent" || result === "failed" || !(await mayUse(db, notice, other, result))) return result;
   const second = await by(other);
   return second === "no_address" ? result : second;
-}
-
-/**
- * For the caller that marks the row as sent before the call, in the same transaction. It throws when a try
- * failed. Where no try can succeed, it takes the mark back and saves why.
- */
-export async function sendOutside(trx: Trx, notice: Notice & { text?: string; url?: string }): Promise<void> {
-  const result = await deliver(trx, notice);
-  if (result === "failed") throw new Error(result);
-  await trx
-    .updateTable("notification")
-    .set(
-      result === "sent"
-        ? { result, handedOverAt: now }
-        : // Far in the future: not picked again, and not counted as given up.
-          { result, sentAt: null, nextTryAt: sql`'infinity'::timestamptz` },
-    )
-    .where("accountId", "=", notice.accountId)
-    .where("channel", "=", notice.channel)
-    .where("template", "=", notice.template)
-    // now() is the same for the whole transaction, so only the row that was just marked matches.
-    .where("sentAt", "=", now)
-    .execute();
 }

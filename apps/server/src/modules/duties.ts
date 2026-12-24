@@ -4,12 +4,12 @@ import { audit } from "../audit.ts";
 import { decrypt } from "../crypto.ts";
 import { asAccount, now, sql, type Trx } from "../db.ts";
 import { AppError } from "../errors.ts";
-import { move } from "../files.ts";
 import { change, idParam, type Person, signedIn, staff } from "../http.ts";
 import { notify } from "../notify.ts";
-import { evaluateOffer, setStatus } from "../publishing.ts";
+import { setStatus } from "../publishing.ts";
 import { recordSecurity } from "../security.ts";
 import { settings } from "../settings.ts";
+import { type AfterCommit, keepForOrder } from "../take-down.ts";
 
 const reason = z.string().trim().min(5).max(2000);
 const past = z.iso.datetime({ offset: true }).transform((text, ctx) => {
@@ -66,8 +66,9 @@ export async function duties(app: FastifyInstance) {
   app.get("/staff/orders", async (request) => {
     const person = staff(request, "reviewer");
     const { all } = z.object({ all: z.stringbool().default(false) }).parse(request.query);
-    const items = await asAccount(db, person.id, (trx) =>
-      trx
+    const items = await asAccount(db, person.id, async (trx) => {
+      await audit(trx, person.id, "order.read", { type: "order", id: null }, null);
+      return trx
         .selectFrom("legalOrder")
         .$if(!all, (query) => query.where("decidedAt", "is", null))
         .selectAll()
@@ -81,8 +82,8 @@ export async function duties(app: FastifyInstance) {
         .orderBy(sql`decided_at is not null`)
         .orderBy("dueAt")
         .limit(100)
-        .execute(),
-    );
+        .execute();
+    });
     return { items };
   });
 
@@ -142,7 +143,9 @@ export async function duties(app: FastifyInstance) {
     const body = z
       .strictObject({ action: z.enum(["removed", "information_given", "kept_safe", "refused"]), outcome: reason })
       .parse(request.body);
-    return change(request, async (trx, person) => {
+    // Files move only after the order is saved.
+    let moveFiles: AfterCommit = async () => {};
+    const decided = await change(request, async (trx, person) => {
       const order = await openOrder(trx, id);
       if (order.decidedAt) throw new AppError("WRONG_STEP");
       const people = await peopleIn(trx, order.subjectType as (typeof SUBJECTS)[number], order.subjectId);
@@ -151,15 +154,7 @@ export async function duties(app: FastifyInstance) {
       if (body.action === "removed") {
         const subject = order.subjectId;
         if (order.subjectType === "media") {
-          const photo = await trx
-            .updateTable("media")
-            .set({ state: "rejected", rejectedReason: order.secret ? "kept_aside" : "removed_by_order" })
-            .where("id", "=", subject)
-            .returning("offerId")
-            .executeTakeFirstOrThrow();
-          await evaluateOffer(trx, photo.offerId);
-          // Closed to the public at once, and kept as evidence.
-          await move(`public/${subject}`, `held/${subject}`);
+          moveFiles = await keepForOrder(trx, subject!, { secret: order.secret });
         } else if (order.subjectType === "offer" || order.subjectType === "property") {
           const offers = await trx
             .selectFrom("offer")
@@ -189,6 +184,8 @@ export async function duties(app: FastifyInstance) {
       }
       return saved;
     });
+    await moveFiles();
+    return decided;
   });
 
   app.post("/staff/orders/:id/holds", async (request, reply) => {
@@ -229,8 +226,9 @@ export async function duties(app: FastifyInstance) {
 
   app.get("/staff/incidents", async (request) => {
     const person = staff(request, "admin");
-    const items = await asAccount(db, person.id, (trx) =>
-      trx
+    const items = await asAccount(db, person.id, async (trx) => {
+      await audit(trx, person.id, "incident.read", { type: "incident", id: null }, null);
+      return trx
         .selectFrom("dataIncident")
         .selectAll()
         .select((eb) => [
@@ -244,8 +242,8 @@ export async function duties(app: FastifyInstance) {
         .orderBy(sql`closed_at is not null`)
         .orderBy("noticedAt", "desc")
         .limit(100)
-        .execute(),
-    );
+        .execute();
+    });
     return { items };
   });
 

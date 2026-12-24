@@ -2,6 +2,7 @@ import { rename, writeFile } from "node:fs/promises";
 import pg from "pg";
 import { decrypt, decryptFile, encrypt, encryptFile, keyedHash, needsNewKey } from "./crypto.ts";
 import { load, pathOf } from "./files.ts";
+import { settings } from "./settings.ts";
 
 const BATCH = 500;
 
@@ -23,10 +24,17 @@ export async function rotate(ownerUrl: string) {
   await client.connect();
   const done = { contacts: 0, papers: 0, missing: 0, unreadable: 0 };
   try {
+    // A request to an owner that is over keeps no hash, so it does not hold an old key back.
+    await client.query(
+      `update authority set owner_contact_hash = null
+       where owner_contact_hash is not null and coalesce(ends_at, created_at + make_interval(days => $1)) <= now()`,
+      [settings.ownerRequests.endDays],
+    );
     for (const [table, id, encrypted, hash] of [
       ["account", "id", "phone_encrypted", "phone_hash"],
       ["account", "id", "email_encrypted", "email_hash"],
       ["nominee", "account_id", "contact_encrypted", null],
+      ["professional", "id", "contact_encrypted", null],
     ] as const) {
       for (let after = "00000000-0000-0000-0000-000000000000"; ; ) {
         const { rows } = await client.query(

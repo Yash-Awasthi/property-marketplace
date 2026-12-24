@@ -19,7 +19,7 @@ import { pipeline } from "node:stream/promises";
 import { createGunzip, createGzip } from "node:zlib";
 import pg from "pg";
 import { from as copyFrom, to as copyTo } from "pg-copy-streams";
-import { prepareJobs, startJobs, stopJobs } from "./jobs.ts";
+import { mediaJob, prepareJobs, startJobs, stopJobs } from "./jobs.ts";
 import { migrate } from "./migrate.ts";
 
 const MARK = Buffer.from("NKB1");
@@ -310,9 +310,9 @@ export async function restore(options: {
 
     // Waiting jobs are not in a backup. File checks that were not finished start again.
     const boss = await startJobs(options.ownerUrl);
-    const { rows: media } = await client.query("select id from media where state = 'checking'");
+    const { rows: media } = await client.query("select id, kind from media where state = 'checking'");
     const { rows: papers } = await client.query("select id from document where state = 'checking'");
-    for (const row of media) await boss.send("media.process", { mediaId: row.id });
+    for (const row of media) await boss.send(mediaJob(row.kind), { mediaId: row.id });
     for (const row of papers) await boss.send("document.process", { documentId: row.id });
     await stopJobs();
     return { id, tables: manifest.tables.length, files: manifest.files.length, deletedAgain: deletedAgain ?? 0 };

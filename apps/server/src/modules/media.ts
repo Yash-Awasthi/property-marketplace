@@ -10,7 +10,7 @@ import { env } from "../env.ts";
 import { AppError } from "../errors.ts";
 import { load, openSealed, publicRoot, TooLarge, writePart } from "../files.ts";
 import { change, idParam, languageOf, limit, signedIn } from "../http.ts";
-import { enqueue } from "../jobs.ts";
+import { enqueue, mediaJob } from "../jobs.ts";
 import { pageCount, pagePicture } from "../paper-pages.ts";
 import { evaluateOffer } from "../publishing.ts";
 import { recordSecurity } from "../security.ts";
@@ -240,8 +240,10 @@ export async function media(app: FastifyInstance) {
         .returning("id")
         .executeTakeFirst();
       if (!row) throw new AppError("WRONG_STEP");
-      if (table === "media") await enqueue(trx, "media.process", { mediaId: id });
-      else await enqueue(trx, "document.process", { documentId: id });
+      if (table === "media") {
+        const { kind } = await trx.selectFrom("media").where("id", "=", id).select("kind").executeTakeFirstOrThrow();
+        await enqueue(trx, mediaJob(kind), { mediaId: id });
+      } else await enqueue(trx, "document.process", { documentId: id });
     });
     return reply.status(202).send({ state: "checking" });
   });
