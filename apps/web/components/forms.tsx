@@ -1,11 +1,13 @@
 "use client";
 
-import { type ReactNode, useEffect, useId, useRef, useState } from "react";
-import type { ApiError } from "@/lib/api";
+import { type FormEvent, type ReactNode, useEffect, useId, useRef, useState } from "react";
+import { createRoot } from "react-dom/client";
+import { type ApiError, api, onFreshCheck } from "@/lib/api";
+import { duration } from "@/lib/format";
 import type { Language } from "@/lib/site";
 import { pick } from "@/lib/text";
 import ui from "./ui.module.css";
-import { signInPath } from "./use";
+import { signInPath, useAction } from "./use";
 
 interface FieldProps {
   label: string;
@@ -65,15 +67,31 @@ export function Choices<T extends string>({
   );
 }
 
-/** Says what went wrong, moves the reader to it, and gives a number for support. */
-export function Problem({ error, lang }: { error: ApiError | null; lang: Language }) {
+/** The seconds the server asked us to wait, until they have passed. */
+function useWait(error: ApiError | null): number {
+  const wait = typeof error?.extra.retryAfter === "number" ? error.extra.retryAfter : 0;
+  const [passed, setPassed] = useState<ApiError | null>(null);
+  useEffect(() => {
+    if (!wait) return;
+    const timer = setTimeout(() => setPassed(error), wait * 1000);
+    return () => clearTimeout(timer);
+  }, [error, wait]);
+  return passed === error ? 0 : wait;
+}
+
+/** These have their own way on, so sending the same thing again is not offered. */
+const OWN_WAY = ["SIGN_IN", "RESTRICTED", "APPEAL_ONLY", "CHANGED", "VERSION_NEEDED"];
+
+/** Says what went wrong, moves the reader to it, shows the way on, and gives a number for support. */
+export function Problem({ error, lang, retry }: { error: ApiError | null; lang: Language; retry?: () => void }) {
   const ref = useRef<HTMLDivElement>(null);
+  const wait = useWait(error);
   useEffect(() => {
     if (error) ref.current?.focus();
   }, [error]);
   if (!error) return null;
   const t = pick(lang);
-  const fields = Object.values(error.fields);
+  const fields = [...new Set(Object.values(error.fields))];
   return (
     <div ref={ref} role="alert" tabIndex={-1} className={`${ui.note} ${ui.alarm}`}>
       <p>
@@ -87,6 +105,30 @@ export function Problem({ error, lang }: { error: ApiError | null; lang: Languag
         </ul>
       )}
       {error.code === "SIGN_IN" && <a href={signInPath(lang)}>{t("Sign in", "साइन इन करें")}</a>}
+      {error.code === "RESTRICTED" && (
+        <a href={`/${lang}/account`}>{t("See why and appeal in your account", "अपने खाते में कारण देखें और अपील करें")}</a>
+      )}
+      {error.code === "APPEAL_ONLY" && <a href={`/${lang}/appeal`}>{t("Appeal", "अपील करें")}</a>}
+      {(error.code === "CHANGED" || error.code === "VERSION_NEEDED") && (
+        <>
+          <p>{t("There is a newer version.", "एक नया रूप मौजूद है।")}</p>
+          <button type="button" className={`${ui.button} ${ui.quiet}`} onClick={() => location.reload()}>
+            {t("Load the newer version", "नया रूप खोलें")}
+          </button>
+        </>
+      )}
+      {typeof error.extra.retryAfter === "number" && (
+        <p>
+          {wait
+            ? t(`You can try again after ${duration(wait, lang)}.`, `${duration(wait, lang)} बाद फिर कोशिश कर सकते हैं।`)
+            : t("You can try again now.", "अब फिर कोशिश कर सकते हैं।")}
+        </p>
+      )}
+      {retry && !OWN_WAY.includes(error.code) && (
+        <button type="button" className={`${ui.button} ${ui.quiet}`} disabled={wait > 0} onClick={retry}>
+          {t("Try again", "फिर कोशिश करें")}
+        </button>
+      )}
       {error.status >= 500 && typeof error.extra.requestId === "string" && (
         <p className={ui.help}>
           {t("Number for support:", "सहायता के लिए नंबर:")} {error.extra.requestId}
@@ -107,12 +149,7 @@ export function Waiting({ error, lang, retry }: { error: ApiError | null; lang: 
   if (error) {
     return (
       <div className={ui.stack}>
-        <Problem error={error} lang={lang} />
-        {error.code !== "SIGN_IN" && (
-          <button type="button" className={`${ui.button} ${ui.quiet}`} onClick={retry}>
-            {t("Try again", "फिर कोशिश करें")}
-          </button>
-        )}
+        <Problem error={error} lang={lang} retry={retry} />
       </div>
     );
   }
@@ -124,6 +161,110 @@ export function Waiting({ error, lang, retry }: { error: ApiError | null; lang: 
     </p>
   );
 }
+
+/** A code or a passkey, asked for on top of the page before a sensitive change. */
+function FreshCheck({ lang, done }: { lang: Language; done: (confirmed: boolean) => void }) {
+  const t = pick(lang);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [sentTo, setSentTo] = useState<string | null>(null);
+  const [code, setCode] = useState("");
+  const { busy, error, run } = useAction();
+  useEffect(() => dialog.current?.showModal(), []);
+  const send = () =>
+    run(async () => {
+      setSentTo((await api<{ sentTo: string }>("/auth/fresh/codes", { method: "POST" })).sentTo);
+    });
+  const check = async (event: FormEvent) => {
+    event.preventDefault();
+    const confirmed = await run(async () => {
+      await api("/auth/fresh", { method: "POST", body: { code } });
+      return true;
+    });
+    if (confirmed) done(true);
+  };
+  const withPasskey = async () => {
+    const confirmed = await run(async () => {
+      const { startAuthentication } = await import("@simplewebauthn/browser");
+      const optionsJSON = await api<Parameters<typeof startAuthentication>[0]["optionsJSON"]>(
+        "/auth/fresh/passkey/new",
+        {
+          method: "POST",
+        },
+      );
+      const answer = await startAuthentication({ optionsJSON }).catch(() => null);
+      if (!answer) return false;
+      await api("/auth/fresh/passkey", { method: "POST", body: answer });
+      return true;
+    });
+    if (confirmed) done(true);
+  };
+  return (
+    <dialog
+      ref={dialog}
+      style={{ width: "min(26rem, calc(100% - 2rem))" }}
+      aria-labelledby="fresh-title"
+      onCancel={(event) => {
+        event.preventDefault();
+        done(false);
+      }}
+    >
+      <div className={ui.stack}>
+        <h2 id="fresh-title">{t("Confirm that it is you", "पुष्टि करें कि यह आप ही हैं")}</h2>
+        {sentTo === null ? (
+          <button type="button" className={ui.button} disabled={busy} onClick={send}>
+            {t("Send me a code", "मुझे कोड भेजें")}
+          </button>
+        ) : (
+          <form className={ui.stack} onSubmit={check}>
+            <Field label={t("Code", "कोड")} help={`${t("Sent to", "यहाँ भेजा गया:")} ${sentTo}`}>
+              {(field) => (
+                <input
+                  {...field}
+                  className={ui.input}
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  required
+                  value={code}
+                  onChange={(event) => setCode(event.target.value.trim())}
+                />
+              )}
+            </Field>
+            <button type="submit" className={ui.button} disabled={busy}>
+              {t("Confirm", "पुष्टि करें")}
+            </button>
+          </form>
+        )}
+        <button type="button" className={`${ui.button} ${ui.quiet}`} disabled={busy} onClick={withPasskey}>
+          {t("Use my passkey", "पासकी से पुष्टि करें")}
+        </button>
+        <Problem error={error} lang={lang} />
+        <button type="button" className={`${ui.button} ${ui.quiet}`} onClick={() => done(false)}>
+          {t("Cancel", "रद्द करें")}
+        </button>
+      </div>
+    </dialog>
+  );
+}
+
+let asking: Promise<boolean> | undefined;
+
+/** Requests that need the check at the same time share one dialog. */
+function askFresh(): Promise<boolean> {
+  asking ??= new Promise((resolve) => {
+    const host = document.body.appendChild(document.createElement("div"));
+    const root = createRoot(host);
+    const done = (confirmed: boolean) => {
+      asking = undefined;
+      root.unmount();
+      host.remove();
+      resolve(confirmed);
+    };
+    root.render(<FreshCheck lang={document.documentElement.lang === "hi" ? "hi" : "en"} done={done} />);
+  });
+  return asking;
+}
+
+onFreshCheck(askFresh);
 
 export function Badge({ tone, children }: { tone?: "good" | "wait" | "bad"; children: ReactNode }) {
   return (
