@@ -11,7 +11,9 @@
     "typecheck": "pnpm -r typecheck",
     "lint": "biome check .",
     "test": "vitest run",
-    "check": "pnpm lint && pnpm typecheck && pnpm test && pnpm build"
+    "check:borders": "node scripts/check-borders.mjs",
+    "check:plan": "node scripts/check-plan-files.mjs",
+    "check": "pnpm lint && pnpm check:borders && pnpm typecheck && pnpm test && pnpm build"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.11",
