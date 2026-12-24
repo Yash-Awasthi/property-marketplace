@@ -28,7 +28,7 @@ export default defineConfig({
     {
       name: "phone",
       dependencies: ["sign-in"],
-      testMatch: ["landing.spec.ts", "screens.spec.ts"],
+      testMatch: ["landing.spec.ts", "public.spec.ts", "account.spec.ts", "staff.spec.ts"],
       use: { ...devices["Pixel 7"] },
     },
   ],
