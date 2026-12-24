@@ -16,6 +16,7 @@ import { endUnansweredReferrals } from "./clock/referrals.ts";
 import { refundBrokenPromises } from "./clock/refunds.ts";
 import { deleteOldChats, deleteOldData } from "./clock/retention.ts";
 import { findSignals } from "./clock/signals.ts";
+import { applyStateRules } from "./clock/states.ts";
 import { publishTrustReport } from "./clock/trust-report.ts";
 import { remindVisits } from "./clock/visits.ts";
 import type { Db } from "./db.ts";
@@ -24,6 +25,7 @@ import { switches } from "./settings.ts";
 import { endHidden } from "./take-down.ts";
 
 export {
+  applyStateRules,
   checkFilesAgain,
   deleteOldChats,
   deleteOldData,
@@ -60,6 +62,7 @@ export const TASKS: readonly Task[] = [
   { name: "live-checks", every: 60, limit: 300, run: checkLandAppointments },
   { name: "checks", every: 60, limit: 300, run: endOldChecks },
   { name: "files", every: 60, limit: 60, run: checkFilesAgain },
+  { name: "states", every: 60, limit: 300, run: applyStateRules },
   { name: "owner-requests", every: 300, limit: 60, run: endOwnerRequests },
   { name: "referrals", every: 300, limit: 60, run: endUnansweredReferrals },
   { name: "refunds", every: 300, limit: 60, run: refundBrokenPromises },
