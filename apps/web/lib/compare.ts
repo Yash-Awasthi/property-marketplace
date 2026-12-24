@@ -1,3 +1,5 @@
+import { api, looksSignedIn } from "./api";
+
 const KEY = "compare";
 
 /** Kept on this device, so comparing needs no account. */
@@ -15,5 +17,7 @@ export function choose(ids: string[]): string[] {
   try {
     localStorage.setItem(KEY, JSON.stringify(next));
   } catch {}
+  // With an account the list follows the person to other devices. Losing this copy loses nothing here.
+  if (looksSignedIn()) api("/me/comparison", { method: "PUT", body: { properties: next } }).catch(() => {});
   return next;
 }

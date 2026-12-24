@@ -1,15 +1,15 @@
 # Interface between website and server
 
-Status: draft 1, 24 December 2026. The machine-readable version (OpenAPI) will be generated from the code, so it cannot drift from what runs.
+Status: draft 2, 24 December 2026. Matches the code in `apps/server/src/modules`. Every request is checked there with a schema.
 
 ## 1. General rules
 
 - Base path `/v1`. JSON in UTF-8. Times in UTC. Money in paise as whole numbers, named with `Paise`.
-- Sign-in uses a secure cookie. Requests that change data also need a same-site check and a token.
+- Sign-in uses a secure cookie that pages cannot read. A request that changes data is refused when it comes from another site.
 - Every change request carries `Idempotency-Key`, a unique value made by the browser. Repeating it returns the first result.
 - Editing carries `If-Match` with the version. If someone else saved first, the reply is 409 with the newer version.
-- Lists use `limit`, at most 50, and `after`, an opaque position marker.
-- Unknown fields are refused. Limits apply per account, device and network.
+- Search uses `after`, an opaque position marker. Other lists are short and return the newest first.
+- Limits apply per account, contact and network address.
 - Private replies are marked never to be cached.
 
 ### Errors
@@ -43,14 +43,17 @@ Status: draft 1, 24 December 2026. The machine-readable version (OpenAPI) will b
 | Method and path                     | Purpose                                 | Who    |
 | ----------------------------------- | --------------------------------------- | ------ |
 | POST `/auth/codes`                  | Send a one-time code                    | Anyone |
-| POST `/auth/sessions`               | Sign in with a code or passkey          | Anyone |
+| POST `/auth/sessions`               | Sign in with a code                     | Anyone |
+| POST `/auth/passkey-sessions/new`, `/auth/passkey-sessions` | Sign in with a passkey | Anyone |
 | GET `/auth/sessions`                | List sessions                           | Self   |
 | DELETE `/auth/sessions/{id}`        | End a session                           | Self   |
 | GET, POST, DELETE `/auth/passkeys`  | Manage passkeys                         | Self   |
 | GET, PUT `/me/notification-choices` | Choose alerts, channels and quiet hours | Self   |
 | GET, PATCH `/me`                    | Profile and language                    | Self   |
 | GET, POST `/me/consents`            | See or change consent                   | Self   |
-| POST `/me/data-requests`            | Download, correct or delete data        | Self   |
+| GET `/me/data`                      | Download own data                       | Self   |
+| POST `/me/data-requests`            | Correct or delete data                  | Self   |
+| GET `/me/notifications`, POST `/me/notifications/read` | Notices | Self   |
 | GET, POST `/me/verifications`       | See or start checks                     | Self   |
 
 ### Properties and offers
@@ -64,6 +67,7 @@ Status: draft 1, 24 December 2026. The machine-readable version (OpenAPI) will b
 | POST `/offers/{id}/confirm-availability`            | Confirm it is still available                        | Seller                  |
 | POST `/offers/{id}/close`                           | Mark sold, let or withdrawn                          | Seller                  |
 | POST `/offers/{id}/authority`                       | Add ownership evidence or request owner consent      | Seller                  |
+| POST `/offers/{id}/papers`                          | Add one paper of the state's checklist               | Seller                  |
 | DELETE `/properties/{id}/broker-consents/{offerId}` | Withdraw a broker's consent                          | Verified owner          |
 | POST `/properties/{id}/corrections`                 | Ask to correct the pin, address, area or boundary    | Seller on that property |
 | GET `/properties/{id}`                              | Public property page data                            | Anyone                  |
@@ -74,8 +78,10 @@ Status: draft 1, 24 December 2026. The machine-readable version (OpenAPI) will b
 
 | Method and path             | Purpose                                         | Who                                    |
 | --------------------------- | ----------------------------------------------- | -------------------------------------- |
-| POST `/offers/{id}/media`   | Start a resumable upload and get part links     | Seller                                 |
-| POST `/media/{id}/complete` | Finish and send for checks                      | Seller                                 |
+| POST `/offers/{id}/media`   | Start a resumable upload     | Seller                                 |
+| GET, PATCH `/uploads/{media or document}/{id}` | Ask for the saved position, or send the next part | Uploader |
+| POST `/uploads/{media or document}/{id}/complete` | Finish and send for checks | Uploader |
+| POST `/documents`           | Start the upload of a private paper             | Self                                   |
 | PATCH, DELETE `/media/{id}` | Order, label or remove                          | Seller                                 |
 | GET `/documents/{id}/link`  | A link that lasts 5 minutes. The view is logged | Owner of the file or assigned reviewer |
 
@@ -95,9 +101,10 @@ Status: draft 1, 24 December 2026. The machine-readable version (OpenAPI) will b
 | ----------------------------------------- | --------------------------------------------- | ----------------------- |
 | POST `/offers/{id}/conversations`         | Contact one chosen seller                     | Signed in               |
 | GET `/conversations`                      | Own conversations                             | Self                    |
-| GET, POST `/conversations/{id}/messages`  | Read or send. Reading accepts `afterSequence` | Members                 |
+| GET, POST `/conversations/{id}/messages`  | Read or send. Reading accepts `afterSequence` and `beforeSequence`. A message may name an uploaded file | Members                 |
 | PUT `/conversations/{id}/call-permission` | Allow or stop calls                           | Members                 |
-| POST `/conversations/{id}/calls`          | Get a pass for one call                       | Members with permission |
+| POST `/conversations/{id}/calls`          | Ring the other person                         | Members with permission |
+| POST `/calls/{id}/{action}`               | Answer, decline or end                        | Members                 |
 | POST `/conversations/{id}/visits`         | Propose a visit                               | Members                 |
 | POST `/visits/{id}/{action}`              | Accept, change, cancel or complete            | Members                 |
 | POST `/visits/{id}/share`                 | Create a private safety link                  | Members                 |
@@ -110,18 +117,18 @@ Status: draft 1, 24 December 2026. The machine-readable version (OpenAPI) will b
 | POST `/offers/{id}/live-video`                                    | Book a live video check                        | Seller                  |
 | POST `/offers/{id}/site-visits`                                   | Request a staff visit                          | Seller                  |
 | GET `/properties/{id}/land-record`                                | Saved land record with source and date         | Signed in               |
-| GET, POST `/referrals`                                            | Find and request a lawyer or surveyor          | Signed in               |
+| GET `/professionals`, POST `/referrals`                           | Find and request a lawyer or surveyor          | Anyone, signed in       |
 | GET `/properties/{id}/distances`                                  | Distance to chosen places                      | Anyone                  |
 | PUT `/me/comparison`                                              | Set up to four properties to compare           | Signed in               |
 | GET `/localities/{id}/prices`                                     | Asking price trend with record count           | Anyone                  |
-| POST `/conversations/{id}/masked-calls`                           | Call an ordinary phone without showing numbers | Members with permission |
 | PUT `/calls/{id}/recording-consent`                               | Agree to or stop recording                     | Members                 |
 | POST `/visits/{id}/review`                                        | Review after a confirmed visit                 | Visit members           |
+| GET `/me/reviews`, POST `/reviews/{id}/reply`                     | Reviews about oneself, and one reply           | Reviewed person         |
 | GET `/plans`, POST `/subscriptions`, DELETE `/subscriptions/{id}` | See, buy or cancel a plan                      | Signed in               |
-| GET `/me/invoices`, POST `/payments/{id}/refund`                  | Invoices and refunds                           | Self                    |
+| GET `/me/invoices`, POST `/staff/payments/{id}/refund`                  | Invoices and refunds                           | Self, administrator     |
 | POST `/payments/notices`                                          | Signed notice from the payment company         | Payment company         |
 | GET, POST, PATCH `/campaigns`                                     | Manage advertising                             | Broker or builder       |
-| GET `/trust-report/{month}`                                       | Published trust figures                        | Anyone                  |
+| GET `/trust-report`                                       | Published trust figures                        | Anyone                  |
 
 ### Trust and staff
 
@@ -133,12 +140,25 @@ Status: draft 1, 24 December 2026. The machine-readable version (OpenAPI) will b
 | GET `/staff/queues/{name}`                 | Work queue by deadline                                     | Staff by role                  |
 | POST `/staff/matches/{id}/decision`        | Same or different property                                 | Reviewer                       |
 | POST `/staff/offers/{id}/decision`         | Approve, refuse or remove with a reason                    | Reviewer                       |
+| POST `/staff/papers/{id}/decision`         | Review a checklist paper                                   | Reviewer                       |
+| POST `/staff/signals/{id}/decision`        | Close a report of unusual behaviour                        | Reviewer                       |
+| POST `/staff/site-visits/{id}/photos`      | Add a photo taken on a staff visit                         | Reviewer                       |
+| POST `/staff/properties/{id}/land-record`  | Save a land record with its source                         | Reviewer                       |
 | POST `/staff/approvals/{id}`               | Second approval                                            | Second reviewer                |
 | POST `/staff/merges/{id}/undo`             | Undo a property merge                                      | Reviewer, with second approval |
-| POST `/staff/complaints/{number}/decision` | Decide a complaint or appeal                               | Assigned reviewer              |
+| POST `/staff/complaints/{number}/decision` | Decide a complaint. Appeals use `appeal-decision`          | Reviewer, another for appeals  |
+| POST `/staff/complaints/{number}/reply`    | Answer the reporter                                        | Reviewer or support            |
+| POST `/staff/accounts/find`                | Find one person by exact contact, with a recorded reason   | Reviewer or support            |
+| POST `/staff/accounts/{id}/action`         | Restrict, restore or ask for a ban                         | Reviewer                       |
+| POST `/staff/roles`                        | Ask to give a staff role                                   | Administrator                  |
+| PUT `/staff/features/{name}`               | Switch fees or advertising on or off                       | Administrator                  |
 | POST `/staff/access`                       | Open one private item for a named case, for a limited time | Reviewer                       |
 | GET, POST `/staff/state-rules`             | View or add rule versions                                  | Administrator                  |
 | GET `/staff/audit`                         | Search the audit log                                       | Administrator                  |
+
+### Search engines
+
+`GET /sitemap` lists public properties for the website's own `sitemap.xml`. Demonstration properties stay out.
 
 ### Health
 
@@ -154,7 +174,8 @@ One WebSocket at `/v1/live`, opened with the signed-in cookie. The server checks
 | `message.saved`              | To sender   | Id, order number, time. Only now does the screen show "sent" |
 | `message.new`                | To receiver | Message                                                      |
 | `conversation.read`          | Both        | Last order number read                                       |
-| `call.ringing`, `call.ended` | To members  | Call reference and result                                    |
+| `call.changed`               | To members  | Ringing, answered, ended, permission or recording            |
+| `call.signal`                | Both        | Lets the two browsers of one call find each other            |
 | `visit.changed`              | To members  | Visit and new status                                         |
 | `offer.changed`              | To viewers  | New price or status                                          |
 | `session.ended`              | To browser  | Sign in again                                                |

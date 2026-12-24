@@ -51,6 +51,7 @@ export interface NewMessage {
   id: string;
   body: string;
   kind?: "text" | "visit" | "system";
+  documentId?: string;
   details?: Record<string, unknown>;
 }
 
@@ -72,6 +73,17 @@ export async function saveMessage(trx: Trx, person: Person, conversationId: stri
     return { id: message.id, sequence: earlier.sequence, sentAt: earlier.sentAt, warning: earlier.warning };
   }
   if (conversation.closedAt) throw new AppError("WRONG_STEP");
+  if (message.documentId) {
+    const file = await trx
+      .selectFrom("document")
+      .where("id", "=", message.documentId)
+      .where("accountId", "=", person.id)
+      .where("kind", "=", "chat")
+      .where("state", "in", ["checking", "ready"])
+      .select("id")
+      .executeTakeFirst();
+    if (!file) throw new AppError("NOT_FOUND");
+  }
   // The row lock taken here gives both people the same order.
   const { rows } = await sql<{ sequence: number }>`select next_message(${conversationId}::uuid) as sequence`.execute(
     trx,
@@ -84,10 +96,10 @@ export async function saveMessage(trx: Trx, person: Person, conversationId: stri
       sequence,
       id: message.id,
       senderId: person.id,
-      kind: message.kind ?? "text",
+      kind: message.kind ?? (message.documentId ? "document" : "text"),
       body: message.body,
-      warning: message.kind ? null : warningFor(message.body),
-      details: JSON.stringify(message.details ?? {}),
+      warning: message.kind ? null : message.documentId ? "file" : warningFor(message.body),
+      details: JSON.stringify(message.documentId ? { documentId: message.documentId } : (message.details ?? {})),
     })
     .returning(["id", "sequence", "sentAt", "warning"])
     .executeTakeFirstOrThrow();
@@ -100,7 +112,12 @@ export async function saveMessage(trx: Trx, person: Person, conversationId: stri
   return saved;
 }
 
-export const messageInput = z.strictObject({ id: z.uuid(), body: z.string().trim().min(1).max(4000) });
+export const messageInput = z.strictObject({
+  id: z.uuid(),
+  /** With a file, this is its name. */
+  body: z.string().trim().min(1).max(4000),
+  documentId: z.uuid().optional(),
+});
 
 export async function readMessages(trx: Trx, person: Person, conversationId: string, after: number, before?: number) {
   await member(trx, person, conversationId);
@@ -664,6 +681,27 @@ export async function conversations(app: FastifyInstance) {
       return row;
     });
     return reply.status(201).send(saved);
+  });
+
+  app.get("/me/reviews", async (request) => {
+    const person = signedIn(request);
+    const items = await db
+      .selectFrom("review")
+      .innerJoin("account", "account.id", "review.authorId")
+      .where("review.subjectId", "=", person.id)
+      .where("review.hiddenReason", "is", null)
+      .select([
+        "review.id",
+        "review.rating",
+        "review.body",
+        "review.reply",
+        "review.createdAt",
+        "account.displayName as author",
+      ])
+      .orderBy("review.createdAt", "desc")
+      .limit(100)
+      .execute();
+    return { items };
   });
 
   app.post("/reviews/:id/reply", async (request) => {

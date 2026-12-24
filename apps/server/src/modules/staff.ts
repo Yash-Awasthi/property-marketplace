@@ -286,6 +286,49 @@ const QUEUES: Record<string, Queue> = {
         .limit(50)
         .execute(),
   },
+  papers: {
+    roles: ["reviewer"],
+    load: (trx) =>
+      trx
+        .selectFrom("offerPaper")
+        .innerJoin("offer", "offer.id", "offerPaper.offerId")
+        .innerJoin("property", "property.id", "offer.propertyId")
+        .innerJoin("account", "account.id", "offer.sellerId")
+        .where("offerPaper.result", "=", "pending")
+        .where("offer.status", "in", ["checking", "live", "paused"])
+        .select([
+          "offerPaper.id",
+          "offerPaper.kind",
+          "offerPaper.documentId",
+          "offerPaper.createdAt as since",
+          "property.typedAddress",
+          "property.details",
+          "account.displayName as seller",
+        ])
+        .orderBy("offerPaper.createdAt")
+        .limit(50)
+        .execute(),
+  },
+  signals: {
+    roles: ["reviewer"],
+    load: (trx) =>
+      trx
+        .selectFrom("fraudSignal")
+        .innerJoin("account", "account.id", "fraudSignal.accountId")
+        .where("fraudSignal.decidedAt", "is", null)
+        .select([
+          "fraudSignal.id",
+          "fraudSignal.kind",
+          "fraudSignal.accountId",
+          "fraudSignal.offerId",
+          "fraudSignal.details",
+          "fraudSignal.createdAt as since",
+          "account.displayName as name",
+        ])
+        .orderBy("fraudSignal.createdAt")
+        .limit(50)
+        .execute(),
+  },
   campaigns: {
     roles: ["reviewer"],
     load: (trx) =>
@@ -727,6 +770,110 @@ export async function staffModule(app: FastifyInstance) {
       });
       return { result: body.result, status: await evaluateOffer(trx, row.offerId) };
     });
+  });
+
+  app.post("/staff/papers/:id/decision", async (request) => {
+    staff(request, "reviewer");
+    const { id } = idParam.parse(request.params);
+    const body = verdict.parse(request.body);
+    return change(request, async (trx, person) => {
+      const row = await trx
+        .selectFrom("offerPaper")
+        .innerJoin("offer", "offer.id", "offerPaper.offerId")
+        .where("offerPaper.id", "=", id)
+        .where("offerPaper.result", "=", "pending")
+        .select(["offer.sellerId", "offer.propertyId", "offerPaper.documentId"])
+        .executeTakeFirst();
+      if (!row) throw new AppError("WRONG_STEP");
+      await refuseOwnCase(trx, person, row.sellerId, row.propertyId);
+      const saved = await trx
+        .updateTable("offerPaper")
+        .set({ result: body.result, note: body.reason, decidedBy: person.id, decidedAt: now })
+        .where("id", "=", id)
+        .returning(["id", "kind", "result"])
+        .executeTakeFirstOrThrow();
+      await sql`select set_document_end(${row.documentId}::uuid, 365)`.execute(trx);
+      await audit(trx, person.id, `paper.${body.result}`, { type: "paper", id }, body.reason);
+      return saved;
+    });
+  });
+
+  /** A signal only asks someone to look. Acting on the person is a separate, recorded step. */
+  app.post("/staff/signals/:id/decision", async (request) => {
+    staff(request, "reviewer");
+    const { id } = idParam.parse(request.params);
+    const body = z.object({ reason }).parse(request.body);
+    return change(request, async (trx, person) => {
+      const row = await trx
+        .selectFrom("fraudSignal")
+        .where("id", "=", id)
+        .where("decidedAt", "is", null)
+        .select("accountId")
+        .executeTakeFirst();
+      if (!row) throw new AppError("WRONG_STEP");
+      await refuseOwnCase(trx, person, row.accountId);
+      await trx
+        .updateTable("fraudSignal")
+        .set({ decidedAt: now, decidedBy: person.id, note: body.reason })
+        .where("id", "=", id)
+        .execute();
+      await audit(trx, person.id, "signal.seen", { type: "account", id: row.accountId }, body.reason, { signal: id });
+      return { id };
+    });
+  });
+
+  /** Staff photos stay with the offer and say who took them. The seller cannot change or remove them. */
+  app.post("/staff/site-visits/:id/photos", async (request, reply) => {
+    staff(request, "reviewer");
+    const { id } = idParam.parse(request.params);
+    const { bytes } = z.object({ bytes: z.int().min(1).max(settings.upload.photo.bytes) }).parse(request.body);
+    const saved = await change(request, async (trx, person) => {
+      const visit = await trx
+        .selectFrom("siteVisit")
+        .innerJoin("offer", "offer.id", "siteVisit.offerId")
+        .where("siteVisit.id", "=", id)
+        .where("siteVisit.visitedAt", "is", null)
+        .select(["offer.id as offerId", "offer.sellerId", "offer.propertyId"])
+        .executeTakeFirst();
+      if (!visit) throw new AppError("WRONG_STEP");
+      await refuseOwnCase(trx, person, visit.sellerId, visit.propertyId);
+      const day = new Date().toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "medium" });
+      const row = await trx
+        .insertInto("media")
+        .values({
+          offerId: visit.offerId,
+          kind: "photo",
+          bytes,
+          addedBy: person.id,
+          position: 50,
+          label: `Staff visit, ${day}, staff ${person.id.slice(-6)}`,
+        })
+        .returning("id")
+        .executeTakeFirstOrThrow();
+      return { id: row.id, offset: 0 };
+    });
+    return reply.status(201).send(saved);
+  });
+
+  app.get("/staff/accounts/:id/payments", async (request) => {
+    staff(request, "admin");
+    const { id } = idParam.parse(request.params);
+    const items = await db
+      .selectFrom("payment")
+      .where("accountId", "=", id)
+      .select((eb) => [
+        "id",
+        "amountPaise",
+        "status",
+        "createdAt",
+        sql<number>`(select coalesce(sum(amount_paise), 0) from refund where payment_id = ${eb.ref("payment.id")} and status != 'failed')`.as(
+          "refundedPaise",
+        ),
+      ])
+      .orderBy("createdAt", "desc")
+      .limit(50)
+      .execute();
+    return { items };
   });
 
   app.post("/staff/corrections/:id/decision", async (request) => {

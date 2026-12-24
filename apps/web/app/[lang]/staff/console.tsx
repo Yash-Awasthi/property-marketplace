@@ -2,18 +2,18 @@
 
 import dynamic from "next/dynamic";
 import { Fragment, type ReactNode, useState } from "react";
-import { Badge, Problem, Waiting } from "@/components/forms";
+import { Badge, Field, Problem, Waiting } from "@/components/forms";
 import type { Spot } from "@/components/map";
 import ui from "@/components/ui.module.css";
 import { useAction, useLoad } from "@/components/use";
-import { api } from "@/lib/api";
+import { api, upload } from "@/lib/api";
 import { area, dayTime, money } from "@/lib/format";
 import type { Language } from "@/lib/site";
 import { categoryName, checkName, pick, reasonText, roleName, statusName, typeName } from "@/lib/text";
 import type { Me } from "@/lib/types";
 import { Audit, StateRules, Switches } from "./admin";
 import { Decide } from "./decide";
-import { Merges, People, Plans, Professionals } from "./more";
+import { LandRecordForm, Merges, People, Plans, Professionals } from "./more";
 
 const PlaceMap = dynamic(() => import("@/components/map").then((module) => module.PlaceMap), { ssr: false });
 
@@ -47,6 +47,8 @@ export function Console({ lang, name, id }: { lang: Language; name: string; id: 
     matches: t("Same property?", "एक ही संपत्ति?"),
     verifications: t("Identity and registration", "पहचान और पंजीकरण"),
     authority: t("Right to offer", "बेचने का अधिकार"),
+    papers: t("Checklist papers", "सूची के कागज़"),
+    signals: t("Unusual behaviour", "असामान्य व्यवहार"),
     "live-video": t("Live video", "लाइव वीडियो"),
     "site-visits": t("Site visits", "मौके की विज़िट"),
     corrections: t("Corrections", "सुधार"),
@@ -57,6 +59,7 @@ export function Console({ lang, name, id }: { lang: Language; name: string; id: 
   const waiting = new Map(queues.data.items.map((item) => [item.name, item.waiting]));
   const tools: Record<string, [string, ReactNode]> = {
     ...((admin || me.data.roles.includes("reviewer")) && {
+      "land-record": [t("Land record", "भूमि रिकॉर्ड"), <LandRecordForm key="land-record" lang={lang} />],
       joined: [t("Joined properties", "जोड़ी गई संपत्तियाँ"), <Merges key="joined" lang={lang} />],
     }),
     people: [t("People", "लोग"), <People key="people" lang={lang} admin={admin} />],
@@ -178,6 +181,46 @@ function Paper({ lang, id }: { lang: Language; id: string | null }) {
         <Problem error={error} lang={lang} />
       )}
     </div>
+  );
+}
+
+/** Taken on the spot by staff, before the visit is finished. */
+function VisitPhotos({ lang, id }: { lang: Language; id: string }) {
+  const t = pick(lang);
+  const [sent, setSent] = useState(0);
+  const { busy, error, run } = useAction();
+  return (
+    <>
+      <Field label={t("Photos you took there", "वहाँ आपकी ली हुई फ़ोटो")}>
+        {(field) => (
+          <input
+            {...field}
+            className={ui.input}
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            capture="environment"
+            multiple
+            disabled={busy}
+            onChange={(event) => {
+              const files = [...(event.target.files ?? [])];
+              event.target.value = "";
+              run(async () => {
+                for (const file of files) {
+                  const made = await api<{ id: string }>(`/staff/site-visits/${id}/photos`, {
+                    method: "POST",
+                    body: { bytes: file.size },
+                  });
+                  await upload("media", made.id, file, () => {});
+                  setSent((count) => count + 1);
+                }
+              });
+            }}
+          />
+        )}
+      </Field>
+      <p role="status">{sent > 0 && t(`${sent} photos sent`, `${sent} फ़ोटो भेजी गईं`)}</p>
+      <Problem error={error} lang={lang} />
+    </>
   );
 }
 
@@ -355,6 +398,57 @@ function QueueRow({
       </>
     );
   }
+  if (name === "papers") {
+    return (
+      <>
+        <h2>{row.kind.replaceAll("_", " ")}</h2>
+        <Facts
+          rows={[
+            [t("Seller", "विक्रेता"), row.seller],
+            [t("Address", "पता"), row.typedAddress],
+            [t("Khasra", "खसरा"), row.details?.identity?.khasra],
+          ]}
+        />
+        <Paper lang={lang} id={row.documentId} />
+        <Decide lang={lang} path={`/staff/papers/${row.id}/decision`} done={done} choices={passFail} />
+      </>
+    );
+  }
+  if (name === "signals") {
+    const what: Record<string, string> = {
+      odd_price: t("Price far from the usual one", "कीमत सामान्य से बहुत अलग"),
+      same_message: t("The same message to many people", "एक ही संदेश कई लोगों को"),
+      same_number: t("One registration number on two accounts", "दो खातों पर एक ही पंजीकरण नंबर"),
+      same_paper: t("One paper on two accounts", "दो खातों पर एक ही कागज़"),
+    };
+    return (
+      <>
+        <h2>{what[row.kind] ?? row.kind}</h2>
+        <Facts
+          rows={[
+            [t("Person", "व्यक्ति"), `${row.name}, ${row.accountId}`],
+            [t("Price", "कीमत"), row.details.pricePaise && money(row.details.pricePaise, lang)],
+            [t("Usual price", "सामान्य कीमत"), row.details.usualPaise && money(row.details.usualPaise, lang)],
+            [t("Chats in a day", "एक दिन में बातचीत"), row.details.chats],
+            [t("Other accounts", "दूसरे खाते"), row.details.others?.join(", ")],
+          ]}
+        />
+        <p className={ui.help}>
+          {t(
+            "An honest person can look like this too. To act, use People or the offer’s own page.",
+            "ईमानदार व्यक्ति भी ऐसा दिख सकता है। कार्रवाई के लिए लोग या प्रस्ताव का पेज इस्तेमाल करें।",
+          )}
+        </p>
+        <Decide
+          lang={lang}
+          path={`/staff/signals/${row.id}/decision`}
+          done={done}
+          reasonLabel={t("What you found", "आपने क्या पाया")}
+          choices={[{ label: t("Looked at", "देख लिया"), body: {} }]}
+        />
+      </>
+    );
+  }
   if (name === "corrections") {
     return (
       <>
@@ -432,6 +526,7 @@ function QueueRow({
           {input("latitude", t("Latitude", "अक्षांश"), "number")}
           {input("longitude", t("Longitude", "देशांतर"), "number")}
         </div>
+        <VisitPhotos lang={lang} id={row.id} />
         <Decide
           lang={lang}
           path={`/staff/site-visits/${row.id}/complete`}

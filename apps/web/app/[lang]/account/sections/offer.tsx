@@ -12,6 +12,7 @@ import { checkName, missingText, pick, reasonText, statusName, typeName } from "
 import type { Me, OwnOffer } from "@/lib/types";
 import type { SectionProps } from "../[[...path]]/page";
 import { MediaManager } from "./media-manager";
+import { Checklist, Correction, OpeningNotice } from "./offer-extras";
 
 export function Offer({ lang, id }: SectionProps) {
   const t = pick(lang);
@@ -48,6 +49,7 @@ export function Offer({ lang, id }: SectionProps) {
         {offer.intent === "sale" ? t("for sale", "बिक्री के लिए") : t("for rent", "किराए के लिए")}
       </p>
       <Problem error={fault} lang={lang} />
+      {fault?.code === "STATE_CLOSED" && <OpeningNotice lang={lang} state={offer.stateCode} />}
 
       {offer.status === "live" && (
         <div className={`${ui.note} ${ui.good} ${ui.section}`}>
@@ -139,8 +141,33 @@ export function Offer({ lang, id }: SectionProps) {
               />
             )}
             <Authority lang={lang} offer={offer} reload={reload} />
-            {land && <VideoCheck lang={lang} offer={offer} act={act} busy={busy} />}
+            {land && !offer.checks.some((check) => check.kind === "live_video" && check.result === "passed") && (
+              <Appointment
+                lang={lang}
+                title={checkName(lang, "live_video")}
+                label={t("When can you walk the boundary with us on video?", "आप वीडियो पर हमारे साथ सीमा कब चल सकते हैं?")}
+                help={t(
+                  "Every piece of vacant land needs this once. It takes about 15 minutes.",
+                  "हर खाली ज़मीन के लिए यह एक बार ज़रूरी है। लगभग 15 मिनट लगते हैं।",
+                )}
+                ask={(at) => act("live-video", { at })}
+                busy={busy}
+              />
+            )}
+            <Appointment
+              lang={lang}
+              title={t("Visit by our staff", "हमारे कर्मचारी की विज़िट")}
+              label={t("When may our staff see the place?", "हमारे कर्मचारी जगह कब देख सकते हैं?")}
+              help={t(
+                "Optional and free. Buyers then see dated photos and that the place was confirmed.",
+                "वैकल्पिक और मुफ़्त। फिर खरीदार तारीख वाली फ़ोटो और जगह की पुष्टि देखते हैं।",
+              )}
+              ask={(at) => act("site-visits", { at })}
+              busy={busy}
+            />
           </section>
+          <Checklist lang={lang} offer={offer} reload={reload} />
+          {offer.status !== "draft" && <Correction lang={lang} offer={offer} />}
         </>
       )}
 
@@ -492,39 +519,36 @@ function Authority({ lang, offer, reload }: { lang: Language; offer: OwnOffer; r
   );
 }
 
-function VideoCheck({
+function Appointment({
   lang,
-  offer,
-  act,
+  title,
+  label,
+  help,
+  ask,
   busy,
 }: {
   lang: Language;
-  offer: OwnOffer;
-  act: (path: string, body: object) => void;
+  title: string;
+  label: string;
+  help: string;
+  ask: (at: string) => void;
   busy: boolean;
 }) {
   const t = pick(lang);
   const [at, setAt] = useState("");
   const [asked, setAsked] = useState<string | null>(null);
-  if (offer.checks.some((check) => check.kind === "live_video" && check.result === "passed")) return null;
   return (
     <form
       className={ui.stack}
       onSubmit={(event) => {
         event.preventDefault();
         const time = new Date(at).toISOString();
-        act("live-video", { at: time });
+        ask(time);
         setAsked(time);
       }}
     >
-      <h3>{checkName(lang, "live_video")}</h3>
-      <Field
-        label={t("When can you walk the boundary with us on video?", "आप वीडियो पर हमारे साथ सीमा कब चल सकते हैं?")}
-        help={t(
-          "Every piece of vacant land needs this once. It takes about 15 minutes.",
-          "हर खाली ज़मीन के लिए यह एक बार ज़रूरी है। लगभग 15 मिनट लगते हैं।",
-        )}
-      >
+      <h3>{title}</h3>
+      <Field label={label} help={help}>
         {(field) => (
           <input
             {...field}

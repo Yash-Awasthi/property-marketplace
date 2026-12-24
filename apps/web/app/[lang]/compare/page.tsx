@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
 import { Page } from "@/components/page";
 import ui from "@/components/ui.module.css";
@@ -19,9 +20,10 @@ export default async function ComparePage({ params, searchParams }: PageProps<"/
   const t = pick(lang);
   const { ids } = await searchParams;
   const wanted = typeof ids === "string" ? ids : "";
-  const items = wanted
-    ? ((await loadOrNull<{ items: CompareCard[] }>(`/properties?ids=${encodeURIComponent(wanted)}`, lang))?.items ?? [])
-    : [];
+  const mine = !wanted && (await cookies()).has("signed_in");
+  const from = wanted ? `/properties?ids=${encodeURIComponent(wanted)}` : mine ? "/me/comparison" : null;
+  const reply = from ? await loadOrNull<{ items: CompareCard[] }>(from, lang, mine).catch(() => null) : null;
+  const items = reply?.items ?? [];
   const unknown = <span className={ui.help}>{t("Not given", "नहीं बताया")}</span>;
   const price = (low: number | null, high: number | null, rent: boolean) =>
     low === null || high === null ? t("Not offered", "उपलब्ध नहीं") : priceRange(low, high, lang, rent);

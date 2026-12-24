@@ -134,6 +134,7 @@ async function check(trx: Trx, offer: Loaded, tribalLandReview: boolean): Promis
     .selectFrom("media")
     .where("offerId", "=", offer.id)
     .where("kind", "in", ["photo", "photo_360"])
+    .where("addedBy", "is", null)
     .select([
       sql<number>`count(*) filter (where state = 'ready' and not altered)`.as("ready"),
       sql<number>`count(*) filter (where state = 'checking')`.as("checking"),

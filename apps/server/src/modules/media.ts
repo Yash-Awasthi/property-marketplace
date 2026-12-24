@@ -24,6 +24,8 @@ const DOCUMENT_KINDS = [
   "rera_certificate",
   "business_registration",
   "land_record",
+  "checklist",
+  "chat",
   "other",
 ] as const;
 const LINK_SECONDS = 300;
@@ -156,7 +158,7 @@ export async function media(app: FastifyInstance) {
               .selectFrom("media")
               .innerJoin("offer", "offer.id", "media.offerId")
               .where("media.id", "=", id)
-              .where("offer.sellerId", "=", personId)
+              .where((eb) => eb(eb.fn.coalesce("media.addedBy", "offer.sellerId"), "=", personId))
               .select(["media.state", "media.bytes", "media.uploadedBytes"])
               .executeTakeFirst();
       if (!row) throw new AppError("NOT_FOUND");
@@ -232,7 +234,12 @@ export async function media(app: FastifyInstance) {
       .partial()
       .parse(request.body);
     return change(request, async (trx, person) => {
-      const item = await trx.selectFrom("media").where("id", "=", id).select("offerId").executeTakeFirst();
+      const item = await trx
+        .selectFrom("media")
+        .where("id", "=", id)
+        .where("addedBy", "is", null)
+        .select("offerId")
+        .executeTakeFirst();
       if (!item) throw new AppError("NOT_FOUND");
       await ownOffer(trx, person, item.offerId);
       if (body.hotspots?.length) {
@@ -261,7 +268,12 @@ export async function media(app: FastifyInstance) {
   app.delete("/media/:id", async (request, reply) => {
     const { id } = idParam.parse(request.params);
     await change(request, async (trx, person) => {
-      const item = await trx.selectFrom("media").where("id", "=", id).select("offerId").executeTakeFirst();
+      const item = await trx
+        .selectFrom("media")
+        .where("id", "=", id)
+        .where("addedBy", "is", null)
+        .select("offerId")
+        .executeTakeFirst();
       if (!item) throw new AppError("NOT_FOUND");
       await ownOffer(trx, person, item.offerId);
       await trx.deleteFrom("media").where("id", "=", id).execute();

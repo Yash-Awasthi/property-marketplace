@@ -9,7 +9,7 @@ import { load, loadOrNull } from "@/lib/server-api";
 import { isLanguage, type Language } from "@/lib/site";
 import { checkLimit, checkName, factName, factValue, pick, roleName, statusName, typeName } from "@/lib/text";
 import type { Property, Seller } from "@/lib/types";
-import { Compare, Contact, LiveNote, PropertyMap, Save } from "./parts";
+import { Compare, Contact, LandRecord, LiveNote, MyPlace, PropertyMap, Save } from "./parts";
 import styles from "./property.module.css";
 
 const find = cache((id: string, lang: Language) =>
@@ -206,10 +206,19 @@ export default async function PropertyPage({ params }: PageProps<"/[lang]/proper
             ))}
           </dl>
         )}
+        <MyPlace lang={lang} id={property.id} />
         <a href={`/${lang}/locality/${property.localityId}`}>
           {t(`About ${placeOf(property, lang)}`, `${placeOf(property, lang)} के बारे में`)}
         </a>
       </section>
+
+      {property.rules?.farmlandBuyers && (
+        <section className={ui.section}>
+          <h2>{t("Who may buy this farmland", "यह खेती की ज़मीन कौन खरीद सकता है")}</h2>
+          <p>{property.rules.farmlandBuyers[lang]}</p>
+        </section>
+      )}
+      <LandRecord lang={lang} id={property.id} />
 
       {history && history.prices.length + history.events.length > 0 && (
         <section className={ui.section}>
@@ -387,6 +396,34 @@ function SellerRow({ seller, lang, property }: { seller: Seller; lang: Language;
         )}
       </div>
       {seller.description && <p className={styles.words}>{seller.description}</p>}
+      {(property.rules?.papers.length ?? 0) > 0 && (
+        <details className={styles.words}>
+          <summary>
+            {t("Papers:", "कागज़:")}{" "}
+            {t(
+              `${seller.papers.filter((paper) => paper.result === "passed").length} of ${property.rules!.papers.length} reviewed`,
+              `${property.rules!.papers.length} में से ${seller.papers.filter((paper) => paper.result === "passed").length} जाँचे गए`,
+            )}
+          </summary>
+          <ul>
+            {property.rules!.papers.map((paper) => {
+              const state = seller.papers.find((item) => item.kind === paper.kind)?.result;
+              return (
+                <li key={paper.kind}>
+                  {paper[lang]}:{" "}
+                  <strong>
+                    {state === "passed"
+                      ? t("reviewed", "जाँचा गया")
+                      : state === "pending"
+                        ? t("given, not reviewed yet", "दिया गया, जाँच बाकी")
+                        : t("missing, ask the seller", "नहीं दिया, विक्रेता से माँगें")}
+                  </strong>
+                </li>
+              );
+            })}
+          </ul>
+        </details>
+      )}
       <div className={styles.contact}>
         {!property.frozen && <Contact lang={lang} offerId={seller.offerId} name={seller.name} />}
         <a href={`/${lang}/report?type=offer&id=${seller.offerId}`}>{t("Report", "शिकायत")}</a>

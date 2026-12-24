@@ -1,6 +1,6 @@
 # Data model
 
-Status: draft 1, 24 December 2026. The schema is in [001_core.sql](../database/001_core.sql), [002_full_product.sql](../database/002_full_product.sql) and [003_access.sql](../database/003_access.sql). The rule tests are in [database/tests](../database/tests/).
+Status: draft 2, 24 December 2026. The schema is in [001_core.sql](../database/001_core.sql), [002_full_product.sql](../database/002_full_product.sql) [003_access.sql](../database/003_access.sql) and the numbered files after them. The rule tests are in [database/tests](../database/tests/).
 
 ## 1. Groups of tables
 
@@ -44,7 +44,21 @@ These need more than one row or an outside fact, so the server checks them insid
 - State rules, such as the deposit limit, match the rule version recorded on the offer.
 - Boundary lines do not cross themselves.
 
-## 4. Test results on 24 December 2026
+## 4. Added after the first draft
+
+| Table or column               | Purpose                                                                               |
+| ----------------------------- | ------------------------------------------------------------------------------------- |
+| `offer_check`                 | Result of each of the 11 checks for an offer                                          |
+| `offer_paper`                 | Papers of the state's checklist, with their review                                    |
+| `fraud_signal`                | Unusual behaviour for a reviewer to look at. It never hides or blocks by itself       |
+| `complaint.conversation_id`   | The chat a reported message belongs to                                                |
+| `session.with_passkey`        | Staff work opens only in such a session                                               |
+| `media.added_by`              | Photos taken by staff on a visit. The seller cannot change them                       |
+| `document.content_hash`       | Finds one paper used by two accounts                                                  |
+
+A file sent in a chat is a document of kind `chat`. A row rule lets the other member read it only when a message from the file's owner names it.
+
+## 5. Test results on 24 December 2026
 
 Run on PostgreSQL 18 in temporary local containers.
 

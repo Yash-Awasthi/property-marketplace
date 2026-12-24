@@ -158,17 +158,34 @@ export async function processDocument(db: Db, documentId: string): Promise<void>
   const item = await db.selectFrom("document").where("id", "=", documentId).selectAll().executeTakeFirst();
   if (item?.state !== "checking") return;
   const data = await load(`incoming/${documentId}`);
-  const contentType = documentType(data);
+  let contentType = documentType(data);
   // A PDF that runs programs or carries other files has no place among ownership papers.
   const active =
     contentType === "application/pdf" &&
     /\/(?:JavaScript|JS|Launch|EmbeddedFile|OpenAction)\b/.test(data.toString("latin1"));
   const refused = !contentType ? "wrong_type" : active ? "active_content" : null;
-  if (!refused) await save(item.storageKey, encryptFile(data));
+  if (!refused) {
+    // A photo sent to a stranger must not carry the place where it was taken.
+    const shared = item.kind === "chat" && contentType !== "application/pdf";
+    const kept = shared
+      ? await sharp(data, { limitInputPixels: 60_000_000 })
+          .rotate()
+          .resize(2000, 2000, { fit: "inside", withoutEnlargement: true })
+          .webp()
+          .toBuffer()
+      : data;
+    await save(item.storageKey, encryptFile(kept));
+    if (shared) contentType = "image/webp";
+  }
   await db.transaction().execute(async (trx) => {
     await trx
       .updateTable("document")
-      .set({ state: refused ? "rejected" : "ready", contentType, rejectedReason: refused })
+      .set({
+        state: refused ? "rejected" : "ready",
+        contentType,
+        rejectedReason: refused,
+        contentHash: sha256(data),
+      })
       .where("id", "=", documentId)
       .execute();
     if (refused) {

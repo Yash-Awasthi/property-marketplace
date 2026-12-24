@@ -1,6 +1,7 @@
 "use client";
 
 import { type FormEvent, useCallback, useEffect, useRef, useState } from "react";
+import { DocumentUpload } from "@/components/document-upload";
 import { Badge, Problem, toneOf, Waiting } from "@/components/forms";
 import ui from "@/components/ui.module.css";
 import { useAction, useKept, useLoad } from "@/components/use";
@@ -108,6 +109,13 @@ export function Chat({ lang, id }: SectionProps) {
     return () => clearInterval(timer);
   }, [connected, catchUp]);
 
+  const oldest = messages[0]?.sequence ?? 1;
+  const showOlder = () =>
+    run(async () => {
+      const { items } = await api<{ items: Message[] }>(`/conversations/${id}/messages?beforeSequence=${oldest}`);
+      setMessages((old) => [...items, ...old]);
+    });
+
   const newest = messages.at(-1)?.sequence ?? 0;
   // biome-ignore lint/correctness/useExhaustiveDependencies: the list moves when something is added
   useEffect(() => {
@@ -175,6 +183,13 @@ export function Chat({ lang, id }: SectionProps) {
         />
         <ol ref={list} className={styles.messages} aria-live="polite">
           {!loaded && <li>{t("Loading", "लोड हो रहा है")}</li>}
+          {oldest > 1 && (
+            <li>
+              <button type="button" className={styles.link} onClick={showOlder}>
+                {t("Show older messages", "पुराने संदेश दिखाएँ")}
+              </button>
+            </li>
+          )}
           {messages.map((message, index) => {
             const mine = message.senderId === myId;
             const newDay = day(message.sentAt, lang) !== (index ? day(messages[index - 1]!.sentAt, lang) : "");
@@ -192,6 +207,7 @@ export function Chat({ lang, id }: SectionProps) {
                 <div className={styles.bubble}>
                   <span className={ui.hidden}>{mine ? t("You:", "आप:") : `${otherName}:`} </span>
                   {message.body}
+                  {message.details.documentId && <SharedFile lang={lang} id={message.details.documentId} />}
                   <small>
                     {time(message.sentAt, lang)}
                     {mine && (message.sequence <= otherRead ? t(", read", ", पढ़ा गया") : t(", sent", ", भेजा गया"))}
@@ -242,6 +258,25 @@ export function Chat({ lang, id }: SectionProps) {
             {t("Send", "भेजें")}
           </button>
         </form>
+        <details className={ui.stack}>
+          <summary>{t("Send a photo or paper", "फ़ोटो या कागज़ भेजें")}</summary>
+          <DocumentUpload
+            lang={lang}
+            kind="chat"
+            label={t("Choose a file", "फ़ाइल चुनें")}
+            help={t(
+              "Only the two of you can open it. We remove the hidden position from photos.",
+              "इसे केवल आप दोनों खोल सकते हैं। फ़ोटो से छिपी हुई जगह हम हटा देते हैं।",
+            )}
+            onUploaded={async (documentId, file) => {
+              await api(`/conversations/${id}/messages`, {
+                method: "POST",
+                body: { id: crypto.randomUUID(), body: file.name.slice(-200), documentId },
+              });
+              await catchUp();
+            }}
+          />
+        </details>
       </section>
 
       <aside className={styles.side}>
@@ -281,6 +316,44 @@ export function Chat({ lang, id }: SectionProps) {
         </section>
       </aside>
     </div>
+  );
+}
+
+/** The link is made when it is asked for, and lasts five minutes. */
+function SharedFile({ lang, id }: { lang: Language; id: string }) {
+  const t = pick(lang);
+  const [url, setUrl] = useState<string | null>(null);
+  const { busy, error, run } = useAction();
+  return (
+    <span className={ui.stack}>
+      {url ? (
+        <a href={url} target="_blank" rel="noreferrer">
+          {t("Open the file", "फ़ाइल खोलें")}
+        </a>
+      ) : (
+        <button
+          type="button"
+          className={styles.link}
+          disabled={busy}
+          onClick={() =>
+            run(async () => {
+              const link = await api<{ url: string; seconds: number }>(`/documents/${id}/link`);
+              setUrl(link.url);
+              setTimeout(() => setUrl(null), link.seconds * 1000);
+            })
+          }
+        >
+          {t("Get the file", "फ़ाइल लें")}
+        </button>
+      )}
+      {error && (
+        <small role="status">
+          {error.code === "NOT_FOUND"
+            ? t("It is still being checked. Try again in a moment.", "इसकी जाँच चल रही है। थोड़ी देर में फिर कोशिश करें।")
+            : error.message}
+        </small>
+      )}
+    </span>
   );
 }
 

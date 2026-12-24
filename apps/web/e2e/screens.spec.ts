@@ -1,5 +1,5 @@
-import { AxeBuilder } from "@axe-core/playwright";
-import { type Browser, expect, type Page, test } from "@playwright/test";
+import { type Browser, expect, test } from "@playwright/test";
+import { inspect } from "./inspect";
 import { stateOf, type Who } from "./people";
 
 const LANGUAGES = ["en", "hi"] as const;
@@ -42,6 +42,9 @@ const SCREENS: { who: Who | null; paths: string[] }[] = [
       "/staff/offers",
       "/staff/complaints",
       "/staff/joined",
+      "/staff/papers",
+      "/staff/signals",
+      "/staff/land-record",
       "/staff/people",
       "/staff/professionals",
       "/staff/plans",
@@ -52,39 +55,13 @@ const SCREENS: { who: Who | null; paths: string[] }[] = [
   },
 ];
 
-/** Every screen must work without errors, fit the width and pass the accessibility rules. */
-async function inspect(page: Page, path: string): Promise<string[]> {
-  const faults: string[] = [];
-  const onConsole = (message: { type(): string; text(): string }) => {
-    const missing = path.endsWith("/no-such-page") && message.text().includes("404");
-    if (message.type() === "error" && !missing) faults.push(message.text());
-  };
-  const onError = (error: Error) => faults.push(error.message);
-  page.on("console", onConsole);
-  page.on("pageerror", onError);
-  await page.goto(path, { waitUntil: "domcontentloaded" });
-  await expect(page.locator("h1").first()).toBeVisible();
-  await expect(page.locator("[aria-busy=true]")).toHaveCount(0);
-  await page.waitForTimeout(250);
-  const landed = new URL(page.url()).pathname;
-  if (landed !== path.split("?")[0]) faults.push(`led to ${landed}`);
-  if ((await page.locator("h1").count()) !== 1) faults.push("needs exactly one main heading");
-  const over = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
-  if (over > 0) faults.push(`is ${over} pixels too wide`);
-  const { violations } = await new AxeBuilder({ page }).analyze();
-  faults.push(...violations.map((fault) => `${fault.id}: ${fault.nodes[0]?.html.slice(0, 160)}`));
-  page.off("console", onConsole);
-  page.off("pageerror", onError);
-  return faults.map((fault) => `${path} ${fault}`);
-}
-
 const open = (browser: Browser, who: Who | null, options: object) =>
   browser.newContext({ ...options, ...(who && { storageState: stateOf(who) }) });
 
 for (const { who, paths } of SCREENS) {
   for (const lang of LANGUAGES) {
     test(`${who ?? "visitor"} screens, ${lang}`, async ({ browser, contextOptions, isMobile, viewport, userAgent }) => {
-      test.setTimeout(120_000);
+      test.setTimeout(150_000);
       const context = await open(browser, who, { ...contextOptions, isMobile, viewport, userAgent });
       const page = await context.newPage();
       const faults: string[] = [];

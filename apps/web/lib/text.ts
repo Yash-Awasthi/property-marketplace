@@ -156,6 +156,10 @@ export const missingText = label({
 });
 
 export const WARNINGS = label({
+  file: [
+    "Papers and pictures can be forged. Never scan a QR code from one. Have a lawyer check papers before you pay.",
+    "कागज़ और तस्वीरें नकली हो सकती हैं। उनका QR कोड कभी स्कैन न करें। पैसे देने से पहले वकील से कागज़ जँचवाएँ।",
+  ],
   fee_before_visit: [
     "Do not pay before you visit. Real sellers do not need a gate pass, visit fee or token.",
     "देखने से पहले पैसे न दें। असली विक्रेता को गेट पास, विज़िट फ़ीस या टोकन नहीं चाहिए।",
