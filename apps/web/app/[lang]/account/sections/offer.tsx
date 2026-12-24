@@ -91,7 +91,7 @@ export function Offer({ lang, id }: SectionProps) {
             </p>
             <Proofs lang={lang} offer={offer} me={me.data} onSent={refresh} />
             <Authority lang={lang} offer={offer} reload={reload} />
-            <Appointments lang={lang} offer={offer} myId={me.data?.id} changed={reload} />
+            <Appointments lang={lang} offer={offer} changed={reload} />
           </section>
           <Checklist lang={lang} offer={offer} reload={reload} />
           {!offer.publishedAt && (

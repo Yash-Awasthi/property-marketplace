@@ -9,7 +9,7 @@ import { day, dayTime } from "@/lib/format";
 import type { Language } from "@/lib/site";
 import { checkName, pick, statusName } from "@/lib/text";
 import type { LiveCheck, OwnOffer } from "@/lib/types";
-import { CheckCall } from "./check-call";
+import { CallButtons } from "../call";
 import { why } from "./why";
 
 type Kind = LiveCheck["kind"];
@@ -27,12 +27,10 @@ const MINUTE = 60_000;
 export function Appointments({
   lang,
   offer,
-  myId,
   changed,
 }: {
   lang: Language;
   offer: OwnOffer;
-  myId: string | undefined;
   /** Called when a check gets a new state, so that the rest of the page follows. */
   changed: () => void;
 }) {
@@ -65,7 +63,7 @@ export function Appointments({
       <ol className={ui.items}>
         {kinds.map((kind) => (
           <li key={kind}>
-            <Step lang={lang} offerId={offer.id} kind={kind} data={data} myId={myId} reload={reload} />
+            <Step lang={lang} offerId={offer.id} kind={kind} data={data} reload={reload} />
           </li>
         ))}
       </ol>
@@ -78,14 +76,12 @@ function Step({
   offerId,
   kind,
   data,
-  myId,
   reload,
 }: {
   lang: Language;
   offerId: string;
   kind: Kind;
   data: Reply;
-  myId: string | undefined;
   reload: () => void;
 }) {
   const t = pick(lang);
@@ -166,11 +162,17 @@ function Step({
         <>
           <p>
             {t(
-              "Keep this page open. When our reviewer calls, press Answer.",
-              "यह पेज खुला रखें। जाँचकर्ता का कॉल आए तो उठाएँ दबाएँ।",
+              "Keep this page open. When our reviewer calls, press Answer. You can also call our reviewer.",
+              "यह पेज खुला रखें। जाँचकर्ता का कॉल आए तो उठाएँ दबाएँ। आप भी उन्हें कॉल कर सकते हैं।",
             )}
           </p>
-          {myId && <CheckCall lang={lang} checkId={joining.id} callId={joining.callId} myId={myId} />}
+          <CallButtons
+            lang={lang}
+            path={`/offers/${offerId}/live-video/call`}
+            name={t("our reviewer", "हमारे जाँचकर्ता")}
+            liveVideoCheckId={joining.id}
+            media={["browser_video"]}
+          />
         </>
       )}
       <Problem error={error} lang={lang} />
