@@ -1,6 +1,6 @@
 import cookie from "@fastify/cookie";
 import websocket from "@fastify/websocket";
-import Fastify, { type FastifyInstance, type FastifyRequest } from "fastify";
+import Fastify, { type FastifyInstance, type FastifyRequest, type FastifyServerOptions } from "fastify";
 import { z } from "zod";
 import { sha256 } from "./crypto.ts";
 import { asAccount, type Db, now, sql, type Trx } from "./db.ts";
@@ -31,12 +31,24 @@ const CHANGES = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 export const languageOf = (request: FastifyRequest) =>
   request.person?.language ?? (request.headers["accept-language"]?.startsWith("hi") ? "hi" : "en");
 
+const logger: FastifyServerOptions["logger"] = env.NODE_ENV !== "test" && {
+  level: "info",
+  serializers: {
+    // Signed links, report codes, visit tokens and searched places never reach the log.
+    req: ({ method, url, ip }) => ({
+      method,
+      url: url?.split("?")[0]?.replace(/(\/shared-visits\/).+/, "$1[token]"),
+      ip,
+    }),
+  },
+};
+
 export function buildHttp(db: Db): FastifyInstance {
   const app = Fastify({
-    logger:
-      env.NODE_ENV === "test" ? false : { level: "info", redact: ["req.headers.cookie", "req.headers.authorization"] },
+    logger,
     bodyLimit: 256 * 1024,
-    trustProxy: env.NODE_ENV === "production",
+    // Only the nearest proxies are believed, or anyone could invent an address and pass the limits.
+    trustProxy: (_address, hop) => hop < env.PROXY_HOPS,
     genReqId: () => crypto.randomUUID(),
   });
   app.decorate("db", db);
@@ -153,7 +165,12 @@ export function change<T>(request: FastifyRequest, work: (trx: Trx, person: Pers
     const body = await work(trx, person);
     await trx
       .updateTable("requestKey")
-      .set({ response: JSON.stringify({ body: body ?? null }) })
+      // Row counts from the database are BigInt, which JSON refuses.
+      .set({
+        response: JSON.stringify({ body: body ?? null }, (_key, value) =>
+          typeof value === "bigint" ? Number(value) : value,
+        ),
+      })
       .where("accountId", "=", person.id)
       .where("key", "=", id)
       .execute();

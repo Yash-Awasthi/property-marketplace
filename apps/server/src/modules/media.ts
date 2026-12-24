@@ -128,14 +128,15 @@ export async function media(app: FastifyInstance) {
       .parse(request.body);
     const person = signedIn(request);
     await limit(db, `document:${person.id}`, settings.upload.document.count, 86_400);
-    const id = crypto.randomUUID();
-    await change(request, (trx) =>
-      trx
+    const saved = await change(request, async (trx) => {
+      const id = crypto.randomUUID();
+      await trx
         .insertInto("document")
         .values({ id, accountId: person.id, kind: body.kind, bytes: body.bytes, storageKey: `private/${id}` })
-        .execute(),
-    );
-    return reply.status(201).send({ id, offset: 0 });
+        .execute();
+      return { id, offset: 0 };
+    });
+    return reply.status(201).send(saved);
   });
 
   const uploadParams = z.object({ table: z.enum(["media", "document"]), id: z.uuid() });

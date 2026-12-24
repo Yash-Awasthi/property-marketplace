@@ -304,6 +304,28 @@ export async function searchModule(app: FastifyInstance) {
     return { items: await cards(properties) };
   });
 
+  /** Addresses for search engines. Demonstration properties stay out. */
+  app.get("/sitemap", async () => {
+    const items = await db
+      .selectFrom("property")
+      .where("status", "=", "open")
+      .where(sql<boolean>`details ->> 'demonstration' is null`)
+      .where((eb) =>
+        eb.exists(
+          eb
+            .selectFrom("offer")
+            .whereRef("offer.propertyId", "=", "property.id")
+            .where("offer.status", "=", "live")
+            .select("offer.id"),
+        ),
+      )
+      .select(["id", "updatedAt"])
+      .orderBy("updatedAt", "desc")
+      .limit(20_000)
+      .execute();
+    return { items };
+  });
+
   /** Lets a visitor compare without an account. */
   app.get("/properties", async (request) => {
     const { ids } = z.object({ ids: list(z.uuid()).pipe(z.array(z.uuid()).min(1).max(4)) }).parse(request.query);

@@ -1,0 +1,351 @@
+import { mkdir } from "node:fs/promises";
+import { join } from "node:path";
+import pg from "pg";
+import sharp from "sharp";
+import { encrypt, keyedHash } from "./crypto.ts";
+import { polygonText } from "./geo.ts";
+
+/**
+ * Invented people and properties for a development copy. Sign in with the numbers
+ * below: the code appears in the terminal, and on the sign-in page in development.
+ */
+export const DEMO_PEOPLE = {
+  owner: ["+919000000001", "Demo Owner"],
+  broker: ["+919000000002", "Demo Broker"],
+  builder: ["+919000000003", "Demo Builder"],
+  buyer: ["+919000000004", "Demo Buyer"],
+  reviewer: ["+919000000005", "Demo Reviewer"],
+  secondReviewer: ["+919000000006", "Demo Second Reviewer"],
+  admin: ["+919000000007", "Demo Admin"],
+} as const;
+type Who = keyof typeof DEMO_PEOPLE;
+
+interface Sample {
+  type: string;
+  place: string;
+  address: string;
+  area: number;
+  bedrooms?: number;
+  details?: Record<string, unknown>;
+  offset: [number, number];
+  offers: { who: Who; role: string; intent: "sale" | "rent"; lakh?: number; monthly?: number; text: string }[];
+}
+
+const SAMPLES: Sample[] = [
+  {
+    type: "home",
+    place: "Shankar Nagar",
+    address: "Demonstration house, Lane 3, Shankar Nagar, Raipur",
+    area: 1450,
+    bedrooms: 3,
+    offset: [0.002, 0.001],
+    details: {
+      bathrooms: 2,
+      facing: "e",
+      furnishing: "part",
+      builtYear: 2014,
+      parking: 1,
+      water: "both",
+      electricity: true,
+    },
+    offers: [
+      {
+        who: "owner",
+        role: "owner",
+        intent: "sale",
+        lakh: 62,
+        text: "Demonstration only. A quiet lane near the park.",
+      },
+      { who: "broker", role: "broker", intent: "sale", lakh: 63.5, text: "Demonstration only. Visits on weekends." },
+    ],
+  },
+  {
+    type: "flat",
+    place: "Telibandha",
+    address: "Demonstration flat, Lake View, Telibandha, Raipur",
+    area: 1180,
+    bedrooms: 2,
+    offset: [-0.003, 0.002],
+    details: {
+      bathrooms: 2,
+      floor: 4,
+      totalFloors: 9,
+      furnishing: "none",
+      builtYear: 2019,
+      parking: 1,
+      identity: { building: "Lake View", tower: "B" },
+    },
+    offers: [
+      { who: "owner", role: "owner", intent: "sale", lakh: 54, text: "Demonstration only. Fourth floor with a lift." },
+      {
+        who: "owner",
+        role: "owner",
+        intent: "rent",
+        monthly: 18000,
+        text: "Demonstration only. Family or working people.",
+      },
+    ],
+  },
+  {
+    type: "plot",
+    place: "Saddu",
+    address: "Demonstration plot, near the ring road, Saddu, Raipur",
+    area: 1800,
+    offset: [0.004, -0.004],
+    details: {
+      landUse: "residential",
+      diverted: true,
+      roadWidthFt: 30,
+      facing: "n",
+      water: "borewell",
+      electricity: true,
+      identity: { khasra: "214/3", plot: "17" },
+    },
+    offers: [
+      {
+        who: "owner",
+        role: "owner",
+        intent: "sale",
+        lakh: 27,
+        text: "Demonstration only. Corner plot on a 30 foot road.",
+      },
+    ],
+  },
+  {
+    type: "farmland",
+    place: "Mandir Hasaud",
+    address: "Demonstration field, canal side, Mandir Hasaud, Raipur",
+    area: 87120,
+    offset: [0.01, 0.012],
+    details: {
+      landUse: "agricultural",
+      diverted: false,
+      water: "borewell",
+      electricity: true,
+      identity: { khasra: "88/2" },
+    },
+    offers: [
+      {
+        who: "owner",
+        role: "owner",
+        intent: "sale",
+        lakh: 96,
+        text: "Demonstration only. Two acres beside the canal.",
+      },
+    ],
+  },
+  {
+    type: "building",
+    place: "Pandri",
+    address: "Demonstration building, Main road, Pandri, Raipur",
+    area: 5200,
+    offset: [-0.002, -0.001],
+    details: { totalFloors: 3, builtYear: 2008, parking: 6 },
+    offers: [
+      {
+        who: "broker",
+        role: "broker",
+        intent: "sale",
+        lakh: 310,
+        text: "Demonstration only. Shops below, homes above.",
+      },
+    ],
+  },
+  {
+    type: "commercial_unit",
+    place: "Civil Lines",
+    address: "Demonstration office, Civil Lines, Raipur",
+    area: 760,
+    offset: [0.001, 0.003],
+    details: { floor: 2, totalFloors: 5, furnishing: "full", identity: { building: "Trade House" } },
+    offers: [
+      { who: "broker", role: "broker", intent: "rent", monthly: 32000, text: "Demonstration only. Ready to use." },
+    ],
+  },
+  {
+    type: "project",
+    place: "Nava Raipur",
+    address: "Demonstration project, Sector 27, Nava Raipur",
+    area: 140000,
+    offset: [0.004, 0.006],
+    details: { totalUnits: 96, readyBy: "2028-06-30", identity: { reraNumber: "DEMO-0000" } },
+    offers: [
+      {
+        who: "builder",
+        role: "builder",
+        intent: "sale",
+        lakh: 48,
+        text: "Demonstration only. Homes from two bedrooms.",
+      },
+    ],
+  },
+  {
+    type: "home",
+    place: "Amlidih",
+    address: "Demonstration house, Near the school, Amlidih, Raipur",
+    area: 1000,
+    bedrooms: 2,
+    offset: [0.002, -0.002],
+    details: { bathrooms: 1, furnishing: "none", builtYear: 2010, water: "municipal", electricity: true },
+    offers: [
+      {
+        who: "owner",
+        role: "owner",
+        intent: "rent",
+        monthly: 11000,
+        text: "Demonstration only. Ground floor with a small yard.",
+      },
+    ],
+  },
+];
+
+/** Drawings, so that nobody can mistake them for photos of a real place. */
+function drawing(index: number, view: number, type: string): Buffer {
+  const [sky, wall, roof] = [
+    ["#dcebef", "#f3e3c3", "#9c3d1f"],
+    ["#e8efdc", "#e4ecef", "#0b5d57"],
+    ["#f6e9bf", "#fff", "#12312f"],
+  ][(index + view) % 3]!;
+  const land = type === "plot" || type === "farmland";
+  const shape = land
+    ? `<path d="M180 640 620 470 1080 600 700 800Z" fill="#8fb65a" stroke="#083f3b" stroke-width="8" stroke-dasharray="26 16"/>`
+    : `<rect x="${330 - view * 40}" y="380" width="540" height="300" fill="${wall}"/><path d="M${290 - view * 40} 390 L${600 - view * 40} 210 L${910 - view * 40} 390Z" fill="${roof}"/><rect x="${560 - view * 40}" y="520" width="90" height="160" fill="${roof}"/><rect x="${400 - view * 40}" y="450" width="90" height="80" fill="#9fc6cf"/><rect x="${720 - view * 40}" y="450" width="90" height="80" fill="#9fc6cf"/>`;
+  return Buffer.from(
+    `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="900"><rect width="1200" height="900" fill="${sky}"/><circle cx="${960 - view * 260}" cy="170" r="62" fill="#f2bb30"/><rect y="680" width="1200" height="220" fill="#a9c48a"/>${shape}</svg>`,
+  );
+}
+
+export async function addDemo(ownerUrl: string, filesDir: string): Promise<void> {
+  const client = new pg.Client({ connectionString: ownerUrl });
+  await client.connect();
+  try {
+    const { rowCount } = await client.query("select 1 from account limit 1");
+    if (rowCount) return;
+    await client.query("begin");
+    const ids = {} as Record<Who, string>;
+    for (const [who, [phone, name]] of Object.entries(DEMO_PEOPLE) as [Who, readonly [string, string]][]) {
+      const { rows } = await client.query(
+        `insert into account (phone_hash, phone_encrypted, display_name, language, adult_confirmed_at, created_at)
+         values ($1, $2, $3, 'en', now(), now() - interval '40 days') returning id`,
+        [keyedHash(phone), encrypt(phone), name],
+      );
+      ids[who] = rows[0].id;
+      const roles = { reviewer: ["reviewer"], secondReviewer: ["reviewer"], admin: ["admin"] }[who as string] ?? [];
+      for (const role of ["member", ...roles]) {
+        await client.query("insert into account_role (account_id, role) values ($1, $2)", [ids[who], role]);
+      }
+      await client.query(
+        "insert into consent (account_id, purpose, notice_version, language, given) values ($1, 'service', 'demo', 'en', true)",
+        [ids[who]],
+      );
+    }
+    for (const [who, kinds] of [
+      ["owner", ["identity"]],
+      ["buyer", ["identity"]],
+      ["broker", ["identity", "rera_agent"]],
+      ["builder", ["identity", "business", "rera_project"]],
+    ] as const) {
+      for (const kind of kinds) {
+        await client.query(
+          "insert into verification (account_id, kind, provider, result, checked_at, expires_at) values ($1, $2, 'demonstration', 'passed', now(), now() + interval '1 year')",
+          [ids[who], kind],
+        );
+      }
+    }
+    const { rows: rules } = await client.query(
+      "select id from state_rule_set where state_code = 'CG' order by version desc limit 1",
+    );
+
+    for (const [index, sample] of SAMPLES.entries()) {
+      const { rows: places } = await client.query("select id, latitude, longitude from locality where name_en = $1", [
+        sample.place,
+      ]);
+      const place = places[0];
+      const [latitude, longitude] = [place.latitude + sample.offset[0], place.longitude + sample.offset[1]];
+      const land = sample.type === "plot" || sample.type === "farmland";
+      const half = Math.sqrt(sample.area / 10.7639) / 2 / 111_200;
+      const ring: [number, number][] = [
+        [longitude - half * 1.07, latitude - half],
+        [longitude + half * 1.07, latitude - half],
+        [longitude + half * 1.07, latitude + half],
+        [longitude - half * 1.07, latitude + half],
+      ];
+      const { rows } = await client.query(
+        `insert into property (type, state_code, locality_id, typed_address, pin_code, latitude, longitude, location_from, area_sqft, bedrooms, details, boundary, boundary_geojson)
+         values ($1, 'CG', $2, $3, '492001', $4, $5, 'map', $6, $7, $8, $9, $10) returning id`,
+        [
+          sample.type,
+          place.id,
+          sample.address,
+          latitude,
+          longitude,
+          sample.area,
+          sample.bedrooms ?? null,
+          { ...sample.details, demonstration: true },
+          land ? polygonText(ring) : null,
+          land ? { type: "Polygon", coordinates: [[...ring, ring[0]]] } : null,
+        ],
+      );
+      const propertyId = rows[0].id;
+      await client.query("insert into property_identity values ($1, 'municipal', $2)", [`demo|${index}`, propertyId]);
+
+      for (const offer of sample.offers) {
+        const rent = offer.intent === "rent";
+        const price = rent ? offer.monthly! * 100 : Math.round(offer.lakh! * 100_000) * 100;
+        const { rows: made } = await client.query(
+          `insert into offer (property_id, seller_id, seller_role, intent, status, price_paise, deposit_paise, maintenance_paise, brokerage_paise,
+             available_from, notice_period_days, description, tribal_land, rule_set_id, authority_checked_at, published_at, availability_confirmed_at)
+           values ($1, $2, $3, $4, 'live', $5, $6, $7, 0, $8, $9, $10, 'no', $11, now(), now() - make_interval(days => $12), now()) returning id`,
+          [
+            propertyId,
+            ids[offer.who],
+            offer.role,
+            offer.intent,
+            price,
+            rent ? price * 2 : null,
+            rent ? 1_000_00 : null,
+            rent ? new Date(Date.now() + 14 * 86_400_000) : null,
+            rent ? 30 : null,
+            offer.text,
+            rules[0].id,
+            index + 1,
+          ],
+        );
+        const offerId = made[0].id;
+        await client.query(
+          "insert into authority (offer_id, kind, result, checked_at) values ($1, $2, 'passed', now())",
+          [offerId, offer.role === "broker" ? "owner_consent" : offer.role === "builder" ? "rera_project" : "title"],
+        );
+        if (land) {
+          await client.query(
+            "insert into live_video_check (offer_id, reviewer_id, completed_at, result) values ($1, $2, now(), 'passed')",
+            [offerId, ids.reviewer],
+          );
+        }
+        for (let view = 0; view < 3; view++) {
+          const mediaId = crypto.randomUUID();
+          const variants: { width: number; height: number; url: string }[] = [];
+          await mkdir(join(filesDir, "public", mediaId), { recursive: true });
+          for (const width of [480, 960, 1200]) {
+            await sharp(drawing(index, view, sample.type))
+              .resize(width)
+              .webp()
+              .toFile(join(filesDir, "public", mediaId, `${width}.webp`));
+            variants.push({ width, height: (width * 3) / 4, url: `/v1/files/${mediaId}/${width}.webp` });
+          }
+          await client.query(
+            "insert into media (id, offer_id, kind, state, variants, position, label) values ($1, $2, 'photo', 'ready', $3, $4, 'Demonstration drawing')",
+            [mediaId, offerId, JSON.stringify(variants), view],
+          );
+        }
+      }
+    }
+    await client.query("commit");
+    console.log(`Demonstration data added. Sign in with ${DEMO_PEOPLE.owner[0]} to ${DEMO_PEOPLE.admin[0]}.`);
+  } catch (error) {
+    await client.query("rollback");
+    throw error;
+  } finally {
+    await client.end();
+  }
+}

@@ -1,4 +1,4 @@
-import webpush from "web-push";
+import * as webpush from "web-push";
 import { decrypt } from "./crypto.ts";
 import type { Trx } from "./db.ts";
 import { env } from "./env.ts";

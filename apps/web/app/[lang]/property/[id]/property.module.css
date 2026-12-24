@@ -1,0 +1,126 @@
+.top {
+  display: grid;
+  grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
+  gap: 24px 40px;
+  align-items: start;
+  margin-top: 12px;
+}
+
+.summary {
+  display: grid;
+  gap: 12px;
+}
+
+.top .summary h1 {
+  font-size: clamp(1.625rem, 1.3rem + 1.2vw, 2.125rem);
+}
+
+.price {
+  font-size: 1.625rem;
+  font-weight: 650;
+  line-height: 1.3;
+}
+
+.price span {
+  margin-left: 8px;
+  color: var(--ink-soft);
+  font-size: 1rem;
+  font-weight: 400;
+}
+
+.sellers {
+  padding: 0;
+  list-style: none;
+}
+
+.sellers > li {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.1fr) minmax(0, 1.4fr);
+  gap: 14px 32px;
+  padding: 22px 0;
+  border-top: 1px solid var(--line);
+}
+
+.amount {
+  font-size: 1.25rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 650;
+}
+
+.amount span {
+  font-size: 1rem;
+  font-weight: 400;
+}
+
+.terms summary,
+.badges summary {
+  min-height: 32px;
+  cursor: pointer;
+}
+
+.terms dl {
+  display: grid;
+  gap: 4px;
+  padding: 6px 0;
+}
+
+.terms dl div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-content: start;
+}
+
+.badges details {
+  padding: 3px 12px;
+  border-radius: 5px;
+  background: #e2eed1;
+}
+
+.badges details[open] {
+  flex-basis: 100%;
+}
+
+.badges p {
+  font-size: 0.9375rem;
+}
+
+.words {
+  grid-column: 1 / -1;
+  max-width: 72ch;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.contact {
+  display: flex;
+  flex-wrap: wrap;
+  grid-column: 1 / -1;
+  gap: 12px 20px;
+  align-items: center;
+}
+
+.contact form {
+  flex: 1 1 100%;
+  max-width: 560px;
+}
+
+.advice {
+  display: grid;
+  gap: 8px;
+  max-width: 72ch;
+  padding-left: 1.2em;
+}
+
+@media (max-width: 860px) {
+  .top,
+  .sellers > li {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

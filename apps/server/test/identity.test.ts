@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, expect, test } from "vitest";
-import { decrypt, encrypt } from "../src/crypto.ts";
+import { decrypt, encrypt, keyedHash } from "../src/crypto.ts";
 import { newPhone, startTest, type Test } from "./help.ts";
 
 let t: Test;
@@ -44,7 +44,8 @@ test("an old code is refused", async () => {
   const visitor = t.client();
   await visitor.post("/auth/codes", { contact: phone });
   await t.owner.query(
-    "update sign_in_code set created_at = now() - interval '6 minutes', expires_at = now() - interval '1 minute' where used_at is null",
+    "update sign_in_code set created_at = now() - interval '6 minutes', expires_at = now() - interval '1 minute' where contact_hash = $1",
+    [keyedHash(phone)],
   );
   const reply = await visitor.post("/auth/sessions", {
     contact: phone,

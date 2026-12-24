@@ -9,9 +9,11 @@ const schema = z.object({
   WORKER_DATABASE_URL: z.string().default("postgres://worker:dev-only@localhost:55432/marketplace"),
   PORT: z.coerce.number().default(4320),
   HOST: z.string().default("127.0.0.1"),
+  /** How many proxies of ours stand in front. 0 believes no forwarded address. */
+  PROXY_HOPS: z.coerce.number().int().min(0).default(0),
   SITE_URL: z.url().default("http://localhost:4310"),
   SITE_NAME: z.string().default("Naksha"),
-  /** Browser notices are free, but need a pair of keys made once: pnpm --filter server keys */
+  /** Browser notices are free, but need a pair of keys made once: pnpm --filter server manage keys */
   PUSH_PUBLIC_KEY: z.string().optional(),
   PUSH_PRIVATE_KEY: z.string().optional(),
   /** Set only when a payment company is chosen. Until then no payment can be recorded. */

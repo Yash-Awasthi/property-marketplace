@@ -8,7 +8,8 @@
       "preset": "recommended",
       "style": { "noNonNullAssertion": "off", "noDescendingSpecificity": "off" },
       "correctness": { "noUnusedImports": "error", "noUnusedVariables": "error" },
-      "suspicious": { "noExplicitAny": "error" }
+      "suspicious": { "noExplicitAny": "error" },
+      "performance": { "noImgElement": "off" }
     }
   }
 }

@@ -1,0 +1,291 @@
+"use client";
+
+import { type FormEvent, useState } from "react";
+import { Badge, Field, Problem, toneOf, Waiting } from "@/components/forms";
+import { PlaceInput } from "@/components/place-input";
+import ui from "@/components/ui.module.css";
+import { useAction, useLoad } from "@/components/use";
+import { api } from "@/lib/api";
+import { day, money, parseMoney } from "@/lib/format";
+import type { Language } from "@/lib/site";
+import { pick, statusName } from "@/lib/text";
+import type { Locality } from "@/lib/types";
+import type { SectionProps } from "../[[...path]]/page";
+
+interface Plan {
+  id: string;
+  name: string;
+  taxPaise: number;
+  totalPaise: number;
+  days: number;
+  promises: { checkHours?: number };
+  refundTerms: string;
+}
+interface Subscription {
+  id: string;
+  termsCopy: Plan;
+  endsAt: string;
+  cancelledAt: string | null;
+  status: string;
+}
+interface Invoice {
+  id: string;
+  amountPaise: number;
+  status: string;
+  invoiceNumber: string | null;
+  createdAt: string;
+  refunds: { amountPaise: number; status: string; reason: string }[];
+}
+interface Campaign {
+  id: string;
+  budgetPaise: number;
+  spentPaise: number;
+  status: string;
+  startsAt: string;
+  endsAt: string;
+}
+
+/** Shown only while plans or advertising are switched on. */
+export function Payments({ lang }: SectionProps) {
+  const t = pick(lang);
+  const plans = useLoad<{ free: boolean; items: Plan[] }>("/plans");
+  const mine = useLoad<{ items: Subscription[] }>("/me/subscriptions");
+  const invoices = useLoad<{ items: Invoice[] }>("/me/invoices");
+  const { busy, error, run } = useAction();
+  const reload = () => {
+    mine.reload();
+    invoices.reload();
+  };
+  const buy = (planId: string) =>
+    run(async () => {
+      await api("/subscriptions", { method: "POST", body: { planId } });
+      reload();
+    });
+  const cancel = (id: string) =>
+    run(async () => {
+      await api(`/subscriptions/${id}`, { method: "DELETE" });
+      reload();
+    });
+  if (!plans.data || !mine.data || !invoices.data) {
+    return <Waiting error={plans.error ?? mine.error ?? invoices.error} lang={lang} retry={plans.reload} />;
+  }
+  return (
+    <>
+      <h1>{t("Plans and payments", "प्लान और भुगतान")}</h1>
+      <Problem error={error} lang={lang} />
+      {!plans.data.free && (
+        <section className={ui.section}>
+          <h2>{t("Plans", "प्लान")}</h2>
+          <p>
+            {t(
+              "A plan never changes your place in the search or the checks on your offer.",
+              "प्लान से खोज में आपकी जगह या प्रस्ताव की जाँच नहीं बदलती।",
+            )}
+          </p>
+          <ul className={ui.items}>
+            {plans.data.items.map((plan) => (
+              <li key={plan.id}>
+                <h3>{plan.name}</h3>
+                <p>
+                  {money(plan.totalPaise, lang)} {t("for", "में")} {plan.days}{" "}
+                  {t("days, including tax of", "दिन, टैक्स शामिल")} {money(plan.taxPaise, lang)}
+                </p>
+                {plan.promises.checkHours && (
+                  <p>
+                    {t(
+                      `Checks finished within ${plan.promises.checkHours} hours.`,
+                      `जाँच ${plan.promises.checkHours} घंटे में पूरी।`,
+                    )}
+                  </p>
+                )}
+                <p className={ui.help}>{plan.refundTerms}</p>
+                <button
+                  type="button"
+                  className={`${ui.button} ${ui.quiet}`}
+                  disabled={busy}
+                  onClick={() => buy(plan.id)}
+                >
+                  {t("Choose this plan", "यह प्लान चुनें")}
+                </button>
+              </li>
+            ))}
+          </ul>
+          <ul className={ui.items}>
+            {mine.data.items.map((item) => (
+              <li key={item.id}>
+                <strong>{item.termsCopy.name}</strong>{" "}
+                <Badge tone={toneOf(item.status)}>{statusName(lang, item.status)}</Badge>
+                <p>
+                  {t("Until", "तक")} {day(item.endsAt, lang)}.{" "}
+                  {t("It does not renew by itself.", "यह अपने आप नहीं बढ़ता।")}
+                </p>
+                {item.cancelledAt ? (
+                  <p>
+                    {t("Cancelled", "रद्द")} {day(item.cancelledAt, lang)}
+                  </p>
+                ) : (
+                  <button
+                    type="button"
+                    className={`${ui.button} ${ui.danger}`}
+                    disabled={busy}
+                    onClick={() => cancel(item.id)}
+                  >
+                    {t("Cancel the plan", "प्लान रद्द करें")}
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      <Campaigns lang={lang} changed={invoices.reload} />
+      <section className={ui.section}>
+        <h2>{t("Payments", "भुगतान")}</h2>
+        {invoices.data.items.length === 0 && <p>{t("No payments.", "कोई भुगतान नहीं।")}</p>}
+        <ul className={ui.items}>
+          {invoices.data.items.map((item) => (
+            <li key={item.id}>
+              {money(item.amountPaise, lang, true)}, {day(item.createdAt, lang)}{" "}
+              <Badge tone={toneOf(item.status)}>{statusName(lang, item.status)}</Badge>
+              {item.invoiceNumber && (
+                <p>
+                  {t("Invoice", "बिल")} {item.invoiceNumber}
+                </p>
+              )}
+              {item.refunds.map((refund) => (
+                <p key={refund.reason + refund.amountPaise}>
+                  {t("Refund", "वापसी")} {money(refund.amountPaise, lang, true)}: {statusName(lang, refund.status)}
+                </p>
+              ))}
+            </li>
+          ))}
+        </ul>
+      </section>
+    </>
+  );
+}
+
+function Campaigns({ lang, changed }: { lang: Language; changed: () => void }) {
+  const t = pick(lang);
+  const { data, reload } = useLoad<{ open: boolean; items: Campaign[] }>("/campaigns");
+  const offers = useLoad<{ items: { id: string; status: string; typedAddress: string }[] }>("/me/offers");
+  const empty = { offerId: "", budget: "", from: "", to: "" };
+  const [form, setForm] = useState(empty);
+  const [place, setPlace] = useState<Locality | null>(null);
+  const { busy, error, run } = useAction();
+  if (!data?.open) return null;
+  const live = offers.data?.items.filter((offer) => offer.status === "live") ?? [];
+  const save = async (event: FormEvent) => {
+    event.preventDefault();
+    const body = {
+      offerId: form.offerId,
+      localities: place ? [place.id] : [],
+      budgetPaise: parseMoney(form.budget) ?? 0,
+      startsAt: `${form.from}T00:00:00+05:30`,
+      endsAt: `${form.to}T23:59:59+05:30`,
+    };
+    if (await run(() => api("/campaigns", { method: "POST", body }))) {
+      setForm(empty);
+      reload();
+      changed();
+    }
+  };
+  const set = (id: string, status: string) =>
+    run(async () => {
+      await api(`/campaigns/${id}`, { method: "PATCH", body: { status } });
+      reload();
+    });
+  return (
+    <section className={ui.section}>
+      <h2>{t("Advertising", "विज्ञापन")}</h2>
+      <p>
+        {t(
+          "An advert is always marked as one, and it is checked before it runs.",
+          "विज्ञापन पर हमेशा निशान रहता है, और चलने से पहले उसकी जाँच होती है।",
+        )}
+      </p>
+      <Problem error={error} lang={lang} />
+      <ul className={ui.items}>
+        {data.items.map((item) => (
+          <li key={item.id}>
+            <Badge tone={toneOf(item.status)}>{statusName(lang, item.status)}</Badge>{" "}
+            {t(
+              `${money(item.spentPaise, lang)} used of ${money(item.budgetPaise, lang)}`,
+              `${money(item.budgetPaise, lang)} में से ${money(item.spentPaise, lang)} खर्च`,
+            )}
+            , {day(item.startsAt, lang)} {t("to", "से")} {day(item.endsAt, lang)}
+            <div className={ui.row}>
+              {(item.status === "running" || item.status === "paused") && (
+                <button
+                  type="button"
+                  className={`${ui.button} ${ui.quiet}`}
+                  disabled={busy}
+                  onClick={() => set(item.id, item.status === "running" ? "paused" : "running")}
+                >
+                  {item.status === "running" ? t("Pause", "रोकें") : t("Continue", "फिर चलाएँ")}
+                </button>
+              )}
+              {item.status !== "ended" && item.status !== "refused" && (
+                <button
+                  type="button"
+                  className={`${ui.button} ${ui.danger}`}
+                  disabled={busy}
+                  onClick={() => set(item.id, "ended")}
+                >
+                  {t("End it", "समाप्त करें")}
+                </button>
+              )}
+            </div>
+          </li>
+        ))}
+      </ul>
+      {live.length > 0 && (
+        <form className={ui.stack} onSubmit={save}>
+          <Field label={t("Offer", "प्रस्ताव")}>
+            {(props) => (
+              <select
+                {...props}
+                required
+                value={form.offerId}
+                onChange={(event) => setForm({ ...form, offerId: event.target.value })}
+              >
+                <option value="">{t("Choose", "चुनें")}</option>
+                {live.map((offer) => (
+                  <option key={offer.id} value={offer.id}>
+                    {offer.typedAddress}
+                  </option>
+                ))}
+              </select>
+            )}
+          </Field>
+          <PlaceInput lang={lang} value={place} onChange={setPlace} />
+          <div className={ui.two}>
+            {(
+              [
+                ["budget", t("Budget (₹)", "बजट (₹)"), "text"],
+                ["from", t("From", "से"), "date"],
+                ["to", t("To", "तक"), "date"],
+              ] as const
+            ).map(([key, label, type]) => (
+              <Field key={key} label={label}>
+                {(props) => (
+                  <input
+                    {...props}
+                    className={ui.input}
+                    type={type}
+                    required
+                    value={form[key]}
+                    onChange={(event) => setForm({ ...form, [key]: event.target.value })}
+                  />
+                )}
+              </Field>
+            ))}
+          </div>
+          <button type="submit" className={ui.button} disabled={busy || !place}>
+            {t("Send for checking", "जाँच के लिए भेजें")}
+          </button>
+        </form>
+      )}
+    </section>
+  );
+}

@@ -3,9 +3,11 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "dev": "node src/dev.ts",
     "db": "node src/dev-db.ts",
     "api": "node src/api.ts",
     "worker": "node src/worker.ts",
+    "manage": "node src/manage.ts",
     "types": "node src/db-types-gen.ts",
     "typecheck": "tsc --noEmit"
   },
