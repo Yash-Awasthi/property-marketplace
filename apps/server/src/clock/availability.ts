@@ -1,60 +1,90 @@
-import { type Db, sql } from "../db.ts";
+import { type Db, sql, type Trx } from "../db.ts";
 import { notify } from "../notify.ts";
 import { setStatus } from "../publishing.ts";
 import { settings } from "../settings.ts";
 import { BATCH } from "./shared.ts";
 
+/** The dedupe key of the question: one for each confirmation the seller has given. */
+const KEY = sql<string>`'confirm:' || offer.id || ':' || floor(extract(epoch from offer.availability_confirmed_at) * 1000)::bigint`;
+
+/** The saved question of this round that also meets the condition on its age. */
+const reminder = (age = sql`true`) =>
+  sql<boolean>`exists (select 1 from notification n where n.account_id = offer.seller_id and n.dedupe_key = ${KEY} and ${age})`;
+
+const olderThan = (days: number) => sql<Date>`now() - make_interval(days => ${days})`;
+
 /** Asks sellers whether a property is still available, hides it if they do not answer, and later ends it. */
 export async function reviewAvailability(db: Db): Promise<void> {
-  const soon = await db
+  const toAsk = await db
     .selectFrom("offer")
     .where("status", "=", "live")
-    .where("availabilityConfirmedAt", "<", sql<Date>`now() - make_interval(days => ${settings.reconfirmDays - 2})`)
-    .where("availabilityConfirmedAt", ">=", sql<Date>`now() - make_interval(days => ${settings.reconfirmDays})`)
-    .select(["id", "sellerId", "availabilityConfirmedAt"])
+    .where("availabilityConfirmedAt", "<", olderThan(settings.reconfirmDays - 2))
+    .where(sql<boolean>`not ${reminder()}`)
+    .select(["id", "sellerId", KEY.as("key")])
+    .orderBy("availabilityConfirmedAt")
     .limit(BATCH)
     .execute();
-  for (const offer of soon) {
-    const round = offer.availabilityConfirmedAt!.getTime();
-    await db.transaction().execute((trx) =>
-      notify(trx, offer.sellerId, "offers", "confirm_available", `confirm:${offer.id}:${round}`, {
-        offerId: offer.id,
-      }),
-    );
-  }
-  for (const [from, to, days, template] of [
-    ["live", "paused", settings.reconfirmDays, "offer_paused"],
-    ["paused", "expired", settings.reconfirmDays + settings.expireAfterPausedDays, "offer_expired"],
-  ] as const) {
-    const late = await db
+  for (const offer of toAsk) await db.transaction().execute((trx) => ask(trx, offer));
+
+  // The pause waits for the question to be old enough, also when the worker was away.
+  const unanswered = reminder(sql`n.created_at <= now() - make_interval(hours => ${settings.pauseAfterAskHours})`);
+  await move(db, "live", "paused", settings.reconfirmDays, unanswered, "offer_paused");
+
+  // Ended only so long after the question as after a pause on time. Other pauses are not the clock's to end.
+  const days = settings.reconfirmDays + settings.expireAfterPausedDays;
+  const askedLately = reminder(
+    sql`n.created_at > now() - make_interval(days => ${settings.expireAfterPausedDays}, hours => ${settings.pauseAfterAskHours})`,
+  );
+  const waited = sql<boolean>`offer.closed_reason = 'not_confirmed' and not ${askedLately}`;
+  await move(db, "paused", "expired", days, waited, "offer_expired");
+}
+
+async function ask(trx: Trx, offer: { id: string; sellerId: string; key: string }) {
+  const data = { offerId: offer.id };
+  await notify(trx, offer.sellerId, "offers", "availability_ask", offer.key, data);
+  // The notice on the site is the record of the question, so it is saved whatever the seller has chosen.
+  await trx
+    .insertInto("notification")
+    .values({
+      accountId: offer.sellerId,
+      topic: "offers",
+      template: "availability_ask",
+      channel: "site",
+      dedupeKey: offer.key,
+      data: JSON.stringify(data),
+      sentAt: new Date(),
+    })
+    .onConflict((conflict) => conflict.doNothing())
+    .execute();
+}
+
+async function move(
+  db: Db,
+  from: "live" | "paused",
+  to: "paused" | "expired",
+  days: number,
+  ready: ReturnType<typeof reminder>,
+  template: string,
+) {
+  const due = (trx: Db | Trx) =>
+    trx
       .selectFrom("offer")
       .where("status", "=", from)
-      .where("availabilityConfirmedAt", "<", sql<Date>`now() - make_interval(days => ${days})`)
-      .select("id")
-      .limit(BATCH)
-      .execute();
-    for (const { id } of late) {
-      await db.transaction().execute(async (trx) => {
-        // The seller may have confirmed a moment ago.
-        const still = await trx
-          .selectFrom("offer")
-          .where("id", "=", id)
-          .where("status", "=", from)
-          .where("availabilityConfirmedAt", "<", sql<Date>`now() - make_interval(days => ${days})`)
-          .select(["sellerId", "availabilityConfirmedAt"])
-          .forUpdate()
-          .executeTakeFirst();
-        if (!still) return;
-        await setStatus(trx, id, to, "not_confirmed");
-        await notify(
-          trx,
-          still.sellerId,
-          "offers",
-          template,
-          `${to}:${id}:${still.availabilityConfirmedAt!.getTime()}`,
-          { offerId: id },
-        );
+      .where("availabilityConfirmedAt", "<", olderThan(days))
+      .where(ready);
+  for (const { id } of await due(db).select("id").limit(BATCH).execute()) {
+    await db.transaction().execute(async (trx) => {
+      // The seller may have confirmed a moment ago.
+      const still = await due(trx)
+        .where("id", "=", id)
+        .select(["sellerId", "availabilityConfirmedAt"])
+        .forUpdate()
+        .executeTakeFirst();
+      if (!still) return;
+      await setStatus(trx, id, to, "not_confirmed");
+      await notify(trx, still.sellerId, "offers", template, `${to}:${id}:${still.availabilityConfirmedAt!.getTime()}`, {
+        offerId: id,
       });
-    }
+    });
   }
 }
