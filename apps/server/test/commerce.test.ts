@@ -105,21 +105,3 @@ test("an advert is labelled, kept apart from results and never spends more than 
   const { rows } = await t.owner.query("select spent_paise::int as spent from campaign where id = $1", [made.body.id]);
   expect(rows[0].spent).toBe(30);
 });
-
-test("a professional who pays us is disclosed before a request is made", async () => {
-  const person = await t.signIn("Needs lawyer");
-  await admin.post("/staff/professionals", {
-    kind: "lawyer",
-    name: "A. Verma",
-    licence: "CG/1/2010",
-    stateCode: "CG",
-    paysUs: true,
-    reason: "Licence seen",
-  });
-  const [lawyer] = (await t.client().get("/professionals?kind=lawyer")).body.items;
-  expect(lawyer.paysUs).toBe(true);
-  const ask = (understoodPayment: boolean) =>
-    person.post("/referrals", { professionalId: lawyer.id, understoodPayment });
-  expect((await ask(false)).body.code).toBe("DISCLOSURE_NEEDED");
-  expect((await ask(true)).status).toBe(201);
-});

@@ -18,6 +18,8 @@ const NOTICES = [
   "visit_no_show",
   "visit_say",
   "visit_disputed",
+  // To a lawyer or surveyor, who has no account.
+  "referral_request",
 ];
 
 /** The key in SMS_TEMPLATES: the kind for English, with _hi for Hindi. */
