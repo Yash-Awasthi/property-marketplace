@@ -24,6 +24,20 @@ export function Console({ lang, name, id }: { lang: Language; name: string; id: 
   const t = pick(lang);
   const me = useLoad<Me>("/me");
   const queues = useLoad<{ items: { name: string; waiting: number }[] }>("/staff/queues");
+  if (queues.error?.code === "PASSKEY_NEEDED") {
+    return (
+      <>
+        <h1>{t("Staff work", "कर्मचारी का काम")}</h1>
+        <p className={ui.lead}>{queues.error.message}</p>
+        <p className={ui.row}>
+          <a className={ui.button} href={`/${lang}/account/settings`}>
+            {t("Open settings", "सेटिंग खोलें")}
+          </a>
+          <a href={`/${lang}/sign-in?next=/${lang}/staff`}>{t("Sign in with a passkey", "पासकी से साइन इन करें")}</a>
+        </p>
+      </>
+    );
+  }
   if (!me.data || !queues.data) return <Waiting error={me.error ?? queues.error} lang={lang} retry={queues.reload} />;
   const admin = me.data.roles.includes("admin");
   const names: Record<string, string> = {

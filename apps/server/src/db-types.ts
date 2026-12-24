@@ -631,6 +631,7 @@ export interface Session {
   id: Generated<string>;
   revokedAt: Timestamp | null;
   tokenHash: Buffer;
+  withPasskey: Generated<boolean>;
 }
 
 export interface SignInCode {

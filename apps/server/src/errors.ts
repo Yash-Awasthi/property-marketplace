@@ -75,6 +75,11 @@ const ERRORS = {
     "Confirm that you know this person pays us.",
     "पुष्टि करें कि आपको पता है कि यह व्यक्ति हमें भुगतान करता है।",
   ],
+  PASSKEY_NEEDED: [
+    403,
+    "Staff work opens only after signing in with a passkey. Add one in your settings, then sign in with it.",
+    "कर्मचारी का काम केवल पासकी से साइन इन करने पर खुलता है। सेटिंग में पासकी जोड़ें, फिर उसी से साइन इन करें।",
+  ],
   IDENTITY_NEEDED: [403, "Both of you need an identity check first.", "पहले आप दोनों की पहचान की जाँच ज़रूरी है।"],
   FILE_REFUSED: [422, "This file type or size is not accepted.", "इस प्रकार या आकार की फ़ाइल स्वीकार नहीं है।"],
   UPLOAD_OFFSET: [409, "Continue the upload from the saved position.", "अपलोड को सुरक्षित स्थान से आगे बढ़ाएँ।"],

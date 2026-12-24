@@ -18,6 +18,8 @@ const schema = z.object({
   PUSH_PRIVATE_KEY: z.string().optional(),
   /** Set only when a payment company is chosen. Until then no payment can be recorded. */
   PAYMENT_SECRET: z.string().min(32).optional(),
+  /** Staff must sign in with a passkey. Tests and the development copy switch this off. */
+  STAFF_PASSKEY: z.enum(["on", "off"]).default("on"),
   HASH_KEY: key.default(DEV_KEY),
   DATA_KEY: key.default(DEV_KEY),
   FILES_DIR: z.string().default(".data/files"),
@@ -33,6 +35,7 @@ if (env.NODE_ENV === "production") {
   const unsafe = [
     env.SMS_PROVIDER === "inbox" && "SMS_PROVIDER",
     env.READ_PICTURES === "off" && "READ_PICTURES",
+    env.STAFF_PASSKEY === "off" && "STAFF_PASSKEY",
     env.HASH_KEY === DEV_KEY && "HASH_KEY",
     env.DATA_KEY === DEV_KEY && "DATA_KEY",
     env.DATABASE_URL.includes("dev-only") && "DATABASE_URL",

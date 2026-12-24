@@ -34,7 +34,13 @@ const NOTICE_VERSION = "2026-12-draft";
 const DAY = 86_400;
 
 /** Opens a session and gives the browser its cookie. The database keeps only a hash of it. */
-export async function startSession(trx: Trx, request: FastifyRequest, reply: FastifyReply, accountId: string) {
+export async function startSession(
+  trx: Trx,
+  request: FastifyRequest,
+  reply: FastifyReply,
+  accountId: string,
+  withPasskey = false,
+) {
   const account = await trx
     .selectFrom("account")
     .where("id", "=", accountId)
@@ -53,6 +59,7 @@ export async function startSession(trx: Trx, request: FastifyRequest, reply: Fas
     .values({
       accountId,
       tokenHash: sha256(token),
+      withPasskey,
       device: request.headers["user-agent"]?.slice(0, 200) ?? null,
       expiresAt: sql`now() + interval '30 days'`,
     })

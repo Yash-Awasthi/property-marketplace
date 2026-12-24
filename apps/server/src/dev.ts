@@ -37,6 +37,7 @@ const env = {
   SITE_URL: `http://localhost:${webPort}`,
   API_URL: `http://127.0.0.1:${apiPort}`,
   FILES_DIR: files,
+  STAFF_PASSKEY: process.env.STAFF_PASSKEY ?? "off",
   PUSH_PUBLIC_KEY: keys.publicKey,
   PUSH_PRIVATE_KEY: keys.privateKey,
 };

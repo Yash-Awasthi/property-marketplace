@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, expect, test } from "vitest";
+import { env } from "../src/env.ts";
 import { startTest, type Test } from "./help.ts";
 import { maker } from "./make.ts";
 
@@ -69,6 +70,28 @@ test("search engines get public properties only, and never the demonstration one
   await t.owner.query("update property set details = details - 'demonstration' where id = $1", [propertyId]);
   await seller.post(`/offers/${offerId}/close`, { reason: "sold" });
   expect(await listed()).not.toContain(propertyId);
+});
+
+test("staff work opens only in a session started with a passkey", async () => {
+  const person = await t.signIn("New Reviewer");
+  await t.makeStaff(person.id, "reviewer");
+  env.STAFF_PASSKEY = "on";
+  try {
+    expect((await person.get("/staff/queues")).body.code).toBe("PASSKEY_NEEDED");
+    // The first passkey can be added after a code. Later ones need the first, or a stolen number would be enough.
+    expect((await person.post("/auth/passkeys/new")).status).toBe(200);
+    await t.owner.query(
+      "insert into passkey (credential_id, account_id, public_key, name) values ($1, $2, '\x01', 'Key')",
+      [Buffer.from(person.id), person.id],
+    );
+    expect((await person.post("/auth/passkeys/new")).body.code).toBe("PASSKEY_NEEDED");
+    const key = Buffer.from(person.id).toString("base64url");
+    expect((await person.delete(`/auth/passkeys/${key}`)).body.code).toBe("PASSKEY_NEEDED");
+    await t.owner.query("update session set with_passkey = true where account_id = $1", [person.id]);
+    expect((await person.get("/staff/queues")).status).toBe(200);
+  } finally {
+    env.STAFF_PASSKEY = "off";
+  }
 });
 
 test("the list of joined properties is for reviewers", async () => {

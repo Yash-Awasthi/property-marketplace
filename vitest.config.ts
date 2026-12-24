@@ -19,6 +19,7 @@ export default defineConfig({
             WORKER_DATABASE_URL: local("worker"),
             FILES_DIR: join(tmpdir(), "marketplace-test-files"),
             READ_PICTURES: "off",
+            STAFF_PASSKEY: "off",
             PAYMENT_SECRET: "test-only-".repeat(4),
           },
           testTimeout: 20_000,
