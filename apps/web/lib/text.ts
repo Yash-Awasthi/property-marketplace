@@ -65,6 +65,16 @@ export const statusName = label({
   refused: ["Refused", "मना किया"],
   paid: ["Paid", "भुगतान हुआ"],
   refunded: ["Refunded", "वापस किया"],
+  leaving: ["Will be deleted", "मिटाया जाएगा"],
+  disputed: ["Different answers", "जवाब अलग हैं"],
+  revoked: ["Withdrawn", "वापस लिया"],
+  hidden: ["Hidden", "छिपाया गया"],
+  requested: ["Requested", "अनुरोध किया"],
+  accepted: ["Accepted", "स्वीकार"],
+  declined: ["Declined", "मना किया"],
+  missed: ["Missed", "छूटी"],
+  answered: ["Answered", "जवाब मिला"],
+  ringing: ["Ringing", "घंटी बज रही है"],
 });
 
 export const checkName = label({
@@ -78,6 +88,7 @@ export const checkName = label({
   tribal_land: ["Tribal land rules", "आदिवासी ज़मीन के नियम"],
   rera: ["RERA", "रेरा"],
   live_video: ["Live video of the land", "ज़मीन का लाइव वीडियो"],
+  site_visit: ["Visit by our staff", "हमारे कर्मचारी की विज़िट"],
   dispute: ["Ownership question", "मालिकाना सवाल"],
   rera_agent: ["Broker’s RERA registration", "ब्रोकर का रेरा पंजीकरण"],
   rera_project: ["Project’s RERA registration", "प्रोजेक्ट का रेरा पंजीकरण"],
@@ -97,6 +108,7 @@ export const checkLimit = label({
   owner_consent: ["The owner can withdraw it at any time.", "मालिक इसे कभी भी वापस ले सकता है।"],
   power_of_attorney: ["Ask to see the original before you pay.", "पैसे देने से पहले मूल कागज़ देखें।"],
   live_video: ["Does not prove the legal boundary.", "इससे कानूनी सीमा साबित नहीं होती।"],
+  site_visit: ["Shows what was there on that day, not who owns it.", "यह उस दिन की स्थिति बताता है, मालिक नहीं।"],
 });
 
 export const reasonText = label({
@@ -144,9 +156,47 @@ export const reasonText = label({
   active_content: ["The PDF contains a program or attached files", "PDF में प्रोग्राम या जुड़ी हुई फ़ाइलें हैं"],
   deleted_after_checks: ["Deleted, because it is no longer needed", "हटा दी गई, क्योंकि अब ज़रूरत नहीं"],
   merged: ["Joined with your other offer", "आपके दूसरे प्रस्ताव में मिला दिया गया"],
+  facts_changed: ["Something changed, so a reviewer looks again", "कुछ बदला है, इसलिए जाँचकर्ता फिर देखेगा"],
+  site_visit: ["Our staff must visit the land", "हमारे कर्मचारी को ज़मीन देखनी है"],
+  visit_failed: ["The staff visit did not pass", "कर्मचारी की विज़िट सही नहीं रही"],
+  only_edited_photos: ["Add at least one photo without editing", "कम से कम एक बिना एडिट की फ़ोटो जोड़ें"],
+  dispute_lost: ["The ownership question was decided against this offer", "मालिकाना सवाल का फ़ैसला इस प्रस्ताव के विरुद्ध हुआ"],
+  rival_claim: [
+    "Another claim was made. Nothing changes until it is proved",
+    "एक और दावा हुआ है। साबित होने तक कुछ नहीं बदलेगा",
+  ],
+  state_closed: ["We are not open in this state now", "इस राज्य में सेवा अभी बंद है"],
+  owner_title_needed: ["The owner's own papers must pass first", "पहले मालिक के अपने कागज़ सही होने चाहिए"],
+  wrong_paper: ["This paper does not fit your role", "यह कागज़ आपकी भूमिका से मेल नहीं खाता"],
+  public_place: ["You have not agreed to show the exact place", "आपने सही जगह दिखाने की सहमति नहीं दी है"],
+  caste_preference: ["Remove any preference by caste", "जाति की कोई भी शर्त हटाएँ"],
+  religion_preference: ["Remove any preference by religion", "धर्म की कोई भी शर्त हटाएँ"],
+  region_preference: ["Remove any preference by region or language", "क्षेत्र या भाषा की कोई भी शर्त हटाएँ"],
+  food_preference: ["Remove any condition about food", "खान-पान की कोई भी शर्त हटाएँ"],
+  marital_preference: ["Remove any condition about marriage", "शादी से जुड़ी कोई भी शर्त हटाएँ"],
+  identity_number: [
+    "The file shows a full Aadhaar number, so it was deleted. Send a masked copy",
+    "फ़ाइल में पूरा आधार नंबर था, इसलिए हटा दी गई। मास्क की हुई प्रति भेजें",
+  ],
+  masked_not_open: [
+    "We do not accept Aadhaar cards yet. Send another card",
+    "हम अभी आधार कार्ड स्वीकार नहीं करते। दूसरा कार्ड भेजें",
+  ],
+  unreadable: ["The file cannot be read. Send it again", "फ़ाइल पढ़ी नहीं जा सकी। फिर भेजें"],
+  locked_file: ["The PDF is locked with a password", "PDF पासवर्ड से बंद है"],
+  too_many_pages: ["The PDF has too many pages", "PDF में बहुत अधिक पेज हैं"],
+  too_long_video: ["The video is too long", "वीडियो बहुत लंबा है"],
+  looked_at: ["A person looks at it before it is public", "सबको दिखने से पहले एक व्यक्ति इसे देखता है"],
+  not_suitable: ["The picture does not fit a property listing", "यह तस्वीर संपत्ति की सूची के लायक नहीं है"],
+  hidden_by_staff: ["Hidden by our staff", "हमारे कर्मचारी ने छिपाया"],
+  replaced: ["Replaced by a newer file", "नई फ़ाइल से बदला गया"],
 });
 
 export const missingText = label({
+  public_place: ["Your yes to show the exact place", "सही जगह दिखाने की आपकी सहमति"],
+  site_visit: ["Visit by our staff", "हमारे कर्मचारी की विज़िट"],
+  live_video: ["Live video of the land", "ज़मीन का लाइव वीडियो"],
+  boundary: ["Boundary of the land", "ज़मीन की सीमा"],
   price: ["Price", "कीमत"],
   deposit: ["Deposit", "जमा राशि"],
   maintenance: ["Maintenance", "रखरखाव"],
@@ -197,6 +247,25 @@ export const CATEGORIES = {
   other: ["Something else", "कुछ और"],
 } as const satisfies Record<string, Pair>;
 export const categoryName = label({ ...CATEGORIES, removal: ["Removed offer", "हटाया गया प्रस्ताव"] });
+
+/** Reasons staff choose from. The person concerned sees the same text. */
+export const STAFF_REASONS = {
+  not_real: ["The property is not real", "संपत्ति असली नहीं है"],
+  wrong_facts: ["The details are wrong", "जानकारी गलत है"],
+  no_right: ["No right to offer it", "इसे देने का अधिकार नहीं"],
+  copied: ["Copied photos or text", "चुराई हुई फ़ोटो या विवरण"],
+  fraud: ["Attempted fraud", "धोखाधड़ी की कोशिश"],
+  harassment: ["Threats or harassment", "धमकी या परेशान करना"],
+  discrimination: ["Refuses people by group", "समूह देखकर मना करता है"],
+  private_details: ["Shows private details", "निजी जानकारी दिखाता है"],
+  unsuitable: ["Not suitable for the public", "सबको दिखाने लायक नहीं"],
+  legal_order: ["Order of a court or authority", "अदालत या प्राधिकरण का आदेश"],
+  payment_requests: ["Repeated requests for money", "बार-बार पैसे माँगना"],
+  asked_by_person: ["The person asked for it", "व्यक्ति ने खुद कहा"],
+  mistake: ["An earlier decision was a mistake", "पहला फ़ैसला गलत था"],
+  other: ["Another reason", "कोई और कारण"],
+} as const satisfies Record<string, Pair>;
+export const staffReason = label(STAFF_REASONS);
 
 export const factName = label({
   landUse: ["Land use", "ज़मीन का उपयोग"],
