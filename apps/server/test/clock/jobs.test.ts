@@ -26,33 +26,100 @@ afterAll(async () => {
 const notices = async (who: Client) =>
   (await who.get("/me/notifications")).body.items.map((item: { template: string }) => item.template);
 
-test("an offer that is not confirmed is paused after 14 days, ended later, and returns when confirmed", async () => {
+const state = async (offerId: string) =>
+  (await t.owner.query("select status::text, closed_reason from offer where id = $1", [offerId])).rows[0];
+/** Copies of one live offer, each on its own copy of the property. */
+const copies = async (offerId: string, count: number) =>
+  (
+    await t.owner.query(
+      `with source as (select * from offer where id = $1),
+       places as (
+         insert into property
+         select (jsonb_populate_record(null::property, to_jsonb(p) || jsonb_build_object('id', uuidv7()))).*
+         from property p, generate_series(1, $2::int) where p.id = (select property_id from source)
+         returning id)
+       insert into offer
+       select (jsonb_populate_record(null::offer, to_jsonb(source) || jsonb_build_object('id', uuidv7(), 'property_id', places.id))).*
+       from source, places returning id`,
+      [offerId, count],
+    )
+  ).rows.map((row) => row.id as string);
+
+test("an offer is paused only 48 hours after a saved question, ended later, and returns when confirmed", async () => {
   const seller = await t.signIn("Forgetful");
   const { offerId } = await make.live(seller);
+  // As old as after a worker that was away for some days.
   const age = (days: number) =>
     t.owner.query("update offer set availability_confirmed_at = now() - make_interval(days => $2) where id = $1", [
       offerId,
       days,
     ]);
-  const status = async () => (await seller.get(`/offers/${offerId}`)).body.status;
+  const askedHoursAgo = (hours: number) =>
+    t.owner.query(
+      "update notification set created_at = now() - make_interval(hours => $2) where account_id = $1 and template = 'availability_ask'",
+      [seller.id, hours],
+    );
+  const status = async () => (await state(offerId)).status;
+  const questions = async () => (await notices(seller)).filter((name: string) => name === "availability_ask").length;
 
   await age(13);
   await clock.reviewAvailability(make.worker);
   await clock.reviewAvailability(make.worker);
   expect(await status()).toBe("live");
-  expect((await notices(seller)).filter((name: string) => name === "confirm_available")).toHaveLength(1);
-  await age(15);
+  expect(await questions()).toBe(1);
+
+  await age(17);
+  await clock.reviewAvailability(make.worker);
+  await clock.reviewAvailability(make.worker);
+  expect(await status()).toBe("live");
+  await askedHoursAgo(47);
+  await clock.reviewAvailability(make.worker);
+  expect(await status()).toBe("live");
+  await askedHoursAgo(49);
   await clock.reviewAvailability(make.worker);
   expect(await status()).toBe("paused");
+
   await seller.post(`/offers/${offerId}/confirm-availability`);
   expect(await status()).toBe("live");
-  await age(45);
+  await age(60);
   await clock.reviewAvailability(make.worker);
+  expect(await status()).toBe("live");
+  await askedHoursAgo(49);
+  await clock.reviewAvailability(make.worker);
+  expect(await status()).toBe("paused");
+  await askedHoursAgo(33 * 24);
   await clock.reviewAvailability(make.worker);
   expect(await status()).toBe("expired");
   expect((await seller.post(`/offers/${offerId}/reopen`)).body.status).toBe("draft");
 });
 
+test("a seller who turned notices off is still asked on the site", async () => {
+  const seller = await t.signIn("Quiet seller");
+  const { offerId } = await make.live(seller);
+  await t.owner.query(
+    `insert into notification_choice (account_id, topic, channel, enabled)
+     select $1, 'offers', channel, false from unnest(array['site', 'browser', 'email', 'sms']) as channel`,
+    [seller.id],
+  );
+  await t.owner.query("update offer set availability_confirmed_at = now() - interval '13 days' where id = $1", [
+    offerId,
+  ]);
+  await clock.reviewAvailability(make.worker);
+  expect(await notices(seller)).toContain("availability_ask");
+});
+
+test("the clock neither ends nor brings back an offer that staff or a restriction paused", async () => {
+  const seller = await t.signIn("Held");
+  const { offerId } = await make.live(seller);
+  for (const reason of ["staff:fake_listing", "state_closed", "account_restricted"]) {
+    await t.owner.query(
+      "update offer set status = 'paused', closed_reason = $2, availability_confirmed_at = now() - interval '90 days' where id = $1",
+      [offerId, reason],
+    );
+    await clock.reviewAvailability(make.worker);
+    expect(await state(offerId)).toEqual({ status: "paused", closed_reason: reason });
+  }
+});
 test("an expired identity check hides the offer and the badge", async () => {
   const seller = await t.signIn("Expired");
   const { offerId, propertyId } = await make.live(seller);
@@ -85,38 +152,103 @@ test("a late report reaches an administrator once", async () => {
   expect(await late()).toHaveLength(1);
 });
 
+/** A day and an hour go by for the searches of one person and for every publication. */
+const pass = async (who: Client) => {
+  await t.owner.query(
+    `update saved_search set created_at = created_at - interval '25 hours', last_sent_at = last_sent_at - interval '25 hours',
+       seen_until = seen_until - interval '25 hours' where account_id = $1`,
+    [who.id],
+  );
+  await t.owner.query("update offer set published_at = published_at - interval '25 hours'");
+};
+const found = async (who: Client) =>
+  (await who.get("/me/notifications")).body.items
+    .filter((item: { template: string }) => item.template === "search_match")
+    .map((item: { data: { count: number } }) => item.data.count);
+const consent = (who: Client, given: boolean) => who.post("/me/consents", { purpose: "alerts", given });
+
 test("a daily alert comes once a day, leaves out sold homes and stops when consent ends", async () => {
   const buyer = await t.signIn("Alerted");
   const { id: localityId } = await make.place("Mowa");
   await buyer.post("/me/searches", { name: "Mowa", filters: { locality: localityId } });
-  const age = () =>
-    t.owner.query("update saved_search set last_sent_at = now() - interval '25 hours' where account_id = $1", [
-      buyer.id,
-    ]);
-  const count = async () => (await notices(buyer)).filter((name: string) => name === "search_match").length;
+  await consent(buyer, true);
+  const check = () => clock.sendSearchAlerts(make.worker);
 
-  await age();
-  await clock.sendSearchAlerts(make.worker);
-  expect(await count()).toBe(0);
+  await pass(buyer);
+  await check();
+  expect(await found(buyer)).toHaveLength(0);
   const seller = await t.signIn("Mowa seller");
   const offer = await make.live(seller, { property: await make.home(await make.spot("Mowa")) });
-  await clock.sendSearchAlerts(make.worker);
-  expect(await count()).toBe(0);
-  await age();
-  await clock.sendSearchAlerts(make.worker);
-  await clock.sendSearchAlerts(make.worker);
-  expect(await count()).toBe(1);
+  await check();
+  expect(await found(buyer)).toHaveLength(0);
+  await pass(buyer);
+  await check();
+  await check();
+  expect(await found(buyer)).toEqual([1]);
   await seller.post(`/offers/${offer.offerId}/close`, { reason: "sold" });
-  await age();
-  await clock.sendSearchAlerts(make.worker);
-  expect(await count()).toBe(1);
+  await pass(buyer);
+  await check();
+  expect(await found(buyer)).toHaveLength(1);
   await make.live(await t.signIn("Mowa two"), { property: await make.home(await make.spot("Mowa")) });
-  await buyer.post("/me/consents", { purpose: "alerts", given: false });
-  await age();
-  await clock.sendSearchAlerts(make.worker);
-  expect(await count()).toBe(1);
+  await consent(buyer, false);
+  await pass(buyer);
+  await check();
+  expect(await found(buyer)).toHaveLength(1);
 });
 
+test("after days away every new property is counted, and a new seller of a known one", async () => {
+  const buyer = await t.signIn("Seven rooms");
+  const made = await buyer.post("/me/searches", { name: "Large", filters: { bedrooms: "7" } });
+  const seller = await t.signIn("Seven rooms seller");
+  const first = await make.live(seller, { property: await make.home({ bedrooms: 7 }) });
+  await copies(first.offerId, 24);
+  for (let day = 0; day < 3; day++) await pass(buyer);
+  await clock.sendSearchAlerts(make.worker);
+  // Nobody has answered about alerts yet.
+  expect(await found(buyer)).toEqual([]);
+
+  await consent(buyer, true);
+  await clock.sendSearchAlerts(make.worker);
+  expect(await found(buyer)).toEqual([25]);
+
+  await make.live(await t.signIn("Second seller"), { role: "broker", propertyId: first.propertyId });
+  await pass(buyer);
+  await clock.sendSearchAlerts(make.worker);
+  expect((await found(buyer)).sort()).toEqual([1, 25]);
+
+  // Changed filters start from now, so what was there before is not new.
+  const changed = await buyer.patch(`/me/searches/${made.body.id}`, { filters: { bedrooms: "6" } });
+  expect(changed.body.filters).toEqual({ bedrooms: "6" });
+  await pass(buyer);
+  await clock.sendSearchAlerts(make.worker);
+  expect(await found(buyer)).toHaveLength(2);
+});
+
+test("the searches that waited longest are looked at first", async () => {
+  const buyer = await t.signIn("Waiting");
+  for (const name of ["Later", "Sooner"]) await buyer.post("/me/searches", { name, filters: { bedrooms: "9" } });
+  await consent(buyer, true);
+  await t.owner.query(
+    "update saved_search set last_sent_at = now() - make_interval(days => case name when 'Sooner' then 9 else 2 end) where account_id = $1",
+    [buyer.id],
+  );
+  // All but one place of the batch are taken by searches that waited longer than "Later".
+  await t.owner.query(
+    `insert into saved_search (account_id, name, filters, last_sent_at)
+     select $1, 'Filler', '{}', now() - interval '5 days' from generate_series(1, 199)`,
+    [buyer.id],
+  );
+  await clock.sendSearchAlerts(make.worker);
+  const { rows } = await t.owner.query(
+    "select name, seen_until is not null as looked from saved_search where account_id = $1 and name <> 'Filler' order by name",
+    [buyer.id],
+  );
+  expect(rows).toEqual([
+    { name: "Later", looked: false },
+    { name: "Sooner", looked: true },
+  ]);
+  await t.owner.query("delete from saved_search where account_id = $1", [buyer.id]);
+});
 test("prices and the monthly report are counted, and a second run adds nothing", async () => {
   await make.live(await t.signIn("Priced"));
   for (let i = 0; i < 2; i++) {
@@ -141,9 +273,9 @@ test("unusual behaviour is shown to a reviewer once, and changes nothing by itse
   await make.document(other, "title", same);
   await t.owner.query(
     `insert into locality_price (locality_id, month, type, intent, record_count, median_paise_per_sqft)
-     select p.locality_id, date_trunc('month', now() at time zone 'Asia/Kolkata')::date, p.type, o.intent, 20, round(o.price_paise / p.area_sqft * 10)
+     select p.locality_id, date_trunc('month', now() at time zone 'Asia/Kolkata')::date, p.type, o.intent, 40, round(o.price_paise / p.area_sqft * 10)
      from offer o join property p on p.id = o.property_id where o.id = $1
-     on conflict (locality_id, month, type, intent) do update set record_count = 20, median_paise_per_sqft = excluded.median_paise_per_sqft`,
+     on conflict (locality_id, month, type, intent) do update set record_count = 40, median_paise_per_sqft = excluded.median_paise_per_sqft`,
     [offerId],
   );
   await findSignals(make.worker);
@@ -156,4 +288,139 @@ test("unusual behaviour is shown to a reviewer once, and changes nothing by itse
   const seen = { reason: "Family sale, price confirmed" };
   expect((await reviewer!.post(`/staff/signals/${odd[0]!.id}/decision`, seen)).status).toBe(200);
   expect((await reviewer!.post(`/staff/signals/${odd[0]!.id}/decision`, seen)).body.code).toBe("WRONG_STEP");
+});
+
+test("known signals do not fill the limit, so a new one is still found", async () => {
+  // The offer of the test above is far below its usual price, and so is each copy.
+  await copies(offerId, 500);
+  const raised = async () =>
+    (await t.owner.query("select count(*)::int as total from fraud_signal where kind = 'odd_price'")).rows[0].total;
+  for (let run = 0; run < 3; run++) await findSignals(make.worker);
+  const known = await raised();
+  expect(known).toBeGreaterThanOrEqual(501);
+  const [fresh] = await copies(offerId, 1);
+  await findSignals(make.worker);
+  expect(await raised()).toBe(known + 1);
+  const { rows } = await t.owner.query("select 1 from fraud_signal where offer_id = $1", [fresh]);
+  expect(rows).toHaveLength(1);
+});
+
+test("messages sent while the worker was away are still looked at", async () => {
+  const sender = await t.signIn("Same words");
+  const { offerId } = await make.live(sender);
+  for (let i = 0; i < 8; i++) {
+    const buyer = await t.signIn(`Reader ${i}`);
+    const chat = await buyer.post(`/offers/${offerId}/conversations`, {
+      message: { id: crypto.randomUUID(), body: "Is it still available?" },
+    });
+    await sender.post(`/conversations/${chat.body.id}/messages`, {
+      id: crypto.randomUUID(),
+      body: "Pay the token today to hold this home.",
+    });
+  }
+  await t.owner.query("update message set sent_at = now() - interval '2 days' where sender_id = $1", [sender.id]);
+  await t.owner.query(
+    `insert into system_run (name, ran_at) values ('signals', now() - interval '3 days')
+     on conflict (name) do update set ran_at = excluded.ran_at`,
+  );
+  await findSignals(make.worker);
+  const { rows } = await t.owner.query("select 1 from fraud_signal where kind = 'same_message' and account_id = $1", [
+    sender.id,
+  ]);
+  expect(rows).toHaveLength(1);
+  await t.owner.query("delete from system_run where name = 'signals'");
+});
+
+test("a disputed property leaves this month and earlier ones, and a month missed is worked out", async () => {
+  const locality = (
+    await t.owner.query(
+      `insert into locality (official_code, state_code, district, name_en, latitude, longitude, radius_km, search_keys)
+       values ('clock-prices', 'CG', 'Raipur', 'clock-prices', 21.9, 82.6, 5, 'clock-prices') returning id`,
+    )
+  ).rows[0].id;
+  const offers: string[] = [];
+  for (const [i, price] of [10_000_000, 30_000_000].entries()) {
+    const property = await make.home({ localityId: locality, latitude: 21.9 + i * 0.002, longitude: 82.6 });
+    const seller = await t.signIn(`Priced seller ${i}`);
+    offers.push((await make.live(seller, { property, terms: { pricePaise: price } })).offerId);
+  }
+  await t.owner.query(
+    `insert into offer_event (offer_id, to_status, recorded_at) select unnest($1::uuid[]), 'live', now() - interval '100 days'`,
+    [offers],
+  );
+  await t.owner.query(
+    `insert into price_history (offer_id, price_paise, recorded_at)
+     select id, price_paise, now() - interval '100 days' from offer where id = any($1::uuid[])`,
+    [offers],
+  );
+  const monthsAgo = (months: number) =>
+    `(date_trunc('month', now() at time zone 'Asia/Kolkata') - interval '${months} months')::date`;
+  await t.owner.query(`insert into locality_price values ($1, ${monthsAgo(2)}, 'home', 'sale', 2, 1)`, [locality]);
+  const counted = async (months: number) =>
+    (
+      await t.owner.query(
+        `select record_count from locality_price where locality_id = $1 and month = ${monthsAgo(months)}`,
+        [locality],
+      )
+    ).rows[0]?.record_count;
+
+  await clock.measurePrices(make.worker);
+  expect(await counted(0)).toBe(2);
+  expect(await counted(1)).toBeUndefined();
+
+  // The worker was last here before this month began.
+  await t.owner.query(
+    `insert into system_run (name, ran_at) values ('prices', ${monthsAgo(0)} - interval '2 days')
+     on conflict (name) do update set ran_at = excluded.ran_at`,
+  );
+  await clock.measurePrices(make.worker);
+  expect(await counted(1)).toBe(2);
+  await t.owner.query("delete from system_run where name = 'prices'");
+
+  await t.owner.query(
+    "update property set status = 'frozen' where id = (select property_id from offer where id = $1)",
+    [offers[1]],
+  );
+  await clock.measurePrices(make.worker);
+  for (const months of [0, 1, 2]) expect(await counted(months)).toBe(1);
+});
+
+test("the trust report counts appeals, removals and bans on their own", async () => {
+  const running = async () => {
+    await clock.publishTrustReport(make.worker);
+    return (await t.client().get("/trust-report")).body.running.figures as Record<string, number | null>;
+  };
+  const before = await running();
+  for (const figure of ["fakeListingRate", "medianHoursToFirstAnswer", "medianHoursToRefund"])
+    expect(before).toHaveProperty(figure);
+  const [first, second] = await make.reviewers();
+
+  const removed = await t.signIn("Removed seller");
+  const one = await make.live(removed);
+  await first!.post(`/staff/offers/${one.offerId}/decision`, { action: "remove", reason: "The home does not exist" });
+  await removed.post(`/offers/${one.offerId}/appeal`, { reason: "The home is there, please look again" });
+
+  const banned = await t.signIn("Banned seller");
+  await make.live(banned);
+  const asked = await first!.post(`/staff/accounts/${banned.id}/action`, { action: "suspend", reason: "Many fakes" });
+  await second!.post(`/staff/approvals/${asked.body.id}`, { decision: "approved" });
+
+  const after = await running();
+  const more = (figure: string) => Number(after[figure]) - Number(before[figure]);
+  expect(more("offersRemoved")).toBe(1);
+  expect(more("offersRemovedByBan")).toBe(1);
+  expect(more("accountsBanned")).toBe(1);
+  expect(more("appeals")).toBe(1);
+  expect(more("reports")).toBe(0);
+  expect(more("reportsUpheld")).toBe(0);
+});
+
+test("a month the worker missed the end of is published when it returns", async () => {
+  await t.owner.query(
+    `insert into trust_report (month, figures, method)
+     values ((date_trunc('month', now() at time zone 'Asia/Kolkata') - interval '2 months')::date, '{}', 'so far')`,
+  );
+  await clock.publishTrustReport(make.worker);
+  const { rows } = await t.owner.query("select count(*)::int as total from trust_report where published_at is null");
+  expect(rows[0].total).toBe(1);
 });

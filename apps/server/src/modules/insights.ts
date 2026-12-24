@@ -2,11 +2,12 @@ import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { sql } from "../db.ts";
 import { PROPERTY_TYPES } from "../matching.ts";
+import { settings } from "../settings.ts";
 
 /** A project is left out: its first price is for one unit and its area is the whole site. */
 export const RATED = PROPERTY_TYPES.filter((type) => type !== "project");
 
-export const MINIMUM = 10;
+export const MINIMUM = settings.trendMinimumRecords;
 
 /** One asking rate for each open property, so that many sellers of one home count once. */
 export const askingRates = (intent: "sale" | "rent") => sql`(
