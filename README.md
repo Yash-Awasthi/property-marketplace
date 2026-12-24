@@ -45,7 +45,7 @@ pnpm --filter server manage restore        fill an empty database and files fold
 pnpm --filter server manage rotate         write contacts and papers again with a new key
 ```
 
-`manage` needs `OWNER_DATABASE_URL`. The API and worker use their own logins, members of the roles `marketplace_app` and `marketplace_worker`. The website needs `API_URL` at build time and `SITE_URL` when it runs. `MAP_STYLE`, also at build time, points the map to our own map server. Set `PROXY_HOPS` to the number of your own proxies in front of the API, and `TURN_URLS` with `TURN_SECRET` to our own relay for calls.
+`manage` needs `OWNER_DATABASE_URL`. The API and worker use their own logins, members of the roles `marketplace_app` and `marketplace_worker`. The website needs `API_URL` at build time and `SITE_URL` when it runs. `MAP_SUPPLIER` (mappls) and `MAP_KEY`, also at build time, switch the map on. Without them the pages show lists only. Set `PROXY_HOPS` to the number of your own proxies in front of the API, and `TURN_URLS` with `TURN_SECRET` to our own relay for calls.
 
 The [deploy folder](deploy/README.md) has example files for one Linux server. They have not been run yet. The [runbooks](docs/10-testing-operations.md) cover backup, restore and key changes.
 
