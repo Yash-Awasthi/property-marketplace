@@ -1,0 +1,79 @@
+"use client";
+
+import { type FormEvent, useState } from "react";
+import { Field, Problem } from "@/components/forms";
+import ui from "@/components/ui.module.css";
+import { useAction } from "@/components/use";
+import { api } from "@/lib/api";
+import type { Language } from "@/lib/site";
+import { pick } from "@/lib/text";
+import type { Me } from "@/lib/types";
+
+export function Profile({ lang, me }: { lang: Language; me: Me }) {
+  const t = pick(lang);
+  const [name, setName] = useState(me.name);
+  const [from, setFrom] = useState(String(me.quietFrom));
+  const [to, setTo] = useState(String(me.quietTo));
+  const [saved, setSaved] = useState(false);
+  const { busy, error, run } = useAction();
+  const hours = Array.from({ length: 24 }, (_, hour) => hour);
+  const hourName = (hour: number) => `${String(hour).padStart(2, "0")}:00`;
+  const save = async (event: FormEvent) => {
+    event.preventDefault();
+    const body = { name, language: lang, quietFrom: Number(from), quietTo: Number(to) };
+    if (await run(() => api("/me", { method: "PATCH", body }))) setSaved(true);
+  };
+  return (
+    <section className={ui.section}>
+      <h2>{t("Profile", "प्रोफ़ाइल")}</h2>
+      <form className={ui.stack} onSubmit={save} onChange={() => setSaved(false)}>
+        <Field label={t("Name", "नाम")}>
+          {(field) => (
+            <input
+              {...field}
+              className={ui.input}
+              required
+              maxLength={80}
+              value={name}
+              onChange={(event) => setName(event.target.value)}
+            />
+          )}
+        </Field>
+        <div className={ui.two}>
+          <Field label={t("No calls from", "कॉल नहीं, इस समय से")}>
+            {(field) => (
+              <select {...field} value={from} onChange={(event) => setFrom(event.target.value)}>
+                {hours.map((hour) => (
+                  <option key={hour} value={hour}>
+                    {hourName(hour)}
+                  </option>
+                ))}
+              </select>
+            )}
+          </Field>
+          <Field label={t("Until", "इस समय तक")}>
+            {(field) => (
+              <select {...field} value={to} onChange={(event) => setTo(event.target.value)}>
+                {hours.map((hour) => (
+                  <option key={hour} value={hour}>
+                    {hourName(hour)}
+                  </option>
+                ))}
+              </select>
+            )}
+          </Field>
+        </div>
+        <p className={ui.help}>
+          {t("Saving also sets the language of notices to English.", "सहेजने पर सूचनाओं की भाषा भी हिंदी हो जाएगी।")}
+        </p>
+        <Problem error={error} lang={lang} />
+        <div className={ui.row}>
+          <button type="submit" className={ui.button} disabled={busy}>
+            {t("Save", "सहेजें")}
+          </button>
+          <span role="status">{saved && t("Saved.", "सहेजा गया।")}</span>
+        </div>
+      </form>
+    </section>
+  );
+}
