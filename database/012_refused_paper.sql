@@ -1,4 +1,4 @@
--- A reviewer can refuse a paper they have open. Requires 010_role_removal.sql. Only adds.
+-- A reviewer can refuse a paper they have open. Requires 009_launch_rules.sql. Only adds.
 
 -- Row rules let only the owner write a paper. Gives back the file to delete, or nothing while it is held.
 create function refuse_document(target uuid, why text) returns text
