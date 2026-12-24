@@ -4,6 +4,7 @@ import { audit } from "../../audit.ts";
 import { now } from "../../db.ts";
 import { AppError } from "../../errors.ts";
 import { change, idParam, staff } from "../../http.ts";
+import { separable } from "../../merging.ts";
 import { evaluateOffer } from "../../publishing.ts";
 import { askSecondPerson, reason, refuseOwnCase } from "./shared.ts";
 
@@ -70,6 +71,10 @@ export function matches(app: FastifyInstance) {
     staff(request, "reviewer");
     const { id } = idParam.parse(request.params);
     const body = z.object({ reason }).parse(request.body);
-    return change(request, (trx, person) => askSecondPerson(trx, person, "property.unmerge", "merge", id, body.reason));
+    return change(request, async (trx, person) => {
+      // Refused now, not when the second person agrees.
+      await separable(trx, id);
+      return askSecondPerson(trx, person, "property.unmerge", "merge", id, body.reason);
+    });
   });
 }
