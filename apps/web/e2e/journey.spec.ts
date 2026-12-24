@@ -64,12 +64,17 @@ test("an owner lists a house and it becomes public after the checks", async ({ b
   // What was typed survives a refresh.
   await owner.reload();
   await expect(owner.getByLabel("Full address")).toHaveValue(address);
+  // The pin is not kept, so it is placed after the reload.
+  const latitude = owner.getByLabel("Latitude");
+  await latitude.fill(String(Number(await latitude.inputValue()) + 0.001));
+  await owner.getByRole("button", { name: "The pin is on the property" }).click();
   await owner.getByRole("button", { name: "Continue" }).click();
 
   await owner.getByLabel("House or building number").fill(String(Math.floor(Math.random() * 1e6)));
   await owner.getByLabel("Street or lane").fill("Test lane");
   await owner.getByLabel("Area", { exact: true }).fill("1,350");
   await owner.getByLabel("Bedrooms").fill("3");
+  await owner.getByLabel(/show the exact place to everybody/).check();
   await owner.getByRole("button", { name: "Continue" }).click();
   await owner.waitForURL(/\/en\/account\/offers\/[0-9a-f-]{36}$/);
   offerPath = new URL(owner.url()).pathname;
