@@ -1,12 +1,13 @@
+import ui from "@/components/ui.module.css";
 import { day } from "@/lib/format";
 import type { Language } from "@/lib/site";
 import { checkLimit, checkName, pick, roleName } from "@/lib/text";
-import type { Property, Seller } from "@/lib/types";
 import { Costs } from "./costs";
 import { Contact } from "./parts";
 import styles from "./property.module.css";
+import type { PageData, ShownSeller } from "./shown";
 
-export function SellerRow({ seller, lang, property }: { seller: Seller; lang: Language; property: Property }) {
+export function SellerRow({ seller, lang, property }: { seller: ShownSeller; lang: Language; property: PageData }) {
   const t = pick(lang);
   const rent = seller.intent === "rent";
   const badges = [
@@ -33,6 +34,8 @@ export function SellerRow({ seller, lang, property }: { seller: Seller; lang: La
         ]
       : []),
   ];
+  const { rules } = property;
+  const passed = seller.papers.filter((paper) => paper.result === "passed").length;
   return (
     <li>
       <div className={styles.who}>
@@ -41,7 +44,8 @@ export function SellerRow({ seller, lang, property }: { seller: Seller; lang: La
         </h3>
         <p>
           {roleName(lang, seller.role)}, {rent ? t("for rent", "किराए के लिए") : t("for sale", "बिक्री के लिए")}
-          {seller.reviews.count > 0 &&
+          {seller.reviews &&
+            seller.reviews.count > 0 &&
             t(
               `. Rated ${seller.reviews.average} of 5 by ${seller.reviews.count}`,
               `। ${seller.reviews.count} लोगों की रेटिंग ${seller.reviews.average}/5`,
@@ -54,7 +58,8 @@ export function SellerRow({ seller, lang, property }: { seller: Seller; lang: La
           <details key={`${badge.kind}-${badge.how}`}>
             <summary>{checkName(lang, badge.kind)}</summary>
             <p>
-              {badge.how}, {day(badge.checkedAt, lang)}.
+              {badge.how}
+              {badge.checkedAt && `, ${day(badge.checkedAt, lang)}`}.
               {badge.expiresAt && ` ${t("Valid until", "मान्य तब तक")} ${day(badge.expiresAt, lang)}.`}
             </p>
             <p>{checkLimit(lang, badge.kind)}</p>
@@ -62,22 +67,19 @@ export function SellerRow({ seller, lang, property }: { seller: Seller; lang: La
         ))}
         {seller.siteVisit && (
           <p>
-            {t("Staff visit", "कर्मचारी की विज़िट")} {day(seller.siteVisit.visitedAt, lang)} ({seller.siteVisit.staff})
+            {t("Staff visit", "कर्मचारी की विज़िट")} {day(seller.siteVisit.visitedAt, lang)}
           </p>
         )}
       </div>
       {seller.description && <p className={styles.words}>{seller.description}</p>}
-      {(property.rules?.papers.length ?? 0) > 0 && (
+      {rules && rules.papers.length > 0 && (
         <details className={styles.words}>
           <summary>
             {t("Papers:", "कागज़:")}{" "}
-            {t(
-              `${seller.papers.filter((paper) => paper.result === "passed").length} of ${property.rules!.papers.length} reviewed`,
-              `${property.rules!.papers.length} में से ${seller.papers.filter((paper) => paper.result === "passed").length} जाँचे गए`,
-            )}
+            {t(`${passed} of ${rules.papers.length} reviewed`, `${rules.papers.length} में से ${passed} जाँचे गए`)}
           </summary>
           <ul>
-            {property.rules!.papers.map((paper) => {
+            {rules.papers.map((paper) => {
               const state = seller.papers.find((item) => item.kind === paper.kind)?.result;
               return (
                 <li key={paper.kind}>
@@ -96,8 +98,14 @@ export function SellerRow({ seller, lang, property }: { seller: Seller; lang: La
         </details>
       )}
       <div className={styles.contact}>
-        {!property.frozen && <Contact lang={lang} offerId={seller.offerId} name={seller.name} />}
-        <a href={`/${lang}/report?type=offer&id=${seller.offerId}`}>{t("Report", "शिकायत")}</a>
+        {property.preview ? (
+          <p className={ui.help}>{t("Buyers can contact you here.", "खरीदार यहाँ से आपसे संपर्क कर सकते हैं।")}</p>
+        ) : (
+          <>
+            {!property.frozen && <Contact lang={lang} offerId={seller.offerId} name={seller.name} />}
+            <a href={`/${lang}/report?type=offer&id=${seller.offerId}`}>{t("Report", "शिकायत")}</a>
+          </>
+        )}
       </div>
     </li>
   );

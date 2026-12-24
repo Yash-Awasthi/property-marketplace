@@ -2,15 +2,17 @@ import ui from "@/components/ui.module.css";
 import { area, day, money } from "@/lib/format";
 import type { Language } from "@/lib/site";
 import { factName, factValue, pick } from "@/lib/text";
-import type { Property } from "@/lib/types";
 import styles from "./property.module.css";
+import type { PageData } from "./shown";
+
+export const isLand = (type: string) => type === "plot" || type === "farmland";
 
 export function KeyFacts({
   property,
   lang,
   forSale,
 }: {
-  property: Property;
+  property: PageData;
   lang: Language;
   forSale: { low: number; high: number } | undefined;
 }) {
@@ -45,11 +47,34 @@ export function KeyFacts({
   );
 }
 
-export function Facts({ property, lang }: { property: Property; lang: Language }) {
+export function Facts({ property, lang }: { property: PageData; lang: Language }) {
   const t = pick(lang);
+  const land = isLand(property.type);
+  const notGiven = t("Not given", "नहीं बताया");
   const { demonstration: _demonstration, area: _area, ...details } = property.details;
+  const { landUse, roadWidthFt, ...rest } = details;
+  const feet = (value: unknown) => `${value} ${t("ft", "फुट")}`;
+  // Land always shows these three in this order, so that a gap is seen.
+  const ofLand: [string, string][] = land
+    ? [
+        [factName(lang, "landUse"), landUse ? factValue(lang, String(landUse)) : notGiven],
+        [
+          t("Road access", "सड़क से पहुँच"),
+          roadWidthFt ? t(`${roadWidthFt} ft road`, `${roadWidthFt} फुट की सड़क`) : notGiven,
+        ],
+        [
+          t("Boundary", "सीमा"),
+          property.boundaryGeojson
+            ? t("Drawn on the map", "नक्शे पर बनाई गई")
+            : property.exactPlace === false
+              ? t("Not shown", "नहीं दिखाई गई")
+              : notGiven,
+        ],
+      ]
+    : [];
   const facts: [string, string][] = [
     [t("Area", "क्षेत्रफल"), area(property.areaSqft, lang, property.type === "farmland")],
+    ...ofLand,
     ...(property.bedrooms ? ([[t("Bedrooms", "बेडरूम"), String(property.bedrooms)]] as [string, string][]) : []),
     ...(
       [
@@ -61,12 +86,12 @@ export function Facts({ property, lang }: { property: Property; lang: Language }
         [t("RERA number", "रेरा नंबर"), property.identity.reraNumber],
       ] as const
     ).flatMap(([name, value]) => (value ? [[name, value] as [string, string]] : [])),
-    ...Object.entries(details).map(([key, value]): [string, string] => [
+    ...Object.entries(land ? rest : details).map(([key, value]): [string, string] => [
       factName(lang, key),
       key === "readyBy"
         ? day(String(value), lang)
         : key === "roadWidthFt"
-          ? `${value} ${t("ft", "फुट")}`
+          ? feet(value)
           : factValue(lang, String(value)),
     ]),
   ];
@@ -88,14 +113,20 @@ export function Facts({ property, lang }: { property: Property; lang: Language }
           </div>
         ))}
       </dl>
-      {property.media.length > 0 && (
+      {ofLand.some(([, value]) => value === notGiven) && (
         <p className={ui.help}>
           {t(
-            "Facts come from the sellers unless a check above says otherwise.",
-            "जहाँ ऊपर जाँच न लिखी हो, वहाँ जानकारी विक्रेताओं की दी हुई है।",
+            "Not given means no seller has said. It does not mean yes or no. Check it on the ground.",
+            "नहीं बताया का मतलब है कि किसी विक्रेता ने नहीं लिखा। इसका मतलब हाँ या ना नहीं है। मौके पर जाँचें।",
           )}
         </p>
       )}
+      <p className={ui.help}>
+        {t(
+          "Facts come from the sellers unless a check above says otherwise.",
+          "जहाँ ऊपर जाँच न लिखी हो, वहाँ जानकारी विक्रेताओं की दी हुई है।",
+        )}
+      </p>
     </section>
   );
 }

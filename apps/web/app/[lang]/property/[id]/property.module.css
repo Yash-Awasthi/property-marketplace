@@ -18,7 +18,7 @@
   flex: 1 1 420px;
 }
 
-.head .title h1 {
+.head .title :is(h1, h2) {
   font-size: clamp(1.625rem, 1.3rem + 1.2vw, 2.125rem);
 }
 
@@ -48,7 +48,12 @@
   margin-top: 20px;
 }
 
-.main {
+.alone {
+  margin-top: 20px;
+}
+
+.main,
+.alone .main {
   container-type: inline-size;
   min-width: 0;
 }
@@ -146,6 +151,15 @@
   gap: 12px;
 }
 
+.terms small {
+  display: block;
+  color: var(--ink-soft);
+}
+
+.terms dd {
+  text-align: right;
+}
+
 .badges {
   display: flex;
   flex-wrap: wrap;
@@ -218,7 +232,7 @@
     padding: 10px 12px;
   }
 
-  .main :is(a, button, summary) {
+  .main :is(a, button, summary, textarea) {
     scroll-margin-bottom: 140px;
   }
 }
