@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { notFound } from "next/navigation";
 import { preload } from "react-dom";
+import { Ringer } from "@/components/ringer";
 import { COPY } from "@/lib/copy";
 import { isLanguage, LANGUAGES, type Language, SITE_NAME } from "@/lib/site";
 import "../globals.css";
@@ -32,7 +33,10 @@ export default async function Layout({ children, params }: LayoutProps<"/[lang]"
   }
   return (
     <html lang={lang}>
-      <body>{children}</body>
+      <body>
+        {children}
+        <Ringer lang={lang} />
+      </body>
     </html>
   );
 }
