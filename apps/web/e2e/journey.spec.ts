@@ -1,4 +1,5 @@
 import { type Browser, expect, type Page, test } from "@playwright/test";
+import { inspect } from "./inspect";
 import { stateOf, type Who } from "./people";
 
 const PDF = Buffer.from("%PDF-1.4\n1 0 obj<</Type/Catalog>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF");
@@ -161,6 +162,19 @@ test("a buyer contacts the seller, both chat, call and agree on a visit", async 
   await buyer.reload();
   await expect(bubble(buyer, "Is Sunday morning fine?")).toHaveCount(1);
 
+  // A paper sent in the chat opens for the other person.
+  await owner.getByText("Send a photo or paper").click();
+  await owner.getByLabel("Choose a file").setInputFiles({ ...paper, name: "tax receipt.pdf" });
+  await expect(bubble(buyer, "tax receipt.pdf")).toBeVisible();
+  await expect(buyer.getByText(/Papers and pictures can be forged/)).toBeVisible();
+  const opened = buyer.getByRole("link", { name: "Open the file" });
+  await expect(async () => {
+    if (!(await opened.isVisible())) await buyer.getByRole("button", { name: "Get the file" }).click();
+    await expect(opened).toBeVisible({ timeout: 1000 });
+  }).toPass();
+  const file = await buyer.request.get((await opened.getAttribute("href"))!);
+  expect(await file.body()).toEqual(PDF);
+
   // A call needs the other person's permission first.
   await expect(buyer.getByRole("button", { name: "Video call" })).toHaveCount(0);
   await owner.getByLabel(/may call me here/).click();
@@ -222,6 +236,51 @@ test("a warned message is reported, read by a reviewer with a reason, and decide
   await expect(buyer.locator("main")).toContainText("We are looking at the chat now");
   await expect(buyer.locator("main")).toContainText("Agreed");
   for (const page of [owner, buyer, reviewer]) await page.context().close();
+});
+
+test("the seller adds a checklist paper and asks for a correction, and staff decide both", async ({ browser }) => {
+  const owner = await open(browser, "owner", offerPath);
+  const receipt = owner.getByRole("listitem").filter({ hasText: "Latest property tax receipt" });
+  await receipt.getByText("Add this paper").click();
+  await receipt.getByLabel("Latest property tax receipt").setInputFiles(paper);
+  await expect(receipt.getByText("Waiting", { exact: true })).toBeVisible();
+  await owner.getByText("Correct the address, pin or area").click();
+  await owner.getByLabel("Area in square feet").fill("1400");
+  await owner.getByLabel("Why is it wrong now?").fill("Measured again with a surveyor.");
+  await owner.getByRole("button", { name: "Ask for the correction" }).click();
+  await expect(owner.getByText("Sent. We tell you the decision.")).toBeVisible();
+
+  const reviewer = await open(browser, "reviewer", "/en/staff/papers");
+  for (const [page, reason] of [
+    ["papers", "Receipt of this year in the owner's name."],
+    ["corrections", "The survey sheet shows this area."],
+  ] as const) {
+    await reviewer.goto(`/en/staff/${page}`);
+    const row = reviewer.getByRole("listitem").filter({ hasText: address });
+    await row.getByLabel("Reason", { exact: true }).fill(reason);
+    await row.getByRole("button", { name: "Pass", exact: true }).click();
+    await expect(row).toHaveCount(0);
+  }
+  await owner.goto(propertyPath);
+  await expect(owner.locator("main")).toContainText("1,400 sq ft");
+  await expect(owner.getByText(/1 of 4 reviewed/)).toBeVisible();
+  for (const page of [owner, reviewer]) await page.context().close();
+});
+
+test("the offer, chat and property pages work in both languages on a small phone", async ({ browser }) => {
+  test.setTimeout(90_000);
+  const context = await browser.newContext({
+    storageState: stateOf("owner"),
+    baseURL: "http://localhost:4312",
+    viewport: { width: 320, height: 640 },
+  });
+  const page = await context.newPage();
+  const faults: string[] = [];
+  for (const path of [offerPath, chatPath, propertyPath]) {
+    for (const lang of ["en", "hi"]) faults.push(...(await inspect(page, path.replace("/en/", `/${lang}/`))));
+  }
+  expect(faults).toEqual([]);
+  await context.close();
 });
 
 test("members cannot open the staff pages or another person's offer", async ({ browser }) => {

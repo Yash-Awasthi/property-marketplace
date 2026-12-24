@@ -4,10 +4,12 @@ import dynamic from "next/dynamic";
 import { useEffect, useRef, useState } from "react";
 import { Field, Problem } from "@/components/forms";
 import type { Spot } from "@/components/map";
+import { PlaceInput } from "@/components/place-input";
 import ui from "@/components/ui.module.css";
 import { signInPath, useAction, useKept } from "@/components/use";
 import { api, looksSignedIn } from "@/lib/api";
 import { choose, chosen } from "@/lib/compare";
+import { day, distance } from "@/lib/format";
 import { connect } from "@/lib/live";
 import type { Language } from "@/lib/site";
 import { pick } from "@/lib/text";
@@ -127,6 +129,129 @@ export function LiveNote({ lang, id }: { lang: Language; id: string }) {
         </p>
       )}
     </div>
+  );
+}
+
+interface Chosen {
+  name: string;
+  latitude: number;
+  longitude: number;
+}
+
+/** Distance to a place the reader cares about, kept on this device only. */
+export function MyPlace({ lang, id }: { lang: Language; id: string }) {
+  const t = pick(lang);
+  const [place, setPlace] = useKept<Chosen | null>("my-place", null);
+  const [metres, setMetres] = useState<number | null>(null);
+  useEffect(() => {
+    if (!place) return;
+    const stop = new AbortController();
+    api<{ chosen: { metres: number } | null }>(
+      `/properties/${id}/distances?latitude=${place.latitude}&longitude=${place.longitude}`,
+      { signal: stop.signal },
+    ).then(
+      (reply) => setMetres(reply.chosen?.metres ?? null),
+      () => {},
+    );
+    return () => stop.abort();
+  }, [id, place]);
+  const here = () =>
+    navigator.geolocation?.getCurrentPosition(
+      ({ coords }) =>
+        setPlace({
+          name: t("Where I was", "जहाँ मैं था/थी"),
+          latitude: Number(coords.latitude.toFixed(4)),
+          longitude: Number(coords.longitude.toFixed(4)),
+        }),
+      () => {},
+    );
+  return (
+    <details>
+      <summary>
+        {place && metres !== null
+          ? t(
+              `${place.name}: ${distance(metres, lang)} in a straight line`,
+              `${place.name}: सीधी रेखा में ${distance(metres, lang)}`,
+            )
+          : t("Distance to your office, school or home", "आपके दफ़्तर, स्कूल या घर से दूरी")}
+      </summary>
+      <div className={ui.stack}>
+        <PlaceInput
+          lang={lang}
+          value={null}
+          onChange={(next) =>
+            setPlace({
+              name: (lang === "hi" && next.nameHi) || next.nameEn,
+              latitude: next.latitude,
+              longitude: next.longitude,
+            })
+          }
+        />
+        <button type="button" className={`${ui.button} ${ui.quiet}`} onClick={here}>
+          {t("Use where I am now", "मेरी अभी की जगह लें")}
+        </button>
+        {place && (
+          <a href={`/${lang}/search?near=${place.longitude},${place.latitude}&within=5`}>
+            {t(`Search within 5 km of ${place.name}`, `${place.name} से 5 कि.मी. में खोजें`)}
+          </a>
+        )}
+      </div>
+    </details>
+  );
+}
+
+export function LandRecord({ lang, id }: { lang: Language; id: string }) {
+  const t = pick(lang);
+  const [reply, setReply] = useState<{
+    record: { source: string; fetchedAt: string; record: Record<string, string> } | null;
+  } | null>(null);
+  const { busy, error, run } = useAction();
+  return (
+    <section className={ui.section}>
+      <h2>{t("Land record", "भूमि रिकॉर्ड")}</h2>
+      {!reply && (
+        <button
+          type="button"
+          className={`${ui.button} ${ui.quiet}`}
+          disabled={busy}
+          onClick={() =>
+            looksSignedIn()
+              ? run(async () => setReply(await api(`/properties/${id}/land-record`)))
+              : location.assign(signInPath(lang))
+          }
+        >
+          {t("Show the saved record", "सहेजा हुआ रिकॉर्ड दिखाएँ")}
+        </button>
+      )}
+      <Problem error={error} lang={lang} />
+      {reply && !reply.record && (
+        <p role="status">
+          {t(
+            "No record is saved. Ask the seller, or see it on the state's own site.",
+            "कोई रिकॉर्ड सहेजा नहीं है। विक्रेता से माँगें, या राज्य की अपनी साइट पर देखें।",
+          )}
+        </p>
+      )}
+      {reply?.record && (
+        <>
+          <dl className={ui.facts}>
+            {Object.entries(reply.record.record).map(([name, value]) => (
+              <div key={name}>
+                <dt>{name}</dt>
+                <dd>{value}</dd>
+              </div>
+            ))}
+          </dl>
+          <p className={ui.help}>
+            {t("Source:", "स्रोत:")} {reply.record.source}, {day(reply.record.fetchedAt, lang)}.{" "}
+            {t(
+              "This is not a certified copy. Get one from the tehsil before you pay.",
+              "यह प्रमाणित प्रति नहीं है। पैसे देने से पहले तहसील से प्रमाणित प्रति लें।",
+            )}
+          </p>
+        </>
+      )}
+    </section>
   );
 }
 

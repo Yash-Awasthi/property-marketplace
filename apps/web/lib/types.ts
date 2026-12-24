@@ -74,6 +74,7 @@ export interface Seller {
   liveVideoAt: string | null;
   siteVisit: { visitedAt: string; staff: string } | null;
   reviews: { average: number | null; count: number };
+  papers: { kind: string; result: string }[];
 }
 
 type Both = { en: string[]; hi: string[] };
@@ -106,6 +107,8 @@ export interface Property {
     stampDutyPercent: { standard: number; women: number } | null;
     registrationPercent: number | null;
     reminders: { sale: Both; rent: Both; land: Both };
+    papers: { kind: string; en: string; hi: string }[];
+    farmlandBuyers: { en: string; hi: string } | null;
     effectiveFrom: string;
   } | null;
 }
@@ -154,6 +157,11 @@ export interface OwnOffer {
   checks: { kind: string; result: string; reason: string | null }[];
   media: (MediaItem & { state: string; bytes: number; uploadedBytes: number; rejectedReason: string | null })[];
   authority: { id: string; kind: string; result: string; note: string | null; revokedAt: string | null }[];
+  checklist: { kind: string; en: string; hi: string; result: string | null; note: string | null }[];
+  latitude: number;
+  longitude: number;
+  pinCode: string;
+  stateCode: string;
   missing: string[];
   last30Days: { views: number; contacts: number };
 }
@@ -189,5 +197,6 @@ export interface Message {
   kind: string;
   body: string;
   warning: string | null;
+  details: { documentId?: string };
   sentAt: string;
 }

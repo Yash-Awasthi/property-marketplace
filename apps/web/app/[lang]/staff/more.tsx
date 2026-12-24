@@ -147,6 +147,7 @@ export function People({ lang, admin }: { lang: Language; admin: boolean }) {
               { label: t("Ask for a ban", "रोक का अनुरोध करें"), body: { action: "suspend" }, danger: true },
             ]}
           />
+          {admin && <Payments lang={lang} id={found.id} />}
           {admin && (
             <>
               <h3>{t("Give a staff role", "कर्मचारी की भूमिका दें")}</h3>
@@ -168,6 +169,122 @@ export function People({ lang, admin }: { lang: Language; admin: boolean }) {
         </section>
       )}
     </>
+  );
+}
+
+interface Payment {
+  id: string;
+  amountPaise: number;
+  refundedPaise: number;
+  status: string;
+  createdAt: string;
+}
+
+function Payments({ lang, id }: { lang: Language; id: string }) {
+  const t = pick(lang);
+  const { data, reload } = useLoad<{ items: Payment[] }>(`/staff/accounts/${id}/payments`);
+  if (!data?.items.length) return null;
+  return (
+    <>
+      <h3>{t("Payments", "भुगतान")}</h3>
+      <ul className={ui.items}>
+        {data.items.map((payment) => (
+          <li key={payment.id}>
+            {money(payment.amountPaise, lang, true)}, {day(payment.createdAt, lang)}, {statusName(lang, payment.status)}
+            {payment.refundedPaise > 0 && `, ${t("returned", "वापस")} ${money(payment.refundedPaise, lang, true)}`}
+            {payment.status === "paid" && payment.refundedPaise < payment.amountPaise && (
+              <Decide
+                lang={lang}
+                path={`/staff/payments/${payment.id}/refund`}
+                done={reload}
+                choices={[
+                  {
+                    label: t("Return all that is left", "बची पूरी रकम लौटाएँ"),
+                    body: { amountPaise: payment.amountPaise - payment.refundedPaise },
+                    danger: true,
+                  },
+                ]}
+              />
+            )}
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
+
+/** Typed in from the state's site by a reviewer, because no free lookup may be used by a program. */
+export function LandRecordForm({ lang }: { lang: Language }) {
+  const t = pick(lang);
+  const [form, setForm] = useState({ property: "", source: "", facts: "" });
+  const [saved, setSaved] = useState(false);
+  const { busy, error, run } = useAction();
+  const id = /[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}/.exec(form.property)?.[0];
+  const record = Object.fromEntries(
+    form.facts
+      .split("\n")
+      .map((line) => line.split(/:(.*)/s).map((part) => part.trim()))
+      .filter(([name, value]) => name && value),
+  );
+  return (
+    <form
+      className={ui.stack}
+      onSubmit={async (event) => {
+        event.preventDefault();
+        setSaved(false);
+        if (
+          await run(() =>
+            api(`/staff/properties/${id}/land-record`, { method: "POST", body: { source: form.source, record } }),
+          )
+        ) {
+          setSaved(true);
+          setForm({ property: "", source: "", facts: "" });
+        }
+      }}
+    >
+      <Field label={t("Address of the property page", "संपत्ति पेज का पता")}>
+        {(field) => (
+          <input
+            {...field}
+            className={ui.input}
+            required
+            value={form.property}
+            onChange={(event) => setForm({ ...form, property: event.target.value })}
+          />
+        )}
+      </Field>
+      <Field label={t("Source", "स्रोत")} help={t("For example Bhuiyan, B-1", "जैसे भुइयाँ, बी-1")}>
+        {(field) => (
+          <input
+            {...field}
+            className={ui.input}
+            required
+            minLength={3}
+            maxLength={200}
+            value={form.source}
+            onChange={(event) => setForm({ ...form, source: event.target.value })}
+          />
+        )}
+      </Field>
+      <Field
+        label={t("Facts, one on each line", "जानकारी, हर पंक्ति में एक")}
+        help={t("For example Khasra: 48/1. Leave out owners’ names.", "जैसे खसरा: 48/1। मालिकों के नाम न लिखें।")}
+      >
+        {(field) => (
+          <textarea
+            {...field}
+            required
+            value={form.facts}
+            onChange={(event) => setForm({ ...form, facts: event.target.value })}
+          />
+        )}
+      </Field>
+      <Problem error={error} lang={lang} />
+      <button type="submit" className={ui.button} disabled={busy || !id || !Object.keys(record).length}>
+        {t("Save the record", "रिकॉर्ड सहेजें")}
+      </button>
+      <p role="status">{saved && t("Saved.", "सहेजा गया।")}</p>
+    </form>
   );
 }
 

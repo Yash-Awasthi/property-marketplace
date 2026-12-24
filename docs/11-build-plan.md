@@ -100,7 +100,7 @@ Building does not wait for these, but real users do.
 | -------------------------------------------------------- | -------------------------------------- | ------------------------------------------------------ |
 | One property, many offers                                | No duplicates, fair comparison         | Never without redesign                                 |
 | One database with strict modules                         | Exact rules across property and offers | One module needs its own scaling, shown by measurement |
-| Separate programs for website, API, realtime and workers | One failure does not stop the rest     | No reason expected                                     |
+| Separate programs for website, API and workers           | One failure does not stop the rest     | No reason expected                                     |
 | TypeScript throughout                                    | Shared types and simpler staffing      | A measured heavy task needs another language           |
 | PostgreSQL for search                                    | Met the speed target in a local test   | 500 ms target is missed at real size                   |
 | Payments and adverts built but off                       | Service is free for now                | You decide to charge and the lawyer agrees             |

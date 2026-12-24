@@ -1,6 +1,6 @@
 # Technical architecture
 
-Status: draft 3, 24 December 2026. Describes the full enterprise product. The same programs also run on one machine for development. Implements [02-product-plan.md](02-product-plan.md) and [03-requirements.md](03-requirements.md). Versions were checked on this date. Prices are estimates.
+Status: draft 4, 24 December 2026. Describes the full enterprise product. Section 17 lists what the code does today and what waits for hosting or a supplier. The same programs also run on one machine for development. Implements [02-product-plan.md](02-product-plan.md) and [03-requirements.md](03-requirements.md). Versions were checked on this date. Prices are estimates.
 
 ## 1. Goals, in order
 
@@ -34,21 +34,17 @@ These are targets for production until load and recovery tests on real hosting p
 flowchart TB
   U[Browser: Hindi and English] --> E[CDN and web firewall]
   E --> W[Website: Next.js, no database access]
-  E --> A[API]
-  U <-->|WebSocket| R[Realtime: chat, presence, live updates]
-  U <-->|Encrypted audio and video| L[LiveKit cluster]
+  E --> A[API and live connections]
+  U <-->|Encrypted audio and video, through a relay| L[Call relay]
   U -->|Direct resumable upload| Q[(Quarantine files)]
   W --> A
   A --> B[Connection pool]
-  R --> B
   K[Workers: matching, alerts, deadlines] --> B
   M[Media workers: isolated] --> B
   B --> P[(PostgreSQL primary)]
   P -->|Synchronous copy| S[(Standby in another zone)]
   P -->|Copy| N[(Read copies: search and reports)]
   A --> N
-  A --> V[(Valkey: cache, limits, live fan-out)]
-  R --> V
   Q --> M
   M --> F[(Public media)]
   A --> D[(Private documents, encrypted)]
@@ -61,42 +57,41 @@ flowchart TB
 | Program       | Copies in production           | Why it is separate                                 |
 | ------------- | ------------------------------ | -------------------------------------------------- |
 | Website       | At least 2, in different zones | Faces the public and holds no secrets              |
-| API           | At least 2                     | Main business rules                                |
-| Realtime      | At least 2                     | Long connections must not be cut by an API release |
+| API           | At least 2                     | Main business rules, and the live connections      |
 | Workers       | At least 2                     | Slow work never delays a visitor                   |
 | Media workers | At least 1, grows with uploads | A harmful or huge file is contained                |
-| LiveKit       | At least 2                     | Calls continue if one server fails                 |
+| Call relay    | At least 2                     | Calls continue if one server fails                 |
 
-API, realtime and workers are built from one codebase with strict modules. They share one database, which keeps rules such as "one property, many sellers" exact. Tables are not partitioned until size makes it useful.
+API and workers are built from one codebase with strict modules. They share one database, which keeps rules such as "one property, many sellers" exact. Tables are not partitioned until size makes it useful.
 
 ## 3. Technology
 
 | Part                           | Choice                                                                                                  | Why                                                                                                                                                  |
 | ------------------------------ | ------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Language                       | TypeScript 7.1, strict mode                                                                             | One language for browser and server, shared types and a large hiring pool                                                                            |
+| Language | TypeScript 7.0, strict mode | One language for browser and server, shared types and a large hiring pool |
 | Runtime                        | Node.js 26 LTS                                                                                          | [Security support to April 2029](https://endoflife.date/nodejs)                                                                                      |
-| Website                        | Next.js 16.5, React 19.3.1 or later, Tailwind CSS 4.3                                                   | Fast server-rendered pages that search engines can read                                                                                              |
-| API, realtime and workers      | NestJS 12 on Fastify 5                                                                                  | Clear module boundaries and good speed                                                                                                               |
+| Website | Next.js 16.5, React 19.3.1 or later, plain CSS Modules | Fast server-rendered pages that search engines can read, and very little CSS |
+| API, realtime and workers | Fastify 5, run by Node.js directly from TypeScript | Small, fast and without a build step. Each area is one plugin |
 | Validation                     | Zod 4                                                                                                   | The same rules in browser and server                                                                                                                 |
 | Database                       | PostgreSQL 18, with only the standard pg_trgm extension                                                 | Works on nearly every host. Its built-in shapes handle map search and overlapping plots                                                              |
 | Database access                | Kysely with plain SQL migrations                                                                        | Typed queries while keeping full control of SQL                                                                                                      |
 | Background jobs                | pg-boss 12                                                                                              | A job is saved in the same transaction as the change that caused it                                                                                  |
-| Cache, limits and live fan-out | Valkey with a standby copy                                                                              | Speed across many servers. Losing it never loses data, because PostgreSQL holds every message and change                                             |
+| Cache, limits and live fan-out | PostgreSQL: a limits table and its built-in notifications | One store fewer to run and to fail. Add Valkey only when a measurement asks for it |
 | Database connections           | PgBouncer or the host's own pool                                                                        | Keeps many servers from exhausting the database                                                                                                      |
 | Chat                           | WebSocket, with messages stored in PostgreSQL                                                           | Reliable delivery without another database                                                                                                           |
-| Voice and video calls          | LiveKit                                                                                                 | Open source, so it can be hosted for us or run by us without code changes                                                                            |
+| Voice and video calls | WebRTC between the two browsers, introduced by the API | Nothing to run for one-to-one calls except a relay. LiveKit fits if group calls are wanted |
 | Masked calls and recording     | Licensed Indian telephony provider                                                                      | Needed to reach ordinary phones. Recording needs agreement from both sides                                                                           |
 | Payments                       | Licensed payment company, hosted page                                                                   | Card details never touch our servers                                                                                                                 |
-| Files                          | Any S3-compatible storage. [SeaweedFS](https://contabo.com/blog/minio-alternatives/) while self-hosting | Free, and moves to a cloud by copying files. MinIO is not used because its community edition was archived in 2026                                    |
-| Map                            | MapLibre 6 with OpenStreetMap-based tiles and an official India border layer                            | Free, with a replaceable supplier                                                                                                                    |
+| Files | One small file module. A folder now, any S3-compatible storage later | Moves by copying files |
+| Map | MapLibre 6 with OpenFreeMap tiles made from OpenStreetMap | Free and without a key, with a replaceable supplier |
 | Address search                 | Our own locality list first, then a paid provider when funded                                           | The public Nominatim service reportedly forbids search-as-you-type                                                                                   |
-| 360, 3D models and 3D scans    | Photo Sphere Viewer 5, model-viewer 4, and a scan viewer chosen by test                                 | Run in the browser, loaded only when opened                                                                                                          |
-| Media processing               | sharp for images, FFmpeg for video, in the media worker                                                 | Free, and separate from the site                                                                                                                     |
-| Malware scan                   | ClamAV, in the media worker and in a separate document worker                                           | Free. Ownership papers are never opened by the public media worker                                                                                   |
-| Packaging                      | Standard containers                                                                                     | The same images run in production and on a developer's machine                                                                                       |
+| 360, 3D models and 3D scans | Our own small WebGL 360 viewer, and model-viewer 4 for GLB models | Loaded only when opened |
+| Media processing | sharp for images and tesseract.js to find phone numbers in pictures, in the worker | Free, and separate from the site |
+| Malware scan | ClamAV in the worker, when hosting exists | Free |
+| Packaging | Standard containers when hosting exists. Development uses an embedded PostgreSQL and needs no container | The same programs and settings everywhere |
 | Production hosting             | Managed containers and PostgreSQL in AWS Mumbai, recovery in Hyderabad                                  | Both regions are in India. [Fargate is available in Hyderabad](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/AWS_Fargate-Regions.html) |
 | Infrastructure                 | OpenTofu                                                                                                | The whole environment is rebuilt from code                                                                                                           |
-| Tests                          | Vitest 5, Playwright 1.66, k6                                                                           | Unit, browser and load tests                                                                                                                         |
+| Tests | Vitest 5 and Playwright 1.66 with accessibility checks | Unit, API, crash and browser tests |
 
 ### India's border on maps
 
@@ -111,9 +106,9 @@ Each outside service sits behind one small interface, with a free version for de
 | SMS and email codes | Shown in a local inbox, never in production | Registered SMS sender and email service       |
 | Identity check      | Manual staff review of a test document      | Licensed identity provider                    |
 | Address lookup      | Locality list and map pin                   | Mappls, Ola Maps or Google                    |
-| Calls               | LiveKit on the developer's machine          | LiveKit cluster, or its hosted plan           |
-| Video               | FFmpeg in the worker                        | Managed video service if cheaper              |
-| File storage        | SeaweedFS                                   | Cloud storage in India                        |
+| Calls | Direct connection between browsers | A relay server, ours or a hosted one |
+| Video | The uploaded file | FFmpeg in the worker, or a managed video service |
+| File storage | A folder | Cloud storage in India |
 | Payments            | The payment company's test mode             | Licensed payment company                      |
 | Masked calls        | Local simulator with recorded cases         | Licensed telephony provider                   |
 | Land records        | Saved sample records, clearly marked        | Commercial provider, after checking its terms |
@@ -135,17 +130,18 @@ Development versions exercise the full path through database, server and screen.
 
 ## 4. Data storage
 
+The database must be created with a UTF-8 locale. With the plain C locale PostgreSQL ignores Hindi letters in spelling search, so a migration refuses to run on it.
+
 | Store             | Holds                                                                | Protection                                                                                                                                           |
 | ----------------- | -------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
 | PostgreSQL        | Accounts, properties, offers, chat, visits, consent, payments, audit | Synchronous standby in another zone, recovery to any minute in the last 35 days, encrypted backups in the recovery region                            |
 | Read copies       | Same data, slightly behind                                           | May be used for search and reports only. Permissions, blocks, frozen properties, prices on a property page and page rebuilds always read the primary |
-| Valkey            | Cache, limits, presence                                              | Standby copy. Can be rebuilt from PostgreSQL                                                                                                         |
 | Files: quarantine | New uploads, not public                                              | Deleted after checks or 24 hours                                                                                                                     |
 | Files: media      | Approved photos, tours and models                                    | Versioned, and copied to a second place                                                                                                              |
 | Files: documents  | Ownership papers                                                     | Encrypted with a separate key, no public route, links that last 5 minutes, every view logged                                                         |
 | Files: audit      | Copies of security and audit logs                                    | Kept for one year in storage that refuses changes                                                                                                    |
 
-The schema is in [001_core.sql](../database/001_core.sql), [002_full_product.sql](../database/002_full_product.sql) and [003_access.sql](../database/003_access.sql), and is explained in [06-data-model.md](06-data-model.md).
+The schema is in [001_core.sql](../database/001_core.sql), [002_full_product.sql](../database/002_full_product.sql), [003_access.sql](../database/003_access.sql) and the numbered files after them, and is explained in [06-data-model.md](06-data-model.md).
 
 ### Core tables
 
@@ -218,9 +214,9 @@ This proves the transaction design, not production speed or a failure of the sto
 
 | Failure                                     | User sees                                                  | System does                                                                            |
 | ------------------------------------------- | ---------------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| One website, API or realtime server crashes | Nothing, or a brief chat reconnection                      | At least two run in different zones. Traffic moves and a replacement starts            |
+| One website or API server crashes            | Nothing, or a brief chat reconnection                      | At least two run in different zones. Traffic moves and a replacement starts            |
 | Database main server fails                  | Saving pauses for up to 2 minutes. Cached pages still open | Switches to the copy in the second zone. The browser retries with the same request key |
-| Valkey fails                                | Slightly slower pages, brief chat reconnection             | Switches to its standby. Limits fall back to PostgreSQL, never to unlimited            |
+| Live notifications are cut | Brief chat reconnection | Browsers connect again and ask for everything they missed |
 | Read copy fails or falls behind             | Nothing                                                    | Reads move to another copy or the primary                                              |
 | Payment company fails                       | Payment shows as pending                                   | Never marks a payment as made without confirmation. Checks again and reconciles daily  |
 | Worker crashes                              | Processing takes longer                                    | Unfinished job returns to the queue                                                    |
@@ -255,7 +251,7 @@ Next.js image optimisation is not used on the server. Images are prepared by the
 
 - Users sign in with a one-time code or a passkey. Codes expire in 5 minutes, allow 5 attempts and are limited by number, device and network to stop SMS abuse.
 - Sessions are random values in secure cookies, stored as hashes and revocable from the account page.
-- Staff need a passkey. Access follows the role, is granted for a limited time for private documents, and is logged.
+- Staff need a passkey: staff requests are refused in any session that was started with a code. Access follows the role, is granted for a limited time for private documents, and is logged.
 - Every request checks ownership on the server. Tests cover each role against each action.
 - The database applies row rules to conversations, messages and documents, so a missed check in the API still shows nothing. Each transaction sets the signed-in person, which works safely with a shared connection pool.
 
@@ -350,20 +346,20 @@ Personal data is stored in India. SMS, email, identity, video and call suppliers
 
 ```text
 apps/
-  web/         website
-  api/         requests
-  realtime/    chat, presence and live updates
-  worker/      background and media work
-modules/       identity, verification, property, media, land, search,
-               conversations, trust, billing, console, notifications
-packages/      shared types, design system, database, test data
-database/      SQL migrations and rule tests
-infra/         OpenTofu for all environments
-deploy/        containers and local setup
+  web/                 website: pages in app/, shared parts in components/ and lib/
+    e2e/               browser tests against the whole running system
+  server/              one codebase, two programs
+    src/api.ts         requests and live connections
+    src/worker.ts      checks, media, notices and deadlines
+    src/modules/       identity, passkeys, places, offers, properties, media,
+                       search, conversations, live-socket, trust, staff, commerce
+    src/manage.ts      migrations, keys and the first administrator
+    test/              tests against a real PostgreSQL, including a crash test
+database/              SQL migrations and rule tests
 docs/
 ```
 
-A module may use another only through its published interface. An automated check rejects direct use of another module's tables or files. This is what lets people build modules at the same time.
+Each module file holds the requests of one area. Rules used by several areas, such as publishing, matching and merging, each have one file in `src/`, so a rule exists in one place only.
 
 ## 13. Production and growth
 
@@ -371,7 +367,6 @@ A module may use another only through its published interface. An automated chec
 | --------------- | --------------------------------------------------------- | ------------------------------------------------------------------- |
 | Programs        | Copies in at least two zones, added automatically by load | More copies                                                         |
 | Database        | Primary, synchronous standby and one read copy            | Larger machine, more read copies, then partition the biggest tables |
-| Cache           | Primary and standby                                       | More memory or a cluster                                            |
 | Files           | Cloud storage behind a CDN                                | No change needed                                                    |
 | Calls           | Two servers                                               | More servers by region                                              |
 | Recovery region | Backups, file copies and infrastructure code              | Running database copy, if the 4-hour target must be shorter         |
@@ -412,9 +407,47 @@ Before real users join, money is also needed for legal review, SMS registration 
 | Does likely-match find repeats?          | 500 labelled pairs, including Hindi and English    | 95% found, with under 5% false alarms    |
 | Do 360 views run on a cheap phone?       | Mid-range Android phone on a slow connection       | Opens within 5 seconds without crashing  |
 
-## 16. Decisions left until funding
+## 16. Tests of the running programs
+
+The crash test in `apps/server/test/crash.test.ts` runs the real programs. While four writers send messages and one lists houses without a pause, it kills the API three times without warning, cuts every database connection three times, kills the worker and restarts the database. Every confirmed message exists once and in order, every house has one page, and every job finishes.
+
+Load was measured on one laptop with one API process and 50,000 properties:
+
+| Request                         | One person, 95% within | 50 people without a pause, 95% within |
+| ------------------------------- | ---------------------- | ------------------------------------- |
+| Search in one locality          | 32 ms                  | 203 ms at 312 requests a second       |
+| Search everywhere, no filter    | 134 ms                 | 762 ms at 86 requests a second        |
+| Map groups                      | 43 ms                  | 201 ms at 300 requests a second       |
+| Property page data              | 6 ms                   | 60 ms at 914 requests a second        |
+| Place suggestions               | 2 ms                   | 21 ms at 2,888 requests a second      |
+
+A search without any filter misses the 500 ms target under that load. More API processes or a read copy solve it, or a prepared first page if it becomes common.
+
+## 17. Built now and waiting
+
+| Part                    | Built now                                                             | Waits for                                                           |
+| ----------------------- | --------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| Codes by SMS and email  | Development inbox only. Production refuses to start with it           | A registered SMS sender and an email service                        |
+| Identity checks         | Staff review of an encrypted paper                                    | A licensed identity provider                                        |
+| Calls                   | Voice and video directly between two browsers, recording by agreement | A relay server. Without it some networks fail and each browser can learn the other's internet address |
+| Masked calls            | Nothing                                                               | A licensed telephony provider                                       |
+| Payments                | Plans, campaigns, invoices, refunds and signed notices, switched off  | A payment company and a decision to charge                          |
+| Files                   | A folder on the server, resumable uploads, encrypted papers           | Cloud storage in India. Only `files.ts` changes                     |
+| Video                   | MP4 and MOV as uploaded                                               | FFmpeg in the worker for smaller copies                             |
+| 3D scans and HEIC       | GLB models, 360 photos and video, and hosted tours. Scans (splats) and HEIC photos are refused with a reason | A viewer chosen by test, and a licensed HEIC reader |
+| Malware scan            | Type and structure checks, and pictures are always drawn again        | ClamAV in the worker                                                |
+| Land records            | Staff enter a record with its source and date                         | A provider whose terms allow it                                     |
+| Village and ward codes  | Raipur places with provisional codes and approximate positions        | The official list. Replace it before opening                        |
+| State rules             | Chhattisgarh rules, marked as not reviewed                            | A lawyer. A new state stays closed until an administrator opens it  |
+| Map border              | Border lines and labels are removed from the tiles                    | A supplier or layer with the official border                        |
+| Distances               | Straight line, and labelled so                                        | A routing service for travel distance                               |
+| Hindi legal pages       | English drafts only, with a note                                      | A lawyer's text in both languages                                   |
+| Checks on every change  | `pnpm check` and the browser tests, run by hand                       | A paid or free build service, once chosen                           |
+| Containers, two zones   | Nothing                                                               | Hosting                                                             |
+
+## 18. Decisions left until funding
 
 1. Hosting provider and size.
 2. Identity, SMS and map providers, after quotes and a check of where they store data.
-3. LiveKit on our own server or its hosted plan. Its [India-only routing](https://docs.livekit.io/deploy/admin/regions/region-pinning/) needs the higher plan.
+3. A call relay on our own server or a hosted one, placed in India.
 4. Monthly spending limit.

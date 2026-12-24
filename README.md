@@ -2,7 +2,7 @@
 
 A website to buy, sell and rent homes, buildings and land. It starts in Raipur and expands across India. Each real property has one page that shows all of its approved sellers.
 
-Current state: planning documents, a tested database schema and the landing page in English and Hindi. "Naksha" is a working name, set in `apps/web/lib/site.ts`.
+The website, API, background worker and staff console work on a developer's machine in English and Hindi. Nothing is hosted. [Section 17 of the architecture](docs/04-architecture.md) lists what waits for a supplier, a lawyer or hosting. "Naksha" is a working name, set in `apps/web/lib/site.ts`.
 
 ## Run it
 
@@ -10,10 +10,38 @@ Needs Node.js 26 and pnpm.
 
 ```text
 pnpm install
-pnpm dev                     website on http://localhost:4310
+pnpm dev                     everything, on http://localhost:4310
 pnpm check                   lint, types, tests and build
-pnpm --filter web e2e        browser tests, after a build
+pnpm --filter web e2e        browser tests, after a build and with pnpm dev stopped
 ```
+
+`pnpm dev` starts its own PostgreSQL, so nothing else has to be installed. It adds invented properties and people the first time and keeps everything in `.data`. Delete that folder to start again.
+
+| Sign in with | Person          |
+| ------------ | --------------- |
+| 9000000001   | Owner           |
+| 9000000002   | Broker          |
+| 9000000003   | Builder         |
+| 9000000004   | Buyer           |
+| 9000000005   | Reviewer        |
+| 9000000006   | Second reviewer |
+| 9000000007   | Administrator   |
+
+The code appears on the sign-in page. Staff work is at `/en/staff`.
+
+## Run it for real
+
+The settings are in `apps/server/src/env.ts`. The programs refuse to start in production with a development key, database password or SMS inbox.
+
+```text
+pnpm --filter server manage keys           print new secret keys
+pnpm --filter server manage migrate        create or update the database
+pnpm --filter server api                   requests and live connections
+pnpm --filter server worker                checks, media, notices and deadlines
+pnpm --filter server manage admin <number> make the first administrator, once
+```
+
+`manage` needs `OWNER_DATABASE_URL`. The API and worker use their own logins, members of the roles `marketplace_app` and `marketplace_worker`. The website needs `API_URL` at build time and `SITE_URL` when it runs. Set `PROXY_HOPS` to the number of your own proxies in front of the API, and `NEXT_PUBLIC_ICE_SERVERS` to a relay server for calls.
 
 ## Documents
 
@@ -37,4 +65,4 @@ pnpm --filter web e2e        browser tests, after a build
 
 ## Database
 
-Run the files in `database/` in number order on an empty PostgreSQL 18 database, then the files in `database/tests/` in the same order. The tests add sample data, so never run them on a real database.
+The files in `database/` run once each, in number order, on PostgreSQL 18 with a UTF-8 locale. Never change a file that has run anywhere: add the next number. `pnpm test` also runs the rule tests in `database/tests/` on a throwaway database.

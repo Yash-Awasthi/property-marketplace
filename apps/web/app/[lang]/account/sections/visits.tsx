@@ -21,9 +21,18 @@ interface Visit {
   reviewed: boolean;
 }
 
+interface AboutMe {
+  id: string;
+  rating: number;
+  body: string;
+  reply: string | null;
+  author: string;
+}
+
 export function Visits({ lang }: SectionProps) {
   const t = pick(lang);
   const { data, error, reload } = useLoad<{ items: Visit[] }>("/me/visits");
+  const reviews = useLoad<{ items: AboutMe[] }>("/me/reviews");
   return (
     <>
       <h1>{t("Visits", "विज़िट")}</h1>
@@ -48,7 +57,64 @@ export function Visits({ lang }: SectionProps) {
           ))}
         </ul>
       </div>
+      {reviews.data && reviews.data.items.length > 0 && (
+        <section className={ui.section}>
+          <h2>{t("Reviews about you", "आपके बारे में समीक्षाएँ")}</h2>
+          <ul className={ui.items}>
+            {reviews.data.items.map((review) => (
+              <li key={review.id}>
+                <p>
+                  <strong>{t(`${review.rating} of 5`, `5 में से ${review.rating}`)}</strong>, {review.author}
+                </p>
+                <p>{review.body}</p>
+                {review.reply ? (
+                  <p className={ui.note}>
+                    {t("Your reply:", "आपका जवाब:")} {review.reply}
+                  </p>
+                ) : (
+                  <Reply lang={lang} id={review.id} onSent={reviews.reload} />
+                )}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
     </>
+  );
+}
+
+function Reply({ lang, id, onSent }: { lang: Language; id: string; onSent: () => void }) {
+  const t = pick(lang);
+  const [text, setText] = useState("");
+  const { busy, error, run } = useAction();
+  return (
+    <form
+      className={ui.stack}
+      onSubmit={async (event) => {
+        event.preventDefault();
+        if (await run(() => api(`/reviews/${id}/reply`, { method: "POST", body: { reply: text } }))) onSent();
+      }}
+    >
+      <Field
+        label={t("Reply", "जवाब")}
+        help={t("You can reply once. Everyone can read it.", "आप एक बार जवाब दे सकते हैं। इसे सब पढ़ सकते हैं।")}
+      >
+        {(field) => (
+          <textarea
+            {...field}
+            required
+            minLength={2}
+            maxLength={1000}
+            value={text}
+            onChange={(event) => setText(event.target.value)}
+          />
+        )}
+      </Field>
+      <Problem error={error} lang={lang} />
+      <button type="submit" className={`${ui.button} ${ui.quiet}`} disabled={busy}>
+        {t("Publish the reply", "जवाब प्रकाशित करें")}
+      </button>
+    </form>
   );
 }
 

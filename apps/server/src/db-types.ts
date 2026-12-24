@@ -210,6 +210,7 @@ export interface DataRequest {
 export interface Document {
   accountId: string;
   bytes: Generated<number>;
+  contentHash: Buffer | null;
   contentType: string | null;
   createdAt: Generated<Timestamp>;
   deleteAfter: Timestamp | null;
@@ -220,6 +221,19 @@ export interface Document {
   state: Generated<MediaState>;
   storageKey: string;
   uploadedBytes: Generated<number>;
+}
+
+export interface FraudSignal {
+  accountId: string;
+  createdAt: Generated<Timestamp>;
+  decidedAt: Timestamp | null;
+  decidedBy: string | null;
+  details: Generated<Json>;
+  fingerprint: string;
+  id: Generated<string>;
+  kind: string;
+  note: string | null;
+  offerId: string | null;
 }
 
 export interface LandRecord {
@@ -283,6 +297,7 @@ export interface MatchDecision {
 }
 
 export interface Media {
+  addedBy: string | null;
   altered: Generated<boolean>;
   bytes: number | null;
   createdAt: Generated<Timestamp>;
@@ -386,6 +401,18 @@ export interface OfferEvent {
   offerId: string;
   recordedAt: Generated<Timestamp>;
   toStatus: OfferStatus;
+}
+
+export interface OfferPaper {
+  createdAt: Generated<Timestamp>;
+  decidedAt: Timestamp | null;
+  decidedBy: string | null;
+  documentId: string;
+  id: Generated<string>;
+  kind: string;
+  note: string | null;
+  offerId: string;
+  result: Generated<CheckResult>;
 }
 
 export interface Passkey {
@@ -762,6 +789,7 @@ export interface DB {
   conversation: Conversation;
   dataRequest: DataRequest;
   document: Document;
+  fraudSignal: FraudSignal;
   landRecord: LandRecord;
   liveVideoCheck: LiveVideoCheck;
   locality: Locality;
@@ -775,6 +803,7 @@ export interface DB {
   offerCheck: OfferCheck;
   offerDay: OfferDay;
   offerEvent: OfferEvent;
+  offerPaper: OfferPaper;
   passkey: Passkey;
   passkeyChallenge: PasskeyChallenge;
   payment: Payment;

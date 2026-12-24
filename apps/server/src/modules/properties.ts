@@ -48,6 +48,10 @@ export async function sellersOf(db: Db, propertyId: string) {
         select json_build_object('visitedAt', s.visited_at, 'staff', left(s.staff_id::text, 8))
         from site_visit s where s.offer_id = ${eb.ref("offer.id")} and s.visited_at is not null order by s.visited_at desc limit 1
       )`.as("siteVisit"),
+      sql<{ kind: string; result: string }[]>`(
+        select coalesce(json_agg(json_build_object('kind', d.kind, 'result', d.result)), '[]')
+        from (select distinct on (kind) kind, result from offer_paper where offer_id = ${eb.ref("offer.id")} order by kind, created_at desc) d
+      )`.as("papers"),
       sql<{ average: number; count: number }>`(
         select json_build_object('average', round(avg(rating), 1), 'count', count(*))
         from review r where r.subject_id = ${eb.ref("offer.sellerId")} and r.hidden_reason is null
@@ -180,6 +184,10 @@ export async function properties(app: FastifyInstance) {
         stampDutyPercent: set.rules.stampDutyPercent,
         registrationPercent: set.rules.registrationPercent,
         reminders: set.rules.reminders,
+        papers: set.rules.papers.filter(
+          (paper) => (paper.for === "land") === (property.type === "plot" || property.type === "farmland"),
+        ),
+        farmlandBuyers: property.type === "farmland" ? set.rules.farmlandBuyers : null,
         effectiveFrom: set.effectiveFrom,
         version: set.version,
       },

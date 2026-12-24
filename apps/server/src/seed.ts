@@ -66,6 +66,37 @@ export const chhattisgarh: StateRules = {
   tribalLandReview: true,
   stampDutyPercent: { standard: 5, women: 4 },
   registrationPercent: 4,
+  papers: [
+    { kind: "deed", for: "land", en: "Registered deed", hi: "पंजीकृत विक्रय पत्र (रजिस्ट्री)" },
+    { kind: "b1", for: "land", en: "B-1 (list of owners)", hi: "बी-1 (खतौनी)" },
+    { kind: "p2", for: "land", en: "P-II (khasra record)", hi: "पी-II (खसरा)" },
+    { kind: "land_map", for: "land", en: "Land map", hi: "ज़मीन का नक्शा" },
+    {
+      kind: "diversion",
+      for: "land",
+      en: "Diversion order, if it is not farmland",
+      hi: "डायवर्सन आदेश, यदि खेती की ज़मीन नहीं है",
+    },
+    {
+      kind: "encumbrance",
+      for: "land",
+      en: "Search report of earlier sales and loans",
+      hi: "पुरानी बिक्री और कर्ज़ की खोज रिपोर्ट",
+    },
+    { kind: "deed", for: "building", en: "Registered deed", hi: "पंजीकृत विक्रय पत्र (रजिस्ट्री)" },
+    { kind: "building_permission", for: "building", en: "Building permission", hi: "भवन निर्माण अनुमति" },
+    { kind: "tax_receipt", for: "building", en: "Latest property tax receipt", hi: "संपत्ति कर की नई रसीद" },
+    {
+      kind: "encumbrance",
+      for: "building",
+      en: "Search report of earlier sales and loans",
+      hi: "पुरानी बिक्री और कर्ज़ की खोज रिपोर्ट",
+    },
+  ],
+  farmlandBuyers: {
+    en: "Rules can limit who may buy farmland, by residence, occupation or tribe. We have not confirmed them for your case. Ask a lawyer or the tehsil office before you pay anything.",
+    hi: "खेती की ज़मीन कौन खरीद सकता है, इस पर निवास, पेशे या जनजाति के नियम हो सकते हैं। आपके मामले के लिए हमने इनकी पुष्टि नहीं की है। पैसे देने से पहले वकील या तहसील कार्यालय से पूछें।",
+  },
   reminders: {
     sale: {
       en: [

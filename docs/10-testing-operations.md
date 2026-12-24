@@ -50,7 +50,7 @@ No release happens during an open serious incident, except its fix.
 | ---------------------- | -------------------------------------------------------- | ------------------------------------ |
 | Failed requests        | Over 1% for 5 minutes                                    | Stop release or roll back            |
 | Slow search            | 95th percentile over 500 ms for 10 minutes               | Check database load and slow queries |
-| Messages not delivered | Any waiting over 1 minute                                | Check realtime and Valkey            |
+| Messages not delivered | Any waiting over 1 minute | Check the API's live connections and the database listener |
 | Sign-in codes failing  | Under 90% delivered in 10 minutes                        | Switch SMS provider                  |
 | Jobs waiting           | Oldest over 10 minutes                                   | Add workers, inspect failed jobs     |
 | Standby behind         | Over 30 seconds on a read copy, or synchronous copy lost | Move reads. Page the database owner  |

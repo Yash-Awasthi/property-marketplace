@@ -13,6 +13,19 @@ export const stateRules = z.strictObject({
   /** Estimates only. Shown with the date of the rule set. */
   stampDutyPercent: z.object({ standard: z.number(), women: z.number() }).nullable(),
   registrationPercent: z.number().nullable(),
+  /** Papers a careful buyer asks for. `kind` never changes, because sellers' papers point to it. */
+  papers: z
+    .array(
+      z.object({
+        kind: z.string().regex(/^[a-z0-9_]{2,40}$/),
+        for: z.enum(["land", "building"]),
+        en: z.string(),
+        hi: z.string(),
+      }),
+    )
+    .default([]),
+  /** Who may buy farmland. Shown on every farmland page. */
+  farmlandBuyers: z.object({ en: z.string(), hi: z.string() }).nullable().default(null),
   reminders: z.object({ sale: bothLanguages, rent: bothLanguages, land: bothLanguages }),
 });
 export type StateRules = z.infer<typeof stateRules>;

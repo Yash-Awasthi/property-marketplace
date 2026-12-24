@@ -20,7 +20,7 @@ export function DocumentUpload({
   kind: string;
   label: string;
   help?: string;
-  onUploaded: (documentId: string) => Promise<unknown>;
+  onUploaded: (documentId: string, file: File) => Promise<unknown>;
 }) {
   const t = pick(lang);
   const [share, setShare] = useState<number | null>(null);
@@ -30,7 +30,7 @@ export function DocumentUpload({
       try {
         const { id } = await api<{ id: string }>("/documents", { method: "POST", body: { kind, bytes: file.size } });
         await upload("document", id, file, setShare);
-        await onUploaded(id);
+        await onUploaded(id, file);
       } finally {
         setShare(null);
       }
