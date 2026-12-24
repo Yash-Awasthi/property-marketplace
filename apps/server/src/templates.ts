@@ -174,6 +174,14 @@ const TEXTS: Record<string, [english: string, hindi: string]> = {
     "ज़मीन की लाइव जाँच के लिए समय दिए गए हैं। एक चुनें।",
   ],
   video_soon: ["The live check of your land starts soon.", "आपकी ज़मीन की लाइव जाँच जल्द शुरू होगी।"],
+  property_paused: [
+    "New contact about a property of yours is paused while we check something. Open the offer to see why and to appeal.",
+    "जाँच के दौरान आपकी एक संपत्ति पर नया संपर्क रोका गया है। कारण देखने और अपील के लिए प्रस्ताव खोलें।",
+  ],
+  decision_undone: [
+    "We took back a decision about something of yours. It can be seen again.",
+    "हमने आपकी किसी चीज़ के बारे में लिया गया फ़ैसला वापस ले लिया है। वह फिर दिखाई दे रही है।",
+  ],
   photo_hidden: [
     "One of your photos was hidden. Open the offer to see why and to appeal.",
     "आपकी एक फ़ोटो छिपाई गई। कारण देखने और अपील के लिए प्रस्ताव खोलें।",
