@@ -42,6 +42,7 @@ export default defineConfig({
             TEST_CRASH_DB_PORT: crashDatabase,
             TEST_CRASH_API_PORT: crashApi,
             FILES_DIR: join(folder, "files"),
+            DEV_INBOX: "on",
             READ_PICTURES: "off",
             STAFF_PASSKEY: "off",
             METRICS_TOKEN: "test-only-metrics-token-0000",
