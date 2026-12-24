@@ -55,6 +55,44 @@ async function blank(file: FileHandle, box: Box) {
 
 const HIDDEN = new Set(["udta", "meta", "uuid"]);
 
+async function child(file: FileHandle, parent: Box | undefined, ...types: string[]) {
+  if (!parent) return undefined;
+  const list = await boxes(file, parent.at + parent.header, parent.at + parent.size);
+  return list?.find((box) => types.includes(box.type));
+}
+
+const table = async (file: FileHandle, box: Box) => {
+  if (box.size > 2 ** 24) throw new RangeError("table too long");
+  return read(file, box.at + box.header, box.size - box.header);
+};
+
+/** Writes zeros over the samples of a track, wherever in the media data they lie. */
+async function wipe(file: FileHandle, track: Box, data: Box[]) {
+  const stbl = await child(file, await child(file, await child(file, track, "mdia"), "minf"), "stbl");
+  const [stsz, stco, stsc] = [
+    await child(file, stbl, "stsz"),
+    await child(file, stbl, "stco", "co64"),
+    await child(file, stbl, "stsc"),
+  ];
+  if (!stsz || !stco || !stsc) return;
+  const [sizes, offsets, runs] = [await table(file, stsz), await table(file, stco), await table(file, stsc)];
+  const wide = stco.type === "co64";
+  const each = sizes.readUInt32BE(4);
+  let sample = 0;
+  let run = 0;
+  for (let chunk = 0; chunk < offsets.readUInt32BE(4); chunk++) {
+    while (run + 1 < runs.readUInt32BE(4) && runs.readUInt32BE(8 + (run + 1) * 12) <= chunk + 1) run++;
+    let length = 0;
+    for (let i = runs.readUInt32BE(12 + run * 12); i > 0 && sample < sizes.readUInt32BE(8); i--, sample++) {
+      length += each || sizes.readUInt32BE(12 + sample * 4);
+    }
+    const at = wide ? Number(offsets.readBigUInt64BE(8 + chunk * 8)) : offsets.readUInt32BE(8 + chunk * 4);
+    // Only inside the media data, so a false table cannot damage the rest.
+    const inside = data.some((box) => at >= box.at + box.header && at + length <= box.at + box.size);
+    if (inside && length) await file.write(Buffer.alloc(length), 0, length, at);
+  }
+}
+
 /**
  * Checks that a file really is an MP4 or MOV movie and blanks the places where
  * phones and drones write position, owner and device. The pictures are not changed.
@@ -77,8 +115,21 @@ export const cleanMovie = (from: string, to: string) =>
       if (!parts || !handler) return "damaged";
       const kind = (await read(file, handler.at + handler.header + 8, 4)).toString("latin1");
       if (kind === "vide") pictures = true;
-      // Drones and action cameras write a full flight path in extra tracks.
-      else if (kind !== "soun" && kind !== "tmcd") return "extra_data_track";
+      // Drones, action cameras and phones write positions in extra tracks. The track and its data go.
+      else if (kind !== "soun" && kind !== "tmcd") {
+        try {
+          await wipe(
+            file,
+            track,
+            top.filter((box) => box.type === "mdat"),
+          );
+        } catch (error) {
+          if (error instanceof RangeError) return "damaged";
+          throw error;
+        }
+        await blank(file, track);
+        continue;
+      }
       for (const box of parts) if (HIDDEN.has(box.type)) await blank(file, box);
     }
     if (!pictures) return "not_a_video";

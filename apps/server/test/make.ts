@@ -3,6 +3,7 @@ import sharp from "sharp";
 import { connect } from "../src/db.ts";
 import { env } from "../src/env.ts";
 import { processDocument, processMedia } from "../src/processing.ts";
+import { evaluateOffer } from "../src/publishing.ts";
 import type { Client, Test } from "./help.ts";
 
 /** A picture nobody else has, so the check for copied photos stays quiet. */
@@ -112,9 +113,17 @@ export function maker(t: Test) {
     return staffPair;
   };
 
-  async function verify(who: Client, kind = "identity") {
+  async function verify(
+    who: Client,
+    kind = "identity",
+    reference = kind.startsWith("rera_") ? "TEST-0001" : undefined,
+  ) {
     const [reviewer] = await reviewers();
-    const made = await who.post("/me/verifications", { kind, documentId: await document(who, PAPER[kind]) });
+    const made = await who.post("/me/verifications", {
+      kind,
+      documentId: await document(who, PAPER[kind]),
+      ...(reference && { reference }),
+    });
     await reviewer.post(`/staff/verifications/${made.body.id}/decision`, { result: "passed", reason: "Papers match" });
   }
 
@@ -130,12 +139,53 @@ export function maker(t: Test) {
     description: "Sunny rooms on the first floor.",
   };
 
+  const evaluate = (offerId: string) => worker.transaction().execute((trx) => evaluateOffer(trx, offerId));
+  const statusOf = async (offerId: string) =>
+    (await t.owner.query("select status::text from offer where id = $1", [offerId])).rows[0].status as string;
+
+  /** A passed video check and a passed visit, as the live checks for land leave them. */
+  async function passLand(offerId: string, days = 365) {
+    const [reviewer] = await reviewers();
+    await t.owner.query(
+      `insert into live_video_check (offer_id, reviewer_id, completed_at, result, expires_at)
+       values ($1, $2, now(), 'passed', now() + make_interval(days => $3))`,
+      [offerId, reviewer.id, days],
+    );
+    await t.owner.query(
+      `insert into site_visit (offer_id, staff_id, visited_at, latitude, longitude, result, expires_at)
+       select o.id, $2, now(), p.latitude, p.longitude, 'passed', now() + make_interval(days => $3)
+       from offer o join property p on p.id = o.property_id where o.id = $1`,
+      [offerId, reviewer.id, days],
+    );
+    await evaluate(offerId);
+  }
+
+  async function paper(who: Client, offerId: string, kind = "title") {
+    const made = await who.post(`/offers/${offerId}/authority`, { kind, documentId: await document(who) });
+    return must(made).body as { id: string };
+  }
+  async function decidePaper(id: string, result = "passed") {
+    const [reviewer] = await reviewers();
+    return must(await reviewer.post(`/staff/authority/${id}/decision`, { result, reason: "Deed read" }));
+  }
+
+  /** The yes of an owner whose title a reviewer has seen. */
+  async function ownerSaysYes(offerId: string) {
+    const owner = await t.signIn("Owner of a broker");
+    await t.owner.query(
+      `insert into authority (offer_id, kind, granted_by, result, checked_at)
+       select $1, kind, $2, 'passed', now() from unnest(array['owner_consent', 'title']) as kind`,
+      [offerId, owner.id],
+    );
+    await evaluate(offerId);
+    return owner;
+  }
+
   /** Takes an offer from nothing to live, the way a seller and a reviewer would. */
   async function live(
     who: Client,
     options: { intent?: "sale" | "rent"; role?: string; property?: object; propertyId?: string; terms?: object } = {},
   ) {
-    const [reviewer] = await reviewers();
     const intent = options.intent ?? "sale";
     const property = options.propertyId ? undefined : (options.property ?? (await home()));
     const made = await who.post("/offers", {
@@ -146,23 +196,27 @@ export function maker(t: Test) {
     });
     if (made.status !== 201) throw new Error(`offer refused: ${JSON.stringify(made.body)}`);
     const offerId = made.body.id as string;
+    const { rows } = await t.owner.query(
+      "select p.type::text, p.details from offer o join property p on p.id = o.property_id where o.id = $1",
+      [offerId],
+    );
+    const { type, details } = rows[0];
+    const project = options.role === "builder" && type === "project";
     await verify(who);
+    if (options.role === "broker") await verify(who, "rera_agent");
+    if (options.role === "builder") await verify(who, "business");
+    if (project) await verify(who, "rera_project", details.identity?.reraNumber);
     for (let i = 0; i < 3; i++) await photo(who, offerId);
-    const paper = await who.post(`/offers/${offerId}/authority`, { kind: "title", documentId: await document(who) });
+    const kinds =
+      options.role === "representative" ? ["power_of_attorney", "title"] : [project ? "rera_project" : "title"];
+    const papers: string[] = [];
+    if (options.role === "broker") await ownerSaysYes(offerId);
+    else for (const kind of kinds) papers.push((await paper(who, offerId, kind)).id);
     const sent = await who.post(`/offers/${offerId}/submit`);
     if (sent.status !== 200) throw new Error(`submit refused: ${JSON.stringify(sent.body)}`);
-    const decided = await reviewer.post(`/staff/authority/${paper.body.id}/decision`, {
-      result: "passed",
-      reason: "Deed matches",
-    });
-    if (
-      sent.body.checks.some(
-        (check: { kind: string; result: string }) => check.kind === "live_video" && check.result !== "passed",
-      )
-    ) {
-      await passVideo(who, offerId);
-    }
-    return { offerId, propertyId: made.body.propertyId as string, status: decided.body.status as string };
+    for (const id of papers) await decidePaper(id);
+    if (type === "plot" || type === "farmland") await passLand(offerId);
+    return { offerId, propertyId: made.body.propertyId as string, status: await statusOf(offerId) };
   }
 
   async function passVideo(who: Client, offerId: string) {
@@ -237,6 +291,12 @@ export function maker(t: Test) {
     verify,
     live,
     passVideo,
+    passLand,
+    paper,
+    decidePaper,
+    ownerSaysYes,
+    evaluate,
+    statusOf,
     SALE,
     RENT,
     stop: () => worker.destroy(),
