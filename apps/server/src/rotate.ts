@@ -27,6 +27,7 @@ export async function rotate(ownerUrl: string) {
       ["account", "id", "phone_encrypted", "phone_hash"],
       ["account", "id", "email_encrypted", "email_hash"],
       ["nominee", "account_id", "contact_encrypted", null],
+      ["professional", "id", "contact_encrypted", null],
     ] as const) {
       for (let after = "00000000-0000-0000-0000-000000000000"; ; ) {
         const { rows } = await client.query(
