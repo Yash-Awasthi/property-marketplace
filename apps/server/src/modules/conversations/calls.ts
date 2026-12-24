@@ -42,12 +42,8 @@ async function askIdentity(trx: Trx, person: Person, conversationId: string, ask
 /** The seller shows an identity card, the buyer a confirmed phone, and more only if the seller asks. */
 export async function needProof(trx: Trx, chat: { id: string; buyerId: string; sellerId: string }) {
   await needIdentity(trx, chat.sellerId);
-  const buyer = await trx
-    .selectFrom("account")
-    .where("id", "=", chat.buyerId)
-    .select(sql<boolean>`phone_hash is not null`.as("phone"))
-    .executeTakeFirstOrThrow();
-  if (!buyer.phone) throw new AppError("PHONE_NEEDED");
+  const { rows } = await sql<{ phone: boolean }>`select account_has_phone(${chat.buyerId}::uuid) as phone`.execute(trx);
+  if (!rows[0]?.phone) throw new AppError("PHONE_NEEDED");
   if (await sellerAsksIdentity(trx, chat.id, chat.sellerId)) await needIdentity(trx, chat.buyerId);
 }
 

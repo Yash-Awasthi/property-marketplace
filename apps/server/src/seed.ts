@@ -127,7 +127,87 @@ export const chhattisgarh: StateRules = {
   },
 };
 
+const HINDI_DISTRICTS: Record<string, string> = {
+  Raipur: "रायपुर",
+  Durg: "दुर्ग",
+  Bilaspur: "बिलासपुर",
+  Korba: "कोरबा",
+  Raigarh: "रायगढ़",
+  Rajnandgaon: "राजनांदगांव",
+  Dhamtari: "धमतरी",
+  Mahasamund: "महासमुंद",
+  Bastar: "बस्तर",
+  Surguja: "सरगुजा",
+};
+
+/** Towns of their own. Every other place of the Raipur list, but for the villages, lies in Raipur city. */
+const CITIES = new Set([
+  ...["Nava Raipur", "Abhanpur", "Arang", "Durg", "Bhilai", "Bilaspur", "Korba", "Raigarh", "Rajnandgaon"],
+  ...["Dhamtari", "Mahasamund", "Jagdalpur", "Ambikapur"],
+]);
+const VILLAGES = new Set(["Mandir Hasaud", "Mana"]);
+
 const slug = (name: string) => name.toLowerCase().replace(/[^a-z]+/g, "-");
+
+interface Seeded {
+  code: string;
+  kind: "state" | "district" | "city" | "locality";
+  district: string;
+  parent: string | null;
+  row: Row;
+}
+
+/** Larger places come before the ones inside them. */
+function startingPlaces(): Seeded[] {
+  const state = "provisional-cg";
+  const found: Seeded[] = [
+    {
+      code: state,
+      kind: "state",
+      district: "Chhattisgarh",
+      parent: null,
+      row: ["Chhattisgarh", "छत्तीसगढ़", 21.28, 81.87, 400],
+    },
+  ];
+  for (const [district, rows] of Object.entries(DISTRICTS)) {
+    const code = `provisional-cg-district-${slug(district)}`;
+    const [, , latitude, longitude] = rows[0]!;
+    const name: Row = [`${district} District`, `${HINDI_DISTRICTS[district]} ज़िला`, latitude, longitude, 50];
+    found.push({ code, kind: "district", district, parent: state, row: name });
+    const city = district === "Raipur" ? `provisional-cg-raipur-${slug(district)}` : null;
+    if (city) {
+      const row: Row = ["Raipur", "रायपुर", 21.2514, 81.6296, 12];
+      found.push({ code: city, kind: "city", district, parent: code, row });
+    }
+    for (const row of rows) {
+      const kind = CITIES.has(row[0]) ? "city" : "locality";
+      const parent = city && kind === "locality" && !VILLAGES.has(row[0]) ? city : code;
+      found.push({ code: `provisional-cg-${slug(district)}-${slug(row[0])}`, kind, district, parent, row });
+    }
+  }
+  return found;
+}
+
+/** A place already there keeps its code, which an import may since have made official. */
+async function addPlace(client: pg.Client, { code, kind, district, parent, row }: Seeded, ids: Map<string, string>) {
+  const [english, hindi, latitude, longitude, radius, aliases = []] = row;
+  const also = english === "Nava Raipur" ? [...aliases, "नया रायपुर"] : aliases;
+  const keys = [...new Set([english, hindi, ...also].map(soundKey))].join(" ");
+  const { rows } = await client.query(
+    `update locality set aliases = $5, search_keys = $6, kind = $7, parent_id = $8
+     where official_code = $1 or (state_code = 'CG' and district = $2 and name_en = $3 and kind = $4)
+     returning id`,
+    [code, district, english, kind, also, keys, kind, parent && ids.get(parent)],
+  );
+  if (rows[0]) return ids.set(code, rows[0].id);
+  const made = await client.query(
+    `insert into locality (official_code, state_code, district, name_en, name_hi, aliases, latitude, longitude,
+       radius_km, search_keys, kind, parent_id, provisional)
+     values ($1, 'CG', $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, true) returning id`,
+    [code, district, english, hindi, also, latitude, longitude, radius, keys, kind, parent && ids.get(parent)],
+  );
+  return ids.set(code, made.rows[0].id);
+}
 
 /** Adds the starting places and the first rule set. Safe to run again. */
 export async function seed(ownerUrl: string, openForDevelopment: boolean): Promise<void> {
@@ -135,26 +215,8 @@ export async function seed(ownerUrl: string, openForDevelopment: boolean): Promi
   await client.connect();
   try {
     await client.query("begin");
-    for (const [district, rows] of Object.entries(DISTRICTS)) {
-      for (const [english, hindi, latitude, longitude, radius, aliases = []] of rows) {
-        await client.query(
-          `insert into locality (official_code, state_code, district, name_en, name_hi, aliases, latitude, longitude, radius_km, search_keys)
-           values ($1, 'CG', $2, $3, $4, $5, $6, $7, $8, $9)
-           on conflict (official_code) do update set aliases = excluded.aliases, search_keys = excluded.search_keys`,
-          [
-            `provisional-cg-${slug(district)}-${slug(english)}`,
-            district,
-            english,
-            hindi,
-            aliases,
-            latitude,
-            longitude,
-            radius,
-            [...new Set([english, hindi, ...aliases].map(soundKey))].join(" "),
-          ],
-        );
-      }
-    }
+    const ids = new Map<string, string>();
+    for (const place of startingPlaces()) await addPlace(client, place, ids);
     for (const [kind, english, hindi, latitude, longitude] of PLACES) {
       await client.query(
         `insert into place (kind, name_en, name_hi, latitude, longitude, source)
@@ -165,8 +227,8 @@ export async function seed(ownerUrl: string, openForDevelopment: boolean): Promi
     }
     // Opening a state needs a lawyer's review, so only a development copy starts open.
     await client.query(
-      `insert into state_rule_set (state_code, version, open_to_public, rules, sources, reviewed_by, effective_from)
-       values ('CG', 1, $1, $2, $3, $4, '2026-01-01') on conflict do nothing`,
+      `insert into state_rule_set (state_code, version, open_to_public, rules, sources, reviewed_by, effective_from, applied_at)
+       values ('CG', 1, $1, $2, $3, $4, '2026-01-01', now()) on conflict do nothing`,
       [
         openForDevelopment,
         chhattisgarh,
