@@ -27,7 +27,7 @@ afterAll(async () => {
   await main.end();
 });
 
-test("an empty database is prepared closed, and gets exactly one first administrator", async () => {
+test("an empty database is prepared closed, and the server appoints two administrators", async () => {
   expect(await run("migrate")).toContain("001_core.sql");
   expect(await run("migrate")).toContain("none");
 
@@ -39,16 +39,33 @@ test("an empty database is prepared closed, and gets exactly one first administr
     expect((await client.query("select 1 from account")).rowCount).toBe(0);
 
     expect(await run("admin", "9876543210")).toContain("Nothing changed");
-    for (const phone of ["+919876543210", "+919876543211"]) {
+    for (const phone of ["+919876543210", "+919876543211", "+919876543212"]) {
       await client.query(
         "insert into account (phone_hash, phone_encrypted, display_name, language, adult_confirmed_at) values ($1, $1, 'Person', 'en', now())",
         [keyedHash(phone)],
       );
     }
-    expect(await run("admin", "98765 43210")).toContain("first admin");
-    expect(await run("admin", "9876543211")).toContain("Nothing changed");
-    expect((await client.query("select 1 from account_role where role = 'admin'")).rowCount).toBe(1);
-    expect((await client.query("select 1 from audit_event where action = 'role.first_admin'")).rowCount).toBe(1);
+    expect(await run("admin", "98765 43210")).toContain("now an administrator");
+    expect(await run("admin", "9876543210")).toContain("Nothing changed");
+    expect(await run("admin", "9876543211")).toContain("now an administrator");
+    expect(await run("admin", "9876543212")).toContain("Nothing changed");
+    expect((await client.query("select 1 from account_role where role = 'admin'")).rowCount).toBe(2);
+    expect((await client.query("select 1 from audit_event where action = 'role.server_admin'")).rowCount).toBe(2);
+
+    await client.query(
+      "insert into passkey (credential_id, account_id, public_key, name) select '\\x01', account_id, '\\x01', 'Key' from account_role where role = 'admin' limit 1",
+    );
+    const holder = await client.query("select phone_hash from account join passkey on account_id = account.id");
+    const phone = ["9876543210", "9876543211"].find((number) =>
+      keyedHash(`+91${number}`).equals(holder.rows[0].phone_hash),
+    )!;
+    await expect(run("passkey-reset", phone, "Asha Rao", "asha rao")).rejects.toThrow();
+    expect((await client.query("select 1 from passkey")).rowCount).toBe(1);
+    expect(await run("passkey-reset", phone, "Asha Rao", "Vikram Das")).toContain("removed");
+    expect((await client.query("select 1 from passkey")).rowCount).toBe(0);
+    const { rows: reset } = await client.query("select details from audit_event where action = 'passkey.reset'");
+    expect(reset).toEqual([{ details: { decidedBy: ["Asha Rao", "Vikram Das"] } }]);
+    expect(await run("passkey-reset", phone, "Asha Rao", "Vikram Das")).toContain("Nothing changed");
   } finally {
     await client.end();
   }
