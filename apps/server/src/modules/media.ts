@@ -1,19 +1,22 @@
 import { createHmac } from "node:crypto";
 import type { Readable } from "node:stream";
 import fastifyStatic from "@fastify/static";
-import type { FastifyInstance } from "fastify";
+import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 import { audit } from "../audit.ts";
 import { decryptFile, same } from "../crypto.ts";
-import { asAccount, now, sql } from "../db.ts";
+import { asAccount, sql } from "../db.ts";
 import { env } from "../env.ts";
 import { AppError } from "../errors.ts";
-import { load, move, publicRoot, remove, writePart } from "../files.ts";
-import { change, idParam, limit, signedIn } from "../http.ts";
+import { load, openSealed, publicRoot, TooLarge, writePart } from "../files.ts";
+import { change, idParam, languageOf, limit, signedIn } from "../http.ts";
 import { enqueue } from "../jobs.ts";
+import { pageCount, pagePicture } from "../paper-pages.ts";
 import { evaluateOffer } from "../publishing.ts";
 import { recordSecurity } from "../security.ts";
-import { KEPT_FILES, settings } from "../settings.ts";
+import { KEPT_FILES, settings, switches } from "../settings.ts";
+import { ensureRoom, reserve } from "../storage.ts";
+import { type AfterCommit, removeMedia } from "../take-down.ts";
 import { ownOffer } from "./offers.ts";
 
 const KINDS = ["photo", "video", "photo_360", "video_360", "model_3d", "floor_plan", "hosted_tour"] as const;
@@ -30,6 +33,18 @@ const DOCUMENT_KINDS = [
   "other",
 ] as const;
 const LINK_SECONDS = 300;
+/** These registrations have a number that the reviewer looks up. */
+const NUMBERED = new Set(["rera_agent", "rera_project"]);
+const MASK_NOTICE = {
+  masked: [
+    "An Aadhaar card must be masked: only the last 4 digits of its number may show.",
+    "आधार कार्ड मास्क किया हुआ होना चाहिए: उसके नंबर के केवल आख़िरी 4 अंक दिखें।",
+  ],
+  none: ["We do not accept Aadhaar cards yet. Send another card.", "हम अभी आधार कार्ड नहीं लेते। कोई दूसरा कार्ड भेजें।"],
+} as const;
+
+const mostBytes = (kind: (typeof KINDS)[number]) =>
+  kind === "video" || kind === "video_360" ? settings.largestVideo : settings.upload[kind].bytes;
 
 /** Turns a shared tour link into the address that may be embedded, or refuses it. */
 export function tourAddress(link: string): string | null {
@@ -72,8 +87,8 @@ export async function media(app: FastifyInstance) {
     index: false,
     cacheControl: false,
     setHeaders: (reply) => {
-      // Each file has its own name and never changes, so browsers may keep it.
-      reply.header("cache-control", "public, max-age=31536000, immutable");
+      // A day in the browser, so a removed file is soon gone there. The edge keeps it until it is removed by address.
+      reply.header("cache-control", "public, max-age=86400, s-maxage=31536000");
       reply.header("content-security-policy", "default-src 'none'; sandbox");
     },
   });
@@ -89,11 +104,14 @@ export async function media(app: FastifyInstance) {
         link: z.string().max(500).optional(),
       })
       .parse(request.body);
-    const most = settings.upload[body.kind];
+    const { count: mostFiles } = settings.upload[body.kind];
+    const most = mostBytes(body.kind);
     const hostedUrl = body.kind === "hosted_tour" ? tourAddress(body.link ?? "") : null;
-    if (body.kind === "hosted_tour" ? !hostedUrl : body.bytes < 1 || body.bytes > most.bytes) {
-      throw new AppError("FILE_REFUSED", { extra: { most: most.bytes } });
+    if (body.kind === "hosted_tour" ? !hostedUrl : body.bytes < 1 || body.bytes > most) {
+      throw new AppError("FILE_REFUSED", { extra: { most } });
     }
+    signedIn(request);
+    if (!hostedUrl) await ensureRoom(db);
     const saved = await change(request, async (trx, person) => {
       const offer = await ownOffer(trx, person, id);
       if (["closed", "expired", "removed"].includes(offer.status)) throw new AppError("WRONG_STEP");
@@ -105,13 +123,14 @@ export async function media(app: FastifyInstance) {
           sql<number>`coalesce(max(position), 0)`.as("last"),
         ])
         .executeTakeFirstOrThrow();
-      if (count >= most.count) throw new AppError("FILE_REFUSED", { extra: { mostFiles: most.count } });
+      if (count >= mostFiles) throw new AppError("FILE_REFUSED", { extra: { mostFiles } });
+      if (!hostedUrl) await reserve(trx, person.id, body.bytes);
       const row = await trx
         .insertInto("media")
         .values({
           offerId: id,
           kind: body.kind,
-          bytes: body.bytes,
+          bytes: hostedUrl ? 0 : body.bytes,
           altered: body.altered,
           label: body.label ?? null,
           position: last + 1,
@@ -130,8 +149,10 @@ export async function media(app: FastifyInstance) {
       .object({ kind: z.enum(DOCUMENT_KINDS), bytes: z.int().min(1).max(settings.upload.document.bytes) })
       .parse(request.body);
     const person = signedIn(request);
+    await ensureRoom(db);
     await limit(db, `document:${person.id}`, settings.upload.document.count, 86_400);
     const saved = await change(request, async (trx) => {
+      await reserve(trx, person.id, body.bytes);
       const id = crypto.randomUUID();
       await trx
         .insertInto("document")
@@ -139,7 +160,9 @@ export async function media(app: FastifyInstance) {
         .execute();
       return { id, offset: 0 };
     });
-    return reply.status(201).send(saved);
+    if (body.kind !== "identity") return reply.status(201).send(saved);
+    const [en, hi] = MASK_NOTICE[switches.maskedAadhaar ? "masked" : "none"];
+    return reply.status(201).send({ ...saved, notice: languageOf(request) === "hi" ? hi : en });
   });
 
   const uploadParams = z.object({ table: z.enum(["media", "document"]), id: z.uuid() });
@@ -184,8 +207,11 @@ export async function media(app: FastifyInstance) {
     let end: number;
     try {
       end = await writePart(`incoming/${id}`, offset, request.body as Readable, upload.bytes ?? 0);
-    } catch {
-      throw new AppError("FILE_REFUSED");
+    } catch (error) {
+      if (error instanceof TooLarge) throw new AppError("FILE_REFUSED");
+      request.log.error({ err: error }, "upload not written");
+      // The browser waits before it sends the same part again.
+      throw new AppError("TRY_LATER", { extra: { retryAfter: 60 } });
     }
     const kept = await asAccount(db, person.id, (trx) =>
       trx
@@ -239,7 +265,7 @@ export async function media(app: FastifyInstance) {
         .selectFrom("media")
         .where("id", "=", id)
         .where("addedBy", "is", null)
-        .select("offerId")
+        .select(["offerId", "alteredFound"])
         .executeTakeFirst();
       if (!item) throw new AppError("NOT_FOUND");
       await ownOffer(trx, person, item.offerId);
@@ -257,7 +283,12 @@ export async function media(app: FastifyInstance) {
       const { hotspots, ...rest } = body;
       const saved = await trx
         .updateTable("media")
-        .set({ ...rest, ...(hotspots && { hotspots: JSON.stringify(hotspots) }) })
+        .set({
+          ...rest,
+          // A mark that we set stays, whatever the seller sends.
+          ...(item.alteredFound && { altered: true }),
+          ...(hotspots && { hotspots: JSON.stringify(hotspots) }),
+        })
         .where("id", "=", id)
         .returning(["id", "position", "label", "altered", "hotspots"])
         .executeTakeFirstOrThrow();
@@ -266,32 +297,50 @@ export async function media(app: FastifyInstance) {
     });
   });
 
+  app.put("/offers/:id/media/order", { config: { who: "active" } }, async (request) => {
+    const { id } = idParam.parse(request.params);
+    const { ids } = z.object({ ids: z.array(z.uuid()).min(1).max(200) }).parse(request.body);
+    return change(request, async (trx, person) => {
+      await ownOffer(trx, person, id);
+      const rows = await trx
+        .selectFrom("media")
+        .where("offerId", "=", id)
+        .where("addedBy", "is", null)
+        .where("state", "<>", "rejected")
+        .select("id")
+        .forUpdate()
+        .execute();
+      const given = new Set(ids);
+      if (given.size !== ids.length || ids.length !== rows.length || !rows.every((row) => given.has(row.id))) {
+        throw new AppError("BAD_REQUEST", {
+          fields: { ids: "Send every photo of the offer once" },
+          problems: { ids: { code: "wrong" } },
+        });
+      }
+      await sql`
+        update media set position = list.place - 1
+        from unnest(${ids}::uuid[]) with ordinality as list(id, place)
+        where media.id = list.id`.execute(trx);
+      return { ids };
+    });
+  });
+
   app.delete("/media/:id", async (request, reply) => {
     const { id } = idParam.parse(request.params);
-    const { held } = await change(request, async (trx, person) => {
+    let files: AfterCommit | undefined;
+    await change(request, async (trx, person) => {
       const item = await trx
         .selectFrom("media")
         .where("id", "=", id)
         .where("addedBy", "is", null)
         .where((eb) => eb.or([eb("rejectedReason", "is", null), eb("rejectedReason", "not in", KEPT_FILES)]))
-        .select(["offerId", sql<boolean>`is_held(${person.id}::uuid)`.as("held")])
+        .select("offerId")
         .executeTakeFirst();
       if (!item) throw new AppError("NOT_FOUND");
       await ownOffer(trx, person, item.offerId);
-      // Under an order the photo leaves the site but stays as evidence. The seller sees no difference.
-      if (item.held) {
-        await trx
-          .updateTable("media")
-          .set({ state: "rejected", rejectedReason: "kept_aside" })
-          .where("id", "=", id)
-          .execute();
-      } else await trx.deleteFrom("media").where("id", "=", id).execute();
-      await evaluateOffer(trx, item.offerId);
-      return { held: item.held };
+      files = await removeMedia(trx, id);
     });
-    if (held) await move(`public/${id}`, `held/${id}`);
-    else await remove(`public/${id}`);
-    await remove(`incoming/${id}`);
+    await files?.();
     return reply.status(204).send();
   });
 
@@ -311,14 +360,14 @@ export async function media(app: FastifyInstance) {
 
   app.get("/documents/:id/link", async (request) => {
     const { id } = idParam.parse(request.params);
-    return asAccount(db, signedIn(request).id, async (trx) => {
-      const person = signedIn(request);
+    const person = signedIn(request);
+    const { document, query } = await asAccount(db, person.id, async (trx) => {
       // Row rules decide who can see this row: its owner, or a reviewer with open access to it.
       const document = await trx
         .selectFrom("document")
         .where("id", "=", id)
         .where("state", "=", "ready")
-        .select(["id", "accountId"])
+        .select(["id", "accountId", "storageKey", "contentType"])
         .executeTakeFirst();
       if (!document) throw new AppError("NOT_FOUND");
       await audit(trx, person.id, "document.open", { type: "document", id }, null, {
@@ -328,11 +377,23 @@ export async function media(app: FastifyInstance) {
         await recordSecurity(trx, request, "paper_opened", person.id, { document: id });
       const expires = Math.floor(Date.now() / 1000) + LINK_SECONDS;
       const sign = signature(id, person.id, expires).toString("base64url");
-      return { url: `/v1/documents/${id}/file?expires=${expires}&sign=${sign}`, seconds: LINK_SECONDS };
+      return { document, query: `?expires=${expires}&sign=${sign}` };
     });
+    const link = { url: `/v1/documents/${id}/file${query}`, seconds: LINK_SECONDS };
+    if (document.accountId === person.id || document.contentType !== "application/pdf") return link;
+    // A reviewer reads pictures of the pages. A file that cannot be drawn is still there to open.
+    const count = await load(document.storageKey)
+      .then((data) => pageCount(decryptFile(data)))
+      .catch((error) => {
+        request.log.warn({ err: error }, "paper not drawn");
+        return 0;
+      });
+    const pages = Array.from({ length: count }, (_, index) => `/v1/documents/${id}/pages/${index + 1}${query}`);
+    return count ? { ...link, pages } : link;
   });
 
-  app.get("/documents/:id/file", async (request, reply) => {
+  /** The paper of a signed link, if the person may still see it. */
+  async function linked(request: FastifyRequest) {
     const { id } = idParam.parse(request.params);
     const { expires, sign } = z
       .object({ expires: z.coerce.number().int(), sign: z.string().max(60) })
@@ -345,11 +406,28 @@ export async function media(app: FastifyInstance) {
       trx.selectFrom("document").where("id", "=", id).select(["storageKey", "contentType"]).executeTakeFirst(),
     );
     if (!document) throw new AppError("NOT_FOUND");
-    return reply
-      .header("content-type", document.contentType ?? "application/octet-stream")
+    return document;
+  }
+
+  const inline = (reply: FastifyReply, type: string) =>
+    reply
+      .header("content-type", type)
       .header("content-disposition", "inline")
-      .header("content-security-policy", "default-src 'none'; sandbox")
-      .send(decryptFile(await load(document.storageKey)));
+      .header("content-security-policy", "default-src 'none'; sandbox");
+
+  app.get("/documents/:id/file", async (request, reply) => {
+    const document = await linked(request);
+    const data = await openSealed(document.storageKey);
+    return inline(reply, document.contentType ?? "application/octet-stream").send(data);
+  });
+
+  app.get("/documents/:id/pages/:page", async (request, reply) => {
+    const { page } = z.object({ page: z.coerce.number().int().min(1) }).parse(request.params);
+    const document = await linked(request);
+    if (document.contentType !== "application/pdf") throw new AppError("NOT_FOUND");
+    const picture = await pagePicture(decryptFile(await load(document.storageKey)), page);
+    if (!picture) throw new AppError("NOT_FOUND");
+    return inline(reply, "image/png").send(picture);
   });
 
   app.get("/me/verifications", async (request) => {
@@ -372,6 +450,12 @@ export async function media(app: FastifyInstance) {
         reference: z.string().trim().max(60).optional(),
       })
       .parse(request.body);
+    if (NUMBERED.has(body.kind) && !body.reference) {
+      throw new AppError("BAD_REQUEST", {
+        fields: { reference: "Enter the registration number" },
+        problems: { reference: { code: "needed" } },
+      });
+    }
     const saved = await change(request, async (trx, person) => {
       const document = await trx
         .selectFrom("document")
@@ -386,15 +470,24 @@ export async function media(app: FastifyInstance) {
         .where("accountId", "=", person.id)
         .where("kind", "=", body.kind)
         .where("result", "=", "pending")
-        .select("id")
+        .select(["id", "documentId"])
+        .forUpdate()
         .executeTakeFirst();
-      if (waiting) {
+      if (waiting?.documentId === document.id) {
         await trx
           .updateTable("verification")
-          .set({ documentId: document.id, reference: body.reference ?? null, createdAt: now })
+          .set({ reference: body.reference ?? null })
           .where("id", "=", waiting.id)
           .execute();
         return { id: waiting.id, kind: body.kind, result: "pending" };
+      }
+      // Another paper is another case: a decision on the old one must not pass the new one.
+      if (waiting) {
+        await trx
+          .updateTable("verification")
+          .set({ result: "expired", note: "replaced" })
+          .where("id", "=", waiting.id)
+          .execute();
       }
       return trx
         .insertInto("verification")
