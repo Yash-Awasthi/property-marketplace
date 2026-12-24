@@ -1,7 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { change, signedIn } from "../../http.ts";
-import { NOTICE_VERSION } from "./shared.ts";
+import { change, languageOf, signedIn } from "../../http.ts";
+import { NOTICE_VERSION } from "../../settings.ts";
 
 export const PURPOSES = ["service", "alerts", "marketing"] as const;
 
@@ -28,7 +28,13 @@ export function consents(app: FastifyInstance) {
     await change(request, (trx, person) =>
       trx
         .insertInto("consent")
-        .values({ accountId: person.id, ...body, noticeVersion: NOTICE_VERSION, language: person.language })
+        .values({
+          accountId: person.id,
+          ...body,
+          noticeVersion: NOTICE_VERSION,
+          // The language in which the notice was read.
+          language: languageOf(request) === "hi" ? "hi" : "en",
+        })
         .execute(),
     );
     return reply.status(204).send();

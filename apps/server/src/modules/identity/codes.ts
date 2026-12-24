@@ -1,0 +1,140 @@
+import { createHash, randomBytes, randomInt } from "node:crypto";
+import type { FastifyReply, FastifyRequest } from "fastify";
+import { keyedHash, same } from "../../crypto.ts";
+import { type Db, now, sql } from "../../db.ts";
+import { env } from "../../env.ts";
+import { AppError } from "../../errors.ts";
+import { languageOf } from "../../http.ts";
+import { count, countSms, limit } from "../../limits.ts";
+import { settings } from "../../settings.ts";
+import { canReach, sendText } from "../../sms.ts";
+
+const HOUR = 3600;
+const MINUTES = 5;
+const ASKED = env.NODE_ENV === "production" ? "__Host-code" : "code_asked";
+const cookie = { path: "/", httpOnly: true, sameSite: "lax", secure: env.NODE_ENV === "production" } as const;
+
+export interface Contact {
+  kind: "phone" | "email";
+  value: string;
+}
+/** A code is good for one thing only: a sign-in code never confirms an open session, nor the other way round. */
+type Use = "sign_in" | "fresh";
+const secret = (use: Use, to: string, code: string) =>
+  keyedHash(use === "sign_in" ? `${to}:${code}` : `${use}:${to}:${code}`);
+
+const TEXT = {
+  en: (code: string) => `${code} is your sign-in code. It lasts ${MINUTES} minutes. Never share it with anyone.`,
+  hi: (code: string) => `${code} आपका साइन-इन कोड है। यह ${MINUTES} मिनट चलेगा। इसे किसी को न बताएँ।`,
+};
+
+const zeroBits = (hash: Buffer) => {
+  const first = hash.findIndex((byte) => byte !== 0);
+  return first < 0 ? hash.length * 8 : first * 8 + Math.clz32(hash[first]!) - 24;
+};
+const signed = (salt: string, ends: string, about: string) =>
+  keyedHash(`small-task:${salt}:${ends}:${about}`).toString("base64url");
+
+/** Work for the browser that costs an attacker time and a person a moment. The salt holds its size. */
+function smallTask(bits: number, about: string): AppError {
+  const salt = `${randomBytes(12).toString("hex")}-${bits}`;
+  const ends = String(Date.now() + settings.smallTask.minutes * 60_000);
+  return new AppError("SMALL_TASK", { extra: { task: { salt, bits, ends, signature: signed(salt, ends, about) } } });
+}
+
+/** True when the request carries the answer to a task that was given for the same thing. Each is good once. */
+async function solved(db: Db, request: FastifyRequest, about: string): Promise<boolean> {
+  const [salt, answer, ends, signature] = String(request.headers["small-task"] ?? "").split(".");
+  if (!salt || !answer || !ends || !signature || Number(ends) < Date.now()) return false;
+  if (!same(Buffer.from(signature), Buffer.from(signed(salt, ends, about)))) return false;
+  const hash = createHash("sha256").update(`${salt}:${answer}`).digest();
+  if (zeroBits(hash) < Number(salt.split("-")[1])) return false;
+  return (await count(db, `task:${salt}`, settings.smallTask.minutes * 60)).hits === 1;
+}
+
+/**
+ * Counts who asks a code for whom. Too much is answered with a task and never with a refusal,
+ * so nobody can lock another person out by asking for that person's codes.
+ */
+export async function weigh(db: Db, request: FastifyRequest, to: string, isNew: () => Promise<boolean>): Promise<void> {
+  const hash = keyedHash(to).toString("hex");
+  const about = `${hash}:${request.ip}`;
+  const { codes, smallTask: task } = settings;
+  await limit(db, `code:from:${request.ip}`, codes.perAddress, HOUR);
+  if (await solved(db, request, about)) return;
+
+  const byThis = (await count(db, `code:pair:${about}`, HOUR)).hits - codes.perRequester;
+  const byAll = (await count(db, `code:to:${hash}`, HOUR)).hits - codes.perRequester;
+  // Whether a number is new shows in the count only, and from then on in the same way for every number.
+  const { hits: strangers } = await count(db, `code:new:${request.ip}`, HOUR, (await isNew()) ? 1 : 0);
+  if (byThis > 0) throw smallTask(Math.min(task.bits + byThis, task.mostBits), about);
+  if (byAll > 0 || strangers > codes.newPerAddress) throw smallTask(task.bits, about);
+}
+
+/** Sends a code. It works only in the browser that asked, so nobody can use up another person's tries. */
+export async function sendCode(
+  db: Db,
+  request: FastifyRequest,
+  reply: FastifyReply,
+  use: Use,
+  { kind, value: to }: Contact,
+): Promise<void> {
+  if (!canReach(to)) throw new AppError(kind === "phone" ? "NO_SMS" : "NO_EMAIL");
+  if (kind === "phone" && !(await countSms(db))) {
+    request.log.error("the total of text messages for today is used up");
+    throw new AppError("NO_SMS");
+  }
+  const code = String(randomInt(1_000_000)).padStart(6, "0");
+  const { id } = await db
+    .insertInto("signInCode")
+    .values({
+      contactHash: keyedHash(to),
+      codeHash: secret(use, to, code),
+      expiresAt: sql`now() + make_interval(mins => ${MINUTES})`,
+    })
+    .returning("id")
+    .executeTakeFirstOrThrow();
+  const language = languageOf(request) === "hi" ? "hi" : "en";
+  try {
+    await sendText(to, TEXT[language](code), "sign_in_code", language);
+  } catch (error) {
+    request.log.error({ err: error }, "code not sent");
+    throw new AppError("NOT_SENT");
+  }
+  reply.setCookie(ASKED, id, { ...cookie, maxAge: MINUTES * 60 });
+}
+
+/** The id of the code if it is right. Counted outside of any transaction, so a wrong try is never forgotten. */
+export async function tryCode(
+  db: Db,
+  request: FastifyRequest,
+  use: Use,
+  to: string,
+  code: string,
+): Promise<string | null> {
+  const asked = request.cookies[ASKED];
+  if (!asked || !/^[0-9a-f-]{36}$/.test(asked)) return null;
+  const attempt = await db
+    .updateTable("signInCode")
+    .set((eb) => ({ attempts: eb("attempts", "+", 1) }))
+    .where("id", "=", asked)
+    .where("contactHash", "=", keyedHash(to))
+    .where("usedAt", "is", null)
+    .where("expiresAt", ">", now)
+    .where("attempts", "<", 5)
+    .returning(["id", "codeHash"])
+    .executeTakeFirst();
+  return attempt && same(attempt.codeHash, secret(use, to, code)) ? attempt.id : null;
+}
+
+/** Each code is good once. */
+export async function useCode(db: Db, id: string): Promise<void> {
+  const used = await db
+    .updateTable("signInCode")
+    .set({ usedAt: now })
+    .where("id", "=", id)
+    .where("usedAt", "is", null)
+    .returning("id")
+    .executeTakeFirst();
+  if (!used) throw new AppError("CODE_WRONG");
+}
