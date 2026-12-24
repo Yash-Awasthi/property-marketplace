@@ -1,0 +1,163 @@
+import { z } from "zod";
+import { sql, type Trx } from "../../db.ts";
+import { AppError } from "../../errors.ts";
+import type { Person } from "../../http.ts";
+import { loadOffer } from "../../publishing.ts";
+import { LAND, settings } from "../../settings.ts";
+import { rulesFor } from "../../state-rules.ts";
+
+const paise = z.int().min(0).max(1e15);
+export const terms = z.strictObject({
+  pricePaise: paise.min(100).nullable(),
+  depositPaise: paise.nullable(),
+  maintenancePaise: paise.nullable(),
+  brokeragePaise: paise.nullable(),
+  availableFrom: z.iso.date().nullable(),
+  noticePeriodDays: z.int().min(0).max(365).nullable(),
+  description: z.string().trim().max(5000),
+  tribalLand: z.enum(["no", "yes", "unknown"]).nullable(),
+});
+
+export const OPEN = ["draft", "checking", "live", "paused"] as const;
+
+/** Locks the seller's own offer. Others get the same answer as for one that does not exist. */
+export async function ownOffer(trx: Trx, person: Person, id: string) {
+  const offer = await trx
+    .selectFrom("offer")
+    .where("id", "=", id)
+    .where("sellerId", "=", person.id)
+    .selectAll()
+    .forUpdate()
+    .executeTakeFirst();
+  if (!offer) throw new AppError("NOT_FOUND");
+  return offer;
+}
+
+/** Everything the seller still has to do before sending the offer. */
+export async function missing(trx: Trx, offerId: string): Promise<string[]> {
+  const offer = (await loadOffer(trx, offerId))!;
+  const row = await trx.selectFrom("offer").where("id", "=", offerId).selectAll().executeTakeFirstOrThrow();
+  const { photos } = await trx
+    .selectFrom("media")
+    .where("offerId", "=", offerId)
+    .where("kind", "in", ["photo", "photo_360"])
+    .where("addedBy", "is", null)
+    .where("state", "in", ["checking", "ready"])
+    .select(sql<number>`count(*)`.as("photos"))
+    .executeTakeFirstOrThrow();
+  const proof = await trx
+    .selectFrom("authority")
+    .where("offerId", "=", offerId)
+    .where("revokedAt", "is", null)
+    .where("result", "in", ["pending", "passed"])
+    .select("id")
+    .limit(1)
+    .executeTakeFirst();
+  const checked = await trx
+    .selectFrom("verification")
+    .where("accountId", "=", offer.sellerId)
+    .where("kind", "=", "identity")
+    .where("result", "in", ["pending", "passed"])
+    .select("id")
+    .limit(1)
+    .executeTakeFirst();
+  const rent = offer.intent === "rent";
+  return [
+    row.pricePaise === null && "price",
+    rent && row.depositPaise === null && "deposit",
+    rent && row.maintenancePaise === null && "maintenance",
+    rent && row.availableFrom === null && "available_from",
+    rent && row.noticePeriodDays === null && "notice_period",
+    row.tribalLand === null && "tribal_land",
+    photos < settings.photosNeeded[LAND.has(offer.type) ? "land" : "building"] && "photos",
+    !proof && "authority",
+    !checked && "identity",
+  ].filter((item): item is string => Boolean(item));
+}
+
+export async function fullOffer(trx: Trx, person: Person, id: string) {
+  const offer = await trx
+    .selectFrom("offer")
+    .innerJoin("property", "property.id", "offer.propertyId")
+    .innerJoin("locality", "locality.id", "property.localityId")
+    .where("offer.id", "=", id)
+    .where("offer.sellerId", "=", person.id)
+    .selectAll("offer")
+    .select([
+      "property.type",
+      "property.status as propertyStatus",
+      "property.typedAddress",
+      "property.pinCode",
+      "property.latitude",
+      "property.longitude",
+      "property.areaSqft",
+      "property.bedrooms",
+      "property.details",
+      "property.boundaryGeojson",
+      "property.stateCode",
+      "property.privateUnit",
+      "locality.id as localityId",
+      "locality.nameEn",
+      "locality.nameHi",
+      "locality.district",
+    ])
+    .executeTakeFirst();
+  if (!offer) throw new AppError("NOT_FOUND");
+  const checks = await trx
+    .selectFrom("offerCheck")
+    .where("offerId", "=", id)
+    .select(["kind", "result", "reason", "updatedAt"])
+    .execute();
+  const media = await trx
+    .selectFrom("media")
+    .where("offerId", "=", id)
+    .where(sql<boolean>`rejected_reason is distinct from 'kept_aside'`)
+    .select([
+      "id",
+      "kind",
+      "state",
+      "variants",
+      "hostedUrl",
+      "altered",
+      "label",
+      "position",
+      "bytes",
+      "uploadedBytes",
+      "rejectedReason",
+    ])
+    .orderBy("position")
+    .orderBy("id")
+    .execute();
+  const authority = await trx
+    .selectFrom("authority")
+    .where("offerId", "=", id)
+    .select(["id", "kind", "result", "note", "documentId", "revokedAt", "createdAt"])
+    .orderBy("createdAt")
+    .execute();
+  const activity = await trx
+    .selectFrom("offerDay")
+    .where("offerId", "=", id)
+    .where("day", ">", sql<string>`current_date - 30`)
+    .select([sql<number>`coalesce(sum(views), 0)`.as("views"), sql<number>`coalesce(sum(contacts), 0)`.as("contacts")])
+    .executeTakeFirstOrThrow();
+  const set = await rulesFor(trx, offer.stateCode);
+  const wanted = LAND.has(offer.type) ? "land" : "building";
+  const papers = await trx
+    .selectFrom("offerPaper")
+    .where("offerId", "=", id)
+    .distinctOn("kind")
+    .select(["kind", "result", "note"])
+    .orderBy("kind")
+    .orderBy("createdAt", "desc")
+    .execute();
+  const checklist = (set?.rules.papers ?? [])
+    .filter((paper) => paper.for === wanted)
+    .map(({ kind, en, hi }) => ({
+      kind,
+      en,
+      hi,
+      result: papers.find((paper) => paper.kind === kind)?.result ?? null,
+      note: papers.find((paper) => paper.kind === kind)?.note ?? null,
+    }));
+  return { ...offer, checks, media, authority, checklist, last30Days: activity, missing: await missing(trx, id) };
+}
