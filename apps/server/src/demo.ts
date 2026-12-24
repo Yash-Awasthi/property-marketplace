@@ -465,6 +465,10 @@ export async function addDemo(ownerUrl: string, filesDir: string): Promise<void>
         }
       }
     }
+    // One under dispute, to show what buyers then see.
+    await client.query(
+      "update property set status = 'frozen' where typed_address = 'Demonstration house, Garden Road, Civil Lines, Raipur'",
+    );
     await client.query("commit");
     console.log(`Demonstration data added. Sign in with ${DEMO_PEOPLE.owner[0]} to ${DEMO_PEOPLE.admin[0]}.`);
   } catch (error) {
