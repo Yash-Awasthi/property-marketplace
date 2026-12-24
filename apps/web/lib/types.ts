@@ -132,14 +132,31 @@ export interface Property {
   } | null;
 }
 
+/** Waiting, passed until a date, ends soon, or ended. */
+export type CheckState = "waiting" | "passed" | "ends_soon" | "ended" | "failed" | "revoked";
+
 export interface Me {
   id: string;
   name: string;
   language: string;
   roles: string[];
-  checks: { kind: string; result: string; checkedAt: string | null; expiresAt: string | null }[];
+  checks: { kind: string; result: string; checkedAt: string | null; expiresAt: string | null; state?: CheckState }[];
   quietFrom: number;
   quietTo: number;
+  noticeLanguage?: string;
+  status?: "active" | "restricted" | "suspended" | "leaving";
+  restriction?: { reason: string; until: string | null } | null;
+  /** Set while a deletion can still be stopped. */
+  deleteAfter?: string | null;
+  contacts?: OwnContact[];
+  storage?: { bytes: number; most: number };
+}
+
+export interface OwnContact {
+  kind: "phone" | "email";
+  /** Only the last characters. */
+  shown: string;
+  change: { id: string; waitingUntil: string } | null;
 }
 
 export interface Locality {
@@ -183,6 +200,87 @@ export interface OwnOffer {
   stateCode: string;
   missing: string[];
   last30Days: { views: number; contacts: number };
+}
+
+/** Answers with more than one page end with the place to go on from. */
+export interface Page<T> {
+  items: T[];
+  next: string | null;
+}
+
+/** A live check of land by video or by a visit of our staff. */
+export interface LiveCheck {
+  id: string;
+  kind: "video" | "visit";
+  proposedTimes: string[];
+  scheduledAt: string | null;
+  acceptedAt: string | null;
+  cancelledAt: string | null;
+  completedAt: string | null;
+  result: string;
+  reason: string | null;
+  expiresAt: string | null;
+}
+
+export interface OwnerRequest {
+  id: string;
+  askedAt: string | null;
+  endsAt: string | null;
+  result: string;
+}
+
+export interface SaleReport {
+  id: string;
+  offerId: string;
+  reason: "sold" | "let";
+  answerBy: string;
+  answer: "yes" | "no" | null;
+}
+
+export interface Visit {
+  id: string;
+  startsAt: string;
+  status: string;
+  proposedBy: string;
+  /** What each side said after the visit. Empty until they answer. */
+  buyerSaid?: "yes" | "no" | null;
+  sellerSaid?: "yes" | "no" | null;
+}
+
+export interface Download {
+  state: "making" | "ready" | "ended";
+  readyAt: string | null;
+  endsAt: string | null;
+  bytes: number | null;
+  leftOut: { what: string; why: string }[];
+}
+
+export interface Claim {
+  queue: string;
+  caseId: string;
+  staffId: string;
+  staffName: string;
+  endsAt: string;
+}
+
+/** Everything staff see and can do for one property. */
+export interface Workspace {
+  property: Property & { status: string };
+  offers: (OwnOffer & { sellerId: string; sellerName: string; sellerStatus: string })[];
+  media: (MediaItem & { state: string; hiddenUntil: string | null; hiddenReason: string | null })[];
+  complaints: { number: number; category: string; createdAt: string; resolveBy: string; outcome: string | null }[];
+  corrections: { id: string; proposed: Record<string, unknown>; result: string; createdAt: string }[];
+  history: { before: Record<string, unknown>; after: Record<string, unknown>; recordedAt: string }[];
+  audit: { action: string; actor: string | null; reason: string | null; recordedAt: string }[];
+}
+
+export interface PlaceImport {
+  id: number;
+  fileName: string;
+  createdAt: string;
+  createdBy: string;
+  approvedBy: string | null;
+  differences: { added: number; changed: number; missing: number };
 }
 
 export interface Conversation {

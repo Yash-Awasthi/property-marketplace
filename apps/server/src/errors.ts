@@ -1,4 +1,4 @@
-/** Every refusal a person can see. Codes never change; the text may. */
+/** Every refusal a person can see. Codes never change; the text may. Numbers in braces come from the rule set. */
 const ERRORS = {
   BAD_REQUEST: [400, "Some details are missing or wrong.", "कुछ जानकारी अधूरी या गलत है।"],
   WRONG_ORIGIN: [403, "This request did not come from our site.", "यह अनुरोध हमारी साइट से नहीं आया।"],
@@ -58,13 +58,13 @@ const ERRORS = {
   INCOMPLETE: [422, "Finish the missing parts first.", "पहले बाकी जानकारी पूरी करें।"],
   DEPOSIT_TOO_HIGH: [
     422,
-    "The law here limits the deposit to three months’ rent.",
-    "यहाँ के कानून के अनुसार जमा राशि तीन महीने के किराए से अधिक नहीं हो सकती।",
+    "The law here limits the deposit to {months} months’ rent.",
+    "यहाँ के कानून के अनुसार जमा राशि {months} महीने के किराए से अधिक नहीं हो सकती।",
   ],
   PLOT_TOO_SMALL: [
     422,
-    "Farmland under 5 decimals (about 2,178 sq ft) cannot be registered here.",
-    "यहाँ 5 डिसमिल (लगभग 2,178 वर्ग फुट) से कम खेती की ज़मीन की रजिस्ट्री नहीं होती।",
+    "Farmland under {sqft} sq ft cannot be registered here.",
+    "यहाँ {sqft} वर्ग फुट से कम खेती की ज़मीन की रजिस्ट्री नहीं होती।",
   ],
   WRONG_STEP: [409, "This cannot be done at this stage.", "इस चरण में यह नहीं किया जा सकता।"],
   FROZEN: [
@@ -99,25 +99,114 @@ const ERRORS = {
   FILE_REFUSED: [422, "This file type or size is not accepted.", "इस प्रकार या आकार की फ़ाइल स्वीकार नहीं है।"],
   UPLOAD_OFFSET: [409, "Continue the upload from the saved position.", "अपलोड को सुरक्षित स्थान से आगे बढ़ाएँ।"],
   SECOND_PERSON: [403, "A different person must approve this.", "इसे किसी दूसरे व्यक्ति को स्वीकार करना होगा।"],
+  RESTRICTED: [
+    403,
+    "Your account is restricted, so this is not possible right now. Open your account to see why and to appeal.",
+    "आपका खाता अभी सीमित है, इसलिए यह नहीं हो सकता। कारण देखने और अपील के लिए अपना खाता खोलें।",
+  ],
+  APPEAL_ONLY: [
+    403,
+    "This account is banned. Here you can only appeal and ask for your data.",
+    "यह खाता रोका गया है। यहाँ आप केवल अपील कर सकते हैं और अपना डेटा माँग सकते हैं।",
+  ],
+  FRESH_CHECK: [
+    403,
+    "Confirm with a code or your passkey that it is you, then try again.",
+    "कोड या पासकी से पुष्टि करें कि यह आप ही हैं, फिर कोशिश करें।",
+  ],
+  CASE_NEEDED: [
+    403,
+    "This opens only for a case that names it. Your own reports do not count.",
+    "यह केवल उसी मामले के लिए खुलता है जिसमें इसका नाम हो। आपकी अपनी शिकायत मान्य नहीं है।",
+  ],
+  LAST_ADMIN: [409, "At least two administrators must remain.", "कम से कम दो प्रशासक बने रहने चाहिए।"],
+  CLAIMED: [409, "A colleague is working on this case.", "एक सहकर्मी इस मामले पर काम कर रहा है।"],
+  PAPER_CHANGED: [
+    409,
+    "The paper was replaced while you had it open. Look at the new one.",
+    "आपके देखते समय कागज़ बदल दिया गया। नया कागज़ देखें।",
+  ],
+  OFFER_EXISTS: [
+    409,
+    "This person already has another open offer for the property.",
+    "इस संपत्ति के लिए इस व्यक्ति का एक और प्रस्ताव खुला है।",
+  ],
+  VISIT_STARTED: [409, "The visit has begun and cannot be changed.", "विज़िट शुरू हो चुकी है और बदली नहीं जा सकती।"],
+  CONTACT_USED: [409, "This number or email belongs to another account.", "यह नंबर या ईमेल किसी दूसरे खाते से जुड़ा है।"],
+  VERSION_NEEDED: [
+    428,
+    "Load the page again before you save, so that no newer change is lost.",
+    "सहेजने से पहले पेज फिर खोलें, ताकि कोई नया बदलाव न खोए।",
+  ],
+  PRICE_NEEDED: [422, "Add the price and every required term first.", "पहले कीमत और सभी ज़रूरी शर्तें भरें।"],
+  PAPER_KIND: [
+    422,
+    "This paper does not fit your role for the property.",
+    "यह कागज़ इस संपत्ति में आपकी भूमिका से मेल नहीं खाता।",
+  ],
+  IDENTITY_NUMBER: [
+    422,
+    "The file shows a full Aadhaar number, so we deleted it. Send a masked copy with only the last 4 digits, or another card.",
+    "फ़ाइल में पूरा आधार नंबर दिख रहा है, इसलिए हमने उसे हटा दिया। केवल अंतिम 4 अंकों वाली मास्क की हुई प्रति या कोई दूसरा कार्ड भेजें।",
+  ],
+  ACCOUNT_FULL: [
+    422,
+    "Your account has no space left. Delete files you no longer need.",
+    "आपके खाते में जगह नहीं बची। वे फ़ाइलें हटाएँ जिनकी अब ज़रूरत नहीं।",
+  ],
+  PLACES_NEEDED: [
+    422,
+    "This state has no places yet. Import them before you open it.",
+    "इस राज्य में अभी कोई जगह नहीं है। खोलने से पहले जगहें जोड़ें।",
+  ],
+  REASON_NEEDED: [422, "Choose a reason.", "कारण चुनें।"],
+  SMALL_TASK: [
+    429,
+    "Your browser must solve a small task first. This takes a few seconds.",
+    "आपके ब्राउज़र को पहले एक छोटा काम हल करना है। इसमें कुछ सेकंड लगते हैं।",
+  ],
+  TRY_LATER: [
+    503,
+    "A service we need does not answer. Your work is safe. Try again in a few minutes.",
+    "एक ज़रूरी सेवा जवाब नहीं दे रही। आपका काम सुरक्षित है। कुछ मिनट बाद फिर कोशिश करें।",
+  ],
 } as const satisfies Record<string, readonly [number, string, string]>;
 
 export type ErrorCode = keyof typeof ERRORS;
+export const ERROR_CODES = Object.keys(ERRORS) as ErrorCode[];
+
+/** What is wrong with one field. The website holds the text for each code in both languages. */
+export interface FieldProblem {
+  code: string;
+  values?: Record<string, string | number>;
+}
+interface Options {
+  fields?: Record<string, string>;
+  /** The same fields as codes, for a reader of either language. */
+  problems?: Record<string, FieldProblem>;
+  extra?: Record<string, unknown>;
+}
+
+const fill = (text: string, values: Record<string, unknown> = {}) =>
+  text.replace(/\{(\w+)\}/g, (_all, name: string) => Number(values[name]).toLocaleString("en-IN"));
 
 export class AppError extends Error {
   readonly code: ErrorCode;
   readonly status: number;
   readonly fields: Record<string, string> | undefined;
+  readonly problems: Record<string, FieldProblem> | undefined;
   readonly extra: Record<string, unknown> | undefined;
 
-  constructor(code: ErrorCode, options: { fields?: Record<string, string>; extra?: Record<string, unknown> } = {}) {
-    super(ERRORS[code][1]);
+  constructor(code: ErrorCode, options: Options = {}) {
+    super(fill(ERRORS[code][1], options.extra));
     this.code = code;
     this.status = ERRORS[code][0];
     this.fields = options.fields;
+    this.problems = options.problems;
     this.extra = options.extra;
   }
 
   text(language: string): string {
-    return ERRORS[this.code][language === "hi" ? 2 : 1];
+    return fill(ERRORS[this.code][language === "hi" ? 2 : 1], this.extra);
   }
 }

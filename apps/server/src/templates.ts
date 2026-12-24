@@ -106,6 +106,90 @@ const TEXTS: Record<string, [english: string, hindi: string]> = {
     "किसी अदालत या प्राधिकरण ने आपके खाते या लिस्टिंग के बारे में आदेश दिया है। जानकारी के लिए हमारे शिकायत अधिकारी को लिखें।",
   ],
   duty_near: ["An order or incident is close to its legal deadline.", "एक आदेश या घटना अपनी कानूनी समय सीमा के करीब है।"],
+  enquiry_first: [
+    "Somebody asks about your property. Open the chat to answer.",
+    "किसी ने आपकी संपत्ति के बारे में पूछा है। जवाब देने के लिए चैट खोलें।",
+  ],
+  availability_ask: [
+    "Is your property still available? Confirm within 2 days, or we pause it.",
+    "क्या आपकी संपत्ति अभी उपलब्ध है? 2 दिन में पुष्टि करें, नहीं तो हम उसे रोक देंगे।",
+  ],
+  check_ends_soon: [
+    "One of your checks ends soon. Renew it so that your offers stay public.",
+    "आपकी एक जाँच जल्द समाप्त होगी। प्रस्ताव दिखते रहें, इसके लिए उसे फिर कराएँ।",
+  ],
+  check_ended: [
+    "One of your checks has ended. Your offers are hidden until you renew it.",
+    "आपकी एक जाँच समाप्त हो गई। फिर कराने तक आपके प्रस्ताव छिपे रहेंगे।",
+  ],
+  check_revoked: [
+    "A passed check on your account was withdrawn. Open it to see why.",
+    "आपके खाते की एक सही मानी गई जाँच वापस ली गई। कारण देखने के लिए खोलें।",
+  ],
+  account_restricted: [
+    "Your account is restricted. Open it to see why and to appeal.",
+    "आपका खाता सीमित किया गया है। कारण देखने और अपील के लिए खोलें।",
+  ],
+  appeal_open: [
+    "A decision was made against you. You can appeal it.",
+    "आपके विरुद्ध एक फ़ैसला हुआ है। आप उस पर अपील कर सकते हैं।",
+  ],
+  complaint_received: [
+    "We received your report. Open it to see its number and the date of our answer.",
+    "हमें आपकी शिकायत मिल गई। उसका नंबर और हमारे जवाब की तारीख देखने के लिए खोलें।",
+  ],
+  visit_say: ["Did your visit take place? Please tell us.", "क्या आपकी विज़िट हुई? कृपया हमें बताएँ।"],
+  visit_disputed: [
+    "You two gave different answers about a visit. Our staff will look at it.",
+    "एक विज़िट के बारे में आप दोनों के जवाब अलग हैं। हमारे कर्मचारी इसे देखेंगे।",
+  ],
+  sale_say: [
+    "A broker says your property is sold or let. Answer within 7 days, or we close all its offers.",
+    "एक ब्रोकर कहता है कि आपकी संपत्ति बिक गई या किराए पर चली गई। 7 दिन में जवाब दें, नहीं तो हम उसके सभी प्रस्ताव बंद कर देंगे।",
+  ],
+  owner_request_ended: [
+    "The owner did not answer your request in time. You can ask again.",
+    "मालिक ने समय पर आपके अनुरोध का जवाब नहीं दिया। आप फिर पूछ सकते हैं।",
+  ],
+  state_opened: [
+    "We have opened in the state you asked about. You can list there now.",
+    "आपने जिस राज्य के बारे में पूछा था, वहाँ सेवा शुरू हो गई है। अब आप वहाँ सूची में डाल सकते हैं।",
+  ],
+  contact_changing: [
+    "The contact of your account is about to change. If this was not you, stop it now.",
+    "आपके खाते का संपर्क बदलने वाला है। अगर यह आप नहीं हैं, तो इसे अभी रोकें।",
+  ],
+  contact_changed: ["The contact of your account has changed.", "आपके खाते का संपर्क बदल गया।"],
+  deletion_started: [
+    "Your account will be deleted in 7 days. Sign in before then to keep it.",
+    "आपका खाता 7 दिन में मिटा दिया जाएगा। रखना हो तो उससे पहले साइन इन करें।",
+  ],
+  deletion_cancelled: ["Your account stays. The deletion was stopped.", "आपका खाता बना रहेगा। मिटाना रोक दिया गया।"],
+  download_ready: [
+    "The copy of your data is ready. Open your settings to download it.",
+    "आपके डेटा की प्रति तैयार है। डाउनलोड के लिए सेटिंग खोलें।",
+  ],
+  video_times: [
+    "Times were offered for a live check of land. Choose one.",
+    "ज़मीन की लाइव जाँच के लिए समय दिए गए हैं। एक चुनें।",
+  ],
+  video_soon: ["The live check of your land starts soon.", "आपकी ज़मीन की लाइव जाँच जल्द शुरू होगी।"],
+  photo_hidden: [
+    "One of your photos was hidden. Open the offer to see why and to appeal.",
+    "आपकी एक फ़ोटो छिपाई गई। कारण देखने और अपील के लिए प्रस्ताव खोलें।",
+  ],
+  review_hidden: [
+    "One of your reviews was hidden. Open it to see why and to appeal.",
+    "आपकी एक समीक्षा छिपाई गई। कारण देखने और अपील के लिए खोलें।",
+  ],
+  referral_sent: ["Your request was sent to the expert.", "आपका अनुरोध विशेषज्ञ को भेज दिया गया।"],
+  referral_no_answer: [
+    "The expert has not answered. You can choose another one.",
+    "विशेषज्ञ ने जवाब नहीं दिया। आप किसी और को चुन सकते हैं।",
+  ],
+  sms_budget: ["Staff: the daily limit for text messages is reached.", "कर्मचारी: एसएमएस की दैनिक सीमा पूरी हो गई।"],
+  disk_low: ["Staff: the disk is nearly full. New uploads are stopped.", "कर्मचारी: डिस्क लगभग भर गई है। नए अपलोड रुके हैं।"],
+  job_late: ["Staff: a scheduled job is late.", "कर्मचारी: एक तय काम देर से चल रहा है।"],
   data_incident: ["Important: a security notice about your account.", "ज़रूरी: आपके खाते के बारे में सुरक्षा सूचना।"],
 };
 
@@ -115,3 +199,16 @@ export function noticeText(template: string, language: string): string {
   return texts[language === "hi" ? 1 : 0];
 }
 export const TEMPLATES = Object.keys(TEXTS);
+
+/** Notices that also go out by SMS or email without asking, by the owner's decision D-08. */
+export const DIRECT: ReadonlySet<string> = new Set([
+  "enquiry_first",
+  "availability_ask",
+  "offer_paused",
+  "visit_proposed",
+  "visit_confirmed",
+  "visit_cancelled",
+  "visit_soon",
+  "legal_order",
+  "complaint_received",
+]);
