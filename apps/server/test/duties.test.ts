@@ -131,6 +131,33 @@ test("an order about one photo or a chat reaches the right people", async () => 
   expect(removed.status).toBe(400);
 });
 
+test("a photo stays where it is when the order cannot be saved", async () => {
+  const seller = await t.signIn("Unsaved order seller");
+  const { offerId } = await make.live(seller);
+  const { rows } = await t.owner.query("select id from media where offer_id = $1 limit 1", [offerId]);
+  const made = await one.post("/staff/orders", order("media", rows[0].id));
+  await t.owner.query(
+    `create function refuse_order() returns trigger language plpgsql as $$ begin raise exception 'no'; end $$;
+     create trigger refuse_order before update on legal_order for each row execute function refuse_order()`,
+  );
+  const body = { action: "removed", outcome: "The photo is closed" };
+  expect((await two.post(`/staff/orders/${made.body.id}/decision`, body)).status).toBe(500);
+  await t.owner.query("drop trigger refuse_order on legal_order; drop function refuse_order()");
+  expect(await there(`public/${rows[0].id}`)).toBe(true);
+  expect((await t.owner.query("select state from media where id = $1", [rows[0].id])).rows[0].state).toBe("ready");
+  expect((await two.post(`/staff/orders/${made.body.id}/decision`, body)).status).toBe(200);
+  expect(await there(`held/${rows[0].id}`)).toBe(true);
+});
+
+test("each look at orders and incidents is recorded", async () => {
+  await one.get("/staff/orders");
+  await admin.get("/staff/incidents");
+  const count = async (action: string, actor: string) =>
+    (await admin.get(`/staff/audit?action=${action}&actor=${actor}`)).body.items.length;
+  expect(await count("order.read", one.id)).toBeGreaterThan(0);
+  expect(await count("incident.read", admin.id)).toBeGreaterThan(0);
+});
+
 test("only the right staff see orders and incidents", async () => {
   const support = await t.signIn("Support only");
   await t.makeStaff(support.id, "support");
