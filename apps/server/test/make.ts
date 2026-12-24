@@ -199,6 +199,8 @@ export function maker(t: Test) {
       terms?: object;
       /** False: the seller has not said yes to a public exact place. */
       publicPlace?: boolean;
+      /** False: land is left waiting for its live checks. */
+      landChecks?: boolean;
     } = {},
   ) {
     const intent = options.intent ?? "sale";
@@ -236,15 +238,29 @@ export function maker(t: Test) {
     const sent = await who.post(`/offers/${offerId}/submit`);
     if (sent.status !== 200) throw new Error(`submit refused: ${JSON.stringify(sent.body)}`);
     for (const id of papers) await decidePaper(id);
-    if (type === "plot" || type === "farmland") await passLand(offerId);
+    if ((type === "plot" || type === "farmland") && options.landChecks !== false) await passLand(offerId);
     return { offerId, propertyId: made.body.propertyId as string, status: await statusOf(offerId) };
   }
 
-  async function passVideo(who: Client, offerId: string) {
+  /** Offers a time and has the first reviewer accept it. */
+  async function book(who: Client, offerId: string, path: "live-video" | "site-visits") {
     const [reviewer] = await reviewers();
     const at = new Date(Date.now() + 3_600_000).toISOString();
-    const video = await who.post(`/offers/${offerId}/live-video`, { at });
-    return reviewer.post(`/staff/live-video/${video.body.id}/complete`, {
+    const made = must(await who.post(`/offers/${offerId}/${path}`, { at })).body as { id: string };
+    must(await reviewer.post(`/staff/${path}/${made.id}/accept`, { at }));
+    return made.id;
+  }
+
+  /** Moves an appointment to now, so that its call can be opened. */
+  const bringNow = (checkId: string) =>
+    t.owner.query("update live_video_check set scheduled_at = now() where id = $1", [checkId]);
+
+  const videoResult = async (offerId: string, more: object = {}) => {
+    const { rows } = await t.owner.query(
+      `select p.latitude, p.longitude from offer o join property p on p.id = o.property_id where o.id = $1`,
+      [offerId],
+    );
+    return {
       result: "passed",
       reason: "Seller walked the whole boundary",
       checklist: {
@@ -253,7 +269,22 @@ export function maker(t: Test) {
         boundaryShown: true,
         nobodyElseInPossession: true,
       },
-    });
+      position: { latitude: rows[0].latitude, longitude: rows[0].longitude, accuracyM: 8 },
+      cornersSeen: 4,
+      papersShown: ["Sale deed"],
+      ...more,
+    };
+  };
+
+  /** A video check the way the product does it: a time, a call that is answered, the record of it. */
+  async function passVideo(who: Client, offerId: string) {
+    const [reviewer] = await reviewers();
+    const id = await book(who, offerId, "live-video");
+    await bringNow(id);
+    const call = must(await reviewer.post(`/staff/live-video/${id}/call`)).body as { id: string };
+    must(await who.post(`/calls/${call.id}/answer`));
+    must(await who.post(`/calls/${call.id}/end`));
+    return reviewer.post(`/staff/live-video/${id}/complete`, await videoResult(offerId));
   }
 
   const must = (reply: { status: number; body: unknown }) => {
@@ -312,6 +343,9 @@ export function maker(t: Test) {
     verify,
     live,
     passVideo,
+    book,
+    bringNow,
+    videoResult,
     passLand,
     paper,
     decidePaper,
