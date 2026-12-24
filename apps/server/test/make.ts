@@ -92,12 +92,22 @@ export function maker(t: Test) {
     business: "business_registration",
   };
 
+  async function staffMember(role: "reviewer" | "support" | "admin", name = `Staff ${role}`) {
+    const person = await t.signIn(name);
+    await t.makeStaff(person.id, role);
+    return person;
+  }
+
+  /** As if this person's sessions had been started with a passkey. */
+  const passkeySession = (who: Client) =>
+    t.owner.query("update session set with_passkey = true where account_id = $1", [who.id]);
+
   let staffPair: [Client, Client] | undefined;
   /** Two reviewers, because some actions need both. */
   const reviewers = async () => {
     if (!staffPair) {
-      staffPair = [await t.signIn("Reviewer One"), await t.signIn("Reviewer Two")];
-      for (const person of staffPair) await t.makeStaff(person.id, "reviewer");
+      staffPair = [await staffMember("reviewer", "Reviewer One"), await staffMember("reviewer", "Reviewer Two")];
+      if (env.STAFF_PASSKEY === "on") for (const person of staffPair) await passkeySession(person);
     }
     return staffPair;
   };
@@ -171,7 +181,50 @@ export function maker(t: Test) {
     });
   }
 
+  const must = (reply: { status: number; body: unknown }) => {
+    if (reply.status >= 300) throw new Error(`refused: ${JSON.stringify(reply.body)}`);
+    return reply;
+  };
+  const WHY = "Made by a test";
+
+  /** A signed-in person brought to a state the way staff or the person would. Two states end the session. */
+  async function account(state: "active" | "restricted" | "suspended" | "deleted") {
+    const who = await t.signIn(`${state} person`);
+    if (state === "deleted") must(await who.post("/me/data-requests", { kind: "delete" }));
+    if (state === "restricted" || state === "suspended") {
+      const [first, second] = await reviewers();
+      const action = state === "restricted" ? "restrict" : "suspend";
+      const asked = must(await first.post(`/staff/accounts/${who.id}/action`, { action, reason: WHY }));
+      if (state === "suspended") {
+        must(await second.post(`/staff/approvals/${(asked.body as { id: string }).id}`, { decision: "approved" }));
+      }
+    }
+    return who;
+  }
+
+  /** Two people who both prove they own one property, which freezes it. */
+  async function frozenProperty() {
+    const owner = await t.signIn("First owner");
+    const rival = await t.signIn("Rival owner");
+    const first = await live(owner);
+    const second = await live(rival, { propertyId: first.propertyId });
+    return { propertyId: first.propertyId, offerId: first.offerId, rivalOfferId: second.offerId, owner, rival };
+  }
+
+  async function removedOffer() {
+    const seller = await t.signIn("Removed seller");
+    const made = await live(seller);
+    const [reviewer] = await reviewers();
+    must(await reviewer.post(`/staff/offers/${made.offerId}/decision`, { action: "remove", reason: WHY }));
+    return { offerId: made.offerId, propertyId: made.propertyId, seller };
+  }
+
   return {
+    account,
+    frozenProperty,
+    removedOffer,
+    staffMember,
+    passkeySession,
     worker,
     place,
     spot,

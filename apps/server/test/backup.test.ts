@@ -40,6 +40,18 @@ async function ask(name: string, text: string, values: unknown[] = []) {
     await client.end();
   }
 }
+/** Every row of every table, except the list of migrations, which notes when each one ran. */
+async function everything(name: string) {
+  const tables = await ask(
+    name,
+    "select tablename from pg_tables where schemaname = 'public' and tablename <> 'schema_migration' order by 1",
+  );
+  const rows: Record<string, unknown[]> = {};
+  for (const { tablename } of tables) {
+    rows[tablename] = await ask(name, `select t::text as row from "${tablename}" t order by 1`);
+  }
+  return rows;
+}
 const run = (days = 35) => backup({ ownerUrl: url(source), dir, publicKey: keys.publicKey, filesDir: files, days });
 const bring = async (more: object = {}) => {
   const name = await database();
@@ -102,6 +114,8 @@ afterAll(async () => {
 }, 60_000);
 
 test("everything comes back the same in an empty database", { timeout: 60_000 }, async () => {
+  // Taken before, because a backup notes its own run after it has read the tables.
+  const before = await everything(source);
   const first = await run();
   expect(first.files).toBe(3);
   // The names in the folder and its contents tell nothing.
@@ -110,10 +124,10 @@ test("everything comes back the same in an empty database", { timeout: 60_000 },
 
   const { name, filesDir, done } = await bring();
   expect(done).toMatchObject({ id: first.id, files: 3 });
-  for (const table of ["account", "consent", "audit_event", "document", "locality", "state_rule_set"]) {
-    const all = `select t::text as row from ${table} t order by 1`;
-    expect(await ask(name, all), table).toEqual(await ask(source, all));
-  }
+  expect(Object.keys(before)).toHaveLength(first.tables);
+  expect(await everything(name)).toEqual(before);
+  const applied = "select name, checksum from schema_migration order by name";
+  expect(await ask(name, applied)).toEqual(await ask(source, applied));
   expect(await readFile(join(filesDir, "public", "a", "480.webp"))).toEqual(
     await readFile(join(files, "public", "a", "480.webp")),
   );

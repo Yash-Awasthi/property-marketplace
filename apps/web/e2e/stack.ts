@@ -1,40 +1,96 @@
 import { type ChildProcess, fork } from "node:child_process";
-import { mkdirSync, openSync } from "node:fs";
+import { randomUUID } from "node:crypto";
+import { mkdirSync, openSync, readFileSync, writeFileSync } from "node:fs";
+import { rm } from "node:fs/promises";
+import { type AddressInfo, createServer, type Server } from "node:net";
 import { resolve } from "node:path";
 
-export const PORT = 4312;
 const server = resolve(import.meta.dirname, "../../server");
+const MANIFEST = resolve(import.meta.dirname, "../.next/routes-manifest.json");
+const LOG = "test-results/stack.log";
+
+const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
+const said = () => readFileSync(LOG, "utf8").split("\n").slice(-60).join("\n");
 
 /**
- * Runs the built site with its own database, API and worker. The API port is
- * fixed in the build, so stop `pnpm dev` first. The message channel lets
- * PostgreSQL shut down properly; on Windows a killed parent leaves it running.
+ * Runs the built site with its own database, API, worker and free ports. The
+ * message channel lets PostgreSQL shut down properly; on Windows a killed
+ * parent leaves it running.
  */
 export default async function startStack() {
+  const [database, api, web] = await freePorts(3);
+  const data = resolve(import.meta.dirname, "../../../.data", `e2e-${randomUUID()}`);
+  const restoreBuild = pointBuildAt(api!);
+  process.env.E2E_URL = `http://localhost:${web}`;
   mkdirSync("test-results", { recursive: true });
-  const log = openSync("test-results/stack.log", "w");
+  const log = openSync(LOG, "w");
   const child = fork("src/dev.ts", ["--built", "--fresh"], {
     cwd: server,
     execArgv: [],
-    env: { ...process.env, PORTS: `55442,4320,${PORT}`, DATA_DIR: "../../.data/e2e" },
+    env: { ...process.env, PORTS: `${database},${api},${web}`, DATA_DIR: data },
     stdio: ["ignore", log, log, "ipc"],
   });
-  await ready(child);
-  return async () => {
-    if (child.exitCode !== null) return;
-    const gone = new Promise((done) => child.once("exit", done));
-    child.send("stop");
-    await gone;
+  let stopping = false;
+  child.on("exit", (code) => {
+    if (!stopping && code) console.error(`The test stack stopped with code ${code}:\n${said()}`);
+  });
+  const stop = async () => {
+    stopping = true;
+    await end(child);
+    await rm(data, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   };
+  try {
+    await ready(child, process.env.E2E_URL);
+  } catch (error) {
+    await stop();
+    throw error;
+  } finally {
+    // The website has read it by now.
+    restoreBuild();
+  }
+  return stop;
 }
 
-async function ready(child: ChildProcess) {
-  for (const end = Date.now() + 60_000; Date.now() < end; ) {
-    if (child.exitCode !== null) throw new Error(`The test stack stopped with code ${child.exitCode}`);
-    const reply = await fetch(`http://localhost:${PORT}/v1/features`).catch(() => null);
+/** All are held open together, so no two are the same. */
+async function freePorts(count: number) {
+  const held = await Promise.all(
+    Array.from({ length: count }, () => {
+      const probe = createServer();
+      return new Promise<Server>((done) => probe.listen(0, "127.0.0.1", () => done(probe)));
+    }),
+  );
+  const ports = held.map((probe) => (probe.address() as AddressInfo).port);
+  await Promise.all(held.map((probe) => new Promise((done) => probe.close(done))));
+  return ports;
+}
+
+/** The address of the API is written into the build, so the built site is pointed at this run's own. */
+function pointBuildAt(api: number) {
+  const built = readFileSync(MANIFEST, "utf8");
+  const manifest = JSON.parse(built);
+  const rules = Object.values(manifest.rewrites).flat() as { source: string; destination: string }[];
+  const rule = rules.find((item) => item.source === "/v1/:path*");
+  if (!rule) throw new Error("The build does not pass /v1 on to the API. Run pnpm build.");
+  rule.destination = `http://127.0.0.1:${api}/v1/:path*`;
+  writeFileSync(MANIFEST, JSON.stringify(manifest));
+  return () => writeFileSync(MANIFEST, built);
+}
+
+async function ready(child: ChildProcess, site: string) {
+  for (const end = Date.now() + 60_000; Date.now() < end; await wait(300)) {
+    if (child.exitCode !== null) throw new Error(`The test stack stopped with code ${child.exitCode}:\n${said()}`);
+    const reply = await fetch(`${site}/v1/features`).catch(() => null);
     if (reply?.ok) return;
-    await new Promise((done) => setTimeout(done, 300));
   }
-  child.disconnect();
-  throw new Error("The test stack did not start within a minute");
+  throw new Error(`The test stack did not start within a minute:\n${said()}`);
+}
+
+async function end(child: ChildProcess) {
+  if (child.exitCode !== null || child.signalCode !== null) return;
+  const gone = new Promise((done) => child.once("exit", done));
+  if (child.connected) child.send("stop");
+  // It does not listen while it is still starting.
+  const late = setTimeout(() => child.kill(), 20_000);
+  await gone;
+  clearTimeout(late);
 }
