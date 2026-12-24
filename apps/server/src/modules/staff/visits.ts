@@ -169,6 +169,7 @@ async function finish(trx: Trx, person: Person, visit: Visit, record: VisitRecor
       .set({ locationFrom: "site_visit", updatedAt: now })
       .where("id", "=", visit.propertyId)
       .execute();
+    await notify(trx, visit.sellerId, "offers", "site_visit_passed", `visit:${visit.id}`, { offerId: visit.offerId });
   } else {
     await endEarlierPasses(trx, visit);
     await notify(trx, visit.sellerId, "offers", "check_failed", `visit:${visit.id}`, {

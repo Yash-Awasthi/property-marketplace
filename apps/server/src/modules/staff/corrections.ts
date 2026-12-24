@@ -267,7 +267,8 @@ export function corrections(app: FastifyInstance) {
         .execute();
       await audit(trx, person.id, `correction.${body.result}`, { type: "property", id: row.propertyId }, body.reason);
       for (const seller of new Set([row.requestedBy, ...sellers])) {
-        await notify(trx, seller, "offers", `correction_${body.result}`, `correction:${id}`, {
+        const template = seller === row.requestedBy ? `correction_${body.result}` : "facts_changed";
+        await notify(trx, seller, "offers", template, `correction:${id}`, {
           propertyId: row.propertyId,
           reason: body.reason,
         });
