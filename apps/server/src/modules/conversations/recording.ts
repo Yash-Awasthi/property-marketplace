@@ -14,7 +14,7 @@ export function recording(app: FastifyInstance) {
     const { agree } = z.object({ agree: z.boolean() }).parse(request.body);
     return change(request, async (trx, person) => {
       const call = await trx.selectFrom("callRecord").where("id", "=", id).selectAll().forUpdate().executeTakeFirst();
-      if (!call) throw new AppError("NOT_FOUND");
+      if (!call?.conversationId) throw new AppError("NOT_FOUND");
       const conversation = await member(trx, person, call.conversationId);
       if (call.outcome !== "answered" || call.endedAt) throw new AppError("WRONG_STEP");
       const details = { callId: id, agree };

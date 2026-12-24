@@ -40,10 +40,13 @@ select expect_error('application cannot delete audit records', $$delete from aud
 
 select expect_error('ordinary account cannot give itself staff access', $$insert into staff_access (staff_id, subject_type, subject_id, reason, expires_at) values ('00000000-0000-7000-8000-000000000002', 'conversation', '00000000-0000-7000-8000-0000000000e1', 'Reported for payment fraud', now() + interval '1 hour')$$);
 reset role;
+-- Somebody else reported this chat. Without such a case nothing opens.
+insert into complaint (id, category, subject_type, conversation_id, raised_by, description, acknowledge_by, resolve_by) values
+  ('00000000-0000-7000-8000-000000000202', 'fraud', 'service', '00000000-0000-7000-8000-0000000000e1', '00000000-0000-7000-8000-000000000003', 'Asked for a fee', now() + interval '48 hours', now() + interval '7 days');
 insert into account_role (account_id, role) values ('00000000-0000-7000-8000-000000000002', 'reviewer');
 set role marketplace_app;
-insert into staff_access (staff_id, subject_type, subject_id, reason, expires_at) values
-  ('00000000-0000-7000-8000-000000000002', 'conversation', '00000000-0000-7000-8000-0000000000e1', 'Reported for payment fraud', now() + interval '1 hour');
+insert into staff_access (staff_id, subject_type, subject_id, complaint_id, reason, expires_at) values
+  ('00000000-0000-7000-8000-000000000002', 'conversation', '00000000-0000-7000-8000-0000000000e1', '00000000-0000-7000-8000-000000000202', 'Reported for payment fraud', now() + interval '1 hour');
 select expect('staff with a case can read that chat', (select count(*) = 2 from message));
 select expect_error('staff with a case still cannot write in it', $$insert into message values ('00000000-0000-7000-8000-0000000000e1', 3, uuidv7(), '00000000-0000-7000-8000-000000000002', 'text', 'staff')$$);
 reset role;
