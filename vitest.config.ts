@@ -1,3 +1,22 @@
 import { defineConfig } from "vitest/config";
 
-export default defineConfig({ test: { exclude: ["**/node_modules/**", "**/.next/**", "**/e2e/**"] } });
+const local = (user: string) => `postgres://${user}:dev-only@localhost:55441/marketplace`;
+
+export default defineConfig({
+  test: {
+    projects: [
+      { test: { name: "web", root: "apps/web", include: ["**/*.test.ts"], exclude: ["**/node_modules/**", "e2e/**"] } },
+      {
+        test: {
+          name: "server",
+          root: "apps/server",
+          include: ["test/**/*.test.ts"],
+          globalSetup: "test/setup.ts",
+          env: { DATABASE_URL: local("api"), WORKER_DATABASE_URL: local("worker") },
+          testTimeout: 20_000,
+          hookTimeout: 40_000,
+        },
+      },
+    ],
+  },
+});
