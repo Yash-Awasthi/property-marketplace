@@ -3,8 +3,55 @@ import { z } from "zod";
 import { asAccount, lock, sql, type Trx } from "../../db.ts";
 import { AppError } from "../../errors.ts";
 import { change, idParam, type Person, signedIn } from "../../http.ts";
+import { type Cursor, cursor, exactTime, page, search } from "../../pages.ts";
 import { settings } from "../../settings.ts";
-import { messageInput, refuseBlocked, saveMessage } from "./shared.ts";
+import { chatClosedAt, messageInput, refuseBlocked, saveMessage } from "./shared.ts";
+
+interface Filters {
+  after?: Cursor;
+  property?: string;
+  state?: "open" | "closed";
+  q?: string;
+}
+
+/**
+ * The ids of one page of chats, newest message first. Buying and selling are read
+ * apart, and each step past the cursor too, so that every part is a range of
+ * conversation_buyer_last or conversation_seller_last.
+ */
+export function chatPage(personId: string, size: number, { after, property, state, q }: Filters) {
+  const last = sql`conversation.last_message_at`;
+  const tie = sql`conversation.id > ${after?.id}`;
+  const steps = !after
+    ? [sql`true`]
+    : after.at === null
+      ? [sql`${last} is null and ${tie}`]
+      : [
+          sql`${last} = ${after.at}::timestamptz and ${tie}`,
+          sql`${last} < ${after.at}::timestamptz`,
+          sql`${last} is null`,
+        ];
+  const from = property || state ? sql`conversation join offer on offer.id = conversation.offer_id` : sql`conversation`;
+  const sides = [
+    { mine: sql`conversation.buyer_id`, other: sql`conversation.seller_id` },
+    { mine: sql`conversation.seller_id`, other: sql`conversation.buyer_id` },
+  ];
+  const parts = sides.flatMap(({ mine, other }) =>
+    steps.map((step) => {
+      const where = [sql`${mine} = ${personId}`, step];
+      if (property) where.push(sql`offer.property_id = ${property}`);
+      if (state) where.push(state === "closed" ? sql`${chatClosedAt} is not null` : sql`${chatClosedAt} is null`);
+      if (q) {
+        where.push(sql`exists (select 1 from account
+          where account.id = ${other} and strpos(lower(account.display_name), lower(${q})) > 0)`);
+      }
+      return sql`(select conversation.id, ${last} from ${from} where ${sql.join(where, sql` and `)}
+        order by ${last} desc nulls last, conversation.id limit ${size})`;
+    }),
+  );
+  return sql<{ id: string }>`select id from (${sql.join(parts, sql` union all `)}) found
+    order by last_message_at desc nulls last, id limit ${size}`;
+}
 
 export function chats(app: FastifyInstance) {
   const { db } = app;
@@ -78,6 +125,14 @@ export function chats(app: FastifyInstance) {
     return reply.status(201).send(saved);
   });
 
+  const listInput = z.object({
+    limit: z.coerce.number().int().min(1).max(100).default(100),
+    after: cursor.optional(),
+    property: z.uuid().optional(),
+    state: z.enum(["open", "closed"]).optional(),
+    q: search,
+  });
+
   const summary = (trx: Trx, person: Person) =>
     trx
       .selectFrom("conversation")
@@ -102,6 +157,8 @@ export function chats(app: FastifyInstance) {
         "offer.status as offerStatus",
         "property.typedAddress",
         "property.status as propertyStatus",
+        chatClosedAt.as("closedAt"),
+        "conversation.lastMessageAt",
         "buyer.displayName as buyerName",
         "seller.displayName as sellerName",
         sql<{ body: string; senderId: string; sentAt: string; kind: string } | null>`(
@@ -116,13 +173,22 @@ export function chats(app: FastifyInstance) {
 
   app.get("/conversations", async (request) => {
     const person = signedIn(request);
-    const items = await asAccount(db, person.id, (trx) =>
-      summary(trx, person)
-        .orderBy(sql`(select max(sent_at) from message m where m.conversation_id = conversation.id)`, "desc")
-        .limit(100)
-        .execute(),
-    );
-    return { items };
+    const { limit, ...filters } = listInput.parse(request.query);
+    return asAccount(db, person.id, async (trx) => {
+      const { rows } = await chatPage(person.id, limit + 1, filters).execute(trx);
+      if (!rows.length) return { items: [], next: null };
+      const found = await summary(trx, person)
+        .select(exactTime("conversation.last_message_at").as("cursorAt"))
+        .where(
+          "conversation.id",
+          "in",
+          rows.map((row) => row.id),
+        )
+        .orderBy(sql`conversation.last_message_at desc nulls last`)
+        .orderBy("conversation.id")
+        .execute();
+      return page(found, limit);
+    });
   });
 
   app.get("/conversations/:id", async (request) => {
@@ -138,8 +204,23 @@ export function chats(app: FastifyInstance) {
         .orderBy("startsAt", "desc")
         .limit(10)
         .execute();
-      // The door number is shared only once both sides have agreed to meet.
-      const door = visits.some((visit) => visit.status === "confirmed")
+      // The door number is shared only once both sides have agreed to meet, and for a while after they did.
+      const met = await trx
+        .selectFrom("visit")
+        .where("conversationId", "=", id)
+        .where((eb) =>
+          eb.or([
+            eb("status", "=", "confirmed"),
+            eb.and([
+              eb("status", "=", "completed"),
+              eb("startsAt", ">", sql<Date>`now() - make_interval(days => ${settings.visits.doorNumberDays})`),
+            ]),
+          ]),
+        )
+        .select("id")
+        .limit(1)
+        .executeTakeFirst();
+      const door = met
         ? await trx.selectFrom("property").where("id", "=", row.propertyId).select("privateUnit").executeTakeFirst()
         : undefined;
       return { ...row, visits, privateUnit: door?.privateUnit ?? null };

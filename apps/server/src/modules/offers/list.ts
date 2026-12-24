@@ -1,14 +1,25 @@
 import type { FastifyInstance } from "fastify";
+import { z } from "zod";
 import { sql } from "../../db.ts";
 import { idParam, signedIn } from "../../http.ts";
+import { cursor, exactTime, page, search } from "../../pages.ts";
 import { fullOffer } from "./shared.ts";
 
 export async function list(app: FastifyInstance) {
   const { db } = app;
 
+  const listInput = z.object({
+    limit: z.coerce.number().int().min(1).max(200).default(200),
+    after: cursor.optional(),
+    property: z.uuid().optional(),
+    state: z.enum(["draft", "checking", "live", "paused", "closed", "expired", "removed"]).optional(),
+    q: search,
+  });
+
   app.get("/me/offers", async (request) => {
     const person = signedIn(request);
-    const items = await db
+    const { limit, after, property, state, q } = listInput.parse(request.query);
+    const rows = await db
       .selectFrom("offer")
       .innerJoin("property", "property.id", "offer.propertyId")
       .innerJoin("locality", "locality.id", "property.localityId")
@@ -43,11 +54,24 @@ export async function list(app: FastifyInstance) {
           .where("offerCheck.result", "!=", "passed")
           .select(sql<number>`count(*)`.as("count"))
           .as("checksLeft"),
+        exactTime("offer.updated_at").as("cursorAt"),
       ])
+      .$if(property !== undefined, (query) => query.where("offer.propertyId", "=", property!))
+      .$if(state !== undefined, (query) => query.where("offer.status", "=", state!))
+      .$if(!!q, (query) =>
+        query.where(
+          sql<boolean>`strpos(lower(concat_ws(' ', property.typed_address, locality.name_en, locality.name_hi)), lower(${q})) > 0`,
+        ),
+      )
+      .$if(after !== undefined, (query) =>
+        query.where(sql<boolean>`(offer.updated_at < ${after!.at}::timestamptz
+          or (offer.updated_at = ${after!.at}::timestamptz and offer.id > ${after!.id}))`),
+      )
       .orderBy("offer.updatedAt", "desc")
-      .limit(200)
+      .orderBy("offer.id")
+      .limit(limit + 1)
       .execute();
-    return { items };
+    return page(rows, limit);
   });
 
   app.get("/offers/:id", async (request) => {
