@@ -58,5 +58,13 @@ test("under ten records gives no figures", async () => {
 
 test("an estimate multiplies the same rates by the area", async () => {
   const { body } = await viewer.get(`/estimate?locality=${full.id}&type=home&intent=sale&area=500`);
-  expect(body).toEqual({ records: 10, low: 16_250_000, middle: 27_500_000, high: 38_750_000 });
+  expect(body).toEqual({
+    records: 10,
+    low: 16_250_000,
+    middle: 27_500_000,
+    high: 38_750_000,
+    basis: "asking",
+    unit: "paise",
+    areaUnit: "sqft",
+  });
 });
