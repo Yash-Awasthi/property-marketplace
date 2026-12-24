@@ -83,11 +83,11 @@ API and workers are built from one codebase with strict modules. They share one 
 | Masked calls and recording     | Licensed Indian telephony provider                                                                      | Needed to reach ordinary phones. Recording needs agreement from both sides                                                                           |
 | Payments                       | Licensed payment company, hosted page                                                                   | Card details never touch our servers                                                                                                                 |
 | Files | One small file module. A folder now, any S3-compatible storage later | Moves by copying files |
-| Map | MapLibre 6 with OpenFreeMap tiles made from OpenStreetMap | Free and without a key, with a replaceable supplier |
+| Map | MapLibre 6 with OpenFreeMap tiles made from OpenStreetMap | Free and without a key. `MAP_STYLE` replaces the supplier |
 | Address search                 | Our own locality list first, then a paid provider when funded                                           | The public Nominatim service reportedly forbids search-as-you-type                                                                                   |
 | 360, 3D models and 3D scans | Our own small WebGL 360 viewer, and model-viewer 4 for GLB models | Loaded only when opened |
 | Media processing | sharp for images and tesseract.js to find phone numbers in pictures, in the worker | Free, and separate from the site |
-| Malware scan | ClamAV in the worker, when hosting exists | Free |
+| Malware scan | The worker asks our own ClamAV service. A file waits when it does not answer | Free |
 | Packaging | Standard containers when hosting exists. Development uses an embedded PostgreSQL and needs no container | The same programs and settings everywhere |
 | Production hosting             | Managed containers and PostgreSQL in AWS Mumbai, recovery in Hyderabad                                  | Both regions are in India. [Fargate is available in Hyderabad](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/AWS_Fargate-Regions.html) |
 | Infrastructure                 | OpenTofu                                                                                                | The whole environment is rebuilt from code                                                                                                           |
@@ -106,7 +106,7 @@ Each outside service sits behind one small interface, with a free version for de
 | SMS and email codes | Shown in a local inbox, never in production | Registered SMS sender and email service       |
 | Identity check      | Manual staff review of a test document      | Licensed identity provider                    |
 | Address lookup      | Locality list and map pin                   | Mappls, Ola Maps or Google                    |
-| Calls | Direct connection between browsers | A relay server, ours or a hosted one |
+| Calls | Direct connection between browsers, or our relay with passwords that last a few hours | A server to run the relay |
 | Video | The uploaded file | FFmpeg in the worker, or a managed video service |
 | File storage | A folder | Cloud storage in India |
 | Payments            | The payment company's test mode             | Licensed payment company                      |
@@ -260,7 +260,8 @@ Next.js image optimisation is not used on the server. Images are prepared by the
 - TLS 1.3 where supported, 1.2 at minimum. All stored data is encrypted.
 - Phone numbers and identity results are also encrypted field by field, with keys held outside the database.
 - Aadhaar numbers are never stored. We keep the provider's result, reference, method and date.
-- Secrets live in a managed vault and rotate. None are in code.
+- Secrets live in a managed vault and rotate. None are in code. Each encrypted value names its key, so old keys open old values until `manage rotate` has written them again.
+- The API's database role cannot read contacts or their hashes. Database functions return only a match for a known hash, or the signed-in person's own contact.
 
 ### Code and suppliers
 
@@ -320,14 +321,15 @@ Starting periods, to be confirmed by the lawyer:
 | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------- |
 | Account                  | Hidden at once on deletion. Erased or made anonymous once the one-year minimum has passed                                             |
 | Identity result          | While the account is active, plus one year                                                                                            |
-| Ownership documents      | One year after the check or offer closing, whichever is later. After closing, moved to a sealed store that only a named case can open |
-| Call recordings          | One year, sealed after 90 days                                                                                                        |
+| Ownership documents      | One year after the check or offer closing, whichever is later. Staff open them only for a named case                                   |
+| Call recordings          | One year                                                                                                                              |
 | Chat                     | One year after the last message                                                                                                       |
 | Access and security logs | One year                                                                                                                              |
+| Records named in an order | Until the hold is released by a second person                                                                                         |
 | Closed price history     | Kept without personal details                                                                                                         |
 | Backups                  | 35 days. Deletions are applied again after any restore                                                                                |
 
-[DPDP Rule 8(3)](https://dpdprules.org/rules/8) requires personal data and related logs to be kept for at least one year from processing, even if the account is deleted. It is due to start on 13 May 2027. This pulls against keeping sensitive papers for less time, so we seal them early and erase them when allowed. The lawyer must confirm whether shorter periods are possible.
+[DPDP Rule 8(3)](https://dpdprules.org/rules/8) requires personal data and related logs to be kept for at least one year from processing, even if the account is deleted. It is due to start on 13 May 2027. This pulls against keeping sensitive papers for less time, so only a named case opens them and they are erased when allowed. The lawyer must confirm whether shorter periods are possible.
 
 Personal data is stored in India. SMS, email, identity, video and call suppliers may process some data elsewhere, so each needs a contract, a listed purpose and a location check.
 
@@ -352,10 +354,12 @@ apps/
     src/api.ts         requests and live connections
     src/worker.ts      checks, media, notices and deadlines
     src/modules/       identity, passkeys, places, offers, properties, media,
-                       search, conversations, live-socket, trust, staff, commerce
-    src/manage.ts      migrations, keys and the first administrator
+                       search, conversations, live-socket, trust, staff, duties,
+                       commerce
+    src/manage.ts      migrations, keys, backups and the first administrator
     test/              tests against a real PostgreSQL, including a crash test
 database/              SQL migrations and rule tests
+deploy/                example files for one Linux server
 docs/
 ```
 
@@ -427,22 +431,24 @@ A search without any filter misses the 500 ms target under that load. More API p
 
 | Part                    | Built now                                                             | Waits for                                                           |
 | ----------------------- | --------------------------------------------------------------------- | ------------------------------------------------------------------- |
-| Codes by SMS and email  | Development inbox only. Production refuses to start with it           | A registered SMS sender and an email service                        |
+| Codes by SMS and email  | Senders for any SMTP server and any SMS web address, tried against stand-ins | A registered SMS sender with templates, and an email service |
 | Identity checks         | Staff review of an encrypted paper                                    | A licensed identity provider                                        |
-| Calls                   | Voice and video directly between two browsers, recording by agreement | A relay server. Without it some networks fail and each browser can learn the other's internet address |
+| Calls                   | Voice and video directly between two browsers, recording by agreement | A server for the relay. Its passwords and settings are ready. Without it some networks fail and each browser can learn the other's internet address |
 | Masked calls            | Nothing                                                               | A licensed telephony provider                                       |
 | Payments                | Plans, campaigns, invoices, refunds and signed notices, switched off  | A payment company and a decision to charge                          |
 | Files                   | A folder on the server, resumable uploads, encrypted papers           | Cloud storage in India. Only `files.ts` changes                     |
 | Video                   | MP4 and MOV as uploaded                                               | FFmpeg in the worker for smaller copies                             |
 | 3D scans and HEIC       | GLB models, 360 photos and video, and hosted tours. Scans (splats) and HEIC photos are refused with a reason | A viewer chosen by test, and a licensed HEIC reader |
-| Malware scan            | Type and structure checks, and pictures are always drawn again        | ClamAV in the worker                                                |
+| Malware scan            | Every upload is scanned first, tried against a stand-in scanner       | A server with ClamAV                                                |
+| Backup and restore      | Encrypted nightly backup, and a restore that checks every row and file | A second disk or remote folder, and continuous copying of changes  |
+| Server files            | Examples in `deploy/`, not run yet                                    | A server                                                            |
 | Land records            | Staff enter a record with its source and date                         | A provider whose terms allow it                                     |
 | Village and ward codes  | Raipur places with provisional codes and approximate positions        | The official list. Replace it before opening                        |
 | State rules             | Chhattisgarh rules, marked as not reviewed                            | A lawyer. A new state stays closed until an administrator opens it  |
-| Map border              | Border lines and labels are removed from the tiles                    | A supplier or layer with the official border                        |
+| Map border              | Border lines and labels are removed from the tiles. Our own map server is a setting | A supplier or layer with the official border |
 | Distances               | Straight line, and labelled so                                        | A routing service for travel distance                               |
 | Hindi legal pages       | English drafts only, with a note                                      | A lawyer's text in both languages                                   |
-| Checks on every change  | `pnpm check` and the browser tests, run by hand                       | A paid or free build service, once chosen                           |
+| Checks on every change  | `pnpm check` and the browser tests by hand. A workflow is ready and starts only by hand | A decision to spend build minutes        |
 | Containers, two zones   | Nothing                                                               | Hosting                                                             |
 
 ## 18. Decisions left until funding

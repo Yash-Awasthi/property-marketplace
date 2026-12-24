@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
 import { Page } from "@/components/page";
+import { Scroll } from "@/components/scroll";
 import ui from "@/components/ui.module.css";
 import { area, day, priceRange } from "@/lib/format";
 import { loadOrNull } from "@/lib/server-api";
@@ -35,7 +36,7 @@ export default async function ComparePage({ params, searchParams }: PageProps<"/
     <Page lang={lang} path={`/compare${wanted ? `?ids=${wanted}` : ""}`}>
       <h1>{t("Compare properties", "संपत्तियों की तुलना")}</h1>
       {items.length ? (
-        <div className={`${ui.scroll} ${ui.section}`}>
+        <Scroll label={t("Compare properties", "संपत्तियों की तुलना")}>
           <table className={ui.table}>
             <thead>
               <tr>
@@ -80,7 +81,7 @@ export default async function ComparePage({ params, searchParams }: PageProps<"/
               ))}
             </tbody>
           </table>
-        </div>
+        </Scroll>
       ) : (
         <p className={ui.lead}>
           {t(

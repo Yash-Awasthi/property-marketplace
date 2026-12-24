@@ -8,20 +8,22 @@ Nothing here costs money or needs hosting. Where a paid supplier or a lawyer is 
 
 | No. | Part | Why it matters | State |
 | --- | --- | --- | --- |
-| L1 | Key rotation | One fixed key opens every paper and phone number. If it leaks there is no way out | Planned |
-| L2 | Backup and restore | A broken disk loses everything today | Planned |
-| L3 | Malware scan | Papers are opened by reviewers and buyers | Planned |
-| L4 | Security log | An attack or an order needs a year of evidence. Today the log only goes to the screen | Planned |
-| L5 | Orders and legal holds | Our policy promises action within 3 hours of an order, but staff have no place to record one | Planned |
-| L6 | Incident register | CERT-In, the Data Protection Board and affected people must be told in time | Planned |
-| L7 | SMS and email senders | Production refuses to start without a real sender | Planned |
-| L8 | Data rights | The download misses records, and a nominee cannot be recorded | Planned |
-| L9 | Contact details closed to the API | One faulty query could list every encrypted number | Planned |
-| L10 | Monitoring | Nobody would notice a failed job, a full queue or a missed backup | Planned |
-| L11 | Website header, checks and server files | HTTPS only, the same checks on any machine, a repeatable installation | Planned |
-| L12 | Own call relay and own map | Visitors' addresses reach other companies | Planned |
+| L1 | Key rotation | One fixed key opens every paper and phone number. If it leaks there is no way out | Built |
+| L2 | Backup and restore | A broken disk loses everything today | Built |
+| L3 | Malware scan | Papers are opened by reviewers and buyers | Built |
+| L4 | Security log | An attack or an order needs a year of evidence. Today the log only goes to the screen | Built |
+| L5 | Orders and legal holds | Our policy promises action within 3 hours of an order, but staff have no place to record one | Built |
+| L6 | Incident register | CERT-In, the Data Protection Board and affected people must be told in time | Built |
+| L7 | SMS and email senders | Production refuses to start without a real sender | Built |
+| L8 | Data rights | The download misses records, and a nominee cannot be recorded | Built |
+| L9 | Contact details closed to the API | One faulty query could list every encrypted number | Built |
+| L10 | Monitoring | Nobody would notice a failed job, a full queue or a missed backup | Built |
+| L11 | Website header, checks and server files | HTTPS only, the same checks on any machine, a repeatable installation | Built |
+| L12 | Own call relay and own map | Visitors' addresses reach other companies | Built |
 
 "Built" means the code and its tests are in the repository and the full set of checks has passed.
+
+The scanner, SMS and email senders were tried against stand-ins. The files in `deploy/`, the workflow, the call relay and our own map server have not been run.
 
 ## 2. Design
 
@@ -34,7 +36,7 @@ Nothing here costs money or needs hosting. Where a paid supplier or a lawyer is 
 
 ### L2 Backup and restore
 
-- `manage backup` reads every table in one read-only snapshot, and stores each table and each file encrypted with `BACKUP_KEY`, which is kept away from the server and from the backup.
+- `manage backup` reads every table in one read-only snapshot, and stores each table and each file encrypted with `BACKUP_PUBLIC_KEY`. The server can lock a backup but not open it. The private key is kept offline by two people.
 - `BACKUP_DIR` must be another disk or a mounted remote folder. A file already there is not copied again. This is also the second copy of photos and papers.
 - A list with the size, row count and hash of everything is written last, so an unfinished backup is never used.
 - `manage restore` works only on an empty database. It creates the tables from the migrations, loads the rows, checks every count and hash, and queues unfinished file checks again.

@@ -3,6 +3,7 @@
 import { type FormEvent, useRef, useState } from "react";
 import { Choices, Field, Problem } from "@/components/forms";
 import { PlaceInput } from "@/components/place-input";
+import { Scroll } from "@/components/scroll";
 import ui from "@/components/ui.module.css";
 import { ApiError, api } from "@/lib/api";
 import { AREA_UNITS, type AreaUnit, buyingCost, convertArea, loan, readNumber } from "@/lib/calculators";
@@ -83,7 +84,7 @@ export function Emi({ lang }: Props) {
       {result && (
         <details>
           <summary>{t("Balance year by year", "साल-दर-साल बकाया")}</summary>
-          <div className={ui.scroll}>
+          <Scroll label={t("Loan year by year", "लोन, साल दर साल")}>
             <table className={`${ui.table} ${styles.table}`}>
               <thead>
                 <tr>
@@ -104,7 +105,7 @@ export function Emi({ lang }: Props) {
                 ))}
               </tbody>
             </table>
-          </div>
+          </Scroll>
         </details>
       )}
     </>

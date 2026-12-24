@@ -101,6 +101,11 @@ const TEXTS: Record<string, [english: string, hindi: string]> = {
     "We missed a promise, so your refund has started.",
     "हमारा एक वादा पूरा नहीं हुआ, इसलिए आपका पैसा लौटाना शुरू हो गया है।",
   ],
+  legal_order: [
+    "A court or authority gave an order about your account or listing. Write to our grievance officer to know more.",
+    "किसी अदालत या प्राधिकरण ने आपके खाते या लिस्टिंग के बारे में आदेश दिया है। जानकारी के लिए हमारे शिकायत अधिकारी को लिखें।",
+  ],
+  duty_near: ["An order or incident is close to its legal deadline.", "एक आदेश या घटना अपनी कानूनी समय सीमा के करीब है।"],
   data_incident: ["Important: a security notice about your account.", "ज़रूरी: आपके खाते के बारे में सुरक्षा सूचना।"],
 };
 

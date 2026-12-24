@@ -130,6 +130,7 @@
 .field select,
 .field textarea {
   width: 100%;
+  min-width: 0;
   min-height: 48px;
   padding: 10px 13px;
   border: 1px solid #8aa5a1;

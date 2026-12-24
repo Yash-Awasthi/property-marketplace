@@ -14,8 +14,11 @@ export const settings = {
   conversationsPerDay: 50,
   messagesPerMinute: 30,
   complaint: { acknowledgeHours: 48, resolveDays: 7, urgentHours: 2, takedownHours: 36, escalateAt: 0.75 },
+  /** Used when a court or authority gives no time of its own. */
+  orderHours: 3,
+  incident: { certInHours: 6, boardHours: 72 },
   trendMinimumRecords: 30,
-  documentKeepDays: 90,
+  documentKeepDays: 365,
   upload: {
     photo: { count: 50, bytes: 25 * 2 ** 20 },
     floor_plan: { count: 10, bytes: 25 * 2 ** 20 },
@@ -30,3 +33,5 @@ export const settings = {
 
 export const LAND = new Set(["plot", "farmland"]);
 export const UNITS = new Set(["flat", "commercial_unit"]);
+/** Photos that left the site but may be evidence. Their files wait in the held folder. */
+export const KEPT_FILES = ["removed_by_order", "kept_aside"];

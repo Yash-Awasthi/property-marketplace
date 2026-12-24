@@ -13,6 +13,7 @@ import { categoryName, checkName, pick, reasonText, roleName, statusName, typeNa
 import type { Me } from "@/lib/types";
 import { Audit, StateRules, Switches } from "./admin";
 import { Decide } from "./decide";
+import { Incidents, Orders, SecurityLog } from "./duties";
 import { LandRecordForm, Merges, People, Plans, Professionals } from "./more";
 
 const PlaceMap = dynamic(() => import("@/components/map").then((module) => module.PlaceMap), { ssr: false });
@@ -60,6 +61,7 @@ export function Console({ lang, name, id }: { lang: Language; name: string; id: 
   const tools: Record<string, [string, ReactNode]> = {
     ...((admin || me.data.roles.includes("reviewer")) && {
       "land-record": [t("Land record", "भूमि रिकॉर्ड"), <LandRecordForm key="land-record" lang={lang} />],
+      orders: [t("Legal orders", "कानूनी आदेश"), <Orders key="orders" lang={lang} />],
       joined: [t("Joined properties", "जोड़ी गई संपत्तियाँ"), <Merges key="joined" lang={lang} />],
     }),
     people: [t("People", "लोग"), <People key="people" lang={lang} admin={admin} />],
@@ -67,6 +69,8 @@ export function Console({ lang, name, id }: { lang: Language; name: string; id: 
       professionals: [t("Lawyers and surveyors", "वकील और सर्वेयर"), <Professionals key="professionals" lang={lang} />],
       plans: [t("Plans", "प्लान"), <Plans key="plans" lang={lang} />],
       rules: [t("State rules", "राज्य के नियम"), <StateRules key="rules" lang={lang} />],
+      incidents: [t("Incidents", "घटनाएँ"), <Incidents key="incidents" lang={lang} />],
+      "security-log": [t("Security log", "सुरक्षा लेखा"), <SecurityLog key="security-log" lang={lang} />],
       audit: [t("Audit", "लेखा"), <Audit key="audit" lang={lang} />],
       switches: [t("Switches", "स्विच"), <Switches key="switches" lang={lang} />],
     }),

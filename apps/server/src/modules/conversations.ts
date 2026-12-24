@@ -1,7 +1,9 @@
+import { createHmac, randomBytes } from "node:crypto";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { newToken, sha256 } from "../crypto.ts";
 import { asAccount, lock, now, sql, type Trx } from "../db.ts";
+import { env } from "../env.ts";
 import { AppError } from "../errors.ts";
 import { change, idParam, limit, type Person, signedIn } from "../http.ts";
 import { enqueue } from "../jobs.ts";
@@ -429,6 +431,15 @@ export async function conversations(app: FastifyInstance) {
   });
 
   /** Recording starts only when both have agreed, and stops as soon as one withdraws. */
+  /** A name and password for our relay that end by themselves, so nobody can keep using it. */
+  app.get("/me/relay", async (request) => {
+    signedIn(request);
+    if (!env.TURN_URLS.length || !env.TURN_SECRET) return { iceServers: [], relayOnly: false };
+    const username = `${Math.floor(Date.now() / 1000) + 4 * 3600}:${randomBytes(6).toString("hex")}`;
+    const credential = createHmac("sha1", env.TURN_SECRET).update(username).digest("base64");
+    return { iceServers: [{ urls: env.TURN_URLS, username, credential }], relayOnly: true };
+  });
+
   app.put("/calls/:id/recording-consent", async (request) => {
     const { id } = idParam.parse(request.params);
     const { agree } = z.object({ agree: z.boolean() }).parse(request.body);

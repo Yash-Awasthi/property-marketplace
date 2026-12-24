@@ -75,7 +75,12 @@ export default async function CommercialPage({ params }: PageProps<"/[lang]/comm
         <section key={intent} className={ui.section}>
           <div className={`${ui.row} ${ui.between}`}>
             <h2>{intent === "rent" ? t("For rent", "किराये पर") : t("For sale", "बिक्री के लिए")}</h2>
-            <nav className={ui.row} aria-label={intent === "rent" ? t("Search to rent", "किराये के लिए खोजें") : t("Search to buy", "खरीदने के लिए खोजें")}>
+            <nav
+              className={ui.row}
+              aria-label={
+                intent === "rent" ? t("Search to rent", "किराये के लिए खोजें") : t("Search to buy", "खरीदने के लिए खोजें")
+              }
+            >
               {types.map(([type, label]) => (
                 <a key={type} href={`/${lang}/search?intent=${intent === "rent" ? "rent" : "buy"}&type=${type}`}>
                   {label}

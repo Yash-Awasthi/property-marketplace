@@ -442,6 +442,7 @@ function Proof({
 function Authority({ lang, offer, reload }: { lang: Language; offer: OwnOffer; reload: () => void }) {
   const t = pick(lang);
   const [contact, setContact] = useState("");
+  const [notTold, setNotTold] = useState(false);
   const { busy, error, run } = useAction();
   const kind = { owner: "title", builder: "rera_project", representative: "power_of_attorney" }[offer.sellerRole];
   const valid = offer.authority.filter((row) => !row.revokedAt);
@@ -450,6 +451,14 @@ function Authority({ lang, offer, reload }: { lang: Language; offer: OwnOffer; r
   return (
     <div className={ui.stack}>
       <h3>{t("Right to offer", "बेचने या देने का अधिकार")}</h3>
+      {notTold && (
+        <p className={ui.note} role="status">
+          {t(
+            "Your request is saved, but we could not send the owner a message. Ask them to sign in with this contact and answer.",
+            "आपका अनुरोध सहेजा गया है, पर मालिक को संदेश नहीं जा सका। उनसे कहें कि इसी नंबर या ईमेल से साइन इन करके जवाब दें।",
+          )}
+        </p>
+      )}
       {valid.length > 0 && (
         <ul className={ui.items}>
           {valid.map((row) => (
@@ -483,12 +492,15 @@ function Authority({ lang, offer, reload }: { lang: Language; offer: OwnOffer; r
             className={ui.stack}
             onSubmit={async (event) => {
               event.preventDefault();
-              await run(() =>
-                api(`/offers/${offer.id}/authority`, {
+              const made = await run(() =>
+                api<{ ownerTold: boolean }>(`/offers/${offer.id}/authority`, {
                   method: "POST",
                   body: { kind: "owner_consent", ownerContact: contact },
-                }).then(reload),
+                }),
               );
+              if (!made) return;
+              setNotTold(!made.ownerTold);
+              reload();
             }}
           >
             <Field

@@ -15,7 +15,8 @@ export interface MapPoint {
   href?: string;
 }
 
-const STYLE_URL = "https://tiles.openfreemap.org/styles/liberty";
+/** Set for the build, so our own map server can take over. */
+const STYLE_URL = process.env.MAP_STYLE!;
 const EMPTY: StyleSpecification = {
   version: 8,
   sources: {},

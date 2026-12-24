@@ -1,14 +1,15 @@
 import { randomInt } from "node:crypto";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
-import { decrypt, encrypt, keyedHash, newToken, same, sha256 } from "../crypto.ts";
+import { decrypt, encrypt, keyedHash, keyedHashes, newToken, same, sha256 } from "../crypto.ts";
 import { asAccount, now, sql, type Trx } from "../db.ts";
 import { env } from "../env.ts";
 import { AppError } from "../errors.ts";
 import { change, idParam, languageOf, limit, SESSION_COOKIE, signedIn } from "../http.ts";
 import { announce } from "../live.ts";
 import { CHANNELS, type Channel, DEFAULT_CHANNELS, notify, TOPICS, type Topic } from "../notify.ts";
-import { lastText, sendText } from "../sms.ts";
+import { recordSecurity } from "../security.ts";
+import { canReach, lastText, sendText } from "../sms.ts";
 import { noticeText } from "../templates.ts";
 
 type OwnTable = "consent" | "savedProperty" | "savedSearch" | "notification" | "dataRequest";
@@ -32,6 +33,23 @@ const language = z.enum(["hi", "en"]);
 export const PURPOSES = ["service", "alerts", "marketing"] as const;
 const NOTICE_VERSION = "2026-12-draft";
 const DAY = 86_400;
+
+/** The account that signs in with this contact, also when it was saved with an earlier key. */
+export async function accountOf(trx: Trx, value: string): Promise<string | null> {
+  const { rows } = await sql<{
+    id: string | null;
+  }>`select account_by_contact(${keyedHashes(value)}::bytea[]) as id`.execute(trx);
+  return rows[0]?.id ?? null;
+}
+
+/** Only inside asAccount: the signed-in person's own phone and email. */
+export async function ownContact(trx: Trx) {
+  const { rows } = await sql<{ phone: Buffer | null; email: Buffer | null }>`select * from own_contact()`.execute(trx);
+  return {
+    phone: rows[0]?.phone ? decrypt(rows[0].phone) : null,
+    email: rows[0]?.email ? decrypt(rows[0].email) : null,
+  };
+}
 
 /** Opens a session and gives the browser its cookie. The database keeps only a hash of it. */
 export async function startSession(
@@ -65,6 +83,7 @@ export async function startSession(
     })
     .returning("id")
     .executeTakeFirstOrThrow();
+  await recordSecurity(trx, request, "sign_in", accountId, { withPasskey, session: session.id });
   if (account.returning) await notify(trx, accountId, "security", "new_sign_in", session.id);
   reply.setCookie(SESSION_COOKIE, token, {
     path: "/",
@@ -95,6 +114,7 @@ export async function identity(app: FastifyInstance) {
   app.post("/auth/codes", async (request, reply) => {
     const body = z.object({ contact }).parse(request.body);
     const to = body.contact.value;
+    if (!canReach(to)) throw new AppError(body.contact.kind === "phone" ? "NO_SMS" : "NO_EMAIL");
     const hash = keyedHash(to);
     await limit(db, `code:to:${hash.toString("hex")}`, 5, 3600);
     await limit(db, `code:from:${request.ip}`, 30, 3600);
@@ -108,7 +128,16 @@ export async function identity(app: FastifyInstance) {
         expiresAt: sql`now() + interval '5 minutes'`,
       })
       .execute();
-    await sendText(to, `${code} is your sign-in code. It lasts 5 minutes. Never share it with anyone.`);
+    try {
+      await sendText(
+        to,
+        `${code} is your sign-in code. It lasts 5 minutes. Never share it with anyone.`,
+        "sign_in_code",
+      );
+    } catch (error) {
+      request.log.error({ err: error }, "code not sent");
+      throw new AppError("NOT_SENT");
+    }
     return reply.status(202).send({ sent: true });
   });
 
@@ -138,11 +167,15 @@ export async function identity(app: FastifyInstance) {
       .where("attempts", "<", 5)
       .returning(["id", "codeHash"])
       .executeTakeFirst();
-    if (!attempt || !same(attempt.codeHash, keyedHash(`${to}:${body.code}`))) throw new AppError("CODE_WRONG");
+    if (!attempt || !same(attempt.codeHash, keyedHash(`${to}:${body.code}`))) {
+      const known = await db.transaction().execute((trx) => accountOf(trx, to));
+      await recordSecurity(db, request, "code_wrong", known, { by: body.contact.kind });
+      throw new AppError("CODE_WRONG");
+    }
 
     const account = await db.transaction().execute(async (trx) => {
       const column = body.contact.kind === "phone" ? "phoneHash" : "emailHash";
-      const found = await trx.selectFrom("account").where(column, "=", hash).select("id").executeTakeFirst();
+      const found = await accountOf(trx, to);
       if (!found && !(body.name && body.adult)) throw new AppError("DETAILS_NEEDED");
 
       const used = await trx
@@ -153,7 +186,7 @@ export async function identity(app: FastifyInstance) {
         .returning("id")
         .executeTakeFirst();
       if (!used) throw new AppError("CODE_WRONG");
-      if (found) return startSession(trx, request, reply, found.id);
+      if (found) return startSession(trx, request, reply, found);
 
       const { id } = await trx
         .insertInto("account")
@@ -208,6 +241,7 @@ export async function identity(app: FastifyInstance) {
         .executeTakeFirst();
       if (!ended) throw new AppError("NOT_FOUND");
       await announce(trx, { type: "session.ended", session: ended.id });
+      await recordSecurity(trx, request, "sign_out", person.id, { session: ended.id });
     });
     if (id === "current") forget(reply);
     return reply.status(204).send();
@@ -281,7 +315,13 @@ export async function identity(app: FastifyInstance) {
   app.get("/me/data", async (request) => {
     const person = signedIn(request);
     return asAccount(db, person.id, async (trx) => {
-      const account = await trx.selectFrom("account").where("id", "=", person.id).selectAll().executeTakeFirstOrThrow();
+      const account = await trx
+        .selectFrom("account")
+        .where("id", "=", person.id)
+        .select(["id", "displayName", "language", "createdAt", "adultConfirmedAt", "quietFrom", "quietTo"])
+        .executeTakeFirstOrThrow();
+      const all = async (query: { execute: () => Promise<unknown[]> }) => query.execute();
+      await recordSecurity(trx, request, "data_downloaded", person.id);
       const own = (table: OwnTable) =>
         trx.selectFrom(table).where("accountId", "=", person.id).selectAll().limit(10_000).execute();
       return {
@@ -289,9 +329,10 @@ export async function identity(app: FastifyInstance) {
           id: account.id,
           name: account.displayName,
           language: account.language,
-          phone: account.phoneEncrypted && decrypt(account.phoneEncrypted),
-          email: account.emailEncrypted && decrypt(account.emailEncrypted),
+          ...(await ownContact(trx)),
           createdAt: account.createdAt,
+          adultConfirmedAt: account.adultConfirmedAt,
+          quietHours: [account.quietFrom, account.quietTo],
         },
         consents: await own("consent"),
         savedProperties: await own("savedProperty"),
@@ -304,8 +345,128 @@ export async function identity(app: FastifyInstance) {
           .where("senderId", "=", person.id)
           .select(["conversationId", "body", "sentAt"])
           .execute(),
+        nominee: await readNominee(trx),
+        chats: await all(
+          trx
+            .selectFrom("conversation")
+            .where((eb) => eb.or([eb("buyerId", "=", person.id), eb("sellerId", "=", person.id)]))
+            .select(["id", "offerId", "createdAt"]),
+        ),
+        visits: await all(
+          trx
+            .selectFrom("visit")
+            .innerJoin("conversation", "conversation.id", "visit.conversationId")
+            .where((eb) => eb.or([eb("buyerId", "=", person.id), eb("sellerId", "=", person.id)]))
+            .select(["visit.id", "visit.conversationId", "visit.startsAt", "visit.status"]),
+        ),
+        calls: await all(
+          trx
+            .selectFrom("callRecord")
+            .innerJoin("conversation", "conversation.id", "callRecord.conversationId")
+            .where((eb) => eb.or([eb("buyerId", "=", person.id), eb("sellerId", "=", person.id)]))
+            .select([
+              "callRecord.id",
+              "callRecord.conversationId",
+              "callRecord.medium",
+              "callRecord.outcome",
+              "callRecord.startedAt",
+              "callRecord.endedAt",
+            ]),
+        ),
+        reviews: await all(
+          trx
+            .selectFrom("review")
+            .where((eb) => eb.or([eb("authorId", "=", person.id), eb("subjectId", "=", person.id)]))
+            .select(["id", "authorId", "rating", "body", "reply", "createdAt"]),
+        ),
+        complaints: await all(
+          trx
+            .selectFrom("complaint")
+            .where("raisedBy", "=", person.id)
+            .select(["number", "category", "description", "createdAt", "resolvedAt", "outcome"]),
+        ),
+        papers: await all(
+          trx
+            .selectFrom("document")
+            .where("accountId", "=", person.id)
+            .select(["id", "kind", "state", "createdAt", "deleteAfter"]),
+        ),
+        checks: await all(
+          trx
+            .selectFrom("verification")
+            .where("accountId", "=", person.id)
+            .select(["kind", "reference", "result", "checkedAt", "expiresAt", "createdAt"]),
+        ),
+        sessions: await all(
+          trx
+            .selectFrom("session")
+            .where("accountId", "=", person.id)
+            .select(["device", "createdAt", "expiresAt", "revokedAt"]),
+        ),
+        noticeChoices: await all(
+          trx
+            .selectFrom("notificationChoice")
+            .where("accountId", "=", person.id)
+            .select(["topic", "channel", "enabled"]),
+        ),
+        blocks: await all(
+          trx.selectFrom("accountBlock").where("blockerId", "=", person.id).select(["blockedId", "createdAt"]),
+        ),
+        comparison: await all(
+          trx.selectFrom("comparisonItem").where("accountId", "=", person.id).select(["slot", "propertyId"]),
+        ),
+        referrals: await all(
+          trx
+            .selectFrom("referral")
+            .where("accountId", "=", person.id)
+            .select(["professionalId", "propertyId", "status", "createdAt"]),
+        ),
+        payments: await all(
+          trx
+            .selectFrom("payment")
+            .where("accountId", "=", person.id)
+            .select(["amountPaise", "status", "invoiceNumber", "createdAt", "paidAt"]),
+        ),
       };
     });
+  });
+
+  const readNominee = async (trx: Trx) => {
+    // Row rules show only the person's own.
+    const row = await trx
+      .selectFrom("nominee")
+      .select(["name", "relation", "contactEncrypted", "updatedAt"])
+      .executeTakeFirst();
+    return row
+      ? { name: row.name, relation: row.relation, contact: decrypt(row.contactEncrypted), updatedAt: row.updatedAt }
+      : null;
+  };
+
+  app.get("/me/nominee", async (request) => ({ nominee: await asAccount(db, signedIn(request).id, readNominee) }));
+
+  /** The person who may use these rights after death or loss of capacity. */
+  app.put("/me/nominee", async (request) => {
+    const body = z
+      .strictObject({ name: z.string().trim().min(1).max(80), relation: z.string().trim().min(1).max(60), contact })
+      .parse(request.body);
+    return change(request, async (trx, person) => {
+      const own = await ownContact(trx);
+      if ([own.phone, own.email].includes(body.contact.value)) {
+        throw new AppError("BAD_REQUEST", { fields: { contact: "Enter the other person's number or email" } });
+      }
+      const row = { name: body.name, relation: body.relation, contactEncrypted: encrypt(body.contact.value) };
+      await trx
+        .insertInto("nominee")
+        .values({ accountId: person.id, ...row })
+        .onConflict((conflict) => conflict.column("accountId").doUpdateSet({ ...row, updatedAt: now }))
+        .execute();
+      return { name: body.name, relation: body.relation, contact: body.contact.value };
+    });
+  });
+
+  app.delete("/me/nominee", async (request, reply) => {
+    await change(request, (trx, person) => trx.deleteFrom("nominee").where("accountId", "=", person.id).execute());
+    return reply.status(204).send();
   });
 
   app.get("/me/notifications", async (request) => {
@@ -412,6 +573,8 @@ export async function identity(app: FastifyInstance) {
           .where("id", "=", person.id)
           .execute();
         await trx.updateTable("session").set({ revokedAt: now }).where("accountId", "=", person.id).execute();
+        await trx.deleteFrom("nominee").where("accountId", "=", person.id).execute();
+        await recordSecurity(trx, request, "account_deleted", person.id);
       }
       return row;
     });

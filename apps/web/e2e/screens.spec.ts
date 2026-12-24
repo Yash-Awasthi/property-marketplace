@@ -57,6 +57,9 @@ const SCREENS: { who: Who | null; paths: string[] }[] = [
       "/staff/plans",
       "/staff/rules",
       "/staff/audit",
+      "/staff/orders",
+      "/staff/incidents",
+      "/staff/security-log",
       "/staff/switches",
     ],
   },
@@ -133,4 +136,46 @@ test("the loan calculator answers while typing", async ({ page }) => {
   await page.getByLabel("Yearly interest").fill("8.5");
   await page.getByLabel("Years").fill("20");
   await expect(page.locator("#emi").getByRole("status")).toContainText("₹21,69");
+});
+
+test("a nominee is saved, shown again and removed", async ({
+  browser,
+  contextOptions,
+  isMobile,
+  viewport,
+  userAgent,
+}) => {
+  const context = await open(browser, "buyer", { ...contextOptions, isMobile, viewport, userAgent });
+  const page = await context.newPage();
+  await page.goto("/en/account/settings");
+  await page.getByLabel("Nominee’s name").fill("Asha");
+  await page.getByLabel("Relation to you").fill("Sister");
+  await page.getByLabel("Their mobile number or email").fill("9222222222");
+  await page.getByRole("button", { name: "Save the nominee" }).click();
+  await expect(page.getByRole("button", { name: "Change the nominee" })).toBeVisible();
+  await page.reload();
+  await expect(page.getByLabel("Their mobile number or email")).toHaveValue("+919222222222");
+  await page.getByRole("button", { name: "Remove the nominee" }).click();
+  await expect(page.getByRole("button", { name: "Save the nominee" })).toBeVisible();
+  await context.close();
+});
+
+test("staff record an order and finish it", async ({ browser, contextOptions, isMobile, viewport, userAgent }) => {
+  const context = await open(browser, "reviewer", { ...contextOptions, isMobile, viewport, userAgent });
+  const page = await context.newPage();
+  await page.goto("/en/staff/orders");
+  const reference = `Case ${Date.now()}`;
+  await page.getByLabel("Name of the court or office").fill("District Court, Raipur");
+  await page.getByLabel("Case or letter number").fill(reference);
+  await page.getByLabel("About", { exact: true }).selectOption("other");
+  await page.getByLabel("What it asks for").fill("Say whether this person has an account");
+  await page.getByRole("button", { name: "Save the order" }).click();
+  const order = page.getByRole("listitem").filter({ hasText: reference });
+  await expect(order).toContainText("Act by");
+  await order.getByLabel("What was done (recorded)").fill("Answered by letter");
+  await order.getByRole("button", { name: "Information was given" }).click();
+  await expect(order).toHaveCount(0);
+  await page.getByLabel("Show finished orders too").check();
+  await expect(order).toContainText("Answered by letter");
+  await context.close();
 });

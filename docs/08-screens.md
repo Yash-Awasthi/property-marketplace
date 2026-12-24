@@ -94,9 +94,14 @@ If the property is frozen, a neutral notice replaces the contact buttons.
 | Complaint          | Timeline, legal clock, reply, appeal                 |
 | State rules        | Versions, source, start date                         |
 | Audit              | Search by person, item or date                       |
+| Legal orders       | Record an order, see the time left, act, keep records |
+| Incidents          | Report times, affected people, message, lessons      |
+| Security log       | One person's sign-ins and refused steps, with a reason |
 | Live video check   | Checklist, result and evidence                       |
 | Site visits        | Schedule, route and dated photos                     |
 | Payments           | Reconciliation, refunds and failures                 |
+
+Settings in the account also hold the nominee and any message about an incident.
 
 ## 5. Main journeys
 

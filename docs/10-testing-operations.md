@@ -59,7 +59,46 @@ No release happens during an open serious incident, except its fix.
 | Disk or connection use | Over 80%                                                 | Increase capacity                    |
 | Spending               | 50%, 80% and 100% of limit                               | Slow media work, review              |
 
+The worker already sends one message an hour at most to `ALERT_CONTACT` for failed or stuck jobs, notices that could not be sent, late complaints, orders or incident reports near their time, and a backup older than 26 hours. The other limits need a monitoring program that reads `/metrics`.
+
 ## 4. Runbooks
+
+### Backup
+
+1. Run `manage backup-keys` on a computer that is not the server. Put `BACKUP_PUBLIC_KEY` on the server. Two people keep `BACKUP_PRIVATE_KEY` offline. Without it no backup can be opened.
+2. Point `BACKUP_DIR` to another disk or a mounted remote folder.
+3. Run `manage backup` each night. `deploy/` has a timer for it.
+4. Each month restore the newest backup on another machine and note the time it took.
+
+### Restore from our own backup
+
+1. Create an empty database with a UTF-8 locale and an empty files folder. Never use the live ones.
+2. Set `BACKUP_DIR`, `BACKUP_PRIVATE_KEY`, `FILES_DIR` and `OWNER_DATABASE_URL`, then run `manage restore`. Add a backup's name to choose an older one.
+3. It stops if a count, hash or key is wrong. It deletes again every account that was deleted after the backup.
+4. The API and worker need the same `DATA_KEY`, `HASH_KEY` and old keys as before. Keep them with the private key, away from the server.
+5. Remove `BACKUP_PRIVATE_KEY` from the machine.
+
+### Change the data key
+
+1. Move the present `DATA_KEY` to `DATA_KEYS_OLD` and set a new one. Do the same with `HASH_KEY` and `HASH_KEYS_OLD`. Restart the API and worker.
+2. Take a backup, then run `manage rotate`. Run it again until all four numbers are 0.
+3. Empty `DATA_KEYS_OLD`. Keep the old key offline for `BACKUP_DAYS`, because older backups still need it.
+4. Keep `HASH_KEYS_OLD` while owners still have broker requests to answer.
+
+### Legal order
+
+1. A reviewer records it under Legal orders with the time it arrived. Records of the people named are kept from then on.
+2. Ask the lawyer if the authority, the demand or the time is unclear.
+3. Remove the item, give the information or refuse, and write what was done. An account is suspended only through the step that needs two people.
+4. Another reviewer ends the hold when the lawyer agrees.
+
+### Data incident
+
+Follow the times in section 4 of [privacy and security](09-privacy-security.md). An administrator opens the incident, lists the people, writes the message in both languages and sends it. The page does not report to CERT-In or the Board.
+
+### Scanner down
+
+Uploads wait and nothing is let through. Restart ClamAV. Waiting files are checked again by themselves.
 
 ### Database primary fails
 

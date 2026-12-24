@@ -136,7 +136,9 @@ export async function properties(app: FastifyInstance) {
     const seen = new Set<string>();
     const media = files.flatMap(({ sha256, ...file }) => {
       const key = `${file.kind}|${sha256?.toString("hex") ?? file.id}`;
-      return seen.has(key) ? [] : (seen.add(key), [file]);
+      if (seen.has(key)) return [];
+      seen.add(key);
+      return [file];
     });
     const keys = await db
       .selectFrom("propertyIdentity")

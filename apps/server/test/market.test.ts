@@ -85,7 +85,10 @@ test("monthly prices count a home once and leave projects out", async () => {
 });
 
 test("a project has no price range", async () => {
-  for (const path of [`/estimate?locality=${localityId}&type=project&intent=sale&area=1000`, "/prices?intent=sale&type=project"])
+  for (const path of [
+    `/estimate?locality=${localityId}&type=project&intent=sale&area=1000`,
+    "/prices?intent=sale&type=project",
+  ])
     expect((await get(path)).status).toBe(400);
 });
 

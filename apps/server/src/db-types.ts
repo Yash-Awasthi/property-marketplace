@@ -197,6 +197,37 @@ export interface Conversation {
   sellerReadTo: Generated<number>;
 }
 
+export interface DataIncident {
+  boardDue: Timestamp;
+  boardReference: string | null;
+  boardReportAt: Timestamp | null;
+  boardToldAt: Timestamp | null;
+  certInDue: Timestamp;
+  certInReference: string | null;
+  certInToldAt: Timestamp | null;
+  closedAt: Timestamp | null;
+  createdAt: Generated<Timestamp>;
+  escalatedFor: Generated<string[]>;
+  id: Generated<string>;
+  lessons: string | null;
+  messageEn: string | null;
+  messageHi: string | null;
+  noticedAt: Timestamp;
+  number: Generated<number>;
+  openedBy: string;
+  personalData: boolean;
+  severity: string;
+  tellPeopleAt: Timestamp | null;
+  title: string;
+  whatHappened: string;
+}
+
+export interface DataIncidentPerson {
+  accountId: string;
+  incidentId: string;
+  toldAt: Timestamp | null;
+}
+
 export interface DataRequest {
   accountId: string;
   completedAt: Timestamp | null;
@@ -243,6 +274,35 @@ export interface LandRecord {
   propertyId: string;
   record: Json;
   source: string;
+}
+
+export interface LegalHold {
+  accountId: string;
+  createdAt: Generated<Timestamp>;
+  orderId: string;
+  releasedAt: Timestamp | null;
+  releasedBy: string | null;
+}
+
+export interface LegalOrder {
+  action: string | null;
+  authority: string;
+  createdAt: Generated<Timestamp>;
+  decidedAt: Timestamp | null;
+  decidedBy: string | null;
+  demand: string;
+  dueAt: Timestamp;
+  escalatedAt: Timestamp | null;
+  id: Generated<string>;
+  kind: string;
+  number: Generated<number>;
+  outcome: string | null;
+  receivedAt: Timestamp;
+  recordedBy: string;
+  reference: string;
+  secret: Generated<boolean>;
+  subjectId: string | null;
+  subjectType: string;
 }
 
 export interface LiveVideoCheck {
@@ -334,13 +394,23 @@ export interface Message {
   warning: string | null;
 }
 
+export interface Nominee {
+  accountId: string;
+  contactEncrypted: Buffer;
+  name: string;
+  relation: string;
+  updatedAt: Generated<Timestamp>;
+}
+
 export interface Notification {
   accountId: string;
+  attempts: Generated<number>;
   channel: string;
   createdAt: Generated<Timestamp>;
   data: Generated<Json>;
   dedupeKey: string;
   id: Generated<string>;
+  nextTryAt: Timestamp | null;
   readAt: Timestamp | null;
   sentAt: Timestamp | null;
   template: string;
@@ -650,6 +720,16 @@ export interface SchemaMigration {
   name: string;
 }
 
+export interface SecurityEvent {
+  accountId: string | null;
+  address: string | null;
+  details: Generated<Json>;
+  device: string | null;
+  id: Generated<number>;
+  kind: string;
+  recordedAt: Generated<Timestamp>;
+}
+
 export interface Session {
   accountId: string;
   createdAt: Generated<Timestamp>;
@@ -734,6 +814,12 @@ export interface Subscription {
   termsCopy: Json;
 }
 
+export interface SystemRun {
+  details: Generated<Json>;
+  name: string;
+  ranAt: Generated<Timestamp>;
+}
+
 export interface TrustReport {
   figures: Json;
   method: string;
@@ -787,16 +873,21 @@ export interface DB {
   complaintReply: ComplaintReply;
   consent: Consent;
   conversation: Conversation;
+  dataIncident: DataIncident;
+  dataIncidentPerson: DataIncidentPerson;
   dataRequest: DataRequest;
   document: Document;
   fraudSignal: FraudSignal;
   landRecord: LandRecord;
+  legalHold: LegalHold;
+  legalOrder: LegalOrder;
   liveVideoCheck: LiveVideoCheck;
   locality: Locality;
   localityPrice: LocalityPrice;
   matchDecision: MatchDecision;
   media: Media;
   message: Message;
+  nominee: Nominee;
   notification: Notification;
   notificationChoice: NotificationChoice;
   offer: Offer;
@@ -828,6 +919,7 @@ export interface DB {
   savedProperty: SavedProperty;
   savedSearch: SavedSearch;
   schemaMigration: SchemaMigration;
+  securityEvent: SecurityEvent;
   session: Session;
   signInCode: SignInCode;
   siteVisit: SiteVisit;
@@ -836,6 +928,7 @@ export interface DB {
   stateInterest: StateInterest;
   stateRuleSet: StateRuleSet;
   subscription: Subscription;
+  systemRun: SystemRun;
   trustReport: TrustReport;
   verification: Verification;
   visit: Visit;

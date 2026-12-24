@@ -41,7 +41,16 @@ export async function prepareJobs(ownerUrl: string): Promise<void> {
 let boss: PgBoss | undefined;
 
 export async function startJobs(connectionString: string, worker = false): Promise<PgBoss> {
-  boss = new PgBoss({ connectionString, max: worker ? 4 : 1, ...quiet, supervise: worker, schedule: worker });
+  boss = new PgBoss({
+    connectionString,
+    max: worker ? 4 : 1,
+    ...quiet,
+    supervise: worker,
+    schedule: worker,
+    // How soon jobs of a worker that died are noticed and given to another.
+    superviseIntervalSeconds: 15,
+    monitorIntervalSeconds: 15,
+  });
   boss.on("error", (error) => console.error("jobs", error.message));
   await boss.start();
   return boss;

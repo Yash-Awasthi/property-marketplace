@@ -3,10 +3,11 @@
 import { type FormEvent, useEffect, useState } from "react";
 import { DocumentUpload } from "@/components/document-upload";
 import { Badge, Field, Problem, toneOf, Waiting } from "@/components/forms";
+import { Scroll } from "@/components/scroll";
 import ui from "@/components/ui.module.css";
 import { useAction, useLoad } from "@/components/use";
 import { api } from "@/lib/api";
-import { day } from "@/lib/format";
+import { day, dayTime } from "@/lib/format";
 import type { Language } from "@/lib/site";
 import { checkName, pick, statusName } from "@/lib/text";
 import type { Me } from "@/lib/types";
@@ -19,12 +20,14 @@ export function Settings({ lang }: SectionProps) {
   return (
     <>
       <h1>{t("Settings", "सेटिंग")}</h1>
+      <IncidentNotes lang={lang} />
       <Profile lang={lang} me={me.data} />
       <Identity lang={lang} me={me.data} reload={me.reload} />
       <Alerts lang={lang} />
       <Consents lang={lang} />
       <Passkeys lang={lang} />
       <Sessions lang={lang} />
+      <Nominee lang={lang} />
       <Data lang={lang} />
     </>
   );
@@ -207,7 +210,7 @@ function Alerts({ lang }: { lang: Language }) {
       {!data ? (
         <Waiting error={error} lang={lang} retry={reload} />
       ) : (
-        <div className={ui.scroll}>
+        <Scroll label={t("How to tell you", "आपको कैसे बताएँ")}>
           <table className={ui.table}>
             <thead>
               <tr>
@@ -249,7 +252,7 @@ function Alerts({ lang }: { lang: Language }) {
               ))}
             </tbody>
           </table>
-        </div>
+        </Scroll>
       )}
     </section>
   );
@@ -393,6 +396,105 @@ function Sessions({ lang }: { lang: Language }) {
           </li>
         ))}
       </ul>
+    </section>
+  );
+}
+
+/** Shown only to people whose data was in an incident, in the words written for them. */
+function IncidentNotes({ lang }: { lang: Language }) {
+  const t = pick(lang);
+  const { data } = useLoad<{ items: { number: number; toldAt: string; messageEn: string; messageHi: string }[] }>(
+    "/me/incidents",
+  );
+  if (!data?.items.length) return null;
+  return (
+    <section className={ui.section}>
+      <h2>{t("About the safety of your data", "आपके डेटा की सुरक्षा के बारे में")}</h2>
+      {data.items.map((item) => (
+        <div key={item.number} className={`${ui.note} ${ui.alarm}`}>
+          <p>{lang === "hi" ? item.messageHi : item.messageEn}</p>
+          <p className={ui.help}>{dayTime(item.toldAt, lang)}</p>
+        </div>
+      ))}
+    </section>
+  );
+}
+
+interface NomineeData {
+  name: string;
+  relation: string;
+  contact: string;
+}
+
+function Nominee({ lang }: { lang: Language }) {
+  const { data, error, reload } = useLoad<{ nominee: NomineeData | null }>("/me/nominee");
+  if (!data) return <Waiting error={error} lang={lang} retry={reload} />;
+  return <NomineeForm key={JSON.stringify(data.nominee)} lang={lang} saved={data.nominee} reload={reload} />;
+}
+
+function NomineeForm({ lang, saved, reload }: { lang: Language; saved: NomineeData | null; reload: () => void }) {
+  const t = pick(lang);
+  const [form, setForm] = useState(saved ?? { name: "", relation: "", contact: "" });
+  const { busy, error, run } = useAction();
+  const field = (key: keyof NomineeData, label: string, maxLength: number) => (
+    <Field label={label}>
+      {(props) => (
+        <input
+          {...props}
+          className={ui.input}
+          required
+          maxLength={maxLength}
+          value={form[key]}
+          onChange={(event) => setForm({ ...form, [key]: event.target.value })}
+        />
+      )}
+    </Field>
+  );
+  const save = (event: FormEvent) => {
+    event.preventDefault();
+    const { name, relation, contact } = form;
+    return run(async () => {
+      await api("/me/nominee", { method: "PUT", body: { name, relation, contact } });
+      reload();
+    });
+  };
+  return (
+    <section className={ui.section} id="nominee">
+      <h2>{t("Your nominee", "आपका नामित व्यक्ति")}</h2>
+      <p className={ui.lead}>
+        {t(
+          "This person may use your data rights if you die or cannot act yourself. Tell them that you chose them. Nobody else sees this.",
+          "आपकी मृत्यु होने या आपके असमर्थ होने पर यह व्यक्ति आपके डेटा अधिकार इस्तेमाल कर सकता है। उन्हें बता दें कि आपने उन्हें चुना है। यह किसी और को नहीं दिखता।",
+        )}
+      </p>
+      <form className={ui.stack} onSubmit={save}>
+        <div className={ui.two}>
+          {field("name", t("Nominee’s name", "नामित व्यक्ति का नाम"), 80)}
+          {field("relation", t("Relation to you", "आपसे रिश्ता"), 60)}
+          {field("contact", t("Their mobile number or email", "उनका मोबाइल नंबर या ईमेल"), 120)}
+        </div>
+        <Problem error={error} lang={lang} />
+        <div className={ui.row}>
+          <button type="submit" className={ui.button} disabled={busy}>
+            {saved ? t("Change the nominee", "नामित व्यक्ति बदलें") : t("Save the nominee", "नामित व्यक्ति सहेजें")}
+          </button>
+          {saved && (
+            <button
+              type="button"
+              className={`${ui.button} ${ui.danger}`}
+              disabled={busy}
+              onClick={() =>
+                run(async () => {
+                  await api("/me/nominee", { method: "DELETE" });
+                  reload();
+                })
+              }
+            >
+              {t("Remove the nominee", "नामित व्यक्ति हटाएँ")}
+            </button>
+          )}
+        </div>
+      </form>
     </section>
   );
 }

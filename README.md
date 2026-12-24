@@ -31,7 +31,7 @@ The code appears on the sign-in page. Staff work is at `/en/staff`.
 
 ## Run it for real
 
-The settings are in `apps/server/src/env.ts`. The programs refuse to start in production with a development key, database password or SMS inbox.
+The settings are in `apps/server/src/env.ts`, and `deploy/site.env.example` shows a full set. In production the programs refuse to start when a safety setting is missing: own keys and database passwords, an SMS or email sender, the malware scanner, the log and backup folders, the person to warn, and an HTTPS address.
 
 ```text
 pnpm --filter server manage keys           print new secret keys
@@ -39,9 +39,15 @@ pnpm --filter server manage migrate        create or update the database
 pnpm --filter server api                   requests and live connections
 pnpm --filter server worker                checks, media, notices and deadlines
 pnpm --filter server manage admin <number> make the first administrator, once
+pnpm --filter server manage backup-keys    print a backup key pair. Run it on another computer
+pnpm --filter server manage backup         write an encrypted backup, each night
+pnpm --filter server manage restore        fill an empty database and files folder from a backup
+pnpm --filter server manage rotate         write contacts and papers again with a new key
 ```
 
-`manage` needs `OWNER_DATABASE_URL`. The API and worker use their own logins, members of the roles `marketplace_app` and `marketplace_worker`. The website needs `API_URL` at build time and `SITE_URL` when it runs. Set `PROXY_HOPS` to the number of your own proxies in front of the API, and `NEXT_PUBLIC_ICE_SERVERS` to a relay server for calls.
+`manage` needs `OWNER_DATABASE_URL`. The API and worker use their own logins, members of the roles `marketplace_app` and `marketplace_worker`. The website needs `API_URL` at build time and `SITE_URL` when it runs. `MAP_STYLE`, also at build time, points the map to our own map server. Set `PROXY_HOPS` to the number of your own proxies in front of the API, and `TURN_URLS` with `TURN_SECRET` to our own relay for calls.
+
+The [deploy folder](deploy/README.md) has example files for one Linux server. They have not been run yet. The [runbooks](docs/10-testing-operations.md) cover backup, restore and key changes.
 
 ## Documents
 

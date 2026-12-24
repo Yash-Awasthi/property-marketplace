@@ -20,6 +20,7 @@ export default defineConfig({
             FILES_DIR: join(tmpdir(), "marketplace-test-files"),
             READ_PICTURES: "off",
             STAFF_PASSKEY: "off",
+            METRICS_TOKEN: "test-only-metrics-token-0000",
             PAYMENT_SECRET: "test-only-".repeat(4),
           },
           testTimeout: 20_000,

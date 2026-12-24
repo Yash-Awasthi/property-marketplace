@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Page } from "@/components/page";
+import { Scroll } from "@/components/scroll";
 import ui from "@/components/ui.module.css";
 import { money, month } from "@/lib/format";
 import { load, loadOrNull } from "@/lib/server-api";
@@ -53,7 +54,7 @@ export default async function LocalityPage({ params }: PageProps<"/[lang]/locali
           )}
         </p>
         {prices.items.length ? (
-          <div className={ui.scroll}>
+          <Scroll label={t("Asking prices by month", "महीने के हिसाब से माँगी गई कीमतें")}>
             <table className={ui.table}>
               <thead>
                 <tr>
@@ -76,7 +77,7 @@ export default async function LocalityPage({ params }: PageProps<"/[lang]/locali
                 ))}
               </tbody>
             </table>
-          </div>
+          </Scroll>
         ) : (
           <p>
             {t("There are too few records here to show a fair price.", "सही कीमत दिखाने के लिए यहाँ अभी बहुत कम रिकॉर्ड हैं।")}

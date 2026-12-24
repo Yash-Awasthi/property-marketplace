@@ -14,7 +14,7 @@ if (env.PUSH_PUBLIC_KEY && env.PUSH_PRIVATE_KEY) {
 
 export async function sendOutside(
   trx: Trx,
-  notice: { accountId: string; channel: string; text: string; url: string },
+  notice: { accountId: string; channel: string; template: string; text: string; url: string },
 ): Promise<void> {
   if (notice.channel === "browser") {
     if (!env.PUSH_PRIVATE_KEY) return;
@@ -47,5 +47,5 @@ export async function sendOutside(
     .select(["phoneEncrypted", "emailEncrypted"])
     .executeTakeFirst();
   const address = notice.channel === "sms" ? account?.phoneEncrypted : account?.emailEncrypted;
-  if (address) await sendText(decrypt(address), notice.text);
+  if (address) await sendText(decrypt(address), notice.text, notice.template);
 }

@@ -17,7 +17,8 @@ export async function startLocal(databaseDir: string, port: number, persistent: 
     // With the plain C character type, spelling search ignores Hindi letters.
     initdbFlags: ["--encoding=UTF8", `--locale=${process.platform === "win32" ? "en-US.UTF-8" : "C.UTF-8"}`],
     // Its read helpers outlive a killed server on Windows and keep the port, so it reads by itself.
-    postgresFlags: ["-c", "io_method=sync"],
+    // Tests run many copies of the programs at once.
+    postgresFlags: ["-c", "io_method=sync", "-c", "max_connections=300"],
     onLog: () => {},
     onError: () => {},
   });
