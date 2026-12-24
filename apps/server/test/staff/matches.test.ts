@@ -28,11 +28,12 @@ test("a likely match asks first, then waits for a reviewer and can be merged and
     latitude: at.latitude + 0.0001,
     identity: { municipalNumber: "RMC-44120" },
   });
-  const asked = await second.post("/offers", { intent: "sale", sellerRole: "owner", property });
+  const asked = await second.post("/offers", { publicPlace: "1", intent: "sale", sellerRole: "owner", property });
   expect(asked).toMatchObject({ status: 409, body: { code: "POSSIBLE_MATCH" } });
   expect(asked.body.candidates[0].id).toBe(live.propertyId);
 
   const made = await second.post("/offers", {
+    publicPlace: "1",
     intent: "sale",
     sellerRole: "owner",
     property,

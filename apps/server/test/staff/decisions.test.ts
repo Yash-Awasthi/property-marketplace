@@ -115,6 +115,7 @@ test("the yes of an owner waits for the owner's own title", async () => {
   const broker = await t.signIn("Broker");
   const owner = await t.signIn("Unproved owner");
   const made = await broker.post("/offers", {
+    publicPlace: "1",
     intent: "sale",
     sellerRole: "broker",
     property: await make.home(),

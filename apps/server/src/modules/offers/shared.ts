@@ -1,10 +1,13 @@
 import { z } from "zod";
 import { sql, type Trx } from "../../db.ts";
 import { AppError } from "../../errors.ts";
+import { ownFacts } from "../../facts.ts";
 import type { Person } from "../../http.ts";
+import { columnsOf } from "../../matching.ts";
 import { loadOffer } from "../../publishing.ts";
 import { LAND, settings } from "../../settings.ts";
 import { rulesFor } from "../../state-rules.ts";
+import { visibility } from "../../visibility.ts";
 
 const paise = z.int().min(0).max(1e15);
 export const terms = z.strictObject({
@@ -103,6 +106,10 @@ export async function fullOffer(trx: Trx, person: Person, id: string) {
     ])
     .executeTakeFirst();
   if (!offer) throw new AppError("NOT_FOUND");
+  // While the page is not public, this seller sees their own words and not those of another.
+  const own = (await visibility(trx, offer.propertyId)).page === "public" ? null : await ownFacts(trx, id);
+  if (own) Object.assign(offer, columnsOf(own, person.id), { details: { ...own.details, identity: own.identity } });
+  const { boundary: _, ...shown } = offer as typeof offer & { boundary?: unknown };
   const checks = await trx
     .selectFrom("offerCheck")
     .where("offerId", "=", id)
@@ -161,5 +168,5 @@ export async function fullOffer(trx: Trx, person: Person, id: string) {
       result: papers.find((paper) => paper.kind === kind)?.result ?? null,
       note: papers.find((paper) => paper.kind === kind)?.note ?? null,
     }));
-  return { ...offer, checks, media, authority, checklist, last30Days: activity, missing: await missing(trx, id) };
+  return { ...shown, checks, media, authority, checklist, last30Days: activity, missing: await missing(trx, id) };
 }

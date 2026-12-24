@@ -32,7 +32,12 @@ afterAll(async () => {
 });
 
 const draft = async () => {
-  const made = await seller.post("/offers", { intent: "sale", sellerRole: "owner", property: await make.home() });
+  const made = await seller.post("/offers", {
+    publicPlace: "1",
+    intent: "sale",
+    sellerRole: "owner",
+    property: await make.home(),
+  });
   return made.body.id as string;
 };
 const itemOf = async (offerId: string, id: string) =>
@@ -74,15 +79,17 @@ test("files that are not what they say are refused with a reason", async () => {
 test("a photo taken from another property goes to review, even resized", async () => {
   const original = await picture();
   const first = await t.signIn("Original");
-  const theirs = (await first.post("/offers", { intent: "sale", sellerRole: "owner", property: await make.home() }))
-    .body.id;
+  const theirs = (
+    await first.post("/offers", { publicPlace: "1", intent: "sale", sellerRole: "owner", property: await make.home() })
+  ).body.id;
   await make.photo(first, theirs, original);
 
   const copy = await sharp(original).resize(900).jpeg({ quality: 60 }).toBuffer();
   const copier = await t.signIn("Copier");
   const property = await make.home();
-  const made = (await copier.post("/offers", { intent: "sale", sellerRole: "owner", property, terms: make.SALE })).body
-    .id;
+  const made = (
+    await copier.post("/offers", { publicPlace: "1", intent: "sale", sellerRole: "owner", property, terms: make.SALE })
+  ).body.id;
   await make.verify(copier);
   await make.photo(copier, made, copy);
   await make.photo(copier, made);

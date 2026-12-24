@@ -3,6 +3,7 @@ import { sha256 } from "./crypto.ts";
 import { type Db, now, sql, type Trx } from "./db.ts";
 import type { CheckResult, OfferStatus } from "./db-types.ts";
 import { AppError } from "./errors.ts";
+import { settleFacts } from "./facts.ts";
 import type { Point } from "./geo.ts";
 import { announce } from "./live.ts";
 import { boundaryDiffers, findPlace, kmOutside } from "./matching.ts";
@@ -117,6 +118,8 @@ const loadOffer = (trx: Trx, id: string) =>
       "property.latitude",
       "property.longitude",
       "property.areaSqft",
+      "property.pinCode",
+      "property.bedrooms",
       "property.details",
       "property.boundaryGeojson",
       "property.typedAddress",
@@ -461,10 +464,15 @@ export async function evaluateOffer(trx: Trx, offerId: string, spread = true): P
     .select("status")
     .forUpdate()
     .executeTakeFirstOrThrow();
-  const offer = { ...first, propertyStatus: place.status };
+  let offer = { ...first, propertyStatus: place.status };
 
   const set = await rulesFor(trx, offer.stateCode);
-  const { results, rivals } = await check(trx, offer, set?.rules);
+  let { results, rivals } = await check(trx, offer, set?.rules);
+  const proved = (["identity", "authority", "dispute"] as const).every((kind) => results[kind].result === "passed");
+  if (proved && (await settleFacts(trx, offer))) {
+    offer = { ...(await loadOffer(trx, offerId))!, propertyStatus: place.status };
+    ({ results, rivals } = await check(trx, offer, set?.rules));
+  }
 
   const settled = await trx
     .selectFrom("offerCheck")

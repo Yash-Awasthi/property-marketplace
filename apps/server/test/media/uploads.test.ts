@@ -19,7 +19,12 @@ afterAll(async () => {
 });
 
 const draft = async () => {
-  const made = await seller.post("/offers", { intent: "sale", sellerRole: "owner", property: await make.home() });
+  const made = await seller.post("/offers", {
+    publicPlace: "1",
+    intent: "sale",
+    sellerRole: "owner",
+    property: await make.home(),
+  });
   return made.body.id as string;
 };
 
@@ -63,7 +68,12 @@ const paper = (who: Client, bytes = 1000) => who.post("/documents", { kind: "oth
 
 test("the stored bytes are right after upload, refusal and removal", async () => {
   const owner = await t.signIn("Counted seller");
-  const made = await owner.post("/offers", { intent: "sale", sellerRole: "owner", property: await make.home() });
+  const made = await owner.post("/offers", {
+    publicPlace: "1",
+    intent: "sale",
+    sellerRole: "owner",
+    property: await make.home(),
+  });
   const offerId = made.body.id as string;
   const file = await picture();
   const kept = await make.photo(owner, offerId, file);

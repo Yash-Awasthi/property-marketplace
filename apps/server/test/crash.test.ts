@@ -143,6 +143,7 @@ test("nothing is lost or doubled when the programs and the database are cut off"
   const lister = (async () => {
     for (; writing; listed++) {
       const reply = await seller("/offers", {
+        publicPlace: "1",
         intent: "sale",
         sellerRole: "owner",
         different: true,

@@ -77,3 +77,29 @@ export const numberKey = (value: string) =>
 /** Building names keep their numbers and lose words that people add or leave out. */
 export const buildingKey = (value: string) =>
   soundKey(plain(value).replace(/\b(apartments?|apts?|residency|society|building|tower|phase|the)\b/gi, " "));
+
+/** "Tower A", "Block-A" and "A" are one tower. */
+export const towerKey = (value: string) =>
+  numberKey(plain(value).replace(/\b(tower|block|wing|building|bldg)\b|टावर|टॉवर|ब्लॉक|विंग/gi, " "));
+
+/** "3rd floor" and "3" are one floor, and so are "ground" and "0". */
+export function floorKey(value: string): string {
+  const key = numberKey(plain(value).replace(/\bfloor\b|मंज़िल|मंजिल|तल/gi, " ")).replace(/(\d)(ST|ND|RD|TH)$/, "$1");
+  return /^(G|GF|GROUND)$/.test(key) ? "0" : key;
+}
+
+const BEFORE_A_PLACE = /^(lane|street|road|rd|gali|galli|sector|ward|phase|line|nh|sh|गली|सड़क|रोड|मार्ग|सेक्टर|वार्ड|फेज)$/i;
+
+/** Whether an address gives away the private number of a flat, such as "301, ABC Tower" or "A-301". */
+export function namesUnit(address: string, unit: string): boolean {
+  const key = numberKey(unit);
+  if (!/\d/.test(key)) return false;
+  const words = plain(address)
+    .split(/[\s,;:()]+/)
+    .filter(Boolean);
+  return words.some((word, index) => {
+    if (BEFORE_A_PLACE.test(words[index - 1] ?? "")) return false;
+    const parts = key.length > 2 ? word.split(/[-/]/) : [];
+    return [word, ...parts].some((part) => part && numberKey(part) === key);
+  });
+}
