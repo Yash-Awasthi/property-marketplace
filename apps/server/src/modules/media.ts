@@ -5,7 +5,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 import { audit } from "../audit.ts";
 import { decryptFile, same } from "../crypto.ts";
-import { asAccount, now, sql } from "../db.ts";
+import { asAccount, type Db, now, sql } from "../db.ts";
 import { env } from "../env.ts";
 import { AppError } from "../errors.ts";
 import { load, openSealed, publicRoot, size, stream, TooLarge, writePart } from "../files.ts";
@@ -93,6 +93,19 @@ export function tourAddress(link: string): string | null {
 
 const signature = (documentId: string, personId: string, expires: number) =>
   createHmac("sha256", Buffer.from(env.HASH_KEY, "hex")).update(`${documentId}|${personId}|${expires}`).digest();
+
+/** A number must look like one of some state. Whose it is, a reviewer finds out. */
+async function knownFormat(db: Db, kind: string, number: string) {
+  const key = kind === "rera_agent" ? "agent" : "project";
+  const { rows } = await sql<{ format: string | null }>`
+    select distinct on (state_code) rules -> 'registrationFormat' ->> ${key} as format
+    from state_rule_set where open_to_public order by state_code, version desc`.execute(db);
+  if (!rows.length || rows.some(({ format }) => !format || new RegExp(format).test(number))) return;
+  throw new AppError("BAD_REQUEST", {
+    fields: { reference: "This does not look like a registration number" },
+    problems: { reference: { code: "registration_format" } },
+  });
+}
 
 export async function media(app: FastifyInstance) {
   const { db } = app;
@@ -605,6 +618,7 @@ export async function media(app: FastifyInstance) {
         problems: { reference: { code: "needed" } },
       });
     }
+    if (body.reference && NUMBERED.has(body.kind)) await knownFormat(db, body.kind, body.reference);
     const saved = await change(request, async (trx, person) => {
       const document = await trx
         .selectFrom("document")

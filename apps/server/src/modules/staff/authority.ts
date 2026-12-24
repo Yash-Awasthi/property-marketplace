@@ -69,6 +69,7 @@ export function authority(app: FastifyInstance) {
       const row = await load(trx, id).forUpdate("authority").executeTakeFirst();
       if (!row) throw new AppError("NOT_FOUND");
       await refuseOwnCase(trx, person, row.sellerId, row.propertyId);
+      if (row.grantedBy === person.id) throw new AppError("NOT_ALLOWED");
       if (row.result !== "pending" || row.revokedAt) throw new AppError("WRONG_STEP");
       sameFile(row.documentId, body.documentId);
       if (
@@ -97,6 +98,12 @@ export function authority(app: FastifyInstance) {
         offerId: row.offerId,
         reason: body.reason,
       });
+      // The owner sent this paper, so they hear about it too.
+      if (row.grantedBy && row.kind === "title") {
+        await notify(trx, row.grantedBy, "offers", `authority_${body.result}`, `authority:${id}:decided`, {
+          reason: body.reason,
+        });
+      }
       return { result: body.result, status: await evaluateOffer(trx, row.offerId) };
     });
   });
@@ -109,6 +116,7 @@ export function authority(app: FastifyInstance) {
       const row = await load(trx, id).forUpdate("authority").executeTakeFirst();
       if (!row) throw new AppError("NOT_FOUND");
       await refuseOwnCase(trx, person, row.sellerId, row.propertyId);
+      if (row.grantedBy === person.id) throw new AppError("NOT_ALLOWED");
       if (row.result !== "passed" || row.revokedAt) throw new AppError("WRONG_STEP");
       await trx
         .updateTable("authority")

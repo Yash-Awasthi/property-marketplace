@@ -95,7 +95,12 @@ const ERRORS = {
     "Staff work opens only after signing in with a passkey. Add one in your settings, then sign in with it.",
     "कर्मचारी का काम केवल पासकी से साइन इन करने पर खुलता है। सेटिंग में पासकी जोड़ें, फिर उसी से साइन इन करें।",
   ],
-  IDENTITY_NEEDED: [403, "Both of you need an identity check first.", "पहले आप दोनों की पहचान की जाँच ज़रूरी है।"],
+  IDENTITY_NEEDED: [403, "An identity check is needed first.", "पहले पहचान की जाँच ज़रूरी है।"],
+  PHONE_NEEDED: [
+    403,
+    "The buyer needs to confirm a mobile number first.",
+    "पहले ख़रीदार को मोबाइल नंबर की पुष्टि करनी होगी।",
+  ],
   FILE_REFUSED: [422, "This file type or size is not accepted.", "इस प्रकार या आकार की फ़ाइल स्वीकार नहीं है।"],
   UPLOAD_OFFSET: [409, "Continue the upload from the saved position.", "अपलोड को सुरक्षित स्थान से आगे बढ़ाएँ।"],
   SECOND_PERSON: [403, "A different person must approve this.", "इसे किसी दूसरे व्यक्ति को स्वीकार करना होगा।"],
