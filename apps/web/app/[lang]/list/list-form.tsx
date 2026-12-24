@@ -2,6 +2,7 @@
 
 import dynamic from "next/dynamic";
 import { type FormEvent, useEffect, useRef, useState } from "react";
+import { PropertyMap } from "@/app/[lang]/property/[id]/parts";
 import { Choices, Field, Problem } from "@/components/forms";
 import type { Spot } from "@/components/map";
 import { PlaceInput } from "@/components/place-input";
@@ -12,18 +13,23 @@ import { area } from "@/lib/format";
 import type { Language } from "@/lib/site";
 import { factName, factValue, pick, ROLES, roleName, TYPES, typeName } from "@/lib/text";
 import type { Intent, Locality } from "@/lib/types";
+import { PinStep } from "./pin-step";
 
 const PlaceMap = dynamic(() => import("@/components/map").then((module) => module.PlaceMap), { ssr: false });
 
 interface Form {
+  step: number;
   intent: Intent | null;
   type: string | null;
   role: string | null;
   place: Locality | null;
   address: string;
   pinCode: string;
+  /** Where the person has put the pin. Until then the map opens on the middle of the place. */
   at: Spot | null;
+  placed: boolean;
   from: "map" | "device";
+  projectName: string;
   areaValue: string;
   areaUnit: string;
   bedrooms: string;
@@ -33,6 +39,7 @@ interface Form {
 }
 
 const EMPTY: Form = {
+  step: 1,
   intent: null,
   type: null,
   role: null,
@@ -40,7 +47,9 @@ const EMPTY: Form = {
   address: "",
   pinCode: "",
   at: null,
+  placed: false,
   from: "map",
+  projectName: "",
   areaValue: "",
   areaUnit: "sqft",
   bedrooms: "",
@@ -49,11 +58,28 @@ const EMPTY: Form = {
   details: {},
 };
 
-interface Match {
+/** Numbers that name one property. They are typed again rather than stored in the browser. */
+const UNSTORED = ["unit", "khasra", "ulpin", "municipalNumber"];
+const stored = (form: Form): Form => ({
+  ...form,
+  at: null,
+  placed: false,
+  from: "map",
+  boundary: [],
+  identity: Object.fromEntries(Object.entries(form.identity).filter(([key]) => !UNSTORED.includes(key))),
+});
+
+interface Candidate {
   id: string;
   typedAddress: string;
   areaSqft: number;
   metres?: number;
+}
+
+/** `same`: this property has a page. Otherwise likely matches, of which only public ones are listed. */
+interface Match {
+  same: boolean;
+  items: Candidate[];
 }
 
 const NUMBERS = ["roadWidthFt", "bathrooms", "floor", "totalFloors", "builtYear", "parking", "totalUnits"];
@@ -77,18 +103,29 @@ const FACTS: Record<string, string[]> = {
 /** The version of the text beside the box. The server knows it as settings.publicPlaceText. */
 const PUBLIC_PLACE = "1";
 
+/** Digits typed on a Hindi keyboard, as the server reads them. */
+const latin = (text: string) => text.replace(/[०-९]/g, (digit) => String(digit.charCodeAt(0) - 0x0966));
+
 export function ListForm({ lang }: { lang: Language }) {
   const t = pick(lang);
-  const [form, setForm, forget] = useKept<Form>("list-form", EMPTY);
-  const [step, setStep] = useKept("list-step", 1);
-  const [matches, setMatches] = useState<{ same: boolean; items: Match[] } | null>(null);
+  const [form, setForm, forget] = useKept<Form>("listing", EMPTY, stored);
+  const [matches, setMatches] = useState<Match | null>(null);
   const [drawing, setDrawing] = useState(false);
   const { busy, error, run, clear } = useAction();
   const heading = useRef<HTMLHeadingElement>(null);
   const moved = useRef(false);
+  /** The middle of the drawing map, where the button puts a corner. */
+  const aim = useRef<Spot | null>(null);
   const land = form.type === "plot" || form.type === "farmland";
   const unit = form.type === "flat" || form.type === "commercial_unit";
-  const change = (part: Partial<Form>) => setForm((old) => ({ ...old, ...part }));
+  // The pin is not stored, so after a reload it is placed again before the last step.
+  const step = form.step === 3 && !(form.place && form.placed) ? 2 : form.step;
+  // A match is about the details as they were, so it goes when one changes.
+  const change = (part: Partial<Form>) => {
+    setMatches(null);
+    setForm((old) => ({ ...old, ...part }));
+  };
+  const fault = (path: string) => error?.fields[path] ?? error?.fields[`property.${path}`];
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: focus follows the step
   useEffect(() => {
@@ -96,9 +133,10 @@ export function ListForm({ lang }: { lang: Language }) {
   }, [step]);
   const go = (next: number) => {
     moved.current = true;
-    clear();
-    setMatches(null);
-    setStep(next);
+    // Going back keeps what was wrong, to show it beside the field.
+    if (next > step) clear();
+    setDrawing(false);
+    change({ step: next });
   };
 
   const property = () => {
@@ -118,6 +156,7 @@ export function ListForm({ lang }: { lang: Language }) {
       latitude: form.at?.[1],
       locationFrom: form.from,
       area: { value: Number(form.areaValue.replace(/,/g, "")), unit: form.areaUnit },
+      ...(form.type === "project" && form.projectName.trim() && { projectName: form.projectName }),
       ...(form.bedrooms && { bedrooms: Number(form.bedrooms) }),
       ...(land && form.boundary.length > 2 && { boundary: form.boundary }),
       details,
@@ -140,13 +179,12 @@ export function ListForm({ lang }: { lang: Language }) {
           },
         });
         forget();
-        localStorage.removeItem("list-step");
         location.assign(`/${lang}/account/offers/${made.id}`);
       } catch (problem) {
         if (problem instanceof ApiError && problem.code === "ALREADY_LISTED") {
           location.assign(`/${lang}/account/offers/${problem.extra.offerId}`);
         } else if (problem instanceof ApiError && problem.code === "POSSIBLE_MATCH") {
-          setMatches({ same: false, items: problem.extra.candidates as Match[] });
+          setMatches({ same: false, items: problem.extra.candidates as Candidate[] });
         } else throw problem;
       }
     });
@@ -158,7 +196,7 @@ export function ListForm({ lang }: { lang: Language }) {
       return;
     }
     const reply = await run(() =>
-      api<{ result: string; property?: Match; candidates?: Match[] }>("/properties/match", {
+      api<{ result: string; property?: Candidate; candidates?: Candidate[] }>("/properties/match", {
         method: "POST",
         body: property(),
       }),
@@ -173,26 +211,23 @@ export function ListForm({ lang }: { lang: Language }) {
       });
   };
 
-  const locate = () =>
-    navigator.geolocation?.getCurrentPosition(
-      ({ coords }) => change({ at: [coords.longitude, coords.latitude], from: "device" }),
-      () => {},
-      { enableHighAccuracy: true, timeout: 15_000 },
-    );
-
-  const text = (key: string, label: string, help?: string) => (
-    <Field label={label} help={help} fault={error?.fields[`identity.${key}`]}>
+  const text = (key: string, label: string, help?: string, required?: boolean) => (
+    <Field label={label} help={help} fault={fault(`identity.${key}`)}>
       {(field) => (
         <input
           {...field}
           className={ui.input}
-          maxLength={120}
+          maxLength={key === "building" || key === "street" ? 120 : 60}
+          required={required}
+          autoComplete="off"
           value={form.identity[key] ?? ""}
           onChange={(event) => change({ identity: { ...form.identity, [key]: event.target.value } })}
         />
       )}
     </Field>
   );
+
+  const corners = (boundary: Spot[]) => change({ boundary });
 
   return (
     <section className={ui.section}>
@@ -208,7 +243,9 @@ export function ListForm({ lang }: { lang: Language }) {
           className={ui.stack}
           onSubmit={(event) => {
             event.preventDefault();
-            go(2);
+            // Asked for now: the pin and the flat number typed later would not survive the trip.
+            if (looksSignedIn()) go(2);
+            else location.assign(signInPath(lang));
           }}
         >
           <Choices
@@ -224,7 +261,7 @@ export function ListForm({ lang }: { lang: Language }) {
             label={t("Type", "प्रकार")}
             value={form.type}
             options={Object.keys(TYPES).map((key) => [key, typeName(lang, key)] as const)}
-            onChange={(type) => change({ type, details: {}, identity: {}, boundary: [] })}
+            onChange={(type) => change({ type, details: {}, identity: {}, boundary: [], projectName: "" })}
           />
           <Choices
             label={t("You are the", "आप हैं")}
@@ -249,10 +286,20 @@ export function ListForm({ lang }: { lang: Language }) {
           <PlaceInput
             lang={lang}
             value={form.place}
-            onChange={(place) => change({ place, at: [place.longitude, place.latitude], from: "map" })}
+            onChange={(place) => change({ place, at: null, placed: false, boundary: [] })}
+            onClear={() => change({ place: null, at: null, placed: false, boundary: [] })}
           />
+          {[fault("localityId"), fault("district")].map(
+            (message) =>
+              message && (
+                <p key={message} className={ui.fault}>
+                  {message}
+                </p>
+              ),
+          )}
           <Field
             label={t("Full address", "पूरा पता")}
+            fault={fault("typedAddress")}
             help={
               unit
                 ? t(
@@ -276,7 +323,7 @@ export function ListForm({ lang }: { lang: Language }) {
               />
             )}
           </Field>
-          <Field label={t("PIN code", "पिन कोड")}>
+          <Field label={t("PIN code", "पिन कोड")} fault={fault("pinCode")}>
             {(field) => (
               <input
                 {...field}
@@ -285,55 +332,22 @@ export function ListForm({ lang }: { lang: Language }) {
                 inputMode="numeric"
                 pattern="[1-9][0-9]{5}"
                 value={form.pinCode}
-                onChange={(event) => change({ pinCode: event.target.value })}
+                onChange={(event) => change({ pinCode: latin(event.target.value) })}
               />
             )}
           </Field>
-          {form.at && (
-            <div className={ui.stack}>
-              <div>
-                <h3>{t("Put the pin on the exact spot", "निशान सही जगह पर रखें")}</h3>
-                <p className={ui.help}>
-                  {t(
-                    "Move the map until the point of the pin is on the property.",
-                    "नक्शा खिसकाएँ, जब तक निशान की नोक संपत्ति पर न आ जाए।",
-                  )}
-                </p>
-              </div>
-              <PlaceMap
-                lang={lang}
-                label={t("Map for placing the pin", "निशान लगाने का नक्शा")}
-                center={form.at}
-                zoom={16}
-                onPin={(at) => change({ at, from: "map" })}
-              />
-              <div className={ui.two}>
-                {([1, 0] as const).map((axis) => (
-                  <Field key={axis} label={axis ? t("Latitude", "अक्षांश") : t("Longitude", "देशांतर")}>
-                    {(field) => (
-                      <input
-                        {...field}
-                        className={ui.input}
-                        type="number"
-                        step="any"
-                        required
-                        value={form.at![axis]}
-                        onChange={(event) => {
-                          const at: Spot = [...form.at!];
-                          at[axis] = event.target.valueAsNumber || at[axis];
-                          change({ at, from: "map" });
-                        }}
-                      />
-                    )}
-                  </Field>
-                ))}
-              </div>
-              <button type="button" className={`${ui.button} ${ui.quiet}`} onClick={locate}>
-                {t("I am there now: use my location", "मैं अभी वहीं हूँ: मेरी जगह लें")}
-              </button>
-            </div>
+          {form.place && (
+            <PinStep
+              key={form.place.id}
+              lang={lang}
+              centre={[form.place.longitude, form.place.latitude]}
+              at={form.at}
+              placed={form.placed}
+              onMove={(at, from) => change({ at, from, placed: false })}
+              onPlaced={(placed) => change({ placed })}
+            />
           )}
-          <Buttons back={() => go(1)} lang={lang} disabled={!form.place || !form.at} />
+          <Buttons back={() => go(1)} lang={lang} disabled={!form.place || !form.placed} />
         </form>
       )}
 
@@ -354,7 +368,7 @@ export function ListForm({ lang }: { lang: Language }) {
           )}
           {unit && (
             <>
-              {text("building", t("Building or project", "इमारत या प्रोजेक्ट"))}
+              {text("building", t("Building or project", "इमारत या प्रोजेक्ट"), undefined, true)}
               <div className={ui.two}>
                 {text("tower", t("Tower, if any", "टावर, यदि हो"))}
                 {text("floor", t("Floor", "मंज़िल"))}
@@ -362,11 +376,28 @@ export function ListForm({ lang }: { lang: Language }) {
                   "unit",
                   t("Flat or unit number", "फ़्लैट या यूनिट नंबर"),
                   t("Only you and our staff see it", "केवल आप और हमारे कर्मचारी देखते हैं"),
+                  true,
                 )}
               </div>
             </>
           )}
-          {form.type === "project" && text("reraNumber", t("RERA number", "रेरा नंबर"))}
+          {form.type === "project" && (
+            <>
+              <Field label={t("Name of the project", "प्रोजेक्ट का नाम")} fault={fault("projectName")}>
+                {(field) => (
+                  <input
+                    {...field}
+                    className={ui.input}
+                    required
+                    maxLength={120}
+                    value={form.projectName}
+                    onChange={(event) => change({ projectName: event.target.value })}
+                  />
+                )}
+              </Field>
+              {text("reraNumber", t("RERA number", "रेरा नंबर"))}
+            </>
+          )}
           {(form.type === "home" || form.type === "building") && (
             <>
               {text("municipalNumber", t("Municipal property number, if you have it", "नगर निगम का संपत्ति नंबर, यदि हो"))}
@@ -379,7 +410,7 @@ export function ListForm({ lang }: { lang: Language }) {
           )}
 
           <div className={ui.two}>
-            <Field label={t("Area", "क्षेत्रफल")} fault={error?.fields["area.value"]}>
+            <Field label={t("Area", "क्षेत्रफल")} fault={fault("area.value")}>
               {(field) => (
                 <input
                   {...field}
@@ -387,7 +418,7 @@ export function ListForm({ lang }: { lang: Language }) {
                   required
                   inputMode="decimal"
                   value={form.areaValue}
-                  onChange={(event) => change({ areaValue: event.target.value })}
+                  onChange={(event) => change({ areaValue: latin(event.target.value) })}
                 />
               )}
             </Field>
@@ -404,7 +435,7 @@ export function ListForm({ lang }: { lang: Language }) {
               )}
             </Field>
             {!land && form.type !== "project" && form.type !== "commercial_unit" && (
-              <Field label={t("Bedrooms", "बेडरूम")}>
+              <Field label={t("Bedrooms", "बेडरूम")} fault={fault("bedrooms")}>
                 {(field) => (
                   <input
                     {...field}
@@ -426,36 +457,71 @@ export function ListForm({ lang }: { lang: Language }) {
                 <h3>{t("Boundary", "सीमा")}</h3>
                 <p className={ui.help}>
                   {t(
-                    "Tap each corner in order. It lets us find overlapping plots.",
-                    "हर कोने को क्रम से छुएँ। इससे हम एक-दूसरे पर चढ़े प्लॉट पहचानते हैं।",
+                    "Tap each corner in order, or move the map and use the button. It lets us find overlapping plots.",
+                    "हर कोने को क्रम से छुएँ, या नक्शा खिसकाकर बटन दबाएँ। इससे हम एक-दूसरे पर चढ़े प्लॉट पहचानते हैं।",
                   )}
                 </p>
+                {fault("boundary") && <p className={ui.fault}>{fault("boundary")}</p>}
               </div>
-              {drawing ? (
+              {drawing && (
                 <PlaceMap
                   lang={lang}
                   label={t("Map for drawing the boundary", "सीमा बनाने का नक्शा")}
                   center={form.at}
                   zoom={18}
                   shape={form.boundary}
-                  onShape={(boundary) => change({ boundary })}
+                  onShape={corners}
+                  onPin={(at) => {
+                    aim.current = at;
+                  }}
                 />
-              ) : (
-                <button type="button" className={`${ui.button} ${ui.quiet}`} onClick={() => setDrawing(true)}>
-                  {form.boundary.length ? t("Change the boundary", "सीमा बदलें") : t("Draw the boundary", "सीमा बनाएँ")}
-                </button>
               )}
-              {form.boundary.length > 0 && (
-                <div className={ui.row}>
-                  <p>{t(`${form.boundary.length} corners`, `${form.boundary.length} कोने`)}</p>
+              <p role="status">{t(`${form.boundary.length} corners`, `${form.boundary.length} कोने`)}</p>
+              <div className={ui.row}>
+                {drawing ? (
+                  <>
+                    <button
+                      type="button"
+                      className={ui.button}
+                      onClick={() => corners([...form.boundary, aim.current ?? form.at!])}
+                    >
+                      {t("Put a corner under the pin", "निशान की जगह कोना रखें")}
+                    </button>
+                    <button type="button" className={`${ui.button} ${ui.quiet}`} onClick={() => setDrawing(false)}>
+                      {t("Done", "हो गया")}
+                    </button>
+                  </>
+                ) : (
                   <button
                     type="button"
                     className={`${ui.button} ${ui.quiet}`}
-                    onClick={() => change({ boundary: form.boundary.slice(0, -1) })}
+                    onClick={() => {
+                      aim.current = null;
+                      setDrawing(true);
+                    }}
                   >
-                    {t("Remove the last corner", "आखिरी कोना हटाएँ")}
+                    {form.boundary.length ? t("Change the boundary", "सीमा बदलें") : t("Draw the boundary", "सीमा बनाएँ")}
                   </button>
-                </div>
+                )}
+                <button
+                  type="button"
+                  className={`${ui.button} ${ui.quiet}`}
+                  disabled={!form.boundary.length}
+                  onClick={() => corners(form.boundary.slice(0, -1))}
+                >
+                  {t("Undo", "पिछला हटाएँ")}
+                </button>
+                <button
+                  type="button"
+                  className={`${ui.button} ${ui.quiet}`}
+                  disabled={!form.boundary.length}
+                  onClick={() => corners([])}
+                >
+                  {t("Clear", "सब हटाएँ")}
+                </button>
+              </div>
+              {form.boundary.length > 0 && form.boundary.length < 3 && (
+                <p className={ui.help}>{t("A boundary needs three corners.", "सीमा के लिए तीन कोने चाहिए।")}</p>
               )}
             </div>
           )}
@@ -464,7 +530,7 @@ export function ListForm({ lang }: { lang: Language }) {
             <summary>{t("More facts", "और जानकारी")}</summary>
             <div className={`${ui.two} ${ui.section}`}>
               {(FACTS[form.type ?? ""] ?? []).map((key) => (
-                <Field key={key} label={factName(lang, key)} fault={error?.fields[`details.${key}`]}>
+                <Field key={key} label={factName(lang, key)} fault={fault(`details.${key}`)}>
                   {(field) => {
                     const value = form.details[key] ?? "";
                     const set = (next: string) => change({ details: { ...form.details, [key]: next } });
@@ -493,22 +559,43 @@ export function ListForm({ lang }: { lang: Language }) {
             </div>
           </details>
 
-          <label className={ui.row}>
-            <input type="checkbox" required />
-            <span>
-              {t(
-                "I agree that the exact place is shown on the public map while this offer is public. The flat number stays private.",
-                "मैं सहमत हूँ कि प्रस्ताव के सार्वजनिक रहने तक नक्शे पर ठीक जगह दिखाई जाए। फ़्लैट नंबर निजी रहता है।",
-              )}
-            </span>
-          </label>
+          {form.at && (
+            <div className={ui.stack}>
+              <div>
+                <h3>{t("Buyers will see this", "खरीदार यह देखेंगे")}</h3>
+                <p>
+                  {t(
+                    "Everybody will see the exact place of your property on this map, even without an account.",
+                    "आपकी संपत्ति की ठीक जगह इस नक्शे पर सबको दिखेगी, बिना खाते वालों को भी।",
+                  )}
+                </p>
+              </div>
+              <PropertyMap
+                key={`${form.at.join()};${form.boundary.join()}`}
+                lang={lang}
+                at={form.at}
+                shape={form.boundary}
+              />
+              <label className={ui.tick}>
+                <input type="checkbox" required onChange={() => setMatches(null)} />
+                <span>
+                  {t(
+                    "Yes, show the exact place to everybody while this offer is public. The flat number stays private.",
+                    "हाँ, प्रस्ताव के सार्वजनिक रहने तक ठीक जगह सबको दिखाएँ। फ़्लैट नंबर निजी रहता है।",
+                  )}
+                </span>
+              </label>
+            </div>
+          )}
           <Problem error={error} lang={lang} />
           {matches && (
             <div className={ui.note} role="status">
               <h3>
                 {matches.same
                   ? t("This property already has a page", "इस संपत्ति का पेज पहले से है")
-                  : t("Is it one of these?", "क्या यह इनमें से एक है?")}
+                  : matches.items.length
+                    ? t("Is it one of these?", "क्या यह इनमें से एक है?")
+                    : t("Our staff will look at it", "हमारे कर्मचारी इसे देखेंगे")}
               </h3>
               <p>
                 {matches.same
@@ -516,10 +603,15 @@ export function ListForm({ lang }: { lang: Language }) {
                       "You can add your own offer to it, with your own price and photos.",
                       "आप उसी पर अपना प्रस्ताव, अपनी कीमत और फ़ोटो के साथ जोड़ सकते हैं।",
                     )
-                  : t(
-                      "These are very close to your pin and about the same size.",
-                      "ये आपके निशान के बहुत पास और लगभग उतनी ही बड़ी हैं।",
-                    )}
+                  : matches.items.length
+                    ? t(
+                        "These are very close to your pin and about the same size. If yours is another one, our staff will compare them before it is public.",
+                        "ये आपके निशान के बहुत पास और लगभग उतनी ही बड़ी हैं। आपकी अलग है, तो सार्वजनिक होने से पहले हमारे कर्मचारी तुलना करेंगे।",
+                      )
+                    : t(
+                        "Our staff will look at your listing before it is public.",
+                        "सार्वजनिक होने से पहले हमारे कर्मचारी आपकी लिस्टिंग देखेंगे।",
+                      )}
               </p>
               <ul className={ui.items}>
                 {matches.items.map((item) => (
@@ -539,27 +631,31 @@ export function ListForm({ lang }: { lang: Language }) {
                   </li>
                 ))}
               </ul>
-              {!matches.same && (
+              <div className={ui.row}>
+                {!matches.same && (
+                  <button
+                    type="button"
+                    className={`${ui.button} ${ui.quiet}`}
+                    disabled={busy}
+                    onClick={() => create({ different: true })}
+                  >
+                    {t("Mine is a different place: send it", "मेरी जगह अलग है: भेजें")}
+                  </button>
+                )}
                 <button
                   type="button"
                   className={`${ui.button} ${ui.quiet}`}
-                  disabled={busy}
-                  onClick={() => create({ different: true })}
+                  onClick={() => {
+                    setMatches(null);
+                    heading.current?.focus();
+                  }}
                 >
-                  {t("No, mine is a different place", "नहीं, मेरी जगह अलग है")}
+                  {t("Change my details", "अपनी जानकारी बदलें")}
                 </button>
-              )}
-              {!matches.same && (
-                <p className={ui.help}>
-                  {t(
-                    "A reviewer will compare them before yours is public.",
-                    "आपकी संपत्ति दिखने से पहले जाँचकर्ता तुलना करेगा।",
-                  )}
-                </p>
-              )}
+              </div>
             </div>
           )}
-          {!matches && <Buttons back={() => go(2)} lang={lang} disabled={busy} />}
+          <Buttons back={() => go(2)} lang={lang} disabled={busy} />
         </form>
       )}
     </section>
