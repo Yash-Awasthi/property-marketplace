@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { api } from "@/lib/api";
 import type { Language } from "@/lib/site";
 import { pick } from "@/lib/text";
@@ -12,10 +12,13 @@ export function PlaceInput({
   lang,
   value,
   onChange,
+  onClear,
 }: {
   lang: Language;
   value: Locality | null;
   onChange: (place: Locality) => void;
+  /** Called when new typing makes the chosen place no longer the one in the field. */
+  onClear?: () => void;
 }) {
   const t = pick(lang);
   const id = useId();
@@ -24,7 +27,17 @@ export function PlaceInput({
   const [items, setItems] = useState<Locality[] | null>(null);
   const [active, setActive] = useState(-1);
   const chosen = value ? nameOf(value) : "";
-  useEffect(() => setText(chosen), [chosen]);
+  const input = useRef<HTMLInputElement>(null);
+  const cleared = useRef(false);
+  useEffect(() => {
+    // A choice cleared by typing must not wipe what is being typed.
+    if (cleared.current && !chosen) cleared.current = false;
+    else setText(chosen);
+  }, [chosen]);
+
+  // A form cannot be sent with words that are not a chosen place.
+  const unpicked = text && text !== chosen ? t("Choose a place from the list", "सूची से जगह चुनें") : "";
+  useEffect(() => input.current?.setCustomValidity(unpicked), [unpicked]);
 
   useEffect(() => {
     const query = text.trim();
@@ -51,6 +64,7 @@ export function PlaceInput({
   }, [text, chosen]);
 
   const take = (place: Locality) => {
+    cleared.current = false;
     onChange(place);
     setText(nameOf(place));
     setItems(null);
@@ -60,6 +74,7 @@ export function PlaceInput({
     <div className={ui.field}>
       <label htmlFor={id}>{t("Locality or village", "मोहल्ला या गाँव")}</label>
       <input
+        ref={input}
         id={id}
         className={ui.input}
         required
@@ -70,9 +85,16 @@ export function PlaceInput({
         aria-activedescendant={active >= 0 ? `${id}-${active}` : undefined}
         autoComplete="off"
         value={text}
-        onChange={(event) => setText(event.target.value)}
+        onChange={(event) => {
+          setText(event.target.value);
+          if (value && onClear && event.target.value !== chosen) {
+            cleared.current = true;
+            onClear();
+          }
+        }}
         onKeyDown={(event) => {
-          if (!items?.length) return;
+          // While a Hindi keyboard is composing a word, the keys belong to it.
+          if (!items?.length || event.nativeEvent.isComposing) return;
           if (event.key === "ArrowDown" || event.key === "ArrowUp") {
             event.preventDefault();
             setActive((active + (event.key === "ArrowDown" ? 1 : -1) + items.length) % items.length);

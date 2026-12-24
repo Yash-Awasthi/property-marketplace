@@ -234,6 +234,8 @@ const QUEUES: Record<string, Queue> = {
           "siteVisit.proposedTimes",
           "siteVisit.acceptedAt",
           "siteVisit.createdAt as since",
+          // Entered by hand: another person must confirm the place.
+          sql<string | null>`site_visit.findings -> 'waiting' ->> 'staffId'`.as("waitsForSecond"),
           "offer.id as offerId",
           "property.typedAddress",
           "property.latitude",

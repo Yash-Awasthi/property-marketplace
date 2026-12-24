@@ -4,13 +4,16 @@ export function trustReport(app: FastifyInstance) {
   const { db } = app;
 
   app.get("/trust-report", async () => {
-    const items = await db
+    const months = await db
       .selectFrom("trustReport")
-      .where("publishedAt", "is not", null)
       .select(["month", "figures", "method", "publishedAt"])
       .orderBy("month", "desc")
-      .limit(36)
+      .limit(37)
       .execute();
-    return { items };
+    return {
+      items: months.filter((report) => report.publishedAt).slice(0, 36),
+      /** The month that has not ended, counted so far. */
+      running: months.find((report) => !report.publishedAt) ?? null,
+    };
   });
 }

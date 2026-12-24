@@ -54,7 +54,7 @@ test("the deposit limit and the smallest farm plot are enforced", async () => {
   const fine = await t.signIn("Fair landlord");
   const { offerId, status } = await make.live(fine, { intent: "rent", terms: { depositPaise: 60_000_00 } });
   expect(status).toBe("live");
-  const raised = await fine.patch(`/offers/${offerId}`, { depositPaise: 80_000_00 });
+  const raised = await fine.patch(`/offers/${offerId}`, { depositPaise: 80_000_00 }, await make.version(offerId));
   expect(raised.body).toMatchObject({ code: "DEPOSIT_TOO_HIGH", mostPaise: 60_000_00 });
 
   const farmer = await t.signIn("Farmer");
@@ -106,9 +106,17 @@ test("two people who both prove identity and claim ownership freeze the property
 test("phone numbers and unfair preferences send a live offer back to review", async () => {
   const seller = await t.signIn("Words");
   const { offerId } = await make.live(seller);
-  const edited = await seller.patch(`/offers/${offerId}`, { description: "Only for Hindu family. Call 98765 43210" });
+  const edited = await seller.patch(
+    `/offers/${offerId}`,
+    { description: "Only for Hindu family. Call 98765 43210" },
+    await make.version(offerId),
+  );
   expect(edited.body.status).toBe("checking");
-  const fixed = await seller.patch(`/offers/${offerId}`, { description: "Any family is welcome." });
+  const fixed = await seller.patch(
+    `/offers/${offerId}`,
+    { description: "Any family is welcome." },
+    await make.version(offerId),
+  );
   expect(fixed.body.status).toBe("live");
 });
 

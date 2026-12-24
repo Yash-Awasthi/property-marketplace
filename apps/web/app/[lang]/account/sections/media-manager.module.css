@@ -40,3 +40,12 @@
 .small:hover {
   border-color: var(--pond);
 }
+
+.small[aria-disabled="true"] {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.grid li[draggable="true"] {
+  cursor: grab;
+}

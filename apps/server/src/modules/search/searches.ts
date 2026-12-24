@@ -1,6 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { now } from "../../db.ts";
+import { now, sql } from "../../db.ts";
 import { AppError } from "../../errors.ts";
 import { change, idParam, limit, signedIn } from "../../http.ts";
 import { filters } from "./filters.ts";
@@ -8,11 +8,12 @@ import { filters } from "./filters.ts";
 export function searches(app: FastifyInstance) {
   const { db } = app;
 
+  const chosen = z
+    .record(z.string(), z.string().max(4000))
+    .refine((value) => filters.safeParse(value).success, "Unknown filter");
   const searchBody = z.object({
     name: z.string().trim().min(1).max(80),
-    filters: z
-      .record(z.string(), z.string().max(4000))
-      .refine((value) => filters.safeParse(value).success, "Unknown filter"),
+    filters: chosen,
     frequency: z.enum(["instant", "daily", "weekly", "off"]).default("daily"),
   });
 
@@ -51,6 +52,7 @@ export function searches(app: FastifyInstance) {
     const body = z
       .strictObject({
         name: z.string().trim().min(1).max(80),
+        filters: chosen,
         frequency: z.enum(["instant", "daily", "weekly", "off"]),
       })
       .partial()
@@ -59,7 +61,14 @@ export function searches(app: FastifyInstance) {
     const saved = await change(request, (trx, person) =>
       trx
         .updateTable("savedSearch")
-        .set(body)
+        .set({
+          name: body.name,
+          frequency: body.frequency,
+          // Alerts start from now for new filters, and for a search that was off.
+          ...(body.filters && { filters: JSON.stringify(body.filters), seenUntil: now }),
+          ...(!body.filters &&
+            body.frequency && { seenUntil: sql<Date>`case when frequency = 'off' then now() else seen_until end` }),
+        })
         .where("id", "=", id)
         .where("accountId", "=", person.id)
         .returning(["id", "name", "filters", "frequency"])

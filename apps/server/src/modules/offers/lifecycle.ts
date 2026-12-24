@@ -1,19 +1,55 @@
-import type { FastifyInstance, FastifyRequest } from "fastify";
+import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { lock, now } from "../../db.ts";
+import { lock, now, sql, type Trx } from "../../db.ts";
 import { AppError } from "../../errors.ts";
-import { change, idParam } from "../../http.ts";
+import { change, idParam, signedIn } from "../../http.ts";
 import { announce } from "../../live.ts";
 import { notify } from "../../notify.ts";
-import { evaluateOffer, loadOffer, refuseUnlawful, setStatus } from "../../publishing.ts";
-import { fullOffer, missing, OPEN, ownOffer, terms } from "./shared.ts";
+import { evaluateOffer, loadOffer, missingTerms, refuseUnlawful, setStatus } from "../../publishing.ts";
+import { askOwner, closeOthers, consentingOwner, type SaleReason } from "../../sales.ts";
+import { settings } from "../../settings.ts";
+import { preview } from "./preview.ts";
+import { changeProperty, propertyChange } from "./property.ts";
+import { checkVersion, fullOffer, missing, OPEN, ownOffer, terms } from "./shared.ts";
 
-function checkVersion(request: FastifyRequest, version: number) {
-  const seen = request.headers["if-match"]?.replace(/\D/g, "");
-  if (seen && Number(seen) !== version) throw new AppError("CHANGED", { extra: { version } });
+const FIELD: Record<string, string> = {
+  price: "pricePaise",
+  deposit: "depositPaise",
+  maintenance: "maintenancePaise",
+  available_from: "availableFrom",
+  notice_period: "noticePeriodDays",
+  tribal_land: "tribalLand",
+};
+
+/** After draft a price or a compulsory term can be changed, never cleared. */
+async function refuseCleared(trx: Trx, offerId: string, body: Partial<z.infer<typeof terms>>) {
+  const left = missingTerms({ ...(await loadOffer(trx, offerId))!, ...body });
+  if (body.tribalLand === null) left.push("tribal_land");
+  if (!left.length) return;
+  const fields = left.map((item) => FIELD[item]!);
+  throw new AppError("PRICE_NEEDED", {
+    fields: Object.fromEntries(fields.map((field) => [field, "Give this term"])),
+    problems: Object.fromEntries(fields.map((field) => [field, { code: "needed" }])),
+    extra: { missing: left },
+  });
+}
+
+async function checkedOwnerOf(trx: Trx, offer: { id: string; sellerRole: string }) {
+  if (offer.sellerRole !== "owner") return false;
+  const passed = await trx
+    .selectFrom("authority")
+    .where("offerId", "=", offer.id)
+    .where("result", "=", "passed")
+    .where("revokedAt", "is", null)
+    .select("id")
+    .limit(1)
+    .executeTakeFirst();
+  return passed !== undefined;
 }
 
 export async function lifecycle(app: FastifyInstance) {
+  const { db } = app;
+
   app.patch("/offers/:id", async (request) => {
     const { id } = idParam.parse(request.params);
     const body = terms.partial().parse(request.body);
@@ -21,6 +57,8 @@ export async function lifecycle(app: FastifyInstance) {
       const offer = await ownOffer(trx, person, id);
       checkVersion(request, offer.version);
       if (!(OPEN as readonly string[]).includes(offer.status)) throw new AppError("WRONG_STEP");
+      // Before saving: the database refuses a public offer without its terms.
+      if (offer.status !== "draft") await refuseCleared(trx, id, body);
       await trx
         .updateTable("offer")
         .set((eb) => ({ ...body, updatedAt: now, version: eb("version", "+", 1) }))
@@ -47,6 +85,18 @@ export async function lifecycle(app: FastifyInstance) {
       }
       return fullOffer(trx, person, id);
     });
+  });
+
+  app.patch("/offers/:id/property", { config: { who: "active" } }, async (request) => {
+    const { id } = idParam.parse(request.params);
+    const body = propertyChange.parse(request.body);
+    return change(request, (trx, person) => changeProperty(trx, request, person, id, body));
+  });
+
+  app.get("/offers/:id/preview", async (request) => {
+    const { id } = idParam.parse(request.params);
+    const person = signedIn(request);
+    return preview(db, person, id);
   });
 
   app.post("/offers/:id/submit", async (request) => {
@@ -94,49 +144,89 @@ export async function lifecycle(app: FastifyInstance) {
       await setStatus(trx, id, "closed", reason);
       if (reason === "withdrawn" || !wasPublic) return { closed: [id] };
 
-      const others = await trx
+      if (await checkedOwnerOf(trx, offer)) {
+        return { closed: [id, ...(await closeOthers(trx, offer, reason, person.id))] };
+      }
+      const owner = offer.sellerRole === "broker" ? await consentingOwner(trx, id) : null;
+      if (owner && owner !== person.id) await askOwner(trx, id, person.id, owner, reason);
+      const owners = await trx
         .selectFrom("offer")
         .where("propertyId", "=", offer.propertyId)
         .where("intent", "=", offer.intent)
         .where("status", "in", ["checking", "live", "paused"])
-        .select(["id", "sellerId", "sellerRole"])
+        .where("sellerRole", "=", "owner")
+        .select(["id", "sellerId"])
         .orderBy("id")
         .execute();
-      const checkedOwner =
-        offer.sellerRole === "owner" &&
-        (await trx
-          .selectFrom("authority")
-          .where("offerId", "=", id)
-          .where("result", "=", "passed")
-          .where("revokedAt", "is", null)
-          .select("id")
-          .limit(1)
-          .executeTakeFirst());
-      if (!checkedOwner) {
-        for (const owner of others.filter((other) => other.sellerRole === "owner")) {
-          await notify(trx, owner.sellerId, "offers", "confirm_sold", `sold:${id}`, { offerId: owner.id, reason });
-        }
-        return { closed: [id], ownerMustConfirm: true };
+      for (const other of owners) {
+        // The owner who was asked above gets one notice, not two.
+        if (other.sellerId === owner) continue;
+        await notify(trx, other.sellerId, "offers", "confirm_sold", `sold:${id}`, { offerId: other.id, reason });
       }
-      for (const other of others) {
-        await setStatus(trx, other.id, "closed", reason);
-        await notify(trx, other.sellerId, "offers", "owner_closed", `closed:${other.id}`, {
-          offerId: other.id,
-          reason,
-        });
+      return { closed: [id], ownerMustConfirm: true };
+    });
+  });
+
+  /** The questions that wait for this person as the owner. */
+  app.get("/me/sale-reports", async (request) => {
+    const person = signedIn(request);
+    const items = await db
+      .selectFrom("saleReport")
+      .innerJoin("offer", "offer.id", "saleReport.offerId")
+      .innerJoin("account", "account.id", "saleReport.reportedBy")
+      .innerJoin("property", "property.id", "offer.propertyId")
+      .innerJoin("locality", "locality.id", "property.localityId")
+      .where("saleReport.ownerId", "=", person.id)
+      .where("saleReport.answer", "is", null)
+      .select([
+        "saleReport.id",
+        "saleReport.offerId",
+        "saleReport.reason",
+        "saleReport.answerBy",
+        "saleReport.createdAt",
+        "account.displayName as sellerName",
+        "offer.propertyId",
+        "property.type",
+        "locality.nameEn",
+        "locality.nameHi",
+      ])
+      .orderBy("saleReport.answerBy")
+      .execute();
+    return { items };
+  });
+
+  app.post("/me/sale-reports/:id", { config: { who: "restricted" } }, async (request) => {
+    const { id } = idParam.parse(request.params);
+    const { answer } = z.object({ answer: z.enum(["yes", "no"]) }).parse(request.body);
+    return change(request, async (trx, person) => {
+      const report = await trx
+        .selectFrom("saleReport")
+        .innerJoin("offer", "offer.id", "saleReport.offerId")
+        .where("saleReport.id", "=", id)
+        .where("saleReport.ownerId", "=", person.id)
+        .select(["offer.id", "offer.propertyId", "offer.intent", "saleReport.reason", "saleReport.answer"])
+        .forUpdate("saleReport")
+        .executeTakeFirst();
+      if (!report) throw new AppError("NOT_FOUND");
+      if (report.answer !== null) throw new AppError("WRONG_STEP");
+      await trx.updateTable("saleReport").set({ answer, answeredAt: now }).where("id", "=", id).execute();
+      if (answer === "yes") {
+        return { closed: await closeOthers(trx, report, report.reason as SaleReason, person.id) };
       }
-      const savers = await trx
-        .selectFrom("savedProperty")
-        .where("propertyId", "=", offer.propertyId)
-        .select("accountId")
+      const hours = settings.complaint.resolveDays * 24;
+      await trx
+        .insertInto("complaint")
+        .values({
+          raisedBy: person.id,
+          category: "wrong_details",
+          subjectType: "offer",
+          subjectId: report.id,
+          description: `The seller reported this property as ${report.reason}. The owner says that it is not.`,
+          acknowledgeBy: sql<Date>`now() + make_interval(hours => ${Math.min(hours, settings.complaint.acknowledgeHours)})`,
+          resolveBy: sql<Date>`now() + make_interval(hours => ${hours})`,
+        })
         .execute();
-      for (const { accountId } of savers) {
-        await notify(trx, accountId, "alerts", "saved_closed", `closed:${offer.propertyId}:${id}`, {
-          propertyId: offer.propertyId,
-          reason,
-        });
-      }
-      return { closed: [id, ...others.map((other) => other.id)] };
+      return { closed: [] };
     });
   });
 
