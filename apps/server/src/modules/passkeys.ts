@@ -15,8 +15,7 @@ import { change, limit, type Person, requireFresh, signedIn } from "../http.ts";
 import { notify } from "../notify.ts";
 import { recordSecurity } from "../security.ts";
 import { settings } from "../settings.ts";
-import { freshUntil } from "./identity/fresh.ts";
-import { startSession } from "./identity.ts";
+import { freshUntil, startSession } from "./identity.ts";
 
 const rpID = new URL(env.SITE_URL).hostname;
 const answer = z.looseObject({
