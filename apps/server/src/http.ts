@@ -50,8 +50,12 @@ const CHANGES = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 /** Nothing here depends on who asks, so nobody is looked up. */
 const QUIET = /^\/(health\/|metrics$|v1\/files\/)/;
 
-export const languageOf = (request: FastifyRequest) =>
-  request.person?.language ?? (request.headers["accept-language"]?.startsWith("hi") ? "hi" : "en");
+export const languageOf = (request: FastifyRequest) => {
+  const asked = request.headers["accept-language"];
+  // Our pages name one language, which is that of the page. A browser sends a list.
+  if (asked === "hi" || asked === "en") return asked;
+  return request.person?.language ?? (asked?.startsWith("hi") ? "hi" : "en");
+};
 
 const file = env.LOG_DIR ? dailyLog(env.LOG_DIR, "api") : undefined;
 const logger: FastifyServerOptions["logger"] = env.NODE_ENV !== "test" && {
