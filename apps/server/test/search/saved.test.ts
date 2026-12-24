@@ -65,6 +65,7 @@ test("only a public property can be saved or compared, and a closed one shows li
   const at = await make.home({ localityId, latitude: 21.83, longitude: 81.93 });
   const open = await make.live(other, { property: at });
   const draft = await other.post("/offers", {
+    publicPlace: "1",
     intent: "sale",
     sellerRole: "owner",
     property: await make.home({ localityId, latitude: 21.84, longitude: 81.94 }),

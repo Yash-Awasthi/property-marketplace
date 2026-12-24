@@ -186,7 +186,7 @@ test("a property is frozen and released", async () => {
   expect((await reviewer.post(url, { action: "freeze", reason: "no_right" })).status).toBe(200);
   expect(await page(propertyId)).toMatchObject({ frozen: true });
   expect((await contact()).body.code).toBe("FROZEN");
-  expect(await notices(seller, "ownership_question")).toBeGreaterThan(0);
+  expect(await notices(seller, "property_paused")).toBeGreaterThan(0);
   expect((await seller.post(`/decisions/${propertyId}/appeal`, APPEAL)).status).toBe(201);
 
   expect((await admin.post(url, { action: "release", reason: "mistake" })).status).toBe(200);

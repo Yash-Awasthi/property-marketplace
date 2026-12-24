@@ -39,7 +39,12 @@ const stored = async (who: Client) =>
 
 async function published(name: string) {
   const seller = await t.signIn(name);
-  const made = await seller.post("/offers", { intent: "sale", sellerRole: "owner", property: await make.home() });
+  const made = await seller.post("/offers", {
+    publicPlace: "1",
+    intent: "sale",
+    sellerRole: "owner",
+    property: await make.home(),
+  });
   const id = await make.photo(seller, made.body.id);
   const address = ((await row(id)).variants[0].url as string).replace("/v1", "");
   return { seller, id, address };

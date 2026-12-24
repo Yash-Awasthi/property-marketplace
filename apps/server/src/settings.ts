@@ -1,5 +1,7 @@
 /** First guesses to tune during the pilot. Laws are not here: they are in the state rule sets. */
 export const settings = {
+  /** The text a seller agrees to before the exact place is public (PUBLIC_PLACE in the website). */
+  publicPlaceText: "1",
   pinReviewKm: 1,
   pinRefuseKm: 10,
   matchMetres: { land: 200, building: 50 },

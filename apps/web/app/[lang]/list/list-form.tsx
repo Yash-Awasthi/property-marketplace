@@ -74,6 +74,9 @@ const FACTS: Record<string, string[]> = {
   commercial_unit: ["floor", "totalFloors", "furnishing", "builtYear", "parking", "electricity"],
 };
 
+/** The version of the text beside the box. The server knows it as settings.publicPlaceText. */
+const PUBLIC_PLACE = "1";
+
 export function ListForm({ lang }: { lang: Language }) {
   const t = pick(lang);
   const [form, setForm, forget] = useKept<Form>("list-form", EMPTY);
@@ -130,6 +133,7 @@ export function ListForm({ lang }: { lang: Language }) {
           body: {
             intent: form.intent,
             sellerRole: form.role,
+            publicPlace: PUBLIC_PLACE,
             ...(target.propertyId
               ? { propertyId: target.propertyId }
               : { property: property(), different: target.different ?? false }),
@@ -160,7 +164,8 @@ export function ListForm({ lang }: { lang: Language }) {
       }),
     );
     if (!reply) return;
-    if (reply.result === "new") await create({});
+    // Of a listing that is not public yet the server says only that it exists.
+    if (reply.result === "new" || (reply.result === "same" && !reply.property)) await create({});
     else
       setMatches({
         same: reply.result === "same",
@@ -488,6 +493,15 @@ export function ListForm({ lang }: { lang: Language }) {
             </div>
           </details>
 
+          <label className={ui.row}>
+            <input type="checkbox" required />
+            <span>
+              {t(
+                "I agree that the exact place is shown on the public map while this offer is public. The flat number stays private.",
+                "मैं सहमत हूँ कि प्रस्ताव के सार्वजनिक रहने तक नक्शे पर ठीक जगह दिखाई जाए। फ़्लैट नंबर निजी रहता है।",
+              )}
+            </span>
+          </label>
           <Problem error={error} lang={lang} />
           {matches && (
             <div className={ui.note} role="status">

@@ -2,10 +2,21 @@ import { z } from "zod";
 import { lock, sql, type Trx } from "./db.ts";
 import type { PropertyType } from "./db-types.ts";
 import { AppError } from "./errors.ts";
-import { areaSqft, contains, degreesFor, isSimple, metresBetween, type Point, polygonText, SQFT } from "./geo.ts";
+import {
+  areaSqft,
+  contains,
+  degreesFor,
+  isSimple,
+  metresBetween,
+  type Point,
+  polygonText,
+  repeatsCorner,
+  SQFT,
+} from "./geo.ts";
 import type { Person } from "./http.ts";
-import { buildingKey, numberKey, plain, soundKey } from "./names.ts";
+import { buildingKey, floorKey, namesUnit, numberKey, plain, soundKey, towerKey } from "./names.ts";
 import { LAND, settings, UNITS } from "./settings.ts";
+import { rulesFor } from "./state-rules.ts";
 
 export const PROPERTY_TYPES = [
   "home",
@@ -43,7 +54,10 @@ const identityInput = z.strictObject({
   ulpin: z
     .string()
     .transform((value) => plain(value).toUpperCase().replace(/\s/g, ""))
-    .pipe(z.string().regex(/^[A-Z0-9]{14}$/, "ULPIN has 14 letters and digits"))
+    .refine((value) => /^[A-Z0-9]{14}$/.test(value), {
+      error: "ULPIN has 14 letters and digits",
+      params: { code: "ulpin" },
+    })
     .optional(),
   khasra: short.optional(),
   plot: short.optional(),
@@ -63,7 +77,13 @@ export const propertyInput = z
     type: z.enum(PROPERTY_TYPES),
     localityId: z.uuid(),
     typedAddress: z.string().trim().min(10).max(300),
-    pinCode: z.string().regex(/^[1-9]\d{5}$/, "PIN code has 6 digits"),
+    pinCode: z.string().refine((value) => /^[1-9]\d{5}$/.test(value), {
+      error: "PIN code has 6 digits",
+      params: { code: "pin_code" },
+    }),
+    /** The district the person has in mind, compared with that of the chosen place. */
+    district: short.optional(),
+    projectName: z.string().trim().min(1).max(120).optional(),
     longitude: point.def.items[0],
     latitude: point.def.items[1],
     locationFrom: z.enum(["map", "device"]),
@@ -74,29 +94,38 @@ export const propertyInput = z
     identity: identityInput,
   })
   .superRefine((input, ctx) => {
-    const need = (field: string, message: string) => ctx.addIssue({ code: "custom", path: field.split("."), message });
+    const need = (field: string, code: string, message: string) =>
+      ctx.addIssue({ code: "custom", path: field.split("."), message, params: { code } });
     const { identity } = input;
     if (LAND.has(input.type)) {
-      if (!identity.khasra && !identity.ulpin) need("identity.khasra", "Enter the khasra or survey number");
-      if (input.details.partOfKhasra && !input.boundary)
-        need("boundary", "Draw the part of the khasra you are offering");
+      if (!identity.khasra && !identity.ulpin) {
+        need("identity.khasra", "khasra_needed", "Enter the khasra or survey number");
+      }
+      if (input.details.partOfKhasra && !input.boundary) {
+        need("boundary", "boundary_part", "Draw the part of the khasra you are offering");
+      }
     } else if (UNITS.has(input.type)) {
-      if (!identity.building) need("identity.building", "Enter the building or project name");
-      if (!identity.unit) need("identity.unit", "Enter the flat or unit number");
-      if (/\b(?:flat|unit|door|shop|office)\s*(?:no\.?|number|#)?\s*[a-z]?-?\d+/i.test(plain(input.typedAddress))) {
-        need("typedAddress", "Leave out the flat or unit number. It stays private");
+      if (!identity.building) need("identity.building", "building_needed", "Enter the building or project name");
+      if (!identity.unit) need("identity.unit", "unit_needed", "Enter the flat or unit number");
+      const named = /\b(?:flat|unit|door|shop|office)\s*(?:no\.?|number|#)?\s*[a-z]?-?\d+/i;
+      if (named.test(plain(input.typedAddress)) || namesUnit(input.typedAddress, identity.unit ?? "")) {
+        need("typedAddress", "unit_in_address", "Leave out the flat or unit number. It stays private");
       }
     } else if (input.type === "project") {
+      if (!input.projectName) need("projectName", "project_name_needed", "Enter the name of the project");
       if (!identity.reraNumber && !input.details.noReraReason) {
-        need("identity.reraNumber", "Enter the RERA number, or say why the project does not need one");
+        need("identity.reraNumber", "rera_needed", "Enter the RERA number, or say why the project does not need one");
       }
     } else if (!identity.municipalNumber && !(identity.house && (identity.street || identity.ward))) {
-      need("identity.house", "Enter the municipal number, or the house number with its street or ward");
+      need("identity.house", "house_needed", "Enter the municipal number, or the house number with its street or ward");
     }
     if (input.boundary) {
-      if (!isSimple(input.boundary)) need("boundary", "The sides of the boundary cross each other");
-      else if (!contains(input.boundary, [input.longitude, input.latitude])) {
-        need("boundary", "The pin must be inside the boundary");
+      if (repeatsCorner(input.boundary))
+        need("boundary", "boundary_repeated", "Two corners of the boundary are the same");
+      else if (!isSimple(input.boundary)) {
+        need("boundary", "boundary_crossed", "The sides of the boundary cross or lie on each other");
+      } else if (!contains(input.boundary, [input.longitude, input.latitude])) {
+        need("boundary", "boundary_pin", "The pin must be inside the boundary");
       }
     }
   });
@@ -112,6 +141,7 @@ export interface Place {
   latitude: number | null;
   longitude: number | null;
   radiusKm: number;
+  pinCodes: string[];
 }
 
 type Identity = { kind: "khasra" | "ulpin" | "unit" | "municipal" | "rera_project"; key: string };
@@ -129,8 +159,9 @@ export function identityKeys(input: PropertyInput, place: Pick<Place, "officialC
       add("khasra", place.officialCode, numberKey(id.khasra), ...(plot ? [plot] : []));
     }
   } else if (UNITS.has(type)) {
-    const part = (value?: string) => (value ? numberKey(value) : "");
-    add("unit", place.officialCode, buildingKey(id.building!), part(id.tower), part(id.floor), part(id.unit));
+    const tower = id.tower ? towerKey(id.tower) : "";
+    const floor = id.floor ? floorKey(id.floor) : "";
+    add("unit", place.officialCode, buildingKey(id.building!), tower, floor, numberKey(id.unit!));
   } else if (type === "project") {
     if (id.reraNumber)
       add(
@@ -148,13 +179,39 @@ export function identityKeys(input: PropertyInput, place: Pick<Place, "officialC
   return keys;
 }
 
-/** The part of a key that sets it apart from its neighbours, whatever the spelling around it. */
-function ownNumber(key: string): [scheme: string, number: string] {
-  const [kind, , third, fourth, fifth, sixth] = key.split("|");
-  if (kind === "ulpin") return [kind, key];
-  if (kind === "unit") return [kind, `${fourth}|${sixth}`];
-  if (kind === "municipal") return third === "number" ? ["number", fourth!] : ["house", fifth!];
-  return [kind!, `${third}|${fourth ?? ""}`];
+/**
+ * What two keys of the same kind say about two places. A part that one side left out is
+ * unknown: that is a question for a person, never a difference.
+ */
+export function compareKeys(a: string, b: string): "same" | "different" | "unknown" | null {
+  const [mine, theirs] = [a.split("|"), b.split("|")];
+  const kind = mine[0];
+  if (kind !== theirs[0]) return null;
+  if (a === b) return "same";
+  // Spelling can hide that two buildings or streets are one, so only numbers prove a difference.
+  const parts: Record<string, number[]> = {
+    unit: [3, 5],
+    khasra: [2, 3],
+    ulpin: [1],
+    rera_project: [2],
+    municipal: [4],
+  };
+  if (kind === "municipal") {
+    const numbered = [mine[2] === "number", theirs[2] === "number"];
+    if (numbered[0] !== numbered[1]) return null;
+    if (numbered[0]) return "different";
+  }
+  const differs = parts[kind!]!.some((at) => mine[at] && theirs[at] && mine[at] !== theirs[at]);
+  return differs ? "different" : "unknown";
+}
+
+/** Everything whose key could turn out to be this one: the same flat number or khasra, with a part left out. */
+function families(keys: Identity[]): { kind: Identity["kind"]; prefix: string }[] {
+  return keys.flatMap(({ kind, key }) => {
+    const parts = key.split("|");
+    if (kind === "unit" || kind === "khasra") return [{ kind, prefix: parts.slice(0, 3).join("|") }];
+    return [];
+  });
 }
 
 export interface Candidate {
@@ -165,8 +222,18 @@ export interface Candidate {
   longitude: number;
   metres: number;
   overlaps: boolean;
+  /** A tower, floor or plot number is missing on one side. */
+  unknown: boolean;
   score: number;
+  /** Only a public one may be described to the person who asks. */
+  public: boolean;
 }
+
+/** What a stranger may learn. Of a draft or an offer in review, only that a likely match exists. */
+export const tellCandidates = (possible: Candidate[]) => ({
+  candidates: possible.filter((row) => row.public).map(({ public: _, ...row }) => row),
+  hidden: possible.filter((row) => !row.public).length,
+});
 
 export async function findMatches(trx: Trx, input: PropertyInput, place: Place) {
   const keys = identityKeys(input, place);
@@ -188,6 +255,23 @@ export async function findMatches(trx: Trx, input: PropertyInput, place: Place) 
   const most = settings.matchMetres[land ? "land" : "building"];
   const reach = degreesFor(most, input.latitude);
   const outline = input.boundary ? polygonText(input.boundary, 0.03) : null;
+  const relatives = new Set<string>();
+  for (const { kind, prefix } of families(keys)) {
+    const rows = await trx
+      .selectFrom("property")
+      .innerJoin("propertyIdentity", "propertyIdentity.propertyId", "property.id")
+      .where("property.localityId", "=", place.id)
+      .where("property.status", "!=", "merged")
+      .where("propertyIdentity.kind", "=", kind)
+      .where(sql<boolean>`starts_with(property_identity.key, ${prefix})`)
+      .select(["property.id", "propertyIdentity.key"])
+      .execute();
+    for (const row of rows) {
+      if (keys.some(({ key }) => compareKeys(key, row.key) === "unknown") && sameFamily(prefix, row.key)) {
+        relatives.add(row.id);
+      }
+    }
+  }
   const near = await trx
     .selectFrom("property")
     .where("status", "!=", "merged")
@@ -196,6 +280,7 @@ export async function findMatches(trx: Trx, input: PropertyInput, place: Place) 
       eb.or([
         sql<boolean>`point(longitude, latitude) <@ box(point(${input.longitude - reach}, ${input.latitude - reach}), point(${input.longitude + reach}, ${input.latitude + reach}))`,
         sql<boolean>`boundary && ${outline}::polygon`,
+        sql<boolean>`id = any(${[...relatives]}::uuid[])`,
       ]),
     )
     .select((eb) => [
@@ -204,36 +289,70 @@ export async function findMatches(trx: Trx, input: PropertyInput, place: Place) 
       "areaSqft",
       "latitude",
       "longitude",
+      sql<boolean>`boundary is not null`.as("drawn"),
       sql<boolean>`coalesce(boundary && ${outline}::polygon, false)`.as("overlaps"),
+      sql<boolean>`exists (select 1 from offer o where o.property_id = ${eb.ref("property.id")} and o.status = 'live')`.as(
+        "public",
+      ),
       sql<string[]>`array(select i.key from property_identity i where i.property_id = ${eb.ref("property.id")})`.as(
         "keys",
       ),
     ])
-    .limit(200)
+    .orderBy(sql`id = any(${[...relatives]}::uuid[])`, "desc")
+    .orderBy(sql`point(longitude, latitude) <-> point(${input.longitude}, ${input.latitude})`)
+    .limit(300)
     .execute();
 
   const area = sqft(input.area);
-  const mine = new Map(keys.map(({ key }) => ownNumber(key)));
   const possible: Candidate[] = [];
-  for (const { keys: theirs, ...row } of near) {
+  for (const { keys: theirs, drawn, ...row } of near) {
     const metres = Math.round(metresBetween([input.longitude, input.latitude], [row.longitude, row.latitude]));
     const difference = Math.abs(row.areaSqft - area) / Math.max(row.areaSqft, area);
+    // Two drawn parts of one khasra that do not overlap are two places.
+    const apart = Boolean(outline && drawn && !row.overlaps);
+    const unknown = relatives.has(row.id) && !apart;
     // Units 301 and 302, or two khasra numbers, are known to be different unless their land overlaps.
-    const knownDifferent = theirs.map(ownNumber).some(([scheme, number]) => (mine.get(scheme) ?? number) !== number);
-    if (!row.overlaps && (knownDifferent || metres > most || difference > settings.matchArea)) continue;
-    const score = row.overlaps ? 1 : 0.5 * (1 - metres / most) + 0.5 * (1 - difference / settings.matchArea);
-    possible.push({ ...row, metres, score: Math.round(Math.min(1, Math.max(0, score)) * 1000) / 1000 });
+    const different = theirs.some((key) => keys.some((own) => compareKeys(own.key, key) === "different"));
+    const close = metres <= most && difference <= settings.matchArea;
+    if (!row.overlaps && (different || !(unknown || close))) continue;
+    const near = 0.5 * (1 - metres / most) + 0.5 * (1 - difference / settings.matchArea);
+    const score = row.overlaps ? 1 : Math.max(near, unknown ? 0.8 : 0);
+    possible.push({ ...row, metres, unknown, score: Math.round(Math.min(1, Math.max(0, score)) * 1000) / 1000 });
   }
   return { exact: [], possible: possible.sort((a, b) => b.score - a.score).slice(0, 5) };
+}
+
+/** The same khasra, not one that only begins with the same digits. */
+const sameFamily = (prefix: string, key: string) => key === prefix || key.startsWith(`${prefix}|`);
+
+const wrong = (field: string, code: string, message: string, values?: Record<string, string>) =>
+  new AppError("BAD_REQUEST", {
+    fields: { [field]: message },
+    problems: { [field]: { code, ...(values && { values }) } },
+  });
+
+/** What only the chosen place and its state can say about the facts. `path` is where the facts stand in the request. */
+export async function refuseWrongPlace(trx: Trx, place: Place, input: PropertyInput, path = ""): Promise<void> {
+  refuseFarPin(place, input);
+  if (place.pinCodes.length && !place.pinCodes.includes(input.pinCode)) {
+    throw wrong(`${path}pinCode`, "pin_code_place", "This PIN code does not belong to the chosen place");
+  }
+  if (input.district && soundKey(input.district) !== soundKey(place.district)) {
+    throw wrong(`${path}district`, "district_place", "The chosen place is in another district");
+  }
+  const needed = (await rulesFor(trx, place.stateCode))?.rules.boundaryNeeded ?? [];
+  if (!input.boundary && (needed as string[]).includes(input.type)) {
+    throw wrong(`${path}boundary`, "boundary_needed", "Draw the boundary. This state asks for it");
+  }
 }
 
 export async function findPlace(trx: Trx, id: string): Promise<Place> {
   const place = await trx
     .selectFrom("locality")
     .where("id", "=", id)
-    .select(["id", "officialCode", "stateCode", "district", "latitude", "longitude", "radiusKm"])
+    .select(["id", "officialCode", "stateCode", "district", "latitude", "longitude", "radiusKm", "pinCodes"])
     .executeTakeFirst();
-  if (!place) throw new AppError("BAD_REQUEST", { fields: { localityId: "Choose a place from the list" } });
+  if (!place) throw wrong("localityId", "place", "Choose a place from the list");
   return place;
 }
 
@@ -249,38 +368,58 @@ export function refuseFarPin(place: Place, at: { longitude: number; latitude: nu
   if (km > settings.pinRefuseKm) throw new AppError("PIN_FAR", { extra: { km: Math.round(km) } });
 }
 
+/** Side of a map square in degrees, a little more than 500 metres. */
+const SQUARE = 0.005;
+
+/**
+ * The squares in which a neighbour could be entered at this moment. People who list in
+ * other parts of the same locality do not wait.
+ */
+function squares(input: PropertyInput): string[] {
+  const reach = degreesFor(settings.matchMetres[LAND.has(input.type) ? "land" : "building"], input.latitude);
+  const found = new Set<string>();
+  const at = (value: number) => Math.floor(value / SQUARE);
+  for (let x = at(input.longitude - reach); x <= at(input.longitude + reach); x++) {
+    for (let y = at(input.latitude - reach); y <= at(input.latitude + reach); y++) found.add(`near|${x}|${y}`);
+  }
+  for (const [x, y] of input.boundary ?? []) found.add(`near|${at(x)}|${at(y)}`);
+  return [...found];
+}
+
+/** The facts of a seller as they stand in the shared record. */
+export const columnsOf = (input: PropertyInput, accountId: string) => ({
+  typedAddress: input.typedAddress,
+  pinCode: input.pinCode,
+  latitude: input.latitude,
+  longitude: input.longitude,
+  locationFrom: input.locationFrom,
+  areaSqft: sqft(input.area),
+  bedrooms: input.bedrooms ?? null,
+  projectName: input.projectName ?? null,
+  details: JSON.stringify({ ...input.details, area: input.area, identity: input.identity, addedBy: accountId }),
+  boundary: input.boundary ? polygonText(input.boundary) : null,
+  boundaryGeojson: input.boundary
+    ? JSON.stringify({ type: "Polygon", coordinates: [[...input.boundary, input.boundary[0]]] })
+    : null,
+  privateUnit: input.identity.unit ?? null,
+});
+
 /** Finds the property these details describe, or creates it. Safe when two people submit at once. */
 export async function joinOrCreate(trx: Trx, person: Person, input: PropertyInput, different: boolean) {
   const place = await findPlace(trx, input.localityId);
-  refuseFarPin(place, input);
+  await refuseWrongPlace(trx, place, input, "property.");
   const keys = identityKeys(input, place);
   // One order for everyone, so two submissions cannot wait for each other.
-  for (const key of [...keys.map(({ key }) => key).sort(), `near|${place.id}`]) await lock(trx, key);
+  const names = [...keys.map(({ key }) => key), ...families(keys).map(({ prefix }) => `family|${prefix}`)];
+  for (const key of [...names, ...squares(input)].sort()) await lock(trx, key);
 
   const { exact, possible } = await findMatches(trx, input, place);
   if (exact[0]) return { propertyId: exact[0], joined: true };
-  if (possible.length && !different) throw new AppError("POSSIBLE_MATCH", { extra: { candidates: possible } });
+  if (possible.length && !different) throw new AppError("POSSIBLE_MATCH", { extra: tellCandidates(possible) });
 
   const { id } = await trx
     .insertInto("property")
-    .values({
-      type: input.type,
-      stateCode: place.stateCode,
-      localityId: place.id,
-      typedAddress: input.typedAddress,
-      pinCode: input.pinCode,
-      latitude: input.latitude,
-      longitude: input.longitude,
-      locationFrom: input.locationFrom,
-      areaSqft: sqft(input.area),
-      bedrooms: input.bedrooms ?? null,
-      details: JSON.stringify({ ...input.details, area: input.area, identity: input.identity, addedBy: person.id }),
-      boundary: input.boundary ? polygonText(input.boundary) : null,
-      boundaryGeojson: input.boundary
-        ? JSON.stringify({ type: "Polygon", coordinates: [[...input.boundary, input.boundary[0]]] })
-        : null,
-      privateUnit: input.identity.unit ?? null,
-    })
+    .values({ type: input.type, stateCode: place.stateCode, localityId: place.id, ...columnsOf(input, person.id) })
     .returning("id")
     .executeTakeFirstOrThrow();
   if (keys.length) {
@@ -297,7 +436,11 @@ export async function joinOrCreate(trx: Trx, person: Person, input: PropertyInpu
           propertyId: id,
           candidateId: candidate.id,
           score: candidate.score,
-          signals: JSON.stringify({ metres: candidate.metres, overlaps: candidate.overlaps }),
+          signals: JSON.stringify({
+            metres: candidate.metres,
+            overlaps: candidate.overlaps,
+            unknown: candidate.unknown,
+          }),
           outcome: "waiting",
         })),
       )

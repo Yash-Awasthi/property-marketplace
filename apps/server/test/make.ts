@@ -204,6 +204,7 @@ export function maker(t: Test) {
     const intent = options.intent ?? "sale";
     const property = options.propertyId ? undefined : (options.property ?? (await home()));
     const made = await who.post("/offers", {
+      publicPlace: "1",
       intent,
       sellerRole: options.role ?? "owner",
       ...(property ? { property } : { propertyId: options.propertyId }),
@@ -211,8 +212,8 @@ export function maker(t: Test) {
     });
     if (made.status !== 201) throw new Error(`offer refused: ${JSON.stringify(made.body)}`);
     const offerId = made.body.id as string;
-    if (options.publicPlace !== false) {
-      await t.owner.query("update offer set public_place_agreed_at = now(), public_place_text = 'test' where id = $1", [
+    if (options.publicPlace === false) {
+      await t.owner.query("update offer set public_place_agreed_at = null, public_place_text = null where id = $1", [
         offerId,
       ]);
     }
