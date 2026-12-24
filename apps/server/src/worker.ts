@@ -3,7 +3,7 @@ import { connect, type Db } from "./db.ts";
 import { env } from "./env.ts";
 import { type Jobs, startJobs, stopJobs } from "./jobs.ts";
 import { notify } from "./notify.ts";
-import { processDocument, processMedia } from "./processing.ts";
+import { processDocument, processMedia, readPhoto } from "./processing.ts";
 import { stopReading } from "./read-text.ts";
 import { schedule } from "./schedule.ts";
 import { switches } from "./settings.ts";
@@ -56,6 +56,7 @@ if (import.meta.main) {
     });
   await handle("media.process", { together: 2 }, ({ mediaId }) => processMedia(db, mediaId));
   await handle("video.process", { together: 1 }, ({ mediaId }) => processMedia(db, mediaId));
+  await handle("photo.read", { together: 1 }, ({ mediaId }) => readPhoto(db, mediaId));
   await handle("document.process", { together: 1 }, ({ documentId }) => processDocument(db, documentId));
   await handle("message.notify", { together: 2, batchSize: 100 }, (data) => notifyMessage(db, data));
 
