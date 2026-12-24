@@ -51,8 +51,13 @@ interface Decision {
   propertyId?: string;
 }
 
-const record = (trx: Trx, person: Person, { action, type, id, code, told, note, propertyId }: Decision) =>
-  audit(trx, person.id, action, { type, id }, code, { told, note, propertyId });
+async function record(trx: Trx, person: Person, { action, type, id, code, told, note, propertyId }: Decision) {
+  await audit(trx, person.id, action, { type, id }, code, { told, note, propertyId });
+  if (!UNDONE.includes(action)) return;
+  for (const accountId of told) {
+    await notify(trx, accountId, "offers", "decision_undone", `undone:${id}:${Date.now()}`, { propertyId });
+  }
+}
 
 /** Finds the property of a property, an offer or a file, and follows merged ones. */
 async function propertyOf(trx: Trx, id: string) {
@@ -502,7 +507,7 @@ function propertyActions(app: FastifyInstance) {
       const sellers = [...new Set(offers.map((offer) => offer.sellerId))];
       if (freeze) {
         for (const seller of sellers) {
-          await notify(trx, seller, "offers", "ownership_question", `freeze:${id}:${Date.now()}`, { propertyId: id });
+          await notify(trx, seller, "offers", "property_paused", `freeze:${id}:${Date.now()}`, { propertyId: id });
         }
       }
       await record(trx, person, {
