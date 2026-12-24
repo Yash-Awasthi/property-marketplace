@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { sql, type Trx } from "../../db.ts";
+import { audit } from "../../audit.ts";
+import { now, sql, type Trx } from "../../db.ts";
 import { AppError } from "../../errors.ts";
 import type { Person } from "../../http.ts";
 import { settings } from "../../settings.ts";
@@ -27,6 +28,42 @@ export const askSecondPerson = (trx: Trx, person: Person, action: string, type: 
     .values({ action, subjectType: type, subjectId: id, requestedBy: person.id, reason: why })
     .returning(["id", "action", "createdAt"])
     .executeTakeFirstOrThrow();
+
+/** A claim counts only until its time ends. */
+export const activeClaim = (trx: Trx, queue: string, caseId: string) =>
+  trx
+    .selectFrom("queueClaim")
+    .innerJoin("account", "account.id", "queueClaim.staffId")
+    .where("queue", "=", queue)
+    .where("caseId", "=", caseId)
+    .where("endsAt", ">", now)
+    .select(["queueClaim.staffId", "queueClaim.endsAt", "account.displayName"])
+    .executeTakeFirst();
+
+export const claimedByOther = (claim: { displayName: string; endsAt: Date | string }) =>
+  new AppError("CLAIMED", { extra: { by: claim.displayName, until: claim.endsAt } });
+
+/** One statement decides, so of two people who claim at once only one gets the case. */
+export async function claimCase(trx: Trx, person: Person, queue: string, caseId: string, takeOver: boolean) {
+  const before = takeOver ? await activeClaim(trx, queue, caseId) : undefined;
+  const endsAt = sql<Date>`now() + make_interval(mins => ${settings.claimMinutes})`;
+  const claim = await trx
+    .insertInto("queueClaim")
+    .values({ queue, caseId, staffId: person.id, endsAt })
+    .onConflict((conflict) =>
+      conflict
+        .columns(["queue", "caseId"])
+        .doUpdateSet({ staffId: person.id, endsAt })
+        .where(sql<boolean>`${takeOver} or queue_claim.ends_at <= now() or queue_claim.staff_id = ${person.id}::uuid`),
+    )
+    .returning("endsAt")
+    .executeTakeFirst();
+  if (!claim) throw claimedByOther((await activeClaim(trx, queue, caseId))!);
+  if (before && before.staffId !== person.id) {
+    await audit(trx, person.id, "claim.take_over", { type: queue, id: caseId }, null, { from: before.staffId });
+  }
+  return { endsAt: claim.endsAt };
+}
 
 /** The paper has done its work. It is deleted later, unless a case holds it. */
 export const keepUntil = (trx: Trx, documentId: string) =>

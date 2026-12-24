@@ -1,9 +1,22 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { staff } from "../../http.ts";
+import { audit } from "../../audit.ts";
+import { idParam, staff } from "../../http.ts";
 
 export function auditLog(app: FastifyInstance) {
   const { db } = app;
+
+  // Money records are private, so each look at them leaves a row, as the other private reads do.
+  app.addHook("preSerialization", async (request, reply, payload) => {
+    const paid = request.routeOptions.url?.endsWith("/staff/accounts/:id/payments");
+    if (request.method === "GET" && paid && reply.statusCode === 200) {
+      const { id } = idParam.parse(request.params);
+      await db
+        .transaction()
+        .execute((trx) => audit(trx, request.person!.id, "payment.read", { type: "account", id }, null));
+    }
+    return payload;
+  });
 
   app.get("/staff/audit", async (request) => {
     staff(request, "admin");

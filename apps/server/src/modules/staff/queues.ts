@@ -1,16 +1,37 @@
-import type { FastifyInstance } from "fastify";
+import type { FastifyInstance, FastifyRequest } from "fastify";
+import type { AliasableExpression } from "kysely";
 import { z } from "zod";
-import { sql, type Trx } from "../../db.ts";
+import { audit } from "../../audit.ts";
+import { asAccount, now, sql, type Trx } from "../../db.ts";
 import type { RoleName } from "../../db-types.ts";
 import { AppError } from "../../errors.ts";
-import { staff } from "../../http.ts";
+import { change, type Person, staff } from "../../http.ts";
+import { activeClaim, claimCase, claimedByOther } from "./shared.ts";
 
-type Queue = { roles: RoleName[]; load: (trx: Trx) => Promise<unknown[]> };
+/**
+ * Every row of a queue names its case, which is what is claimed. The queue is read by
+ * rank, then deadline, then key, and the key is different in every row.
+ */
+type Case = { caseId: string; rank: number; due: Date; key: string };
+
+type Queue = {
+  roles: RoleName[];
+  rows: (trx: Trx) => AliasableExpression<Case>;
+  finish?: (trx: Trx, rows: Case[]) => Promise<object[]>;
+};
+
+const PAGE = 50;
+const NO_DATE = sql<Date>`'9999-01-01'::timestamptz`;
+const first = sql<number>`0`;
+const lookFirst = (document: string) =>
+  sql<number>`case when paper_looks_first(${sql.ref(document)}) then 0 else 1 end`;
+const keyOf = (column: string) => sql<string>`${sql.ref(column)}::text`;
+const dueAt = (column: string) => sql<Date>`${sql.ref(column)}`;
 
 const QUEUES: Record<string, Queue> = {
   offers: {
     roles: ["reviewer"],
-    load: (trx) =>
+    rows: (trx) =>
       trx
         .selectFrom("offerCheck")
         .innerJoin("offer", "offer.id", "offerCheck.offerId")
@@ -21,7 +42,10 @@ const QUEUES: Record<string, Queue> = {
         .where((eb) =>
           eb.or([
             eb("offerCheck.kind", "in", ["location", "words", "tribal_land", "rera", "dispute"]),
-            eb.and([eb("offerCheck.kind", "=", "media"), eb("offerCheck.reason", "=", "copied_photo")]),
+            eb.and([
+              eb("offerCheck.kind", "=", "media"),
+              eb("offerCheck.reason", "in", ["copied_photo", "only_edited_photos"]),
+            ]),
           ]),
         )
         .select([
@@ -40,25 +64,36 @@ const QUEUES: Record<string, Queue> = {
           "property.areaSqft",
           "property.details",
           "account.displayName as seller",
-        ])
-        .orderBy("offerCheck.updatedAt")
-        .limit(50)
-        .execute(),
+          "offerCheck.offerId as caseId",
+          first.as("rank"),
+          dueAt("offer_check.updated_at").as("due"),
+          sql<string>`offer_check.offer_id::text || offer_check.kind`.as("key"),
+        ]),
   },
   matches: {
     roles: ["reviewer"],
-    load: async (trx) => {
-      const rows = await trx
+    rows: (trx) =>
+      trx
         .selectFrom("matchDecision")
         .where("outcome", "=", "waiting")
-        .select(["id", "propertyId", "candidateId", "score", "signals", "createdAt as since"])
-        .orderBy("createdAt")
-        .limit(50)
-        .execute();
-      if (!rows.length) return [];
+        .select([
+          "id",
+          "propertyId",
+          "candidateId",
+          "score",
+          "signals",
+          "createdAt as since",
+          "id as caseId",
+          first.as("rank"),
+          dueAt("created_at").as("due"),
+          keyOf("id").as("key"),
+        ]),
+    finish: async (trx, rows) => {
+      const pairs = rows as (Case & { propertyId: string; candidateId: string })[];
+      if (!pairs.length) return [];
       const facts = await trx
         .selectFrom("property")
-        .where("id", "in", [...new Set(rows.flatMap((row) => [row.propertyId, row.candidateId]))])
+        .where("id", "in", [...new Set(pairs.flatMap((row) => [row.propertyId, row.candidateId]))])
         .select((eb) => [
           "id",
           "type",
@@ -78,12 +113,12 @@ const QUEUES: Record<string, Queue> = {
         ])
         .execute();
       const by = new Map(facts.map((fact) => [fact.id, fact]));
-      return rows.map((row) => ({ ...row, property: by.get(row.propertyId), candidate: by.get(row.candidateId) }));
+      return pairs.map((row) => ({ ...row, property: by.get(row.propertyId), candidate: by.get(row.candidateId) }));
     },
   },
   verifications: {
     roles: ["reviewer"],
-    load: (trx) =>
+    rows: (trx) =>
       trx
         .selectFrom("verification")
         .innerJoin("account", "account.id", "verification.accountId")
@@ -96,14 +131,15 @@ const QUEUES: Record<string, Queue> = {
           "verification.createdAt as since",
           "account.id as accountId",
           "account.displayName as name",
-        ])
-        .orderBy("verification.createdAt")
-        .limit(50)
-        .execute(),
+          "verification.id as caseId",
+          lookFirst("verification.document_id").as("rank"),
+          dueAt("verification.created_at").as("due"),
+          keyOf("verification.id").as("key"),
+        ]),
   },
   authority: {
     roles: ["reviewer"],
-    load: (trx) =>
+    rows: (trx) =>
       trx
         .selectFrom("authority")
         .innerJoin("offer", "offer.id", "authority.offerId")
@@ -126,14 +162,15 @@ const QUEUES: Record<string, Queue> = {
           "property.typedAddress",
           "property.details",
           "account.displayName as seller",
-        ])
-        .orderBy("authority.createdAt")
-        .limit(50)
-        .execute(),
+          "authority.id as caseId",
+          lookFirst("authority.document_id").as("rank"),
+          dueAt("authority.created_at").as("due"),
+          keyOf("authority.id").as("key"),
+        ]),
   },
   corrections: {
     roles: ["reviewer"],
-    load: (trx) =>
+    rows: (trx) =>
       trx
         .selectFrom("propertyCorrection")
         .innerJoin("property", "property.id", "propertyCorrection.propertyId")
@@ -149,14 +186,15 @@ const QUEUES: Record<string, Queue> = {
           "property.longitude",
           "property.areaSqft",
           "property.pinCode",
-        ])
-        .orderBy("propertyCorrection.createdAt")
-        .limit(50)
-        .execute(),
+          "propertyCorrection.id as caseId",
+          first.as("rank"),
+          dueAt("property_correction.created_at").as("due"),
+          keyOf("property_correction.id").as("key"),
+        ]),
   },
   "live-video": {
     roles: ["reviewer"],
-    load: (trx) =>
+    rows: (trx) =>
       trx
         .selectFrom("liveVideoCheck")
         .innerJoin("offer", "offer.id", "liveVideoCheck.offerId")
@@ -172,14 +210,15 @@ const QUEUES: Record<string, Queue> = {
           "property.latitude",
           "property.longitude",
           "account.displayName as seller",
-        ])
-        .orderBy("liveVideoCheck.scheduledAt")
-        .limit(50)
-        .execute(),
+          "liveVideoCheck.id as caseId",
+          first.as("rank"),
+          sql<Date>`coalesce(live_video_check.scheduled_at, ${NO_DATE})`.as("due"),
+          keyOf("live_video_check.id").as("key"),
+        ]),
   },
   "site-visits": {
     roles: ["reviewer"],
-    load: (trx) =>
+    rows: (trx) =>
       trx
         .selectFrom("siteVisit")
         .innerJoin("offer", "offer.id", "siteVisit.offerId")
@@ -193,14 +232,15 @@ const QUEUES: Record<string, Queue> = {
           "property.typedAddress",
           "property.latitude",
           "property.longitude",
-        ])
-        .orderBy("siteVisit.scheduledAt")
-        .limit(50)
-        .execute(),
+          "siteVisit.id as caseId",
+          first.as("rank"),
+          sql<Date>`coalesce(site_visit.scheduled_at, ${NO_DATE})`.as("due"),
+          keyOf("site_visit.id").as("key"),
+        ]),
   },
   complaints: {
     roles: ["reviewer", "support"],
-    load: (trx) =>
+    rows: (trx) =>
       trx
         .selectFrom("complaint")
         .where("resolvedAt", "is", null)
@@ -216,14 +256,15 @@ const QUEUES: Record<string, Queue> = {
           "resolveBy",
           "escalatedAt",
           "assignedTo",
-        ])
-        .orderBy(sql`least(resolve_by, case when acknowledged_at is null then acknowledge_by end)`)
-        .limit(50)
-        .execute(),
+          "id as caseId",
+          first.as("rank"),
+          sql<Date>`least(resolve_by, case when acknowledged_at is null then acknowledge_by end)`.as("due"),
+          keyOf("id").as("key"),
+        ]),
   },
   appeals: {
     roles: ["reviewer"],
-    load: (trx) =>
+    rows: (trx) =>
       trx
         .selectFrom("complaintAppeal")
         .innerJoin("complaint", "complaint.id", "complaintAppeal.complaintId")
@@ -237,25 +278,34 @@ const QUEUES: Record<string, Queue> = {
           "complaintAppeal.reason",
           "complaintAppeal.firstReviewer",
           "complaintAppeal.createdAt as since",
-        ])
-        .orderBy("complaintAppeal.createdAt")
-        .limit(50)
-        .execute(),
+          "complaintAppeal.complaintId as caseId",
+          first.as("rank"),
+          dueAt("complaint_appeal.created_at").as("due"),
+          keyOf("complaint_appeal.complaint_id").as("key"),
+        ]),
   },
   "data-requests": {
     roles: ["support"],
-    load: (trx) =>
+    rows: (trx) =>
       trx
         .selectFrom("dataRequest")
         .where("completedAt", "is", null)
-        .select(["id", "accountId", "kind", "details", "createdAt as since", "dueAt"])
-        .orderBy("dueAt")
-        .limit(50)
-        .execute(),
+        .select([
+          "id",
+          "accountId",
+          "kind",
+          "details",
+          "createdAt as since",
+          "dueAt",
+          "id as caseId",
+          first.as("rank"),
+          dueAt("due_at").as("due"),
+          keyOf("id").as("key"),
+        ]),
   },
   papers: {
     roles: ["reviewer"],
-    load: (trx) =>
+    rows: (trx) =>
       trx
         .selectFrom("offerPaper")
         .innerJoin("offer", "offer.id", "offerPaper.offerId")
@@ -271,14 +321,15 @@ const QUEUES: Record<string, Queue> = {
           "property.typedAddress",
           "property.details",
           "account.displayName as seller",
-        ])
-        .orderBy("offerPaper.createdAt")
-        .limit(50)
-        .execute(),
+          "offerPaper.id as caseId",
+          lookFirst("offer_paper.document_id").as("rank"),
+          dueAt("offer_paper.created_at").as("due"),
+          keyOf("offer_paper.id").as("key"),
+        ]),
   },
   signals: {
     roles: ["reviewer"],
-    load: (trx) =>
+    rows: (trx) =>
       trx
         .selectFrom("fraudSignal")
         .innerJoin("account", "account.id", "fraudSignal.accountId")
@@ -291,14 +342,15 @@ const QUEUES: Record<string, Queue> = {
           "fraudSignal.details",
           "fraudSignal.createdAt as since",
           "account.displayName as name",
-        ])
-        .orderBy("fraudSignal.createdAt")
-        .limit(50)
-        .execute(),
+          "fraudSignal.id as caseId",
+          first.as("rank"),
+          dueAt("fraud_signal.created_at").as("due"),
+          keyOf("fraud_signal.id").as("key"),
+        ]),
   },
   campaigns: {
     roles: ["reviewer"],
-    load: (trx) =>
+    rows: (trx) =>
       trx
         .selectFrom("campaign")
         .innerJoin("account", "account.id", "campaign.accountId")
@@ -315,14 +367,15 @@ const QUEUES: Record<string, Queue> = {
           "property.typedAddress",
           "offer.description",
           "account.displayName as seller",
-        ])
-        .orderBy("campaign.id")
-        .limit(50)
-        .execute(),
+          "campaign.id as caseId",
+          first.as("rank"),
+          sql<Date>`coalesce(campaign.starts_at, ${NO_DATE})`.as("due"),
+          keyOf("campaign.id").as("key"),
+        ]),
   },
   approvals: {
     roles: ["reviewer"],
-    load: (trx) =>
+    rows: (trx) =>
       trx
         .selectFrom("staffApproval")
         .innerJoin("account", "account.id", "staffApproval.requestedBy")
@@ -336,34 +389,153 @@ const QUEUES: Record<string, Queue> = {
           "staffApproval.requestedBy",
           "staffApproval.createdAt as since",
           "account.displayName as requester",
-        ])
-        .orderBy("staffApproval.createdAt")
-        .limit(50)
-        .execute(),
+          "staffApproval.id as caseId",
+          first.as("rank"),
+          dueAt("staff_approval.created_at").as("due"),
+          keyOf("staff_approval.id").as("key"),
+        ]),
   },
 };
 
+const queueOf = (name: string) => (Object.hasOwn(QUEUES, name) ? QUEUES[name] : undefined);
+
+const cursor = z.tuple([
+  z.int(),
+  z.string().regex(/^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d(\.\d+)?[+-][\d:]+$/),
+  z.string().max(100),
+]);
+
+function readCursor(text: string) {
+  try {
+    return cursor.parse(JSON.parse(Buffer.from(text, "base64url").toString()));
+  } catch {
+    throw new AppError("BAD_REQUEST", { fields: { after: "Unknown page" }, problems: { after: { code: "wrong" } } });
+  }
+}
+
+async function readPage(trx: Trx, name: string, queue: Queue, after: ReturnType<typeof readCursor> | undefined) {
+  const found = await trx
+    .selectFrom(queue.rows(trx).as("q"))
+    .leftJoin("queueClaim", (join) =>
+      join
+        .on("queueClaim.queue", "=", name)
+        .onRef("queueClaim.caseId", "=", "q.caseId")
+        .on("queueClaim.endsAt", ">", now),
+    )
+    .leftJoin("account as holder", "holder.id", "queueClaim.staffId")
+    .selectAll("q")
+    .select([
+      "queueClaim.staffId as claimedBy",
+      "holder.displayName as claimedByName",
+      "queueClaim.endsAt as claimedUntil",
+      // As text, because a Date loses the microseconds and the next page would repeat rows.
+      sql<string>`q.due::text`.as("at"),
+    ])
+    .$if(after !== undefined, (query) =>
+      query.where(sql<boolean>`(q.rank, q.due, q.key) > (${after![0]}, ${after![1]}::timestamptz, ${after![2]})`),
+    )
+    .orderBy("q.rank")
+    .orderBy("q.due")
+    .orderBy("q.key")
+    .limit(PAGE + 1)
+    .execute();
+  const shown = found.slice(0, PAGE);
+  const last = shown.at(-1);
+  const next =
+    found.length > PAGE && last
+      ? Buffer.from(JSON.stringify([last.rank, last.at, last.key])).toString("base64url")
+      : null;
+  const rows = shown.map(({ at: _at, ...row }) => row);
+  const full = queue.finish ? await queue.finish(trx, rows) : rows;
+  return { items: full.map((row) => ({ ...row, rank: undefined, key: undefined })), next };
+}
+
+async function inQueue(trx: Trx, queue: Queue, caseId: string) {
+  const found = await trx
+    .selectFrom(queue.rows(trx).as("q"))
+    .where("q.caseId", "=", caseId)
+    .select("q.caseId")
+    .limit(1)
+    .executeTakeFirst();
+  if (!found) throw new AppError("NOT_FOUND");
+}
+
+const caseParams = z.object({ name: z.string(), id: z.uuid() });
+
+function claimant(request: FastifyRequest): { person: Person; name: string; id: string; queue: Queue } {
+  const { name, id } = caseParams.parse(request.params);
+  const queue = queueOf(name);
+  if (!queue) throw new AppError("NOT_FOUND");
+  return { person: staff(request, ...queue.roles), name, id, queue };
+}
+
 export function queues(app: FastifyInstance) {
   const { db } = app;
+
+  /** A case that a colleague holds is not decided by somebody else. */
+  app.addHook("preHandler", async (request) => {
+    const { person, method, routeOptions } = request;
+    if (method !== "POST" || !person?.roles.length) return;
+    const name = routeOptions.url?.match(/\/staff\/([a-z-]+)\/:id(\/[a-z]+)?$/)?.[1];
+    if (!name || !queueOf(name)) return;
+    const { id } = z.object({ id: z.uuid() }).parse(request.params);
+    const claim = await activeClaim(db as unknown as Trx, name, id);
+    if (claim && claim.staffId !== person.id) throw claimedByOther(claim);
+  });
 
   app.get("/staff/queues", async (request) => {
     const person = staff(request, "reviewer", "support");
     const allowed = Object.entries(QUEUES).filter(
       ([, queue]) => person.roles.includes("admin") || queue.roles.some((role) => person.roles.includes(role)),
     );
-    const items = await db.transaction().execute(async (trx) => {
-      const counts: { name: string; waiting: number }[] = [];
-      for (const [name, queue] of allowed) counts.push({ name, waiting: (await queue.load(trx)).length });
-      return counts;
-    });
-    return { items };
+    const counts = await asAccount(db, person.id, (trx) =>
+      trx
+        .selectNoFrom(() =>
+          allowed.map(([, queue], index) =>
+            trx.selectFrom(queue.rows(trx).as("q")).select(sql<number>`count(*)::int`.as("n")).as(`q${index}`),
+          ),
+        )
+        .executeTakeFirstOrThrow(),
+    );
+    const values = counts as Record<string, number>;
+    return { items: allowed.map(([name], index) => ({ name, waiting: values[`q${index}`]! })) };
   });
 
   app.get("/staff/queues/:name", async (request) => {
     const { name } = z.object({ name: z.string() }).parse(request.params);
-    const queue = Object.hasOwn(QUEUES, name) ? QUEUES[name]! : undefined;
+    const queue = queueOf(name);
     if (!queue) throw new AppError("NOT_FOUND");
-    staff(request, ...queue.roles);
-    return { items: await db.transaction().execute((trx) => queue.load(trx)) };
+    const person = staff(request, ...queue.roles);
+    const { after } = z.object({ after: z.string().max(300).optional() }).parse(request.query);
+    const from = after === undefined ? undefined : readCursor(after);
+    return asAccount(db, person.id, async (trx) => {
+      await audit(trx, person.id, "queue.read", { type: "queue", id: null }, null, { queue: name });
+      return readPage(trx, name, queue, from);
+    });
+  });
+
+  app.post("/staff/queues/:name/:id/claim", async (request) => {
+    const { name, id, queue } = claimant(request);
+    const { takeOver } = z.object({ takeOver: z.boolean().default(false) }).parse(request.body ?? {});
+    return change(request, async (trx, person) => {
+      if (takeOver && !person.roles.includes("admin")) throw new AppError("NOT_ALLOWED");
+      await inQueue(trx, queue, id);
+      return claimCase(trx, person, name, id, takeOver);
+    });
+  });
+
+  app.delete("/staff/queues/:name/:id/claim", async (request, reply) => {
+    const { name, id } = claimant(request);
+    await change(request, async (trx, person) => {
+      const claim = await activeClaim(trx, name, id);
+      if (claim && claim.staffId !== person.id && !person.roles.includes("admin")) throw claimedByOther(claim);
+      await trx
+        .deleteFrom("queueClaim")
+        .where("queue", "=", name)
+        .where("caseId", "=", id)
+        .$if(!person.roles.includes("admin"), (query) => query.where("staffId", "=", person.id))
+        .execute();
+    });
+    return reply.status(204).send();
   });
 }
