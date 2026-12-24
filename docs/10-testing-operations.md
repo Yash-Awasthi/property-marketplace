@@ -1,0 +1,115 @@
+# Testing and operations
+
+Status: draft 1, 24 December 2026.
+
+## 1. Tests
+
+| Type            | Covers                                                                     | When                                                    |
+| --------------- | -------------------------------------------------------------------------- | ------------------------------------------------------- |
+| Rule tests      | Prices, matching, state rules, deadlines, ranking                          | Every change                                            |
+| Database tests  | Constraints, simultaneous edits, migrations up and back on real PostgreSQL | Every change                                            |
+| Interface tests | Every request, role, limit and error                                       | Every change                                            |
+| Supplier tests  | Success, delay, failure, repeat and wrong replies                          | Every change                                            |
+| Browser tests   | Main journeys in Hindi and English, phone and desktop                      | Every change                                            |
+| Failure tests   | Lost connection, closed browser, stopped server or worker                  | Every change for main journeys. Full set every release  |
+| Speed tests     | Page size and page speed                                                   | Every change                                            |
+| Load tests      | Expected traffic, ten times that, and a sudden surge                       | Before launch and after major changes                   |
+| Security tests  | Code, packages, containers, common attacks                                 | Every change. Independent test before launch and yearly |
+| Accessibility   | WCAG 2.2 AA, keyboard and screen reader                                    | Automated on every change, by hand each release         |
+| Recovery        | Database failover, restore and regional recovery                           | Restore monthly, region twice a year                    |
+
+Each requirement number appears in at least one test name. A report lists any requirement without a test.
+
+### Cases that must never fail
+
+1. Two sellers submit the same khasra at the same moment: one property, two offers.
+2. A message is sent as the connection drops: it appears once.
+3. The API stops while saving an offer: everything or nothing is saved.
+4. A worker stops while processing a video: the job finishes later and does not repeat visible effects.
+5. The database primary changes: confirmed data remains and saving resumes.
+6. A person asks for another person's document, chat, offer or invoice: refused.
+7. A payment notice arrives twice, late or forged: the balance stays correct.
+8. A blocked person tries every contact route: refused.
+9. A new state rule starts at midnight Indian time: offers before and after use the right version.
+10. A backup is restored: earlier deletions are applied again before anyone uses it.
+
+## 2. Release steps
+
+1. All checks pass and another person reviews the change.
+2. Database change is tested on a recent-size copy with invented data.
+3. Release to staging and run the main journeys.
+4. Release to 5%, 25%, then all traffic. Watch errors, speed and failed actions at each step.
+5. Return automatically to the previous version if limits are crossed.
+6. Record the version, person, time and result.
+
+No release happens during an open serious incident, except its fix.
+
+## 3. Alerts
+
+| Alert                  | Limit to start with                                      | First action                         |
+| ---------------------- | -------------------------------------------------------- | ------------------------------------ |
+| Failed requests        | Over 1% for 5 minutes                                    | Stop release or roll back            |
+| Slow search            | 95th percentile over 500 ms for 10 minutes               | Check database load and slow queries |
+| Messages not delivered | Any waiting over 1 minute                                | Check realtime and Valkey            |
+| Sign-in codes failing  | Under 90% delivered in 10 minutes                        | Switch SMS provider                  |
+| Jobs waiting           | Oldest over 10 minutes                                   | Add workers, inspect failed jobs     |
+| Standby behind         | Over 30 seconds on a read copy, or synchronous copy lost | Move reads. Page the database owner  |
+| Backup missing         | Any                                                      | Take one now, then find the cause    |
+| Legal deadline         | 75% of time used                                         | Alert senior reviewer                |
+| Disk or connection use | Over 80%                                                 | Increase capacity                    |
+| Spending               | 50%, 80% and 100% of limit                               | Slow media work, review              |
+
+## 4. Runbooks
+
+### Database primary fails
+
+1. Confirm the standby has taken over. The host does this automatically.
+2. Check that the API and workers reconnected, and that saving works.
+3. Compare the last confirmed actions with the database.
+4. Rebuild the missing standby before closing the incident.
+
+### Restore after deletion or corruption
+
+1. Pause the damaging program or feature, not the whole site if avoidable.
+2. Restore to a new database at the minute before the damage. Never restore over the live one.
+3. Compare and copy back only the affected rows.
+4. Apply the deletion list again.
+5. Check rule tests and counts, then reopen.
+
+### Recovery region
+
+1. Incident lead decides. Block saving in the old region if it is still reachable.
+2. Restore the database and confirm file copies.
+3. Start programs from infrastructure code, with the same versions.
+4. Run main journeys, then change the web address.
+5. Tell users the time range that may be missing.
+6. Return only after a planned copy back.
+
+### Moving to another provider
+
+Follow section 13 of the [architecture](04-architecture.md). Rehearse twice, measure the pause, and keep a written point after which going back is no longer simple.
+
+### Supplier outage
+
+Confirm on the supplier's status page and our own measurements, switch if a second one exists, show the prepared notice, and let queued work continue afterwards. Never bypass a safety check.
+
+## 5. Routine work
+
+| How often    | Work                                                                  |
+| ------------ | --------------------------------------------------------------------- |
+| Daily        | Failed jobs, legal deadlines, payment differences, backup result      |
+| Weekly       | Security updates, slow queries, spending, false matches               |
+| Monthly      | Restore test, staff access review, duplicate sample, retention report |
+| Quarterly    | Failure drill, state rules, supplier review                           |
+| Twice a year | Recovery region drill                                                 |
+| Yearly       | Independent security test, dark pattern audit, privacy assessment     |
+
+## 6. What can be proven now
+
+| Now, on one machine                     | Needs real hosting                                  |
+| --------------------------------------- | --------------------------------------------------- |
+| All features, rules and permissions     | Failover between zones                              |
+| Program crashes and restarts            | Recovery in a second region                         |
+| Database crash recovery and restore     | Internet speed, CDN and firewall                    |
+| Simulated supplier failures             | Real SMS, identity, telephony and payment behaviour |
+| Search and page speed on local hardware | Ten times traffic at production size                |

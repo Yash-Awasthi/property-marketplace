@@ -1,0 +1,109 @@
+@font-face {
+  font-family: Anek;
+  src: url("/fonts/anek-latin-1.woff2") format("woff2");
+  font-weight: 400 700;
+  font-stretch: 100% 112%;
+  font-display: swap;
+  unicode-range: U+0020-007E, U+00A0, U+00B7, U+2013-2014, U+2018-2019, U+201C-201D, U+2026, U+20B9;
+}
+
+@font-face {
+  font-family: Anek;
+  src: url("/fonts/anek-devanagari-400-1.woff2") format("woff2");
+  font-weight: 100 550;
+  font-stretch: 100% 112%;
+  font-display: swap;
+  unicode-range: U+0900-097F, U+200C-200D, U+25CC;
+}
+
+@font-face {
+  font-family: Anek;
+  src: url("/fonts/anek-devanagari-650-1.woff2") format("woff2");
+  font-weight: 551 900;
+  font-stretch: 100% 112%;
+  font-display: swap;
+  unicode-range: U+0900-097F, U+200C-200D, U+25CC;
+}
+:root {
+  --sky: #dcebef;
+  --ink: #12312f;
+  --ink-soft: #4a6360;
+  --pond: #0b5d57;
+  --pond-deep: #083f3b;
+  --mustard: #f2bb30;
+  --mustard-deep: #dda411;
+  --brick: #9c3d1f;
+  --mist: #eff5f4;
+  --line: #c7d6d3;
+  --gutter: clamp(20px, 5vw, 72px);
+  --width: 1180px;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  text-size-adjust: 100%;
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  background: #fff;
+  color: var(--ink);
+  font-family: Anek, system-ui, sans-serif;
+  font-size: 1.0625rem;
+  line-height: 1.55;
+}
+
+body:lang(hi) {
+  line-height: 1.7;
+}
+
+h1,
+h2,
+h3,
+p,
+ul,
+dl,
+dd,
+figure {
+  margin: 0;
+}
+
+h1,
+h2 {
+  font-stretch: 112%;
+  font-weight: 650;
+  text-wrap: balance;
+}
+
+p {
+  text-wrap: pretty;
+}
+
+a {
+  color: inherit;
+}
+
+button,
+input,
+select {
+  font: inherit;
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 3px solid var(--pond);
+  outline-offset: 3px;
+  border-radius: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}

@@ -1,0 +1,76 @@
+.skip {
+  position: absolute;
+  left: 12px;
+  top: -80px;
+  z-index: 2;
+  padding: 10px 16px;
+  background: #fff;
+}
+
+.skip:focus {
+  top: 12px;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  width: 100%;
+  max-width: calc(var(--width) + 2 * var(--gutter));
+  margin: 0 auto;
+  padding: 14px var(--gutter);
+}
+
+.logo {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 44px;
+  font-size: 1.3125rem;
+  font-stretch: 112%;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.nav {
+  display: flex;
+  gap: clamp(14px, 2.6vw, 32px);
+}
+
+.nav a {
+  display: grid;
+  align-items: center;
+  min-height: 44px;
+  font-weight: 500;
+  text-decoration: none;
+}
+
+/* One Hindi word on an English page is not worth downloading the Hindi font. */
+:lang(en) .nav a:lang(hi) {
+  font-family: system-ui, sans-serif;
+}
+
+.nav a:hover {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 5px;
+}
+
+@media (max-width: 640px) {
+  .nav .minor {
+    display: none;
+  }
+}
+
+.footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px 40px;
+  max-width: calc(var(--width) + 2 * var(--gutter));
+  margin: 0 auto;
+  padding: 32px var(--gutter) 40px;
+  color: var(--ink-soft);
+  font-size: 0.9375rem;
+}

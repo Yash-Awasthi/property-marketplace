@@ -1,0 +1,117 @@
+import { AxeBuilder } from "@axe-core/playwright";
+import { expect, test } from "@playwright/test";
+
+const LIMITS = {
+  en: { script: 170_000, font: 50_000, total: 240_000 },
+  hi: { script: 170_000, font: 220_000, total: 410_000 },
+};
+
+for (const lang of ["en", "hi"] as const) {
+  test.describe(lang, () => {
+    test("has no accessibility faults, errors or sideways scrolling", async ({ page }) => {
+      const errors: string[] = [];
+      page.on("console", (message) => message.type() === "error" && errors.push(message.text()));
+      page.on("pageerror", (error) => errors.push(error.message));
+
+      for (const path of ["", "/list", "/search?intent=rent&type=plot&place=Raipur"]) {
+        await page.goto(`/${lang}${path}`);
+        await expect(page.locator("html")).toHaveAttribute("lang", lang);
+        await expect(page.locator("h1")).toHaveCount(1);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+        const { violations } = await new AxeBuilder({ page }).analyze();
+        expect(violations.map((fault) => `${fault.id}: ${fault.nodes[0]?.html}`)).toEqual([]);
+      }
+      expect(errors).toEqual([]);
+    });
+
+    test("stays inside the download limits", async ({ page }) => {
+      const used = { script: 0, font: 0, total: 0 };
+      page.on("requestfinished", async (request) => {
+        const { responseBodySize } = await request.sizes();
+        used.total += responseBodySize;
+        const kind = request.resourceType();
+        if (kind === "script" || kind === "font") used[kind] += responseBodySize;
+      });
+      await page.goto(`/${lang}`, { waitUntil: "networkidle" });
+      console.log(lang, used);
+      expect(used.script).toBeGreaterThan(0);
+      expect(used.script).toBeLessThan(LIMITS[lang].script);
+      expect(used.font).toBeLessThan(LIMITS[lang].font);
+      expect(used.total).toBeLessThan(LIMITS[lang].total);
+    });
+  });
+}
+
+test("shows text quickly and does not jump on a slow phone connection", async ({ page }) => {
+  const session = await page.context().newCDPSession(page);
+  await session.send("Network.enable");
+  await session.send("Network.emulateNetworkConditions", {
+    offline: false,
+    latency: 150,
+    downloadThroughput: (1.6 * 1024 * 1024) / 8,
+    uploadThroughput: (750 * 1024) / 8,
+  });
+  await session.send("Emulation.setCPUThrottlingRate", { rate: 4 });
+  await page.addInitScript(() => {
+    const seen = { paint: 0, shift: 0 };
+    Object.assign(window, { seen });
+    new PerformanceObserver((list) => {
+      seen.paint = list.getEntries().at(-1)?.startTime ?? 0;
+    }).observe({ type: "largest-contentful-paint", buffered: true });
+    new PerformanceObserver((list) => {
+      for (const entry of list.getEntries() as (PerformanceEntry & { value: number })[]) seen.shift += entry.value;
+    }).observe({ type: "layout-shift", buffered: true });
+  });
+  await page.goto("/en", { waitUntil: "networkidle" });
+  const seen = await page.evaluate(() => (window as unknown as { seen: { paint: number; shift: number } }).seen);
+  console.log(seen);
+  expect(seen.paint).toBeLessThan(2500);
+  expect(seen.shift).toBeLessThan(0.1);
+});
+
+test("raises the plot that is pointed at or tapped", async ({ page, isMobile }) => {
+  await page.goto("/en");
+  const card = page.locator("canvas + div");
+  await expect(card).toContainText("House");
+  const box = (await page.locator("canvas").boundingBox())!;
+  const spot = { x: box.width * 0.06, y: box.height * 0.72 };
+  if (isMobile) await page.locator("canvas").tap({ position: spot });
+  else await page.locator("canvas").hover({ position: spot });
+  await expect(card).toContainText("Farmland");
+  await expect(card).toContainText("Illustration, not a listing");
+});
+
+test("searches without scripts and keeps the search visible", async ({ browser }) => {
+  const context = await browser.newContext({ javaScriptEnabled: false });
+  const page = await context.newPage();
+  await page.goto("/en");
+  await page.getByText("Rent", { exact: true }).last().click();
+  await page.getByLabel("Property type").selectOption("plot");
+  await page.getByLabel("Locality or village").fill("Shankar Nagar");
+  await page.getByRole("button", { name: "Search" }).click();
+  await expect(page).toHaveURL(/\/en\/search\?intent=rent&type=plot&place=Shankar\+Nagar$/);
+  await expect(page.locator("main")).toContainText("Rent, Plot, Shankar Nagar");
+  await context.close();
+});
+
+test("treats odd search text as plain text", async ({ page }) => {
+  await page.goto(`/en/search?type=constructor&place=${encodeURIComponent("<img src=x onerror=alert(1)>")}`);
+  await expect(page.locator("main")).toContainText("Buy, Any type, <img src=x onerror=alert(1)>");
+  await expect(page.locator("main img")).toHaveCount(0);
+});
+
+test("opens in the visitor's language and switches", async ({ browser }) => {
+  const context = await browser.newContext({ locale: "hi-IN" });
+  const page = await context.newPage();
+  await page.goto("/");
+  await expect(page).toHaveURL(/\/hi$/);
+  await page.getByRole("link", { name: "English" }).click();
+  await expect(page).toHaveURL(/\/en$/);
+  await context.close();
+});
+
+test("lets keyboard users skip to the content first", async ({ page }) => {
+  await page.goto("/en");
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("link", { name: "Skip to content" })).toBeFocused();
+});
