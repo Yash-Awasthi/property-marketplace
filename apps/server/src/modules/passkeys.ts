@@ -11,9 +11,10 @@ import { z } from "zod";
 import { type Db, now, sql } from "../db.ts";
 import { env } from "../env.ts";
 import { AppError } from "../errors.ts";
-import { change, limit, type Person, signedIn } from "../http.ts";
+import { change, limit, type Person, requireFresh, signedIn } from "../http.ts";
 import { notify } from "../notify.ts";
 import { recordSecurity } from "../security.ts";
+import { settings } from "../settings.ts";
 import { startSession } from "./identity.ts";
 
 const rpID = new URL(env.SITE_URL).hostname;
@@ -27,6 +28,27 @@ const keep = (db: Db, challenge: string, accountId: string | null) =>
     .insertInto("passkeyChallenge")
     .values({ challenge, accountId, expiresAt: sql`now() + interval '5 minutes'` })
     .execute();
+
+/** Open questions of one account are counted, so they cannot be piled up. */
+const ask = (db: Db, challenge: string, accountId: string) =>
+  db.transaction().execute(async (trx) => {
+    await sql`select pg_advisory_xact_lock(hashtext(${accountId}))`.execute(trx);
+    const open = await trx
+      .selectFrom("passkeyChallenge")
+      .where("accountId", "=", accountId)
+      .where("expiresAt", ">", now)
+      .select("challenge")
+      .execute();
+    if (open.length >= settings.passkeyChallenges) throw new AppError("TOO_MANY");
+    await keep(trx, challenge, accountId);
+  });
+
+const STAFF_KEYS = 2;
+const isStaff = (person: Person) => person.roles.some((role) => ["reviewer", "support", "admin"].includes(role));
+
+/** A field error, so that the person is told what is wrong and not only that something is. */
+const refuse = (code: "BAD_REQUEST" | "WRONG_STEP", field: string, message: string) =>
+  new AppError(code, { fields: { [field]: message }, problems: { [field]: { code: "wrong" } } });
 
 /** Each question can be answered once. */
 async function take(db: Db, clientDataJSON: string): Promise<{ challenge: string; accountId: string | null }> {
@@ -69,7 +91,7 @@ export async function passkeys(app: FastifyInstance) {
   });
 
   app.post("/auth/passkeys/new", async (request) => {
-    const person = signedIn(request);
+    const person = requireFresh(request);
     await mayChange(person);
     const existing = await db.selectFrom("passkey").where("accountId", "=", person.id).select("credentialId").execute();
     const options = await generateRegistrationOptions({
@@ -81,12 +103,12 @@ export async function passkeys(app: FastifyInstance) {
       excludeCredentials: existing.map((row) => ({ id: row.credentialId.toString("base64url") })),
       authenticatorSelection: { residentKey: "required", userVerification: "required" },
     });
-    await keep(db, options.challenge, person.id);
+    await ask(db, options.challenge, person.id);
     return options;
   });
 
   app.post("/auth/passkeys", async (request, reply) => {
-    const person = signedIn(request);
+    const person = requireFresh(request);
     await mayChange(person);
     const body = z.object({ name: z.string().trim().min(1).max(60), answer }).parse(request.body);
     const asked = await take(db, body.answer.response.clientDataJSON);
@@ -100,7 +122,7 @@ export async function passkeys(app: FastifyInstance) {
     if (!checked?.verified) throw new AppError("CODE_WRONG");
     const { credential } = checked.registrationInfo;
     await change(request, async (trx) => {
-      await trx
+      const added = await trx
         .insertInto("passkey")
         .values({
           credentialId: Buffer.from(credential.id, "base64url"),
@@ -109,7 +131,10 @@ export async function passkeys(app: FastifyInstance) {
           signCount: credential.counter,
           name: body.name,
         })
-        .execute();
+        .onConflict((conflict) => conflict.doNothing())
+        .returning("accountId")
+        .executeTakeFirst();
+      if (!added) throw refuse("BAD_REQUEST", "answer", "This passkey is already added.");
       await recordSecurity(trx, request, "passkey_added", person.id);
       await notify(trx, person.id, "security", "passkey_added", `passkey:${credential.id}`);
     });
@@ -118,8 +143,20 @@ export async function passkeys(app: FastifyInstance) {
 
   app.delete("/auth/passkeys/:id", async (request, reply) => {
     const { id } = z.object({ id: z.string().max(1000) }).parse(request.params);
-    await mayChange(signedIn(request));
+    await mayChange(requireFresh(request));
     await change(request, async (trx, person) => {
+      if (isStaff(person)) {
+        const held = await trx
+          .selectFrom("passkey")
+          .where("accountId", "=", person.id)
+          .select("credentialId")
+          .forUpdate()
+          .execute();
+        const theirs = held.some((key) => key.credentialId.toString("base64url") === id);
+        if (theirs && held.length <= STAFF_KEYS) {
+          throw refuse("WRONG_STEP", "id", "Staff keep two passkeys. Add another one first.");
+        }
+      }
       const gone = await trx
         .deleteFrom("passkey")
         .where("credentialId", "=", Buffer.from(id, "base64url"))

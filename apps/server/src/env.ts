@@ -1,6 +1,7 @@
 import { statSync } from "node:fs";
 import { isAbsolute, relative, resolve, sep } from "node:path";
 import { z } from "zod";
+import { smsNeeded } from "./sms-kinds.ts";
 
 const key = z.string().regex(/^[0-9a-f]{64}$/, "must be 32 bytes in hex");
 const DEV_KEY = "0123456789abcdef".repeat(4);
@@ -70,8 +71,10 @@ const schema = z.object({
   /** The provider's request, with {to}, {text} and {template} where they belong. */
   SMS_BODY: json(words).default({ to: "{to}", text: "{text}", template: "{template}" }),
   SMS_FORMAT: z.enum(["json", "form"]).default("json"),
-  /** Our registered template number for each message. A message without one is not sent. */
+  /** Our registered template number for each message, with _hi for Hindi. A message without one is not sent. */
   SMS_TEMPLATES: json(words).default({}),
+  /** Notices that go by email and never by SMS, so they need no template. */
+  SMS_BY_EMAIL: list.default([]),
   EMAIL_PROVIDER: z.enum(["inbox", "smtp", "off"]).default("inbox"),
   SMTP_URL: z.string().optional(),
   EMAIL_FROM: z.string().optional(),
@@ -101,6 +104,11 @@ function apart(backup: string, files: string): boolean {
 
 /** What would make this setup unsafe for real people. */
 export function problemsIn(value: z.infer<typeof schema>): string[] {
+  const missing =
+    value.SMS_PROVIDER === "http"
+      ? smsNeeded(value.SMS_BY_EMAIL, value.ALERT_CONTACT).filter((name) => !value.SMS_TEMPLATES[name])
+      : [];
+  const alertByPhone = !!value.ALERT_CONTACT && !value.ALERT_CONTACT.includes("@");
   const found: [boolean, string, string][] = [
     [value.SMS_PROVIDER === "inbox", "SMS_PROVIDER", "http or off"],
     [value.EMAIL_PROVIDER === "inbox", "EMAIL_PROVIDER", "smtp or off"],
@@ -110,7 +118,9 @@ export function problemsIn(value: z.infer<typeof schema>): string[] {
       "one of them on",
     ],
     [value.SMS_PROVIDER === "http" && !value.SMS_URL?.startsWith("https:"), "SMS_URL", "an https address"],
-    [value.SMS_PROVIDER === "http" && !value.SMS_TEMPLATES.sign_in_code, "SMS_TEMPLATES", "a sign_in_code template"],
+    [missing.length > 0, "SMS_TEMPLATES", `templates for ${missing.join(", ")}`],
+    [value.SMS_BY_EMAIL.includes("sign_in_code"), "SMS_BY_EMAIL", "notices only, not sign_in_code"],
+    [value.SMS_BY_EMAIL.length > 0 && value.EMAIL_PROVIDER === "off", "EMAIL_PROVIDER", "on, for SMS_BY_EMAIL"],
     [value.EMAIL_PROVIDER === "smtp" && !(value.SMTP_URL && value.EMAIL_FROM), "SMTP_URL and EMAIL_FROM", "both set"],
     [value.DEV_INBOX === "on", "DEV_INBOX", "off"],
     [value.READ_PICTURES === "off", "READ_PICTURES", "on"],
@@ -129,6 +139,7 @@ export function problemsIn(value: z.infer<typeof schema>): string[] {
     [!value.MAP_SUPPLIER, "MAP_SUPPLIER", "mappls or google"],
     [!value.MAP_KEY, "MAP_KEY", "the key from the map supplier"],
     [!value.ALERT_CONTACT, "ALERT_CONTACT", "who hears about faults"],
+    [alertByPhone && value.SMS_PROVIDER === "off", "ALERT_CONTACT", "an address on a channel that is on"],
     [value.TURN_URLS.length > 0 && !value.TURN_SECRET, "TURN_SECRET", "the secret shared with the relay"],
     [!value.SITE_URL.startsWith("https:"), "SITE_URL", "an https address"],
   ];
@@ -154,7 +165,20 @@ export function readSettings(source: Record<string, string | undefined>): z.infe
     wrong.push(...problemsIn(read.data).filter((line) => !named.has(line.split(":")[0])));
   }
   if (wrong.length || !read.success) throw new Error(`These settings are missing or unsafe:\n${wrong.join("\n")}`);
-  return read.data;
+  const { data } = read;
+  // Browser notices are offered only with both keys.
+  if (!data.PUSH_PUBLIC_KEY || !data.PUSH_PRIVATE_KEY) {
+    data.PUSH_PUBLIC_KEY = data.PUSH_PRIVATE_KEY = undefined;
+  }
+  return data;
+}
+
+/** Said at the start, so nobody is surprised that one way of signing in is closed. */
+export function signInWays(value: Pick<z.infer<typeof schema>, "SMS_PROVIDER" | "EMAIL_PROVIDER">): string {
+  const phone = value.SMS_PROVIDER === "off" ? "closed (SMS_PROVIDER=off)" : "open";
+  const email = value.EMAIL_PROVIDER === "off" ? "closed (EMAIL_PROVIDER=off)" : "open";
+  return `Sign-in by mobile number is ${phone}. Sign-in by email is ${email}.`;
 }
 
 export const env = readSettings(process.env);
+if (env.NODE_ENV === "production") console.log(signInWays(env));
