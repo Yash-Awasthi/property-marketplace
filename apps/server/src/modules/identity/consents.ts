@@ -1,0 +1,36 @@
+import type { FastifyInstance } from "fastify";
+import { z } from "zod";
+import { change, signedIn } from "../../http.ts";
+import { NOTICE_VERSION } from "./shared.ts";
+
+export const PURPOSES = ["service", "alerts", "marketing"] as const;
+
+export function consents(app: FastifyInstance) {
+  const { db } = app;
+
+  app.get("/me/consents", async (request) => {
+    const person = signedIn(request);
+    const rows = await db
+      .selectFrom("consent")
+      .where("accountId", "=", person.id)
+      .distinctOn("purpose")
+      .select(["purpose", "given", "recordedAt"])
+      .orderBy("purpose")
+      .orderBy("recordedAt", "desc")
+      .execute();
+    return {
+      items: PURPOSES.map((purpose) => rows.find((row) => row.purpose === purpose) ?? { purpose, given: false }),
+    };
+  });
+
+  app.post("/me/consents", async (request, reply) => {
+    const body = z.object({ purpose: z.enum(PURPOSES), given: z.boolean() }).parse(request.body);
+    await change(request, (trx, person) =>
+      trx
+        .insertInto("consent")
+        .values({ accountId: person.id, ...body, noticeVersion: NOTICE_VERSION, language: person.language })
+        .execute(),
+    );
+    return reply.status(204).send();
+  });
+}
