@@ -3,188 +3,534 @@
 import { type RefObject, useCallback, useEffect, useRef, useState } from "react";
 import { Problem } from "@/components/forms";
 import ui from "@/components/ui.module.css";
-import { useAction } from "@/components/use";
-import { api } from "@/lib/api";
+import { useAction, useLoad } from "@/components/use";
+import { ApiError, api } from "@/lib/api";
+import { type CallStart, connect, type LiveMessage, type Medium, setCallDesk, startCall } from "@/lib/live";
 import type { Language } from "@/lib/site";
 import { pick } from "@/lib/text";
-import styles from "./chat.module.css";
+import type { Conversation } from "@/lib/types";
+import styles from "./call.module.css";
 
-export interface CallEvent {
-  type: string;
-  // biome-ignore lint/suspicious/noExplicitAny: checked by type where it is used
-  data: any;
+export type CallEvent = LiveMessage;
+
+interface Buttons {
+  lang: Language;
+  path: string;
+  name: string;
+  conversationId?: string;
+  liveVideoCheckId?: string;
+  media?: Medium[];
 }
 
-type Medium = "browser_voice" | "browser_video";
-interface Current {
-  id: string;
-  medium: Medium;
-  mine: boolean;
-  state: "ringing" | "talking";
+/** Starts a call. The ringer of the page takes it from there. */
+export function CallButtons({ lang, media = ["browser_voice", "browser_video"], ...subject }: Buttons) {
+  const t = pick(lang);
+  const { busy, error, run } = useAction();
+  const start = (medium: Medium) =>
+    run(async () => {
+      if (await startCall({ ...subject, medium })) return;
+      throw new ApiError(0, { message: t("Not ready yet. Try again.", "अभी तैयार नहीं। फिर कोशिश करें।") });
+    });
+  return (
+    <div className={ui.stack}>
+      <div className={ui.row}>
+        {media.map((medium) => (
+          <button
+            key={medium}
+            type="button"
+            className={`${ui.button} ${ui.quiet}`}
+            disabled={busy}
+            onClick={() => start(medium)}
+          >
+            {medium === "browser_voice" ? t("Call", "कॉल करें") : t("Video call", "वीडियो कॉल")}
+          </button>
+        ))}
+      </div>
+      <Problem error={error} lang={lang} />
+      {error?.code === "IDENTITY_NEEDED" && (
+        <a href={`/${lang}/account/settings#identity`}>{t("Check my identity", "मेरी पहचान जाँचें")}</a>
+      )}
+    </div>
+  );
 }
 
 interface Props {
   lang: Language;
   conversationId: string;
-  myId: string;
   otherName: string;
   canCall: boolean;
-  /** Events are handed over one by one. As state, two that arrive together would become one. */
-  events: RefObject<(event: CallEvent) => void>;
-  send: (event: object) => boolean;
+  myId?: string;
+  events?: RefObject<(event: CallEvent) => void>;
+  send?: (event: object) => boolean;
 }
 
+/** The call buttons of a chat. */
+export function CallPanel({ lang, conversationId, otherName, canCall }: Props) {
+  if (!canCall) return null;
+  return (
+    <CallButtons
+      lang={lang}
+      path={`/conversations/${conversationId}/calls`}
+      name={otherName}
+      conversationId={conversationId}
+    />
+  );
+}
+
+interface Current {
+  /** Empty until the server has made the call. */
+  id: string;
+  medium: Medium;
+  mine: boolean;
+  /** This page is one of the two ends. A ringing call that nobody answered here is only shown. */
+  taken: boolean;
+  state: "ringing" | "talking";
+  name: string;
+  conversationId?: string;
+  liveVideoCheckId?: string;
+}
+
+interface Signal {
+  join?: boolean;
+  again?: boolean;
+  description?: RTCSessionDescriptionInit;
+  candidate?: RTCIceCandidateInit;
+}
+
+/** Everything that belongs to one call and goes with it. */
+const blank = () => ({
+  stream: null as MediaStream | null,
+  peer: null as RTCPeerConnection | null,
+  making: null as Promise<RTCPeerConnection> | null,
+  offered: false,
+  relayAt: 0,
+  early: [] as RTCIceCandidateInit[],
+  parts: new Map<string, string[]>(),
+  done: new Set<string>(),
+  unsent: [] as object[],
+  order: Promise.resolve(),
+  lastTry: 0,
+});
+type Session = ReturnType<typeof blank>;
+
+const ALIVE_MS = 15_000;
+const RETRY_MS = 10_000;
+const GIVE_UP_MS = 45_000;
+/** The relay password lasts ten minutes. */
+const RELAY_OLD_MS = 5 * 60_000;
+const RELAY_RENEW_MS = 8 * 60_000;
+
 /** A relay server hides each person's internet address. Without one the browsers connect directly. */
-const servers = async (): Promise<RTCConfiguration> => {
-  const { iceServers, relayOnly } = await api<{ iceServers: RTCIceServer[]; relayOnly: boolean }>("/me/relay");
+const servers = async (callId: string): Promise<RTCConfiguration> => {
+  const { iceServers, relayOnly } = await api<{ iceServers: RTCIceServer[]; relayOnly: boolean }>(
+    `/me/relay?callId=${callId}`,
+  );
   return { iceServers, iceTransportPolicy: relayOnly ? "relay" : "all" };
 };
 
-export function CallPanel({ lang, conversationId, myId, otherName, canCall, events, send }: Props) {
+const stop = (stream: MediaStream | null) => {
+  for (const track of stream?.getTracks() ?? []) track.stop();
+};
+
+/** The one live connection for calls, the call itself and what is left to say after it. */
+export function CallWindow({ lang }: { lang: Language }) {
   const t = pick(lang);
-  const [call, setCall] = useState<Current | null>(null);
+  const [call, setShown] = useState<Current | null>(null);
+  const [link, setLink] = useState<"connecting" | "connected" | "reconnecting">("connecting");
+  const [silent, setSilent] = useState(false);
   const [note, setNote] = useState("");
+  const [again, setAgain] = useState<CallStart | null>(null);
   const [recording, setRecording] = useState(false);
   const [agreed, setAgreed] = useState(false);
   const [file, setFile] = useState<string | null>(null);
-  const { busy, error, run } = useAction();
-  const peer = useRef<RTCPeerConnection | null>(null);
-  const local = useRef<MediaStream | null>(null);
+  const { busy, error, run, clear } = useAction();
+  const current = useRef<Current | null>(null);
+  const session = useRef<Session>(blank());
+  const live = useRef<ReturnType<typeof connect> | null>(null);
   const mine = useRef<HTMLVideoElement>(null);
   const theirs = useRef<HTMLVideoElement>(null);
-  const early = useRef<RTCIceCandidateInit[]>([]);
-  const parts = useRef(new Map<string, string[]>());
-  const order = useRef(Promise.resolve());
-  const current = useRef(call);
-  current.current = call;
+  const chat = useLoad<Conversation>(call?.conversationId ? `/conversations/${call.conversationId}` : null);
 
+  const setCall = useCallback((next: Current | null) => {
+    current.current = next;
+    setShown(next);
+  }, []);
+
+  /** Microphone and camera go off here, before anyone else is told. */
   const hangUp = useCallback(() => {
-    peer.current?.close();
-    peer.current = null;
-    for (const track of local.current?.getTracks() ?? []) track.stop();
-    local.current = null;
-    early.current = [];
+    const s = session.current;
+    session.current = blank();
+    stop(s.stream);
+    s.peer?.close();
     setCall(null);
+    setLink("connecting");
+    setSilent(false);
     setRecording(false);
     setAgreed(false);
-  }, []);
-  useEffect(() => hangUp, [hangUp]);
+  }, [setCall]);
 
-  const prepare = useCallback(
-    async (now: Current) => {
-      const relay = await servers();
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: now.medium === "browser_video" });
-      local.current = stream;
-      if (mine.current) mine.current.srcObject = stream;
-      const made = new RTCPeerConnection(relay);
-      for (const track of stream.getTracks()) made.addTrack(track, stream);
-      made.ontrack = ({ streams }) => {
-        if (theirs.current) theirs.current.srcObject = streams[0]!;
-      };
-      made.onicecandidate = ({ candidate }) => {
-        if (candidate) send({ type: "call.signal", callId: now.id, signal: { candidate: candidate.toJSON() } });
-      };
-      made.onconnectionstatechange = () => {
-        if (made.connectionState === "failed") {
-          api(`/calls/${now.id}/end`, { method: "POST", body: {} }).catch(() => {});
-          setNote(t("The connection was lost.", "कनेक्शन टूट गया।"));
-          hangUp();
-        }
-      };
-      peer.current = made;
-      return made;
-    },
-    [send, hangUp, t],
-  );
-
-  const noDevice = useCallback(
-    () => setNote(t("The browser did not allow the microphone or camera.", "ब्राउज़र ने माइक या कैमरा की अनुमति नहीं दी।")),
-    [t],
-  );
-
-  const signal = useCallback(
-    async (callId: string, value: { description?: RTCSessionDescriptionInit; candidate?: RTCIceCandidateInit }) => {
-      const now = current.current;
-      if (now?.id !== callId) return;
-      if (value.description) {
-        const connection = peer.current ?? (await prepare(now));
-        await connection.setRemoteDescription(value.description);
-        for (const candidate of early.current.splice(0)) await connection.addIceCandidate(candidate);
-        if (value.description.type === "offer") {
-          await connection.setLocalDescription();
-          send({ type: "call.signal", callId, signal: { description: connection.localDescription } });
-        }
-      } else if (value.candidate) {
-        if (peer.current?.remoteDescription) await peer.current.addIceCandidate(value.candidate);
-        else early.current.push(value.candidate);
-      }
-    },
-    [prepare, send],
-  );
-
-  events.current = ({ type, data }) => {
-    if (type === "call.signal") {
-      const list = parts.current.get(data.batch) ?? [];
-      list[data.part] = data.text;
-      parts.current.set(data.batch, list);
-      if (list.filter((text) => text !== undefined).length === data.parts) {
-        parts.current.delete(data.batch);
-        const value = JSON.parse(list.join(""));
-        order.current = order.current.then(() => signal(data.callId, value)).catch(noDevice);
-      }
-      return;
-    }
-    if (data.conversationId !== conversationId || !data.callId) return;
-    if (data.outcome === "ringing" && data.from !== myId) {
-      setNote("");
-      setCall({ id: data.callId, medium: data.medium, mine: false, state: "ringing" });
-    } else if (data.ended) {
-      if (current.current?.id !== data.callId) return;
-      if (data.outcome === "declined") setNote(t("They could not take the call.", "वे कॉल नहीं ले सके।"));
-      if (data.outcome === "missed")
-        setNote(t("No answer. We left them a notice.", "जवाब नहीं मिला। हमने उन्हें सूचना दे दी।"));
-      hangUp();
-    } else if (data.outcome === "answered" && current.current?.id === data.callId) {
-      const now = { ...current.current!, state: "talking" as const };
-      setCall(now);
-      current.current = now;
-      if (now.mine && !peer.current) {
-        prepare(now)
-          .then(async (connection) => {
-            await connection.setLocalDescription();
-            send({ type: "call.signal", callId: now.id, signal: { description: connection.localDescription } });
-          })
-          .catch(noDevice);
-      }
-    } else if ("recording" in data) setRecording(data.recording);
+  const post = (s: Session, callId: string, signal: object) => {
+    const event = { type: "call.signal", callId, signal };
+    if (!live.current?.send(event)) s.unsent.push(event);
   };
 
-  // Opened from the notice on another page.
-  useEffect(() => {
-    const query = new URLSearchParams(location.search);
-    const id = query.get("call");
-    if (id)
-      setCall({
-        id,
-        medium: query.get("medium") === "browser_video" ? "browser_video" : "browser_voice",
-        mine: false,
-        state: "ringing",
+  const devices = async (medium: Medium) => {
+    try {
+      return await navigator.mediaDevices.getUserMedia({ audio: true, video: medium === "browser_video" });
+    } catch (problem) {
+      const none = problem instanceof DOMException && problem.name === "NotFoundError";
+      throw new ApiError(0, {
+        code: "NO_DEVICE",
+        message: none
+          ? t("No microphone or camera was found.", "कोई माइक या कैमरा नहीं मिला।")
+          : t("The browser did not allow the microphone or camera.", "ब्राउज़र ने माइक या कैमरा की अनुमति नहीं दी।"),
       });
+    }
+  };
+
+  const showMine = (stream: MediaStream) => {
+    if (mine.current) mine.current.srcObject = stream;
+  };
+
+  const freshRelay = async (s: Session, callId: string, peer: RTCPeerConnection) => {
+    if (Date.now() - s.relayAt < RELAY_OLD_MS) return;
+    peer.setConfiguration(await servers(callId));
+    s.relayAt = Date.now();
+  };
+
+  const peerFor = (s: Session, callId: string): Promise<RTCPeerConnection> => {
+    s.making ??= (async () => {
+      const relay = await servers(callId);
+      if (s !== session.current || !s.stream) throw new Error("the call is over");
+      s.relayAt = Date.now();
+      const peer = new RTCPeerConnection(relay);
+      for (const track of s.stream.getTracks()) peer.addTrack(track, s.stream);
+      showMine(s.stream);
+      peer.ontrack = ({ streams }) => {
+        if (theirs.current) theirs.current.srcObject = streams[0]!;
+      };
+      peer.onicecandidate = ({ candidate }) => {
+        if (candidate && s === session.current) post(s, callId, { candidate: candidate.toJSON() });
+      };
+      peer.onconnectionstatechange = () => {
+        if (s !== session.current) return;
+        const state = peer.connectionState;
+        if (state === "connected") setLink("connected");
+        if (state === "disconnected" || state === "failed") setLink("reconnecting");
+        if (state === "failed" && current.current?.mine) offer(s, callId, true).catch(() => {});
+      };
+      s.peer = peer;
+      return peer;
+    })().catch((problem) => {
+      s.making = null;
+      throw problem;
+    });
+    return s.making;
+  };
+
+  /** Only the caller makes offers, so two can never cross. */
+  const offer = async (s: Session, callId: string, restart: boolean) => {
+    s.offered = true;
+    s.lastTry = Date.now();
+    try {
+      const peer = await peerFor(s, callId);
+      if (restart) {
+        await freshRelay(s, callId, peer).catch(() => {});
+        peer.restartIce();
+      }
+      await peer.setLocalDescription();
+      post(s, callId, { description: peer.localDescription });
+    } catch (problem) {
+      s.offered = false;
+      throw problem;
+    }
+  };
+
+  const talking = (now: Current) => {
+    const s = session.current;
+    if (now.state !== "talking") {
+      s.lastTry = Date.now();
+      setCall({ ...now, state: "talking" });
+    }
+    if (now.mine && !s.offered) offer(s, now.id, false).catch(() => {});
+  };
+
+  const take = async (s: Session, callId: string, value: Signal) => {
+    const now = current.current;
+    if (s !== session.current || !now) return;
+    // The other side is ready, also when the news of the answer was missed.
+    if (value.join) return now.mine ? talking(now) : undefined;
+    if (value.again) return now.mine ? offer(s, callId, true) : undefined;
+    if (value.description) {
+      const peer = await peerFor(s, callId);
+      const isOffer = value.description.type === "offer";
+      if (!isOffer && peer.signalingState !== "have-local-offer") return;
+      if (isOffer && peer.remoteDescription) await freshRelay(s, callId, peer).catch(() => {});
+      await peer.setRemoteDescription(value.description);
+      for (const candidate of s.early.splice(0)) await peer.addIceCandidate(candidate).catch(() => {});
+      if (isOffer) {
+        await peer.setLocalDescription();
+        post(s, callId, { description: peer.localDescription });
+      }
+    } else if (value.candidate) {
+      // One from before a restart may not fit any more.
+      if (s.peer?.remoteDescription) await s.peer.addIceCandidate(value.candidate).catch(() => {});
+      else s.early.push(value.candidate);
+    }
+  };
+
+  const onEvent = ({ type, data }: LiveMessage) => {
+    const s = session.current;
+    const now = current.current;
+    if (type === "session.ended") {
+      hangUp();
+      if (/\/(account|staff|list)(\/|$)/.test(location.pathname)) location.assign(`/${lang}/sign-in`);
+    } else if (type === "call.signal") {
+      if (!now?.taken || data.callId !== now.id || s.done.has(data.batch)) return;
+      const list = s.parts.get(data.batch) ?? [];
+      list[data.part] = data.text;
+      s.parts.set(data.batch, list);
+      if (list.filter((text) => text !== undefined).length !== data.parts) return;
+      s.parts.delete(data.batch);
+      s.done.add(data.batch);
+      const value = JSON.parse(list.join("")) as Signal;
+      s.order = s.order.then(() => take(s, data.callId, value)).catch(() => {});
+    } else if (type === "error") {
+      if (now?.taken && now.id && ["NOT_FOUND", "WRONG_STEP"].includes(data.code)) hangUp();
+    } else if (type === "call.changed" && data.callId) {
+      if (data.outcome === "ringing") {
+        if (now) return;
+        setNote("");
+        setAgain(null);
+        setFile(null);
+        clear();
+        const { callId, medium, name, conversationId, liveVideoCheckId } = data;
+        const incoming = { id: callId, medium, name, conversationId, liveVideoCheckId };
+        setCall({ ...incoming, mine: false, taken: false, state: "ringing" });
+      } else if (now?.id !== data.callId) return;
+      else if (data.ended) ended(now!, data.outcome);
+      else if (data.outcome === "answered") {
+        // Answered in another tab: this one stops showing it.
+        if (now!.taken) talking(now!);
+        else hangUp();
+      } else if ("recording" in data) setRecording(data.recording);
+    }
+  };
+
+  const ended = (now: Current, outcome: string) => {
+    hangUp();
+    clear();
+    if (outcome === "declined" && now.mine) setNote(t("They could not take the call.", "वे कॉल नहीं ले सके।"));
+    if (outcome === "missed" && now.mine)
+      setNote(t("No answer. We left them a notice.", "जवाब नहीं मिला। हमने उन्हें सूचना दे दी।"));
+    if (outcome === "failed" && now.taken) lost(now);
+  };
+
+  const lost = (now: Current) => {
+    setNote(t("The connection was lost.", "कनेक्शन टूट गया।"));
+    if (!now.mine) return;
+    const { medium, name, conversationId, liveVideoCheckId } = now;
+    // Only a chat has a route to call again. Other calls are started where they belong.
+    const path = `/conversations/${conversationId}/calls`;
+    setAgain(conversationId ? { path, medium, name, conversationId, liveVideoCheckId } : null);
+  };
+
+  const reopened = () => {
+    const now = current.current;
+    const s = session.current;
+    if (!now) return;
+    // The server says it again if it still rings.
+    if (!now.taken) return hangUp();
+    if (!now.id) return;
+    live.current?.send({ type: "call.alive", callId: now.id });
+    live.current?.send({ type: "call.ready", callId: now.id });
+    for (const event of s.unsent.splice(0)) live.current?.send(event);
+    s.lastTry = 0;
+  };
+
+  const begin = async (start: CallStart) => {
+    if (current.current) {
+      throw new ApiError(0, { message: t("You are already on a call.", "आप पहले से एक कॉल पर हैं।") });
+    }
+    setNote("");
+    setAgain(null);
+    setFile(null);
+    clear();
+    const { path, ...subject } = start;
+    const s = session.current;
+    const starting: Current = { ...subject, id: "", mine: true, taken: true, state: "ringing" };
+    setCall(starting);
+    try {
+      const stream = await devices(start.medium);
+      if (s !== session.current) return stop(stream);
+      s.stream = stream;
+      showMine(stream);
+      const made = await api<{ id: string }>(path, { method: "POST", body: { medium: start.medium } });
+      // Ended while the server was still making it.
+      if (s !== session.current) {
+        await api(`/calls/${made.id}/end`, { method: "POST", body: {} }).catch(() => {});
+        return;
+      }
+      setCall({ ...starting, id: made.id });
+      live.current?.send({ type: "call.alive", callId: made.id });
+    } catch (problem) {
+      if (s === session.current) hangUp();
+      throw problem;
+    }
+  };
+
+  const answer = () =>
+    run(async () => {
+      const s = session.current;
+      const now = current.current;
+      if (!now || now.taken) return;
+      const stream = await devices(now.medium);
+      if (s !== session.current) return stop(stream);
+      s.stream = stream;
+      showMine(stream);
+      setCall({ ...now, taken: true });
+      try {
+        await api(`/calls/${now.id}/answer`, { method: "POST", body: {} });
+      } catch (problem) {
+        if (s === session.current) {
+          stop(stream);
+          s.stream = null;
+          setCall(now);
+        }
+        throw problem;
+      }
+      if (s !== session.current) return;
+      s.lastTry = Date.now();
+      setCall({ ...now, taken: true, state: "talking" });
+      // If this fails, the next try from either side makes it again.
+      await peerFor(s, now.id).catch(() => {});
+      if (s !== session.current) return;
+      post(s, now.id, { join: true });
+      live.current?.send({ type: "call.ready", callId: now.id });
+    });
+
+  const finish = (action: "end" | "decline" | "fail") => {
+    const now = current.current;
+    hangUp();
+    clear();
+    if (now?.id) api(`/calls/${now.id}/${action}`, { method: "POST", body: {} }).catch(() => {});
+    return now;
+  };
+
+  const retry = () =>
+    run(async () => {
+      const s = session.current;
+      const now = current.current;
+      if (!now) return;
+      if (silent || s.stream?.getTracks().some((track) => track.readyState === "ended")) {
+        const stream = await devices(now.medium);
+        if (s !== session.current) return stop(stream);
+        for (const sender of s.peer?.getSenders() ?? []) {
+          await sender.replaceTrack(stream.getTracks().find((track) => track.kind === sender.track?.kind) ?? null);
+        }
+        stop(s.stream);
+        s.stream = stream;
+        showMine(stream);
+        setSilent(false);
+      }
+      if (now.mine) await offer(s, now.id, true).catch(() => {});
+      else post(s, now.id, { again: true });
+    });
+
+  // The socket and the timers call into the newest render.
+  const latest = useRef({ onEvent, reopened, begin, offer, lost, finish, hangUp });
+  latest.current = { onEvent, reopened, begin, offer, lost, finish, hangUp };
+
+  useEffect(() => {
+    const connection = connect({
+      onEvent: (event) => latest.current.onEvent(event),
+      onOpen: () => latest.current.reopened(),
+    });
+    live.current = connection;
+    setCallDesk((start) => latest.current.begin(start));
+    // Leaving ends a call this page takes part in. One that only rings goes on to the next page.
+    const leave = () => {
+      const now = current.current;
+      if (!now?.taken) return;
+      if (now.id) {
+        const headers = { "content-type": "application/json", "idempotency-key": crypto.randomUUID() };
+        fetch(`/v1/calls/${now.id}/end`, { method: "POST", headers, body: "{}", keepalive: true }).catch(() => {});
+      }
+      latest.current.hangUp();
+    };
+    const online = () => {
+      session.current.lastTry = 0;
+    };
+    const alive = setInterval(() => {
+      const now = current.current;
+      if (now?.taken && now.id) connection.send({ type: "call.alive", callId: now.id });
+    }, ALIVE_MS);
+    window.addEventListener("pagehide", leave);
+    window.addEventListener("online", online);
+    return () => {
+      leave();
+      setCallDesk(null);
+      clearInterval(alive);
+      window.removeEventListener("pagehide", leave);
+      window.removeEventListener("online", online);
+      connection.close();
+    };
   }, []);
+
+  // Watches that the two stay connected and that sound arrives.
+  const watched = call?.state === "talking" && call.taken ? call.id : "";
+  useEffect(() => {
+    if (!watched) return;
+    let packets = 0;
+    let quiet = 0;
+    let lostAt = 0;
+    const timer = setInterval(async () => {
+      const s = session.current;
+      const now = current.current;
+      if (!now) return;
+      if (s.peer?.connectionState === "connected") {
+        lostAt = 0;
+        let heard = 0;
+        const stats = await s.peer.getStats().catch(() => null);
+        stats?.forEach((entry) => {
+          if (entry.type === "inbound-rtp" && entry.kind === "audio") heard += entry.packetsReceived ?? 0;
+        });
+        if (s !== session.current) return;
+        quiet = heard > packets ? 0 : quiet + 1;
+        packets = heard;
+        const off = s.stream?.getAudioTracks().some((track) => track.readyState === "ended");
+        setSilent(quiet >= 3 || Boolean(off));
+        if (now.mine && Date.now() - s.relayAt > RELAY_RENEW_MS && Date.now() - s.lastTry > RETRY_MS) {
+          latest.current.offer(s, now.id, true).catch(() => {});
+        }
+        return;
+      }
+      lostAt ||= Date.now();
+      if (Date.now() - lostAt > GIVE_UP_MS) {
+        latest.current.finish("fail");
+        latest.current.lost(now);
+      } else if (Date.now() - s.lastTry > RETRY_MS) {
+        s.lastTry = Date.now();
+        if (now.mine) latest.current.offer(s, now.id, s.offered).catch(() => {});
+        else live.current?.send({ type: "call.ready", callId: now.id });
+      }
+    }, 2000);
+    return () => clearInterval(timer);
+  }, [watched]);
 
   // A weak connection keeps the voice and gives up the picture.
   useEffect(() => {
-    if (call?.state !== "talking" || call.medium !== "browser_video") return;
+    if (!watched || call?.medium !== "browser_video") return;
     let bad = 0;
     const timer = setInterval(async () => {
-      const stats = await peer.current?.getStats();
-      let lost = 0;
+      const stats = await session.current.peer?.getStats();
+      let loss = 0;
       stats?.forEach((entry) => {
-        if (entry.type === "remote-inbound-rtp") lost = Math.max(lost, entry.fractionLost ?? 0);
+        if (entry.type === "remote-inbound-rtp") loss = Math.max(loss, entry.fractionLost ?? 0);
       });
-      bad = lost > 0.12 ? bad + 1 : 0;
+      bad = loss > 0.12 ? bad + 1 : 0;
       if (bad < 3) return;
-      for (const track of local.current?.getVideoTracks() ?? []) track.enabled = false;
+      for (const track of session.current.stream?.getVideoTracks() ?? []) track.enabled = false;
       setNote(
         t(
           "The connection is weak, so your picture is off. The voice goes on.",
@@ -194,15 +540,16 @@ export function CallPanel({ lang, conversationId, myId, otherName, canCall, even
       clearInterval(timer);
     }, 3000);
     return () => clearInterval(timer);
-  }, [call, t]);
+  }, [watched, call?.medium, t]);
 
   // Both agreed: each browser keeps its own copy. Nothing is stored on the server.
   useEffect(() => {
+    const local = session.current.stream;
     const other = theirs.current?.srcObject;
-    if (!recording || !local.current || !(other instanceof MediaStream)) return;
+    if (!recording || !local || !(other instanceof MediaStream)) return;
     const context = new AudioContext();
     const mix = context.createMediaStreamDestination();
-    for (const stream of [local.current, other]) {
+    for (const stream of [local, other]) {
       if (stream.getAudioTracks().length) context.createMediaStreamSource(stream).connect(mix);
     }
     const recorder = new MediaRecorder(mix.stream);
@@ -216,22 +563,6 @@ export function CallPanel({ lang, conversationId, myId, otherName, canCall, even
     return () => recorder.stop();
   }, [recording]);
 
-  const start = (medium: Medium) =>
-    run(async () => {
-      setNote("");
-      setFile(null);
-      const made = await api<{ id: string }>(`/conversations/${conversationId}/calls`, {
-        method: "POST",
-        body: { medium },
-      });
-      setCall({ id: made.id, medium, mine: true, state: "ringing" });
-    });
-  const act = (action: "answer" | "decline" | "end") =>
-    run(async () => {
-      if (!call) return;
-      await api(`/calls/${call.id}/${action}`, { method: "POST", body: {} });
-      if (action !== "answer") hangUp();
-    });
   const agree = (value: boolean) =>
     run(async () => {
       if (!call) return;
@@ -243,97 +574,120 @@ export function CallPanel({ lang, conversationId, myId, otherName, canCall, even
       setRecording(reply.recording);
     });
 
-  if (!call) {
-    return (
-      <div className={ui.stack}>
-        {canCall && (
-          <div className={ui.row}>
-            <button
-              type="button"
-              className={`${ui.button} ${ui.quiet}`}
-              disabled={busy}
-              onClick={() => start("browser_voice")}
-            >
-              {t("Call", "कॉल करें")}
-            </button>
-            <button
-              type="button"
-              className={`${ui.button} ${ui.quiet}`}
-              disabled={busy}
-              onClick={() => start("browser_video")}
-            >
-              {t("Video call", "वीडियो कॉल")}
-            </button>
-          </div>
-        )}
-        {note && <p role="status">{note}</p>}
-        {file && (
-          <a href={file} download="call.webm">
-            {t("Save the recording on this device", "रिकॉर्डिंग इस उपकरण पर सहेजें")}
-          </a>
-        )}
-        <Problem error={error} lang={lang} />
-        {error?.code === "IDENTITY_NEEDED" && (
-          <a href={`/${lang}/account/settings#identity`}>{t("Check my identity", "मेरी पहचान जाँचें")}</a>
-        )}
-      </div>
-    );
-  }
+  const callAgain = () =>
+    run(async () => {
+      if (again) await begin(again);
+    });
+
+  const dismiss = () => {
+    setNote("");
+    setAgain(null);
+    setFile(null);
+    clear();
+  };
+
+  if (!call && !note && !file && !error) return null;
+  const about = chat.data && chat.data.id === call?.conversationId ? chat.data : null;
+  const answered = call?.state === "talking";
+  const trouble =
+    link === "connecting"
+      ? t("Connecting…", "जुड़ रहा है…")
+      : link === "reconnecting"
+        ? t("Reconnecting…", "फिर से जुड़ रहा है…")
+        : silent
+          ? t("No sound found.", "कोई आवाज़ नहीं मिल रही।")
+          : "";
+
   return (
-    <div className={styles.call}>
-      <p role="status">
-        <strong>
-          {call.state === "talking"
-            ? t(`On a call with ${otherName}`, `${otherName} से बात हो रही है`)
-            : call.mine
-              ? t(`Calling ${otherName}`, `${otherName} को कॉल जा रही है`)
-              : t(`${otherName} is calling`, `${otherName} का कॉल आ रहा है`)}
-        </strong>{" "}
-        {recording && t("Recording.", "रिकॉर्डिंग हो रही है।")} {note}
-      </p>
-      <div className={styles.videos} hidden={call.state !== "talking" || call.medium !== "browser_video"}>
-        {/* biome-ignore lint/a11y/useMediaCaption: a live conversation has no caption file */}
-        <video ref={theirs} autoPlay playsInline />
-        <video ref={mine} autoPlay playsInline muted />
-      </div>
-      <div className={ui.row}>
-        {call.state === "ringing" && !call.mine && (
-          <>
-            <button type="button" className={ui.button} disabled={busy} onClick={() => act("answer")}>
-              {t("Answer", "उठाएँ")}
-            </button>
-            <button
-              type="button"
-              className={`${ui.button} ${ui.danger}`}
-              disabled={busy}
-              onClick={() => act("decline")}
-            >
-              {t("Decline", "काटें")}
-            </button>
-          </>
-        )}
-        {(call.mine || call.state === "talking") && (
-          <button type="button" className={`${ui.button} ${ui.danger}`} disabled={busy} onClick={() => act("end")}>
-            {t("End the call", "कॉल खत्म करें")}
-          </button>
-        )}
-        {call.state === "talking" && (
-          <button type="button" className={`${ui.button} ${ui.quiet}`} disabled={busy} onClick={() => agree(!agreed)}>
-            {agreed
-              ? t("Stop agreeing to recording", "रिकॉर्डिंग की सहमति वापस लें")
-              : t("I agree to record", "मैं रिकॉर्डिंग के लिए सहमत हूँ")}
-          </button>
-        )}
-      </div>
-      {call.state === "talking" && (
-        <p className={ui.help}>
-          {t(
-            "Recording starts only when both agree, and stays on your own devices.",
-            "रिकॉर्डिंग तभी शुरू होती है जब दोनों सहमत हों, और आपके अपने उपकरणों पर रहती है।",
+    <section className={styles.window} aria-label={t("Call", "कॉल")}>
+      {call && (
+        <>
+          <p role={call.taken ? "status" : "alert"}>
+            <strong>
+              {answered
+                ? t(`On a call with ${call.name}`, `${call.name} से बात हो रही है`)
+                : call.mine
+                  ? t(`Calling ${call.name}`, `${call.name} को कॉल जा रही है`)
+                  : t(`${call.name} is calling`, `${call.name} का कॉल आ रहा है`)}
+            </strong>{" "}
+            {recording && t("Recording.", "रिकॉर्डिंग हो रही है।")}
+          </p>
+          {about && (
+            <p className={ui.help}>
+              <a href={`/${lang}/account/messages/${about.id}`}>{t("Chat", "बातचीत")}</a>:{" "}
+              <a href={`/${lang}/property/${about.propertyId}`}>{about.typedAddress}</a>
+            </p>
           )}
-        </p>
+          {call.liveVideoCheckId && <p className={ui.help}>{t("Video check of land", "ज़मीन की वीडियो जाँच")}</p>}
+          {answered && <p role="status">{trouble}</p>}
+          <div className={styles.videos} hidden={!answered || call.medium !== "browser_video"}>
+            {/* biome-ignore lint/a11y/useMediaCaption: a live conversation has no caption file */}
+            <video ref={theirs} autoPlay playsInline />
+            <video ref={mine} autoPlay playsInline muted />
+          </div>
+          <div className={ui.row}>
+            {!call.mine && !answered && (
+              <>
+                <button type="button" className={ui.button} disabled={busy} onClick={answer}>
+                  {t("Answer", "उठाएँ")}
+                </button>
+                <button type="button" className={`${ui.button} ${ui.danger}`} onClick={() => finish("decline")}>
+                  {t("Decline", "काटें")}
+                </button>
+              </>
+            )}
+            {(call.mine || answered) && (
+              <button type="button" className={`${ui.button} ${ui.danger}`} onClick={() => finish("end")}>
+                {t("End the call", "कॉल खत्म करें")}
+              </button>
+            )}
+            {answered && trouble && (
+              <button type="button" className={`${ui.button} ${ui.quiet}`} disabled={busy} onClick={retry}>
+                {t("Try again", "फिर कोशिश करें")}
+              </button>
+            )}
+            {answered && call.conversationId && (
+              <button
+                type="button"
+                className={`${ui.button} ${ui.quiet}`}
+                disabled={busy}
+                onClick={() => agree(!agreed)}
+              >
+                {agreed
+                  ? t("Stop agreeing to recording", "रिकॉर्डिंग की सहमति वापस लें")
+                  : t("I agree to record", "मैं रिकॉर्डिंग के लिए सहमत हूँ")}
+              </button>
+            )}
+          </div>
+          {answered && call.conversationId && (
+            <p className={ui.help}>
+              {t(
+                "Recording starts only when both agree, and stays on your own devices.",
+                "रिकॉर्डिंग तभी शुरू होती है जब दोनों सहमत हों, और आपके अपने उपकरणों पर रहती है।",
+              )}
+            </p>
+          )}
+        </>
+      )}
+      {note && <p role="status">{note}</p>}
+      {file && (
+        <a href={file} download="call.webm">
+          {t("Save the recording on this device", "रिकॉर्डिंग इस उपकरण पर सहेजें")}
+        </a>
       )}
       <Problem error={error} lang={lang} />
-    </div>
+      {!call && (
+        <div className={ui.row}>
+          {again && (
+            <button type="button" className={ui.button} disabled={busy} onClick={callAgain}>
+              {t("Try again", "फिर कोशिश करें")}
+            </button>
+          )}
+          <button type="button" className={`${ui.button} ${ui.quiet}`} onClick={dismiss}>
+            {t("Close", "बंद करें")}
+          </button>
+        </div>
+      )}
+    </section>
   );
 }
