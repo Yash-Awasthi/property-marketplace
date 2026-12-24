@@ -11,6 +11,7 @@ import { AppError } from "./errors.ts";
 export interface Person {
   id: string;
   sessionId: string;
+  withPasskey: boolean;
   name: string;
   language: string;
   roles: RoleName[];
@@ -114,6 +115,7 @@ async function findPerson(db: Db, token: string | undefined): Promise<Person | n
     .select((eb) => [
       "account.id",
       "session.id as sessionId",
+      "session.withPasskey",
       "account.displayName as name",
       "account.language",
       sql<RoleName[]>`array(select role::text from account_role where account_id = ${eb.ref("account.id")})`.as(
@@ -132,6 +134,7 @@ export function signedIn(request: FastifyRequest): Person {
 export function staff(request: FastifyRequest, ...roles: RoleName[]): Person {
   const person = signedIn(request);
   if (!person.roles.some((role) => roles.includes(role) || role === "admin")) throw new AppError("NOT_ALLOWED");
+  if (env.STAFF_PASSKEY === "on" && !person.withPasskey) throw new AppError("PASSKEY_NEEDED");
   return person;
 }
 

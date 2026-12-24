@@ -42,13 +42,14 @@ export async function notifyMessage(db: Db, { conversationId, sequence }: Jobs["
 if (import.meta.main) {
   const db = connect(env.WORKER_DATABASE_URL, 6);
   const boss = await startJobs(env.WORKER_DATABASE_URL, true);
-  const handle = <Name extends keyof Jobs>(name: Name, count: number, work: (data: Jobs[Name]) => Promise<void>) =>
-    boss.work<Jobs[Name]>(name, { localConcurrency: count, pollingIntervalSeconds: 1 }, async (jobs) => {
+  /** The queue is asked once a second, so short jobs come many at a time. Every job may safely run twice. */
+  const handle = <Name extends keyof Jobs>(name: Name, batchSize: number, work: (data: Jobs[Name]) => Promise<void>) =>
+    boss.work<Jobs[Name]>(name, { localConcurrency: 2, batchSize, pollingIntervalSeconds: 1 }, async (jobs) => {
       for (const job of jobs) await work(job.data);
     });
-  await handle("media.process", 2, ({ mediaId }) => processMedia(db, mediaId));
-  await handle("document.process", 2, ({ documentId }) => processDocument(db, documentId));
-  await handle("message.notify", 2, (data) => notifyMessage(db, data));
+  await handle("media.process", 1, ({ mediaId }) => processMedia(db, mediaId));
+  await handle("document.process", 1, ({ documentId }) => processDocument(db, documentId));
+  await handle("message.notify", 100, (data) => notifyMessage(db, data));
   await boss.schedule("clock", "* * * * *");
   await boss.work("clock", async () => tick(db, new Date().getMinutes() === 0));
   await tick(db, true);

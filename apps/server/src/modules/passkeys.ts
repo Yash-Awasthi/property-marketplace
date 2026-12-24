@@ -11,7 +11,7 @@ import { z } from "zod";
 import { type Db, now, sql } from "../db.ts";
 import { env } from "../env.ts";
 import { AppError } from "../errors.ts";
-import { change, limit, signedIn } from "../http.ts";
+import { change, limit, type Person, signedIn } from "../http.ts";
 import { notify } from "../notify.ts";
 import { startSession } from "./identity.ts";
 
@@ -45,6 +45,17 @@ async function take(db: Db, clientDataJSON: string): Promise<{ challenge: string
 export async function passkeys(app: FastifyInstance) {
   const { db } = app;
 
+  /** Someone who took over a staff phone number must not be able to change its passkeys. */
+  async function mayChange(person: Person) {
+    if (person.withPasskey || person.roles.every((role) => role === "member")) return;
+    const first = await db
+      .selectFrom("passkey")
+      .where("accountId", "=", person.id)
+      .select("accountId")
+      .executeTakeFirst();
+    if (first) throw new AppError("PASSKEY_NEEDED");
+  }
+
   app.get("/auth/passkeys", async (request) => {
     const person = signedIn(request);
     const rows = await db
@@ -58,6 +69,7 @@ export async function passkeys(app: FastifyInstance) {
 
   app.post("/auth/passkeys/new", async (request) => {
     const person = signedIn(request);
+    await mayChange(person);
     const existing = await db.selectFrom("passkey").where("accountId", "=", person.id).select("credentialId").execute();
     const options = await generateRegistrationOptions({
       rpName: env.SITE_NAME,
@@ -74,6 +86,7 @@ export async function passkeys(app: FastifyInstance) {
 
   app.post("/auth/passkeys", async (request, reply) => {
     const person = signedIn(request);
+    await mayChange(person);
     const body = z.object({ name: z.string().trim().min(1).max(60), answer }).parse(request.body);
     const asked = await take(db, body.answer.response.clientDataJSON);
     if (asked.accountId !== person.id) throw new AppError("CODE_WRONG");
@@ -103,6 +116,7 @@ export async function passkeys(app: FastifyInstance) {
 
   app.delete("/auth/passkeys/:id", async (request, reply) => {
     const { id } = z.object({ id: z.string().max(1000) }).parse(request.params);
+    await mayChange(signedIn(request));
     await change(request, async (trx, person) => {
       const gone = await trx
         .deleteFrom("passkey")
@@ -145,7 +159,7 @@ export async function passkeys(app: FastifyInstance) {
         .set({ signCount: checked.authenticationInfo.newCounter, lastUsedAt: now })
         .where("credentialId", "=", key.credentialId)
         .execute();
-      return startSession(trx, request, reply, key.accountId);
+      return startSession(trx, request, reply, key.accountId, true);
     });
     return reply.status(201).send(account);
   });
