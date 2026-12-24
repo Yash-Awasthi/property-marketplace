@@ -1,50 +1,42 @@
 "use client";
 
-import "maplibre-gl/dist/maplibre-gl.css";
-import type { GeoJSONSource, Map as LibreMap, Marker, StyleSpecification } from "maplibre-gl";
-import { useEffect, useRef, useState } from "react";
+import { type KeyboardEvent, useEffect, useRef, useState } from "react";
+import { mapSupplier, type Spot, type SupplierMap } from "@/lib/map-supplier";
 import type { Language } from "@/lib/site";
 import { pick } from "@/lib/text";
 import styles from "./map.module.css";
+import ui from "./ui.module.css";
 
-export type Spot = [longitude: number, latitude: number];
+export type { Spot };
 export interface MapPoint {
   id: string | null;
   at: Spot;
   label: string;
+  /** An address of this site. Any other is not followed. */
   href?: string;
+  /** How many properties a group stands for. */
+  count?: number;
+  /** False for properties known only by their locality: zooming never separates them. */
+  exact?: boolean;
 }
 
-/** Set for the build, so our own map server can take over. */
-const STYLE_URL = process.env.MAP_STYLE!;
-const EMPTY: StyleSpecification = {
-  version: 8,
-  sources: {},
-  layers: [{ id: "ground", type: "background", paint: { "background-color": "#e6eedd" } }],
-};
+/** Closer to India than this, so that little of its border is ever in view. */
+const MIN_ZOOM = 8;
+const MAX_ZOOM = 18;
+const WAIT_MS = 15_000;
 
-/**
- * The free map does not draw India's borders as the law requires, so border
- * lines are left out and the map cannot be moved out to where they would matter.
- */
-async function loadStyle(): Promise<StyleSpecification> {
-  try {
-    const response = await fetch(STYLE_URL, { signal: AbortSignal.timeout(6000) });
-    const style = (await response.json()) as StyleSpecification;
-    return { ...style, layers: style.layers.filter((layer) => !/boundary|disputed|country/i.test(layer.id)) };
-  } catch {
-    return EMPTY;
-  }
+const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));
+const inIndia = ([lng, lat]: Spot): Spot => [clamp(lng, 66, 99), clamp(lat, 5, 38)];
+
+function ownAddress(href: string | undefined) {
+  return href && new URL(href, location.origin).origin === location.origin ? href : undefined;
 }
 
-const shapeOf = (ring: Spot[]) => ({
-  type: "Feature" as const,
-  properties: {},
-  geometry:
-    ring.length > 2
-      ? { type: "Polygon" as const, coordinates: [[...ring, ring[0]!]] }
-      : { type: "LineString" as const, coordinates: ring.length ? ring : [[0, 0]] },
-});
+/** How many properties stand behind a point that is not one property. */
+const countOf = (point: MapPoint) =>
+  point.count ?? (point.id === null && /^\d+$/.test(point.label) ? Number(point.label) : undefined);
+
+const splits = (point: MapPoint, zoom: number) => point.exact !== false && zoom < MAX_ZOOM;
 
 interface Props {
   lang: Language;
@@ -66,128 +58,252 @@ export function PlaceMap(props: Props) {
   const { lang, center, zoom = 14, label, points, shape, onPin, onShape, className } = props;
   const t = pick(lang);
   const box = useRef<HTMLDivElement>(null);
-  const map = useRef<LibreMap | null>(null);
-  const markers = useRef<Marker[]>([]);
+  const surface = useRef<HTMLDivElement>(null);
+  const map = useRef<SupplierMap | null>(null);
   const latest = useRef(props);
   latest.current = props;
-  const [ready, setReady] = useState(false);
+  const [state, setState] = useState<"loading" | "ready" | "none" | "failed">("loading");
+  const [level, setLevel] = useState(zoom);
+  const ready = state === "ready";
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: the map is made once and then moved
   useEffect(() => {
+    const supplier = mapSupplier();
+    if (!supplier) return setState("none");
     let gone = false;
-    (async () => {
-      const [maplibre, style] = await Promise.all([import("maplibre-gl"), loadStyle()]);
-      if (gone || !box.current) return;
-      maplibre.setWorkerUrl(new URL("maplibre-gl/dist/maplibre-gl-worker.mjs", import.meta.url).href);
-      const made = new maplibre.Map({
-        container: box.current,
-        style,
-        center,
-        zoom,
-        minZoom: 8,
-        maxZoom: 19,
-        maxBounds: [
-          [66, 5],
-          [99, 38],
-        ],
-        attributionControl: { compact: true },
-        cooperativeGestures: !onPin && !onShape,
-        dragRotate: false,
-      });
-      made.touchZoomRotate.disableRotation();
-      made.addControl(new maplibre.NavigationControl({ showCompass: false }), "top-right");
-      made.on("load", () => {
-        made.addSource("shape", { type: "geojson", data: shapeOf([]) });
-        made.addLayer({
-          id: "shape-fill",
-          type: "fill",
-          source: "shape",
-          paint: { "fill-color": "#f2bb30", "fill-opacity": 0.35 },
+    let made: SupplierMap | undefined;
+    const holder = document.createElement("div");
+    holder.className = styles.map!;
+    box.current!.append(holder);
+    const fail = () => {
+      if (!gone) setState("failed");
+    };
+    const timer = setTimeout(fail, WAIT_MS);
+    const report = () => {
+      const view = made!.view();
+      setLevel(view.zoom);
+      const round = (value: number) => Math.round(value * 1e5) / 1e5;
+      latest.current.onView?.(view.bounds.map(round) as [number, number, number, number], view.zoom);
+    };
+    supplier()
+      .then((create) => {
+        if (gone) return;
+        made = create(holder, {
+          center,
+          zoom,
+          minZoom: MIN_ZOOM,
+          maxZoom: MAX_ZOOM,
+          cooperative: !onPin && !onShape,
+          ready: () => {
+            clearTimeout(timer);
+            if (gone) return;
+            map.current = made!;
+            setState("ready");
+            report();
+          },
+          moved: (byPerson) => {
+            if (!map.current) return;
+            if (byPerson) latest.current.onPin?.(map.current.view().center);
+            report();
+          },
+          clicked: (at) => {
+            const { onShape: draw, shape: ring = [] } = latest.current;
+            draw?.([...ring, at]);
+          },
         });
-        made.addLayer({
-          id: "shape-line",
-          type: "line",
-          source: "shape",
-          paint: { "line-color": "#083f3b", "line-width": 3 },
-        });
-        setReady(true);
-        const { onView: tell } = latest.current;
-        if (tell) report(made, tell);
-      });
-      made.on("moveend", (event) => {
-        const { onPin: pin, onView: tell } = latest.current;
-        const at = made.getCenter();
-        if (pin && (event as { originalEvent?: unknown }).originalEvent) pin([at.lng, at.lat]);
-        if (tell) report(made, tell);
-      });
-      made.on("click", (event) => {
-        const { onShape: draw, shape: ring = [] } = latest.current;
-        draw?.([...ring, [event.lngLat.lng, event.lngLat.lat]]);
-      });
-      map.current = made;
-    })();
+      })
+      .catch(fail);
     return () => {
       gone = true;
-      map.current?.remove();
+      clearTimeout(timer);
       map.current = null;
+      made?.remove();
+      holder.remove();
     };
   }, []);
 
   const [lng, lat] = center;
   useEffect(() => {
-    const at = map.current?.getCenter();
-    if (at && (Math.abs(at.lng - lng) > 1e-6 || Math.abs(at.lat - lat) > 1e-6))
-      map.current?.jumpTo({ center: [lng, lat] });
+    const view = map.current?.view();
+    if (view && (Math.abs(view.center[0] - lng) > 1e-6 || Math.abs(view.center[1] - lat) > 1e-6))
+      map.current?.move([lng, lat], view.zoom);
   }, [lng, lat]);
 
   useEffect(() => {
-    if (ready) (map.current?.getSource("shape") as GeoJSONSource | undefined)?.setData(shapeOf(shape ?? []));
+    if (ready) map.current?.shape(shape ?? []);
   }, [ready, shape]);
 
+  /** A move asked for with a key or a button, which also moves a pin that is being placed. */
+  const move = (at: Spot, next: number) => {
+    const to = inIndia(at);
+    map.current?.move(to, clamp(next, MIN_ZOOM, MAX_ZOOM));
+    latest.current.onPin?.(to);
+  };
+  const zoomBy = (steps: number) => {
+    const view = map.current?.view();
+    if (view) move(view.center, Math.round(view.zoom) + steps);
+  };
+  /** A pin and a corner need small steps. */
+  const pan = (east: number, north: number, long = false) => {
+    const view = map.current?.view();
+    if (!view) return;
+    const [west, south, right, top] = view.bounds;
+    const step = (onPin || onShape ? 0.05 : 0.25) * (long ? 5 : 1);
+    move([view.center[0] + east * step * (right - west), view.center[1] + north * step * (top - south)], view.zoom);
+  };
+  const corner = () => {
+    const view = map.current?.view();
+    if (view) onShape?.([...(shape ?? []), view.center]);
+  };
+  const openGroup = (point: MapPoint) => {
+    surface.current?.focus();
+    const view = map.current?.view();
+    if (view) map.current?.move(point.at, Math.min(MAX_ZOOM, Math.round(view.zoom) + 2));
+  };
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the pins change only with the places and the zoom
   useEffect(() => {
-    if (!ready || !map.current) return;
-    const current = map.current;
-    let gone = false;
-    import("maplibre-gl").then((maplibre) => {
-      if (gone) return;
-      for (const marker of markers.current) marker.remove();
-      markers.current = (points ?? []).map((point) => {
-        const element = document.createElement(point.href ? "a" : "span");
+    if (!ready) return;
+    map.current?.pins(
+      (points ?? []).map((point) => {
+        const href = ownAddress(point.href);
+        const count = countOf(point);
+        const group = !href && count !== undefined && splits(point, level);
+        const element = document.createElement(href ? "a" : group ? "button" : "span");
         element.className = styles.marker!;
         element.textContent = point.label;
-        if (element instanceof HTMLAnchorElement) element.href = point.href!;
-        return new maplibre.Marker({ element, anchor: "bottom" }).setLngLat(point.at).addTo(current);
-      });
-    });
-    return () => {
-      gone = true;
+        if (element instanceof HTMLAnchorElement) element.href = href!;
+        if (element instanceof HTMLButtonElement) {
+          element.type = "button";
+          element.setAttribute("aria-label", t(`${count} properties: zoom in`, `${count} संपत्तियाँ: पास से देखें`));
+          element.addEventListener("click", (event) => {
+            event.stopPropagation();
+            openGroup(point);
+          });
+        }
+        return { at: point.at, element };
+      }),
+    );
+  }, [ready, points, level, lang]);
+
+  const keys = (event: KeyboardEvent) => {
+    if (!ready || event.ctrlKey || event.metaKey || event.altKey) return;
+    const onControl = (event.target as Element).closest("a, button");
+    const arrows: Record<string, [number, number]> = {
+      ArrowUp: [0, 1],
+      ArrowDown: [0, -1],
+      ArrowLeft: [-1, 0],
+      ArrowRight: [1, 0],
     };
-  }, [ready, points]);
+    const arrow = arrows[event.key];
+    if (arrow) pan(...arrow, event.shiftKey);
+    else if (event.key === "+" || event.key === "=") zoomBy(1);
+    else if (event.key === "-") zoomBy(-1);
+    else if (onShape && !onControl && (event.key === "Enter" || event.key === " ")) corner();
+    else if (onShape && event.key === "Backspace") onShape((shape ?? []).slice(0, -1));
+    else return;
+    // The supplier's own keys must not move the map a second time.
+    event.preventDefault();
+    event.stopPropagation();
+  };
+
+  const button = (name: string, run: () => void, text = name) => (
+    <button type="button" className={`${ui.button} ${ui.quiet}`} aria-label={name} onClick={run}>
+      {text}
+    </button>
+  );
+  const off = state === "none" || state === "failed";
+  const listed = (points ?? []).filter((point) => point.href || countOf(point) !== undefined);
 
   return (
-    <div className={`${styles.frame} ${className ?? ""}`}>
-      <section ref={box} className={styles.map} aria-label={label} />
-      {onPin && (
-        <svg className={styles.pin} viewBox="0 0 32 44" aria-hidden="true">
-          <path
-            d="M16 43C16 43 30 26 30 15.500A14 14 0 0 0 2 15.500C2 26 16 43 16 43Z"
-            fill="#9c3d1f"
-            stroke="#fff"
-            strokeWidth="2"
-          />
-          <circle cx="16" cy="15.500" r="5" fill="#fff" />
-        </svg>
+    <div className={`${styles.whole} ${className ?? ""}`}>
+      <div className={styles.frame} hidden={off}>
+        <div
+          ref={surface}
+          className={styles.map}
+          role="application"
+          // biome-ignore lint/a11y/noNoninteractiveTabindex: the map is moved with keys
+          tabIndex={0}
+          aria-label={label}
+          onKeyDownCapture={keys}
+        >
+          <div ref={box} className={styles.map} />
+        </div>
+        {onPin && (
+          <svg className={styles.pin} viewBox="0 0 32 44" aria-hidden="true">
+            <path
+              d="M16 43C16 43 30 26 30 15.500A14 14 0 0 0 2 15.500C2 26 16 43 16 43Z"
+              fill="#9c3d1f"
+              stroke="#fff"
+              strokeWidth="2"
+            />
+            <circle cx="16" cy="15.500" r="5" fill="#fff" />
+          </svg>
+        )}
+        {onShape && <span className={styles.cross} aria-hidden="true" />}
+        {state === "loading" && <p className={styles.wait}>{t("Loading the map", "नक्शा लोड हो रहा है")}</p>}
+      </div>
+      {off && (
+        <p className={styles.off} role="status">
+          {state === "failed"
+            ? t("The map could not be loaded.", "नक्शा लोड नहीं हो सका।")
+            : t("The map is not available now.", "नक्शा अभी उपलब्ध नहीं है।")}
+          {onPin &&
+            t(
+              " Type the latitude and longitude, or use your location.",
+              " अक्षांश और देशांतर लिखें, या अपनी जगह का उपयोग करें।",
+            )}
+        </p>
       )}
-      {!ready && <p className={styles.wait}>{t("Loading the map", "नक्शा लोड हो रहा है")}</p>}
+      {ready && (
+        <>
+          <div className={styles.keys}>
+            {button(t("Zoom in", "पास से देखें"), () => zoomBy(1), "+")}
+            {button(t("Zoom out", "दूर से देखें"), () => zoomBy(-1), "−")}
+            {button(t("Move north", "उत्तर की ओर खिसकाएँ"), () => pan(0, 1), "↑")}
+            {button(t("Move south", "दक्षिण की ओर खिसकाएँ"), () => pan(0, -1), "↓")}
+            {button(t("Move west", "पश्चिम की ओर खिसकाएँ"), () => pan(-1, 0), "←")}
+            {button(t("Move east", "पूर्व की ओर खिसकाएँ"), () => pan(1, 0), "→")}
+            {onShape && button(t("Add a corner at the middle", "बीच में कोना लगाएँ"), corner)}
+          </div>
+          <p className={ui.help}>
+            {onShape
+              ? t(
+                  "Keys: arrows move, plus and minus zoom, Enter adds a corner, Backspace removes it.",
+                  "कुंजियाँ: तीर से खिसकाएँ, + और - से पास या दूर, Enter से कोना लगाएँ, Backspace से हटाएँ।",
+                )
+              : t("Keys: arrows move, plus and minus zoom.", "कुंजियाँ: तीर से खिसकाएँ, + और - से पास या दूर।")}
+          </p>
+        </>
+      )}
+      {listed.length > 0 && (
+        <details>
+          <summary>
+            {t("Places on the map", "नक्शे पर जगहें")} ({listed.length})
+          </summary>
+          <ul className={styles.list}>
+            {listed.map((point) => {
+              const href = ownAddress(point.href);
+              const count = countOf(point);
+              const text =
+                count === undefined ? point.label : t(`${count} properties together`, `${count} संपत्तियाँ एक साथ`);
+              return (
+                <li key={`${point.id}:${point.at.join()}:${point.label}`}>
+                  {href ? (
+                    <a href={href}>{text}</a>
+                  ) : ready && splits(point, level) ? (
+                    <button type="button" className={`${ui.button} ${ui.quiet}`} onClick={() => openGroup(point)}>
+                      {text}: {t("zoom in", "पास से देखें")}
+                    </button>
+                  ) : (
+                    text
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </details>
+      )}
     </div>
-  );
-}
-
-function report(map: LibreMap, tell: NonNullable<Props["onView"]>) {
-  const bounds = map.getBounds();
-  const round = (value: number) => Math.round(value * 1e5) / 1e5;
-  tell(
-    [round(bounds.getWest()), round(bounds.getSouth()), round(bounds.getEast()), round(bounds.getNorth())],
-    map.getZoom(),
   );
 }

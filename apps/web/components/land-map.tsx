@@ -22,6 +22,8 @@ export function LandMap({ text, locale }: { text: LandMapText; locale: string })
   const canvas = useRef<HTMLCanvasElement>(null);
   const card = useRef<HTMLDivElement>(null);
   const [chosen, setChosen] = useState<Plot>();
+  const [asked, setAsked] = useState(false);
+  const next = useRef<(kind: PlotKind) => void>(undefined);
 
   useEffect(() => {
     const element = canvas.current;
@@ -78,6 +80,22 @@ export function LandMap({ text, locale }: { text: LandMapText; locale: string })
       requestAnimationFrame(placeCard);
     };
 
+    // Steps through the plots of one kind that are in sight, nearest the middle of the land first.
+    next.current = (kind) => {
+      const middle = [view.width / 2, view.height * 0.65] as const;
+      const away = (plot: Plot) => {
+        const [x, y] = toScreen(plot.centre, 0, view);
+        return Math.hypot(x - middle[0], y - middle[1]);
+      };
+      const seen = plots
+        .filter((plot) => {
+          const [x, y] = toScreen(plot.centre, 0, view);
+          return plot.kind === kind && x > 0 && x < view.width && y > view.height * 0.3 && y < view.height;
+        })
+        .sort((a, b) => away(a) - away(b));
+      choose(seen[(current ? seen.indexOf(current) + 1 : 0) % seen.length]);
+    };
+
     const resize = new ResizeObserver(() => {
       const { clientWidth: width, clientHeight: height } = element;
       const density = Math.min(devicePixelRatio, 2);
@@ -129,6 +147,24 @@ export function LandMap({ text, locale }: { text: LandMapText; locale: string })
         </div>
       )}
       <p className={styles.hint}>{text.hint}</p>
+      <fieldset className={styles.keys}>
+        <legend>{text.label}</legend>
+        {(Object.keys(text.kinds) as PlotKind[]).map((kind) => (
+          <button
+            key={kind}
+            type="button"
+            onClick={() => {
+              setAsked(true);
+              next.current?.(kind);
+            }}
+          >
+            {text.kinds[kind]}
+          </button>
+        ))}
+      </fieldset>
+      <p className={styles.said} aria-live="polite">
+        {asked && chosen && `${text.kinds[chosen.kind]}, ${size}. ${text.sellers} ${text.example}`}
+      </p>
     </div>
   );
 }

@@ -32,6 +32,50 @@
   pointer-events: none;
 }
 
+/* For keys and screen readers. The buttons come into view when one of them has the focus. */
+.keys:not(:focus-within),
+.said {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.keys {
+  border: 0;
+}
+
+.keys:focus-within {
+  position: absolute;
+  left: 12px;
+  bottom: 52px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+}
+
+.keys legend {
+  position: absolute;
+  clip-path: inset(50%);
+}
+
+.keys button {
+  min-height: 44px;
+  padding: 6px 12px;
+  border: 1px solid var(--ink);
+  border-radius: 6px;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+
 .card::after {
   content: "";
   position: absolute;

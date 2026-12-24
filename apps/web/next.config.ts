@@ -2,18 +2,20 @@ import type { NextConfig } from "next";
 
 const API_URL = process.env.API_URL ?? "http://127.0.0.1:4320";
 const dev = process.env.NODE_ENV === "development";
-/** Free street map without a key. Our own server, or one with the official border, replaces it by its address. */
-const MAP_STYLE = process.env.MAP_STYLE ?? "https://tiles.openfreemap.org/styles/liberty";
-const MAP = new URL(MAP_STYLE).origin;
+// The paid map is on only with both. The browser sees the key, so the supplier limits it to our addresses.
+const keyed = Boolean(process.env.MAP_SUPPLIER && process.env.MAP_KEY);
+const MAP_SUPPLIER = keyed ? process.env.MAP_SUPPLIER! : "";
+const MAP_KEY = keyed ? process.env.MAP_KEY! : "";
+const MAP = MAP_SUPPLIER === "mappls" ? " https://*.mappls.com" : "";
 
 const policy = [
   "default-src 'self'",
-  `script-src 'self' 'unsafe-inline'${dev ? " 'unsafe-eval'" : ""}`,
-  "style-src 'self' 'unsafe-inline'",
-  `img-src 'self' data: blob: ${MAP}`,
+  `script-src 'self' 'unsafe-inline'${dev ? " 'unsafe-eval'" : ""}${MAP}`,
+  `style-src 'self' 'unsafe-inline'${MAP}`,
+  `img-src 'self' data: blob:${MAP}`,
   "media-src 'self' blob:",
-  "font-src 'self'",
-  `connect-src 'self' ws: wss: ${MAP} blob: data:`,
+  `font-src 'self'${MAP}`,
+  `connect-src 'self' ws: wss:${MAP} blob: data:`,
   "worker-src 'self' blob:",
   "frame-src https://my.matterport.com https://kuula.co https://www.youtube-nocookie.com",
   "frame-ancestors 'none'",
@@ -37,7 +39,7 @@ const securityHeaders = [
 const config: NextConfig = {
   poweredByHeader: false,
   agentRules: false,
-  env: { API_DEVELOPMENT: process.env.API_DEVELOPMENT ?? "", MAP_STYLE },
+  env: { API_DEVELOPMENT: process.env.API_DEVELOPMENT ?? "", MAP_SUPPLIER, MAP_KEY },
   reactStrictMode: true,
   // Media workers prepare images, so the server never resizes them.
   images: { unoptimized: true },
