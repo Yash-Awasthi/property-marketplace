@@ -1,3 +1,5 @@
+import { statSync } from "node:fs";
+import { isAbsolute, relative, resolve, sep } from "node:path";
 import { z } from "zod";
 
 const key = z.string().regex(/^[0-9a-f]{64}$/, "must be 32 bytes in hex");
@@ -23,7 +25,8 @@ const json = <T extends z.ZodType>(shape: T) =>
 const words = z.record(z.string(), z.string());
 
 const schema = z.object({
-  NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
+  /** No default: a server that forgot it must not run as a development copy. */
+  NODE_ENV: z.enum(["development", "test", "production"]),
   DATABASE_URL: z.string().default("postgres://api:dev-only@localhost:55432/marketplace"),
   WORKER_DATABASE_URL: z.string().default("postgres://worker:dev-only@localhost:55432/marketplace"),
   PORT: z.coerce.number().default(4320),
@@ -32,6 +35,11 @@ const schema = z.object({
   PROXY_HOPS: z.coerce.number().int().min(0).default(0),
   SITE_URL: z.url().default("http://localhost:4310"),
   SITE_NAME: z.string().default("Naksha"),
+  /** Lets anyone read the last code sent to a number. */
+  DEV_INBOX: z.enum(["on", "off"]).default("off"),
+  /** The paid map and our key for it. */
+  MAP_SUPPLIER: z.enum(["mappls", "google"]).optional(),
+  MAP_KEY: z.string().optional(),
   /** Browser notices are free, but need a pair of keys made once: pnpm --filter server manage keys */
   PUSH_PUBLIC_KEY: z.string().optional(),
   PUSH_PRIVATE_KEY: z.string().optional(),
@@ -79,34 +87,74 @@ const schema = z.object({
   TURN_SECRET: z.string().min(16).optional(),
 });
 
-export const env = schema.parse(process.env);
+/** A folder of its own, and on another disk when both are already there. */
+function apart(backup: string, files: string): boolean {
+  const holds = (outer: string, inner: string) => {
+    const path = relative(resolve(outer), resolve(inner));
+    return path !== ".." && !path.startsWith(`..${sep}`) && !isAbsolute(path);
+  };
+  if (holds(files, backup) || holds(backup, files)) return false;
+  const disk = (path: string) => statSync(path, { throwIfNoEntry: false })?.dev;
+  const found = disk(backup);
+  return found === undefined || found !== disk(files);
+}
 
 /** What would make this setup unsafe for real people. */
-export function problemsIn(value: typeof env): string[] {
-  const found: [boolean, string][] = [
-    [value.SMS_PROVIDER === "inbox", "SMS_PROVIDER"],
-    [value.EMAIL_PROVIDER === "inbox", "EMAIL_PROVIDER"],
-    [value.SMS_PROVIDER === "off" && value.EMAIL_PROVIDER === "off", "SMS_PROVIDER or EMAIL_PROVIDER"],
-    [value.SMS_PROVIDER === "http" && !value.SMS_URL?.startsWith("https:"), "SMS_URL"],
-    [value.SMS_PROVIDER === "http" && !value.SMS_TEMPLATES.sign_in_code, "SMS_TEMPLATES"],
-    [value.EMAIL_PROVIDER === "smtp" && !(value.SMTP_URL && value.EMAIL_FROM), "SMTP_URL and EMAIL_FROM"],
-    [value.READ_PICTURES === "off", "READ_PICTURES"],
-    [value.STAFF_PASSKEY === "off", "STAFF_PASSKEY"],
-    [value.HASH_KEY === DEV_KEY, "HASH_KEY"],
-    [value.DATA_KEY === DEV_KEY, "DATA_KEY"],
-    [value.DATABASE_URL.includes("dev-only"), "DATABASE_URL"],
-    [value.WORKER_DATABASE_URL.includes("dev-only"), "WORKER_DATABASE_URL"],
-    [!value.CLAMAV, "CLAMAV"],
-    [!value.LOG_DIR, "LOG_DIR"],
-    [!(value.BACKUP_DIR && value.BACKUP_PUBLIC_KEY), "BACKUP_DIR and BACKUP_PUBLIC_KEY"],
-    [!value.ALERT_CONTACT, "ALERT_CONTACT"],
-    [value.TURN_URLS.length > 0 && !value.TURN_SECRET, "TURN_SECRET"],
-    [!value.SITE_URL.startsWith("https:"), "SITE_URL"],
+export function problemsIn(value: z.infer<typeof schema>): string[] {
+  const found: [boolean, string, string][] = [
+    [value.SMS_PROVIDER === "inbox", "SMS_PROVIDER", "http or off"],
+    [value.EMAIL_PROVIDER === "inbox", "EMAIL_PROVIDER", "smtp or off"],
+    [
+      value.SMS_PROVIDER === "off" && value.EMAIL_PROVIDER === "off",
+      "SMS_PROVIDER or EMAIL_PROVIDER",
+      "one of them on",
+    ],
+    [value.SMS_PROVIDER === "http" && !value.SMS_URL?.startsWith("https:"), "SMS_URL", "an https address"],
+    [value.SMS_PROVIDER === "http" && !value.SMS_TEMPLATES.sign_in_code, "SMS_TEMPLATES", "a sign_in_code template"],
+    [value.EMAIL_PROVIDER === "smtp" && !(value.SMTP_URL && value.EMAIL_FROM), "SMTP_URL and EMAIL_FROM", "both set"],
+    [value.DEV_INBOX === "on", "DEV_INBOX", "off"],
+    [value.READ_PICTURES === "off", "READ_PICTURES", "on"],
+    [value.STAFF_PASSKEY === "off", "STAFF_PASSKEY", "on"],
+    [value.HASH_KEY === DEV_KEY, "HASH_KEY", "a key of your own"],
+    [value.DATA_KEY === DEV_KEY, "DATA_KEY", "a key of your own"],
+    [value.DATABASE_URL.includes("dev-only"), "DATABASE_URL", "your own database and password"],
+    [value.WORKER_DATABASE_URL.includes("dev-only"), "WORKER_DATABASE_URL", "your own database and password"],
+    [value.PROXY_HOPS < 1, "PROXY_HOPS", "the number of our proxies, at least 1"],
+    [!value.PUSH_PUBLIC_KEY !== !value.PUSH_PRIVATE_KEY, "PUSH_PUBLIC_KEY and PUSH_PRIVATE_KEY", "both or neither"],
+    [!value.CLAMAV, "CLAMAV", "the scanner as host:port"],
+    [!value.LOG_DIR, "LOG_DIR", "a folder for the request logs"],
+    [!(value.BACKUP_DIR && value.BACKUP_PUBLIC_KEY), "BACKUP_DIR and BACKUP_PUBLIC_KEY", "both set"],
+    [!!value.BACKUP_DIR && !apart(value.BACKUP_DIR, value.FILES_DIR), "BACKUP_DIR", "another disk than FILES_DIR"],
+    [!value.METRICS_TOKEN, "METRICS_TOKEN", "a secret of 24 characters or more"],
+    [!value.MAP_SUPPLIER, "MAP_SUPPLIER", "mappls or google"],
+    [!value.MAP_KEY, "MAP_KEY", "the key from the map supplier"],
+    [!value.ALERT_CONTACT, "ALERT_CONTACT", "who hears about faults"],
+    [value.TURN_URLS.length > 0 && !value.TURN_SECRET, "TURN_SECRET", "the secret shared with the relay"],
+    [!value.SITE_URL.startsWith("https:"), "SITE_URL", "an https address"],
   ];
-  return found.filter(([bad]) => bad).map(([, name]) => name);
+  return found.filter(([bad]) => bad).map(([, name, expected]) => `${name}: ${expected}`);
 }
 
-if (env.NODE_ENV === "production") {
-  const unsafe = problemsIn(env);
-  if (unsafe.length) throw new Error(`These settings are missing or unsafe for production: ${unsafe.join(", ")}`);
+/** Reads the settings, or names every one that is wrong. An empty value counts as not set. */
+export function readSettings(source: Record<string, string | undefined>): z.infer<typeof schema> {
+  const given = Object.fromEntries(Object.entries(source).filter(([, value]) => value));
+  let read = schema.safeParse(given);
+  const wrong: string[] = [];
+  if (!read.success) {
+    for (const issue of read.error.issues) {
+      const name = String(issue.path[0]);
+      wrong.push(`${name}: ${issue.message}`);
+      delete given[name];
+    }
+    // Read once more without them, so that the other problems are named in the same go.
+    read = schema.safeParse({ ...given, NODE_ENV: given.NODE_ENV ?? "development" });
+  }
+  if (read.success && read.data.NODE_ENV === "production") {
+    const named = new Set(wrong.map((line) => line.split(":")[0]));
+    wrong.push(...problemsIn(read.data).filter((line) => !named.has(line.split(":")[0])));
+  }
+  if (wrong.length || !read.success) throw new Error(`These settings are missing or unsafe:\n${wrong.join("\n")}`);
+  return read.data;
 }
+
+export const env = readSettings(process.env);

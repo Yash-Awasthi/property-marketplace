@@ -4,7 +4,6 @@ import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import * as webpush from "web-push";
-import { addDemo } from "./demo.ts";
 import { startLocal } from "./local-postgres.ts";
 
 /** Starts the database, API, worker and website together. Everything is kept in the .data folder. */
@@ -16,6 +15,11 @@ const [dbPort, apiPort, webPort] = (process.env.PORTS ?? "55432,4320,4310").spli
   number,
 ];
 const built = process.argv.includes("--built");
+// The server programs must be told what they are. The website's own tool decides for itself.
+const given = process.env.NODE_ENV;
+process.env.NODE_ENV ||= "development";
+// Read only now, because it loads the settings.
+const { addDemo } = await import("./demo.ts");
 // Only a named test copy may be thrown away.
 if (process.env.DATA_DIR && process.argv.includes("--fresh")) await rm(data, { recursive: true, force: true });
 await mkdir(data, { recursive: true });
@@ -38,6 +42,7 @@ const env = {
   API_URL: `http://127.0.0.1:${apiPort}`,
   FILES_DIR: files,
   STAFF_PASSKEY: process.env.STAFF_PASSKEY ?? "off",
+  DEV_INBOX: process.env.DEV_INBOX ?? "on",
   PUSH_PUBLIC_KEY: keys.publicKey,
   PUSH_PRIVATE_KEY: keys.privateKey,
 };
@@ -51,8 +56,8 @@ async function stop(code = 0) {
   await server.stop();
   process.exit(code);
 }
-function start(name: string, args: string[], cwd: string) {
-  const child = spawn(process.execPath, args, { cwd, env, stdio: "inherit" });
+function start(name: string, args: string[], cwd: string, own: NodeJS.ProcessEnv = env) {
+  const child = spawn(process.execPath, args, { cwd, env: own, stdio: "inherit" });
   child.on("exit", (code) => {
     if (stopping) return;
     console.error(`${name} stopped (${code})`);
@@ -68,6 +73,7 @@ start(
   "website",
   ["node_modules/next/dist/bin/next", built ? "start" : "dev", "--port", String(webPort)],
   join(root, "apps/web"),
+  { ...env, NODE_ENV: given },
 );
 
 process.on("SIGINT", () => stop());
