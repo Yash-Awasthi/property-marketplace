@@ -1,10 +1,10 @@
 import { z } from "zod";
+import { chatClosedAt } from "../../chat-end.ts";
 import { lock, now, sql, type Trx } from "../../db.ts";
 import { AppError } from "../../errors.ts";
 import type { Person } from "../../http.ts";
 import { enqueue } from "../../jobs.ts";
 import { announce } from "../../live.ts";
-import { settings } from "../../settings.ts";
 import { warningFor } from "../../words.ts";
 
 /** Loads a conversation the person belongs to. Row rules hide every other one. */
@@ -15,16 +15,18 @@ export async function member(trx: Trx, person: Person, id: string) {
   return { ...row, mine, otherId: mine ? row.sellerId : row.buyerId };
 }
 
-const quietSince = sql`coalesce(conversation.last_message_at, conversation.created_at)`;
-const quietTime = sql`make_interval(days => ${settings.chatCloseDays})`;
+export { chatClosedAt };
 
-/**
- * When a chat was closed, or null. Needs `conversation` and `offer` in the query.
- * Worked out on reading, so an offer that comes back opens its chats again.
- */
-export const chatClosedAt = sql<Date | null>`coalesce(conversation.closed_at,
-  case when offer.status in ('closed', 'expired', 'removed') and ${quietSince} < now() - ${quietTime}
-  then ${quietSince} + ${quietTime} end)`;
+/** Nothing new begins in a chat that is over. It can still be read. */
+export async function refuseClosed(trx: Trx, conversationId: string) {
+  const { closedAt } = await trx
+    .selectFrom("conversation")
+    .innerJoin("offer", "offer.id", "conversation.offerId")
+    .where("conversation.id", "=", conversationId)
+    .select(chatClosedAt.as("closedAt"))
+    .executeTakeFirstOrThrow();
+  if (closedAt) throw new AppError("WRONG_STEP");
+}
 
 export async function refuseBlocked(trx: Trx, a: string, b: string) {
   const row = await trx
@@ -80,13 +82,7 @@ export async function saveMessage(trx: Trx, person: Person, conversationId: stri
     if (earlier.conversationId !== conversationId || earlier.senderId !== person.id) throw new AppError("KEY_REUSED");
     return { id: message.id, sequence: earlier.sequence, sentAt: earlier.sentAt, warning: earlier.warning };
   }
-  const { closedAt } = await trx
-    .selectFrom("conversation")
-    .innerJoin("offer", "offer.id", "conversation.offerId")
-    .where("conversation.id", "=", conversationId)
-    .select(chatClosedAt.as("closedAt"))
-    .executeTakeFirstOrThrow();
-  if (closedAt) throw new AppError("WRONG_STEP");
+  await refuseClosed(trx, conversationId);
   if (message.documentId) {
     const file = await trx
       .selectFrom("document")

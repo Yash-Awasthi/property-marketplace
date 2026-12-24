@@ -68,6 +68,8 @@ export async function lifecycle(app: FastifyInstance) {
     return change(request, async (trx, person) => {
       const offer = await ownOffer(trx, person, id);
       if (offer.status !== "live" && offer.status !== "paused") throw new AppError("WRONG_STEP");
+      // What staff paused, only staff bring back.
+      if (offer.closedReason?.startsWith("staff:")) throw new AppError("WRONG_STEP");
       await trx
         .updateTable("offer")
         .set({ availabilityConfirmedAt: now, updatedAt: now })

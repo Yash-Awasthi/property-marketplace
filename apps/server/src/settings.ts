@@ -89,6 +89,7 @@ export const switches = {
   /** Off for real people until the lawyer has answered on masked cards. */
   maskedAadhaar: process.env.NODE_ENV !== "production",
   ownSchedules: true,
+  calls: true,
   exactPin: true,
   strictPdf: true,
   /** Sends every new picture to a person instead of the model. */

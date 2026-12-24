@@ -8,7 +8,8 @@ import { change, idParam, limit, signedIn, staff } from "../../http.ts";
 import { announce } from "../../live.ts";
 import { notify } from "../../notify.ts";
 import { settings } from "../../settings.ts";
-import { member, needIdentity, refuseBlocked } from "./shared.ts";
+import { needProof } from "./calls.ts";
+import { member, refuseBlocked, refuseClosed } from "./shared.ts";
 
 const SHOWN = ["id", "startsAt", "status", "proposedBy", "buyerSaid", "sellerSaid"] as const;
 
@@ -63,6 +64,7 @@ export function visits(app: FastifyInstance) {
     const saved = await change(request, async (trx, person) => {
       const conversation = await member(trx, person, id);
       await refuseBlocked(trx, person.id, conversation.otherId);
+      await refuseClosed(trx, id);
       await lock(trx, `visit|${id}`);
       const open = await trx
         .selectFrom("visit")
@@ -184,7 +186,7 @@ export function visits(app: FastifyInstance) {
       if (!next) throw new AppError("WRONG_STEP");
       if (action === "confirm") {
         await refuseBlocked(trx, person.id, conversation.otherId);
-        await needIdentity(trx, person.id, conversation.otherId);
+        await needProof(trx, conversation);
       }
       const saved = await trx
         .updateTable("visit")

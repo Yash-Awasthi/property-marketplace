@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, expect, test } from "vitest";
+import { writeViews } from "../../src/views.ts";
 import { startTest, type Test } from "../help.ts";
 import { maker } from "../make.ts";
 
@@ -36,6 +37,7 @@ test("a home goes from draft to public only after every check", async () => {
   expect(JSON.stringify(page)).not.toContain(other.phone);
   const picture = await t.client().get(page.media[0].variants[0].url.replace("/v1", ""));
   expect(picture.headers["content-type"]).toBe("image/webp");
+  await writeViews(t.db);
   expect((await other.get(`/offers/${offerId}`)).body.last30Days.views).toBe(1);
 });
 

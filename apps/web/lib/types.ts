@@ -284,6 +284,9 @@ export interface PlaceImport {
 }
 
 export interface Conversation {
+  /** Set when nothing new can be written here. */
+  closedAt?: string | null;
+  lastMessageAt?: string | null;
   id: string;
   offerId: string;
   propertyId: string;

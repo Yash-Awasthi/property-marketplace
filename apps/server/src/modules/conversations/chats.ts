@@ -200,7 +200,7 @@ export function chats(app: FastifyInstance) {
       const visits = await trx
         .selectFrom("visit")
         .where("conversationId", "=", id)
-        .select(["id", "startsAt", "status", "proposedBy"])
+        .select(["id", "startsAt", "status", "proposedBy", "buyerSaid", "sellerSaid"])
         .orderBy("startsAt", "desc")
         .limit(10)
         .execute();
