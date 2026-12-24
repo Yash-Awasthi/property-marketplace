@@ -1,8 +1,29 @@
+import { randomUUID } from "node:crypto";
+import { type AddressInfo, createServer, type Server } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { defineConfig } from "vitest/config";
 
-const local = (user: string) => `postgres://${user}:dev-only@localhost:55441/marketplace`;
+/** All are held open together, so no two are the same. */
+async function freePorts(count: number) {
+  const held = await Promise.all(
+    Array.from({ length: count }, () => {
+      const server = createServer();
+      return new Promise<Server>((done) => server.listen(0, "127.0.0.1", () => done(server)));
+    }),
+  );
+  const ports = held.map((server) => String((server.address() as AddressInfo).port));
+  await Promise.all(held.map((server) => new Promise((done) => server.close(done))));
+  return ports;
+}
+
+const [database, crashDatabase, crashApi] = (await freePorts(3)) as [string, string, string];
+const folder = join(tmpdir(), `marketplace-test-${randomUUID()}`);
+// The global setup runs beside this file and does not see the settings of the tests.
+process.env.TEST_DB_PORT = database;
+process.env.TEST_FOLDER = folder;
+
+const local = (user: string) => `postgres://${user}:dev-only@localhost:${database}/marketplace`;
 
 export default defineConfig({
   test: {
@@ -17,7 +38,11 @@ export default defineConfig({
           env: {
             DATABASE_URL: local("api"),
             WORKER_DATABASE_URL: local("worker"),
-            FILES_DIR: join(tmpdir(), "marketplace-test-files"),
+            TEST_DB_PORT: database,
+            TEST_CRASH_DB_PORT: crashDatabase,
+            TEST_CRASH_API_PORT: crashApi,
+            FILES_DIR: join(folder, "files"),
+            DEV_INBOX: "on",
             READ_PICTURES: "off",
             STAFF_PASSKEY: "off",
             METRICS_TOKEN: "test-only-metrics-token-0000",

@@ -4,9 +4,10 @@ import { expect, type Page } from "@playwright/test";
 /** Every screen must work without errors, fit the width and pass the accessibility rules. */
 export async function inspect(page: Page, path: string): Promise<string[]> {
   const faults: string[] = [];
-  const onConsole = (message: { type(): string; text(): string }) => {
+  const onConsole = (message: { type(): string; text(): string; location(): { url: string } }) => {
     const missing = path.endsWith("/no-such-page") && message.text().includes("404");
-    if (message.type() === "error" && !missing) faults.push(message.text());
+    // A failed request is reported without its address, which is what says which program failed.
+    if (message.type() === "error" && !missing) faults.push(`${message.text()} ${message.location().url}`);
   };
   const onError = (error: Error) => faults.push(error.message);
   page.on("console", onConsole);

@@ -3,14 +3,15 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import pg from "pg";
-import { afterAll, beforeAll, expect, test } from "vitest";
+import { afterAll, beforeAll, expect, onTestFailed, test } from "vitest";
 import { addDemo, DEMO_PEOPLE } from "../src/demo.ts";
 import { startLocal } from "../src/local-postgres.ts";
 
 /** Real processes on their own database, killed without warning while people write. */
-const DB_PORT = 55443;
-const API_PORT = 4329;
-const SITE = "http://localhost:4310";
+const DB_PORT = Number(process.env.TEST_CRASH_DB_PORT);
+const API_PORT = Number(process.env.TEST_CRASH_API_PORT);
+/** Only the origin the requests claim. Nothing listens there. */
+const SITE = "http://site.test";
 const url = `http://127.0.0.1:${API_PORT}/v1`;
 const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
@@ -18,6 +19,12 @@ let folder = "";
 let local: Awaited<ReturnType<typeof startLocal>>;
 let owner: pg.Pool;
 const running = new Map<string, ChildProcess>();
+/** The last things the programs said, shown when something fails. */
+const said: string[] = [];
+function note(name: string, text: string) {
+  said.push(`[${name}] ${text}`);
+  if (said.length > 100) said.shift();
+}
 
 function start(name: "api" | "worker") {
   const child = spawn(process.execPath, [`src/${name}.ts`], {
@@ -31,8 +38,11 @@ function start(name: "api" | "worker") {
       SITE_URL: SITE,
       FILES_DIR: join(folder, "files"),
     },
-    stdio: "ignore",
+    stdio: ["ignore", "pipe", "pipe"],
   });
+  child.stdout.on("data", (data) => note(name, String(data)));
+  child.stderr.on("data", (data) => note(name, String(data)));
+  child.on("exit", (code) => code && note(name, `stopped with code ${code}\n`));
   running.set(name, child);
 }
 /** Ends it at once, the way a power cut or a full memory does. */
@@ -53,7 +63,7 @@ async function answering() {
     )
       return;
   }
-  throw new Error("The API did not come back");
+  throw new Error(`The API did not come back\n${said.join("")}`);
 }
 
 beforeAll(async () => {
@@ -70,7 +80,7 @@ afterAll(async () => {
   for (const name of running.keys()) await kill(name);
   await owner.end();
   await local.server.stop();
-  await rm(folder, { recursive: true, force: true, maxRetries: 5 }).catch(() => {});
+  await rm(folder, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }).catch(() => {});
 }, 30_000);
 
 async function signIn(phone: string) {
@@ -109,6 +119,7 @@ async function signIn(phone: string) {
 }
 
 test("nothing is lost or doubled when the programs and the database are cut off", { timeout: 90_000 }, async () => {
+  onTestFailed(() => console.error(said.join("")));
   const buyer = await signIn(DEMO_PEOPLE.buyer[0]);
   const seller = await signIn(DEMO_PEOPLE.owner[0]);
   const { rows: offers } = await owner.query(

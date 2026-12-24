@@ -8,7 +8,9 @@ for (const who of Object.keys(PEOPLE) as Who[]) {
     await page.getByRole("button", { name: /code/i }).click();
     const code = page.getByLabel(/code/i);
     await expect(code).toBeVisible();
-    const { text } = await (await page.request.get(`/v1/dev/last-text?to=${PEOPLE[who]}`)).json();
+    const inbox = await page.request.get(`/v1/dev/last-text?to=${PEOPLE[who]}`);
+    expect(inbox.ok(), `${inbox.status()} ${await inbox.text()}`).toBe(true);
+    const { text } = await inbox.json();
     await code.fill(/\b\d{6}\b/.exec(text)![0]);
     await page.getByRole("button", { name: /sign in|continue/i }).click();
     await page.waitForURL((url) => url.pathname === "/en/account");

@@ -13,7 +13,7 @@ test.describe.configure({ mode: "serial" });
 const open = async (browser: Browser, who: Who, path: string): Promise<Page> => {
   const context = await browser.newContext({
     storageState: stateOf(who),
-    baseURL: "http://localhost:4312",
+    baseURL: process.env.E2E_URL,
     timezoneId: "Asia/Kolkata",
   });
   const page = await context.newPage();
@@ -271,7 +271,7 @@ test("the offer, chat and property pages work in both languages on a small phone
   test.setTimeout(90_000);
   const context = await browser.newContext({
     storageState: stateOf("owner"),
-    baseURL: "http://localhost:4312",
+    baseURL: process.env.E2E_URL,
     viewport: { width: 320, height: 640 },
   });
   const page = await context.newPage();
