@@ -3,10 +3,11 @@ import { createReadStream } from "node:fs";
 import exifr from "exifr";
 import sharp, { type Sharp } from "sharp";
 import { encryptFile, sha256 } from "./crypto.ts";
-import { type Db, sql } from "./db.ts";
+import { type Db, now, sql, type Trx } from "./db.ts";
 import { env } from "./env.ts";
-import { load, pathOf, remove, save } from "./files.ts";
+import { load, move, pathOf, remove, save } from "./files.ts";
 import { hasAadhaarNumber, isAadhaarCard, isMasked } from "./identity-number.ts";
+import { enqueue } from "./jobs.ts";
 import { malwareIn } from "./malware.ts";
 import { cleanGlb, cleanMovie } from "./media-formats.ts";
 import { notify } from "./notify.ts";
@@ -14,7 +15,10 @@ import { readPdf } from "./pdf.ts";
 import { evaluateOffer } from "./publishing.ts";
 import { coverCodes } from "./qr-code.ts";
 import { readAnyWay, readText, showsContact } from "./read-text.ts";
+import { screenPictures, screenVideo, type Verdict } from "./screening.ts";
 import { switches } from "./settings.ts";
+import { recountStorage } from "./storage.ts";
+import { edge } from "./take-down.ts";
 
 /** A reason the seller can act on. Anything else that goes wrong is tried again. */
 class Refused extends Error {}
@@ -75,6 +79,12 @@ async function processImage(id: string, kind: keyof typeof WIDTHS, original: Buf
       .toBuffer({ resolveWithObject: true }),
   );
   const image = sharp(small.data, { raw: small.info });
+  const screening = await screenPictures([
+    await image.clone().resize({ width: 1024, height: 1024, fit: "inside", withoutEnlargement: true }).png().toBuffer(),
+  ]);
+  if (screening === "bad") throw new Refused("not_suitable");
+  // What waits for a person is kept where nobody can ask for it.
+  const folder = screening === "clear" ? "public" : "hidden";
 
   const taken = await exifr
     .parse(original, { gps: true, pick: ["GPSLatitude", "GPSLongitude", "DateTimeOriginal"] })
@@ -87,18 +97,12 @@ async function processImage(id: string, kind: keyof typeof WIDTHS, original: Buf
       .resize({ width: Math.min(wanted, small.info.width) })
       .webp({ quality: 78 })
       .toBuffer({ resolveWithObject: true });
-    await save(`public/${id}/${made.width}.webp`, data);
+    await save(`${folder}/${id}/${made.width}.webp`, data);
     variants.push({ width: made.width, height: made.height, url: `/v1/files/${id}/${made.width}.webp` });
     if (wanted >= small.info.width) break;
   }
-  if (env.READ_PICTURES === "on") {
-    const readings = await readText(
-      await image.clone().resize({ width: 1600, withoutEnlargement: true }).png().toBuffer(),
-    );
-    if (readings.some(({ text }) => hasAadhaarNumber(text))) throw new Refused("identity_number");
-    if (kind !== "photo_360" && showsContact(readings)) throw new Refused("contact_in_picture");
-  }
   return {
+    screening,
     variants,
     publicKey: null as string | null,
     hash: await pictureHash(image),
@@ -120,7 +124,8 @@ async function fingerprintOf(path: string): Promise<Buffer> {
 
 export async function processMedia(db: Db, mediaId: string): Promise<void> {
   const item = await db.selectFrom("media").where("id", "=", mediaId).selectAll().executeTakeFirst();
-  if (item?.state !== "checking") return;
+  // One that already waits for a person is not looked at again.
+  if (item?.state !== "checking" || item.screening) return;
   const incoming = `incoming/${mediaId}`;
   try {
     if (await malwareIn(pathOf(incoming))) throw new Refused("malware");
@@ -131,10 +136,18 @@ export async function processMedia(db: Db, mediaId: string): Promise<void> {
     } else {
       const name = item.kind === "model_3d" ? "model.glb" : "video.mp4";
       const clean = item.kind === "model_3d" ? cleanGlb : cleanMovie;
-      const target = `public/${mediaId}/${name}`;
+      const target = `hidden/${mediaId}/${name}`;
       const problem = await clean(pathOf(incoming), pathOf(target));
       if (problem) throw new Refused(problem);
-      result = { variants: [], publicKey: `/v1/files/${mediaId}/${name}`, hash: 0n, edited: false, details: null };
+      // There is no check for 3D models, so a person looks at each one.
+      const screening: Verdict = item.kind === "model_3d" ? "waiting" : await screenVideo(pathOf(target));
+      if (screening === "bad") throw new Refused("not_suitable");
+      if (screening === "clear") {
+        await move(target, `public/${mediaId}/${name}`);
+        await remove(`hidden/${mediaId}`);
+      }
+      const publicKey = `/v1/files/${mediaId}/${name}`;
+      result = { screening, variants: [], publicKey, hash: 0n, edited: false, details: null };
     }
     const fingerprint = await fingerprintOf(pathOf(incoming));
 
@@ -159,7 +172,10 @@ export async function processMedia(db: Db, mediaId: string): Promise<void> {
       const saved = await trx
         .updateTable("media")
         .set({
-          state: "ready",
+          state: result.screening === "clear" ? "ready" : "checking",
+          screening: result.screening,
+          screenedAt: now,
+          rejectedReason: result.screening === "clear" ? null : "looked_at",
           variants: JSON.stringify(result.variants),
           publicKey: result.publicKey,
           sha256: fingerprint,
@@ -171,33 +187,88 @@ export async function processMedia(db: Db, mediaId: string): Promise<void> {
         .where("state", "=", "checking")
         .returning("id")
         .executeTakeFirst();
-      if (saved) await evaluateOffer(trx, item.offerId);
+      if (!saved) return;
+      if (result.screening === "clear") await readLater(trx, mediaId, item.kind);
+      await evaluateOffer(trx, item.offerId);
     });
   } catch (error) {
     if (!(error instanceof Refused)) throw error;
     await remove(`public/${mediaId}`);
+    await remove(`hidden/${mediaId}`);
     await db.transaction().execute(async (trx) => {
       const refused = await trx
         .updateTable("media")
-        .set({ state: "rejected", rejectedReason: error.message })
+        .set({
+          state: "rejected",
+          rejectedReason: error.message,
+          ...(error.message === "not_suitable" && { screening: "bad", screenedAt: now }),
+        })
         .where("id", "=", mediaId)
         .where("state", "=", "checking")
         .returning("id")
         .executeTakeFirst();
-      if (!refused) return;
-      const offer = await trx
-        .selectFrom("offer")
-        .where("id", "=", item.offerId)
-        .select("sellerId")
-        .executeTakeFirstOrThrow();
-      await notify(trx, offer.sellerId, "offers", "file_refused", `media:${mediaId}`, {
-        offerId: item.offerId,
-        reason: error.message,
-      });
-      await evaluateOffer(trx, item.offerId);
+      if (refused) await afterRefusal(trx, item, error.message);
     });
   }
   await remove(incoming);
+}
+
+async function afterRefusal(trx: Trx, item: { id: string; offerId: string; addedBy: string | null }, reason: string) {
+  const offer = await trx
+    .selectFrom("offer")
+    .where("id", "=", item.offerId)
+    .select("sellerId")
+    .executeTakeFirstOrThrow();
+  await recountStorage(trx, item.addedBy ?? offer.sellerId);
+  await notify(trx, offer.sellerId, "offers", "file_refused", `media:${item.id}`, { offerId: item.offerId, reason });
+  await evaluateOffer(trx, item.offerId);
+}
+
+/** Text is read after the picture is ready, so it does not hold the picture back. */
+export async function readLater(trx: Trx, mediaId: string, kind: string): Promise<void> {
+  const picture = kind === "photo" || kind === "photo_360" || kind === "floor_plan";
+  if (picture && env.READ_PICTURES === "on") await enqueue(trx, "photo.read", { mediaId });
+}
+
+const READ_REFUSALS = ["identity_number", "contact_in_picture"];
+
+/** Reads the text in a ready picture, and takes the picture back when it may not be shown. */
+export async function readPhoto(db: Db, mediaId: string): Promise<void> {
+  const item = await db.selectFrom("media").where("id", "=", mediaId).selectAll().executeTakeFirst();
+  if (!item) return;
+  const copies = (item.variants ?? []) as { width: number; url: string }[];
+  const hide = async () => {
+    await move(`public/${mediaId}`, `hidden/${mediaId}`);
+    await edge.purge(copies.map(({ url }) => env.SITE_URL + url)).catch(console.error);
+  };
+  // The job stopped between the refusal and the move.
+  if (item.state === "rejected" && READ_REFUSALS.includes(item.rejectedReason ?? "")) return hide();
+  const largest = copies.at(-1);
+  if (item.state !== "ready" || !largest) return;
+  const picture = await sharp(await load(`public/${mediaId}/${largest.width}.webp`))
+    .resize({ width: 1600, withoutEnlargement: true })
+    .png()
+    .toBuffer();
+  const readings = await readText(picture, "photos");
+  const reason = readings.some(({ text }) => hasAadhaarNumber(text))
+    ? "identity_number"
+    : item.kind !== "photo_360" && showsContact(readings)
+      ? "contact_in_picture"
+      : null;
+  if (!reason) return;
+  const refused = await db.transaction().execute(async (trx) => {
+    const changed = await trx
+      .updateTable("media")
+      // The daily clean-up deletes the files, and keeps them while a legal hold lasts.
+      .set({ state: "rejected", rejectedReason: reason, hiddenUntil: now })
+      .where("id", "=", mediaId)
+      .where("state", "=", "ready")
+      .returning("id")
+      .executeTakeFirst();
+    if (changed) await afterRefusal(trx, item, reason);
+    return changed;
+  });
+  if (refused) await hide();
 }
 
 function documentType(data: Buffer): string | null {

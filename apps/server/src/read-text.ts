@@ -5,7 +5,8 @@ import { createWorker, PSM, type Worker } from "tesseract.js";
 import { textProblems } from "./words.ts";
 
 const require = createRequire(import.meta.url);
-let readers: Promise<Worker[]> | undefined;
+/** Each job has a reader of its own, so reading papers never holds up photos. */
+const readers = new Map<string, Promise<Worker[]>>();
 
 /** The folder of an installed language model, or null. */
 function model(language: string): string | null {
@@ -41,10 +42,14 @@ export interface Reading {
 }
 
 /** What each language model reads in the picture. */
-export async function readText(picture: Buffer): Promise<Reading[]> {
-  readers ??= start();
+export async function readText(picture: Buffer, job: "papers" | "photos" = "papers"): Promise<Reading[]> {
+  let mine = readers.get(job);
+  if (!mine) {
+    mine = start();
+    readers.set(job, mine);
+  }
   const found: Reading[] = [];
-  for (const reader of await readers) found.push((await reader.recognize(picture)).data);
+  for (const reader of await mine) found.push((await reader.recognize(picture)).data);
   return found;
 }
 
@@ -82,6 +87,6 @@ export const showsContact = (readings: Reading[]) =>
 export const numbersIn = async (picture: Buffer): Promise<boolean> => showsContact(await readText(picture));
 
 export async function stopReading(): Promise<void> {
-  for (const reader of (await readers) ?? []) await reader.terminate();
-  readers = undefined;
+  for (const mine of readers.values()) for (const reader of await mine) await reader.terminate();
+  readers.clear();
 }
