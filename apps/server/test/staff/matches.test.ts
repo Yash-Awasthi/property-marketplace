@@ -35,7 +35,8 @@ test("a likely match asks first, then waits for a reviewer and can be merged and
   const made = await second.post("/offers", {
     publicPlace: "1",
     intent: "sale",
-    sellerRole: "owner",
+    // Not a second owner: two proven owners would freeze the joined property.
+    sellerRole: "representative",
     property,
     different: true,
     terms: make.SALE,
@@ -46,8 +47,10 @@ test("a likely match asks first, then waits for a reviewer and can be merged and
     kind: "title",
     documentId: await make.document(second),
   });
+  const power = await make.paper(second, made.body.id, "power_of_attorney");
   await second.post(`/offers/${made.body.id}/submit`);
   await one.post(`/staff/authority/${paper.body.id}/decision`, { result: "passed", reason: "Papers fine" });
+  await make.decidePaper(power.id);
   const waiting = (await second.get(`/offers/${made.body.id}`)).body;
   expect(waiting.status).toBe("checking");
   expect(checkOf(waiting, "duplicate").result).toBe("pending");
@@ -76,6 +79,206 @@ test("a likely match asks first, then waits for a reviewer and can be merged and
   expect((await t.client().get(`/properties/${live.propertyId}`)).body.sellers).toHaveLength(1);
   const back = await t.owner.query("select property_id from saved_property where account_id = $1", [buyer.id]);
   expect(back.rows[0].property_id).toBe(made.body.propertyId);
+});
+
+/** Every column that names a property, as the database knows them. A new one must be taught to merging. */
+const PLACES = [
+  "audit_event.subject_id",
+  "comparison_item.property_id",
+  "complaint.subject_id",
+  "land_record.property_id",
+  "legal_order.subject_id",
+  "match_decision.candidate_id",
+  "match_decision.property_id",
+  "offer.property_id",
+  "property.merged_into",
+  "property_change.property_id",
+  "property_correction.property_id",
+  "property_identity.property_id",
+  "property_merge.from_property",
+  "property_merge.into_property",
+  "property_submission.property_id",
+  "referral.property_id",
+  "saved_property.property_id",
+  "staff_access.subject_id",
+  "staff_approval.subject_id",
+];
+/** What is written once and keeps what was true then. */
+const HISTORY = ["audit_event", "property_change", "property_merge", "staff_access", "staff_approval"];
+/** Times and counters that move with every check. */
+const MOVING = ["updated_at", "version", "published_at", "authority_checked_at", "availability_confirmed_at"];
+
+async function places() {
+  const { rows } = await t.owner.query(
+    `select c.conrelid::regclass::text || '.' || a.attname as name
+       from pg_constraint c join pg_attribute a on a.attrelid = c.conrelid and a.attnum = any(c.conkey)
+      where c.contype = 'f' and c.confrelid = 'property'::regclass
+     union
+     select table_name || '.subject_id' from information_schema.columns
+      where table_schema = 'public' and column_name = 'subject_type'`,
+  );
+  return rows.map((row) => row.name as string).sort();
+}
+
+/** The rows of every such table that speak of one of these properties. */
+async function snapshot(ids: string[], skip: string) {
+  const found: Record<string, string[]> = {};
+  const tables = new Set((await places()).map((name) => name.split(".")[0]!));
+  for (const table of [...tables].filter((name) => !HISTORY.includes(name))) {
+    const { rows } = await t.owner.query(`select to_jsonb(x) as row from ${table} x`);
+    found[table] = rows
+      .map(({ row }) => {
+        for (const column of MOVING) delete row[column];
+        return JSON.stringify(row);
+      })
+      .filter((row) => ids.some((id) => row.includes(id)) && !row.includes(skip))
+      .sort();
+  }
+  return found;
+}
+
+const count = async (query: string, values: unknown[]) =>
+  Number((await t.owner.query(`select count(*) from ${query}`, values)).rows[0].count);
+
+const addMatch = async (propertyId: string, candidateId: string, outcome = "waiting") =>
+  (
+    await t.owner.query(
+      `insert into match_decision (property_id, candidate_id, score, signals, outcome)
+       values ($1, $2, 0.9, '{}', $3) returning id`,
+      [propertyId, candidateId, outcome],
+    )
+  ).rows[0].id as string;
+
+const statusOfProperty = async (id: string) =>
+  (await t.owner.query("select status::text from property where id = $1", [id])).rows[0].status as string;
+
+/** One reviewer asks, the other agrees. */
+async function merge(matchId: string) {
+  const [one, two] = await make.reviewers();
+  const asks = await one.post(`/staff/matches/${matchId}/decision`, { same: true, reason: "Same gate and well" });
+  const done = await two.post(`/staff/approvals/${asks.body.id}`, { decision: "approved" });
+  expect(done.status).toBe(200);
+  return done.body.mergeId as string;
+}
+
+async function separate(mergeId: string) {
+  const [one, two] = await make.reviewers();
+  const asks = await one.post(`/staff/merges/${mergeId}/undo`, { reason: "They are two places" });
+  expect(asks.status).toBe(200);
+  expect((await two.post(`/staff/approvals/${asks.body.id}`, { decision: "approved" })).status).toBe(200);
+}
+
+async function liveOne(name: string) {
+  const seller = await t.signIn(name);
+  return { seller, ...(await make.live(seller)) };
+}
+
+test("merging moves every reference and separating puts each one back", async () => {
+  expect(await places()).toEqual(PLACES);
+
+  const kept = await liveOne("Kept");
+  const gone = await liveOne("Gone");
+  const third = await liveOne("Third");
+  const fourth = await liveOne("Fourth");
+  const [a, b, c, d] = [kept, gone, third, fourth].map((row) => row.propertyId) as [string, string, string, string];
+  const match = await addMatch(b, a);
+  const toThird = await addMatch(b, c);
+  await addMatch(a, d, "different");
+  const toFourth = await addMatch(b, d);
+  await make.evaluate(gone.offerId);
+
+  const [both, one] = [await t.signIn("Saved both"), await t.signIn("Saved one")];
+  await t.owner.query("insert into saved_property values ($1, $2), ($1, $3), ($4, $3)", [both.id, a, b, one.id]);
+  await t.owner.query("insert into comparison_item values ($1, 1, $2), ($1, 2, $3), ($4, 3, $3)", [
+    both.id,
+    a,
+    b,
+    one.id,
+  ]);
+  await t.owner.query("insert into land_record (property_id, source, record) values ($1, 'register', '{}')", [b]);
+  const professional = await t.owner.query(
+    "insert into professional (kind, name, licence, state_code) values ('lawyer', 'A', 'L1', 'CG') returning id",
+  );
+  await t.owner.query(
+    "insert into referral (account_id, professional_id, property_id, payment_disclosed) values ($1, $2, $3, false)",
+    [one.id, professional.rows[0].id, b],
+  );
+  await t.owner.query(
+    "insert into property_correction (property_id, requested_by, proposed, reason) values ($1, $2, '{}', 'Area')",
+    [b, gone.seller.id],
+  );
+  expect(
+    (
+      await one.post("/complaints", {
+        category: "fake_listing",
+        subjectType: "property",
+        subjectId: b,
+        description: "Not there",
+      })
+    ).status,
+  ).toBe(201);
+  const [reviewer] = await make.reviewers();
+  await t.owner.query(
+    `insert into legal_order (kind, authority, reference, demand, subject_type, subject_id, received_at, due_at, recorded_by)
+     values ('court', 'District court', 'C-1', 'Keep the record', 'property', $1, now(), now() + interval '2 days', $2)`,
+    [b, reviewer.id],
+  );
+  // Joined into the record that goes, some time before.
+  const earlier = await t.owner.query(
+    `insert into property select (jsonb_populate_record(p, jsonb_build_object(
+       'id', uuidv7(), 'status', 'merged', 'merged_into', p.id))).* from property p where p.id = $1 returning id`,
+    [b],
+  );
+
+  const ids = [a, b, c, d, earlier.rows[0].id as string];
+  const before = await snapshot(ids, match);
+  const mergeId = await merge(match);
+
+  for (const name of PLACES) {
+    const [table, column] = name.split(".") as [string, string];
+    if (HISTORY.includes(table) || table === "match_decision") continue;
+    expect([name, await count(`${table} where ${column} = $1`, [b])]).toEqual([name, 0]);
+  }
+  expect(await count("match_decision where outcome = 'waiting' and $1 in (property_id, candidate_id)", [b])).toBe(0);
+  const decided = await t.owner.query("select id, property_id, candidate_id, outcome from match_decision");
+  const of = (id: string) => decided.rows.find((row) => row.id === id);
+  expect([of(toThird).property_id, of(toThird).candidate_id].sort()).toEqual([a, c].sort());
+  expect(of(toFourth).outcome).toBe("different");
+  expect(await count("saved_property where account_id = $1", [both.id])).toBe(1);
+  expect(await count("comparison_item where account_id = $1", [both.id])).toBe(1);
+  // Two proven owners now sell one property.
+  expect(await statusOfProperty(a)).toBe("frozen");
+
+  await separate(mergeId);
+  expect(await snapshot(ids, match)).toEqual(before);
+  expect(await statusOfProperty(a)).toBe("open");
+  expect((await t.client().get(`/properties/${b}`)).body.movedTo).toBeUndefined();
+});
+
+test("a freeze follows the joined record and returns to where it was", async () => {
+  const kept = await liveOne("Open one");
+  const gone = await liveOne("Frozen one");
+  const match = await addMatch(gone.propertyId, kept.propertyId);
+  await t.owner.query("update property set status = 'frozen' where id = $1", [gone.propertyId]);
+  const mergeId = await merge(match);
+  expect(await statusOfProperty(kept.propertyId)).toBe("frozen");
+  await separate(mergeId);
+  expect(await statusOfProperty(kept.propertyId)).toBe("open");
+  expect(await statusOfProperty(gone.propertyId)).toBe("frozen");
+});
+
+test("a merge is separated only after the later merges of the record that stayed", async () => {
+  const [last, middle, first] = [await liveOne("Last"), await liveOne("Middle"), await liveOne("First")];
+  const early = await merge(await addMatch(first.propertyId, middle.propertyId));
+  const late = await merge(await addMatch(middle.propertyId, last.propertyId));
+  const [reviewer] = await make.reviewers();
+  const refused = await reviewer.post(`/staff/merges/${early}/undo`, { reason: "Too early to do" });
+  expect(refused.body.code).toBe("WRONG_STEP");
+  await separate(late);
+  await separate(early);
+  expect(
+    await count("property where status = 'merged' and id = any($1)", [[first.propertyId, middle.propertyId]]),
+  ).toBe(0);
 });
 
 test("the list of joined properties is for reviewers", async () => {
