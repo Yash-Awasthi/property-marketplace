@@ -59,6 +59,7 @@ pnpm --filter server manage admin <number> make the first administrator, once
 | [10 Testing and operations](docs/10-testing-operations.md)   | Tests, releases, alerts, runbooks                                |
 | [11 Build plan](docs/11-build-plan.md)                       | Work order, definition of done, checklists                       |
 | [12 Real estate plan](docs/12-real-estate-plan.md)           | Other portals, our answer, next modules                          |
+| [13 Launch readiness plan](docs/13-launch-readiness-plan.md) | Recovery, evidence, legal duties, self-hosting                    |
 
 ### Legal drafts, not for publication
 
