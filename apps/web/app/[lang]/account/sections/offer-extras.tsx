@@ -9,6 +9,7 @@ import { api } from "@/lib/api";
 import type { Language } from "@/lib/site";
 import { pick, statusName } from "@/lib/text";
 import type { OwnOffer } from "@/lib/types";
+import { why } from "./offer/why";
 
 interface Props {
   lang: Language;
@@ -34,7 +35,7 @@ export function Checklist({ lang, offer, reload }: Props & { reload: () => void 
               <strong>{paper[lang]}</strong>
               {paper.result && <Badge tone={toneOf(paper.result)}>{statusName(lang, paper.result)}</Badge>}
             </div>
-            {paper.result === "failed" && paper.note && <p>{paper.note}</p>}
+            {paper.result === "failed" && paper.note && <p>{why(lang, paper.note)}</p>}
             {(paper.result === null || paper.result === "failed") && (
               <details>
                 <summary>{t("Add this paper", "यह कागज़ जोड़ें")}</summary>
@@ -71,8 +72,18 @@ export function Correction({ lang, offer }: Props) {
   const [sent, setSent] = useState(false);
   const { busy, error, run } = useAction();
   const changed = (Object.keys(first) as (keyof typeof first)[]).filter((key) => form[key].trim() !== first[key]);
+  const invalid = (key: keyof typeof first) => {
+    const value = form[key].trim();
+    if (key === "typedAddress") return value.length < 10;
+    if (key === "pinCode") return !/^[1-9][0-9]{5}$/.test(value);
+    return value === "" || !Number.isFinite(Number(value)) || (key === "areaSqft" && Number(value) <= 0);
+  };
+  const wrong = changed.filter(invalid);
   const field = (key: keyof typeof first, label: string) => (
-    <Field label={label} fault={error?.fields[`proposed.${key}`]}>
+    <Field
+      label={label}
+      fault={wrong.includes(key) ? t("Check this value", "इसे जाँचें") : error?.fields[`proposed.${key}`]}
+    >
       {(props) => (
         <input
           {...props}
@@ -86,6 +97,7 @@ export function Correction({ lang, offer }: Props) {
   );
   const send = async (event: FormEvent) => {
     event.preventDefault();
+    if (wrong.length) return;
     const proposed = Object.fromEntries(
       changed.map((key) => [key, key === "typedAddress" || key === "pinCode" ? form[key].trim() : Number(form[key])]),
     );
@@ -131,7 +143,11 @@ export function Correction({ lang, offer }: Props) {
           )}
         </Field>
         <Problem error={error} lang={lang} />
-        <button type="submit" className={`${ui.button} ${ui.quiet}`} disabled={busy || !changed.length}>
+        <button
+          type="submit"
+          className={`${ui.button} ${ui.quiet}`}
+          disabled={busy || !changed.length || wrong.length > 0}
+        >
           {t("Ask for the correction", "सुधार माँगें")}
         </button>
         <p role="status">{sent && t("Sent. We tell you the decision.", "भेज दिया। फ़ैसला हम बताएँगे।")}</p>

@@ -3,8 +3,9 @@
 import { Badge, toneOf } from "@/components/forms";
 import ui from "@/components/ui.module.css";
 import type { Language } from "@/lib/site";
-import { checkName, pick, reasonText, statusName } from "@/lib/text";
+import { checkName, pick, statusName } from "@/lib/text";
 import type { OwnOffer } from "@/lib/types";
+import { why } from "./why";
 
 export function Checks({ lang, offer }: { lang: Language; offer: OwnOffer }) {
   const t = pick(lang);
@@ -21,9 +22,11 @@ export function Checks({ lang, offer }: { lang: Language; offer: OwnOffer }) {
             <li key={check.kind}>
               <div className={`${ui.row} ${ui.between}`}>
                 <strong>{checkName(lang, check.kind)}</strong>
-                <Badge tone={toneOf(check.result)}>{statusName(lang, check.result)}</Badge>
+                <Badge tone={toneOf(check.result)}>
+                  {check.result === "expired" ? statusName(lang, "ended") : statusName(lang, check.result)}
+                </Badge>
               </div>
-              {check.reason && check.result !== "passed" && <p>{reasonText(lang, check.reason)}</p>}
+              {check.reason && check.result !== "passed" && <p>{why(lang, check.reason)}</p>}
             </li>
           ))}
       </ul>

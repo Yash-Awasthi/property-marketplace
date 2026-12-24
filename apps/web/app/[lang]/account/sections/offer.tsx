@@ -1,35 +1,47 @@
 "use client";
 
-import { useEffect } from "react";
+import { useCallback, useEffect } from "react";
 import { Badge, Problem, toneOf, Waiting } from "@/components/forms";
 import ui from "@/components/ui.module.css";
 import { useAction, useLoad } from "@/components/use";
 import { api } from "@/lib/api";
 import { area } from "@/lib/format";
 import { pick, statusName, typeName } from "@/lib/text";
-import type { Me, OwnOffer } from "@/lib/types";
+import type { Me } from "@/lib/types";
 import type { SectionProps } from "../[[...path]]/page";
 import { MediaManager } from "./media-manager";
 import { Checks } from "./offer/checklist";
 import { Authority } from "./offer/owner";
+import { Preview } from "./offer/preview";
 import { Proofs } from "./offer/proof";
+import { EditProperty } from "./offer/property";
 import { Removed } from "./offer/removal";
 import { Availability, Status, Submit } from "./offer/steps";
 import { Terms } from "./offer/terms";
 import { Appointments } from "./offer/video-check";
+import type { SellerOffer } from "./offer/why";
 import { Checklist, Correction, OpeningNotice } from "./offer-extras";
 
 export function Offer({ lang, id }: SectionProps) {
   const t = pick(lang);
-  const { data: offer, error, reload, setData } = useLoad<OwnOffer>(`/offers/${id}`);
+  const { data: offer, error, reload, setData } = useLoad<SellerOffer>(`/offers/${id}`);
   const me = useLoad<Me>("/me");
   const { busy, error: fault, run } = useAction();
-  const waiting = offer?.status === "checking" || offer?.media.some((item) => item.state === "checking");
+  // A file that waits for a person can take days, so it is not asked about again and again.
+  const waiting =
+    offer?.status === "checking" ||
+    offer?.media.some((item) => item.state === "checking" && item.rejectedReason !== "looked_at");
+  const reloadMe = me.reload;
+  /** What was sent can change both what the person has proved and what the offer still misses. */
+  const refresh = useCallback(() => {
+    reload();
+    reloadMe();
+  }, [reload, reloadMe]);
   useEffect(() => {
     if (!waiting) return;
-    const timer = setInterval(reload, 5000);
+    const timer = setInterval(refresh, 5000);
     return () => clearInterval(timer);
-  }, [waiting, reload]);
+  }, [waiting, refresh]);
   if (!offer) return <Waiting error={error} lang={lang} retry={reload} />;
 
   const act = (path: string, body: object = {}) =>
@@ -51,39 +63,45 @@ export function Offer({ lang, id }: SectionProps) {
         {offer.intent === "sale" ? t("for sale", "बिक्री के लिए") : t("for rent", "किराए के लिए")}
       </p>
       <Problem error={fault} lang={lang} />
-      {fault?.code === "STATE_CLOSED" && <OpeningNotice lang={lang} state={offer.stateCode} />}
+      {(fault?.code === "STATE_CLOSED" || offer.closedReason === "state_closed") && (
+        <OpeningNotice lang={lang} state={offer.stateCode} />
+      )}
 
       <Status lang={lang} offer={offer} />
       {offer.status === "removed" && <Removed lang={lang} offer={offer} />}
 
+      {open && <Preview lang={lang} id={offer.id} />}
       {["checking", "live", "paused"].includes(offer.status) && <Checks lang={lang} offer={offer} />}
 
       {open && (
         <>
-          <Terms key={offer.id} lang={lang} offer={offer} onSaved={setData} />
-          <section className={ui.section}>
+          <Terms key={offer.id} lang={lang} offer={offer} onSaved={(next) => setData(next as SellerOffer)} />
+          <section className={ui.section} id="media">
             <h2>{t("Photos and other media", "फ़ोटो और दूसरी चीज़ें")}</h2>
             <MediaManager lang={lang} offer={offer} reload={reload} land={land} />
           </section>
 
-          <section className={ui.section}>
+          <section className={ui.section} id="proof">
             <h2>{t("Proof", "सबूत")}</h2>
             <p className={ui.lead}>
               {t(
-                "Papers are kept locked. Only you and the reviewer of your case can open them, each opening is recorded, and they are deleted after the check.",
-                "कागज़ ताले में रहते हैं। केवल आप और आपका जाँचकर्ता खोल सकते हैं, हर बार दर्ज होता है, और जाँच के बाद मिटा दिए जाते हैं।",
+                "Papers are kept locked. Only you and the reviewer of your case can open them, and each opening is recorded. They are not deleted right after the check: identity and registration papers are kept for one year, and papers about this property while the offer is open and for one year after it closes.",
+                "कागज़ ताले में रहते हैं। केवल आप और आपका जाँचकर्ता खोल सकते हैं, और हर बार दर्ज होता है। वे जाँच के तुरंत बाद नहीं मिटाए जाते: पहचान और पंजीकरण के कागज़ एक साल तक रखे जाते हैं, और इस संपत्ति के कागज़ प्रस्ताव खुला रहने तक और बंद होने के एक साल बाद तक।",
               )}
             </p>
-            <Proofs lang={lang} offer={offer} me={me} />
+            <Proofs lang={lang} offer={offer} me={me.data} onSent={refresh} />
             <Authority lang={lang} offer={offer} reload={reload} />
-            <Appointments lang={lang} offer={offer} land={land} act={act} busy={busy} />
+            <Appointments lang={lang} offer={offer} myId={me.data?.id} changed={reload} />
           </section>
           <Checklist lang={lang} offer={offer} reload={reload} />
-          {offer.status !== "draft" && <Correction lang={lang} offer={offer} />}
+          {!offer.publishedAt && (
+            <EditProperty lang={lang} offer={offer} onSaved={(next) => setData(next as SellerOffer)} />
+          )}
+          {offer.status !== "draft" && <Correction key={offer.version} lang={lang} offer={offer} />}
         </>
       )}
 
-      {offer.status === "draft" && <Submit lang={lang} offer={offer} act={act} busy={busy} />}
+      {offer.status === "draft" && <Submit lang={lang} offer={offer} act={act} busy={busy} reload={reload} />}
 
       {offer.status !== "draft" && offer.status !== "removed" && (
         <Availability lang={lang} offer={offer} open={open} act={act} busy={busy} />

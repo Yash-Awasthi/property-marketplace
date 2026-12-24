@@ -12,6 +12,8 @@ import type { OwnOffer } from "@/lib/types";
 
 const typed = (paise: number | null) => (paise === null ? "" : (paise / 100).toLocaleString("en-IN"));
 
+type Amount = "price" | "deposit" | "maintenance" | "brokerage";
+
 export function Terms({
   lang,
   offer,
@@ -39,13 +41,49 @@ export function Terms({
     setSaved(false);
     setForm((old) => ({ ...old, [key]: value }));
   };
-  const amount = (key: "price" | "deposit" | "maintenance" | "brokerage", label: string, help?: string) => {
+  const names: Record<Amount, string> = {
+    price: rent ? t("Rent a month", "किराया प्रति माह") : t("Price", "कीमत"),
+    deposit: t("Deposit", "जमा राशि"),
+    maintenance: t("Maintenance a month", "रखरखाव प्रति माह"),
+    brokerage: t("Brokerage the buyer pays", "ग्राहक से ब्रोकरेज"),
+  };
+  // Once sent for checks, a compulsory term can be changed but not cleared.
+  const needed = offer.status !== "draft";
+  const give = t("Give this term. It cannot be empty now.", "यह शर्त भरें। अब इसे खाली नहीं छोड़ सकते।");
+  const amountFault = (key: Amount) => {
+    const text = form[key].trim();
+    if (!text) return needed && key !== "brokerage" ? give : undefined;
+    const paise = parseMoney(text);
+    if (paise === null) return t("Write an amount, such as 45 lakh", "रकम लिखें, जैसे 45 लाख");
+    return key === "price" && paise < 100 ? t("At least ₹1", "कम से कम ₹1") : undefined;
+  };
+  const notice = Number(form.notice);
+  const faults = {
+    price: amountFault("price"),
+    deposit: rent ? amountFault("deposit") : undefined,
+    maintenance: rent ? amountFault("maintenance") : undefined,
+    brokerage: amountFault("brokerage"),
+    availableFrom: rent && needed && !form.availableFrom ? give : undefined,
+    notice: !rent
+      ? undefined
+      : form.notice === ""
+        ? needed
+          ? give
+          : undefined
+        : Number.isInteger(notice) && notice >= 0 && notice <= 365
+          ? undefined
+          : t("A whole number from 0 to 365", "0 से 365 तक की पूरी संख्या"),
+  };
+  const labels = { ...names, availableFrom: t("Available from", "कब से उपलब्ध"), notice: t("Notice period", "नोटिस") };
+  const wrong = (Object.keys(faults) as (keyof typeof faults)[]).filter((key) => faults[key]);
+
+  const amount = (key: Amount, help?: string) => {
     const paise = form[key] ? parseMoney(form[key]!) : null;
     return (
       <Field
-        label={label}
+        label={names[key]}
         help={paise !== null ? money(paise, lang, true) : help}
-        fault={form[key] && paise === null ? t("Write an amount, such as 45 lakh", "रकम लिखें, जैसे 45 लाख") : undefined}
+        fault={faults[key] ?? error?.fields[`${key}Paise`]}
       >
         {(field) => (
           <input {...field} className={ui.input} value={form[key]} onChange={(event) => set(key, event.target.value)} />
@@ -55,7 +93,8 @@ export function Terms({
   };
   const save = async (event: FormEvent) => {
     event.preventDefault();
-    const paise = (text: string) => (text ? parseMoney(text) : null);
+    if (wrong.length) return;
+    const paise = (text: string) => (text.trim() ? parseMoney(text) : null);
     const next = await run(() =>
       api<OwnOffer>(`/offers/${offer.id}`, {
         method: "PATCH",
@@ -69,7 +108,7 @@ export function Terms({
             depositPaise: paise(form.deposit),
             maintenancePaise: paise(form.maintenance),
             availableFrom: form.availableFrom || null,
-            noticePeriodDays: form.notice === "" ? null : Number(form.notice),
+            noticePeriodDays: form.notice === "" ? null : notice,
           }),
         },
       }),
@@ -81,27 +120,18 @@ export function Terms({
     }
   };
   return (
-    <section className={ui.section}>
+    <section className={ui.section} id="terms">
       <h2>{t("Price and terms", "कीमत और शर्तें")}</h2>
-      <form className={ui.stack} onSubmit={save}>
+      <form className={ui.stack} onSubmit={save} noValidate>
         <div className={ui.two}>
-          {amount(
-            "price",
-            rent ? t("Rent a month", "किराया प्रति माह") : t("Price", "कीमत"),
-            t("For example 45 lakh", "जैसे 45 लाख"),
-          )}
+          {amount("price", t("For example 45 lakh", "जैसे 45 लाख"))}
           {rent &&
-            amount(
-              "deposit",
-              t("Deposit", "जमा राशि"),
-              t("At most 3 months’ rent in most towns", "ज़्यादातर शहरों में अधिकतम 3 महीने का किराया"),
-            )}
-          {rent &&
-            amount("maintenance", t("Maintenance a month", "रखरखाव प्रति माह"), t("Write 0 if none", "न हो तो 0 लिखें"))}
-          {amount("brokerage", t("Brokerage the buyer pays", "ग्राहक से ब्रोकरेज"), t("Write 0 if none", "न हो तो 0 लिखें"))}
+            amount("deposit", t("At most 3 months’ rent in most towns", "ज़्यादातर शहरों में अधिकतम 3 महीने का किराया"))}
+          {rent && amount("maintenance", t("Write 0 if none", "न हो तो 0 लिखें"))}
+          {amount("brokerage", t("Write 0 if none", "न हो तो 0 लिखें"))}
           {rent && (
             <>
-              <Field label={t("Available from", "कब से उपलब्ध")}>
+              <Field label={labels.availableFrom} fault={faults.availableFrom ?? error?.fields.availableFrom}>
                 {(field) => (
                   <input
                     {...field}
@@ -112,7 +142,10 @@ export function Terms({
                   />
                 )}
               </Field>
-              <Field label={t("Notice period in days", "नोटिस के दिन")}>
+              <Field
+                label={t("Notice period in days", "नोटिस के दिन")}
+                fault={faults.notice ?? error?.fields.noticePeriodDays}
+              >
                 {(field) => (
                   <input
                     {...field}
@@ -134,6 +167,7 @@ export function Terms({
             "No phone numbers, links or conditions about religion, caste or region.",
             "फ़ोन नंबर, लिंक या धर्म, जाति, क्षेत्र की शर्त न लिखें।",
           )}
+          fault={error?.fields.description}
         >
           {(field) => (
             <textarea
@@ -159,8 +193,14 @@ export function Terms({
           onChange={(value) => set("tribalLand", value)}
         />
         <Problem error={error} lang={lang} />
+        {wrong.length > 0 && (
+          <p className={ui.fault} role="status">
+            {t("Not saved until you correct:", "इन्हें ठीक किए बिना सहेजा नहीं जाएगा:")}{" "}
+            {wrong.map((key) => labels[key]).join(", ")}
+          </p>
+        )}
         <div className={ui.row}>
-          <button type="submit" className={ui.button} disabled={busy}>
+          <button type="submit" className={ui.button} disabled={busy || wrong.length > 0}>
             {busy ? t("Saving", "सहेजा जा रहा है") : t("Save", "सहेजें")}
           </button>
           <span role="status">{saved && t("Saved.", "सहेजा गया।")}</span>
