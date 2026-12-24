@@ -42,7 +42,7 @@ export function buildHttp(db: Db): FastifyInstance {
   app.decorate("db", db);
   app.decorateRequest("person", null);
   app.register(cookie);
-  app.register(websocket, { options: { maxPayload: 16 * 1024 } });
+  app.register(websocket, { options: { maxPayload: 64 * 1024 } });
 
   app.addHook("onRequest", async (request, reply) => {
     reply.header("cache-control", "no-store").header("x-content-type-options", "nosniff");
@@ -94,15 +94,15 @@ async function findPerson(db: Db, token: string | undefined): Promise<Person | n
   if (!token) return null;
   const row = await db
     .selectFrom("session")
-    .innerJoin("account", "account.id", "session.account_id")
-    .where("session.token_hash", "=", sha256(token))
-    .where("session.revoked_at", "is", null)
-    .where("session.expires_at", ">", now)
+    .innerJoin("account", "account.id", "session.accountId")
+    .where("session.tokenHash", "=", sha256(token))
+    .where("session.revokedAt", "is", null)
+    .where("session.expiresAt", ">", now)
     .where("account.status", "in", ["active", "restricted"])
     .select((eb) => [
       "account.id",
       "session.id as sessionId",
-      "account.display_name as name",
+      "account.displayName as name",
       "account.language",
       sql<RoleName[]>`array(select role::text from account_role where account_id = ${eb.ref("account.id")})`.as(
         "roles",
@@ -135,26 +135,26 @@ export function change<T>(request: FastifyRequest, work: (trx: Trx, person: Pers
     const id = z.uuid().parse(key);
     const hash = sha256(`${request.method} ${request.url} ${JSON.stringify(request.body ?? null)}`);
     const first = await trx
-      .insertInto("request_key")
-      .values({ account_id: person.id, key: id, request_hash: hash })
+      .insertInto("requestKey")
+      .values({ accountId: person.id, key: id, requestHash: hash })
       .onConflict((conflict) => conflict.doNothing())
       .returning("key")
       .executeTakeFirst();
     if (!first) {
       const earlier = await trx
-        .selectFrom("request_key")
-        .where("account_id", "=", person.id)
+        .selectFrom("requestKey")
+        .where("accountId", "=", person.id)
         .where("key", "=", id)
-        .select(["request_hash", "response"])
+        .select(["requestHash", "response"])
         .executeTakeFirstOrThrow();
-      if (!hash.equals(earlier.request_hash)) throw new AppError("KEY_REUSED");
+      if (!hash.equals(earlier.requestHash)) throw new AppError("KEY_REUSED");
       return (earlier.response as { body: T }).body;
     }
     const body = await work(trx, person);
     await trx
-      .updateTable("request_key")
+      .updateTable("requestKey")
       .set({ response: JSON.stringify({ body: body ?? null }) })
-      .where("account_id", "=", person.id)
+      .where("accountId", "=", person.id)
       .where("key", "=", id)
       .execute();
     return body;
@@ -164,12 +164,12 @@ export function change<T>(request: FastifyRequest, work: (trx: Trx, person: Pers
 /** Counts a try against a limit. The count is kept even if the request then fails. */
 export async function limit(db: Db, bucket: string, most: number, seconds: number): Promise<void> {
   const { hits, wait } = await db
-    .insertInto("rate_limit")
-    .values({ bucket, hits: 1, resets_at: sql`now() + make_interval(secs => ${seconds})` })
+    .insertInto("rateLimit")
+    .values({ bucket, hits: 1, resetsAt: sql`now() + make_interval(secs => ${seconds})` })
     .onConflict((conflict) =>
       conflict.column("bucket").doUpdateSet({
         hits: sql`case when rate_limit.resets_at < now() then 1 else rate_limit.hits + 1 end`,
-        resets_at: sql`case when rate_limit.resets_at < now() then excluded.resets_at else rate_limit.resets_at end`,
+        resetsAt: sql`case when rate_limit.resets_at < now() then excluded.resets_at else rate_limit.resets_at end`,
       }),
     )
     .returning(["hits", sql<number>`ceil(extract(epoch from resets_at - now()))::int`.as("wait")])

@@ -1,4 +1,4 @@
-import { Kysely, PostgresDialect, sql, type Transaction } from "kysely";
+import { CamelCasePlugin, Kysely, PostgresDialect, type RawBuilder, sql, type Transaction } from "kysely";
 import pg from "pg";
 import type { DB } from "./db-types.ts";
 
@@ -19,7 +19,10 @@ export function connect(connectionString: string, max = 10): Db {
     idle_in_transaction_session_timeout: 15_000,
   });
   pool.on("error", (error) => console.error("database connection lost", error.message));
-  return new Kysely<DB>({ dialect: new PostgresDialect({ pool }) });
+  return new Kysely<DB>({
+    dialect: new PostgresDialect({ pool }),
+    plugins: [new CamelCasePlugin({ maintainNestedObjectKeys: true })],
+  });
 }
 
 /**
@@ -39,4 +42,4 @@ export const lock = (trx: Trx, key: string) =>
 
 /** The database clock, so several servers never disagree about the time. */
 export const now = sql<Date>`now()`;
-export { sql };
+export { type RawBuilder, sql };

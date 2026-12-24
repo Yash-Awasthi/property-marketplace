@@ -13,6 +13,7 @@ const { status } = spawnSync(
   [
     fileURLToPath(new URL("../node_modules/kysely-codegen/dist/cli/bin.js", import.meta.url)),
     "--dialect=postgres",
+    "--camel-case",
     `--url=${ownerUrl}`,
     `--out-file=${fileURLToPath(new URL("db-types.ts", import.meta.url))}`,
     "--numeric-parser=number",

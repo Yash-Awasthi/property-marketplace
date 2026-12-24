@@ -30,6 +30,11 @@ const ERRORS = {
     "इस राज्य में सेवा अभी शुरू नहीं हुई है। आपका ड्राफ़्ट सुरक्षित है।",
   ],
   PIN_FAR: [422, "The map pin is too far from this locality.", "नक्शे का निशान इस इलाके से बहुत दूर है।"],
+  POSSIBLE_MATCH: [
+    409,
+    "This may already be listed. Check the places below.",
+    "यह पहले से सूची में हो सकती है। नीचे दी गई जगहें देखें।",
+  ],
   ALREADY_LISTED: [
     409,
     "You already have an open offer for this property.",
@@ -54,6 +59,22 @@ const ERRORS = {
   ],
   BLOCKED: [403, "You cannot contact this person.", "आप इस व्यक्ति से संपर्क नहीं कर सकते।"],
   CALLS_OFF: [403, "The other person has not allowed calls.", "दूसरे व्यक्ति ने कॉल की अनुमति नहीं दी है।"],
+  QUIET_HOURS: [
+    403,
+    "It is late for the other person. Send a message, or call in the morning.",
+    "दूसरे व्यक्ति के लिए देर हो चुकी है। संदेश भेजें या सुबह कॉल करें।",
+  ],
+  SWITCHED_OFF: [403, "This is not open yet.", "यह अभी शुरू नहीं हुआ है।"],
+  RERA_NEEDED: [
+    403,
+    "A project advert needs a checked RERA number.",
+    "परियोजना के विज्ञापन के लिए जाँचा हुआ रेरा नंबर ज़रूरी है।",
+  ],
+  DISCLOSURE_NEEDED: [
+    422,
+    "Confirm that you know this person pays us.",
+    "पुष्टि करें कि आपको पता है कि यह व्यक्ति हमें भुगतान करता है।",
+  ],
   IDENTITY_NEEDED: [403, "Both of you need an identity check first.", "पहले आप दोनों की पहचान की जाँच ज़रूरी है।"],
   FILE_REFUSED: [422, "This file type or size is not accepted.", "इस प्रकार या आकार की फ़ाइल स्वीकार नहीं है।"],
   UPLOAD_OFFSET: [409, "Continue the upload from the saved position.", "अपलोड को सुरक्षित स्थान से आगे बढ़ाएँ।"],

@@ -6,11 +6,10 @@ import type { Trx } from "./db.ts";
 export interface Jobs {
   "media.process": { mediaId: string };
   "document.process": { documentId: string };
-  "offer.check": { offerId: string };
   "message.notify": { conversationId: string; sequence: number };
 }
 
-const QUEUES = ["media.process", "document.process", "offer.check", "message.notify", "clock"] as const;
+const QUEUES = ["media.process", "document.process", "message.notify", "clock"] as const;
 const quiet = { supervise: false, schedule: false, migrate: false, createSchema: false } as const;
 
 /** Creates the job tables with the owner's rights. The programs only get to use them. */

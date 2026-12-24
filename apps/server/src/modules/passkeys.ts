@@ -1,0 +1,152 @@
+import {
+  type AuthenticationResponseJSON,
+  generateAuthenticationOptions,
+  generateRegistrationOptions,
+  type RegistrationResponseJSON,
+  verifyAuthenticationResponse,
+  verifyRegistrationResponse,
+} from "@simplewebauthn/server";
+import type { FastifyInstance } from "fastify";
+import { z } from "zod";
+import { type Db, now, sql } from "../db.ts";
+import { env } from "../env.ts";
+import { AppError } from "../errors.ts";
+import { change, limit, signedIn } from "../http.ts";
+import { notify } from "../notify.ts";
+import { startSession } from "./identity.ts";
+
+const rpID = new URL(env.SITE_URL).hostname;
+const answer = z.looseObject({
+  id: z.string().max(1000),
+  response: z.looseObject({ clientDataJSON: z.string().max(5000) }),
+});
+
+const keep = (db: Db, challenge: string, accountId: string | null) =>
+  db
+    .insertInto("passkeyChallenge")
+    .values({ challenge, accountId, expiresAt: sql`now() + interval '5 minutes'` })
+    .execute();
+
+/** Each question can be answered once. */
+async function take(db: Db, clientDataJSON: string): Promise<{ challenge: string; accountId: string | null }> {
+  const { challenge } = z
+    .looseObject({ challenge: z.string() })
+    .parse(JSON.parse(Buffer.from(clientDataJSON, "base64url").toString("utf8")));
+  const row = await db
+    .deleteFrom("passkeyChallenge")
+    .where("challenge", "=", challenge)
+    .where("expiresAt", ">", now)
+    .returning(["challenge", "accountId"])
+    .executeTakeFirst();
+  if (!row) throw new AppError("CODE_WRONG");
+  return row;
+}
+
+export async function passkeys(app: FastifyInstance) {
+  const { db } = app;
+
+  app.get("/auth/passkeys", async (request) => {
+    const person = signedIn(request);
+    const rows = await db
+      .selectFrom("passkey")
+      .where("accountId", "=", person.id)
+      .select(["credentialId", "name", "createdAt", "lastUsedAt"])
+      .orderBy("createdAt")
+      .execute();
+    return { items: rows.map(({ credentialId, ...row }) => ({ id: credentialId.toString("base64url"), ...row })) };
+  });
+
+  app.post("/auth/passkeys/new", async (request) => {
+    const person = signedIn(request);
+    const existing = await db.selectFrom("passkey").where("accountId", "=", person.id).select("credentialId").execute();
+    const options = await generateRegistrationOptions({
+      rpName: env.SITE_NAME,
+      rpID,
+      userName: person.name,
+      userID: new Uint8Array(Buffer.from(person.id.replaceAll("-", ""), "hex")),
+      attestationType: "none",
+      excludeCredentials: existing.map((row) => ({ id: row.credentialId.toString("base64url") })),
+      authenticatorSelection: { residentKey: "required", userVerification: "required" },
+    });
+    await keep(db, options.challenge, person.id);
+    return options;
+  });
+
+  app.post("/auth/passkeys", async (request, reply) => {
+    const person = signedIn(request);
+    const body = z.object({ name: z.string().trim().min(1).max(60), answer }).parse(request.body);
+    const asked = await take(db, body.answer.response.clientDataJSON);
+    if (asked.accountId !== person.id) throw new AppError("CODE_WRONG");
+    const checked = await verifyRegistrationResponse({
+      response: body.answer as unknown as RegistrationResponseJSON,
+      expectedChallenge: asked.challenge,
+      expectedOrigin: env.SITE_URL,
+      expectedRPID: rpID,
+    }).catch(() => null);
+    if (!checked?.verified) throw new AppError("CODE_WRONG");
+    const { credential } = checked.registrationInfo;
+    await change(request, async (trx) => {
+      await trx
+        .insertInto("passkey")
+        .values({
+          credentialId: Buffer.from(credential.id, "base64url"),
+          accountId: person.id,
+          publicKey: Buffer.from(credential.publicKey),
+          signCount: credential.counter,
+          name: body.name,
+        })
+        .execute();
+      await notify(trx, person.id, "security", "passkey_added", `passkey:${credential.id}`);
+    });
+    return reply.status(201).send({ id: credential.id, name: body.name });
+  });
+
+  app.delete("/auth/passkeys/:id", async (request, reply) => {
+    const { id } = z.object({ id: z.string().max(1000) }).parse(request.params);
+    await change(request, async (trx, person) => {
+      const gone = await trx
+        .deleteFrom("passkey")
+        .where("credentialId", "=", Buffer.from(id, "base64url"))
+        .where("accountId", "=", person.id)
+        .returning("accountId")
+        .executeTakeFirst();
+      if (!gone) throw new AppError("NOT_FOUND");
+    });
+    return reply.status(204).send();
+  });
+
+  app.post("/auth/passkey-sessions/new", async (request) => {
+    await limit(db, `passkey:${request.ip}`, 60, 3600);
+    const options = await generateAuthenticationOptions({ rpID, userVerification: "required" });
+    await keep(db, options.challenge, null);
+    return options;
+  });
+
+  app.post("/auth/passkey-sessions", async (request, reply) => {
+    const body = answer.parse(request.body);
+    const asked = await take(db, body.response.clientDataJSON);
+    const key = await db
+      .selectFrom("passkey")
+      .where("credentialId", "=", Buffer.from(body.id, "base64url"))
+      .selectAll()
+      .executeTakeFirst();
+    if (!key || asked.accountId) throw new AppError("CODE_WRONG");
+    const checked = await verifyAuthenticationResponse({
+      response: body as unknown as AuthenticationResponseJSON,
+      expectedChallenge: asked.challenge,
+      expectedOrigin: env.SITE_URL,
+      expectedRPID: rpID,
+      credential: { id: body.id, publicKey: new Uint8Array(key.publicKey), counter: key.signCount },
+    }).catch(() => null);
+    if (!checked?.verified) throw new AppError("CODE_WRONG");
+    const account = await db.transaction().execute(async (trx) => {
+      await trx
+        .updateTable("passkey")
+        .set({ signCount: checked.authenticationInfo.newCounter, lastUsedAt: now })
+        .where("credentialId", "=", key.credentialId)
+        .execute();
+      return startSession(trx, request, reply, key.accountId);
+    });
+    return reply.status(201).send(account);
+  });
+}

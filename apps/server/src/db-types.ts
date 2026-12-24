@@ -45,200 +45,200 @@ export type SellerRole = "broker" | "builder" | "owner" | "representative";
 export type Timestamp = ColumnType<Date, Date | string, Date | string>;
 
 export interface Account {
-  adult_confirmed_at: Timestamp | null;
-  created_at: Generated<Timestamp>;
-  deleted_at: Timestamp | null;
-  display_name: string;
-  email_encrypted: Buffer | null;
-  email_hash: Buffer | null;
+  adultConfirmedAt: Timestamp | null;
+  createdAt: Generated<Timestamp>;
+  deletedAt: Timestamp | null;
+  displayName: string;
+  emailEncrypted: Buffer | null;
+  emailHash: Buffer | null;
   id: Generated<string>;
   language: Generated<string>;
-  phone_encrypted: Buffer | null;
-  phone_hash: Buffer | null;
-  quiet_from: Generated<number>;
-  quiet_to: Generated<number>;
+  phoneEncrypted: Buffer | null;
+  phoneHash: Buffer | null;
+  quietFrom: Generated<number>;
+  quietTo: Generated<number>;
   status: Generated<AccountStatus>;
 }
 
 export interface AccountBlock {
-  blocked_id: string;
-  blocker_id: string;
-  created_at: Generated<Timestamp>;
+  blockedId: string;
+  blockerId: string;
+  createdAt: Generated<Timestamp>;
 }
 
 export interface AccountRole {
-  account_id: string;
-  granted_at: Generated<Timestamp>;
-  granted_by: string | null;
+  accountId: string;
+  grantedAt: Generated<Timestamp>;
+  grantedBy: string | null;
   role: RoleName;
 }
 
 export interface AuditEvent {
   action: string;
-  actor_id: string | null;
+  actorId: string | null;
   details: Generated<Json>;
   id: Generated<number>;
   reason: string | null;
-  recorded_at: Generated<Timestamp>;
-  subject_id: string | null;
-  subject_type: string;
+  recordedAt: Generated<Timestamp>;
+  subjectId: string | null;
+  subjectType: string;
 }
 
 export interface Authority {
-  checked_at: Timestamp | null;
-  checked_by: string | null;
-  created_at: Generated<Timestamp>;
-  document_id: string | null;
-  granted_by: string | null;
+  checkedAt: Timestamp | null;
+  checkedBy: string | null;
+  createdAt: Generated<Timestamp>;
+  documentId: string | null;
+  grantedBy: string | null;
   id: Generated<string>;
   kind: string;
   note: string | null;
-  offer_id: string;
-  owner_contact_hash: Buffer | null;
+  offerId: string;
+  ownerContactHash: Buffer | null;
   result: Generated<CheckResult>;
-  revoked_at: Timestamp | null;
+  revokedAt: Timestamp | null;
 }
 
 export interface CallRecord {
-  conversation_id: string;
-  ended_at: Timestamp | null;
+  conversationId: string;
+  endedAt: Timestamp | null;
   id: Generated<string>;
   medium: Generated<string>;
   outcome: string;
-  provider_reference: string | null;
-  started_at: Generated<Timestamp>;
-  started_by: string;
+  providerReference: string | null;
+  startedAt: Generated<Timestamp>;
+  startedBy: string;
 }
 
 export interface Campaign {
-  account_id: string;
+  accountId: string;
   area: Json;
-  budget_paise: number;
-  ends_at: Timestamp | null;
+  budgetPaise: number;
+  endsAt: Timestamp | null;
   id: Generated<string>;
-  is_project: boolean;
-  offer_id: string | null;
-  rera_verification_id: string | null;
-  spent_paise: Generated<number>;
-  starts_at: Timestamp | null;
+  isProject: boolean;
+  offerId: string | null;
+  reraVerificationId: string | null;
+  spentPaise: Generated<number>;
+  startsAt: Timestamp | null;
   status: Generated<string>;
 }
 
 export interface ComparisonItem {
-  account_id: string;
-  property_id: string;
+  accountId: string;
+  propertyId: string;
   slot: number;
 }
 
 export interface Complaint {
-  acknowledge_by: Timestamp;
-  acknowledged_at: Timestamp | null;
-  assigned_to: string | null;
+  acknowledgeBy: Timestamp;
+  acknowledgedAt: Timestamp | null;
+  assignedTo: string | null;
   category: string;
-  created_at: Generated<Timestamp>;
-  decided_by: string | null;
+  createdAt: Generated<Timestamp>;
+  decidedBy: string | null;
   description: string;
-  escalated_at: Timestamp | null;
+  escalatedAt: Timestamp | null;
   /**
    * Lets a visitor without an account follow their own report.
    */
-  follow_hash: Buffer | null;
+  followHash: Buffer | null;
   id: Generated<string>;
   number: Generated<number>;
   outcome: string | null;
-  raised_by: string | null;
-  resolve_by: Timestamp;
-  resolved_at: Timestamp | null;
-  subject_id: string | null;
-  subject_type: string;
+  raisedBy: string | null;
+  resolveBy: Timestamp;
+  resolvedAt: Timestamp | null;
+  subjectId: string | null;
+  subjectType: string;
 }
 
 export interface ComplaintAppeal {
-  complaint_id: string;
-  created_at: Generated<Timestamp>;
-  decided_at: Timestamp | null;
-  first_reviewer: string;
+  complaintId: string;
+  createdAt: Generated<Timestamp>;
+  decidedAt: Timestamp | null;
+  firstReviewer: string;
   outcome: string | null;
-  raised_by: string;
+  raisedBy: string;
   reason: string;
-  reviewer_id: string | null;
+  reviewerId: string | null;
 }
 
 export interface ComplaintReply {
-  author_id: string | null;
+  authorId: string | null;
   body: string;
-  complaint_id: string;
-  created_at: Generated<Timestamp>;
+  complaintId: string;
+  createdAt: Generated<Timestamp>;
   id: Generated<string>;
 }
 
 export interface Consent {
-  account_id: string;
+  accountId: string;
   given: boolean;
   id: Generated<string>;
   language: string;
-  notice_version: string;
+  noticeVersion: string;
   purpose: string;
-  recorded_at: Generated<Timestamp>;
+  recordedAt: Generated<Timestamp>;
 }
 
 export interface Conversation {
-  buyer_allows_calls: Generated<boolean>;
-  buyer_id: string;
-  buyer_read_to: Generated<number>;
-  closed_at: Timestamp | null;
-  created_at: Generated<Timestamp>;
+  buyerAllowsCalls: Generated<boolean>;
+  buyerId: string;
+  buyerReadTo: Generated<number>;
+  closedAt: Timestamp | null;
+  createdAt: Generated<Timestamp>;
   id: Generated<string>;
-  last_sequence: Generated<number>;
-  offer_id: string;
-  seller_allows_calls: Generated<boolean>;
-  seller_id: string;
-  seller_read_to: Generated<number>;
+  lastSequence: Generated<number>;
+  offerId: string;
+  sellerAllowsCalls: Generated<boolean>;
+  sellerId: string;
+  sellerReadTo: Generated<number>;
 }
 
 export interface DataRequest {
-  account_id: string;
-  completed_at: Timestamp | null;
-  created_at: Generated<Timestamp>;
+  accountId: string;
+  completedAt: Timestamp | null;
+  createdAt: Generated<Timestamp>;
   details: Generated<Json>;
-  due_at: Timestamp;
+  dueAt: Timestamp;
   id: Generated<string>;
   kind: string;
 }
 
 export interface Document {
-  account_id: string;
+  accountId: string;
   bytes: Generated<number>;
-  content_type: string | null;
-  created_at: Generated<Timestamp>;
-  delete_after: Timestamp | null;
-  held_for_case: string | null;
+  contentType: string | null;
+  createdAt: Generated<Timestamp>;
+  deleteAfter: Timestamp | null;
+  heldForCase: string | null;
   id: Generated<string>;
   kind: string;
-  rejected_reason: string | null;
+  rejectedReason: string | null;
   state: Generated<MediaState>;
-  storage_key: string;
-  uploaded_bytes: Generated<number>;
+  storageKey: string;
+  uploadedBytes: Generated<number>;
 }
 
 export interface LandRecord {
-  fetched_at: Generated<Timestamp>;
+  fetchedAt: Generated<Timestamp>;
   id: Generated<string>;
-  is_certified: Generated<boolean>;
-  property_id: string;
+  isCertified: Generated<boolean>;
+  propertyId: string;
   record: Json;
   source: string;
 }
 
 export interface LiveVideoCheck {
   checklist: Generated<Json>;
-  completed_at: Timestamp | null;
-  created_at: Generated<Timestamp>;
+  completedAt: Timestamp | null;
+  createdAt: Generated<Timestamp>;
   id: Generated<string>;
-  offer_id: string;
+  offerId: string;
   result: Generated<CheckResult>;
-  reviewer_id: string | null;
-  scheduled_at: Timestamp | null;
+  reviewerId: string | null;
+  scheduledAt: Timestamp | null;
 }
 
 export interface Locality {
@@ -247,35 +247,35 @@ export interface Locality {
   id: Generated<string>;
   latitude: number | null;
   longitude: number | null;
-  name_en: string;
-  name_hi: string | null;
-  official_code: string;
-  radius_km: Generated<Numeric>;
+  nameEn: string;
+  nameHi: string | null;
+  officialCode: string;
+  radiusKm: Generated<Numeric>;
   /**
    * Every name reduced to the sounds shared by Hindi and English spellings.
    */
-  search_keys: Generated<string>;
-  state_code: string;
+  searchKeys: Generated<string>;
+  stateCode: string;
   tehsil: string | null;
 }
 
 export interface LocalityPrice {
   intent: OfferIntent;
-  locality_id: string;
-  median_paise_per_sqft: number;
+  localityId: string;
+  medianPaisePerSqft: number;
   month: string;
-  record_count: number;
+  recordCount: number;
   type: PropertyType;
 }
 
 export interface MatchDecision {
-  candidate_id: string;
-  created_at: Generated<Timestamp>;
-  decided_at: Timestamp | null;
-  decided_by: string | null;
+  candidateId: string;
+  createdAt: Generated<Timestamp>;
+  decidedAt: Timestamp | null;
+  decidedBy: string | null;
   id: Generated<string>;
   outcome: string;
-  property_id: string;
+  propertyId: string;
   reason: string | null;
   score: Numeric;
   signals: Json;
@@ -284,143 +284,143 @@ export interface MatchDecision {
 export interface Media {
   altered: Generated<boolean>;
   bytes: number | null;
-  created_at: Generated<Timestamp>;
-  hosted_url: string | null;
+  createdAt: Generated<Timestamp>;
+  hostedUrl: string | null;
   hotspots: Generated<Json>;
   id: Generated<string>;
   kind: MediaKind;
   label: string | null;
-  offer_id: string;
-  original_key: string | null;
-  picture_hash: number | null;
+  offerId: string;
+  originalKey: string | null;
+  pictureHash: number | null;
   position: Generated<number>;
   /**
    * Original position and time from the file. Used for checks and never shown.
    */
-  private_details: Json | null;
-  public_key: string | null;
-  rejected_reason: string | null;
+  privateDetails: Json | null;
+  publicKey: string | null;
+  rejectedReason: string | null;
   sha256: Buffer | null;
   state: Generated<MediaState>;
-  uploaded_bytes: Generated<number>;
+  uploadedBytes: Generated<number>;
   variants: Generated<Json>;
 }
 
 export interface Message {
   body: string;
-  conversation_id: string;
+  conversationId: string;
   details: Generated<Json>;
   id: string;
   kind: string;
-  sender_id: string;
-  sent_at: Generated<Timestamp>;
+  senderId: string;
+  sentAt: Generated<Timestamp>;
   sequence: number;
   warning: string | null;
 }
 
 export interface Notification {
-  account_id: string;
+  accountId: string;
   channel: string;
-  created_at: Generated<Timestamp>;
+  createdAt: Generated<Timestamp>;
   data: Generated<Json>;
-  dedupe_key: string;
+  dedupeKey: string;
   id: Generated<string>;
-  read_at: Timestamp | null;
-  sent_at: Timestamp | null;
+  readAt: Timestamp | null;
+  sentAt: Timestamp | null;
   template: string;
   topic: Generated<string>;
 }
 
 export interface NotificationChoice {
-  account_id: string;
+  accountId: string;
   channel: string;
   enabled: boolean;
   topic: string;
 }
 
 export interface Offer {
-  authority_checked_at: Timestamp | null;
-  availability_confirmed_at: Timestamp | null;
-  available_from: string | null;
-  brokerage_paise: number | null;
-  closed_reason: string | null;
-  created_at: Generated<Timestamp>;
-  deposit_paise: number | null;
+  authorityCheckedAt: Timestamp | null;
+  availabilityConfirmedAt: Timestamp | null;
+  availableFrom: string | null;
+  brokeragePaise: number | null;
+  closedReason: string | null;
+  createdAt: Generated<Timestamp>;
+  depositPaise: number | null;
   description: Generated<string>;
   id: Generated<string>;
   intent: OfferIntent;
-  maintenance_paise: number | null;
-  notice_period_days: number | null;
-  price_paise: number | null;
-  property_id: string;
-  published_at: Timestamp | null;
-  rule_set_id: string | null;
-  seller_id: string;
-  seller_role: SellerRole;
+  maintenancePaise: number | null;
+  noticePeriodDays: number | null;
+  pricePaise: number | null;
+  propertyId: string;
+  publishedAt: Timestamp | null;
+  ruleSetId: string | null;
+  sellerId: string;
+  sellerRole: SellerRole;
   status: Generated<OfferStatus>;
-  tribal_land: string | null;
-  updated_at: Generated<Timestamp>;
+  tribalLand: string | null;
+  updatedAt: Generated<Timestamp>;
   version: Generated<number>;
 }
 
 export interface OfferCheck {
-  decided_by: string | null;
+  decidedBy: string | null;
   kind: string;
-  offer_id: string;
+  offerId: string;
   reason: string | null;
   result: Generated<CheckResult>;
-  updated_at: Generated<Timestamp>;
+  updatedAt: Generated<Timestamp>;
 }
 
 export interface OfferDay {
   contacts: Generated<number>;
   day: Generated<string>;
-  offer_id: string;
+  offerId: string;
   views: Generated<number>;
 }
 
 export interface OfferEvent {
-  from_status: OfferStatus | null;
+  fromStatus: OfferStatus | null;
   id: Generated<number>;
-  offer_id: string;
-  recorded_at: Generated<Timestamp>;
-  to_status: OfferStatus;
+  offerId: string;
+  recordedAt: Generated<Timestamp>;
+  toStatus: OfferStatus;
 }
 
 export interface Passkey {
-  account_id: string;
-  created_at: Generated<Timestamp>;
-  credential_id: Buffer;
-  last_used_at: Timestamp | null;
+  accountId: string;
+  createdAt: Generated<Timestamp>;
+  credentialId: Buffer;
+  lastUsedAt: Timestamp | null;
   name: string;
-  public_key: Buffer;
-  sign_count: Generated<number>;
+  publicKey: Buffer;
+  signCount: Generated<number>;
 }
 
 export interface PasskeyChallenge {
-  account_id: string | null;
+  accountId: string | null;
   challenge: string;
-  expires_at: Timestamp;
+  expiresAt: Timestamp;
 }
 
 export interface Payment {
-  account_id: string;
-  amount_paise: number;
-  campaign_id: string | null;
-  created_at: Generated<Timestamp>;
+  accountId: string;
+  amountPaise: number;
+  campaignId: string | null;
+  createdAt: Generated<Timestamp>;
   id: Generated<string>;
-  invoice_number: string | null;
-  paid_at: Timestamp | null;
-  provider_reference: string | null;
+  invoiceNumber: string | null;
+  paidAt: Timestamp | null;
+  providerReference: string | null;
   status: Generated<string>;
-  subscription_id: string | null;
+  subscriptionId: string | null;
 }
 
 export interface PaymentNotice {
   payload: Json;
-  processed_at: Timestamp | null;
-  provider_event_id: string;
-  received_at: Generated<Timestamp>;
+  processedAt: Timestamp | null;
+  providerEventId: string;
+  receivedAt: Generated<Timestamp>;
 }
 
 export interface Place {
@@ -428,115 +428,115 @@ export interface Place {
   kind: string;
   latitude: number;
   longitude: number;
-  name_en: string;
-  name_hi: string | null;
+  nameEn: string;
+  nameHi: string | null;
   source: string;
 }
 
 export interface Plan {
-  active_from: Timestamp;
-  active_to: Timestamp | null;
+  activeFrom: Timestamp;
+  activeTo: Timestamp | null;
   days: number;
   id: Generated<string>;
   name: string;
-  price_paise: number;
+  pricePaise: number;
   promises: Json;
-  refund_terms: string;
-  tax_percent: Numeric;
+  refundTerms: string;
+  taxPercent: Numeric;
 }
 
 export interface PriceHistory {
   id: Generated<number>;
-  offer_id: string;
-  price_paise: number;
-  recorded_at: Generated<Timestamp>;
+  offerId: string;
+  pricePaise: number;
+  recordedAt: Generated<Timestamp>;
 }
 
 export interface ProductSetting {
-  changed_at: Generated<Timestamp>;
-  changed_by: string | null;
+  changedAt: Generated<Timestamp>;
+  changedBy: string | null;
   enabled: Generated<boolean>;
   name: string;
 }
 
 export interface Professional {
   active: Generated<boolean>;
-  checked_at: Timestamp | null;
+  checkedAt: Timestamp | null;
   id: Generated<string>;
   kind: string;
   licence: string;
   name: string;
-  pays_us: Generated<boolean>;
-  state_code: string;
+  paysUs: Generated<boolean>;
+  stateCode: string;
 }
 
 export interface Property {
-  area_sqft: Numeric;
+  areaSqft: Numeric;
   bedrooms: number | null;
   boundary: string | null;
-  boundary_geojson: Json | null;
-  created_at: Generated<Timestamp>;
+  boundaryGeojson: Json | null;
+  createdAt: Generated<Timestamp>;
   details: Generated<Json>;
   id: Generated<string>;
   latitude: number;
-  locality_id: string;
-  location_from: string;
+  localityId: string;
+  locationFrom: string;
   longitude: number;
-  merged_into: string | null;
-  pin_code: string;
+  mergedInto: string | null;
+  pinCode: string;
   /**
    * Flat or door number. Shown only after a confirmed visit.
    */
-  private_unit: string | null;
-  state_code: string;
+  privateUnit: string | null;
+  stateCode: string;
   status: Generated<PropertyStatus>;
   type: PropertyType;
-  typed_address: string;
-  updated_at: Generated<Timestamp>;
+  typedAddress: string;
+  updatedAt: Generated<Timestamp>;
   version: Generated<number>;
 }
 
 export interface PropertyChange {
   after: Json;
   before: Json;
-  changed_by: string | null;
+  changedBy: string | null;
   id: Generated<number>;
-  property_id: string;
-  recorded_at: Generated<Timestamp>;
+  propertyId: string;
+  recordedAt: Generated<Timestamp>;
 }
 
 export interface PropertyCorrection {
-  created_at: Generated<Timestamp>;
-  decided_at: Timestamp | null;
-  decided_by: string | null;
+  createdAt: Generated<Timestamp>;
+  decidedAt: Timestamp | null;
+  decidedBy: string | null;
   id: Generated<string>;
   note: string | null;
-  property_id: string;
+  propertyId: string;
   proposed: Json;
   reason: string;
-  requested_by: string;
+  requestedBy: string;
   result: Generated<CheckResult>;
 }
 
 export interface PropertyIdentity {
   key: string;
   kind: string;
-  property_id: string;
+  propertyId: string;
 }
 
 export interface PropertyMerge {
-  approval_id: string;
-  created_at: Generated<Timestamp>;
-  from_property: string;
+  approvalId: string;
+  createdAt: Generated<Timestamp>;
+  fromProperty: string;
   id: Generated<string>;
-  into_property: string;
+  intoProperty: string;
   moved: Json;
-  undone_at: Timestamp | null;
+  undoneAt: Timestamp | null;
 }
 
 export interface PushSubscription {
-  account_id: string;
-  created_at: Generated<Timestamp>;
+  accountId: string;
+  createdAt: Generated<Timestamp>;
   endpoint: string;
   keys: Json;
 }
@@ -544,181 +544,181 @@ export interface PushSubscription {
 export interface RateLimit {
   bucket: string;
   hits: number;
-  resets_at: Timestamp;
+  resetsAt: Timestamp;
 }
 
 export interface Recording {
-  buyer_agreed_at: Timestamp;
-  call_id: string;
-  delete_after: Timestamp;
+  buyerAgreedAt: Timestamp;
+  callId: string;
+  deleteAfter: Timestamp;
   id: Generated<string>;
-  seller_agreed_at: Timestamp;
-  started_at: Generated<Timestamp>;
-  stopped_at: Timestamp | null;
-  storage_key: string | null;
+  sellerAgreedAt: Timestamp;
+  startedAt: Generated<Timestamp>;
+  stoppedAt: Timestamp | null;
+  storageKey: string | null;
 }
 
 export interface Referral {
-  account_id: string;
-  created_at: Generated<Timestamp>;
+  accountId: string;
+  createdAt: Generated<Timestamp>;
   id: Generated<string>;
-  payment_disclosed: boolean;
-  professional_id: string;
-  property_id: string | null;
+  paymentDisclosed: boolean;
+  professionalId: string;
+  propertyId: string | null;
   status: Generated<string>;
 }
 
 export interface Refund {
-  amount_paise: number;
+  amountPaise: number;
   automatic: boolean;
-  created_at: Generated<Timestamp>;
-  due_at: Timestamp;
+  createdAt: Generated<Timestamp>;
+  dueAt: Timestamp;
   id: Generated<string>;
-  payment_id: string;
-  provider_reference: string | null;
+  paymentId: string;
+  providerReference: string | null;
   reason: string;
   status: Generated<string>;
 }
 
 export interface RequestKey {
-  account_id: string;
-  created_at: Generated<Timestamp>;
+  accountId: string;
+  createdAt: Generated<Timestamp>;
   key: string;
-  request_hash: Buffer;
+  requestHash: Buffer;
   response: Json | null;
 }
 
 export interface Review {
-  author_id: string;
+  authorId: string;
   body: string;
-  created_at: Generated<Timestamp>;
-  hidden_reason: string | null;
+  createdAt: Generated<Timestamp>;
+  hiddenReason: string | null;
   id: Generated<string>;
   rating: number;
   reply: string | null;
-  subject_id: string;
-  visit_id: string;
+  subjectId: string;
+  visitId: string;
 }
 
 export interface SavedProperty {
-  account_id: string;
-  property_id: string;
-  saved_at: Generated<Timestamp>;
+  accountId: string;
+  propertyId: string;
+  savedAt: Generated<Timestamp>;
 }
 
 export interface SavedSearch {
-  account_id: string;
-  created_at: Generated<Timestamp>;
+  accountId: string;
+  createdAt: Generated<Timestamp>;
   filters: Json;
   frequency: Generated<string>;
   id: Generated<string>;
-  last_sent_at: Timestamp | null;
+  lastSentAt: Timestamp | null;
   name: string;
 }
 
 export interface SchemaMigration {
-  applied_at: Generated<Timestamp>;
+  appliedAt: Generated<Timestamp>;
   checksum: string;
   name: string;
 }
 
 export interface Session {
-  account_id: string;
-  created_at: Generated<Timestamp>;
+  accountId: string;
+  createdAt: Generated<Timestamp>;
   device: string | null;
-  expires_at: Timestamp;
+  expiresAt: Timestamp;
   id: Generated<string>;
-  revoked_at: Timestamp | null;
-  token_hash: Buffer;
+  revokedAt: Timestamp | null;
+  tokenHash: Buffer;
 }
 
 export interface SignInCode {
   attempts: Generated<number>;
-  code_hash: Buffer;
-  contact_hash: Buffer;
-  created_at: Generated<Timestamp>;
-  expires_at: Timestamp;
+  codeHash: Buffer;
+  contactHash: Buffer;
+  createdAt: Generated<Timestamp>;
+  expiresAt: Timestamp;
   id: Generated<string>;
-  used_at: Timestamp | null;
+  usedAt: Timestamp | null;
 }
 
 export interface SiteVisit {
-  created_at: Generated<Timestamp>;
+  createdAt: Generated<Timestamp>;
   findings: Generated<Json>;
   id: Generated<string>;
   latitude: number | null;
   longitude: number | null;
-  offer_id: string;
-  scheduled_at: Timestamp | null;
-  staff_id: string | null;
-  visited_at: Timestamp | null;
+  offerId: string;
+  scheduledAt: Timestamp | null;
+  staffId: string | null;
+  visitedAt: Timestamp | null;
 }
 
 export interface StaffAccess {
-  complaint_id: string | null;
-  created_at: Generated<Timestamp>;
-  expires_at: Timestamp;
+  complaintId: string | null;
+  createdAt: Generated<Timestamp>;
+  expiresAt: Timestamp;
   id: Generated<string>;
   reason: string;
-  staff_id: string;
-  subject_id: string;
-  subject_type: string;
+  staffId: string;
+  subjectId: string;
+  subjectType: string;
 }
 
 export interface StaffApproval {
   action: string;
-  approved_by: string | null;
-  created_at: Generated<Timestamp>;
-  decided_at: Timestamp | null;
+  approvedBy: string | null;
+  createdAt: Generated<Timestamp>;
+  decidedAt: Timestamp | null;
   decision: string | null;
   id: Generated<string>;
   reason: string;
-  requested_by: string;
-  subject_id: string;
-  subject_type: string;
+  requestedBy: string;
+  subjectId: string;
+  subjectType: string;
 }
 
 export interface StateInterest {
-  account_id: string;
-  created_at: Generated<Timestamp>;
-  state_code: string;
+  accountId: string;
+  createdAt: Generated<Timestamp>;
+  stateCode: string;
 }
 
 export interface StateRuleSet {
-  effective_from: string;
+  effectiveFrom: string;
   id: Generated<string>;
-  open_to_public: Generated<boolean>;
-  reviewed_by: string | null;
+  openToPublic: Generated<boolean>;
+  reviewedBy: string | null;
   rules: Json;
   sources: Json;
-  state_code: string;
+  stateCode: string;
   version: number;
 }
 
 export interface Subscription {
-  account_id: string;
-  cancelled_at: Timestamp | null;
-  ends_at: Timestamp;
+  accountId: string;
+  cancelledAt: Timestamp | null;
+  endsAt: Timestamp;
   id: Generated<string>;
-  plan_id: string;
-  starts_at: Timestamp;
-  terms_copy: Json;
+  planId: string;
+  startsAt: Timestamp;
+  termsCopy: Json;
 }
 
 export interface TrustReport {
   figures: Json;
   method: string;
   month: string;
-  published_at: Timestamp | null;
+  publishedAt: Timestamp | null;
 }
 
 export interface Verification {
-  account_id: string;
-  checked_at: Timestamp | null;
-  checked_by: string | null;
-  created_at: Generated<Timestamp>;
-  document_id: string | null;
-  expires_at: Timestamp | null;
+  accountId: string;
+  checkedAt: Timestamp | null;
+  checkedBy: string | null;
+  createdAt: Generated<Timestamp>;
+  documentId: string | null;
+  expiresAt: Timestamp | null;
   id: Generated<string>;
   kind: string;
   note: string | null;
@@ -728,85 +728,85 @@ export interface Verification {
 }
 
 export interface Visit {
-  conversation_id: string;
-  created_at: Generated<Timestamp>;
+  conversationId: string;
+  createdAt: Generated<Timestamp>;
   id: Generated<string>;
-  proposed_by: string;
-  starts_at: Timestamp;
+  proposedBy: string;
+  startsAt: Timestamp;
   status: Generated<string>;
 }
 
 export interface VisitShare {
-  account_id: string;
-  expires_at: Timestamp;
+  accountId: string;
+  expiresAt: Timestamp;
   id: Generated<string>;
-  token_hash: Buffer;
-  visit_id: string;
+  tokenHash: Buffer;
+  visitId: string;
 }
 
 export interface DB {
   account: Account;
-  account_block: AccountBlock;
-  account_role: AccountRole;
-  audit_event: AuditEvent;
+  accountBlock: AccountBlock;
+  accountRole: AccountRole;
+  auditEvent: AuditEvent;
   authority: Authority;
-  call_record: CallRecord;
+  callRecord: CallRecord;
   campaign: Campaign;
-  comparison_item: ComparisonItem;
+  comparisonItem: ComparisonItem;
   complaint: Complaint;
-  complaint_appeal: ComplaintAppeal;
-  complaint_reply: ComplaintReply;
+  complaintAppeal: ComplaintAppeal;
+  complaintReply: ComplaintReply;
   consent: Consent;
   conversation: Conversation;
-  data_request: DataRequest;
+  dataRequest: DataRequest;
   document: Document;
-  land_record: LandRecord;
-  live_video_check: LiveVideoCheck;
+  landRecord: LandRecord;
+  liveVideoCheck: LiveVideoCheck;
   locality: Locality;
-  locality_price: LocalityPrice;
-  match_decision: MatchDecision;
+  localityPrice: LocalityPrice;
+  matchDecision: MatchDecision;
   media: Media;
   message: Message;
   notification: Notification;
-  notification_choice: NotificationChoice;
+  notificationChoice: NotificationChoice;
   offer: Offer;
-  offer_check: OfferCheck;
-  offer_day: OfferDay;
-  offer_event: OfferEvent;
+  offerCheck: OfferCheck;
+  offerDay: OfferDay;
+  offerEvent: OfferEvent;
   passkey: Passkey;
-  passkey_challenge: PasskeyChallenge;
+  passkeyChallenge: PasskeyChallenge;
   payment: Payment;
-  payment_notice: PaymentNotice;
+  paymentNotice: PaymentNotice;
   place: Place;
   plan: Plan;
-  price_history: PriceHistory;
-  product_setting: ProductSetting;
+  priceHistory: PriceHistory;
+  productSetting: ProductSetting;
   professional: Professional;
   property: Property;
-  property_change: PropertyChange;
-  property_correction: PropertyCorrection;
-  property_identity: PropertyIdentity;
-  property_merge: PropertyMerge;
-  push_subscription: PushSubscription;
-  rate_limit: RateLimit;
+  propertyChange: PropertyChange;
+  propertyCorrection: PropertyCorrection;
+  propertyIdentity: PropertyIdentity;
+  propertyMerge: PropertyMerge;
+  pushSubscription: PushSubscription;
+  rateLimit: RateLimit;
   recording: Recording;
   referral: Referral;
   refund: Refund;
-  request_key: RequestKey;
+  requestKey: RequestKey;
   review: Review;
-  saved_property: SavedProperty;
-  saved_search: SavedSearch;
-  schema_migration: SchemaMigration;
+  savedProperty: SavedProperty;
+  savedSearch: SavedSearch;
+  schemaMigration: SchemaMigration;
   session: Session;
-  sign_in_code: SignInCode;
-  site_visit: SiteVisit;
-  staff_access: StaffAccess;
-  staff_approval: StaffApproval;
-  state_interest: StateInterest;
-  state_rule_set: StateRuleSet;
+  signInCode: SignInCode;
+  siteVisit: SiteVisit;
+  staffAccess: StaffAccess;
+  staffApproval: StaffApproval;
+  stateInterest: StateInterest;
+  stateRuleSet: StateRuleSet;
   subscription: Subscription;
-  trust_report: TrustReport;
+  trustReport: TrustReport;
   verification: Verification;
   visit: Visit;
-  visit_share: VisitShare;
+  visitShare: VisitShare;
 }
