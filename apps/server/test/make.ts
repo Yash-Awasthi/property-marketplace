@@ -124,7 +124,14 @@ export function maker(t: Test) {
       documentId: await document(who, PAPER[kind]),
       ...(reference && { reference }),
     });
-    await reviewer.post(`/staff/verifications/${made.body.id}/decision`, { result: "passed", reason: "Papers match" });
+    await reviewer.post(`/staff/verifications/${made.body.id}/decision`, {
+      result: "passed",
+      reason: "Papers match",
+      // A registration has no end of its own, so the reviewer gives it.
+      ...(kind.startsWith("rera_") && {
+        expiresOn: new Date(Date.now() + 365 * 86_400_000).toISOString().slice(0, 10),
+      }),
+    });
   }
 
   const SALE = { pricePaise: 45_00_000_00, tribalLand: "no", description: "Quiet lane, clear title." };
