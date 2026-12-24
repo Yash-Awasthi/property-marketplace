@@ -55,13 +55,14 @@ test("the deposit limit and the smallest farm plot are enforced", async () => {
   await expect(make.live(farmer, { property: small })).rejects.toThrow("PLOT_TOO_SMALL");
 });
 
-test("land needs a live video check, and tribal land always needs a reviewer", async () => {
+test("land needs the live checks of its state, and tribal land always needs a reviewer", async () => {
   const seller = await t.signIn("Land");
   const [reviewer] = await make.reviewers();
   const property = await make.plot("333/9", { area: { value: 0.1, unit: "acre" } });
   const { offerId } = await make.live(seller, { property, terms: { tribalLand: "unknown" } });
   const waiting = (await seller.get(`/offers/${offerId}`)).body;
   expect(checkOf(waiting, "live_video").result).toBe("passed");
+  expect(checkOf(waiting, "site_visit").result).toBe("passed");
   expect(checkOf(waiting, "tribal_land").result).toBe("pending");
   expect(waiting.status).toBe("checking");
   const done = await reviewer.post(`/staff/offers/${offerId}/decision`, {
@@ -118,4 +119,204 @@ test("a state without reviewed rules cannot publish", async () => {
   });
   await expect(make.live(seller, { property })).rejects.toThrow("STATE_CLOSED");
   expect((await seller.post("/states/KL/interest")).status).toBe(204);
+});
+
+const sql = (text: string, values: unknown[]) => t.owner.query(text, values);
+const reasonOf = async (offerId: string, kind: string) =>
+  (await sql("select result::text, reason from offer_check where offer_id = $1 and kind = $2", [offerId, kind]))
+    .rows[0];
+
+test("land goes back to review when a live check ends", async () => {
+  const seller = await t.signIn("Ending checks");
+  const { offerId, status } = await make.live(seller, { property: await make.plot("77/1") });
+  expect(status).toBe("live");
+  await sql("update site_visit set expires_at = now() - interval '1 minute' where offer_id = $1", [offerId]);
+  expect(await make.evaluate(offerId)).toBe("checking");
+  expect(await reasonOf(offerId, "site_visit")).toEqual({ result: "expired", reason: "ended" });
+  await make.passLand(offerId);
+  expect(await make.statusOf(offerId)).toBe("live");
+  await sql("update live_video_check set result = 'failed' where offer_id = $1", [offerId]);
+  expect(await make.evaluate(offerId)).toBe("checking");
+});
+
+test("each role needs its own papers", async () => {
+  const son = await t.signIn("Representative");
+  const helped = await make.live(son, { role: "representative" });
+  expect(helped.status).toBe("live");
+  await sql("update authority set revoked_at = now() where offer_id = $1 and kind = 'title'", [helped.offerId]);
+  expect(await make.evaluate(helped.offerId)).toBe("checking");
+
+  const broker = await t.signIn("Broker");
+  const listed = await make.live(broker, { role: "broker" });
+  expect(listed.status).toBe("live");
+  await sql("update authority set revoked_at = now() where offer_id = $1 and kind = 'title'", [listed.offerId]);
+  await make.evaluate(listed.offerId);
+  expect(await reasonOf(listed.offerId, "authority")).toEqual({ result: "pending", reason: "owner_title_needed" });
+
+  const owner = await t.signIn("Wrong paper");
+  const wrong = await make.live(owner);
+  await sql("update authority set kind = 'power_of_attorney' where offer_id = $1", [wrong.offerId]);
+  await make.evaluate(wrong.offerId);
+  expect(await reasonOf(wrong.offerId, "authority")).toEqual({ result: "pending", reason: "wrong_paper" });
+});
+
+test("a paper that has ended does not cover for one that is valid", async () => {
+  const seller = await t.signIn("Two papers");
+  const { offerId } = await make.live(seller);
+  await sql("update authority set expires_at = now() - interval '1 day' where offer_id = $1", [offerId]);
+  expect(await make.evaluate(offerId)).toBe("checking");
+  expect(await reasonOf(offerId, "authority")).toEqual({ result: "expired", reason: "ended" });
+  await make.decidePaper((await make.paper(seller, offerId)).id);
+  expect(await make.statusOf(offerId)).toBe("live");
+});
+
+test("photos deleted after the approval take the offer back, and a decision counts for the same photos only", async () => {
+  const seller = await t.signIn("Photos");
+  const [reviewer] = await make.reviewers();
+  const { offerId } = await make.live(seller);
+  await sql('update media set private_details = \'{"copyOf": "x"}\' where offer_id = $1', [offerId]);
+  expect(await make.evaluate(offerId)).toBe("checking");
+  const allowed = await reviewer.post(`/staff/offers/${offerId}/decision`, {
+    check: "media",
+    result: "passed",
+    reason: "The seller took both",
+  });
+  expect(allowed.body.status).toBe("live");
+  const { rows } = await sql("select id from media where offer_id = $1 order by position", [offerId]);
+  expect((await seller.delete(`/media/${rows[0].id}`)).status).toBe(204);
+  expect(await make.statusOf(offerId)).toBe("checking");
+  expect((await reasonOf(offerId, "media")).reason).toBe("more_photos");
+});
+
+test("one unedited photo is needed", async () => {
+  const seller = await t.signIn("Edited photos");
+  const { offerId } = await make.live(seller);
+  await sql("update media set altered = true where offer_id = $1", [offerId]);
+  expect(await make.evaluate(offerId)).toBe("checking");
+  expect((await reasonOf(offerId, "media")).reason).toBe("only_edited_photos");
+});
+
+test("small plots cut from one survey number are held together", async () => {
+  const at = await make.spot("Kachna");
+  const plots = ["12/3", "12 / 3", "12-3", "१२/३", "12/3 "];
+  const offers: string[] = [];
+  const seller = await t.signIn("Colony");
+  for (const [index, khasra] of plots.entries()) {
+    const property = await make.plot(khasra, { ...at, latitude: at.latitude + index * 0.002 });
+    offers.push((await make.live(seller, { property })).offerId);
+  }
+  const { rows } = await sql("select id::text, status::text from offer where id = any($1)", [offers]);
+  const held = rows.filter((row) => row.status === "checking").length;
+  expect([0, plots.length]).toContain(held);
+  const last = await reasonOf(offers.at(-1)!, "rera");
+  expect(held ? last.reason : last.result).toBe(held ? "many_small_plots" : "passed");
+});
+
+test("a claim without proof hides nothing", async () => {
+  const owner = await t.signIn("Proven");
+  const claimant = await t.signIn("Unproven");
+  const { propertyId, offerId } = await make.live(owner);
+  await make.verify(claimant);
+  const made = await claimant.post("/offers", {
+    intent: "sale",
+    sellerRole: "owner",
+    propertyId,
+    terms: make.SALE,
+  });
+  for (let i = 0; i < 3; i++) await make.photo(claimant, made.body.id);
+  await make.paper(claimant, made.body.id);
+  await claimant.post(`/offers/${made.body.id}/submit`);
+  expect(await make.statusOf(offerId)).toBe("live");
+  expect((await t.client().get(`/properties/${propertyId}`)).body.frozen).toBe(false);
+  expect((await reasonOf(made.body.id, "dispute")).reason).toBe("rival_claim");
+});
+
+test("two rival claims proved at the same moment are both seen", async () => {
+  const [one, two] = [await t.signIn("Rival one"), await t.signIn("Rival two")];
+  const first = await make.live(one);
+  const second = await make.live(two, { propertyId: first.propertyId });
+  await sql("update property set status = 'open' where id = $1", [first.propertyId]);
+  await sql("update offer_check set decided_by = null, evidence = null where offer_id = any($1)", [
+    [first.offerId, second.offerId],
+  ]);
+  await Promise.all([make.evaluate(first.offerId), make.evaluate(second.offerId)]);
+  const { rows } = await sql("select status::text from property where id = $1", [first.propertyId]);
+  expect(rows[0].status).toBe("frozen");
+});
+
+test("a lost dispute removes the offer and names who decided", async () => {
+  const { rivalOfferId, offerId } = await make.frozenProperty();
+  const [reviewer] = await make.reviewers();
+  await reviewer.post(`/staff/offers/${rivalOfferId}/decision`, {
+    check: "dispute",
+    result: "failed",
+    reason: "The deed was cancelled in 2019",
+  });
+  expect(await make.statusOf(rivalOfferId)).toBe("removed");
+  expect(await make.statusOf(offerId)).not.toBe("removed");
+  const { rows } = await sql(
+    "select actor_id::text as actor from audit_event where action = 'offer.remove' and subject_id = $1",
+    [rivalOfferId],
+  );
+  expect(rows).toEqual([{ actor: reviewer.id }]);
+});
+
+test("a closed state and a restricted seller pause the offer, which comes back by itself", async () => {
+  const seller = await t.signIn("Paused");
+  const { offerId } = await make.live(seller);
+  await sql("update account set status = 'restricted' where id = $1", [seller.id]);
+  expect(await make.evaluate(offerId)).toBe("paused");
+  await sql("update account set status = 'active' where id = $1", [seller.id]);
+  expect(await make.evaluate(offerId)).toBe("live");
+
+  await seller.post(`/offers/${offerId}/pause`);
+  expect(await make.evaluate(offerId)).toBe("paused");
+});
+
+test("an offer without a complete price never reaches the last step", async () => {
+  const seller = await t.signIn("No deposit");
+  const { offerId } = await make.live(seller, { intent: "rent" });
+  await sql("update offer set status = 'checking', deposit_paise = null where id = $1", [offerId]);
+  expect(await make.evaluate(offerId)).toBe("draft");
+  expect((await seller.post(`/offers/${offerId}/submit`)).body.code).toMatch(/INCOMPLETE|PRICE_NEEDED/);
+});
+
+test("every order of the same events ends in the same state", { timeout: 120_000 }, async () => {
+  const seller = await t.signIn("Any order");
+  const { offerId } = await make.live(seller, { property: await make.plot("88/2") });
+  const { rows: photos } = await sql("select id from media where offer_id = $1 order by position", [offerId]);
+  const events: [string, unknown[]][] = [
+    ["update authority set expires_at = now() + interval '1 day' where offer_id = $1", [offerId]],
+    ["update live_video_check set result = 'failed' where offer_id = $1", [offerId]],
+    ["update media set altered = true where id = $1", [photos[0].id]],
+    ["update offer set description = 'Quiet and green.' where id = $1", [offerId]],
+    ["update account set status = 'restricted' where id = $1", [seller.id]],
+    ["update account set status = 'active' where id = $1", [seller.id]],
+    ["update live_video_check set result = 'passed' where offer_id = $1", [offerId]],
+  ];
+  // The state after the last of two events on one row depends on their order, so those keep it.
+  const later = new Map([
+    [5, 4],
+    [6, 1],
+  ]);
+  const ends = new Set<string>();
+  for (let run = 0; run < 50; run++) {
+    await sql("update media set altered = false where offer_id = $1", [offerId]);
+    const order = events.map((_, index) => index).sort(() => Math.random() - 0.5);
+    for (const [after, first] of later) {
+      const [a, b] = [order.indexOf(first), order.indexOf(after)];
+      if (a > b) [order[a], order[b]] = [after, first];
+    }
+    for (const index of order) {
+      await sql(...events[index]!);
+      await make.evaluate(offerId);
+    }
+    const { rows } = await sql(
+      "select string_agg(kind || result::text || coalesce(reason, ''), ',' order by kind) as checks from offer_check where offer_id = $1",
+      [offerId],
+    );
+    ends.add(`${await make.statusOf(offerId)} ${rows[0].checks}`);
+  }
+  expect([...ends]).toHaveLength(1);
+  expect([...ends][0]).toMatch(/^live /);
 });

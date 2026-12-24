@@ -1,14 +1,16 @@
 import { audit } from "./audit.ts";
-import { now, sql, type Trx } from "./db.ts";
+import { sha256 } from "./crypto.ts";
+import { type Db, now, sql, type Trx } from "./db.ts";
 import type { CheckResult, OfferStatus } from "./db-types.ts";
 import { AppError } from "./errors.ts";
 import type { Point } from "./geo.ts";
 import { announce } from "./live.ts";
 import { boundaryDiffers, findPlace, kmOutside } from "./matching.ts";
+import { numberKey } from "./names.ts";
 import { notify } from "./notify.ts";
-import { LAND, settings } from "./settings.ts";
-import { rulesFor } from "./state-rules.ts";
-import { textProblems } from "./words.ts";
+import { LAND, settings, switches } from "./settings.ts";
+import { rulesFor, type StateRules } from "./state-rules.ts";
+import { publicTextProblems } from "./words.ts";
 
 export const CHECKS = [
   "identity",
@@ -21,33 +23,75 @@ export const CHECKS = [
   "tribal_land",
   "rera",
   "live_video",
+  "site_visit",
   "dispute",
 ] as const;
 export type CheckKind = (typeof CHECKS)[number];
-type Outcome = { result: CheckResult; reason: string | null };
+interface Outcome {
+  result: CheckResult;
+  reason: string | null;
+  /** When it ends by itself. */
+  until?: Date | string | null;
+  /** The facts it was based on. A staff decision counts only while they stay the same. */
+  facts?: unknown;
+}
 
 const passed: Outcome = { result: "passed", reason: null };
 const notNeeded: Outcome = { result: "passed", reason: "not_needed" };
 const waiting = (reason: string): Outcome => ({ result: "pending", reason });
+const evidenceOf = (facts: unknown) => sha256(JSON.stringify(facts));
+/** Offers paused for one of these come back by themselves when it is over. */
+const HELD = ["state_closed", "account_restricted"];
 
-async function verification(trx: Trx, accountId: string, kinds: string[]): Promise<Outcome> {
-  const row = await trx
+interface Proof {
+  result: CheckResult;
+  note: string | null;
+  until: Date | string | null;
+  ended: boolean;
+}
+/** The best of several papers for the same thing: a valid one, then one that waits, then the newest. */
+function bestOf(rows: Proof[]): Outcome {
+  const valid = rows.find((row) => row.result === "passed" && !row.ended);
+  if (valid) return { ...passed, until: valid.until };
+  if (rows.some((row) => row.result === "pending")) return waiting("with_reviewer");
+  const newest = rows[0];
+  if (!newest) return waiting("not_started");
+  return newest.result === "passed"
+    ? { result: "expired", reason: "ended" }
+    : { result: newest.result, reason: newest.note };
+}
+
+/** Every one must hold. The first that does not is the answer, and the earliest end counts. */
+function allOf(outcomes: Outcome[]): Outcome {
+  const open = outcomes.find((outcome) => outcome.result !== "passed");
+  if (open) return open;
+  const ends = outcomes.flatMap((outcome) => (outcome.until ? [new Date(outcome.until).getTime()] : []));
+  return { ...passed, until: ends.length ? new Date(Math.min(...ends)) : null };
+}
+
+async function verification(trx: Trx, accountId: string, kind: string, number?: string): Promise<Outcome> {
+  const rows = await trx
     .selectFrom("verification")
     .where("accountId", "=", accountId)
-    .where("kind", "in", kinds)
-    .orderBy(sql`result = 'passed' and (expires_at is null or expires_at > now())`, "desc")
+    .where("kind", "=", kind)
+    .where("revokedAt", "is", null)
     .orderBy("createdAt", "desc")
-    .select(["result", "note", sql<boolean>`coalesce(expires_at <= now(), false)`.as("ended")])
-    .executeTakeFirst();
-  if (!row) return waiting("not_started");
-  if (row.result === "passed") return row.ended ? { result: "expired", reason: "ended" } : passed;
-  return row.result === "pending" ? waiting("with_reviewer") : { result: row.result, reason: row.note };
+    .select([
+      "result",
+      "note",
+      "reference",
+      "expiresAt as until",
+      sql<boolean>`coalesce(expires_at <= now(), false)`.as("ended"),
+    ])
+    .execute();
+  return bestOf(number ? rows.filter((row) => row.reference && numberKey(row.reference) === numberKey(number)) : rows);
 }
 
 const loadOffer = (trx: Trx, id: string) =>
   trx
     .selectFrom("offer")
     .innerJoin("property", "property.id", "offer.propertyId")
+    .innerJoin("account", "account.id", "offer.sellerId")
     .where("offer.id", "=", id)
     .select([
       "offer.id",
@@ -57,6 +101,10 @@ const loadOffer = (trx: Trx, id: string) =>
       "offer.sellerRole",
       "offer.pricePaise",
       "offer.depositPaise",
+      "offer.maintenancePaise",
+      "offer.availableFrom",
+      "offer.noticePeriodDays",
+      "offer.closedReason",
       "offer.description",
       "offer.tribalLand",
       "offer.propertyId",
@@ -72,13 +120,30 @@ const loadOffer = (trx: Trx, id: string) =>
       "property.details",
       "property.boundaryGeojson",
       "property.typedAddress",
+      "property.projectName",
+      "account.status as sellerStatus",
+      "account.deleteAfter as sellerLeaves",
     ])
     .forUpdate("offer")
     .executeTakeFirst();
 type Loaded = NonNullable<Awaited<ReturnType<typeof loadOffer>>>;
 
+/** The compulsory price and terms that are not given. The database refuses a public offer without them. */
+export function missingTerms(offer: Loaded): string[] {
+  const rent = offer.intent === "rent";
+  return [
+    offer.pricePaise === null && "price",
+    rent && offer.depositPaise === null && "deposit",
+    rent && offer.maintenancePaise === null && "maintenance",
+    rent && offer.availableFrom === null && "available_from",
+    rent && offer.noticePeriodDays === null && "notice_period",
+  ].filter((item): item is string => Boolean(item));
+}
+
 /** Refuses what the law of the state does not allow, whatever a reviewer thinks. */
 export async function refuseUnlawful(trx: Trx, offer: Loaded) {
+  const missing = missingTerms(offer);
+  if (missing.length) throw new AppError("PRICE_NEEDED", { extra: { missing } });
   const set = await rulesFor(trx, offer.stateCode);
   if (!set?.openToPublic) throw new AppError("STATE_CLOSED");
   const { deposit, smallestFarmSqft } = set.rules;
@@ -97,23 +162,217 @@ export async function refuseUnlawful(trx: Trx, offer: Loaded) {
   return set;
 }
 
-async function check(trx: Trx, offer: Loaded, tribalLandReview: boolean): Promise<Record<CheckKind, Outcome>> {
-  const role = { broker: ["rera_agent"], builder: ["business", "rera_project"] }[offer.sellerRole as string];
-
-  const evidence = await trx
+/** The papers a seller must have for this property, by role. A paper of another kind does not count. */
+async function authority(trx: Trx, offer: Loaded): Promise<Outcome> {
+  const rows = await trx
     .selectFrom("authority")
     .where("offerId", "=", offer.id)
     .where("revokedAt", "is", null)
     .orderBy("createdAt", "desc")
-    .select(["result", "note"])
+    .select([
+      "kind",
+      "result",
+      "note",
+      "grantedBy",
+      "expiresAt as until",
+      sql<boolean>`coalesce(expires_at <= now(), false)`.as("ended"),
+    ])
     .execute();
-  const authority = evidence.some((row) => row.result === "passed")
-    ? passed
-    : evidence.some((row) => row.result === "pending")
-      ? waiting("with_reviewer")
-      : evidence[0]
-        ? { result: evidence[0].result, reason: evidence[0].note }
-        : waiting("not_started");
+  const of = (kind: string) => bestOf(rows.filter((row) => row.kind === kind));
+  const needed: Record<string, string[]> = {
+    owner: ["title"],
+    representative: ["power_of_attorney", "title"],
+    broker: ["owner_consent"],
+    builder: [offer.type === "project" ? "rera_project" : "title"],
+  };
+  const kinds = needed[offer.sellerRole]!;
+  if (rows.length && !rows.some((row) => kinds.includes(row.kind))) return waiting("wrong_paper");
+  const outcome = allOf(kinds.map(of));
+  if (offer.sellerRole !== "broker" || outcome.result !== "passed") return outcome;
+
+  // A yes is worth something only from a person who proved to be the owner.
+  const owner = rows.find((row) => row.kind === "owner_consent" && row.result === "passed")?.grantedBy;
+  const title = await trx
+    .selectFrom("authority")
+    .innerJoin("offer", "offer.id", "authority.offerId")
+    .where("authority.kind", "=", "title")
+    .where("authority.result", "=", "passed")
+    .where("authority.revokedAt", "is", null)
+    .where(sql<boolean>`coalesce(authority.expires_at > now(), true)`)
+    .where("offer.propertyId", "=", offer.propertyId)
+    .where((eb) =>
+      eb.or([
+        eb.and([eb("authority.offerId", "=", offer.id), owner ? eb("authority.grantedBy", "=", owner) : eb.lit(true)]),
+        eb.and([eb("offer.sellerRole", "=", "owner"), owner ? eb("offer.sellerId", "=", owner) : eb.lit(true)]),
+      ]),
+    )
+    .select("authority.id")
+    .limit(1)
+    .executeTakeFirst();
+  return title ? outcome : waiting("owner_title_needed");
+}
+
+/** Which live checks the state wants for land, and how each one stands. */
+async function landChecks(trx: Trx, offer: Loaded, wanted: NonNullable<StateRules["landChecks"]>) {
+  if (!LAND.has(offer.type)) return { live_video: notNeeded, site_visit: notNeeded };
+  const last = async (table: "liveVideoCheck" | "siteVisit", reason: string): Promise<Outcome> => {
+    const row = await trx
+      .selectFrom(table)
+      .where("offerId", "=", offer.id)
+      .where("cancelledAt", "is", null)
+      .orderBy(sql`result = 'passed' and coalesce(expires_at > now(), true)`, "desc")
+      .orderBy("createdAt", "desc")
+      .select(["result", "expiresAt as until", sql<boolean>`coalesce(expires_at <= now(), false)`.as("ended")])
+      .limit(1)
+      .executeTakeFirst();
+    if (!row || row.result === "pending") return waiting(row ? "with_reviewer" : "not_started");
+    if (row.result !== "passed") return { result: row.result, reason };
+    return row.ended ? { result: "expired", reason: "ended" } : { ...passed, until: row.until };
+  };
+  const video = wanted === "visit" ? notNeeded : await last("liveVideoCheck", "live_video");
+  const visit = wanted === "video" ? notNeeded : await last("siteVisit", "visit_failed");
+  if (wanted === "either") {
+    if (video.result === "passed") return { live_video: video, site_visit: notNeeded };
+    if (visit.result === "passed") return { live_video: notNeeded, site_visit: visit };
+  }
+  return { live_video: video, site_visit: visit };
+}
+
+async function photos(trx: Trx, offer: Loaded): Promise<Outcome> {
+  const rows = await trx
+    .selectFrom("media")
+    .where("offerId", "=", offer.id)
+    .where("kind", "in", ["photo", "photo_360"])
+    .where("addedBy", "is", null)
+    .where("hiddenUntil", "is", null)
+    .where("state", "in", ["ready", "checking"])
+    .orderBy("id")
+    .select([
+      "id",
+      "state",
+      sql<string | null>`encode(sha256, 'hex')`.as("mark"),
+      sql<boolean>`altered or altered_found`.as("edited"),
+      sql<boolean>`coalesce(private_details ? 'copyOf', false)`.as("copied"),
+    ])
+    .execute();
+  const ready = rows.filter((row) => row.state === "ready");
+  const facts = ready.map((row) => [row.id, row.mark, row.edited]);
+  const outcome = () => {
+    if (ready.length < settings.photosNeeded[LAND.has(offer.type) ? "land" : "building"]) {
+      return waiting(rows.length > ready.length ? "processing" : "more_photos");
+    }
+    // Drawings of a project that is not built yet are looked at by a reviewer.
+    if (ready.every((row) => row.edited)) return waiting("only_edited_photos");
+    return ready.some((row) => row.copied) ? waiting("copied_photo") : passed;
+  };
+  return { ...outcome(), facts };
+}
+
+async function wording(trx: Trx, offer: Loaded): Promise<Outcome> {
+  const labels = await trx
+    .selectFrom("media")
+    .where("offerId", "=", offer.id)
+    .where("label", "is not", null)
+    .where("addedBy", "is", null)
+    .orderBy("id")
+    .select("label")
+    .execute();
+  const { identity, noReraReason } = offer.details as { identity?: { building?: string }; noReraReason?: string };
+  const texts = {
+    description: offer.description,
+    address: offer.typedAddress,
+    building: identity?.building ?? "",
+    project: offer.projectName ?? "",
+    reason: noReraReason ?? "",
+    labels: labels.map((row) => row.label).join("\n"),
+  };
+  const [problem] = Object.values(publicTextProblems(texts)).flat();
+  return { ...(problem ? waiting(problem) : passed), facts: texts };
+}
+
+/** A project shows its own registration. Many small plots from one survey number can mean an unapproved layout. */
+async function registration(trx: Trx, offer: Loaded): Promise<Outcome> {
+  if (offer.type === "project") {
+    const { identity, noReraReason } = offer.details as { identity?: { reraNumber?: string }; noReraReason?: string };
+    const number = identity?.reraNumber;
+    const facts = [number ?? null, noReraReason ?? null];
+    if (!number) return { ...waiting("check_reason"), facts };
+    const own = offer.sellerRole === "builder" && (await verification(trx, offer.sellerId, "rera_project", number));
+    return own && own.result === "passed" ? { ...own, facts } : { ...waiting("check_number"), facts };
+  }
+  const group = await smallPlots(trx, offer);
+  return group.length >= settings.smallPlots.count ? { ...waiting("many_small_plots"), facts: group } : notNeeded;
+}
+
+/** Small plots cut from the same survey number, however it is written. */
+async function smallPlots(trx: Trx, offer: Loaded): Promise<string[]> {
+  const { identity } = offer.details as { identity?: { khasra?: string } };
+  if (!identity?.khasra || !LAND.has(offer.type) || offer.areaSqft >= settings.smallPlots.sqft) return [];
+  const rows = await trx
+    .selectFrom("property")
+    .where("localityId", "=", offer.localityId)
+    .where("type", "in", ["plot", "farmland"])
+    .where("status", "!=", "merged")
+    .where("areaSqft", "<", settings.smallPlots.sqft)
+    .where("createdAt", ">", sql<Date>`now() - make_interval(days => ${settings.smallPlots.days})`)
+    .orderBy("id")
+    .select(["id", sql<string | null>`details -> 'identity' ->> 'khasra'`.as("khasra")])
+    .execute();
+  const key = numberKey(identity.khasra);
+  return rows.filter((row) => row.khasra && numberKey(row.khasra) === key).map((row) => row.id);
+}
+
+/** Everybody whose identity and title for this property have passed. Two of them make a dispute. */
+async function provenOwners(trx: Trx, propertyId: string) {
+  return trx
+    .selectFrom("offer")
+    .innerJoin("authority", "authority.offerId", "offer.id")
+    .where("offer.propertyId", "=", propertyId)
+    .where("offer.sellerRole", "=", "owner")
+    .where("offer.status", "in", ["checking", "live", "paused"])
+    .where("authority.kind", "=", "title")
+    .where("authority.revokedAt", "is", null)
+    .where("authority.result", "=", "passed")
+    .where(sql<boolean>`coalesce(authority.expires_at > now(), true)`)
+    .where((eb) =>
+      eb.exists(
+        eb
+          .selectFrom("verification")
+          .whereRef("verification.accountId", "=", "offer.sellerId")
+          .where("verification.kind", "=", "identity")
+          .where("verification.result", "=", "passed")
+          .where("verification.revokedAt", "is", null)
+          .where(sql<boolean>`coalesce(verification.expires_at > now(), true)`)
+          .select("verification.id"),
+      ),
+    )
+    .select("offer.sellerId")
+    .distinct()
+    .orderBy("offer.sellerId")
+    .execute()
+    .then((rows) => rows.map((row) => row.sellerId));
+}
+
+async function dispute(trx: Trx, offer: Loaded): Promise<Outcome & { rivals: string[] }> {
+  const owners = await provenOwners(trx, offer.propertyId);
+  const facts = { owners, frozen: offer.propertyStatus === "frozen" };
+  if (offer.propertyStatus === "frozen") return { ...waiting("ownership_question"), facts, rivals: [] };
+  if (offer.sellerRole !== "owner") return { ...passed, facts, rivals: [] };
+  if (owners.includes(offer.sellerId)) {
+    return { ...(owners.length > 1 ? waiting("ownership_question") : passed), facts, rivals: owners };
+  }
+  // A claim without proof changes nothing for the others. Staff see it beside the new offer.
+  return { ...(owners.length ? waiting("rival_claim") : passed), facts, rivals: [] };
+}
+
+async function check(trx: Trx, offer: Loaded, rules: StateRules | undefined) {
+  const { sellerId, sellerRole } = offer;
+  const roles =
+    sellerRole === "broker"
+      ? ["rera_agent"]
+      : sellerRole === "builder"
+        ? ["business", ...(offer.type === "project" ? ["rera_project"] : [])]
+        : [];
 
   const place = await findPlace(trx, offer.localityId);
   const boundary = (offer.boundaryGeojson as { coordinates: Point[][] } | null)?.coordinates[0]?.slice(0, -1);
@@ -131,109 +390,28 @@ async function check(trx: Trx, offer: Loaded, tribalLandReview: boolean): Promis
     .select("id")
     .limit(1)
     .executeTakeFirst();
-
-  const photos = await trx
-    .selectFrom("media")
-    .where("offerId", "=", offer.id)
-    .where("kind", "in", ["photo", "photo_360"])
-    .where("addedBy", "is", null)
-    .select([
-      sql<number>`count(*) filter (where state = 'ready' and not altered)`.as("ready"),
-      sql<number>`count(*) filter (where state = 'checking')`.as("checking"),
-      sql<boolean>`coalesce(bool_or(state = 'ready' and private_details ? 'copyOf'), false)`.as("copied"),
-    ])
-    .executeTakeFirstOrThrow();
-  const land = LAND.has(offer.type);
-  const media =
-    photos.ready < settings.photosNeeded[land ? "land" : "building"]
-      ? waiting(photos.checking ? "processing" : "more_photos")
-      : photos.copied
-        ? waiting("copied_photo")
-        : passed;
-
-  const [problem] = textProblems(`${offer.description}\n${offer.typedAddress}`);
-
-  let rera = notNeeded;
-  if (offer.type === "project") {
-    const { identity } = offer.details as { identity?: { reraNumber?: string } };
-    rera = identity?.reraNumber ? waiting("check_number") : waiting("check_reason");
-  } else if (land && offer.areaSqft < settings.smallPlots.sqft && (await cutFromOneKhasra(trx, offer))) {
-    rera = waiting("many_small_plots");
-  }
-
-  let video = notNeeded;
-  if (land) {
-    const done = await trx
-      .selectFrom("liveVideoCheck")
-      .where("offerId", "=", offer.id)
-      .orderBy("createdAt", "desc")
-      .select("result")
-      .executeTakeFirst();
-    video = !done
-      ? waiting("not_started")
-      : done.result === "passed"
-        ? passed
-        : { result: done.result, reason: "live_video" };
-  }
-
-  return {
-    identity: await verification(trx, offer.sellerId, ["identity"]),
-    role: role ? await verification(trx, offer.sellerId, role) : notNeeded,
-    authority,
-    location,
-    duplicate: undecided ? waiting("possible_duplicate") : passed,
-    media,
-    words: problem ? waiting(problem) : passed,
-    tribal_land: !tribalLandReview || offer.tribalLand === "no" ? passed : waiting("tribal_land"),
-    rera,
-    live_video: video,
-    dispute: offer.propertyStatus === "frozen" ? waiting("ownership_question") : passed,
-  };
-}
-
-/** Many small plots from one survey number can mean an unapproved layout. */
-async function cutFromOneKhasra(trx: Trx, offer: Loaded): Promise<boolean> {
   const { identity } = offer.details as { identity?: { khasra?: string } };
-  if (!identity?.khasra) return false;
-  const { count } = await trx
-    .selectFrom("property")
-    .where("localityId", "=", offer.localityId)
-    .where("type", "in", ["plot", "farmland"])
-    .where("areaSqft", "<", settings.smallPlots.sqft)
-    .where(sql<string>`details -> 'identity' ->> 'khasra'`, "=", identity.khasra)
-    .where("createdAt", ">", sql<Date>`now() - make_interval(days => ${settings.smallPlots.days})`)
-    .select(sql<number>`count(*)`.as("count"))
-    .executeTakeFirstOrThrow();
-  return count >= settings.smallPlots.count;
-}
-
-/** Two checked people who both say they own one property. */
-async function findRivalOwner(trx: Trx, offer: Loaded): Promise<string | null> {
-  if (offer.sellerRole !== "owner") return null;
-  const claims = await trx
-    .selectFrom("offer")
-    .innerJoin("authority", "authority.offerId", "offer.id")
-    .where("offer.propertyId", "=", offer.propertyId)
-    .where("offer.sellerRole", "=", "owner")
-    .where("offer.status", "in", ["checking", "live", "paused"])
-    .where("authority.kind", "=", "title")
-    .where("authority.revokedAt", "is", null)
-    .where("authority.result", "in", ["pending", "passed"])
-    .where((eb) =>
-      eb.exists(
-        eb
-          .selectFrom("verification")
-          .whereRef("verification.accountId", "=", "offer.sellerId")
-          .where("verification.kind", "=", "identity")
-          .where("verification.result", "=", "passed")
-          .select("verification.id"),
-      ),
-    )
-    .select("offer.sellerId")
-    .distinct()
-    .execute();
-  const ids = claims.map((claim) => claim.sellerId);
-  return ids.includes(offer.sellerId) ? (ids.find((id) => id !== offer.sellerId) ?? null) : null;
+  const { rivals, ...disputed } = await dispute(trx, offer);
+  const results: Record<CheckKind, Outcome> = {
+    identity: await verification(trx, sellerId, "identity"),
+    role: roles.length ? allOf(await Promise.all(roles.map((kind) => verification(trx, sellerId, kind)))) : notNeeded,
+    authority: await authority(trx, offer),
+    location: {
+      ...location,
+      facts: [offer.localityId, offer.latitude, offer.longitude, offer.areaSqft, boundary ?? null],
+    },
+    duplicate: undecided ? waiting("possible_duplicate") : passed,
+    media: await photos(trx, offer),
+    words: await wording(trx, offer),
+    tribal_land: {
+      ...(rules?.tribalLandReview === false || offer.tribalLand === "no" ? passed : waiting("tribal_land")),
+      facts: [offer.tribalLand, offer.localityId, identity?.khasra ?? null],
+    },
+    rera: await registration(trx, offer),
+    ...(await landChecks(trx, offer, rules?.landChecks ?? "both")),
+    dispute: disputed,
+  };
+  return { results, rivals };
 }
 
 export async function setStatus(trx: Trx, offerId: string, status: OfferStatus, reason: string | null = null) {
@@ -247,83 +425,168 @@ export async function setStatus(trx: Trx, offerId: string, status: OfferStatus, 
   return row;
 }
 
+/** Two proven owners: new contact stops for everybody until staff have decided. */
+async function freeze(trx: Trx, offer: Loaded, owners: string[]) {
+  await trx
+    .updateTable("property")
+    .set({ status: "frozen", updatedAt: now })
+    .where("id", "=", offer.propertyId)
+    .execute();
+  await audit(
+    trx,
+    null,
+    "property.freeze",
+    { type: "property", id: offer.propertyId },
+    "two people have proved that they own it",
+  );
+  for (const owner of owners) {
+    await notify(trx, owner, "offers", "ownership_question", `freeze:${offer.propertyId}:${owners.join()}`, {
+      propertyId: offer.propertyId,
+    });
+  }
+}
+
 /**
  * Runs every check again and moves the offer: to live when all pass, or out of
- * public view when one no longer does. Decisions by staff are kept.
+ * public view when one no longer does. A decision by staff is kept as long as
+ * the facts it was based on are the same.
  */
-export async function evaluateOffer(trx: Trx, offerId: string): Promise<OfferStatus | null> {
-  const offer = await loadOffer(trx, offerId);
-  if (!offer || !["checking", "live", "paused"].includes(offer.status)) return offer?.status ?? null;
+export async function evaluateOffer(trx: Trx, offerId: string, spread = true): Promise<OfferStatus | null> {
+  const first = await loadOffer(trx, offerId);
+  if (!first || !["checking", "live", "paused"].includes(first.status)) return first?.status ?? null;
+  // Two claims at the same moment wait for each other here, so the second one sees the first.
+  const place = await trx
+    .selectFrom("property")
+    .where("id", "=", first.propertyId)
+    .select("status")
+    .forUpdate()
+    .executeTakeFirstOrThrow();
+  const offer = { ...first, propertyStatus: place.status };
 
-  const rules = await rulesFor(trx, offer.stateCode);
-  const results = await check(trx, offer, rules?.rules.tribalLandReview ?? true);
+  const set = await rulesFor(trx, offer.stateCode);
+  const { results, rivals } = await check(trx, offer, set?.rules);
 
   const settled = await trx
     .selectFrom("offerCheck")
     .where("offerId", "=", offer.id)
-    .select(["kind", "result", "reason", "decidedBy"])
+    .select(["kind", "result", "reason", "decidedBy", "decidedAt", "evidence"])
     .execute();
-  const disputeSettled = settled.some((row) => row.kind === "dispute" && row.decidedBy);
-  if (offer.propertyStatus === "open" && !disputeSettled) {
-    const rival = await findRivalOwner(trx, offer);
-    if (rival) {
-      await trx
-        .updateTable("property")
-        .set({ status: "frozen", updatedAt: now })
-        .where("id", "=", offer.propertyId)
-        .execute();
-      await audit(
-        trx,
-        null,
-        "property.freeze",
-        { type: "property", id: offer.propertyId },
-        "two people claim to own it",
-      );
-      for (const owner of [offer.sellerId, rival]) {
-        await notify(trx, owner, "offers", "ownership_question", `freeze:${offer.propertyId}`, {
-          propertyId: offer.propertyId,
-        });
-      }
-      results.dispute = waiting("ownership_question");
-    }
-  }
-
-  for (const row of settled) {
-    // An expired identity or a new dispute is a new fact, so an old decision cannot cover it.
-    if (row.decidedBy && row.kind in results)
-      results[row.kind as CheckKind] = { result: row.result, reason: row.reason };
-  }
+  const earlier = new Map(settled.map((row) => [row.kind, row]));
+  const saved = CHECKS.map((kind) => {
+    const { facts, until, ...found } = results[kind];
+    const evidence = facts === undefined ? null : evidenceOf(facts);
+    const old = earlier.get(kind);
+    const kept =
+      old?.decidedBy &&
+      !(kind === "dispute" && offer.propertyStatus === "frozen") &&
+      (!switches.checkFingerprints || !old.evidence || !evidence || evidence.equals(old.evidence));
+    if (kept) results[kind] = { ...results[kind], result: old.result, reason: old.reason };
+    return {
+      offerId: offer.id,
+      kind,
+      result: kept ? old.result : found.result,
+      reason: kept ? old.reason : found.reason,
+      decidedBy: kept ? old.decidedBy : null,
+      decidedAt: kept ? (old.decidedAt ?? now) : null,
+      expiresAt: kept ? null : (until ?? null),
+      evidence,
+    };
+  });
   await trx
     .insertInto("offerCheck")
-    .values(CHECKS.map((kind) => ({ offerId: offer.id, kind, ...results[kind] })))
+    .values(saved)
     .onConflict((conflict) =>
       conflict
         .columns(["offerId", "kind"])
         .doUpdateSet((eb) => ({
           result: eb.ref("excluded.result"),
           reason: eb.ref("excluded.reason"),
-          updatedAt: now,
+          decidedBy: eb.ref("excluded.decidedBy"),
+          decidedAt: eb.ref("excluded.decidedAt"),
+          expiresAt: eb.ref("excluded.expiresAt"),
+          evidence: eb.ref("excluded.evidence"),
+          updatedAt: sql`case when (offer_check.result, offer_check.reason) is distinct from (excluded.result, excluded.reason) then now() else offer_check.updated_at end`,
         }))
-        .where("offerCheck.decidedBy", "is", null)
         .where(
-          sql<boolean>`(offer_check.result, offer_check.reason) is distinct from (excluded.result, excluded.reason)`,
+          sql<boolean>`(offer_check.result, offer_check.reason, offer_check.decided_by, offer_check.expires_at, offer_check.evidence)
+            is distinct from (excluded.result, excluded.reason, excluded.decided_by, excluded.expires_at, excluded.evidence)`,
         ),
     )
     .execute();
 
+  const lost = earlier.get("dispute");
+  if (results.dispute.result === "failed" && lost?.decidedBy) {
+    await setStatus(trx, offer.id, "removed", "dispute_lost");
+    await audit(trx, lost.decidedBy, "offer.remove", { type: "offer", id: offer.id }, lost.reason ?? "dispute_lost");
+    await notify(trx, offer.sellerId, "offers", "offer_removed", `removed:${offer.id}`, {
+      offerId: offer.id,
+      reason: lost.reason ?? "dispute_lost",
+    });
+    return "removed";
+  }
+  if (offer.propertyStatus === "open" && rivals.length > 1 && results.dispute.result !== "passed") {
+    await freeze(trx, offer, rivals);
+  }
+
+  // The first plots of a group were public before it was one, so they are held with the last.
+  if (spread && results.rera.reason === "many_small_plots" && earlier.get("rera")?.reason !== "many_small_plots") {
+    const group = await trx
+      .selectFrom("offer")
+      .where("propertyId", "in", await smallPlots(trx, offer))
+      .where("id", "!=", offer.id)
+      .where("status", "in", ["checking", "live"])
+      .orderBy("id")
+      .select("id")
+      .execute();
+    for (const { id } of group) await evaluateOffer(trx, id, false);
+  }
+
+  return move(trx, offer, results, set);
+}
+
+/** What must be true besides the checks. An offer held for it comes back when it is over. */
+function heldFor(offer: Loaded, set: Awaited<ReturnType<typeof rulesFor>>): string | null {
+  if (offer.sellerStatus !== "active" || offer.sellerLeaves) return "account_restricted";
+  return set?.openToPublic ? null : "state_closed";
+}
+
+async function move(
+  trx: Trx,
+  offer: Loaded,
+  results: Record<CheckKind, Outcome>,
+  set: Awaited<ReturnType<typeof rulesFor>>,
+): Promise<OfferStatus> {
+  const held = heldFor(offer, set);
+  if (held) {
+    if (offer.status !== "live") return offer.status;
+    await setStatus(trx, offer.id, "paused", held);
+    await notify(trx, offer.sellerId, "offers", "offer_hidden", `held:${offer.id}:${Date.now()}`, {
+      offerId: offer.id,
+      check: held,
+    });
+    return "paused";
+  }
+  if (offer.status === "paused" && !HELD.includes(offer.closedReason ?? "")) return "paused";
+
   // Buyers still see a disputed property, but nobody new can contact its sellers.
   const blocking = CHECKS.filter((kind) => results[kind].result !== "passed" && kind !== "dispute");
+  const incomplete = missingTerms(offer).length > 0;
+  if (offer.status === "live" && !blocking.length && !incomplete) return "live";
   if (offer.status === "live") {
-    if (!blocking.length) return "live";
-    await setStatus(trx, offer.id, "checking", blocking[0]);
+    const [reason = "price"] = blocking;
+    await setStatus(trx, offer.id, incomplete ? "draft" : "checking", reason);
     await notify(trx, offer.sellerId, "offers", "offer_hidden", `hidden:${offer.id}:${Date.now()}`, {
       offerId: offer.id,
-      check: blocking[0],
+      check: reason,
     });
-    return "checking";
+    return incomplete ? "draft" : "checking";
   }
-  if (offer.status === "paused" || blocking.length || results.dispute.result !== "passed" || !rules?.openToPublic) {
-    return offer.status;
+  if (blocking.length || incomplete || results.dispute.result !== "passed") {
+    if (offer.status === "checking" && !incomplete) return "checking";
+    // Without a price nobody can finish it but the seller.
+    const status = incomplete ? "draft" : "checking";
+    await setStatus(trx, offer.id, status, incomplete ? "price" : (blocking[0] ?? "dispute"));
+    return status;
   }
 
   await trx
@@ -331,7 +594,7 @@ export async function evaluateOffer(trx: Trx, offerId: string): Promise<OfferSta
     .set((eb) => ({
       status: "live",
       closedReason: null,
-      ruleSetId: rules.id,
+      ruleSetId: set!.id,
       authorityCheckedAt: now,
       publishedAt: sql<Date>`coalesce(published_at, now())`,
       availabilityConfirmedAt: now,
@@ -352,12 +615,37 @@ export async function evaluateOffer(trx: Trx, offerId: string): Promise<OfferSta
   return "live";
 }
 
+/** Which public offers these rules would move. Nothing is saved. For a look before a release. */
+export async function countChanges(db: Db): Promise<{ id: string; status: string }[]> {
+  const changed: { id: string; status: string }[] = [];
+  const undo = new Error("only counting");
+  const live = await db.selectFrom("offer").where("status", "=", "live").orderBy("id").select("id").execute();
+  for (const { id } of live) {
+    await db
+      .transaction()
+      .execute(async (trx) => {
+        const status = await evaluateOffer(trx, id);
+        if (status && status !== "live") changed.push({ id, status });
+        throw undo;
+      })
+      .catch((error) => {
+        if (error !== undo) throw error;
+      });
+  }
+  return changed;
+}
+
 /** Checks again every open offer that one person's new evidence can change. */
 export async function evaluateSeller(trx: Trx, sellerId: string): Promise<void> {
   const offers = await trx
     .selectFrom("offer")
     .where("sellerId", "=", sellerId)
-    .where("status", "in", ["checking", "live"])
+    .where((eb) =>
+      eb.or([
+        eb("status", "in", ["checking", "live"]),
+        eb.and([eb("status", "=", "paused"), eb("closedReason", "in", HELD)]),
+      ]),
+    )
     .select("id")
     .orderBy("id")
     .execute();
