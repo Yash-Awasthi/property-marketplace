@@ -36,6 +36,14 @@ export function asAccount<T>(db: Db, accountId: string | null, work: (trx: Trx) 
   });
 }
 
+/** One transaction with more time than usual. For deleting old data in groups, and nothing else. */
+export function slowly<T>(db: Db, work: (trx: Trx) => Promise<T>, seconds = 60): Promise<T> {
+  return db.transaction().execute(async (trx) => {
+    await sql`select set_config('statement_timeout', ${`${seconds}s`}, true)`.execute(trx);
+    return work(trx);
+  });
+}
+
 /** Makes others with the same key wait until this transaction ends. */
 export const lock = (trx: Trx, key: string) =>
   sql`select pg_advisory_xact_lock(hashtextextended(${key}, 0))`.execute(trx);

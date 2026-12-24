@@ -10,6 +10,7 @@ export async function warnOnCall(db: Db, send = sendText, contact = env.ALERT_CO
   const wrong = [
     found.jobsFailed > 0 && `${found.jobsFailed} jobs failed`,
     found.oldestJobSeconds > 600 && `jobs wait ${Math.round(found.oldestJobSeconds / 60)} minutes`,
+    found.tasksLate > 0 && `${found.tasksLate} regular tasks are late`,
     found.noticesFailed > 0 && `${found.noticesFailed} notices could not be sent`,
     found.complaintsLate > 0 && `${found.complaintsLate} complaints are late`,
     found.ordersNear > 0 && `${found.ordersNear} orders are near or past their time`,
@@ -17,11 +18,16 @@ export async function warnOnCall(db: Db, send = sendText, contact = env.ALERT_CO
     env.BACKUP_DIR && (found.backupHours === null || found.backupHours > 26) && "the last backup is too old",
   ].filter(Boolean);
   if (!wrong.length) return;
-  await db.transaction().execute(async (trx) => {
-    const { rows } = await sql`
+  const { rows } = await sql`
       insert into system_run (name, ran_at, details) values ('alert', now(), ${JSON.stringify({ wrong })}::jsonb)
       on conflict (name) do update set ran_at = now(), details = excluded.details
-      where system_run.ran_at < now() - interval '1 hour' returning name`.execute(trx);
-    if (rows.length) await send(contact, `${env.SITE_NAME} needs attention: ${wrong.join(", ")}.`, "alert");
-  });
+      where system_run.ran_at < now() - interval '1 hour' returning name`.execute(db);
+  if (!rows.length) return;
+  try {
+    await send(contact, `${env.SITE_NAME} needs attention: ${wrong.join(", ")}.`, "alert");
+  } catch (error) {
+    // Again in five minutes, not in an hour.
+    await sql`update system_run set ran_at = now() - interval '55 minutes' where name = 'alert'`.execute(db);
+    throw error;
+  }
 }

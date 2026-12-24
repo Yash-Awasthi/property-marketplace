@@ -4,12 +4,31 @@ import { PgBoss } from "pg-boss";
 import type { Trx } from "./db.ts";
 
 export interface Jobs {
+  /** Photos and drawings. */
   "media.process": { mediaId: string };
+  /** Videos and 3D models, which can take long. */
+  "video.process": { mediaId: string };
+  /** Looking at a photo that is ready, for numbers and what it shows. */
+  "photo.read": { mediaId: string };
   "document.process": { documentId: string };
   "message.notify": { conversationId: string; sequence: number };
 }
 
-const QUEUES = ["media.process", "document.process", "message.notify", "clock"] as const;
+const usual = { retryLimit: 5, retryDelay: 5, retryBackoff: true, expireInSeconds: 300 };
+/** A worker reports every few seconds that it still works, so a long job is not started twice. */
+const long = { ...usual, expireInSeconds: 3600, heartbeatSeconds: 60 };
+const QUEUES = {
+  "media.process": long,
+  "video.process": long,
+  "photo.read": long,
+  "document.process": long,
+  "message.notify": usual,
+  clock: usual,
+};
+const LARGE = new Set(["video", "video_360", "model_3d"]);
+
+/** The queue for a file of this kind, so that a long video never holds up photos. */
+export const mediaJob = (kind: string) => (LARGE.has(kind) ? "video.process" : "media.process");
 const quiet = { supervise: false, schedule: false, migrate: false, createSchema: false } as const;
 
 /** Creates the job tables with the owner's rights. The programs only get to use them. */
@@ -17,10 +36,10 @@ export async function prepareJobs(ownerUrl: string): Promise<void> {
   const boss = new PgBoss({ connectionString: ownerUrl, max: 2, supervise: false, schedule: false });
   boss.on("error", (error) => console.error("jobs", error));
   await boss.start();
-  const options = { retryLimit: 5, retryDelay: 5, retryBackoff: true, expireInSeconds: 300 };
   if (!(await boss.getQueue("failed"))) await boss.createQueue("failed");
-  for (const name of QUEUES) {
-    if (!(await boss.getQueue(name))) await boss.createQueue(name, { ...options, deadLetter: "failed" });
+  for (const [name, options] of Object.entries(QUEUES)) {
+    if (await boss.getQueue(name)) await boss.updateQueue(name, options);
+    else await boss.createQueue(name, { ...options, deadLetter: "failed" });
   }
   await boss.stop({ graceful: false });
 

@@ -10,12 +10,16 @@ import { tellIncidentPeople } from "./clock/incidents.ts";
 import { sendNotices } from "./clock/notices.ts";
 import { warnOnCall } from "./clock/on-call.ts";
 import { measurePrices } from "./clock/prices.ts";
+import { endUnansweredReferrals } from "./clock/referrals.ts";
 import { refundBrokenPromises } from "./clock/refunds.ts";
 import { deleteOldChats, deleteOldData } from "./clock/retention.ts";
 import { findSignals } from "./clock/signals.ts";
 import { publishTrustReport } from "./clock/trust-report.ts";
 import { remindVisits } from "./clock/visits.ts";
 import type { Db } from "./db.ts";
+import type { Task } from "./schedule.ts";
+import { switches } from "./settings.ts";
+import { endHidden } from "./take-down.ts";
 
 export {
   checkFilesAgain,
@@ -23,6 +27,7 @@ export {
   deleteOldData,
   endOldChecks,
   endUnansweredCalls,
+  endUnansweredReferrals,
   findSignals,
   listDeletions,
   measurePrices,
@@ -38,29 +43,39 @@ export {
   warnOnCall,
 };
 
-const EVERY_MINUTE = [
-  endUnansweredCalls,
-  raiseLateComplaints,
-  raiseDuties,
-  tellIncidentPeople,
-  remindVisits,
-  sendSearchAlerts,
-  sendNotices,
-  reviewAvailability,
-  endOldChecks,
-  refundBrokenPromises,
-  checkFilesAgain,
-  listDeletions,
-  warnOnCall,
-];
-const EVERY_HOUR = [deleteOldChats, deleteOldData, measurePrices, findSignals, publishTrustReport];
+const HOUR = 3600;
 
-/** One failing task does not stop the others. The next run tries it again. */
+/** Every task that runs by the clock. The first ones get a free place first. */
+export const TASKS: readonly Task[] = [
+  { name: "notices", every: 5, limit: 60, run: sendNotices },
+  { name: "calls", every: 15, limit: 60, run: endUnansweredCalls },
+  { name: "deletions", every: 60, limit: 60, run: listDeletions },
+  { name: "duties", every: 60, limit: 60, run: raiseDuties },
+  { name: "complaints", every: 60, limit: 60, run: raiseLateComplaints },
+  { name: "incidents", every: 60, limit: 300, run: tellIncidentPeople },
+  { name: "visits", every: 60, limit: 60, run: remindVisits },
+  { name: "checks", every: 60, limit: 300, run: endOldChecks },
+  { name: "files", every: 60, limit: 60, run: checkFilesAgain },
+  { name: "referrals", every: 300, limit: 60, run: endUnansweredReferrals },
+  { name: "refunds", every: 300, limit: 60, run: refundBrokenPromises },
+  { name: "availability", every: 300, limit: 300, run: reviewAvailability, on: () => switches.jobAvailability },
+  { name: "alerts", every: 300, limit: 300, run: sendSearchAlerts, on: () => switches.jobAlerts },
+  { name: "hidden-files", every: HOUR, limit: 300, run: endHidden },
+  { name: "chats", every: HOUR, limit: 900, run: deleteOldChats },
+  { name: "retention", every: HOUR, limit: 900, run: deleteOldData },
+  { name: "prices", every: HOUR, limit: 300, run: measurePrices, on: () => switches.jobPrices },
+  { name: "signals", every: HOUR, limit: 300, run: findSignals, on: () => switches.jobSignals },
+  { name: "trust-report", every: HOUR, limit: 300, run: publishTrustReport, on: () => switches.jobTrustReport },
+  { name: "on-call", every: 60, limit: 60, run: (db) => warnOnCall(db) },
+];
+
+/** All tasks in one row, the way before each had its own times. One failing task does not stop the others. */
 export async function tick(db: Db, hourly: boolean): Promise<void> {
   const failures: unknown[] = [];
-  for (const task of hourly ? [...EVERY_MINUTE, ...EVERY_HOUR] : EVERY_MINUTE) {
+  for (const task of TASKS) {
+    if ((task.every >= HOUR && !hourly) || task.on?.() === false) continue;
     try {
-      await task(db);
+      await task.run(db);
     } catch (error) {
       console.error(`task ${task.name} failed`, error);
       failures.push(error);

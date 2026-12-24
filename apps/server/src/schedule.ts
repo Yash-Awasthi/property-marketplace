@@ -1,0 +1,104 @@
+import { type Db, sql } from "./db.ts";
+
+export interface Task {
+  name: string;
+  /** Seconds from the start of one run to the start of the next. */
+  every: number;
+  /** Seconds after which a run counts as lost, and may start again. */
+  limit: number;
+  run: (db: Db) => Promise<unknown>;
+  on?: () => boolean;
+}
+
+/** After a failure a rare task comes again sooner than its usual time. */
+const RETRY = 300;
+
+interface Last {
+  name: string;
+  mark: string | null;
+  age: number | null;
+  ended: boolean;
+  failed: boolean;
+}
+
+function isDue(task: Task, last: Last | undefined): boolean {
+  if (!last || last.age === null) return true;
+  if (!last.ended) return last.age > task.limit;
+  return last.age >= (last.failed ? Math.min(task.every, RETRY) : task.every);
+}
+
+/** Of several workers only one gets the run, because each names the start it saw before. */
+async function claim(db: Db, task: Task, mark: string | null): Promise<boolean> {
+  const { rows } = await sql`
+    insert into system_run as r (name, started_at, details)
+    values (${task.name}, now(), ${JSON.stringify({ every: task.every })}::jsonb)
+    on conflict (name) do update set started_at = now(), details = excluded.details
+    where r.started_at::text is not distinct from ${mark}::text
+    returning name`.execute(db);
+  return rows.length > 0;
+}
+
+async function runOnce(db: Db, task: Task): Promise<void> {
+  let timer: NodeJS.Timeout | undefined;
+  const late = new Promise<never>((_, fail) => {
+    timer = setTimeout(() => fail(new Error("took too long")), task.limit * 1000);
+  });
+  let problem: string | null = null;
+  try {
+    await Promise.race([task.run(db), late]);
+  } catch (error) {
+    console.error(`task ${task.name} failed`, error);
+    problem = (error as Error).message.slice(0, 200) || "failed";
+  } finally {
+    clearTimeout(timer);
+  }
+  // ran_at is the last run that went well. What is late is counted from it.
+  await sql`
+    update system_run set finished_at = now(), error = ${problem}, ran_at = case when ${problem}::text is null then now() else ran_at end
+    where name = ${task.name}`.execute(db);
+}
+
+/**
+ * Gives every task its own times. The last run is in the database, so a worker that was away
+ * does at once what is due, each task once. A slow or failing task holds up only itself.
+ */
+export function schedule(db: Db, tasks: readonly Task[], together = 4) {
+  const running = new Map<string, Promise<void>>();
+  let looking = false;
+
+  async function look(): Promise<void> {
+    if (looking) return;
+    looking = true;
+    try {
+      const { rows } = await sql<Last>`
+        select name, started_at::text as mark, extract(epoch from now() - started_at)::float as age,
+          coalesce(finished_at >= started_at, false) as ended, error is not null as failed
+        from system_run`.execute(db);
+      const last = new Map(rows.map((row) => [row.name, row]));
+      for (const task of tasks) {
+        if (running.size >= together) break;
+        if (running.has(task.name) || task.on?.() === false || !isDue(task, last.get(task.name))) continue;
+        if (!(await claim(db, task, last.get(task.name)?.mark ?? null))) continue;
+        const work = runOnce(db, task)
+          .catch((error) => console.error(`task ${task.name} not saved`, error))
+          .finally(() => running.delete(task.name));
+        running.set(task.name, work);
+      }
+    } finally {
+      looking = false;
+    }
+  }
+
+  return {
+    look,
+    /** Until everything that was started has ended. */
+    settled: async () => {
+      await Promise.all(running.values());
+    },
+    /** A task that is switched off is not late. */
+    forgetOff: async () => {
+      const off = tasks.filter((task) => task.on?.() === false).map((task) => task.name);
+      if (off.length) await sql`update system_run set details = '{}' where name = any(${off}::text[])`.execute(db);
+    },
+  };
+}
