@@ -290,15 +290,6 @@ async function restoreSubmissions(trx: Trx, moved: Moved, from: string, into: st
 
 /** Joins two records of one place. Chats and visits hang on offers, so they move with them. */
 export async function mergeProperties(trx: Trx, from: string, into: string, approvalId: string, actor: string) {
-  // The approval has just closed the other questions of this record. They move like the rest.
-  await trx
-    .updateTable("matchDecision")
-    .set({ outcome: "waiting", decidedAt: null, reason: null })
-    .where("propertyId", "=", from)
-    .where("outcome", "=", "same")
-    .where("reason", "=", "merged with another match")
-    .where("decidedAt", "=", now)
-    .execute();
   const others = (await waitingFor(trx, from)).flatMap((row) => [row.propertyId, row.candidateId]);
   const rows = await lockAll(trx, [...new Set([from, into, ...others])]);
   const old = rows.find((row) => row.id === from);
