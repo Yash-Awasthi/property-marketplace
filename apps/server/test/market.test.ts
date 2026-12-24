@@ -103,7 +103,17 @@ test("projects carry their RERA number", async () => {
 
 test("an estimate counts a home with two sellers once and is refused under ten records", async () => {
   const reply = await get(`/estimate?locality=${localityId}&type=home&intent=sale&area=1000`);
-  expect(reply.body).toEqual({ records: 1, low: null, middle: null, high: null });
+  expect(reply.body).toEqual({
+    records: 1,
+    low: null,
+    middle: null,
+    high: null,
+    basis: "asking",
+    unit: "paise",
+    areaUnit: "sqft",
+  });
+  const rent = await get(`/estimate?locality=${localityId}&type=home&intent=rent&area=1000`);
+  expect(rent.body).toMatchObject({ basis: "asking", unit: "paise_per_month" });
 });
 
 test("hidden properties and closed offers never appear", async () => {
