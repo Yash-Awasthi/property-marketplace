@@ -1,3 +1,6 @@
+import { randomUUID } from "node:crypto";
+import { mkdir, rm, writeFile } from "node:fs/promises";
+import { join } from "node:path";
 import cookie from "@fastify/cookie";
 import websocket from "@fastify/websocket";
 import Fastify, { type FastifyInstance, type FastifyRequest, type FastifyServerOptions } from "fastify";
@@ -6,10 +9,15 @@ import { sha256 } from "./crypto.ts";
 import { asAccount, type Db, now, sql, type Trx } from "./db.ts";
 import type { RoleName } from "./db-types.ts";
 import { env } from "./env.ts";
-import { AppError } from "./errors.ts";
+import { AppError, type FieldProblem } from "./errors.ts";
+import { limitReads } from "./limits.ts";
 import { dailyLog } from "./log-files.ts";
 import { metrics } from "./metrics.ts";
+import { type AccountState, refusal, ruleFor, stateOf } from "./restriction.ts";
 import { recordSecurity } from "./security.ts";
+import { settings } from "./settings.ts";
+
+export { limit } from "./limits.ts";
 
 export interface Person {
   id: string;
@@ -18,19 +26,29 @@ export interface Person {
   name: string;
   language: string;
   roles: RoleName[];
+  state: AccountState;
+  /** A code or passkey was used in the last minutes. */
+  fresh: boolean;
 }
 
 declare module "fastify" {
   interface FastifyRequest {
     person: Person | null;
+    /** Signed in to a session that opens only the appeal, and this route is something else. */
+    appealOnly: boolean;
   }
   interface FastifyInstance {
     db: Db;
+    /** Routes that change something and do not say who may use them. A test keeps this empty. */
+    withoutRule: string[];
   }
 }
 
 export const SESSION_COOKIE = env.NODE_ENV === "production" ? "__Host-session" : "session";
 const CHANGES = new Set(["POST", "PUT", "PATCH", "DELETE"]);
+
+/** Nothing here depends on who asks, so nobody is looked up. */
+const QUIET = /^\/(health\/|metrics$|v1\/files\/)/;
 
 export const languageOf = (request: FastifyRequest) =>
   request.person?.language ?? (request.headers["accept-language"]?.startsWith("hi") ? "hi" : "en");
@@ -60,7 +78,14 @@ export function buildHttp(db: Db): FastifyInstance {
   metrics(app, db);
   if (file) app.addHook("onClose", () => file.close());
   app.decorate("db", db);
+  app.decorate("withoutRule", []);
+  app.addHook("onRoute", ({ method, url, config }) => {
+    for (const name of [method].flat()) {
+      if (CHANGES.has(name) && !ruleFor(name, url, config?.who)) app.withoutRule.push(`${name} ${url}`);
+    }
+  });
   app.decorateRequest("person", null);
+  app.decorateRequest("appealOnly", false);
   app.register(cookie);
   app.register(websocket, { options: { maxPayload: 64 * 1024 } });
 
@@ -70,7 +95,14 @@ export function buildHttp(db: Db): FastifyInstance {
     const { origin } = request.headers;
     const changes = CHANGES.has(request.method) || request.headers.upgrade !== undefined;
     if (changes && origin !== env.SITE_URL && (origin || request.headers.cookie)) throw new AppError("WRONG_ORIGIN");
-    request.person = await findPerson(db, request.cookies[SESSION_COOKIE]);
+    const { url = "", config } = request.routeOptions;
+    if (QUIET.test(url)) return;
+    const person = await findPerson(db, request.cookies[SESSION_COOKIE]);
+    const refused = person && refusal(person.state, ruleFor(request.method, url, config.who));
+    if (refused === "APPEAL_ONLY") request.appealOnly = true;
+    else if (refused) throw new AppError(refused, { extra: { state: person.state } });
+    else request.person = person;
+    await limitReads(db, request);
   });
 
   app.setErrorHandler(async (error, request, reply) => {
@@ -87,6 +119,7 @@ export function buildHttp(db: Db): FastifyInstance {
       code: known.code,
       message: known.text(languageOf(request)),
       fields: known.fields,
+      problems: known.problems ?? (known.fields && allWrong(known.fields)),
       ...known.extra,
       requestId: request.id,
     });
@@ -98,6 +131,16 @@ export function buildHttp(db: Db): FastifyInstance {
   app.get("/health/live", async () => ({ ok: true }));
   app.get("/health/ready", async () => {
     await sql`select 1`.execute(db);
+    // A full or missing disk refuses this first.
+    const probe = join(env.FILES_DIR, `.ready-${randomUUID()}`);
+    try {
+      await mkdir(env.FILES_DIR, { recursive: true });
+      await writeFile(probe, "ready");
+    } catch {
+      throw new AppError("TRY_LATER");
+    } finally {
+      await rm(probe, { force: true }).catch(() => {});
+    }
     return { ok: true };
   });
   return app;
@@ -108,11 +151,46 @@ function toAppError(error: unknown): AppError {
   if (error instanceof z.ZodError) {
     return new AppError("BAD_REQUEST", {
       fields: Object.fromEntries(error.issues.map((issue) => [issue.path.join("."), issue.message])),
+      problems: Object.fromEntries(error.issues.map((issue) => [issue.path.join("."), problemOf(issue)])),
     });
   }
   const status = (error as { statusCode?: number }).statusCode;
   if (status === 429) return new AppError("TOO_MANY");
   return new AppError(status && status < 500 ? "BAD_REQUEST" : "SERVER");
+}
+
+const allWrong = (fields: Record<string, string>) =>
+  Object.fromEntries(Object.keys(fields).map((name) => [name, { code: "wrong" }]));
+
+/** The codes are those of apps/web/lib/field-text.ts. A rule of our own names its code in params. */
+function problemOf(issue: z.core.$ZodIssue): FieldProblem {
+  switch (issue.code) {
+    case "custom":
+      return typeof issue.params?.code === "string" ? (issue.params as unknown as FieldProblem) : { code: "wrong" };
+    case "invalid_type":
+      if (issue.message.endsWith("received undefined")) return { code: "needed" };
+      if (issue.expected === "int") return { code: "not_whole" };
+      return { code: issue.expected === "number" ? "not_a_number" : "wrong" };
+    case "too_small": {
+      const least = Number(issue.minimum);
+      if (issue.origin === "string") return least <= 1 ? { code: "needed" } : { code: "too_short", values: { least } };
+      return { code: issue.origin === "array" ? "too_few" : "too_small", values: { least } };
+    }
+    case "too_big": {
+      const most = Number(issue.maximum);
+      if (issue.origin === "string") return { code: "too_long", values: { most } };
+      return { code: issue.origin === "array" ? "too_many" : "too_large", values: { most } };
+    }
+    case "invalid_format":
+      if (issue.format === "date" || issue.format === "datetime") return { code: "not_a_date" };
+      return { code: issue.format === "url" ? "not_an_address" : "wrong" };
+    case "invalid_value":
+      return { code: "wrong_choice" };
+    case "unrecognized_keys":
+      return { code: "unknown_field" };
+    default:
+      return { code: "wrong" };
+  }
 }
 
 async function findPerson(db: Db, token: string | undefined): Promise<Person | null> {
@@ -123,24 +201,44 @@ async function findPerson(db: Db, token: string | undefined): Promise<Person | n
     .where("session.tokenHash", "=", sha256(token))
     .where("session.revokedAt", "is", null)
     .where("session.expiresAt", ">", now)
-    .where("account.status", "in", ["active", "restricted"])
+    // A banned person comes in only by a session made for the appeal, and that session never becomes more.
+    .where((eb) =>
+      eb.or([
+        eb.and([eb("account.status", "in", ["active", "restricted"]), eb("session.scope", "=", "full")]),
+        eb.and([eb("account.status", "=", "suspended"), eb("session.scope", "=", "appeal")]),
+      ]),
+    )
     .select((eb) => [
       "account.id",
       "session.id as sessionId",
       "session.withPasskey",
       "account.displayName as name",
       "account.language",
+      "account.status",
+      "account.deleteAfter",
+      sql<boolean>`greatest(session.fresh_until, session.created_at + make_interval(mins => ${settings.freshMinutes})) > now()`.as(
+        "fresh",
+      ),
       sql<RoleName[]>`array(select role::text from account_role where account_id = ${eb.ref("account.id")})`.as(
         "roles",
       ),
     ])
     .executeTakeFirst();
-  return row ?? null;
+  if (!row) return null;
+  const { status, deleteAfter, ...person } = row;
+  return { ...person, state: stateOf({ status, deleteAfter }) };
 }
 
 export function signedIn(request: FastifyRequest): Person {
-  if (!request.person) throw new AppError("SIGN_IN");
+  if (!request.person) throw new AppError(request.appealOnly ? "APPEAL_ONLY" : "SIGN_IN");
   return request.person;
+}
+
+/** For changes that a thief with an open session must not make. */
+export function requireFresh(request: FastifyRequest): Person {
+  const person = signedIn(request);
+  if (!person.fresh) throw new AppError("FRESH_CHECK");
+  return person;
 }
 
 export function staff(request: FastifyRequest, ...roles: RoleName[]): Person {
@@ -191,22 +289,6 @@ export function change<T>(request: FastifyRequest, work: (trx: Trx, person: Pers
       .execute();
     return body;
   });
-}
-
-/** Counts a try against a limit. The count is kept even if the request then fails. */
-export async function limit(db: Db, bucket: string, most: number, seconds: number): Promise<void> {
-  const { hits, wait } = await db
-    .insertInto("rateLimit")
-    .values({ bucket, hits: 1, resetsAt: sql`now() + make_interval(secs => ${seconds})` })
-    .onConflict((conflict) =>
-      conflict.column("bucket").doUpdateSet({
-        hits: sql`case when rate_limit.resets_at < now() then 1 else rate_limit.hits + 1 end`,
-        resetsAt: sql`case when rate_limit.resets_at < now() then excluded.resets_at else rate_limit.resets_at end`,
-      }),
-    )
-    .returning(["hits", sql<number>`ceil(extract(epoch from resets_at - now()))::int`.as("wait")])
-    .executeTakeFirstOrThrow();
-  if (hits > most) throw new AppError("TOO_MANY", { extra: { retryAfter: wait } });
 }
 
 export const idParam = z.object({ id: z.uuid() });
