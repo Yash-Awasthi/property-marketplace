@@ -4,6 +4,7 @@ import EmbeddedPostgres from "embedded-postgres";
 import pg from "pg";
 import { prepareJobs } from "./jobs.ts";
 import { migrate } from "./migrate.ts";
+import { seed } from "./seed.ts";
 
 /** A real PostgreSQL for development and tests, without Docker. Never used in production. */
 export async function startLocal(databaseDir: string, port: number, persistent: boolean) {
@@ -30,6 +31,7 @@ export async function startLocal(databaseDir: string, port: number, persistent: 
 
   const applied = await migrate(url("owner"));
   await prepareJobs(url("owner"));
+  await seed(url("owner"), true);
 
   const owner = new pg.Client({ connectionString: url("owner") });
   await owner.connect();

@@ -29,8 +29,8 @@ export async function notify(
   data: Record<string, unknown> = {},
 ): Promise<void> {
   const choices = await trx
-    .selectFrom("notification_choice")
-    .where("account_id", "=", accountId)
+    .selectFrom("notificationChoice")
+    .where("accountId", "=", accountId)
     .where("topic", "=", topic)
     .select(["channel", "enabled"])
     .execute();
@@ -43,13 +43,13 @@ export async function notify(
     .insertInto("notification")
     .values(
       chosen.map((channel) => ({
-        account_id: accountId,
+        accountId: accountId,
         topic,
         template,
         channel,
-        dedupe_key: dedupe,
+        dedupeKey: dedupe,
         data: JSON.stringify(data),
-        sent_at: channel === "site" ? new Date() : null,
+        sentAt: channel === "site" ? new Date() : null,
       })),
     )
     .onConflict((conflict) => conflict.doNothing())

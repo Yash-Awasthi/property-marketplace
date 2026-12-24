@@ -116,6 +116,12 @@ alter table document add column bytes bigint not null default 0 check (bytes >= 
 alter table document add column content_type text;
 alter table document add column rejected_reason text;
 
+-- A reviewer cannot change papers, only start the countdown to their deletion.
+create function set_document_end(target uuid, days int) returns void
+language sql security definer set search_path = public as $$
+  update document set delete_after = now() + make_interval(days => days) where id = target and is_reviewer()
+$$;
+
 -- Conversations -------------------------------------------------------------
 
 create index conversation_offer on conversation (offer_id);
@@ -150,6 +156,8 @@ alter table complaint add column escalated_at timestamptz;
 alter table complaint add column decided_by uuid references account(id);
 create index complaint_subject on complaint (subject_type, subject_id);
 
+create sequence invoice_number;
+
 -- Database access -----------------------------------------------------------
 
 grant select, insert, update on
@@ -158,4 +166,5 @@ grant select, insert, update on
 grant delete on media, rate_limit, visit_share, passkey_challenge, push_subscription, offer_check
   to marketplace_app, marketplace_worker;
 grant delete on document, notification, session to marketplace_worker;
-grant execute on function next_message(uuid), shared_visit(bytea) to marketplace_app;
+grant usage on sequence invoice_number to marketplace_app, marketplace_worker;
+grant execute on function next_message(uuid), shared_visit(bytea), set_document_end(uuid, int) to marketplace_app;

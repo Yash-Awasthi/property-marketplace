@@ -1,0 +1,112 @@
+/** Texts for notices. None may contain private details, because phones show them on a locked screen. */
+const TEXTS: Record<string, [english: string, hindi: string]> = {
+  new_sign_in: [
+    "Your account was opened on a new device. If this was not you, end that session now.",
+    "आपका खाता एक नए उपकरण पर खोला गया। अगर यह आप नहीं थे, तो वह सत्र अभी बंद करें।",
+  ],
+  passkey_added: [
+    "A passkey was added to your account. If this was not you, remove it now.",
+    "आपके खाते में एक पासकी जोड़ी गई। अगर यह आप नहीं थे, तो उसे अभी हटाएँ।",
+  ],
+  data_request_done: ["Your data request is complete.", "आपका डेटा अनुरोध पूरा हो गया।"],
+  new_message: ["You have a new message.", "आपके लिए नया संदेश है।"],
+  missed_call: ["You missed a call. Open the chat to reply.", "आपकी एक कॉल छूट गई। जवाब देने के लिए चैट खोलें।"],
+  visit_proposed: [
+    "A visit time was proposed. Accept it or suggest another.",
+    "विज़िट का समय सुझाया गया है। स्वीकार करें या दूसरा समय दें।",
+  ],
+  visit_confirmed: ["Your visit is confirmed.", "आपकी विज़िट पक्की हो गई।"],
+  visit_cancelled: ["A visit was cancelled.", "एक विज़िट रद्द हो गई।"],
+  visit_completed: [
+    "Your visit is marked complete. You can write a review.",
+    "आपकी विज़िट पूरी मानी गई। आप समीक्षा लिख सकते हैं।",
+  ],
+  visit_no_show: ["A visit was marked as missed.", "एक विज़िट छूटी हुई दर्ज की गई।"],
+  visit_soon: ["You have a visit in the next 3 hours.", "अगले 3 घंटे में आपकी विज़िट है।"],
+  offer_live: [
+    "Your offer passed every check and is now public.",
+    "आपका प्रस्ताव सभी जाँचों में सही रहा और अब सबको दिख रहा है।",
+  ],
+  offer_hidden: ["Your offer is hidden until one check is settled.", "एक जाँच पूरी होने तक आपका प्रस्ताव छिपाया गया है।"],
+  offer_removed: [
+    "Your offer was removed. Open it to see why and to appeal.",
+    "आपका प्रस्ताव हटाया गया। कारण देखने और अपील के लिए खोलें।",
+  ],
+  offer_paused: [
+    "Your offer is paused. Confirm it is still available to show it again.",
+    "आपका प्रस्ताव रुका हुआ है। फिर दिखाने के लिए पुष्टि करें कि यह उपलब्ध है।",
+  ],
+  offer_expired: [
+    "Your offer has ended. You can open it again at any time.",
+    "आपका प्रस्ताव समाप्त हो गया। आप इसे कभी भी फिर खोल सकते हैं।",
+  ],
+  confirm_available: [
+    "Is your property still available? Confirm within 2 days to keep it public.",
+    "क्या आपकी संपत्ति अभी उपलब्ध है? दिखाते रहने के लिए 2 दिन में पुष्टि करें।",
+  ],
+  check_failed: [
+    "One check on your offer did not pass. Open it to see the reason.",
+    "आपके प्रस्ताव की एक जाँच सही नहीं रही। कारण देखने के लिए खोलें।",
+  ],
+  file_refused: [
+    "One of your files was not accepted. Open the offer to see why.",
+    "आपकी एक फ़ाइल स्वीकार नहीं हुई। कारण देखने के लिए खोलें।",
+  ],
+  ownership_question: [
+    "Another person also says they own this property. New contact is paused while we check. Please add your papers.",
+    "एक और व्यक्ति ने इस संपत्ति का मालिक होने का दावा किया है। जाँच तक नया संपर्क रोका गया है। कृपया अपने कागज़ जोड़ें।",
+  ],
+  confirm_sold: [
+    "Another seller says this property is sold or let. Please confirm.",
+    "एक और विक्रेता कहता है कि यह संपत्ति बिक गई या किराए पर चली गई। कृपया पुष्टि करें।",
+  ],
+  owner_closed: [
+    "The owner closed this property, so your offer closed too.",
+    "मालिक ने यह संपत्ति बंद कर दी, इसलिए आपका प्रस्ताव भी बंद हो गया।",
+  ],
+  saved_closed: ["A property you saved is no longer available.", "आपकी सहेजी हुई एक संपत्ति अब उपलब्ध नहीं है।"],
+  search_match: ["New properties match your saved search.", "आपकी सहेजी हुई खोज से मेल खाती नई संपत्तियाँ हैं।"],
+  broker_request: [
+    "A broker asks your permission to list your property.",
+    "एक ब्रोकर आपकी संपत्ति सूची में डालने की अनुमति चाहता है।",
+  ],
+  owner_agreed: ["The owner agreed to your request.", "मालिक ने आपका अनुरोध मान लिया।"],
+  owner_refused: ["The owner said no to your request.", "मालिक ने आपका अनुरोध नहीं माना।"],
+  owner_withdrew: [
+    "The owner withdrew consent, so your offer is hidden.",
+    "मालिक ने सहमति वापस ली, इसलिए आपका प्रस्ताव छिपा दिया गया।",
+  ],
+  verification_passed: ["A check on your account passed.", "आपके खाते की एक जाँच सही रही।"],
+  verification_failed: [
+    "A check on your account did not pass. Open it to see why.",
+    "आपके खाते की एक जाँच सही नहीं रही। कारण देखने के लिए खोलें।",
+  ],
+  authority_passed: ["Your ownership papers were accepted.", "आपके स्वामित्व के कागज़ स्वीकार हुए।"],
+  authority_failed: [
+    "Your ownership papers were not accepted. Open the offer to see why.",
+    "आपके स्वामित्व के कागज़ स्वीकार नहीं हुए। कारण देखने के लिए खोलें।",
+  ],
+  correction_passed: ["Your correction was made.", "आपका सुधार कर दिया गया।"],
+  correction_failed: ["Your correction was not accepted.", "आपका सुधार स्वीकार नहीं हुआ।"],
+  live_video_passed: ["Your live video check passed.", "आपकी लाइव वीडियो जाँच सही रही।"],
+  live_video_failed: [
+    "Your live video check did not pass. You can book another.",
+    "आपकी लाइव वीडियो जाँच सही नहीं रही। आप फिर से समय ले सकते हैं।",
+  ],
+  complaint_reply: ["There is a reply to your report.", "आपकी शिकायत पर जवाब आया है।"],
+  complaint_decided: ["Your report has been decided.", "आपकी शिकायत पर फ़ैसला हो गया।"],
+  appeal_decided: ["Your appeal has been decided.", "आपकी अपील पर फ़ैसला हो गया।"],
+  complaint_late: ["A report is close to its legal deadline.", "एक शिकायत अपनी कानूनी समय सीमा के करीब है।"],
+  refund_started: [
+    "We missed a promise, so your refund has started.",
+    "हमारा एक वादा पूरा नहीं हुआ, इसलिए आपका पैसा लौटाना शुरू हो गया है।",
+  ],
+  data_incident: ["Important: a security notice about your account.", "ज़रूरी: आपके खाते के बारे में सुरक्षा सूचना।"],
+};
+
+export function noticeText(template: string, language: string): string {
+  const texts = TEXTS[template];
+  if (!texts) throw new Error(`no text for the notice ${template}`);
+  return texts[language === "hi" ? 1 : 0];
+}
+export const TEMPLATES = Object.keys(TEXTS);

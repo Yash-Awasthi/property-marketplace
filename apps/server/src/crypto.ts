@@ -10,15 +10,18 @@ export const sha256 = (value: string | Buffer) => createHash("sha256").update(va
 export const same = (a: Buffer, b: Buffer) => a.length === b.length && timingSafeEqual(a, b);
 export const newToken = () => randomBytes(32).toString("base64url");
 
-export function encrypt(text: string): Buffer {
+export function encryptFile(data: Buffer): Buffer {
   const iv = randomBytes(12);
   const cipher = createCipheriv("aes-256-gcm", dataKey, iv);
-  const body = Buffer.concat([cipher.update(text, "utf8"), cipher.final()]);
+  const body = Buffer.concat([cipher.update(data), cipher.final()]);
   return Buffer.concat([iv, cipher.getAuthTag(), body]);
 }
 
-export function decrypt(data: Buffer): string {
+export function decryptFile(data: Buffer): Buffer {
   const decipher = createDecipheriv("aes-256-gcm", dataKey, data.subarray(0, 12));
   decipher.setAuthTag(data.subarray(12, 28));
-  return Buffer.concat([decipher.update(data.subarray(28)), decipher.final()]).toString("utf8");
+  return Buffer.concat([decipher.update(data.subarray(28)), decipher.final()]);
 }
+
+export const encrypt = (text: string) => encryptFile(Buffer.from(text, "utf8"));
+export const decrypt = (data: Buffer) => decryptFile(data).toString("utf8");

@@ -10,9 +10,17 @@ const schema = z.object({
   PORT: z.coerce.number().default(4320),
   HOST: z.string().default("127.0.0.1"),
   SITE_URL: z.url().default("http://localhost:4310"),
+  SITE_NAME: z.string().default("Naksha"),
+  /** Browser notices are free, but need a pair of keys made once: pnpm --filter server keys */
+  PUSH_PUBLIC_KEY: z.string().optional(),
+  PUSH_PRIVATE_KEY: z.string().optional(),
+  /** Set only when a payment company is chosen. Until then no payment can be recorded. */
+  PAYMENT_SECRET: z.string().min(32).optional(),
   HASH_KEY: key.default(DEV_KEY),
   DATA_KEY: key.default(DEV_KEY),
   FILES_DIR: z.string().default(".data/files"),
+  /** Looks for phone numbers inside photos. Slow, so most tests switch it off. */
+  READ_PICTURES: z.enum(["on", "off"]).default("on"),
   /** "inbox" keeps codes in memory and in the log, for development only. */
   SMS_PROVIDER: z.enum(["inbox"]).default("inbox"),
 });
@@ -22,6 +30,7 @@ export const env = schema.parse(process.env);
 if (env.NODE_ENV === "production") {
   const unsafe = [
     env.SMS_PROVIDER === "inbox" && "SMS_PROVIDER",
+    env.READ_PICTURES === "off" && "READ_PICTURES",
     env.HASH_KEY === DEV_KEY && "HASH_KEY",
     env.DATA_KEY === DEV_KEY && "DATA_KEY",
     env.DATABASE_URL.includes("dev-only") && "DATABASE_URL",
