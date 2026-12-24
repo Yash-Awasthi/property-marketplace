@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, expect, test } from "vitest";
-import { type Client, startTest, type Test } from "./help.ts";
-import { maker } from "./make.ts";
+import { type Client, startTest, type Test } from "../help.ts";
+import { maker } from "../make.ts";
 
 let t: Test;
 let make: ReturnType<typeof maker>;
@@ -37,6 +37,14 @@ afterAll(async () => {
 
 const ids = (reply: { body: { items: { id: string }[] } }) => reply.body.items.map((item) => item.id).sort();
 const find = (query: string) => t.client().get(`/search?locality=${localityId}&${query}`);
+
+test("the same place is found in Hindi, English and with spelling mistakes", async () => {
+  const { id } = await make.place("Shankar Nagar");
+  for (const q of ["Shankar Nagar", "shankarnagar", "Sankar Nagr", "शंकर नगर", "शंकरनगर"]) {
+    const { items } = (await t.client().get(`/localities?q=${encodeURIComponent(q)}`)).body;
+    expect(items[0]?.id, q).toBe(id);
+  }
+});
 
 test("results obey every filter", async () => {
   expect(ids(await find(""))).toEqual([made.cheap!.propertyId, made.large!.propertyId].sort());
@@ -90,28 +98,6 @@ test("the map groups points and shows single ones", async () => {
   const far = (await t.client().get(`/search/map?zoom=5&${query}`)).body.items;
   expect(far).toHaveLength(1);
   expect(far[0]).toMatchObject({ count: 2, id: null });
-});
-
-test("saved properties, comparison and saved searches belong to one person", async () => {
-  const buyer = await t.signIn("Collector");
-  await buyer.put(`/me/saved/${made.large!.propertyId}`);
-  await buyer.put(`/me/saved/${made.large!.propertyId}`);
-  expect(ids(await buyer.get("/me/saved"))).toEqual([made.large!.propertyId]);
-  expect((await buyer.get(`/properties/${made.large!.propertyId}`)).body.saved).toBe(true);
-  await buyer.delete(`/me/saved/${made.large!.propertyId}`);
-  expect((await buyer.get("/me/saved")).body.items).toEqual([]);
-
-  const order = [made.rent!.propertyId, made.cheap!.propertyId];
-  const compared = await buyer.put("/me/comparison", { properties: order });
-  expect(compared.body.items.map((item: { id: string }) => item.id)).toEqual(order);
-  expect((await buyer.put("/me/comparison", { properties: [order[0], order[0]] })).status).toBe(400);
-  expect((await t.client().get(`/properties?ids=${order.join(",")}`)).body.items).toHaveLength(2);
-
-  const saved = await buyer.post("/me/searches", { name: "Near work", filters: { intent: "sale", bedrooms: "2" } });
-  expect(saved.status).toBe(201);
-  expect((await buyer.post("/me/searches", { name: "Bad", filters: { caste: "x" } })).status).toBe(400);
-  expect((await seller.patch(`/me/searches/${saved.body.id}`, { frequency: "off" })).status).toBe(404);
-  expect((await buyer.patch(`/me/searches/${saved.body.id}`, { frequency: "off" })).body.frequency).toBe("off");
 });
 
 test("distances are given as straight lines, with nearby places", async () => {
