@@ -1,6 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import { AppError } from "../../errors.ts";
 import { change, idParam, signedIn } from "../../http.ts";
+import { shownCards, visibility } from "../../visibility.ts";
 import { propertyCards } from "./query.ts";
 
 export function saved(app: FastifyInstance) {
@@ -10,13 +11,14 @@ export function saved(app: FastifyInstance) {
   app.put("/me/saved/:id", async (request, reply) => {
     const { id } = idParam.parse(request.params);
     await change(request, async (trx, person) => {
-      const property = await trx
-        .selectFrom("property")
-        .where("id", "=", id)
-        .where("status", "!=", "merged")
-        .select("id")
+      const kept = await trx
+        .selectFrom("savedProperty")
+        .where("accountId", "=", person.id)
+        .where("propertyId", "=", id)
+        .select("propertyId")
         .executeTakeFirst();
-      if (!property) throw new AppError("NOT_FOUND");
+      if (kept) return;
+      if ((await visibility(trx, id)).page !== "public") throw new AppError("NOT_FOUND");
       await trx
         .insertInto("savedProperty")
         .values({ accountId: person.id, propertyId: id })
@@ -34,7 +36,7 @@ export function saved(app: FastifyInstance) {
     return reply.status(204).send();
   });
 
-  app.get("/me/saved", async (request) => {
+  app.get("/me/saved", { config: { reads: "page" } }, async (request) => {
     const person = signedIn(request);
     const rows = await db
       .selectFrom("savedProperty")
@@ -43,6 +45,6 @@ export function saved(app: FastifyInstance) {
       .orderBy("savedAt", "desc")
       .limit(200)
       .execute();
-    return { items: await cards(rows.map((row) => row.propertyId)) };
+    return { items: await shownCards(db, await cards(rows.map((row) => row.propertyId))) };
   });
 }
