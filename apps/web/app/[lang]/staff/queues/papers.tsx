@@ -1,0 +1,79 @@
+"use client";
+
+import { useState } from "react";
+import { Problem } from "@/components/forms";
+import ui from "@/components/ui.module.css";
+import { useAction } from "@/components/use";
+import { api } from "@/lib/api";
+import type { Language } from "@/lib/site";
+import { pick } from "@/lib/text";
+import { Decide } from "../decide";
+import { Facts, type Row } from "./complaints";
+
+export const passFailChoices = (t: ReturnType<typeof pick>) => [
+  { label: t("Pass", "सही है"), body: { result: "passed" } },
+  { label: t("Do not pass", "सही नहीं"), body: { result: "failed" }, danger: true },
+];
+
+/** Opens one paper for one stated reason. The server writes both down. */
+export function Paper({ lang, id }: { lang: Language; id: string | null }) {
+  const t = pick(lang);
+  const { busy, error, run } = useAction();
+  const [url, setUrl] = useState<string | null>(null);
+  if (!id) return null;
+  return (
+    <div className={ui.row}>
+      {url ? (
+        <a href={url} target="_blank" rel="noreferrer">
+          {t("Open the paper (5 minutes)", "कागज़ खोलें (5 मिनट)")}
+        </a>
+      ) : (
+        <button
+          type="button"
+          className={`${ui.button} ${ui.quiet}`}
+          disabled={busy}
+          onClick={() =>
+            run(async () => {
+              await api("/staff/access", {
+                method: "POST",
+                body: { subjectType: "document", subjectId: id, reason: "Review of this waiting check" },
+              });
+              setUrl((await api<{ url: string }>(`/documents/${id}/link`)).url);
+            })
+          }
+        >
+          {t("Ask to see the paper", "कागज़ देखने की अनुमति लें")}
+        </button>
+      )}
+      {error?.code === "NOT_FOUND" ? (
+        <p role="status">
+          {t(
+            "The paper is still being prepared. Try again in a moment.",
+            "कागज़ अभी तैयार हो रहा है। थोड़ी देर में फिर कोशिश करें।",
+          )}
+        </p>
+      ) : (
+        <Problem error={error} lang={lang} />
+      )}
+    </div>
+  );
+}
+
+export function PaperRow({ lang, row, done }: { lang: Language; row: Row; done: () => void }) {
+  const t = pick(lang);
+  const passFail = passFailChoices(t);
+  return (
+    <>
+      <h2>{row.kind.replaceAll("_", " ")}</h2>
+      <Facts
+        rows={[
+          [t("Seller", "विक्रेता"), row.seller],
+          [t("Address", "पता"), row.typedAddress],
+          [t("Khasra", "खसरा"), row.details?.identity?.khasra],
+        ]}
+      />
+      <Paper lang={lang} id={row.documentId} />
+      <Decide lang={lang} path={`/staff/papers/${row.id}/decision`} done={done} choices={passFail} />
+    </>
+  );
+}
