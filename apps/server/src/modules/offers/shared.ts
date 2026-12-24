@@ -1,3 +1,4 @@
+import type { FastifyRequest } from "fastify";
 import { z } from "zod";
 import { sql, type Trx } from "../../db.ts";
 import { AppError } from "../../errors.ts";
@@ -34,6 +35,13 @@ export async function ownOffer(trx: Trx, person: Person, id: string) {
     .executeTakeFirst();
   if (!offer) throw new AppError("NOT_FOUND");
   return offer;
+}
+
+/** An edit names the version it was made on, so that two tabs cannot overwrite each other. */
+export function checkVersion(request: FastifyRequest, version: number) {
+  const seen = request.headers["if-match"]?.replace(/\D/g, "");
+  if (!seen) throw new AppError("VERSION_NEEDED");
+  if (Number(seen) !== version) throw new AppError("CHANGED", { extra: { version } });
 }
 
 /** Everything the seller still has to do before sending the offer. */
@@ -75,6 +83,7 @@ export async function missing(trx: Trx, offerId: string): Promise<string[]> {
     photos < settings.photosNeeded[LAND.has(offer.type) ? "land" : "building"] && "photos",
     !proof && "authority",
     !checked && "identity",
+    row.publicPlaceAgreedAt === null && "public_place",
   ].filter((item): item is string => Boolean(item));
 }
 
