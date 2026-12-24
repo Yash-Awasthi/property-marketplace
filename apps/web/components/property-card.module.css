@@ -61,6 +61,12 @@
   object-fit: cover;
 }
 
+/* Seen only when a picture is missing and its description shows instead. */
+.media img {
+  color: var(--ink-soft);
+  font-size: 0.875rem;
+}
+
 .media[data-count="2"] img {
   width: calc(50% - 1px);
 }
