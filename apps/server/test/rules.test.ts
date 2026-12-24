@@ -1,6 +1,10 @@
 import { expect, test } from "vitest";
+import { AppError, ERROR_CODES } from "../src/errors.ts";
 import { areaSqft, contains, isSimple, metresBetween, type Point } from "../src/geo.ts";
 import { buildingKey, numberKey, soundKey } from "../src/names.ts";
+import { chhattisgarh } from "../src/seed.ts";
+import { stateRules } from "../src/state-rules.ts";
+import { DIRECT, noticeText, TEMPLATES } from "../src/templates.ts";
 import { textProblems, warningFor } from "../src/words.ts";
 
 test.each([
@@ -82,4 +86,39 @@ test.each([
 
 test("a normal message carries no warning", () => {
   expect(warningFor("Is the flat still available? Can I visit on Sunday at 11?")).toBeNull();
+});
+
+const HINDI = /[\u0900-\u097F]/;
+
+test("every refusal and notice has a text in both languages", () => {
+  const values = { extra: { months: 3, sqft: 2178 } };
+  for (const code of ERROR_CODES) {
+    const error = new AppError(code, values);
+    expect(error.text("en"), code).not.toMatch(/[\u0900-\u097F{}]|NaN/);
+    expect(error.text("hi"), code).toMatch(HINDI);
+    expect(error.text("hi"), code).not.toMatch(/[{}]|NaN/);
+  }
+  for (const name of TEMPLATES) {
+    expect(noticeText(name, "en"), name).not.toMatch(HINDI);
+    expect(noticeText(name, "hi"), name).toMatch(HINDI);
+  }
+  expect([...DIRECT].filter((name) => !TEMPLATES.includes(name))).toEqual([]);
+});
+
+test("a limit set by law is shown as the rule set has it", () => {
+  const deposit = new AppError("DEPOSIT_TOO_HIGH", { extra: { months: 2 } });
+  expect(deposit.message).toContain("2 months");
+  expect(deposit.text("hi")).toContain("2 महीने");
+  expect(new AppError("PLOT_TOO_SMALL", { extra: { sqft: 43_560 } }).message).toContain("43,560 sq ft");
+});
+
+test("an older rule set gets the first values of the newer fields", () => {
+  const { landChecks, boundaryNeeded, officialLinks, registrationFormat, ...older } = chhattisgarh;
+  expect(stateRules.parse(older)).toMatchObject({
+    landChecks: "both",
+    boundaryNeeded: [],
+    officialLinks: [],
+    registrationFormat: { agent: null, project: null },
+  });
+  expect(stateRules.safeParse({ ...older, registrationFormat: { agent: "(", project: null } }).success).toBe(false);
 });

@@ -85,12 +85,14 @@ export async function refuseUnlawful(trx: Trx, offer: Loaded) {
   if (offer.intent === "rent" && deposit && offer.pricePaise && offer.depositPaise) {
     const { district } = await findPlace(trx, offer.localityId);
     if (deposit.districts.includes(district) && offer.depositPaise > offer.pricePaise * deposit.months) {
-      throw new AppError("DEPOSIT_TOO_HIGH", { extra: { mostPaise: offer.pricePaise * deposit.months } });
+      throw new AppError("DEPOSIT_TOO_HIGH", {
+        extra: { mostPaise: offer.pricePaise * deposit.months, months: deposit.months },
+      });
     }
   }
   const { diverted } = offer.details as { diverted?: boolean };
   if (offer.intent === "sale" && offer.type === "farmland" && !diverted && smallestFarmSqft) {
-    if (offer.areaSqft < smallestFarmSqft) throw new AppError("PLOT_TOO_SMALL");
+    if (offer.areaSqft < smallestFarmSqft) throw new AppError("PLOT_TOO_SMALL", { extra: { sqft: smallestFarmSqft } });
   }
   return set;
 }

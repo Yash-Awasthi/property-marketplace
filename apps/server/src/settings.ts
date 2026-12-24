@@ -19,6 +19,40 @@ export const settings = {
   incident: { certInHours: 6, boardHours: 72 },
   trendMinimumRecords: 30,
   documentKeepDays: 365,
+  /** A code or passkey used this recently counts as proof that the person is here. */
+  freshMinutes: 5,
+  staffAccess: { minutes: 30, alarmPerHour: 20 },
+  claimMinutes: 20,
+  administrators: 2,
+  passkeyChallenges: 5,
+  codes: { perRequester: 5, perAddress: 300, newPerAddress: 20 },
+  checkMonths: { identity: 24, business: 12, live_video: 12, site_visit: 12 },
+  checkReminderDays: 30,
+  pauseAfterAskHours: 48,
+  ownerRequests: { perDay: 3, endDays: 30 },
+  saleAnswerDays: 7,
+  visits: { objectHours: 72, proposalsPerDay: 10, doorNumberDays: 30 },
+  /** Metres between the phone of the staff member and the pin. */
+  siteVisitMetres: { land: 200, building: 50 },
+  chatCloseDays: 90,
+  calls: { signSeconds: 15, silentSeconds: 45, keepSignalsSeconds: 30, relayMinutes: 10 },
+  deletionCancelDays: 7,
+  contactStopHours: 72,
+  restriction: { warnings: 3, reviewHours: 48 },
+  storage: { bytes: 3 * 2 ** 30, checkedBytes: 10 * 2 ** 30, perDay: 2 ** 30 },
+  /** Replaces the byte limit of a video below once uploads count what an account stores. */
+  largestVideo: 300 * 2 ** 20,
+  freeDiskShare: 0.15,
+  hiddenFileDays: 30,
+  unusedFileDays: 7,
+  screening: { firstPictures: 10, videoFrameSeconds: 5 },
+  closedPageDays: 90,
+  mapPoints: 200,
+  searchMost: 1000,
+  placeRows: 10,
+  browsersPerAccount: 10,
+  partnerAnswerDays: 2,
+  sending: { atOnce: 10, retryMinutes: [1, 4, 16, 64] },
   upload: {
     photo: { count: 50, bytes: 25 * 2 ** 20 },
     floor_plan: { count: 10, bytes: 25 * 2 ** 20 },
@@ -35,3 +69,47 @@ export const LAND = new Set(["plot", "farmland"]);
 export const UNITS = new Set(["flat", "commercial_unit"]);
 /** Photos that left the site but may be evidence. Their files wait in the held folder. */
 export const KEPT_FILES = ["removed_by_order", "kept_aside"];
+
+/** Text messages for the whole site in one day. The owner sets the sum they can pay. */
+export const smsPerDay = Number(process.env.SMS_PER_DAY || 1000);
+
+/**
+ * New behaviour that can be turned off without a release: SWITCHES="exactPin=off,autoRestrict=off".
+ * Each one keeps the old way for one release.
+ */
+export const switches = {
+  autoRestrict: true,
+  /** A staff decision counts only while the facts it was based on are the same. */
+  checkFingerprints: true,
+  wordsCaste: true,
+  wordsReligion: true,
+  wordsRegion: true,
+  wordsFood: true,
+  wordsMarital: true,
+  /** Off for real people until the lawyer has answered on masked cards. */
+  maskedAadhaar: process.env.NODE_ENV !== "production",
+  ownSchedules: true,
+  exactPin: true,
+  strictPdf: true,
+  /** Sends every new picture to a person instead of the model. */
+  peopleLookFirst: false,
+  publishedOrder: true,
+  jobAvailability: true,
+  jobAlerts: true,
+  jobSignals: true,
+  jobPrices: true,
+  jobTrustReport: true,
+};
+for (const part of (process.env.SWITCHES ?? "").split(",").filter((text) => text.trim())) {
+  const [name = "", value] = part.split("=").map((text) => text.trim());
+  if (!Object.hasOwn(switches, name) || (value !== "on" && value !== "off")) {
+    throw new Error(`SWITCHES: "${part.trim()}" is not a known name with on or off`);
+  }
+  switches[name as keyof typeof switches] = value === "on";
+}
+
+/** Tables that old rows are really deleted from, or "all". For the others the worker only counts them. */
+export const deleteFrom = (process.env.DELETE_FROM ?? (process.env.NODE_ENV === "production" ? "" : "all"))
+  .split(",")
+  .map((name) => name.trim())
+  .filter(Boolean);
