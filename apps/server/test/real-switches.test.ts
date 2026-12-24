@@ -3,6 +3,7 @@ import sharp from "sharp";
 import { afterAll, beforeAll, expect, test, vi } from "vitest";
 import { env } from "../src/env.ts";
 import { SESSION_COOKIE } from "../src/http.ts";
+import { readPhoto } from "../src/processing.ts";
 import { stopReading } from "../src/read-text.ts";
 import { type Client, startTest, type Test } from "./help.ts";
 import { maker } from "./make.ts";
@@ -123,6 +124,8 @@ test("a photo with a phone number is refused, and an ordinary one is accepted", 
     .toBuffer();
   const bad = await make.photo(seller, offer.body.id, sharpSign);
   const good = await make.photo(seller, offer.body.id);
+  // Text is read by a job of its own once a picture is ready.
+  for (const id of [bad, good]) await readPhoto(make.worker, id);
   const { media } = (await seller.get(`/offers/${offer.body.id}`)).body;
   const item = (id: string) => media.find((row: { id: string }) => row.id === id);
   expect(item(bad)).toMatchObject({ state: "rejected", rejectedReason: "contact_in_picture" });
