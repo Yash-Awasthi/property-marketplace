@@ -22,6 +22,7 @@ export async function measureSystem(db: Db) {
     ordersNear: number;
     incidentsNear: number;
     noticesFailed: number;
+    tasksLate: number;
     backupHours: number | null;
   }>`
     select
@@ -33,7 +34,10 @@ export async function measureSystem(db: Db) {
       (select late from open_orders()) as orders_late,
       (select near from open_orders()) as orders_near,
       (select near from open_incidents()) as incidents_near,
-      (select count(*) from notification where sent_at is null and attempts >= 5 and created_at > now() - interval '1 day')::int as notices_failed,
+      (select count(*) from notification where sent_at is null and (result in ('given_up', 'uncertain') or attempts >= 5)
+        and coalesce(next_try_at, handed_over_at, created_at) > now() - interval '1 day')::int as notices_failed,
+      -- Late by more than twice the interval. The scheduler saves the interval beside the last good run.
+      (select count(*) from system_run where ran_at < now() - make_interval(secs => greatest(3 * (details ->> 'every')::int, 300)))::int as tasks_late,
       (select extract(epoch from now() - ran_at) / 3600 from system_run where name = 'backup')::float as backup_hours`.execute(
     db,
   );

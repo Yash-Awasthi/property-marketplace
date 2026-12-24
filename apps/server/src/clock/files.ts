@@ -1,22 +1,22 @@
 import { type Db, sql } from "../db.ts";
-import { enqueue } from "../jobs.ts";
+import { enqueue, mediaJob } from "../jobs.ts";
 import { BATCH } from "./shared.ts";
 
 /** A file whose check kept failing, for example while the scanner was away, is tried again. */
 export async function checkFilesAgain(db: Db): Promise<void> {
   await db.transaction().execute(async (trx) => {
-    for (const [table, job, key] of [
-      ["media", "media.process", "mediaId"],
-      ["document", "document.process", "documentId"],
+    for (const [table, key] of [
+      ["media", "mediaId"],
+      ["document", "documentId"],
     ] as const) {
-      const { rows } = await sql<{ id: string }>`
-        select f.id from ${sql.table(table)} f
+      const { rows } = await sql<{ id: string; kind: string }>`
+        select f.id, f.kind from ${sql.table(table)} f
         where f.state = 'checking' and f.created_at < now() - interval '30 minutes'
-          and not exists (select 1 from pgboss.job j where j.name = ${job} and j.state in ('created', 'retry', 'active') and j.data ->> ${key} = f.id::text)
+          and not exists (select 1 from pgboss.job j where j.name like '%.process' and j.state in ('created', 'retry', 'active') and j.data ->> ${key} = f.id::text)
         order by f.created_at limit ${BATCH}`.execute(trx);
-      for (const { id } of rows) {
-        if (job === "media.process") await enqueue(trx, job, { mediaId: id });
-        else await enqueue(trx, job, { documentId: id });
+      for (const { id, kind } of rows) {
+        if (table === "media") await enqueue(trx, mediaJob(kind), { mediaId: id });
+        else await enqueue(trx, "document.process", { documentId: id });
       }
     }
   });

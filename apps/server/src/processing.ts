@@ -31,10 +31,10 @@ const fromFile = <T>(work: Promise<T>): Promise<T> =>
   });
 
 /** A file that keeps stopping its job, for example by taking all memory, is given up. */
-async function givenUp(db: Db, job: "media.process" | "document.process", key: string, id: string) {
+async function givenUp(db: Db, key: "mediaId" | "documentId", id: string) {
   const { rows } = await sql<{ tries: number }>`
     select coalesce(sum(retry_count + 1), 0)::int as tries from pgboss.job
-    where name = ${job} and state <> 'created' and data ->> ${key} = ${id}`.execute(db);
+    where name like '%.process' and state <> 'created' and data ->> ${key} = ${id}`.execute(db);
   return rows[0]!.tries > TRIES;
 }
 
@@ -124,7 +124,7 @@ export async function processMedia(db: Db, mediaId: string): Promise<void> {
   const incoming = `incoming/${mediaId}`;
   try {
     if (await malwareIn(pathOf(incoming))) throw new Refused("malware");
-    if (await givenUp(db, "media.process", "mediaId", mediaId)) throw new Refused("unreadable");
+    if (await givenUp(db, "mediaId", mediaId)) throw new Refused("unreadable");
     let result: Awaited<ReturnType<typeof processImage>>;
     if (item.kind === "photo" || item.kind === "photo_360" || item.kind === "floor_plan") {
       result = await processImage(mediaId, item.kind, await load(incoming));
@@ -290,7 +290,7 @@ export async function processDocument(db: Db, documentId: string): Promise<void>
   let lookFirst = false;
   if (!refused) {
     try {
-      if (await givenUp(db, "document.process", "documentId", documentId)) throw new Refused("unreadable");
+      if (await givenUp(db, "documentId", documentId)) throw new Refused("unreadable");
       const checked = await checkIdentity(item.kind, pathOf(incoming), contentType!, data);
       lookFirst = checked.lookFirst;
       let kept = checked.covered ?? data;
