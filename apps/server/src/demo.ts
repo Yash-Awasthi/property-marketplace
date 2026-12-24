@@ -330,6 +330,11 @@ export async function addDemo(ownerUrl: string, filesDir: string): Promise<void>
     if (rowCount) return;
     await client.query("begin");
     const ids = {} as Record<Who, string>;
+    const verified = (accountId: string, kind: string, reference: string | null) =>
+      client.query(
+        "insert into verification (account_id, kind, reference, provider, result, checked_at, expires_at) values ($1, $2, $3, 'demonstration', 'passed', now(), now() + interval '1 year')",
+        [accountId, kind, reference],
+      );
     for (const [who, [phone, name]] of Object.entries(DEMO_PEOPLE) as [Who, readonly [string, string]][]) {
       const { rows } = await client.query(
         `insert into account (phone_hash, phone_encrypted, display_name, language, adult_confirmed_at, created_at)
@@ -350,14 +355,13 @@ export async function addDemo(ownerUrl: string, filesDir: string): Promise<void>
       ["owner", ["identity"]],
       ["buyer", ["identity"]],
       ["broker", ["identity", "rera_agent"]],
-      ["builder", ["identity", "business", "rera_project"]],
+      ["builder", ["identity", "business"]],
     ] as const) {
-      for (const kind of kinds) {
-        await client.query(
-          "insert into verification (account_id, kind, provider, result, checked_at, expires_at) values ($1, $2, 'demonstration', 'passed', now(), now() + interval '1 year')",
-          [ids[who], kind],
-        );
-      }
+      for (const kind of kinds) await verified(ids[who], kind, kind === "rera_agent" ? "DEMO-AGENT" : null);
+    }
+    for (const { details } of SAMPLES) {
+      const number = (details as { identity?: { reraNumber?: string } } | undefined)?.identity?.reraNumber;
+      if (number) await verified(ids.builder, "rera_project", number);
     }
     const { rows: rules } = await client.query(
       "select id from state_rule_set where state_code = 'CG' order by version desc limit 1",
@@ -401,8 +405,8 @@ export async function addDemo(ownerUrl: string, filesDir: string): Promise<void>
         const price = rent ? offer.monthly! * 100 : Math.round(offer.lakh! * 100_000) * 100;
         const { rows: made } = await client.query(
           `insert into offer (property_id, seller_id, seller_role, intent, status, price_paise, deposit_paise, maintenance_paise, brokerage_paise,
-             available_from, notice_period_days, description, tribal_land, rule_set_id, authority_checked_at, published_at, availability_confirmed_at)
-           values ($1, $2, $3, $4, 'live', $5, $6, $7, 0, $8, $9, $10, 'no', $11, now(), now() - make_interval(days => $12), now()) returning id`,
+             available_from, notice_period_days, description, tribal_land, rule_set_id, authority_checked_at, published_at, availability_confirmed_at, public_place_agreed_at, public_place_text)
+           values ($1, $2, $3, $4, 'live', $5, $6, $7, 0, $8, $9, $10, 'no', $11, now(), now() - make_interval(days => $12), now(), now(), 'demo') returning id`,
           [
             propertyId,
             ids[offer.who],
@@ -419,14 +423,26 @@ export async function addDemo(ownerUrl: string, filesDir: string): Promise<void>
           ],
         );
         const offerId = made[0].id;
-        await client.query(
-          "insert into authority (offer_id, kind, result, checked_at) values ($1, $2, 'passed', now())",
-          [offerId, offer.role === "broker" ? "owner_consent" : offer.role === "builder" ? "rera_project" : "title"],
-        );
+        const papers = {
+          owner: ["title"],
+          representative: ["power_of_attorney", "title"],
+          broker: ["owner_consent", "title"],
+          builder: [sample.type === "project" ? "rera_project" : "title"],
+        }[offer.role as string]!;
+        for (const kind of papers) {
+          await client.query(
+            "insert into authority (offer_id, kind, granted_by, result, checked_at) values ($1, $2, $3, 'passed', now())",
+            [offerId, kind, offer.role === "broker" ? ids.owner : null],
+          );
+        }
         if (land) {
           await client.query(
-            "insert into live_video_check (offer_id, reviewer_id, completed_at, result) values ($1, $2, now(), 'passed')",
+            "insert into live_video_check (offer_id, reviewer_id, completed_at, result, expires_at) values ($1, $2, now(), 'passed', now() + interval '1 year')",
             [offerId, ids.reviewer],
+          );
+          await client.query(
+            "insert into site_visit (offer_id, staff_id, visited_at, latitude, longitude, result, expires_at) values ($1, $2, now(), $3, $4, 'passed', now() + interval '1 year')",
+            [offerId, ids.reviewer, latitude, longitude],
           );
         }
         for (let view = 0; view < DRAWINGS_EACH; view++) {
