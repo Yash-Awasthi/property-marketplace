@@ -7,38 +7,65 @@ import { plain, soundKey } from "../names.ts";
 import { settings } from "../settings.ts";
 import { stateRules } from "../state-rules.ts";
 
+/** A place and everything inside it: a city has its localities, a district its cities. */
+export const insideOf = (id: string) => sql<string>`(with recursive inside(id) as (
+  select ${id}::uuid union select l.id from locality l join inside i on l.parent_id = i.id) select id from inside)`;
+
+/** Exact names first, then the start of a name, then the same sound, then what only resembles it. */
+function placeSearch(q: string) {
+  const text = plain(q).toLowerCase();
+  const sound = soundKey(q);
+  const starts = `${text.replace(/[\\%_]/g, "\\$&")}%`;
+  // Each branch can use an index. Two sounds are too few for one unless they start a word.
+  const sounding =
+    sound.length > 2
+      ? [sql<boolean>`search_keys like ${`%${sound}%`}`, sql<boolean>`${sound} <% search_keys`]
+      : sound.length > 1
+        ? [sql<boolean>`search_keys like ${`${sound}%`}`, sql<boolean>`search_keys like ${`% ${sound}%`}`]
+        : [];
+  const matches = [
+    sql<boolean>`name_en ilike ${starts}`,
+    sql<boolean>`name_hi ilike ${starts}`,
+    sql<boolean>`${text} <% name_en`,
+    sql<boolean>`${text} <% name_hi`,
+    ...sounding,
+  ];
+  const tier = sql`case
+    when lower(name_en) = ${text} or lower(name_hi) = ${text}
+      or exists (select 1 from unnest(aliases) a where lower(a) = ${text}) then 0
+    when name_en ilike ${starts} or name_hi ilike ${starts}
+      or exists (select 1 from unnest(aliases) a where a ilike ${starts}) then 1
+    when ${sound} <> '' and ' ' || search_keys || ' ' like ${`% ${sound} %`} then 2
+    when ${sound} <> '' and ' ' || search_keys like ${`% ${sound}%`} then 3
+    else 4 end`;
+  const size = sql`case kind when 'city' then 0 when 'locality' then 1 when 'district' then 2 else 3 end`;
+  const likeness = sql`greatest(similarity(name_en, ${text}), similarity(coalesce(name_hi, ''), ${text}),
+    word_similarity(${sound}, search_keys))`;
+  return { matches, tier, size, likeness };
+}
+
 export async function places(app: FastifyInstance) {
   const { db } = app;
 
-  app.get("/localities", async (request) => {
+  app.get("/localities", async (request, reply) => {
     const { q, state } = z
-      .object({ q: z.string().trim().min(1).max(80), state: z.string().length(2).optional() })
+      .object({ q: z.string().trim().min(2).max(80), state: z.string().length(2).optional() })
       .parse(request.query);
-    const text = plain(q).toLowerCase();
-    const sound = soundKey(q);
-    const starts = `${text.replace(/[\\%_]/g, "\\$&")}%`;
+    const { matches, tier, size, likeness } = placeSearch(q);
     const items = await db
       .selectFrom("locality")
       .$if(state !== undefined, (query) => query.where("stateCode", "=", state!))
-      .where((eb) =>
-        eb.or([
-          eb("nameEn", "ilike", starts),
-          eb("nameHi", "ilike", starts),
-          sql<boolean>`${text} <% name_en`,
-          ...(sound.length > 1
-            ? [sql<boolean>`search_keys like ${`%${sound}%`}`, sql<boolean>`${sound} <% search_keys`]
-            : []),
-        ]),
-      )
-      .select(["id", "nameEn", "nameHi", "district", "tehsil", "stateCode", "latitude", "longitude"])
-      .orderBy(sql`(name_en ilike ${starts} or name_hi ilike ${starts})`, "desc")
-      .orderBy(
-        sql`greatest(similarity(name_en, ${text}), similarity(coalesce(name_hi, ''), ${text}), word_similarity(${sound}, search_keys))`,
-        "desc",
-      )
+      .where((eb) => eb.or(matches))
+      .select(["id", "kind", "parentId", "nameEn", "nameHi", "district", "tehsil", "stateCode"])
+      .select(["latitude", "longitude"])
+      .orderBy(tier)
+      .orderBy(size)
+      .orderBy(likeness, "desc")
       .orderBy("nameEn")
       .limit(10)
       .execute();
+    // The same for everybody, and asked again with each letter that is typed and taken back.
+    reply.header("cache-control", "public, max-age=60");
     return { items };
   });
 
@@ -47,14 +74,15 @@ export async function places(app: FastifyInstance) {
     const place = await db
       .selectFrom("locality")
       .where("id", "=", id)
-      .select(["id", "nameEn", "nameHi", "district", "tehsil", "stateCode", "latitude", "longitude", "radiusKm"])
+      .select(["id", "kind", "parentId", "nameEn", "nameHi", "district", "tehsil", "stateCode"])
+      .select(["latitude", "longitude", "radiusKm"])
       .executeTakeFirst();
     if (!place) throw new AppError("NOT_FOUND");
     const counts = await db
       .selectFrom("offer")
       .innerJoin("property", "property.id", "offer.propertyId")
       .where("offer.status", "=", "live")
-      .where("property.localityId", "=", id)
+      .where("property.localityId", "in", insideOf(id))
       .groupBy("offer.intent")
       .select(["offer.intent", sql<number>`count(distinct property.id)`.as("properties")])
       .execute();
