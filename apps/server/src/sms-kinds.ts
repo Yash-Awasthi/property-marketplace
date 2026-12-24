@@ -26,9 +26,9 @@ export const templateName = (kind: string, language: string) => (language === "h
 /** Every SMS the program can send as it is set up, by the name of its registered template. */
 export function smsNeeded(byEmail: readonly string[], alertContact?: string): string[] {
   return [
-    // These two are written in English only, so far.
+    // Written in English only, so far.
     "sign_in_code",
-    ...(byEmail.includes("broker_request") ? [] : ["broker_request"]),
+    ...(byEmail.includes("broker_request") ? [] : ["broker_request", "broker_request_hi"]),
     ...(alertContact && !alertContact.includes("@") ? ["alert"] : []),
     ...NOTICES.filter((kind) => !byEmail.includes(kind)).flatMap((kind) => [kind, templateName(kind, "hi")]),
   ];
