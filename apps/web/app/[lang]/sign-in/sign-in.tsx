@@ -8,7 +8,14 @@ import { ApiError, api } from "@/lib/api";
 import type { Language } from "@/lib/site";
 import { pick } from "@/lib/text";
 
-type Step = "contact" | "code" | "details";
+type Step = "contact" | "code" | "details" | "notice";
+
+interface Entered {
+  /** A banned person can only appeal and ask for their data. */
+  appealOnly: boolean;
+  /** The privacy notice has changed since this person last read it. */
+  noticeNeeded: boolean;
+}
 
 export function SignIn({ lang, next, development }: { lang: Language; next: string; development: boolean }) {
   const t = pick(lang);
@@ -22,7 +29,21 @@ export function SignIn({ lang, next, development }: { lang: Language; next: stri
   const { busy, error, run, clear } = useAction();
   useEffect(() => setPasskeys("PublicKeyCredential" in window), []);
 
-  const done = () => location.replace(next);
+  const done = ({ appealOnly, noticeNeeded }: Entered) => {
+    if (appealOnly) location.replace(`/${lang}/appeal`);
+    else if (noticeNeeded) setStep("notice");
+    else location.replace(next);
+  };
+  const agree = () =>
+    run(async () => {
+      await api("/me/consents", { method: "POST", body: { purpose: "service", given: true } });
+      location.replace(next);
+    });
+  const leave = () =>
+    run(async () => {
+      await api("/auth/sessions/current", { method: "DELETE" });
+      setStep("contact");
+    });
 
   const ask = async (event?: FormEvent) => {
     event?.preventDefault();
@@ -42,11 +63,11 @@ export function SignIn({ lang, next, development }: { lang: Language; next: stri
     event.preventDefault();
     await run(async () => {
       try {
-        await api("/auth/sessions", {
+        const entered = await api<Entered>("/auth/sessions", {
           method: "POST",
           body: { contact, code: code.replace(/\D/g, ""), language: lang, ...(step === "details" && { name, adult }) },
         });
-        done();
+        done(entered);
       } catch (problem) {
         if (step === "code" && problem instanceof ApiError && problem.code === "DETAILS_NEEDED") setStep("details");
         else throw problem;
@@ -63,8 +84,7 @@ export function SignIn({ lang, next, development }: { lang: Language; next: stri
       );
       const answer = await startAuthentication({ optionsJSON }).catch(() => null);
       if (!answer) return;
-      await api("/auth/passkey-sessions", { method: "POST", body: answer });
-      done();
+      done(await api<Entered>("/auth/passkey-sessions", { method: "POST", body: answer }));
     });
 
   return (
@@ -107,15 +127,33 @@ export function SignIn({ lang, next, development }: { lang: Language; next: stri
           </p>
         </form>
       )}
-      {step !== "contact" && (
+      {step === "notice" && (
+        <div className={`${ui.stack} ${ui.section}`}>
+          <p>
+            {t("Our privacy notice has changed. Please read it:", "हमारी निजता सूचना बदल गई है। कृपया पढ़ें:")}{" "}
+            <a href={`/${lang}/legal/privacy`} target="_blank" rel="noopener">
+              {t("privacy notice", "निजता सूचना")}
+            </a>
+            .
+          </p>
+          <Problem error={error} lang={lang} />
+          <button type="button" className={ui.button} disabled={busy} onClick={agree}>
+            {t("I have read it and agree", "मैंने पढ़ लिया और सहमत हूँ")}
+          </button>
+          <button type="button" className={`${ui.button} ${ui.quiet}`} disabled={busy} onClick={leave}>
+            {t("Sign out", "साइन आउट")}
+          </button>
+        </div>
+      )}
+      {(step === "code" || step === "details") && (
         <form className={`${ui.stack} ${ui.section}`} onSubmit={enter}>
           {step === "code" ? (
             <>
               <Field
                 label={t("6-digit code", "6 अंकों का कोड")}
                 help={t(
-                  `Sent to ${contact}. It works for 5 minutes. Never read it out to anyone.`,
-                  `${contact} पर भेजा गया। 5 मिनट तक चलेगा। किसी को न बताएँ।`,
+                  `Sent to ${contact}. It works for 5 minutes, in this browser. Never read it out to anyone.`,
+                  `${contact} पर भेजा गया। 5 मिनट तक, इसी ब्राउज़र में चलेगा। किसी को न बताएँ।`,
                 )}
               >
                 {(field) => (

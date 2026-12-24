@@ -17,6 +17,8 @@ export const CATEGORIES = {
   impersonation: hours.urgentHours,
   illegal_content: hours.takedownHours,
   fraud: hours.resolveDays * 24,
+  /** An account of a person under 18. A reviewer closes it, and nothing is asked of the child. */
+  under_age: hours.urgentHours,
   fake_listing: hours.resolveDays * 24,
   already_sold: hours.resolveDays * 24,
   wrong_details: hours.resolveDays * 24,

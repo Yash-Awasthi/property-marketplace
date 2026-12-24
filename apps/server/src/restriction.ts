@@ -39,6 +39,10 @@ const TABLE: Record<Who, string[]> = {
     "POST /offers/:id/appeal",
     "POST /complaints/:number/appeal",
     "DELETE /auth/sessions/:id",
+    "POST /auth/fresh/codes",
+    "POST /auth/fresh",
+    "POST /auth/fresh/passkey/new",
+    "POST /auth/fresh/passkey",
   ],
   leaving: [
     "POST /auth/passkeys/new",

@@ -25,8 +25,9 @@ export async function startTest() {
   const app = await buildApp(db);
   await app.ready();
 
-  function client(cookie?: string) {
-    const ip = `10.${digits(2)}.${digits(2)}.${digits(2)}`;
+  function client(cookie?: string, ip = `10.${digits(2)}.${digits(2)}.${digits(2)}`) {
+    /** What the server remembers about this browser apart from the session, such as the code it asked for. */
+    const jar = new Map<string, string>(cookie ? [[SESSION_COOKIE, cookie]] : []);
     const call = async (
       method: Method,
       url: string,
@@ -41,7 +42,7 @@ export async function startTest() {
         headers: {
           origin: env.SITE_URL,
           "accept-language": "en",
-          ...(cookie && { cookie: `${SESSION_COOKIE}=${cookie}` }),
+          ...(jar.size && { cookie: [...jar].map(([name, value]) => `${name}=${value}`).join("; ") }),
           // The website sends one with every change, so every test does too.
           ...(method !== "GET" && { "idempotency-key": crypto.randomUUID() }),
           ...(raw && { "content-type": "application/octet-stream" }),
@@ -49,6 +50,10 @@ export async function startTest() {
         },
         ...(body !== undefined && { payload: body as object }),
       });
+      for (const { name, value } of response.cookies) {
+        // A test keeps the session it was given, also after the server has ended it.
+        if (name !== SESSION_COOKIE && name !== "signed_in") jar.set(name, value);
+      }
       const json = String(response.headers["content-type"]).includes("json");
       return {
         status: response.statusCode,

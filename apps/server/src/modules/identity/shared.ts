@@ -1,12 +1,13 @@
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
-import { decrypt, keyedHashes, newToken, sha256 } from "../../crypto.ts";
-import { sql, type Trx } from "../../db.ts";
+import { decrypt, keyedHash, keyedHashes, newToken, sha256 } from "../../crypto.ts";
+import { type Db, sql, type Trx } from "../../db.ts";
 import { env } from "../../env.ts";
 import { AppError } from "../../errors.ts";
 import { SESSION_COOKIE } from "../../http.ts";
 import { notify } from "../../notify.ts";
 import { recordSecurity } from "../../security.ts";
+import { NOTICE_VERSION } from "../../settings.ts";
 
 export const contact = z
   .string()
@@ -24,8 +25,9 @@ export const contact = z
   });
 
 export const language = z.enum(["hi", "en"]);
-export const NOTICE_VERSION = "2026-12-draft";
 const DAY = 86_400;
+const KNOWN = env.NODE_ENV === "production" ? "__Host-known" : "known_browser";
+const cookie = { path: "/", sameSite: "lax", secure: env.NODE_ENV === "production" } as const;
 
 /** The account that signs in with this contact, also when it was saved with an earlier key. */
 export async function accountOf(trx: Trx, value: string): Promise<string | null> {
@@ -44,7 +46,33 @@ export async function ownContact(trx: Trx) {
   };
 }
 
-/** Opens a session and gives the browser its cookie. The database keeps only a hash of it. */
+/** A person is asked again when the privacy notice has a new version. */
+export async function noticeNeeded(db: Db, accountId: string): Promise<boolean> {
+  const last = await db
+    .selectFrom("consent")
+    .where("accountId", "=", accountId)
+    .where("purpose", "=", "service")
+    .select(["noticeVersion", "given"])
+    .orderBy("recordedAt", "desc")
+    .limit(1)
+    .executeTakeFirst();
+  return !last?.given || last.noticeVersion !== NOTICE_VERSION;
+}
+
+/** Marks this browser as known to the account. Without the mark a sign-in is announced as a new device. */
+function rememberBrowser(request: FastifyRequest, reply: FastifyReply, accountId: string): boolean {
+  const marks = (request.cookies[KNOWN] ?? "").split(".").filter(Boolean);
+  const mine = keyedHashes(`known:${accountId}`).map((hash) => hash.toString("base64url"));
+  const others = marks.filter((mark) => !mine.includes(mark));
+  const value = [keyedHash(`known:${accountId}`).toString("base64url"), ...others].slice(0, 5).join(".");
+  reply.setCookie(KNOWN, value, { ...cookie, httpOnly: true, maxAge: 365 * DAY });
+  return others.length < marks.length;
+}
+
+/**
+ * Opens a session and gives the browser its cookie. The database keeps only a hash of it.
+ * A banned person gets a short session that opens only the appeal and their own data.
+ */
 export async function startSession(
   trx: Trx,
   request: FastifyRequest,
@@ -63,7 +91,9 @@ export async function startSession(
       eb.exists(eb.selectFrom("session").where("accountId", "=", accountId).select("session.id")).as("returning"),
     ])
     .executeTakeFirstOrThrow();
-  if (account.status === "suspended" || account.status === "deleted") throw new AppError("ACCOUNT_CLOSED");
+  if (account.status === "deleted") throw new AppError("ACCOUNT_CLOSED");
+  const appealOnly = account.status === "suspended";
+  const days = appealOnly ? 1 : 30;
   const token = newToken();
   const session = await trx
     .insertInto("session")
@@ -71,27 +101,30 @@ export async function startSession(
       accountId,
       tokenHash: sha256(token),
       withPasskey,
+      scope: appealOnly ? "appeal" : "full",
       device: request.headers["user-agent"]?.slice(0, 200) ?? null,
-      expiresAt: sql`now() + interval '30 days'`,
+      expiresAt: sql`now() + make_interval(days => ${days})`,
     })
     .returning("id")
     .executeTakeFirstOrThrow();
-  await recordSecurity(trx, request, "sign_in", accountId, { withPasskey, session: session.id });
-  if (account.returning) await notify(trx, accountId, "security", "new_sign_in", session.id);
-  reply.setCookie(SESSION_COOKIE, token, {
-    path: "/",
-    httpOnly: true,
-    sameSite: "lax",
-    secure: env.NODE_ENV === "production",
-    maxAge: 30 * DAY,
-  });
+  await recordSecurity(trx, request, "sign_in", accountId, { withPasskey, session: session.id, appealOnly });
+  const known = rememberBrowser(request, reply, accountId);
+  if (account.returning && !known) await notify(trx, accountId, "security", "new_sign_in", session.id);
+  reply.setCookie(SESSION_COOKIE, token, { ...cookie, httpOnly: true, maxAge: days * DAY });
   // Readable by pages, so they know to ask for the account. It proves nothing.
-  reply.setCookie("signed_in", "1", { path: "/", sameSite: "lax", maxAge: 30 * DAY });
-  return { id: account.id, name: account.name, language: account.language };
+  reply.setCookie("signed_in", "1", { ...cookie, maxAge: days * DAY });
+  return {
+    id: account.id,
+    name: account.name,
+    language: account.language,
+    appealOnly,
+    noticeNeeded: !appealOnly && (await noticeNeeded(trx, accountId)),
+  };
 }
 
+/** A browser drops a __Host- cookie only when it is cleared with the attributes it was set with. */
 export const forget = (reply: FastifyReply) => {
-  reply.clearCookie(SESSION_COOKIE, { path: "/" }).clearCookie("signed_in", { path: "/" });
+  reply.clearCookie(SESSION_COOKIE, { ...cookie, httpOnly: true }).clearCookie("signed_in", cookie);
 };
 
 export const readNominee = async (trx: Trx) => {

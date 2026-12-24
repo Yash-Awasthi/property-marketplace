@@ -240,6 +240,7 @@ export const CATEGORIES = {
   discrimination: ["Refused by religion, caste or region", "धर्म, जाति या क्षेत्र के कारण मना किया"],
   impersonation: ["Someone pretends to be another person", "कोई किसी और का रूप ले रहा है"],
   intimate_content: ["Private or sexual pictures", "निजी या अश्लील तस्वीरें"],
+  under_age: ["The account of a person under 18", "18 साल से कम उम्र के व्यक्ति का खाता"],
   copied_media: ["Copied photos or videos", "चुराई हुई फ़ोटो या वीडियो"],
   illegal_content: ["Something else unlawful", "कोई और गैरकानूनी बात"],
   privacy: ["My personal information", "मेरी निजी जानकारी"],
