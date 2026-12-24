@@ -4,12 +4,15 @@ export default defineConfig({
   testDir: "e2e",
   globalSetup: "./e2e/stack.ts",
   fullyParallel: true,
-  workers: 4,
+  // The free runner of a private repository has two cores.
+  workers: process.env.CI ? 2 : 4,
   forbidOnly: !!process.env.CI,
   reporter: "line",
   timeout: 60_000,
   use: {
-    baseURL: "http://localhost:4312",
+    // Each worker reads this file again, after the global setup has run, so the setup may set E2E_URL.
+    baseURL: process.env.E2E_URL ?? "http://localhost:4312",
+    trace: "retain-on-failure",
     locale: "en-IN",
     timezoneId: "Asia/Kolkata",
     actionTimeout: 10_000,
