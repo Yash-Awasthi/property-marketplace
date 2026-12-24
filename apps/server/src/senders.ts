@@ -2,6 +2,7 @@ import * as webpush from "web-push";
 import { decrypt } from "./crypto.ts";
 import type { Db } from "./db.ts";
 import { env } from "./env.ts";
+import { countSms } from "./limits.ts";
 import { DEFAULT_CHANNELS, oneMessage, type Topic } from "./notify.ts";
 import { type Delivery, deliverText } from "./sms.ts";
 import { noticeText } from "./templates.ts";
@@ -96,7 +97,10 @@ export async function deliver(db: Db, notice: Notice): Promise<Delivery> {
   const kind = notice.template === "broker_request" ? "broker_request_notice" : notice.template;
   const by = async (channel: "sms" | "email"): Promise<Delivery> => {
     const address = channel === "sms" ? account.phoneEncrypted : account.emailEncrypted;
-    return address ? deliverText(decrypt(address), text, kind, language) : "no_address";
+    if (!address) return "no_address";
+    const costs = channel === "sms" && env.SMS_PROVIDER !== "off" && !env.SMS_BY_EMAIL.includes(kind);
+    if (costs && !(await countSms(db))) return "not_set_up";
+    return deliverText(decrypt(address), text, kind, language);
   };
   const channel = notice.channel === "sms" ? "sms" : "email";
   const other = channel === "sms" ? "email" : "sms";

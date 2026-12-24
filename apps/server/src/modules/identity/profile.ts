@@ -1,7 +1,9 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
+import { asAccount } from "../../db.ts";
 import { change, signedIn } from "../../http.ts";
-import { language } from "./shared.ts";
+import { storageOf } from "../../storage.ts";
+import { language, noticeNeeded } from "./shared.ts";
 
 export function profile(app: FastifyInstance) {
   const { db } = app;
@@ -21,7 +23,16 @@ export function profile(app: FastifyInstance) {
       .where("id", "=", person.id)
       .select(["quietFrom", "quietTo"])
       .executeTakeFirstOrThrow();
-    return { id: person.id, name: person.name, language: person.language, roles: person.roles, checks, ...settings };
+    return {
+      id: person.id,
+      name: person.name,
+      language: person.language,
+      roles: person.roles,
+      checks,
+      ...settings,
+      noticeNeeded: person.state !== "suspended" && (await noticeNeeded(db, person.id)),
+      storage: await asAccount(db, person.id, (trx) => storageOf(trx, person.id)),
+    };
   });
 
   app.patch("/me", async (request) => {

@@ -43,6 +43,8 @@ export default defineConfig({
             TEST_CRASH_API_PORT: crashApi,
             FILES_DIR: join(folder, "files"),
             DEV_INBOX: "on",
+            // All test files share one day.
+            SMS_PER_DAY: "50000",
             READ_PICTURES: "off",
             STAFF_PASSKEY: "off",
             METRICS_TOKEN: "test-only-metrics-token-0000",

@@ -84,13 +84,18 @@ afterAll(async () => {
 }, 30_000);
 
 async function signIn(phone: string) {
+  let asked = "";
   const send = (path: string, body: object) =>
     fetch(url + path, {
       method: "POST",
-      headers: { "content-type": "application/json", origin: SITE },
+      headers: { "content-type": "application/json", origin: SITE, cookie: asked },
       body: JSON.stringify(body),
     });
-  await send("/auth/codes", { contact: phone });
+  const sent = await send("/auth/codes", { contact: phone });
+  asked = sent.headers
+    .getSetCookie()
+    .map((value) => value.split(";")[0])
+    .join("; ");
   const { text } = (await (await fetch(`${url}/dev/last-text?to=${encodeURIComponent(phone)}`)).json()) as {
     text: string;
   };

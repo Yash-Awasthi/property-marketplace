@@ -40,7 +40,7 @@ test("a ban needs two people, ends sessions and hides offers", async () => {
   await two.post(`/staff/approvals/${asked.body.id}`, { decision: "approved" });
   expect((await seller.get("/me")).status).toBe(401);
   expect((await t.client().get(`/properties/${propertyId}`)).body.available).toBe(false);
-  await t.client().post("/auth/codes", { contact: seller.phone });
-  const back = await t.client().post("/auth/sessions", { contact: seller.phone, code: t.codeFor(seller.phone) });
-  expect(back.body.code).toBe("ACCOUNT_CLOSED");
+  const back = await t.signIn("Banned", seller.phone);
+  expect((await back.get("/me")).status).toBe(200);
+  expect((await back.get("/conversations")).body.code).toBe("APPEAL_ONLY");
 });

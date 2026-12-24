@@ -2,21 +2,31 @@ import type { FastifyRequest } from "fastify";
 import { type Db, sql } from "./db.ts";
 import { env } from "./env.ts";
 import { AppError } from "./errors.ts";
+import { smsPerDay } from "./settings.ts";
 
-/** Counts a try against a limit. The count is kept even if the request then fails. */
-export async function limit(db: Db, bucket: string, most: number, seconds: number): Promise<void> {
-  const { hits, wait } = await db
+/** Counts a try and says how many there are. The count is kept even if the request then fails. */
+export const count = (db: Db, bucket: string, seconds: number, by = 1) =>
+  db
     .insertInto("rateLimit")
-    .values({ bucket, hits: 1, resetsAt: sql`now() + make_interval(secs => ${seconds})` })
+    .values({ bucket, hits: by, resetsAt: sql`now() + make_interval(secs => ${seconds})` })
     .onConflict((conflict) =>
       conflict.column("bucket").doUpdateSet({
-        hits: sql`case when rate_limit.resets_at < now() then 1 else rate_limit.hits + 1 end`,
+        hits: sql`case when rate_limit.resets_at < now() then excluded.hits else rate_limit.hits + excluded.hits end`,
         resetsAt: sql`case when rate_limit.resets_at < now() then excluded.resets_at else rate_limit.resets_at end`,
       }),
     )
     .returning(["hits", sql<number>`ceil(extract(epoch from resets_at - now()))::int`.as("wait")])
     .executeTakeFirstOrThrow();
+
+export async function limit(db: Db, bucket: string, most: number, seconds: number): Promise<void> {
+  const { hits, wait } = await count(db, bucket, seconds);
   if (hits > most) throw new AppError("TOO_MANY", { extra: { retryAfter: wait } });
+}
+
+/** One row for each day in India. metrics.ts reads it too, and tells the person on call. */
+export async function countSms(db: Db): Promise<boolean> {
+  const day = new Date(Date.now() + 5.5 * 3_600_000).toISOString().slice(0, 10);
+  return (await count(db, `sms:${day}`, 2 * 86_400)).hits <= smsPerDay;
 }
 
 /** Reads in one minute. Many people share one address in a mobile network, so an address may do more than a person. */
