@@ -49,6 +49,26 @@ export function distance(metres: number, lang: Language): string {
   return `${(metres / 1000).toLocaleString("en-IN", { maximumFractionDigits: 1 })} ${lang === "hi" ? "कि.मी." : "km"}`;
 }
 
+/** A wait, rounded up so that nobody comes back too early. */
+export function duration(seconds: number, lang: Language): string {
+  const [size, one, many, hindiOne, hindiMany] =
+    seconds < 60
+      ? ([1, "second", "seconds", "सेकंड", "सेकंड"] as const)
+      : seconds < 3600
+        ? ([60, "minute", "minutes", "मिनट", "मिनट"] as const)
+        : ([3600, "hour", "hours", "घंटा", "घंटे"] as const);
+  const count = Math.max(1, Math.ceil(seconds / size));
+  const word = lang === "hi" ? (count === 1 ? hindiOne : hindiMany) : count === 1 ? one : many;
+  return `${count} ${word}`;
+}
+
+/** Names that are written the same way in Hindi text. */
+const SAME_IN_HINDI = new Set(["ULPIN", "RERA", "PIN", "SMS", "UPI", "GST", "Matterport", "Kuula", "YouTube"]);
+
+/** The English words left in a text that should be Hindi. */
+export const englishWords = (text: string): string[] =>
+  (text.replace(/\S+@\S+|https?:\S+/g, "").match(/[A-Za-z]{2,}/g) ?? []).filter((word) => !SAME_IN_HINDI.has(word));
+
 /** Turns "45,00,000", "45 lakh" and "1.2 cr" into paise. */
 export function parseMoney(text: string): number | null {
   const plain = text
