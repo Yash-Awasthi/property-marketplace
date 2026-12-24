@@ -19,7 +19,12 @@ const checkOf = (body: { checks: { kind: string; result: string; reason: string 
 
 test("a home goes from draft to public only after every check", async () => {
   const seller = await t.signIn("Owner Asha");
-  const made = await seller.post("/offers", { intent: "sale", sellerRole: "owner", property: await make.home() });
+  const made = await seller.post("/offers", {
+    publicPlace: "1",
+    intent: "sale",
+    sellerRole: "owner",
+    property: await make.home(),
+  });
   const early = await seller.post(`/offers/${made.body.id}/submit`);
   expect(early).toMatchObject({ status: 422, body: { code: "INCOMPLETE" } });
   expect(early.body.missing).toEqual(["price", "tribal_land", "photos", "authority", "identity"]);
@@ -220,6 +225,7 @@ test("a claim without proof hides nothing", async () => {
   const { propertyId, offerId } = await make.live(owner);
   await make.verify(claimant);
   const made = await claimant.post("/offers", {
+    publicPlace: "1",
     intent: "sale",
     sellerRole: "owner",
     propertyId,

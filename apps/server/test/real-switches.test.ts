@@ -113,7 +113,12 @@ test("staff work opens for every role only after a sign-in with a passkey", asyn
 
 test("a photo with a phone number is refused, and an ordinary one is accepted", { timeout: 120_000 }, async () => {
   const seller = await t.signIn("Sign painter");
-  const offer = await seller.post("/offers", { intent: "sale", sellerRole: "owner", property: await make.home() });
+  const offer = await seller.post("/offers", {
+    publicPlace: "1",
+    intent: "sale",
+    sellerRole: "owner",
+    property: await make.home(),
+  });
   const sharpSign = await sharp(
     Buffer.from(
       `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="400"><rect width="1200" height="400" fill="#fff"/><text x="60" y="230" font-family="Arial" font-size="96" fill="#111">Call 98765 43210</text></svg>`,
