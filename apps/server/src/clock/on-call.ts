@@ -1,0 +1,27 @@
+import { type Db, sql } from "../db.ts";
+import { env } from "../env.ts";
+import { measureSystem } from "../metrics.ts";
+import { sendText } from "../sms.ts";
+
+/** One message an hour at most to the person on call, with everything that is wrong. */
+export async function warnOnCall(db: Db, send = sendText, contact = env.ALERT_CONTACT): Promise<void> {
+  if (!contact) return;
+  const found = await measureSystem(db);
+  const wrong = [
+    found.jobsFailed > 0 && `${found.jobsFailed} jobs failed`,
+    found.oldestJobSeconds > 600 && `jobs wait ${Math.round(found.oldestJobSeconds / 60)} minutes`,
+    found.noticesFailed > 0 && `${found.noticesFailed} notices could not be sent`,
+    found.complaintsLate > 0 && `${found.complaintsLate} complaints are late`,
+    found.ordersNear > 0 && `${found.ordersNear} orders are near or past their time`,
+    found.incidentsNear > 0 && `${found.incidentsNear} incident reports are near or past their time`,
+    env.BACKUP_DIR && (found.backupHours === null || found.backupHours > 26) && "the last backup is too old",
+  ].filter(Boolean);
+  if (!wrong.length) return;
+  await db.transaction().execute(async (trx) => {
+    const { rows } = await sql`
+      insert into system_run (name, ran_at, details) values ('alert', now(), ${JSON.stringify({ wrong })}::jsonb)
+      on conflict (name) do update set ran_at = now(), details = excluded.details
+      where system_run.ran_at < now() - interval '1 hour' returning name`.execute(trx);
+    if (rows.length) await send(contact, `${env.SITE_NAME} needs attention: ${wrong.join(", ")}.`, "alert");
+  });
+}
