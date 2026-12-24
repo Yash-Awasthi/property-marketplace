@@ -9,6 +9,7 @@ import { dayTime } from "@/lib/format";
 import type { Language } from "@/lib/site";
 import { pick, statusName } from "@/lib/text";
 import type { SectionProps } from "../[[...path]]/page";
+import { VisitAnswer } from "./chat/visit-card";
 
 interface Visit {
   id: string;
@@ -19,6 +20,10 @@ interface Visit {
   typedAddress: string;
   otherName: string;
   reviewed: boolean;
+  side: "buyer" | "seller";
+  buyerSaid: "yes" | "no" | null;
+  sellerSaid: "yes" | "no" | null;
+  answerBy: string | null;
 }
 
 interface AboutMe {
@@ -51,6 +56,27 @@ export function Visits({ lang }: SectionProps) {
               <p>
                 {visit.otherName}, <a href={`/${lang}/property/${visit.propertyId}`}>{visit.typedAddress}</a>
               </p>
+              {visit.status === "confirmed" && Date.parse(visit.startsAt) <= Date.now() && (
+                <VisitAnswer
+                  lang={lang}
+                  visit={visit}
+                  side={visit.side}
+                  otherName={visit.otherName}
+                  answerBy={visit.answerBy}
+                  onDone={reload}
+                />
+              )}
+              {visit.status === "proposed" && Date.parse(visit.startsAt) <= Date.now() && (
+                <p>{t("Nobody accepted this time before it passed.", "समय निकलने से पहले इसे किसी ने स्वीकार नहीं किया।")}</p>
+              )}
+              {visit.status === "disputed" && (
+                <p>
+                  {t(
+                    "You two gave different answers. Our staff will look at it and tell you both.",
+                    "आप दोनों के जवाब अलग हैं। हमारे कर्मचारी इसे देखकर आप दोनों को बताएँगे।",
+                  )}
+                </p>
+              )}
               <a href={`/${lang}/account/messages/${visit.conversationId}`}>{t("Open the chat", "बातचीत खोलें")}</a>
               {visit.status === "completed" && !visit.reviewed && <Review lang={lang} visit={visit} onSent={reload} />}
             </li>

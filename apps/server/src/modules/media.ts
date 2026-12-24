@@ -5,17 +5,20 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 import { audit } from "../audit.ts";
 import { decryptFile, same } from "../crypto.ts";
-import { asAccount, type Db, sql } from "../db.ts";
+import { asAccount, type Db, now, sql } from "../db.ts";
 import { env } from "../env.ts";
 import { AppError } from "../errors.ts";
-import { load, openSealed, publicRoot, TooLarge, writePart } from "../files.ts";
-import { change, idParam, languageOf, limit, signedIn } from "../http.ts";
+import { load, openSealed, publicRoot, size, stream, TooLarge, writePart } from "../files.ts";
+import { change, idParam, languageOf, limit, signedIn, staff } from "../http.ts";
 import { enqueue, mediaJob } from "../jobs.ts";
+import { notify } from "../notify.ts";
 import { pageCount, pagePicture } from "../paper-pages.ts";
+import { readLater } from "../processing.ts";
 import { evaluateOffer } from "../publishing.ts";
+import { showFiles } from "../screening.ts";
 import { recordSecurity } from "../security.ts";
 import { KEPT_FILES, settings, switches } from "../settings.ts";
-import { ensureRoom, reserve } from "../storage.ts";
+import { addStored, ensureRoom, reserve } from "../storage.ts";
 import { type AfterCommit, removeMedia } from "../take-down.ts";
 import { ownOffer } from "./offers.ts";
 
@@ -45,6 +48,19 @@ const MASK_NOTICE = {
 
 const mostBytes = (kind: (typeof KINDS)[number]) =>
   kind === "video" || kind === "video_360" ? settings.largestVideo : settings.upload[kind].bytes;
+
+const look = z.discriminatedUnion("result", [
+  z.object({ result: z.literal("passed") }),
+  z.object({ result: z.literal("failed"), reason: z.string().trim().min(5).max(1000) }),
+]);
+const WAITS = ["waiting", "doubtful"];
+const TYPES: Record<string, string> = { webp: "image/webp", mp4: "video/mp4", glb: "model/gltf-binary" };
+
+/** The names of the files of a picture or video. */
+const filesOf = (item: { variants: unknown; publicKey: string | null }) =>
+  [...(item.variants as { url: string }[]).map(({ url }) => url), ...(item.publicKey ? [item.publicKey] : [])].map(
+    (address) => address.slice(address.lastIndexOf("/") + 1),
+  );
 
 /** Turns a shared tour link into the address that may be embedded, or refuses it. */
 export function tourAddress(link: string): string | null {
@@ -138,6 +154,19 @@ export async function media(app: FastifyInstance) {
         .executeTakeFirstOrThrow();
       if (count >= mostFiles) throw new AppError("FILE_REFUSED", { extra: { mostFiles } });
       if (!hostedUrl) await reserve(trx, person.id, body.bytes);
+      // A tour address that staff have not seen yet waits for them.
+      const seen =
+        hostedUrl && !switches.peopleLookFirst
+          ? await trx
+              .selectFrom("media")
+              .where("hostedUrl", "=", hostedUrl)
+              .where("state", "=", "ready")
+              .where("screening", "=", "clear")
+              .where("screenedBy", "is not", null)
+              .select("id")
+              .limit(1)
+              .executeTakeFirst()
+          : undefined;
       const row = await trx
         .insertInto("media")
         .values({
@@ -148,13 +177,131 @@ export async function media(app: FastifyInstance) {
           label: body.label ?? null,
           position: last + 1,
           hostedUrl,
-          state: hostedUrl ? "ready" : "uploading",
+          state: !hostedUrl ? "uploading" : seen ? "ready" : "checking",
+          ...(hostedUrl && {
+            screening: seen ? "clear" : "waiting",
+            screenedAt: now,
+            rejectedReason: seen ? null : "looked_at",
+          }),
         })
         .returning(["id", "state"])
         .executeTakeFirstOrThrow();
       return { ...row, offset: 0 };
     });
     return reply.status(201).send(saved);
+  });
+
+  /** Files that wait for a person, the oldest first. */
+  app.get("/staff/pictures", async (request) => {
+    staff(request, "reviewer");
+    const rows = await db
+      .selectFrom("media")
+      .where("state", "=", "checking")
+      .where("screening", "in", WAITS)
+      .select(["id", "offerId", "kind", "screening", "hostedUrl", "label", "variants", "publicKey", "createdAt"])
+      .orderBy("createdAt")
+      .orderBy("id")
+      .limit(50)
+      .execute();
+    const items = rows.map(({ variants, publicKey, ...item }) => ({
+      ...item,
+      files: filesOf({ variants, publicKey }).map((name) => `/v1/staff/media/${item.id}/file?name=${name}`),
+    }));
+    return { items };
+  });
+
+  app.get("/staff/media/:id/file", async (request, reply) => {
+    staff(request, "reviewer");
+    const { id } = idParam.parse(request.params);
+    const { name } = z.object({ name: z.string().max(40) }).parse(request.query);
+    const item = await db
+      .selectFrom("media")
+      .where("id", "=", id)
+      .where("state", "=", "checking")
+      .where("screening", "in", WAITS)
+      .select(["variants", "publicKey"])
+      .executeTakeFirst();
+    if (!item || !filesOf(item).includes(name)) throw new AppError("NOT_FOUND");
+    const key = `hidden/${id}/${name}`;
+    const length = await size(key).catch(() => {
+      throw new AppError("NOT_FOUND");
+    });
+    return reply
+      .header("content-type", TYPES[name.slice(name.lastIndexOf(".") + 1)])
+      .header("content-length", length)
+      .header("content-security-policy", "default-src 'none'; sandbox")
+      .header("cache-control", "no-store")
+      .send(stream(key));
+  });
+
+  app.post("/staff/media/:id/look", async (request) => {
+    staff(request, "reviewer");
+    const { id } = idParam.parse(request.params);
+    const body = look.parse(request.body);
+    let files: AfterCommit | undefined;
+    const saved = await change(request, async (trx, person) => {
+      const item = await trx
+        .selectFrom("media")
+        .innerJoin("offer", "offer.id", "media.offerId")
+        .where("media.id", "=", id)
+        .select([
+          "media.offerId",
+          "media.kind",
+          "media.state",
+          "media.screening",
+          "media.variants",
+          "media.publicKey",
+          "offer.sellerId",
+          "offer.propertyId",
+          sql<string>`coalesce(media.added_by, offer.seller_id)`.as("owner"),
+          sql<number>`coalesce(media.bytes, 0)::float8`.as("bytes"),
+        ])
+        .forUpdate("media")
+        .executeTakeFirst();
+      if (!item) throw new AppError("NOT_FOUND");
+      if (item.state !== "checking" || !WAITS.includes(item.screening ?? "")) throw new AppError("WRONG_STEP");
+      // Staff may not decide about their own files or a property they sell.
+      const own = await trx
+        .selectFrom("offer")
+        .where("propertyId", "=", item.propertyId)
+        .where("sellerId", "=", person.id)
+        .select("id")
+        .limit(1)
+        .executeTakeFirst();
+      if (own || item.owner === person.id) throw new AppError("NOT_ALLOWED");
+      const passed = body.result === "passed";
+      const state = passed ? "ready" : "rejected";
+      await trx
+        .updateTable("media")
+        .set({
+          state,
+          screening: passed ? "clear" : "bad",
+          screenedBy: person.id,
+          screenedAt: now,
+          rejectedReason: passed ? null : "not_suitable",
+          // The daily clean-up deletes what was refused, unless a legal hold lasts.
+          ...(!passed && { hiddenUntil: now }),
+        })
+        .where("id", "=", id)
+        .execute();
+      if (passed) {
+        await readLater(trx, id, item.kind);
+        files = () => showFiles(id, filesOf(item));
+      } else {
+        await addStored(trx, item.owner, -item.bytes);
+        await notify(trx, item.sellerId, "offers", "file_refused", `media:${id}`, {
+          offerId: item.offerId,
+          reason: "not_suitable",
+        });
+      }
+      await audit(trx, person.id, "media.look", { type: "media", id }, body.result === "failed" ? body.reason : null, {
+        result: body.result,
+      });
+      await evaluateOffer(trx, item.offerId);
+      return { state };
+    });
+    await files?.();
+    return saved;
   });
 
   app.post("/documents", async (request, reply) => {

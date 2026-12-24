@@ -29,7 +29,12 @@ test("an edit made on an old copy is refused", async () => {
 
 test("nobody can see or change another person's offer", async () => {
   const [a, b] = await Promise.all([t.signIn("Mine"), t.signIn("Not mine")]);
-  const made = await a.post("/offers", { intent: "sale", sellerRole: "owner", property: await make.home() });
+  const made = await a.post("/offers", {
+    publicPlace: "1",
+    intent: "sale",
+    sellerRole: "owner",
+    property: await make.home(),
+  });
   const path = `/offers/${made.body.id}`;
   const tries = await Promise.all([
     b.get(path),

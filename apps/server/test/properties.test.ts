@@ -49,7 +49,12 @@ test("search engines get public properties only, and never the demonstration one
 
 test("a property that was never approved is not found on any route", async () => {
   const seller = await t.signIn("Drafting seller");
-  const made = await seller.post("/offers", { intent: "sale", sellerRole: "owner", property: await make.home() });
+  const made = await seller.post("/offers", {
+    publicPlace: "1",
+    intent: "sale",
+    sellerRole: "owner",
+    property: await make.home(),
+  });
   expect(await answers(seller, made.body.propertyId)).toEqual([404, 404, 404, 404, 404]);
   expect((await t.client().get(`/properties?ids=${made.body.propertyId}`)).body.items).toEqual([]);
 });

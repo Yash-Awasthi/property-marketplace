@@ -26,7 +26,10 @@ export function Chat({ lang, id }: SectionProps) {
   const [readTo, setReadTo] = useState(0);
   const [text, setText] = useKept(`draft:${id}`, "");
   const [unsent, setUnsent] = useKept<Unsent[]>(`unsent:${id}`, []);
-  const { error, run } = useAction();
+  const { busy, error, run } = useAction();
+  // The other person can have blocked this one, which only a refused message tells.
+  const [stopped, setStopped] = useState(false);
+  const [asked, setAsked] = useState<boolean>();
   const onCall = useRef<(event: CallEvent) => void>(() => {});
   const last = useRef(0);
   const list = useRef<HTMLOListElement>(null);
@@ -52,26 +55,55 @@ export function Chat({ lang, id }: SectionProps) {
     }
   }, [id, setUnsent]);
 
+  /** The message stays on the page with the reason, and a button to send it again. */
+  const fail = useCallback(
+    (messageId: string, code: string, reason: string) => {
+      if (code === "BLOCKED") setStopped(true);
+      if (code === "WRONG_STEP") reloadChat();
+      const problem =
+        code === "WRONG_STEP" ? pick(lang)("Not sent. This chat is closed.", "नहीं भेजा गया। यह बातचीत बंद है।") : reason;
+      const retry = code === "OFFLINE";
+      setUnsent((old) => old.map((item) => (item.id === messageId ? { ...item, problem, retry } : item)));
+    },
+    [lang, reloadChat, setUnsent],
+  );
+
   const send = useCallback(
-    async (message: Unsent) => {
-      setUnsent((old) => old.map((item) => (item.id === message.id ? { id: item.id, body: item.body } : item)));
-      const event = { type: "message.send", conversationId: id, message: { id: message.id, body: message.body } };
-      if (live.current?.send(event)) return;
+    async ({ id: messageId, body, documentId }: Unsent) => {
+      const message = { id: messageId, body, documentId };
+      setUnsent((old) => old.map((item) => (item.id === messageId ? message : item)));
+      if (live.current?.send({ type: "message.send", conversationId: id, message })) return;
       try {
-        await api(`/conversations/${id}/messages`, { method: "POST", body: event.message });
+        await api(`/conversations/${id}/messages`, { method: "POST", body: message });
+        setStopped(false);
         await catchUp();
       } catch (problem) {
         if (!(problem instanceof ApiError)) throw problem;
-        setUnsent((old) => old.map((item) => (item.id === message.id ? { ...item, problem: problem.message } : item)));
+        fail(messageId, problem.code, problem.message);
       }
     },
-    [id, catchUp, setUnsent],
+    [id, catchUp, fail, setUnsent],
   );
+
+  // A message with no answer must not say "sending" for ever.
+  useEffect(() => {
+    const ids = unsent.filter((item) => !item.problem).map((item) => item.id);
+    if (!ids.length) return;
+    const problem = pick(lang)("Not sent yet.", "अभी नहीं भेजा गया।");
+    const timer = setTimeout(() => {
+      setUnsent((old) =>
+        old.map((item) => (ids.includes(item.id) && !item.problem ? { ...item, problem, retry: true } : item)),
+      );
+    }, 15_000);
+    return () => clearTimeout(timer);
+  }, [unsent, lang, setUnsent]);
 
   useEffect(() => {
     const onEvent = ({ type, data }: LiveMessage) => {
-      if (type === "message.saved") catchUp().catch(() => {});
-      else if (type === "message.new" && data.conversationId === id) catchUp().catch(() => {});
+      if (type === "message.saved") {
+        setStopped(false);
+        catchUp().catch(() => {});
+      } else if (type === "message.new" && data.conversationId === id) catchUp().catch(() => {});
       else if (type === "conversation.read" && data.conversationId === id)
         setReadTo((old) => Math.max(old, data.readTo));
       else if (type === "visit.changed" && data.conversationId === id) reloadChat();
@@ -79,7 +111,7 @@ export function Chat({ lang, id }: SectionProps) {
         if (type === "call.changed" && data.conversationId === id && "permission" in data) reloadChat();
         onCall.current({ type, data });
       } else if (type === "error" && data.id) {
-        setUnsent((old) => old.map((item) => (item.id === data.id ? { ...item, problem: data.message } : item)));
+        fail(data.id, data.code, data.message);
       } else if (type === "session.ended") location.assign(`/${lang}/sign-in`);
     };
     const connection = connect({
@@ -87,7 +119,7 @@ export function Chat({ lang, id }: SectionProps) {
       onState: setConnected,
       onOpen: () => {
         // Whatever was not confirmed goes again. The server keeps only one copy.
-        for (const message of waiting.current) if (!message.problem) send(message);
+        for (const message of waiting.current) if (!message.problem || message.retry) send(message);
         catchUp().catch(() => {});
         // Permissions and visits can change in the moment before this connection.
         reloadChat();
@@ -96,7 +128,7 @@ export function Chat({ lang, id }: SectionProps) {
     live.current = connection;
     catchUp().catch(() => {});
     return () => connection.close();
-  }, [id, lang, catchUp, send, reloadChat, setUnsent]);
+  }, [id, lang, catchUp, send, fail, reloadChat]);
 
   useEffect(() => {
     if (connected) return;
@@ -108,7 +140,7 @@ export function Chat({ lang, id }: SectionProps) {
   const showOlder = () =>
     run(async () => {
       const { items } = await api<{ items: Message[] }>(`/conversations/${id}/messages?beforeSequence=${oldest}`);
-      setMessages((old) => [...items, ...old]);
+      setMessages((old) => [...items.filter((item) => !old.some((known) => known.id === item.id)), ...old]);
     });
 
   const newest = messages.at(-1)?.sequence ?? 0;
@@ -135,15 +167,34 @@ export function Chat({ lang, id }: SectionProps) {
   const iAllow = buying ? data.buyerAllowsCalls : data.sellerAllowsCalls;
   const theyAllow = buying ? data.sellerAllowsCalls : data.buyerAllowsCalls;
 
+  const closed = Boolean(data.closedAt);
+  // The chat does not say what the seller asks of callers, so the last notice about it does.
+  const askedBefore = messages
+    .filter((message) => message.senderId === data.sellerId)
+    .map((message) => (message.details as { identityForCalls?: boolean }).identityForCalls)
+    .findLast((value) => value !== undefined);
+  const asksIdentity = asked ?? askedBefore ?? false;
+
+  const queue = (message: Unsent) => {
+    setUnsent((old) => [...old, message]);
+    send(message);
+  };
   const submit = (event: FormEvent) => {
     event.preventDefault();
     const body = text.trim();
-    if (!body) return;
-    const message = { id: crypto.randomUUID(), body };
-    setUnsent((old) => [...old, message]);
+    if (!body || data.blocked) return;
+    queue({ id: crypto.randomUUID(), body });
     setText("");
-    send(message);
   };
+  const askIdentity = (identityNeeded: boolean) =>
+    run(async () => {
+      await api(`/conversations/${id}/call-permission`, {
+        method: "PUT",
+        body: { allow: iAllow, identityNeeded },
+      });
+      setAsked(identityNeeded);
+      await catchUp();
+    });
   const act = (path: string, method: "PUT" | "POST" | "DELETE", body?: object) =>
     run(async () => {
       await api(path, { method, body });
@@ -172,7 +223,7 @@ export function Chat({ lang, id }: SectionProps) {
           conversationId={id}
           myId={me.data.id}
           otherName={otherName}
-          canCall={theyAllow && !data.blocked}
+          canCall={theyAllow && !data.blocked && !closed}
           events={onCall}
           send={(event) => live.current?.send(event) ?? false}
         />
@@ -190,31 +241,84 @@ export function Chat({ lang, id }: SectionProps) {
           send={send}
           setUnsent={setUnsent}
         />
-        <Composer lang={lang} id={id} data={data} text={text} setText={setText} submit={submit} catchUp={catchUp} />
+        {(data.blocked || stopped) && (
+          <p className={ui.note} role="status">
+            {t(
+              "Messages, calls and visits are stopped between the two of you. You can still read this chat.",
+              "आप दोनों के बीच संदेश, कॉल और विज़िट रोक दिए गए हैं। आप यह बातचीत अब भी पढ़ सकते हैं।",
+            )}
+          </p>
+        )}
+        {closed ? (
+          <p className={ui.note}>
+            {t(
+              "This chat is closed, because the offer ended and nothing was written for a long time. You can still read it.",
+              "यह बातचीत बंद है, क्योंकि ऑफ़र खत्म हो गया और लंबे समय से कुछ नहीं लिखा गया। आप इसे अब भी पढ़ सकते हैं।",
+            )}{" "}
+            <a href={`/${lang}/property/${data.propertyId}`}>{t("See the property", "संपत्ति देखें")}</a>
+          </p>
+        ) : (
+          <Composer
+            lang={lang}
+            data={data}
+            otherName={otherName}
+            text={text}
+            setText={setText}
+            submit={submit}
+            sendFile={(documentId, name) => queue({ id: crypto.randomUUID(), body: name, documentId })}
+          />
+        )}
       </section>
 
       <aside className={styles.side}>
         <Problem error={error} lang={lang} />
         <VisitBox lang={lang} chat={data} myId={me.data.id} reload={chat.reload} />
-        <section className={ui.stack}>
-          <h2>{t("Calls", "कॉल")}</h2>
-          <label className={ui.tick}>
-            <input
-              type="checkbox"
-              checked={iAllow}
-              onChange={(event) => act(`/conversations/${id}/call-permission`, "PUT", { allow: event.target.checked })}
-            />
-            <span>{t(`${otherName} may call me here`, `${otherName} मुझे यहाँ कॉल कर सकते हैं`)}</span>
-          </label>
-          <p className={ui.help}>
-            {theyAllow
-              ? t("They allow your calls. Numbers are never shown.", "उन्होंने कॉल की अनुमति दी है। नंबर कभी नहीं दिखते।")
-              : t(
-                  "They have not allowed calls yet. You can ask in the chat.",
-                  "उन्होंने अभी कॉल की अनुमति नहीं दी। आप चैट में पूछ सकते हैं।",
-                )}
-          </p>
-        </section>
+        {!closed && (
+          <section className={ui.stack}>
+            <h2>{t("Calls", "कॉल")}</h2>
+            <label className={ui.tick}>
+              <input
+                type="checkbox"
+                checked={iAllow}
+                onChange={(event) =>
+                  act(`/conversations/${id}/call-permission`, "PUT", { allow: event.target.checked })
+                }
+              />
+              <span>{t(`${otherName} may call me here`, `${otherName} मुझे यहाँ कॉल कर सकते हैं`)}</span>
+            </label>
+            {!buying && (
+              <label className={ui.tick}>
+                <input
+                  type="checkbox"
+                  checked={asksIdentity}
+                  disabled={busy}
+                  onChange={(event) => askIdentity(event.target.checked)}
+                />
+                <span>{t("Only callers with an identity check", "केवल पहचान की जाँच वाले कॉल करने वाले")}</span>
+              </label>
+            )}
+            <p className={ui.help}>
+              {theyAllow
+                ? t("They allow your calls.", "उन्होंने कॉल की अनुमति दी है।")
+                : t(
+                    "They have not allowed calls yet. You can ask in the chat.",
+                    "उन्होंने अभी कॉल की अनुमति नहीं दी। आप चैट में पूछ सकते हैं।",
+                  )}{" "}
+              {t("A call here does not show phone numbers.", "यहाँ की कॉल में फ़ोन नंबर नहीं दिखते।")}
+            </p>
+            <p className={ui.help}>
+              {iAllow && theyAllow
+                ? t(
+                    "You both allow calls, so quiet hours do not stop calls between you.",
+                    "आप दोनों ने कॉल की अनुमति दी है, इसलिए शांत समय आपके बीच की कॉल नहीं रोकता।",
+                  )
+                : t(
+                    "A call can be refused during the other person's quiet hours. That ends once you both allow calls here.",
+                    "दूसरे व्यक्ति के शांत समय में कॉल रुक सकती है। दोनों के अनुमति देने पर ऐसा नहीं होता।",
+                  )}
+            </p>
+          </section>
+        )}
         <section className={ui.stack}>
           <h2>{t("Safety", "सुरक्षा")}</h2>
           <button

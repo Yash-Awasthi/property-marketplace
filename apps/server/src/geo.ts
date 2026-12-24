@@ -28,16 +28,39 @@ export function areaSqft(ring: Point[]): number {
   return (Math.abs(twice) / 2) * SQFT_PER_SQM;
 }
 
-const turn = (a: Point, b: Point, c: Point) => Math.sign((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]));
+/** About a centimetre. Corners closer than this are one corner. */
+const SAME = 1e-7;
 
-/** True when no two sides of the shape cross. */
+export const repeatsCorner = (ring: Point[]): boolean =>
+  ring.some((a, i) => ring.slice(i + 1).some((b) => Math.abs(a[0] - b[0]) < SAME && Math.abs(a[1] - b[1]) < SAME));
+
+/** On which side of the line from a to b the point lies: 1, -1, or 0 on the line. */
+function side(a: Point, b: Point, c: Point): number {
+  const cross = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+  return Math.abs(cross) < 1e-14 ? 0 : Math.sign(cross);
+}
+const between = (a: number, b: number, value: number) =>
+  value >= Math.min(a, b) - SAME && value <= Math.max(a, b) + SAME;
+
+/** Crossing, touching and lying on each other all count. */
+function meet(a: Point, b: Point, c: Point, d: Point): boolean {
+  const on = (p: Point, q: Point, r: Point) =>
+    side(p, q, r) === 0 && between(p[0], q[0], r[0]) && between(p[1], q[1], r[1]);
+  if (side(a, b, c) * side(a, b, d) < 0 && side(c, d, a) * side(c, d, b) < 0) return true;
+  return on(a, b, c) || on(a, b, d) || on(c, d, a) || on(c, d, b);
+}
+
+/** True when the sides of the shape meet only at its corners. */
 export function isSimple(ring: Point[]): boolean {
   const n = ring.length;
   for (let i = 0; i < n; i++) {
+    const [a, b, next] = [ring[i]!, ring[(i + 1) % n]!, ring[(i + 2) % n]!];
+    // A side that turns straight back lies on the one before it.
+    const back = (a[0] - b[0]) * (next[0] - b[0]) + (a[1] - b[1]) * (next[1] - b[1]) > 0;
+    if (side(a, b, next) === 0 && back) return false;
     for (let j = i + 2; j < n; j++) {
       if (i === 0 && j === n - 1) continue;
-      const [a, b, c, d] = [ring[i]!, ring[(i + 1) % n]!, ring[j]!, ring[(j + 1) % n]!];
-      if (turn(a, b, c) !== turn(a, b, d) && turn(c, d, a) !== turn(c, d, b)) return false;
+      if (meet(a, b, ring[j]!, ring[(j + 1) % n]!)) return false;
     }
   }
   return true;

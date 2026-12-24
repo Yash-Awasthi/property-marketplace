@@ -201,9 +201,12 @@ const QUEUES: Record<string, Queue> = {
         .innerJoin("property", "property.id", "offer.propertyId")
         .innerJoin("account", "account.id", "offer.sellerId")
         .where("liveVideoCheck.result", "=", "pending")
+        .where("liveVideoCheck.cancelledAt", "is", null)
         .select([
           "liveVideoCheck.id",
           "liveVideoCheck.scheduledAt",
+          "liveVideoCheck.proposedTimes",
+          "liveVideoCheck.acceptedAt",
           "liveVideoCheck.createdAt as since",
           "offer.id as offerId",
           "property.typedAddress",
@@ -224,9 +227,12 @@ const QUEUES: Record<string, Queue> = {
         .innerJoin("offer", "offer.id", "siteVisit.offerId")
         .innerJoin("property", "property.id", "offer.propertyId")
         .where("siteVisit.visitedAt", "is", null)
+        .where("siteVisit.cancelledAt", "is", null)
         .select([
           "siteVisit.id",
           "siteVisit.scheduledAt",
+          "siteVisit.proposedTimes",
+          "siteVisit.acceptedAt",
           "siteVisit.createdAt as since",
           "offer.id as offerId",
           "property.typedAddress",

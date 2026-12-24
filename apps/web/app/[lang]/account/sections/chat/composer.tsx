@@ -3,7 +3,6 @@
 import type { FormEvent } from "react";
 import { DocumentUpload } from "@/components/document-upload";
 import ui from "@/components/ui.module.css";
-import { api } from "@/lib/api";
 import type { Language } from "@/lib/site";
 import { pick } from "@/lib/text";
 import type { Conversation } from "@/lib/types";
@@ -11,20 +10,20 @@ import styles from "../chat.module.css";
 
 export function Composer({
   lang,
-  id,
   data,
+  otherName,
   text,
   setText,
   submit,
-  catchUp,
+  sendFile,
 }: {
   lang: Language;
-  id: string | undefined;
   data: Conversation;
+  otherName: string;
   text: string;
   setText: (text: string) => void;
   submit: (event: FormEvent) => void;
-  catchUp: () => Promise<void>;
+  sendFile: (documentId: string, name: string) => void;
 }) {
   const t = pick(lang);
   return (
@@ -37,6 +36,7 @@ export function Composer({
           id="message"
           rows={2}
           maxLength={4000}
+          aria-describedby="message-note"
           placeholder={t("Write a message", "संदेश लिखें")}
           value={text}
           onChange={(event) => setText(event.target.value)}
@@ -48,25 +48,27 @@ export function Composer({
           {t("Send", "भेजें")}
         </button>
       </form>
-      <details className={ui.stack}>
-        <summary>{t("Send a photo or paper", "फ़ोटो या कागज़ भेजें")}</summary>
-        <DocumentUpload
-          lang={lang}
-          kind="chat"
-          label={t("Choose a file", "फ़ाइल चुनें")}
-          help={t(
-            "Only the two of you can open it. We remove the hidden position from photos.",
-            "इसे केवल आप दोनों खोल सकते हैं। फ़ोटो से छिपी हुई जगह हम हटा देते हैं।",
-          )}
-          onUploaded={async (documentId, file) => {
-            await api(`/conversations/${id}/messages`, {
-              method: "POST",
-              body: { id: crypto.randomUUID(), body: file.name.slice(-200), documentId },
-            });
-            await catchUp();
-          }}
-        />
-      </details>
+      <p className={ui.help} id="message-note">
+        {t(
+          `A phone number you write in a message is visible to ${otherName}.`,
+          `संदेश में लिखा गया फ़ोन नंबर ${otherName} को दिखता है।`,
+        )}
+      </p>
+      {!data.blocked && (
+        <details className={ui.stack}>
+          <summary>{t("Send a photo or paper", "फ़ोटो या कागज़ भेजें")}</summary>
+          <DocumentUpload
+            lang={lang}
+            kind="chat"
+            label={t("Choose a file", "फ़ाइल चुनें")}
+            help={t(
+              "Only the two of you can open it. We remove the hidden position from photos.",
+              "इसे केवल आप दोनों खोल सकते हैं। फ़ोटो से छिपी हुई जगह हम हटा देते हैं।",
+            )}
+            onUploaded={async (documentId, file) => sendFile(documentId, file.name.slice(-200))}
+          />
+        </details>
+      )}
     </>
   );
 }

@@ -30,7 +30,13 @@ test("a broker needs a registration and an owner's consent, and the owner can wi
   const owner = await t.signIn("Real Owner");
   const { propertyId } = await make.live(owner);
   const broker = await t.signIn("Broker");
-  const made = await broker.post("/offers", { intent: "sale", sellerRole: "broker", propertyId, terms: make.SALE });
+  const made = await broker.post("/offers", {
+    publicPlace: "1",
+    intent: "sale",
+    sellerRole: "broker",
+    propertyId,
+    terms: make.SALE,
+  });
   await make.verify(broker);
   for (let i = 0; i < 3; i++) await make.photo(broker, made.body.id);
   const own = await broker.post(`/offers/${made.body.id}/authority`, {
@@ -63,6 +69,7 @@ test("a broker's friend cannot stand in for the owner", async () => {
   const broker = await t.signIn("Sly broker");
   const friend = await t.signIn("Friend");
   const made = await broker.post("/offers", {
+    publicPlace: "1",
     intent: "sale",
     sellerRole: "broker",
     property: await make.home(),
@@ -83,6 +90,7 @@ const sql = (text: string, values: unknown[] = []) => t.owner.query(text, values
 /** A broker's draft offer on a home of its own. */
 async function asking(broker: Client, propertyId?: string) {
   const made = await broker.post("/offers", {
+    publicPlace: "1",
     intent: "sale",
     sellerRole: "broker",
     ...(propertyId ? { propertyId } : { property: await make.home() }),
@@ -107,6 +115,7 @@ test("each role sends only its own papers", async () => {
   for (const [role, type, allowed] of cases) {
     const who = await t.signIn(`A ${role}`);
     const made = await who.post("/offers", {
+      publicPlace: "1",
       intent: "sale",
       sellerRole: role,
       property: await make.home(),
@@ -132,6 +141,7 @@ test("each role sends only its own papers", async () => {
 test("a project paper needs a registration number in the format of the state", async () => {
   const builder = await t.signIn("Builder");
   const made = await builder.post("/offers", {
+    publicPlace: "1",
     intent: "sale",
     sellerRole: "builder",
     property: await make.home(),

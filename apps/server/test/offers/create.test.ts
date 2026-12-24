@@ -19,15 +19,23 @@ const checkOf = (body: { checks: { kind: string; result: string; reason: string 
 test("a second seller of the same khasra joins the existing property", async () => {
   const first = await t.signIn("First");
   const second = await t.signIn("Second");
-  const a = await first.post("/offers", { intent: "sale", sellerRole: "owner", property: await make.plot("148/1") });
-  const input = await make.plot("१४८ / १");
-  expect((await second.post("/properties/match", input)).body).toMatchObject({
-    result: "same",
-    property: { id: a.body.propertyId },
+  const a = await first.post("/offers", {
+    publicPlace: "1",
+    intent: "sale",
+    sellerRole: "owner",
+    property: await make.plot("148/1"),
   });
-  const b = await second.post("/offers", { intent: "sale", sellerRole: "owner", property: input });
+  const input = await make.plot("१४८ / १");
+  // The first offer is a draft, so a stranger learns nothing but that it exists.
+  expect((await second.post("/properties/match", input)).body).toEqual({ result: "same" });
+  const b = await second.post("/offers", { publicPlace: "1", intent: "sale", sellerRole: "owner", property: input });
   expect(b.body).toMatchObject({ joined: true, propertyId: a.body.propertyId });
-  const again = await second.post("/offers", { intent: "sale", sellerRole: "owner", property: input });
+  const again = await second.post("/offers", {
+    publicPlace: "1",
+    intent: "sale",
+    sellerRole: "owner",
+    property: input,
+  });
   expect(again).toMatchObject({ status: 409, body: { code: "ALREADY_LISTED", offerId: b.body.id } });
 });
 
@@ -35,7 +43,7 @@ test("twenty people submitting one khasra at once make one property", async () =
   const people = await Promise.all(Array.from({ length: 20 }, (_, i) => t.signIn(`Seller ${i}`)));
   const property = await make.plot("777/3");
   const replies = await Promise.all(
-    people.map((person) => person.post("/offers", { intent: "sale", sellerRole: "owner", property })),
+    people.map((person) => person.post("/offers", { publicPlace: "1", intent: "sale", sellerRole: "owner", property })),
   );
   expect(replies.every((reply) => reply.status === 201)).toBe(true);
   expect(new Set(replies.map((reply) => reply.body.propertyId)).size).toBe(1);
@@ -45,7 +53,9 @@ test("one person pressing the button many times makes one offer", async () => {
   const person = await t.signIn("Impatient");
   const property = await make.home();
   const replies = await Promise.all(
-    Array.from({ length: 8 }, () => person.post("/offers", { intent: "sale", sellerRole: "owner", property })),
+    Array.from({ length: 8 }, () =>
+      person.post("/offers", { publicPlace: "1", intent: "sale", sellerRole: "owner", property }),
+    ),
   );
   expect(replies.filter((reply) => reply.status === 201)).toHaveLength(1);
 });
@@ -63,11 +73,22 @@ test("two flats in one tower are different properties", async () => {
     bedrooms: 2,
     identity: { building: "Maruti Residency", tower: "A", floor: "3", unit },
   });
-  const a = await seller.post("/offers", { intent: "sale", sellerRole: "owner", property: flat("301") });
-  const b = await seller.post("/offers", { intent: "sale", sellerRole: "owner", property: flat("302") });
+  const a = await seller.post("/offers", {
+    publicPlace: "1",
+    intent: "sale",
+    sellerRole: "owner",
+    property: flat("301"),
+  });
+  const b = await seller.post("/offers", {
+    publicPlace: "1",
+    intent: "sale",
+    sellerRole: "owner",
+    property: flat("302"),
+  });
   expect([a.status, b.status]).toEqual([201, 201]);
   expect(a.body.propertyId).not.toBe(b.body.propertyId);
   const shown = await seller.post("/offers", {
+    publicPlace: "1",
     intent: "sale",
     sellerRole: "owner",
     property: { ...flat("303"), typedAddress: "Flat no 303, Maruti Residency, Raipur" },
@@ -92,7 +113,8 @@ test("two parts of one khasra that overlap are asked about, and separate parts a
       details: { partOfKhasra: true },
       identity: { khasra: "512/2", plot },
     });
-  const send = async (property: object) => seller.post("/offers", { intent: "sale", sellerRole: "owner", property });
+  const send = async (property: object) =>
+    seller.post("/offers", { publicPlace: "1", intent: "sale", sellerRole: "owner", property });
   expect((await send(await part(0, 0.0004, "1"))).status).toBe(201);
   expect((await send(await part(0.0004, 0.0008, "2"))).status).toBe(201);
   expect((await send(await part(0.0002, 0.0006, "3"))).body.code).toBe("POSSIBLE_MATCH");
@@ -102,6 +124,7 @@ test("a pin far from its place is refused, and one a little outside goes to revi
   const seller = await t.signIn("Pin");
   const at = await make.place();
   const odisha = await seller.post("/offers", {
+    publicPlace: "1",
     intent: "sale",
     sellerRole: "owner",
     property: await make.home({ latitude: 20.2961, longitude: 85.8245 }),
@@ -117,4 +140,137 @@ test("a pin far from its place is refused, and one a little outside goes to revi
     reason: "New colony beyond the old limit",
   });
   expect(done.body.status).toBe("live");
+});
+
+const offerOf = (property: object, more: object = {}) => ({
+  publicPlace: "1",
+  intent: "sale",
+  sellerRole: "owner",
+  property,
+  ...more,
+});
+
+test("a possible match with a draft tells that it exists and nothing about it", async () => {
+  const [first, second] = [await t.signIn("Draft"), await t.signIn("Curious")];
+  const at = await make.spot();
+  await first.post("/offers", offerOf(await make.plot("640/1", { ...at, identity: { khasra: "640/1", plot: "3" } })));
+  const reply = await second.post("/properties/match", await make.plot("640/1", at));
+  expect(reply.body).toEqual({ result: "possible", candidates: [], hidden: 1 });
+  const refused = await second.post("/offers", offerOf(await make.plot("640/1", at)));
+  expect(refused.body).toMatchObject({ code: "POSSIBLE_MATCH", candidates: [], hidden: 1 });
+  expect(JSON.stringify(refused.body)).not.toMatch(/typedAddress|latitude|"id"/);
+});
+
+test("a flat without its tower is asked about, and waits for a reviewer when the seller says it is another", async () => {
+  const seller = await t.signIn("Tower unknown");
+  const flat = (identity: object, spot: object) => ({
+    type: "flat",
+    ...spot,
+    typedAddress: "Ganga Heights, Shankar Nagar, Raipur",
+    pinCode: "492007",
+    locationFrom: "map",
+    area: { value: 1100, unit: "sqft" },
+    identity: { building: "Ganga Heights", unit: "1201", ...identity },
+  });
+  // The pins are far apart and the areas may differ: the number of the flat is what counts.
+  const one = await seller.post("/offers", offerOf(flat({ tower: "B" }, await make.spot())));
+  const other = await t.signIn("Tower left out");
+  const asked = await other.post("/offers", offerOf(flat({}, await make.spot())));
+  expect(asked.body).toMatchObject({ code: "POSSIBLE_MATCH", hidden: 1 });
+  const sent = await other.post("/offers", offerOf(flat({}, await make.spot()), { different: true }));
+  expect(sent.status).toBe(201);
+  expect(sent.body.propertyId).not.toBe(one.body.propertyId);
+  const { rows } = await t.owner.query("select outcome from match_decision where property_id = $1", [
+    sent.body.propertyId,
+  ]);
+  expect(rows).toEqual([{ outcome: "waiting" }]);
+});
+
+test("twenty people with one khasra, with and without a plot number, make no second property unseen", async () => {
+  const people = await Promise.all(Array.from({ length: 20 }, (_, i) => t.signIn(`Khasra ${i}`)));
+  const at = await make.spot();
+  const [plain, numbered] = [
+    await make.plot("881/4", at),
+    await make.plot("881/4", { ...at, identity: { khasra: "881/4", plot: "2" } }),
+  ];
+  const replies = await Promise.all(
+    people.map((person, i) => person.post("/offers", offerOf(i % 2 ? plain : numbered))),
+  );
+  const made = new Set(replies.filter((reply) => reply.status === 201).map((reply) => reply.body.propertyId));
+  expect(made.size).toBe(1);
+  for (const reply of replies.filter((row) => row.status !== 201)) expect(reply.body.code).toBe("POSSIBLE_MATCH");
+});
+
+test("fifty listings at once in one locality all arrive", async () => {
+  const people = await Promise.all(Array.from({ length: 50 }, (_, i) => t.signIn(`Busy ${i}`)));
+  const homes = await Promise.all(people.map(() => make.home()));
+  const replies = await Promise.all(people.map((person, i) => person.post("/offers", offerOf(homes[i]!))));
+  expect(replies.map((reply) => reply.status)).toEqual(people.map(() => 201));
+  expect(new Set(replies.map((reply) => reply.body.propertyId)).size).toBe(50);
+});
+
+test("an offer needs the seller's yes to a public place, and the yes is kept with its text", async () => {
+  const seller = await t.signIn("Yes");
+  const property = await make.home();
+  const refused = await seller.post("/offers", offerOf(property, { publicPlace: undefined }));
+  expect(refused.body.problems.publicPlace.code).toBe("public_place");
+  const made = await seller.post("/offers", offerOf(property));
+  const { rows } = await t.owner.query(
+    "select public_place_text as text, public_place_agreed_at is not null as dated from offer where id = $1",
+    [made.body.id],
+  );
+  expect(rows).toEqual([{ text: "1", dated: true }]);
+});
+
+test("a hidden property cannot be joined by its id", async () => {
+  const [first, second] = [await t.signIn("Hidden"), await t.signIn("Guesser")];
+  const made = await first.post("/offers", offerOf(await make.home()));
+  const joined = await second.post("/offers", {
+    publicPlace: "1",
+    intent: "sale",
+    sellerRole: "owner",
+    propertyId: made.body.propertyId,
+  });
+  expect(joined.body.code).toBe("NOT_FOUND");
+});
+
+test("the place decides about its PIN codes and district, and the state about the boundary", async () => {
+  const seller = await t.signIn("Checked place");
+  const at = await make.place("Tatibandh");
+  await t.owner.query("update locality set pin_codes = '{492099}' where id = $1", [at.id]);
+  const here = { localityId: at.id, latitude: at.latitude, longitude: at.longitude };
+  const pin = await seller.post("/properties/match", await make.home(here));
+  expect(pin.body.problems.pinCode.code).toBe("pin_code_place");
+  const right = { ...here, pinCode: "492099" };
+  const district = await seller.post("/properties/match", await make.home({ ...right, district: "Durg" }));
+  expect(district.body.problems.district.code).toBe("district_place");
+  expect((await seller.post("/properties/match", await make.home({ ...right, district: "रायपुर" }))).status).toBe(200);
+});
+
+test("the facts of the first proven seller win, and what a second one says goes to a reviewer", async () => {
+  const [stranger, owner, second] = [
+    await t.signIn("First entry"),
+    await t.signIn("Real owner"),
+    await t.signIn("Second owner"),
+  ];
+  const at = await make.spot();
+  const facts = (more: object) => make.plot("905/1", { ...at, ...more });
+  const first = await stranger.post("/offers", offerOf(await facts({ typedAddress: "Wrong corner, Raipur" })));
+  const proven = await make.live(owner, { property: await facts({ typedAddress: "Behind the school, Raipur" }) });
+  expect(proven.propertyId).toBe(first.body.propertyId);
+  expect(proven.status).toBe("live");
+  const page = (await t.client().get(`/properties/${proven.propertyId}`)).body;
+  expect(page.typedAddress).toBe("Behind the school, Raipur");
+  // The stranger still sees their own words in a draft of theirs only while the page is not public.
+  expect((await stranger.get(`/offers/${first.body.id}`)).body.typedAddress).toBe("Behind the school, Raipur");
+
+  await make.live(second, {
+    role: "representative",
+    property: await facts({ area: { value: 4000, unit: "sqft" } }),
+  });
+  const { rows } = await t.owner.query(
+    "select proposed, requested_by::text as by from property_correction where property_id = $1",
+    [proven.propertyId],
+  );
+  expect(rows).toEqual([{ proposed: { areaSqft: 4000 }, by: second.id }]);
 });

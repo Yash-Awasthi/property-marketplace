@@ -7,6 +7,7 @@ import { listDeletions } from "./clock/deletions.ts";
 import { raiseDuties } from "./clock/duties.ts";
 import { checkFilesAgain } from "./clock/files.ts";
 import { tellIncidentPeople } from "./clock/incidents.ts";
+import { checkLandAppointments } from "./clock/live-checks.ts";
 import { sendNotices } from "./clock/notices.ts";
 import { warnOnCall } from "./clock/on-call.ts";
 import { endOwnerRequests } from "./clock/owner-requests.ts";
@@ -56,6 +57,7 @@ export const TASKS: readonly Task[] = [
   { name: "complaints", every: 60, limit: 60, run: raiseLateComplaints },
   { name: "incidents", every: 60, limit: 300, run: tellIncidentPeople },
   { name: "visits", every: 60, limit: 60, run: remindVisits },
+  { name: "live-checks", every: 60, limit: 300, run: checkLandAppointments },
   { name: "checks", every: 60, limit: 300, run: endOldChecks },
   { name: "files", every: 60, limit: 60, run: checkFilesAgain },
   { name: "owner-requests", every: 300, limit: 60, run: endOwnerRequests },
