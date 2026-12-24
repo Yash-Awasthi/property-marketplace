@@ -7,10 +7,19 @@ import type { ColumnType } from "kysely";
 
 export type AccountStatus = "active" | "deleted" | "restricted" | "suspended";
 
+export type ArrayType<T> = ArrayTypeImpl<T> extends (infer U)[]
+  ? U[]
+  : ArrayTypeImpl<T>;
+
+export type ArrayTypeImpl<T> = T extends ColumnType<infer S, infer I, infer U>
+  ? ColumnType<S[], I[], U[]>
+  : T[];
+
 export type CheckResult = "expired" | "failed" | "passed" | "pending";
 
-export type Generated<T> =
-  T extends ColumnType<infer S, infer I, infer U> ? ColumnType<S, I | undefined, U> : ColumnType<T, T | undefined, T>;
+export type Generated<T> = T extends ColumnType<infer S, infer I, infer U>
+  ? ColumnType<S, I | undefined, U>
+  : ColumnType<T, T | undefined, T>;
 
 export type Json = JsonValue;
 
@@ -47,16 +56,23 @@ export type Timestamp = ColumnType<Date, Date | string, Date | string>;
 export interface Account {
   adultConfirmedAt: Timestamp | null;
   createdAt: Generated<Timestamp>;
+  /**
+   * The person asked to be deleted. Signing in before this time stops it.
+   */
+  deleteAfter: Timestamp | null;
   deletedAt: Timestamp | null;
   displayName: string;
   emailEncrypted: Buffer | null;
   emailHash: Buffer | null;
   id: Generated<string>;
   language: Generated<string>;
+  noticeLanguage: string | null;
   phoneEncrypted: Buffer | null;
   phoneHash: Buffer | null;
   quietFrom: Generated<number>;
   quietTo: Generated<number>;
+  restrictedReason: string | null;
+  restrictedUntil: Timestamp | null;
   status: Generated<AccountStatus>;
 }
 
@@ -73,6 +89,13 @@ export interface AccountRole {
   role: RoleName;
 }
 
+export interface AccountStorage {
+  accountId: string;
+  bytes: Generated<number>;
+  day: Generated<string>;
+  dayBytes: Generated<number>;
+}
+
 export interface AuditEvent {
   action: string;
   actorId: string | null;
@@ -85,10 +108,16 @@ export interface AuditEvent {
 }
 
 export interface Authority {
+  askedAt: Timestamp | null;
   checkedAt: Timestamp | null;
   checkedBy: string | null;
   createdAt: Generated<Timestamp>;
   documentId: string | null;
+  /**
+   * A request to an owner that has no answer by then is closed.
+   */
+  endsAt: Timestamp | null;
+  expiresAt: Timestamp | null;
   grantedBy: string | null;
   id: Generated<string>;
   kind: string;
@@ -96,13 +125,18 @@ export interface Authority {
   offerId: string;
   ownerContactHash: Buffer | null;
   result: Generated<CheckResult>;
+  reviewedDocumentId: string | null;
   revokedAt: Timestamp | null;
+  revokedBy: string | null;
+  revokeReason: string | null;
 }
 
 export interface CallRecord {
-  conversationId: string;
+  conversationId: string | null;
   endedAt: Timestamp | null;
   id: Generated<string>;
+  lastSignAt: Timestamp | null;
+  liveVideoCheckId: string | null;
   medium: Generated<string>;
   outcome: string;
   providerReference: string | null;
@@ -144,6 +178,7 @@ export interface Complaint {
    * Lets a visitor without an account follow their own report.
    */
   followHash: Buffer | null;
+  groupId: string | null;
   id: Generated<string>;
   number: Generated<number>;
   outcome: string | null;
@@ -152,6 +187,8 @@ export interface Complaint {
   resolvedAt: Timestamp | null;
   subjectId: string | null;
   subjectType: string;
+  urgentLoweredBy: string | null;
+  urgentLoweredReason: string | null;
 }
 
 export interface ComplaintAppeal {
@@ -163,6 +200,12 @@ export interface ComplaintAppeal {
   raisedBy: string;
   reason: string;
   reviewerId: string | null;
+}
+
+export interface ComplaintFile {
+  complaintId: string;
+  createdAt: Generated<Timestamp>;
+  documentId: string;
 }
 
 export interface ComplaintReply {
@@ -183,6 +226,23 @@ export interface Consent {
   recordedAt: Generated<Timestamp>;
 }
 
+export interface ContactChange {
+  accountId: string;
+  attempts: Generated<number>;
+  codeEndsAt: Timestamp;
+  codeHash: Buffer;
+  confirmedAt: Timestamp | null;
+  createdAt: Generated<Timestamp>;
+  doneAt: Timestamp | null;
+  id: Generated<string>;
+  kind: string;
+  newEncrypted: Buffer;
+  newHash: Buffer;
+  stopHash: Buffer | null;
+  stoppedAt: Timestamp | null;
+  waitingUntil: Timestamp | null;
+}
+
 export interface Conversation {
   buyerAllowsCalls: Generated<boolean>;
   buyerId: string;
@@ -190,6 +250,7 @@ export interface Conversation {
   closedAt: Timestamp | null;
   createdAt: Generated<Timestamp>;
   id: Generated<string>;
+  lastMessageAt: Timestamp | null;
   lastSequence: Generated<number>;
   offerId: string;
   sellerAllowsCalls: Generated<boolean>;
@@ -232,10 +293,17 @@ export interface DataRequest {
   accountId: string;
   completedAt: Timestamp | null;
   createdAt: Generated<Timestamp>;
+  decidedBy: string | null;
   details: Generated<Json>;
   dueAt: Timestamp;
+  fileEndsAt: Timestamp | null;
+  fileKey: string | null;
+  fileReadyAt: Timestamp | null;
   id: Generated<string>;
   kind: string;
+  leftOut: Json | null;
+  note: string | null;
+  result: string | null;
 }
 
 export interface Document {
@@ -248,6 +316,10 @@ export interface Document {
   heldForCase: string | null;
   id: Generated<string>;
   kind: string;
+  /**
+   * The reader was not sure about an identity number. A person looks before anything else.
+   */
+  lookFirst: Generated<boolean>;
   rejectedReason: string | null;
   state: Generated<MediaState>;
   storageKey: string;
@@ -306,11 +378,18 @@ export interface LegalOrder {
 }
 
 export interface LiveVideoCheck {
+  acceptedAt: Timestamp | null;
+  cancelledAt: Timestamp | null;
+  cancelledBy: string | null;
   checklist: Generated<Json>;
   completedAt: Timestamp | null;
   createdAt: Generated<Timestamp>;
+  expiresAt: Timestamp | null;
   id: Generated<string>;
+  note: string | null;
   offerId: string;
+  position: Json | null;
+  proposedTimes: Generated<ArrayType<Timestamp>>;
   result: Generated<CheckResult>;
   reviewerId: string | null;
   scheduledAt: Timestamp | null;
@@ -320,11 +399,16 @@ export interface Locality {
   aliases: Generated<string[]>;
   district: string;
   id: Generated<string>;
+  importId: number | null;
+  kind: Generated<string>;
   latitude: number | null;
   longitude: number | null;
   nameEn: string;
   nameHi: string | null;
   officialCode: string;
+  parentId: string | null;
+  pinCodes: Generated<string[]>;
+  provisional: Generated<boolean>;
   radiusKm: Generated<Numeric>;
   /**
    * Every name reduced to the sounds shared by Hindi and English spellings.
@@ -359,8 +443,18 @@ export interface MatchDecision {
 export interface Media {
   addedBy: string | null;
   altered: Generated<boolean>;
+  /**
+   * We found marks of editing. The seller cannot take this label away.
+   */
+  alteredFound: Generated<boolean>;
   bytes: number | null;
   createdAt: Generated<Timestamp>;
+  hiddenBy: string | null;
+  hiddenReason: string | null;
+  /**
+   * Taken down. It can be shown again until then, and is deleted afterwards.
+   */
+  hiddenUntil: Timestamp | null;
   hostedUrl: string | null;
   hotspots: Generated<Json>;
   id: Generated<string>;
@@ -369,6 +463,7 @@ export interface Media {
   offerId: string;
   originalKey: string | null;
   pictureHash: number | null;
+  pictureParts: Generated<number[] | null>;
   position: Generated<number>;
   /**
    * Original position and time from the file. Used for checks and never shown.
@@ -376,6 +471,9 @@ export interface Media {
   privateDetails: Json | null;
   publicKey: string | null;
   rejectedReason: string | null;
+  screenedAt: Timestamp | null;
+  screenedBy: string | null;
+  screening: string | null;
   sha256: Buffer | null;
   state: Generated<MediaState>;
   uploadedBytes: Generated<number>;
@@ -406,12 +504,15 @@ export interface Notification {
   accountId: string;
   attempts: Generated<number>;
   channel: string;
+  claimedUntil: Timestamp | null;
   createdAt: Generated<Timestamp>;
   data: Generated<Json>;
   dedupeKey: string;
+  handedOverAt: Timestamp | null;
   id: Generated<string>;
   nextTryAt: Timestamp | null;
   readAt: Timestamp | null;
+  result: string | null;
   sentAt: Timestamp | null;
   template: string;
   topic: Generated<string>;
@@ -439,6 +540,11 @@ export interface Offer {
   noticePeriodDays: number | null;
   pricePaise: number | null;
   propertyId: string;
+  publicPlaceAgreedAt: Timestamp | null;
+  /**
+   * Version of the text the seller agreed to. Without it no exact place is shown.
+   */
+  publicPlaceText: string | null;
   publishedAt: Timestamp | null;
   ruleSetId: string | null;
   sellerId: string;
@@ -450,7 +556,13 @@ export interface Offer {
 }
 
 export interface OfferCheck {
+  decidedAt: Timestamp | null;
   decidedBy: string | null;
+  /**
+   * Mark of the facts that were looked at. A staff decision counts only while it is the same.
+   */
+  evidence: Buffer | null;
+  expiresAt: Timestamp | null;
   kind: string;
   offerId: string;
   reason: string | null;
@@ -483,6 +595,16 @@ export interface OfferPaper {
   note: string | null;
   offerId: string;
   result: Generated<CheckResult>;
+  reviewedDocumentId: string | null;
+  revokedAt: Timestamp | null;
+  revokedBy: string | null;
+  revokeReason: string | null;
+}
+
+export interface OfferView {
+  day: Generated<string>;
+  offerId: string;
+  visitor: Buffer;
 }
 
 export interface Passkey {
@@ -523,12 +645,27 @@ export interface PaymentNotice {
 
 export interface Place {
   id: Generated<string>;
+  importId: number | null;
   kind: string;
   latitude: number;
   longitude: number;
   nameEn: string;
   nameHi: string | null;
   source: string;
+}
+
+export interface PlaceImport {
+  appliedAt: Timestamp | null;
+  approvedBy: string | null;
+  createdAt: Generated<Timestamp>;
+  differences: Generated<Json>;
+  fileName: string;
+  id: Generated<number>;
+  kind: string;
+  refusedAt: Timestamp | null;
+  requestedBy: string;
+  rows: Json;
+  undoneAt: Timestamp | null;
 }
 
 export interface Plan {
@@ -560,12 +697,16 @@ export interface ProductSetting {
 export interface Professional {
   active: Generated<boolean>;
   checkedAt: Timestamp | null;
+  contactEncrypted: Buffer | null;
   id: Generated<string>;
   kind: string;
+  languages: Generated<string[]>;
   licence: string;
+  licenceEndsAt: string | null;
   name: string;
   paysUs: Generated<boolean>;
   stateCode: string;
+  states: Generated<string[]>;
 }
 
 export interface Property {
@@ -586,6 +727,11 @@ export interface Property {
    * Flat or door number. Shown only after a confirmed visit.
    */
   privateUnit: string | null;
+  projectName: string | null;
+  /**
+   * After the last approved offer a page without address, pin and photos stays until then.
+   */
+  publicUntil: Timestamp | null;
   stateCode: string;
   status: Generated<PropertyStatus>;
   type: PropertyType;
@@ -632,11 +778,28 @@ export interface PropertyMerge {
   undoneAt: Timestamp | null;
 }
 
+export interface PropertySubmission {
+  accountId: string;
+  createdAt: Generated<Timestamp>;
+  facts: Json;
+  id: Generated<string>;
+  offerId: string | null;
+  propertyId: string;
+  usedAt: Timestamp | null;
+}
+
 export interface PushSubscription {
   accountId: string;
   createdAt: Generated<Timestamp>;
   endpoint: string;
   keys: Json;
+}
+
+export interface QueueClaim {
+  caseId: string;
+  endsAt: Timestamp;
+  queue: string;
+  staffId: string;
 }
 
 export interface RateLimit {
@@ -658,11 +821,17 @@ export interface Recording {
 
 export interface Referral {
   accountId: string;
+  answeredAt: Timestamp | null;
+  answerEndsAt: Timestamp | null;
+  answerHash: Buffer | null;
+  consentAt: Timestamp | null;
   createdAt: Generated<Timestamp>;
+  facts: Generated<Json>;
   id: Generated<string>;
   paymentDisclosed: boolean;
   professionalId: string;
   propertyId: string | null;
+  sentAt: Timestamp | null;
   status: Generated<string>;
 }
 
@@ -690,12 +859,28 @@ export interface Review {
   authorId: string;
   body: string;
   createdAt: Generated<Timestamp>;
+  hiddenAt: Timestamp | null;
+  hiddenBy: string | null;
   hiddenReason: string | null;
   id: Generated<string>;
   rating: number;
   reply: string | null;
+  replyHiddenAt: Timestamp | null;
+  replyHiddenReason: string | null;
   subjectId: string;
   visitId: string;
+}
+
+export interface SaleReport {
+  answer: string | null;
+  answerBy: Timestamp;
+  answeredAt: Timestamp | null;
+  createdAt: Generated<Timestamp>;
+  id: Generated<string>;
+  offerId: string;
+  ownerId: string;
+  reason: string;
+  reportedBy: string;
 }
 
 export interface SavedProperty {
@@ -706,12 +891,14 @@ export interface SavedProperty {
 
 export interface SavedSearch {
   accountId: string;
+  consentAt: Timestamp | null;
   createdAt: Generated<Timestamp>;
   filters: Json;
   frequency: Generated<string>;
   id: Generated<string>;
   lastSentAt: Timestamp | null;
   name: string;
+  seenUntil: Timestamp | null;
 }
 
 export interface SchemaMigration {
@@ -735,8 +922,10 @@ export interface Session {
   createdAt: Generated<Timestamp>;
   device: string | null;
   expiresAt: Timestamp;
+  freshUntil: Timestamp | null;
   id: Generated<string>;
   revokedAt: Timestamp | null;
+  scope: Generated<string>;
   tokenHash: Buffer;
   withPasskey: Generated<boolean>;
 }
@@ -752,26 +941,38 @@ export interface SignInCode {
 }
 
 export interface SiteVisit {
+  acceptedAt: Timestamp | null;
+  accuracyM: Numeric | null;
+  cancelledAt: Timestamp | null;
+  cancelledBy: string | null;
   createdAt: Generated<Timestamp>;
+  expiresAt: Timestamp | null;
   findings: Generated<Json>;
   id: Generated<string>;
   latitude: number | null;
   longitude: number | null;
+  note: string | null;
   offerId: string;
+  proposedTimes: Generated<ArrayType<Timestamp>>;
+  result: Generated<CheckResult>;
   scheduledAt: Timestamp | null;
   staffId: string | null;
   visitedAt: Timestamp | null;
 }
 
 export interface StaffAccess {
+  authorityId: string | null;
   complaintId: string | null;
   createdAt: Generated<Timestamp>;
   expiresAt: Timestamp;
   id: Generated<string>;
+  legalOrderId: string | null;
+  offerPaperId: string | null;
   reason: string;
   staffId: string;
   subjectId: string;
   subjectType: string;
+  verificationId: string | null;
 }
 
 export interface StaffApproval {
@@ -794,9 +995,12 @@ export interface StateInterest {
 }
 
 export interface StateRuleSet {
+  approvedAt: Timestamp | null;
+  approvedBy: string | null;
   effectiveFrom: string;
   id: Generated<string>;
   openToPublic: Generated<boolean>;
+  proposedBy: string | null;
   reviewedBy: string | null;
   rules: Json;
   sources: Json;
@@ -816,8 +1020,12 @@ export interface Subscription {
 
 export interface SystemRun {
   details: Generated<Json>;
+  error: string | null;
+  finishedAt: Timestamp | null;
+  marker: string | null;
   name: string;
   ranAt: Generated<Timestamp>;
+  startedAt: Timestamp | null;
 }
 
 export interface TrustReport {
@@ -840,13 +1048,20 @@ export interface Verification {
   provider: string;
   reference: string | null;
   result: Generated<CheckResult>;
+  reviewedDocumentId: string | null;
+  revokedAt: Timestamp | null;
+  revokedBy: string | null;
+  revokeReason: string | null;
 }
 
 export interface Visit {
+  buyerSaid: string | null;
   conversationId: string;
   createdAt: Generated<Timestamp>;
   id: Generated<string>;
   proposedBy: string;
+  saidAt: Timestamp | null;
+  sellerSaid: string | null;
   startsAt: Timestamp;
   status: Generated<string>;
 }
@@ -863,6 +1078,7 @@ export interface DB {
   account: Account;
   accountBlock: AccountBlock;
   accountRole: AccountRole;
+  accountStorage: AccountStorage;
   auditEvent: AuditEvent;
   authority: Authority;
   callRecord: CallRecord;
@@ -870,8 +1086,10 @@ export interface DB {
   comparisonItem: ComparisonItem;
   complaint: Complaint;
   complaintAppeal: ComplaintAppeal;
+  complaintFile: ComplaintFile;
   complaintReply: ComplaintReply;
   consent: Consent;
+  contactChange: ContactChange;
   conversation: Conversation;
   dataIncident: DataIncident;
   dataIncidentPerson: DataIncidentPerson;
@@ -895,11 +1113,13 @@ export interface DB {
   offerDay: OfferDay;
   offerEvent: OfferEvent;
   offerPaper: OfferPaper;
+  offerView: OfferView;
   passkey: Passkey;
   passkeyChallenge: PasskeyChallenge;
   payment: Payment;
   paymentNotice: PaymentNotice;
   place: Place;
+  placeImport: PlaceImport;
   plan: Plan;
   priceHistory: PriceHistory;
   productSetting: ProductSetting;
@@ -909,13 +1129,16 @@ export interface DB {
   propertyCorrection: PropertyCorrection;
   propertyIdentity: PropertyIdentity;
   propertyMerge: PropertyMerge;
+  propertySubmission: PropertySubmission;
   pushSubscription: PushSubscription;
+  queueClaim: QueueClaim;
   rateLimit: RateLimit;
   recording: Recording;
   referral: Referral;
   refund: Refund;
   requestKey: RequestKey;
   review: Review;
+  saleReport: SaleReport;
   savedProperty: SavedProperty;
   savedSearch: SavedSearch;
   schemaMigration: SchemaMigration;

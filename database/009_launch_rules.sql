@@ -288,11 +288,11 @@ alter table staff_access add column offer_paper_id uuid references offer_paper(i
 alter table staff_access add column legal_order_id uuid references legal_order(id);
 
 -- Whether a report by somebody else names this chat or paper.
-create function complaint_names(report uuid, staff uuid, kind text, item uuid) returns boolean
+create function complaint_names(report uuid, staff uuid, item_kind text, item uuid) returns boolean
 language sql stable security definer set search_path = public as $$
   select exists (
     select 1 from complaint r
-    where r.id = report and r.raised_by is distinct from staff and case kind
+    where r.id = report and r.raised_by is distinct from staff and case item_kind
       when 'conversation' then r.conversation_id = item
         or (r.subject_type = 'message' and exists (select 1 from message m where m.id = r.subject_id and m.conversation_id = item))
       else exists (select 1 from complaint_file f where f.complaint_id = r.id and f.document_id = item)
@@ -309,11 +309,11 @@ language sql stable security definer set search_path = public as $$
   )
 $$;
 
-create function order_names(target uuid, kind text, item uuid) returns boolean
+create function order_names(target uuid, item_kind text, item uuid) returns boolean
 language sql stable security definer set search_path = public as $$
   select exists (
     select 1 from legal_order l
-    where l.id = target and l.decided_at is null and case kind
+    where l.id = target and l.decided_at is null and case item_kind
       when 'conversation' then (l.subject_type = 'conversation' and l.subject_id = item)
         or (l.subject_type = 'account' and exists (select 1 from conversation c where c.id = item and l.subject_id in (c.buyer_id, c.seller_id)))
       else (l.subject_type = 'account' and exists (select 1 from document d where d.id = item and d.account_id = l.subject_id))

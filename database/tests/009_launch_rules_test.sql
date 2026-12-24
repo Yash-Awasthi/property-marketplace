@@ -46,7 +46,7 @@ select expect_refused('the second person is another one', $$insert into state_ru
 -- Files
 insert into media (id, offer_id, kind, picture_hash) values
   ('00000000-0000-7000-8000-000000000921', '00000000-0000-7000-8000-0000000000d1', 'photo', -1),
-  ('00000000-0000-7000-8000-000000000922', '00000000-0000-7000-8000-0000000000d1', 'photo', (-1::bigint) # 281479271743489),
+  ('00000000-0000-7000-8000-000000000922', '00000000-0000-7000-8000-0000000000d1', 'photo', (-1::bigint) # 4295032833),
   ('00000000-0000-7000-8000-000000000923', '00000000-0000-7000-8000-0000000000d1', 'photo', null);
 select expect('pictures three bits apart share a part of the hash', (select a.picture_parts && b.picture_parts from media a, media b where a.id = '00000000-0000-7000-8000-000000000921' and b.id = '00000000-0000-7000-8000-000000000922'));
 select expect('a picture without a hash has no parts', (select picture_parts is null from media where id = '00000000-0000-7000-8000-000000000923'));
@@ -90,7 +90,7 @@ insert into staff_access (staff_id, subject_type, subject_id, legal_order_id, re
 select expect('an order opens the chat it names', (select count(*) = 1 from staff_access where legal_order_id = '00000000-0000-7000-8000-000000000981'));
 
 -- Notices
-select expect_refused('a notice ends in a known way', $$update notification set result = 'lost'$$ || '; ' || $$insert into notification (account_id, dedupe_key, channel, template, result) values ('00000000-0000-7000-8000-000000000003', 'k9', 'sms', 'x', 'lost')$$, 'notification_result_check');
+select expect_refused('a notice ends in a known way', $$insert into notification (account_id, dedupe_key, channel, template, result) values ('00000000-0000-7000-8000-000000000003', 'k9', 'sms', 'x', 'lost')$$, 'notification_result_check');
 
 -- Access
 select expect('no privileged function is open to every role', (
