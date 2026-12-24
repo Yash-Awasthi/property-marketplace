@@ -2,6 +2,22 @@ import type { FastifyInstance } from "fastify";
 import { now, sql } from "../../db.ts";
 import { AppError } from "../../errors.ts";
 import { idParam } from "../../http.ts";
+import { numberKey } from "../../names.ts";
+
+interface Check {
+  kind: string;
+  reference: string | null;
+}
+
+/** Whether a check of the account says something about this offer: its role, and for a project its own number. */
+function belongs(check: Check, offer: { sellerRole: string; type: string; reraNumber: string | null }) {
+  if (check.kind === "identity") return true;
+  if (offer.sellerRole === "broker") return check.kind === "rera_agent";
+  if (offer.sellerRole !== "builder") return false;
+  if (check.kind === "business") return true;
+  if (check.kind !== "rera_project" || offer.type !== "project") return false;
+  return Boolean(check.reference && offer.reraNumber && numberKey(check.reference) === numberKey(offer.reraNumber));
+}
 
 export function sellers(app: FastifyInstance) {
   const { db } = app;
@@ -28,38 +44,59 @@ export function sellers(app: FastifyInstance) {
         "property.type",
         "property.typedAddress",
         "property.areaSqft",
+        sql<string | null>`property.details -> 'identity' ->> 'reraNumber'`.as("reraNumber"),
       ])
       .orderBy("offer.publishedAt", "desc")
       .limit(50)
       .execute();
     // Only people who offer something have a public page.
     if (!account || !offers.length) throw new AppError("NOT_FOUND");
-    const checks = await db
+    const passed = await db
       .selectFrom("verification")
       .where("accountId", "=", id)
       .where("result", "=", "passed")
+      .where("revokedAt", "is", null)
       .where((eb) => eb.or([eb("expiresAt", "is", null), eb("expiresAt", ">", now)]))
-      .distinctOn("kind")
-      .select(["kind", "provider", "checkedAt", "expiresAt"])
+      .select(["kind", "provider", "checkedAt", "expiresAt", "reference"])
       .orderBy("kind")
       .orderBy("createdAt", "desc")
       .execute();
-    const reviews = await db
+    // The newest of each kind. The reference stays private.
+    const badges = (wanted: (check: Check) => boolean) =>
+      passed
+        .filter(wanted)
+        .filter((check, at, all) => all.findIndex((other) => other.kind === check.kind) === at)
+        .map(({ reference: _, ...check }) => check);
+    const visible = db
       .selectFrom("review")
-      .innerJoin("account", "account.id", "review.authorId")
       .where("review.subjectId", "=", id)
-      .where("review.hiddenReason", "is", null)
+      .where("review.hiddenAt", "is", null)
+      .where("review.hiddenReason", "is", null);
+    const reviews = await visible
+      .innerJoin("account", "account.id", "review.authorId")
       .select([
         "review.id",
         "review.rating",
         "review.body",
-        "review.reply",
+        sql<string | null>`case when review.reply_hidden_at is null then review.reply end`.as("reply"),
         "review.createdAt",
         sql<string>`split_part(account.display_name, ' ', 1)`.as("author"),
       ])
       .orderBy("review.createdAt", "desc")
       .limit(20)
       .execute();
-    return { ...account, offers, checks, reviews };
+    const rating = await visible
+      .select([sql<number | null>`round(avg(rating), 1)::float8`.as("average"), sql<number>`count(*)::int`.as("count")])
+      .executeTakeFirstOrThrow();
+    return {
+      ...account,
+      offers: offers.map(({ reraNumber, ...offer }) => ({
+        ...offer,
+        checks: badges((check) => belongs(check, { ...offer, reraNumber })),
+      })),
+      checks: badges((check) => offers.some((offer) => belongs(check, offer))),
+      reviews,
+      rating,
+    };
   });
 }
