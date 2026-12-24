@@ -9,9 +9,10 @@ import { migrate } from "./migrate.ts";
 import { contact } from "./modules/identity.ts";
 import { rotate } from "./rotate.ts";
 import { seed } from "./seed.ts";
+import { settings } from "./settings.ts";
 
 /** Work done by a person or a timer at the server. `pnpm manage` alone lists the commands. */
-const [command, argument = ""] = process.argv.slice(2);
+const [command, argument = "", ...more] = process.argv.slice(2);
 
 const ownerUrl = () => {
   const url = process.env.OWNER_DATABASE_URL;
@@ -66,34 +67,91 @@ if (command === "keys") {
   await seed(ownerUrl(), false);
   console.log(`New migrations: ${applied.join(", ") || "none"}`);
 } else if (command === "admin") {
-  // Every later role needs two people. The first admin has nobody to ask.
+  // Every later role needs two people, so the server appoints until there are two.
+  console.log(await appointAdmin(argument));
+} else if (command === "passkey-reset") {
+  console.log(await resetPasskeys(argument, more));
+} else {
+  console.error(
+    'Use: keys, backup-keys, migrate, admin <mobile number or email>, passkey-reset <mobile number or email> "<first name>" "<second name>", backup, restore [name], or rotate',
+  );
+  process.exitCode = 1;
+}
+
+/** One transaction as the owner. It takes the same lock as the removal of a role. */
+async function atServer<T>(work: (client: pg.Client) => Promise<T>): Promise<T> {
   const client = new pg.Client({ connectionString: ownerUrl() });
   await client.connect();
   try {
-    const who = contact.parse(argument);
-    const { rows } = await client.query(
-      `insert into account_role (account_id, role)
-       select id, 'admin' from account
-       where ${who.kind === "email" ? "email_hash" : "phone_hash"} = $1
-         and not exists (select 1 from account_role where role = 'admin')
-       returning account_id`,
-      [keyedHash(who.value)],
-    );
-    if (rows[0]) {
-      await client.query(
-        "insert into audit_event (action, subject_type, subject_id, reason) values ('role.first_admin', 'account', $1, 'Given at the server')",
-        [rows[0].account_id],
-      );
-    }
-    console.log(
-      rows[0]
-        ? "This person is now the first admin."
-        : "Nothing changed. They must sign in once, and no admin may exist.",
-    );
+    await client.query("begin");
+    await client.query("select pg_advisory_xact_lock(492002)");
+    const result = await work(client);
+    await client.query("commit");
+    return result;
   } finally {
     await client.end();
   }
-} else {
-  console.error("Use: keys, backup-keys, migrate, admin <mobile number or email>, backup, restore [name], or rotate");
-  process.exitCode = 1;
+}
+
+async function findAccount(client: pg.Client, text: string) {
+  const who = contact.parse(text);
+  const { rows } = await client.query<{ id: string; active: boolean }>(
+    `select id, status = 'active' and delete_after is null as active from account
+     where ${who.kind === "email" ? "email_hash" : "phone_hash"} = $1`,
+    [keyedHash(who.value)],
+  );
+  return rows[0];
+}
+
+function record(client: pg.Client, action: string, accountId: string, details: object = {}) {
+  return client.query(
+    "insert into audit_event (action, subject_type, subject_id, reason, details) values ($1, 'account', $2, 'Done at the server', $3)",
+    [action, accountId, JSON.stringify(details)],
+  );
+}
+
+function appointAdmin(text: string) {
+  return atServer(async (client) => {
+    const { rows } = await client.query<{ total: number }>(
+      `select count(*)::int as total from account_role r join account a on a.id = r.account_id
+       where r.role = 'admin' and a.status = 'active' and a.delete_after is null`,
+    );
+    if (rows[0]!.total >= settings.administrators) {
+      return "Nothing changed. Two administrators are active, so they give every further role.";
+    }
+    const account = await findAccount(client, text);
+    const added =
+      account?.active &&
+      (
+        await client.query(
+          "insert into account_role (account_id, role) values ($1, 'admin') on conflict do nothing returning role",
+          [account.id],
+        )
+      ).rowCount;
+    if (!account || !added) {
+      return "Nothing changed. They must have signed in once, have an active account and not be an administrator.";
+    }
+    await record(client, "role.server_admin", account.id);
+    return "This person is now an administrator.";
+  });
+}
+
+/** For when no second administrator is left to approve a reset. */
+function resetPasskeys(text: string, names: string[]) {
+  const [first = "", second = ""] = names.map((name) => name.trim());
+  if (!first || !second || first.toLowerCase() === second.toLowerCase()) {
+    process.exitCode = 1;
+    return "Name the two different people who decided this.";
+  }
+  return atServer(async (client) => {
+    const account = await findAccount(client, text);
+    const removed = account && (await client.query("delete from passkey where account_id = $1", [account.id])).rowCount;
+    if (!account || !removed) return "Nothing changed. This account has no passkey.";
+    await client.query("delete from passkey_challenge where account_id = $1", [account.id]);
+    await client.query("update session set revoked_at = now() where account_id = $1 and revoked_at is null", [
+      account.id,
+    ]);
+    await record(client, "passkey.reset", account.id, { decidedBy: [first, second] });
+    return "The passkeys are removed. This person signs in with a code and adds two new ones.";
+  });
 }
