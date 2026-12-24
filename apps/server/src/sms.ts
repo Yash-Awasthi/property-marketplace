@@ -1,5 +1,9 @@
 import { createTransport } from "nodemailer";
 import { env } from "./env.ts";
+import { templateName } from "./sms-kinds.ts";
+
+/** Only "sent" means that a supplier took the message. */
+export type Delivery = "sent" | "no_address" | "not_set_up" | "failed";
 
 /** Development inbox, used while SMS_PROVIDER or EMAIL_PROVIDER is "inbox". */
 const inbox: { to: string; text: string }[] = [];
@@ -9,14 +13,15 @@ const providerFor = (to: string) => (to.includes("@") ? env.EMAIL_PROVIDER : env
 /** A closed channel is known before anyone waits for a message that never comes. */
 export const canReach = (to: string) => providerFor(to) !== "off";
 
+const WAIT = 10_000;
 const mail = env.SMTP_URL
-  ? createTransport(env.SMTP_URL, { from: env.EMAIL_FROM, disableFileAccess: true, disableUrlAccess: true })
+  ? createTransport(
+      { url: env.SMTP_URL, connectionTimeout: WAIT, greetingTimeout: WAIT, socketTimeout: WAIT },
+      { from: env.EMAIL_FROM, disableFileAccess: true, disableUrlAccess: true },
+    )
   : null;
 
-async function sendSms(to: string, text: string, kind: string) {
-  const template = env.SMS_TEMPLATES[kind];
-  // Indian networks drop a text without a registered template, so it is not worth paying for.
-  if (!template) return;
+async function sendSms(to: string, text: string, template: string) {
   const values: Record<string, string> = { to, text, template };
   const body = Object.fromEntries(
     Object.entries(env.SMS_BODY).map(([name, shape]) => [
@@ -32,7 +37,7 @@ async function sendSms(to: string, text: string, kind: string) {
       ...env.SMS_HEADERS,
     },
     body: form ? new URLSearchParams(body).toString() : JSON.stringify(body),
-    signal: AbortSignal.timeout(10_000),
+    signal: AbortSignal.timeout(WAIT),
     redirect: "error",
   });
   await reply.body?.cancel();
@@ -40,16 +45,33 @@ async function sendSms(to: string, text: string, kind: string) {
 }
 
 /** Sends to a mobile number or an email address. `kind` names the message, for its registered template. */
-export async function sendText(to: string, text: string, kind: string): Promise<void> {
+export async function deliverText(to: string, text: string, kind: string, language = "en"): Promise<Delivery> {
   const provider = providerFor(to);
-  if (provider === "off") return;
-  if (provider === "inbox") {
-    inbox.push({ to, text });
-    if (inbox.length > 200) inbox.shift();
-    if (env.NODE_ENV !== "test") console.log(`[development inbox] ${to}: ${text}`);
-  } else if (provider === "http") {
-    await sendSms(to, text, kind);
-  } else {
-    await mail!.sendMail({ to, subject: `${env.SITE_NAME}: ${text.split(/[.।]/)[0]!.slice(0, 80)}`, text });
+  const byPhone = !to.includes("@");
+  if (provider === "off" || (byPhone && env.SMS_BY_EMAIL.includes(kind))) return "not_set_up";
+  try {
+    if (provider === "inbox") {
+      inbox.push({ to, text });
+      if (inbox.length > 200) inbox.shift();
+      if (env.NODE_ENV !== "test") console.log(`[development inbox] ${to}: ${text}`);
+    } else if (provider === "http") {
+      // Indian networks drop a text without a registered template, so it is not worth paying for.
+      const template = env.SMS_TEMPLATES[templateName(kind, language)];
+      if (!template) return "not_set_up";
+      await sendSms(to, text, template);
+    } else {
+      await mail!.sendMail({ to, subject: `${env.SITE_NAME}: ${text.split(/[.।]/)[0]!.slice(0, 80)}`, text });
+    }
+  } catch (error) {
+    // A supplier may repeat the address in its answer.
+    console.error("message not sent", kind, (error as Error).message.replaceAll(to, "(address)"));
+    return "failed";
   }
+  return "sent";
+}
+
+/** The same, for callers that only ask whether it left: it throws unless a supplier took the message. */
+export async function sendText(to: string, text: string, kind: string, language?: string): Promise<void> {
+  const result = await deliverText(to, text, kind, language);
+  if (result !== "sent") throw new Error(`message not sent: ${result}`);
 }
