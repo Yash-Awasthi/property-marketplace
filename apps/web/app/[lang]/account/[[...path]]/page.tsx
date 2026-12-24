@@ -4,7 +4,6 @@ import { cookies } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import type { ComponentType } from "react";
 import { Page } from "@/components/page";
-import { Ringer } from "@/components/ringer";
 import ui from "@/components/ui.module.css";
 import { load } from "@/lib/server-api";
 import { isLanguage, type Language } from "@/lib/site";
@@ -81,7 +80,6 @@ export default async function Account({ params }: PageProps<"/[lang]/account/[[.
             </a>
           ))}
       </nav>
-      <Ringer lang={lang} />
       <View lang={lang} id={id} />
     </Page>
   );
