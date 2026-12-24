@@ -1,13 +1,17 @@
-import type { FastifyInstance } from "fastify";
+import type { FastifyInstance, FastifyRequest } from "fastify";
 import { z } from "zod";
 import { audit } from "../../audit.ts";
-import { asAccount, sql } from "../../db.ts";
+import { asAccount, sql, type Trx } from "../../db.ts";
 import { AppError } from "../../errors.ts";
 import { change, idParam, staff } from "../../http.ts";
+import { notify } from "../../notify.ts";
+import { recordSecurity } from "../../security.ts";
+import { settings } from "../../settings.ts";
 
 export function access(app: FastifyInstance) {
   const { db } = app;
 
+  /** Opens one private chat or paper for a short time. The database refuses it unless an open case names it. */
   app.post("/staff/access", async (request, reply) => {
     staff(request, "reviewer");
     const body = z
@@ -15,33 +19,44 @@ export function access(app: FastifyInstance) {
         subjectType: z.enum(["document", "conversation"]),
         subjectId: z.uuid(),
         complaint: z.int().positive().optional(),
+        order: z.int().positive().optional(),
         reason: z.string().trim().min(10).max(500),
       })
       .parse(request.body);
-    if (body.subjectType === "conversation" && !body.complaint) {
-      throw new AppError("BAD_REQUEST", { fields: { complaint: "Private chats open only for a named complaint" } });
+    if (body.subjectType === "conversation" && !body.complaint && !body.order) {
+      throw new AppError("BAD_REQUEST", {
+        fields: { complaint: "Private chats open only for a named complaint" },
+        problems: { complaint: { code: "complaint_needed" } },
+      });
     }
     const saved = await change(request, async (trx, person) => {
-      const complaint = body.complaint
-        ? await trx.selectFrom("complaint").where("number", "=", body.complaint).select("id").executeTakeFirst()
-        : undefined;
-      if (body.complaint && !complaint) throw new AppError("NOT_FOUND");
+      // Without a number the database looks for a waiting check of this paper.
+      const complaint = body.complaint && (await idOf(trx, "complaint", body.complaint));
+      const order = !complaint && body.order && (await idOf(trx, "legalOrder", body.order));
       const row = await trx
         .insertInto("staffAccess")
         .values({
           staffId: person.id,
           subjectType: body.subjectType,
           subjectId: body.subjectId,
-          complaintId: complaint?.id ?? null,
+          complaintId: complaint || null,
+          legalOrderId: order || null,
           reason: body.reason,
-          expiresAt: sql`now() + interval '1 hour'`,
+          expiresAt: sql`now() + make_interval(mins => ${settings.staffAccess.minutes})`,
         })
-        .returning("expiresAt")
-        .executeTakeFirstOrThrow();
+        .returning(["expiresAt", "complaintId", "legalOrderId", "verificationId", "authorityId", "offerPaperId"])
+        .executeTakeFirstOrThrow()
+        .catch((error: { constraint?: string }) => {
+          throw error.constraint === "staff_access_case" ? new AppError("CASE_NEEDED") : error;
+        });
+      const { expiresAt, ...cases } = row;
       await audit(trx, person.id, "access.open", { type: body.subjectType, id: body.subjectId }, body.reason, {
         complaint: body.complaint,
+        order: body.order,
+        case: Object.values(cases).find(Boolean),
       });
-      return row;
+      await watchBursts(trx, request, person.id);
+      return { expiresAt };
     });
     return reply.status(201).send(saved);
   });
@@ -61,4 +76,32 @@ export function access(app: FastifyInstance) {
       return { items: items.reverse() };
     });
   });
+}
+
+async function idOf(trx: Trx, table: "complaint" | "legalOrder", number: number): Promise<string> {
+  const row = await trx.selectFrom(table).where("number", "=", number).select("id").executeTakeFirst();
+  if (!row) throw new AppError("NOT_FOUND");
+  return row.id;
+}
+
+/** Somebody who opens very many private things in an hour is looked at by the administrators. */
+async function watchBursts(trx: Trx, request: FastifyRequest, staffId: string) {
+  const { opened } = await trx
+    .selectFrom("staffAccess")
+    .where("staffId", "=", staffId)
+    .where("createdAt", ">", sql<Date>`now() - interval '1 hour'`)
+    .select(sql<number>`count(*)::int`.as("opened"))
+    .executeTakeFirstOrThrow();
+  if (opened !== settings.staffAccess.alarmPerHour + 1) return;
+  await recordSecurity(trx, request, "many_openings", staffId, { opened });
+  const administrators = await trx
+    .selectFrom("accountRole")
+    .where("role", "=", "admin")
+    .where("accountId", "!=", staffId)
+    .select("accountId")
+    .execute();
+  const hour = new Date().toISOString().slice(0, 13);
+  for (const { accountId } of administrators) {
+    await notify(trx, accountId, "security", "many_openings", `openings:${staffId}:${hour}`);
+  }
 }
