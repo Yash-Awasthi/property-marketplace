@@ -67,10 +67,23 @@
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
-  gap: 8px 40px;
+  gap: 12px 40px;
   max-width: calc(var(--width) + 2 * var(--gutter));
   margin: 0 auto;
   padding: 32px var(--gutter) 40px;
   color: var(--ink-soft);
   font-size: 0.9375rem;
+}
+
+.footer nav {
+  display: flex;
+  flex: 1 1 100%;
+  flex-wrap: wrap;
+  gap: 2px 24px;
+}
+
+.footer nav a {
+  display: grid;
+  align-items: center;
+  min-height: 40px;
 }

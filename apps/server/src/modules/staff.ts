@@ -1,6 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { audit } from "../audit.ts";
+import { keyedHash } from "../crypto.ts";
 import { asAccount, now, sql, type Trx } from "../db.ts";
 import type { RoleName } from "../db-types.ts";
 import { AppError } from "../errors.ts";
@@ -11,6 +12,7 @@ import { notify } from "../notify.ts";
 import { evaluateOffer, evaluateSeller, setStatus } from "../publishing.ts";
 import { settings } from "../settings.ts";
 import { stateRules } from "../state-rules.ts";
+import { contact } from "./identity.ts";
 
 const reason = z.string().trim().min(5).max(1000);
 const verdict = z.object({ result: z.enum(["passed", "failed"]), reason });
@@ -284,6 +286,30 @@ const QUEUES: Record<string, Queue> = {
         .limit(50)
         .execute(),
   },
+  campaigns: {
+    roles: ["reviewer"],
+    load: (trx) =>
+      trx
+        .selectFrom("campaign")
+        .innerJoin("account", "account.id", "campaign.accountId")
+        .innerJoin("offer", "offer.id", "campaign.offerId")
+        .innerJoin("property", "property.id", "offer.propertyId")
+        .where("campaign.status", "=", "checking")
+        .select([
+          "campaign.id",
+          "campaign.budgetPaise",
+          "campaign.isProject",
+          "campaign.startsAt as since",
+          "campaign.endsAt",
+          "property.id as propertyId",
+          "property.typedAddress",
+          "offer.description",
+          "account.displayName as seller",
+        ])
+        .orderBy("campaign.id")
+        .limit(50)
+        .execute(),
+  },
   approvals: {
     roles: ["reviewer"],
     load: (trx) =>
@@ -452,11 +478,70 @@ export async function staffModule(app: FastifyInstance) {
     });
   });
 
+  app.get("/staff/merges", async (request) => {
+    staff(request, "reviewer");
+    const items = await db
+      .selectFrom("propertyMerge")
+      .innerJoin("property as old", "old.id", "propertyMerge.fromProperty")
+      .innerJoin("property as kept", "kept.id", "propertyMerge.intoProperty")
+      .select([
+        "propertyMerge.id",
+        "propertyMerge.createdAt",
+        "propertyMerge.undoneAt",
+        "old.typedAddress as oldAddress",
+        "kept.id as keptId",
+        "kept.typedAddress as keptAddress",
+      ])
+      .orderBy("propertyMerge.createdAt", "desc")
+      .limit(50)
+      .execute();
+    return { items };
+  });
+
   app.post("/staff/merges/:id/undo", async (request) => {
     staff(request, "reviewer");
     const { id } = idParam.parse(request.params);
     const body = z.object({ reason }).parse(request.body);
     return change(request, (trx, person) => askSecondPerson(trx, person, "property.unmerge", "merge", id, body.reason));
+  });
+
+  /** Finds one person by their exact number, email or id. Every look is recorded. */
+  app.post("/staff/accounts/find", async (request) => {
+    staff(request, "reviewer", "support");
+    const body = z.object({ who: z.union([z.uuid(), contact]), reason }).parse(request.body);
+    return change(request, async (trx, person) => {
+      const row = await trx
+        .selectFrom("account")
+        .where((eb) =>
+          typeof body.who === "string"
+            ? eb("id", "=", body.who)
+            : eb(body.who.kind === "email" ? "emailHash" : "phoneHash", "=", keyedHash(body.who.value)),
+        )
+        .select((eb) => [
+          "id",
+          "displayName",
+          "status",
+          "createdAt",
+          sql<
+            RoleName[]
+          >`array(select role from account_role where account_id = ${eb.ref("account.id")} order by role)`.as("roles"),
+          sql<string[]>`array(
+            select distinct kind from verification where account_id = ${eb.ref("account.id")} and result = 'passed'
+              and (expires_at is null or expires_at > now())
+          )`.as("checks"),
+          sql<number>`(select count(*) from offer where seller_id = ${eb.ref("account.id")} and status = 'live')`.as(
+            "liveOffers",
+          ),
+          sql<number>`(
+            select count(*) from complaint where outcome = 'upheld' and (subject_id = ${eb.ref("account.id")}
+              or subject_id in (select id from offer where seller_id = ${eb.ref("account.id")}))
+          )`.as("upheldReports"),
+        ])
+        .executeTakeFirst();
+      if (!row) throw new AppError("NOT_FOUND");
+      await audit(trx, person.id, "account.find", { type: "account", id: row.id }, body.reason);
+      return row;
+    });
   });
 
   app.post("/staff/accounts/:id/action", async (request) => {

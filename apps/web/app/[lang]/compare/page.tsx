@@ -1,0 +1,93 @@
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { Page } from "@/components/page";
+import ui from "@/components/ui.module.css";
+import { area, day, priceRange } from "@/lib/format";
+import { loadOrNull } from "@/lib/server-api";
+import { isLanguage } from "@/lib/site";
+import { factName, factValue, pick, typeName } from "@/lib/text";
+import type { CompareCard } from "@/lib/types";
+
+export async function generateMetadata({ params }: PageProps<"/[lang]/compare">): Promise<Metadata> {
+  const { lang } = await params;
+  return isLanguage(lang) ? { title: pick(lang)("Compare", "तुलना"), robots: { index: false } } : {};
+}
+
+export default async function ComparePage({ params, searchParams }: PageProps<"/[lang]/compare">) {
+  const { lang } = await params;
+  if (!isLanguage(lang)) notFound();
+  const t = pick(lang);
+  const { ids } = await searchParams;
+  const wanted = typeof ids === "string" ? ids : "";
+  const items = wanted
+    ? ((await loadOrNull<{ items: CompareCard[] }>(`/properties?ids=${encodeURIComponent(wanted)}`, lang))?.items ?? [])
+    : [];
+  const unknown = <span className={ui.help}>{t("Not given", "नहीं बताया")}</span>;
+  const price = (low: number | null, high: number | null, rent: boolean) =>
+    low === null || high === null ? t("Not offered", "उपलब्ध नहीं") : priceRange(low, high, lang, rent);
+  const facts = [...new Set(items.flatMap((item) => Object.keys(item.details)))].filter(
+    (key) => !["area", "demonstration"].includes(key),
+  );
+
+  return (
+    <Page lang={lang} path={`/compare${wanted ? `?ids=${wanted}` : ""}`}>
+      <h1>{t("Compare properties", "संपत्तियों की तुलना")}</h1>
+      {items.length ? (
+        <div className={`${ui.scroll} ${ui.section}`}>
+          <table className={ui.table}>
+            <thead>
+              <tr>
+                <th scope="col">
+                  <span className={ui.hidden}>{t("Fact", "जानकारी")}</span>
+                </th>
+                {items.map((item) => (
+                  <th key={item.id} scope="col">
+                    <a href={`/${lang}/property/${item.id}`}>
+                      {typeName(lang, item.type)}, {(lang === "hi" && item.nameHi) || item.nameEn}
+                    </a>
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {(
+                [
+                  [t("To buy", "खरीदने की कीमत"), (item) => price(item.saleLow, item.saleHigh, false)],
+                  [t("To rent", "किराया"), (item) => price(item.rentLow, item.rentHigh, true)],
+                  [t("Area", "क्षेत्रफल"), (item) => area(item.areaSqft, lang, item.type === "farmland")],
+                  [t("Bedrooms", "बेडरूम"), (item) => item.bedrooms ?? unknown],
+                  [t("Address", "पता"), (item) => item.typedAddress],
+                  [t("Sellers", "विक्रेता"), (item) => item.sellers],
+                  [t("Confirmed available", "उपलब्धता की पुष्टि"), (item) => day(item.confirmed, lang)],
+                  ...facts.map(
+                    (key) =>
+                      [
+                        factName(lang, key),
+                        (item: CompareCard) =>
+                          item.details[key] === undefined ? unknown : factValue(lang, String(item.details[key])),
+                      ] as const,
+                  ),
+                ] as (readonly [string, (item: CompareCard) => React.ReactNode])[]
+              ).map(([name, value]) => (
+                <tr key={name}>
+                  <th scope="row">{name}</th>
+                  {items.map((item) => (
+                    <td key={item.id}>{value(item)}</td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        <p className={ui.lead}>
+          {t(
+            "Open a property and choose “Compare”. You can compare up to four.",
+            "कोई संपत्ति खोलें और “तुलना करें” चुनें। चार तक की तुलना हो सकती है।",
+          )}{" "}
+          <a href={`/${lang}/search`}>{t("Search", "खोजें")}</a>
+        </p>
+      )}
+    </Page>
+  );
+}

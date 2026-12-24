@@ -28,13 +28,15 @@ export function maker(t: Test) {
     return places.get(name)!;
   };
 
-  /** A random spot near a place, far from other tests. */
+  /** The next free spot on a 100 metre grid, so homes of other tests are never close enough to match. */
   const spot = async (name?: string) => {
     const at = await place(name);
+    await t.owner.query("create sequence if not exists test_spot").catch(() => {});
+    const { rows } = await t.owner.query("select nextval('test_spot')::int % 625 as cell");
     return {
       localityId: at.id,
-      latitude: at.latitude + (Math.random() - 0.5) * 0.02,
-      longitude: at.longitude + (Math.random() - 0.5) * 0.02,
+      latitude: at.latitude + (Math.floor(rows[0].cell / 25) - 12) * 0.001,
+      longitude: at.longitude + ((rows[0].cell % 25) - 12) * 0.001,
     };
   };
 

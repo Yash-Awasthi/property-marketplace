@@ -1,0 +1,111 @@
+"use client";
+
+import { Problem, Waiting } from "@/components/forms";
+import { PropertyCard } from "@/components/property-card";
+import ui from "@/components/ui.module.css";
+import { useAction, useLoad } from "@/components/use";
+import { api } from "@/lib/api";
+import { pick } from "@/lib/text";
+import type { CompareCard } from "@/lib/types";
+import type { SectionProps } from "../[[...path]]/page";
+
+interface SavedSearch {
+  id: string;
+  name: string;
+  filters: Record<string, string>;
+  frequency: string;
+}
+
+export function Saved({ lang }: SectionProps) {
+  const t = pick(lang);
+  const homes = useLoad<{ items: CompareCard[] }>("/me/saved");
+  const searches = useLoad<{ items: SavedSearch[] }>("/me/searches");
+  const { busy, error, run } = useAction();
+  const act = (path: string, method: "PATCH" | "DELETE", reload: () => void, body?: object) =>
+    run(async () => {
+      await api(path, { method, body });
+      reload();
+    });
+  const often: [string, string][] = [
+    ["instant", t("At once", "तुरंत")],
+    ["daily", t("Once a day", "दिन में एक बार")],
+    ["weekly", t("Once a week", "हफ़्ते में एक बार")],
+    ["off", t("Never", "कभी नहीं")],
+  ];
+  return (
+    <>
+      <h1>{t("Saved", "सहेजी हुई")}</h1>
+      <Problem error={error} lang={lang} />
+      <section className={ui.section}>
+        <h2>{t("Searches", "खोजें")}</h2>
+        {!searches.data && <Waiting error={searches.error} lang={lang} retry={searches.reload} />}
+        {searches.data?.items.length === 0 && (
+          <p>{t("Save a search to hear about new properties.", "नई संपत्तियों की खबर पाने के लिए कोई खोज सहेजें।")}</p>
+        )}
+        <ul className={ui.items}>
+          {searches.data?.items.map((search) => (
+            <li key={search.id}>
+              <a href={`/${lang}/search?${new URLSearchParams(search.filters)}`}>
+                <strong>{search.name}</strong>
+              </a>
+              <div className={ui.row}>
+                <label>
+                  {t("Tell me", "मुझे बताएँ")}{" "}
+                  <select
+                    value={search.frequency}
+                    disabled={busy}
+                    onChange={(event) =>
+                      act(`/me/searches/${search.id}`, "PATCH", searches.reload, { frequency: event.target.value })
+                    }
+                  >
+                    {often.map(([key, name]) => (
+                      <option key={key} value={key}>
+                        {name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <button
+                  type="button"
+                  className={`${ui.button} ${ui.danger}`}
+                  disabled={busy}
+                  onClick={() => act(`/me/searches/${search.id}`, "DELETE", searches.reload)}
+                >
+                  {t("Remove", "हटाएँ")}
+                  <span className={ui.hidden}> {search.name}</span>
+                </button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      </section>
+      <section className={ui.section}>
+        <h2>{t("Properties", "संपत्तियाँ")}</h2>
+        {!homes.data && <Waiting error={homes.error} lang={lang} retry={homes.reload} />}
+        {homes.data?.items.length === 0 && (
+          <p>{t("Press “Save” on a property to keep it here.", "किसी संपत्ति को यहाँ रखने के लिए “सहेजें” दबाएँ।")}</p>
+        )}
+        {homes.data?.items.map((item) => (
+          <PropertyCard
+            key={item.id}
+            lang={lang}
+            href={`/${lang}/property/${item.id}`}
+            type={item.type}
+            address={item.typedAddress}
+            place={(lang === "hi" && item.nameHi) || item.nameEn}
+            areaSqft={item.areaSqft}
+            bedrooms={item.bedrooms}
+            prices={[
+              ...(item.saleLow !== null ? [{ low: item.saleLow, high: item.saleHigh!, rent: false }] : []),
+              ...(item.rentLow !== null ? [{ low: item.rentLow, high: item.rentHigh!, rent: true }] : []),
+            ]}
+            sellers={item.sellers}
+            confirmed={item.confirmed}
+            frozen={item.frozen}
+            photo={item.photo}
+          />
+        ))}
+      </section>
+    </>
+  );
+}

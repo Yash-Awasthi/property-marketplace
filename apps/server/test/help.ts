@@ -42,6 +42,8 @@ export async function startTest() {
           origin: env.SITE_URL,
           "accept-language": "en",
           ...(cookie && { cookie: `${SESSION_COOKIE}=${cookie}` }),
+          // The website sends one with every change, so every test does too.
+          ...(method !== "GET" && { "idempotency-key": crypto.randomUUID() }),
           ...(raw && { "content-type": "application/octet-stream" }),
           ...headers,
         },
@@ -78,7 +80,7 @@ export async function startTest() {
       language: "en",
     });
     if (reply.status !== 201) throw new Error(`sign-in failed: ${JSON.stringify(reply.body)}`);
-    const cookie = /=([^;]+)/.exec(String(reply.headers["set-cookie"]))![1]!;
+    const cookie = new RegExp(`${SESSION_COOKIE}=([^;]+)`).exec(String(reply.headers["set-cookie"]))![1]!;
     return { ...client(cookie), id: reply.body.id as string, phone };
   }
 

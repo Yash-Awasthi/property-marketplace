@@ -149,7 +149,32 @@ export async function liveSocket(app: FastifyInstance) {
       }
     });
     send(connection, { type: "ready", data: { signedIn: Boolean(request.person) } });
+    if (request.person) showRinging(connection, request.person).catch(() => {});
   });
+
+  /** A call can start in the moment before this browser was connected. */
+  async function showRinging(connection: Connection, person: Person) {
+    const calls = await asAccount(db, person.id, (trx) =>
+      trx
+        .selectFrom("callRecord")
+        .innerJoin("conversation", "conversation.id", "callRecord.conversationId")
+        .innerJoin("account", "account.id", "callRecord.startedBy")
+        .where((eb) => eb.or([eb("conversation.buyerId", "=", person.id), eb("conversation.sellerId", "=", person.id)]))
+        .where("callRecord.outcome", "=", "ringing")
+        .where("callRecord.endedAt", "is", null)
+        .where("callRecord.startedBy", "!=", person.id)
+        .select([
+          "callRecord.id as callId",
+          "callRecord.conversationId",
+          "callRecord.medium",
+          "callRecord.outcome",
+          "callRecord.startedBy as from",
+          "account.displayName as name",
+        ])
+        .execute(),
+    );
+    for (const data of calls) send(connection, { type: "call.changed", data });
+  }
 
   async function passSignal(person: Person, callId: string, signal: Record<string, unknown>) {
     const other = await asAccount(db, person.id, async (trx) => {

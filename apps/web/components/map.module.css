@@ -1,0 +1,55 @@
+.frame {
+  position: relative;
+  height: 380px;
+  overflow: hidden;
+  border-radius: 8px;
+  background: #e6eedd;
+}
+
+.map {
+  position: absolute;
+  inset: 0;
+  font: inherit;
+}
+
+.wait {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: var(--ink-soft);
+}
+
+.pin {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 32px;
+  height: 44px;
+  transform: translate(-50%, -100%);
+  pointer-events: none;
+}
+
+.marker {
+  display: grid;
+  place-items: center;
+  min-width: 44px;
+  min-height: 32px;
+  padding: 3px 11px;
+  border: 2px solid #fff;
+  border-radius: 6px;
+  background: var(--pond);
+  color: #fff;
+  font:
+    600 0.9375rem / 1.2 Anek,
+    system-ui,
+    sans-serif;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+a.marker:hover,
+a.marker:focus-visible {
+  z-index: 1;
+  background: var(--pond-deep);
+}

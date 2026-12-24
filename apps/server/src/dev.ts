@@ -1,0 +1,76 @@
+import { type ChildProcess, spawn } from "node:child_process";
+import { existsSync } from "node:fs";
+import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import * as webpush from "web-push";
+import { addDemo } from "./demo.ts";
+import { startLocal } from "./local-postgres.ts";
+
+/** Starts the database, API, worker and website together. Everything is kept in the .data folder. */
+const root = fileURLToPath(new URL("../../../", import.meta.url));
+const data = resolve(process.env.DATA_DIR ?? join(root, ".data"));
+const [dbPort, apiPort, webPort] = (process.env.PORTS ?? "55432,4320,4310").split(",").map(Number) as [
+  number,
+  number,
+  number,
+];
+const built = process.argv.includes("--built");
+// Only a named test copy may be thrown away.
+if (process.env.DATA_DIR && process.argv.includes("--fresh")) await rm(data, { recursive: true, force: true });
+await mkdir(data, { recursive: true });
+
+const { server, ownerUrl, apiUrl, workerUrl, applied } = await startLocal(join(data, "postgres"), dbPort, true);
+console.log(`Database ready on port ${dbPort}. New migrations: ${applied.join(", ") || "none"}.`);
+const files = join(data, "files");
+if (!process.argv.includes("--empty")) await addDemo(ownerUrl, files);
+
+const keyFile = join(data, "push-keys.json");
+if (!existsSync(keyFile)) await writeFile(keyFile, JSON.stringify(webpush.generateVAPIDKeys()));
+const keys = JSON.parse(await readFile(keyFile, "utf8")) as { publicKey: string; privateKey: string };
+
+const env = {
+  ...process.env,
+  DATABASE_URL: apiUrl,
+  WORKER_DATABASE_URL: workerUrl,
+  PORT: String(apiPort),
+  SITE_URL: `http://localhost:${webPort}`,
+  API_URL: `http://127.0.0.1:${apiPort}`,
+  FILES_DIR: files,
+  PUSH_PUBLIC_KEY: keys.publicKey,
+  PUSH_PRIVATE_KEY: keys.privateKey,
+};
+
+const children: ChildProcess[] = [];
+let stopping = false;
+async function stop(code = 0) {
+  if (stopping) return;
+  stopping = true;
+  for (const child of children) child.kill();
+  await server.stop();
+  process.exit(code);
+}
+function start(name: string, args: string[], cwd: string) {
+  const child = spawn(process.execPath, args, { cwd, env, stdio: "inherit" });
+  child.on("exit", (code) => {
+    if (stopping) return;
+    console.error(`${name} stopped (${code})`);
+    stop(1);
+  });
+  children.push(child);
+}
+
+const watch = built ? [] : ["--watch-preserve-output", "--watch"];
+start("api", [...watch, "src/api.ts"], join(root, "apps/server"));
+start("worker", [...watch, "src/worker.ts"], join(root, "apps/server"));
+start(
+  "website",
+  ["node_modules/next/dist/bin/next", built ? "start" : "dev", "--port", String(webPort)],
+  join(root, "apps/web"),
+);
+
+process.on("SIGINT", () => stop());
+process.on("SIGTERM", () => stop());
+// A test run that starts this holds a message channel. If the run ends or dies, everything here ends too.
+process.on("message", () => stop());
+process.on("disconnect", () => stop());

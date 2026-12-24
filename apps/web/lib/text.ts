@@ -1,0 +1,234 @@
+import type { Language } from "./site";
+
+/** Keeps both languages side by side, so neither can be forgotten. */
+export type Pick = (en: string, hi: string) => string;
+const PICKS: Record<Language, Pick> = { en: (en) => en, hi: (_en, hi) => hi };
+/** The same function each time, so effects that use it do not run again. */
+export const pick = (lang: Language): Pick => PICKS[lang];
+
+type Pair = readonly [en: string, hi: string];
+const label = (table: Record<string, Pair>) => (lang: Language, key: string) => {
+  const pair = Object.hasOwn(table, key) ? table[key] : undefined;
+  return pair ? pair[lang === "hi" ? 1 : 0] : key;
+};
+
+export const TYPES = {
+  home: ["House", "मकान"],
+  flat: ["Flat", "फ़्लैट"],
+  building: ["Whole building", "पूरी इमारत"],
+  commercial_unit: ["Shop or office", "दुकान या दफ़्तर"],
+  plot: ["Plot", "प्लॉट"],
+  farmland: ["Farmland", "खेती की ज़मीन"],
+  project: ["Project", "प्रोजेक्ट"],
+} as const satisfies Record<string, Pair>;
+export const typeName = label(TYPES);
+
+export const ROLES = {
+  owner: ["Owner", "मालिक"],
+  representative: ["Owner’s representative", "मालिक का प्रतिनिधि"],
+  broker: ["Broker", "ब्रोकर"],
+  builder: ["Builder", "बिल्डर"],
+} as const satisfies Record<string, Pair>;
+export const roleName = label(ROLES);
+
+export const statusName = label({
+  draft: ["Draft", "ड्राफ़्ट"],
+  checking: ["Being checked", "जाँच चल रही है"],
+  live: ["Public", "सबको दिख रहा है"],
+  paused: ["Paused", "रुका हुआ"],
+  closed: ["Closed", "बंद"],
+  expired: ["Ended", "समाप्त"],
+  removed: ["Removed", "हटाया गया"],
+  proposed: ["Proposed", "सुझाया गया"],
+  confirmed: ["Confirmed", "पक्की"],
+  cancelled: ["Cancelled", "रद्द"],
+  completed: ["Completed", "पूरी"],
+  no_show: ["Missed", "छूटी"],
+  pending: ["Waiting", "बाकी"],
+  passed: ["Passed", "सही"],
+  failed: ["Not passed", "सही नहीं"],
+  uploading: ["Uploading", "अपलोड हो रहा है"],
+  ready: ["Ready", "तैयार"],
+  rejected: ["Not accepted", "स्वीकार नहीं"],
+  sold: ["Sold", "बिक गया"],
+  let: ["Let", "किराए पर दिया"],
+  withdrawn: ["Withdrawn", "वापस लिया"],
+  upheld: ["Agreed", "शिकायत सही"],
+  not_upheld: ["Not agreed", "शिकायत सही नहीं"],
+  kept: ["First decision kept", "पहला फ़ैसला कायम"],
+  changed: ["Decision changed", "फ़ैसला बदला"],
+  active: ["Active", "सक्रिय"],
+  restricted: ["Restricted", "सीमित"],
+  suspended: ["Banned", "रोका गया"],
+  running: ["Running", "चल रहा है"],
+  ended: ["Ended", "समाप्त"],
+  refused: ["Refused", "मना किया"],
+  paid: ["Paid", "भुगतान हुआ"],
+  refunded: ["Refunded", "वापस किया"],
+});
+
+export const checkName = label({
+  identity: ["Identity", "पहचान"],
+  role: ["Registration", "पंजीकरण"],
+  authority: ["Right to offer", "बेचने या देने का अधिकार"],
+  location: ["Place on the map", "नक्शे पर जगह"],
+  duplicate: ["Not listed twice", "दो बार सूची में नहीं"],
+  media: ["Photos", "फ़ोटो"],
+  words: ["Wording", "विवरण"],
+  tribal_land: ["Tribal land rules", "आदिवासी ज़मीन के नियम"],
+  rera: ["RERA", "रेरा"],
+  live_video: ["Live video of the land", "ज़मीन का लाइव वीडियो"],
+  dispute: ["Ownership question", "मालिकाना सवाल"],
+  rera_agent: ["Broker’s RERA registration", "ब्रोकर का रेरा पंजीकरण"],
+  rera_project: ["Project’s RERA registration", "प्रोजेक्ट का रेरा पंजीकरण"],
+  business: ["Business registration", "कारोबार का पंजीकरण"],
+  title: ["Ownership papers", "मालिकाना कागज़"],
+  owner_consent: ["Owner’s consent", "मालिक की सहमति"],
+  power_of_attorney: ["Power of attorney", "मुख्तारनामा"],
+});
+
+/** What a check cannot prove. Shown beside every badge. */
+export const checkLimit = label({
+  identity: ["Does not prove that they own the property.", "इससे यह साबित नहीं होता कि संपत्ति उन्हीं की है।"],
+  rera_agent: ["Does not prove that the owner agreed.", "इससे मालिक की सहमति साबित नहीं होती।"],
+  rera_project: ["Does not prove that work will finish on time.", "इससे समय पर काम पूरा होना साबित नहीं होता।"],
+  business: ["Does not prove the quality of their work.", "इससे काम की गुणवत्ता साबित नहीं होती।"],
+  title: ["Does not prove that nobody else has a claim.", "इससे यह साबित नहीं होता कि किसी और का दावा नहीं है।"],
+  owner_consent: ["The owner can withdraw it at any time.", "मालिक इसे कभी भी वापस ले सकता है।"],
+  power_of_attorney: ["Ask to see the original before you pay.", "पैसे देने से पहले मूल कागज़ देखें।"],
+  live_video: ["Does not prove the legal boundary.", "इससे कानूनी सीमा साबित नहीं होती।"],
+});
+
+export const reasonText = label({
+  not_needed: ["Not needed here", "यहाँ ज़रूरी नहीं"],
+  not_started: ["You need to start this", "इसे आपको शुरू करना है"],
+  with_reviewer: ["With a reviewer", "जाँचकर्ता के पास"],
+  ended: ["The old check has ended. Send a new one", "पुरानी जाँच समाप्त हो गई। नई भेजें"],
+  far_from_place: ["The pin is outside the chosen place. A reviewer will look", "निशान चुनी जगह से बाहर है। जाँचकर्ता देखेगा"],
+  area_differs: ["The drawn boundary and the stated area differ", "बनाई गई सीमा और लिखा क्षेत्रफल अलग हैं"],
+  possible_duplicate: [
+    "A reviewer is comparing it with a nearby property",
+    "जाँचकर्ता इसकी तुलना पास की संपत्ति से कर रहा है",
+  ],
+  processing: ["Photos are being prepared", "फ़ोटो तैयार हो रही हैं"],
+  more_photos: ["Add more photos", "और फ़ोटो जोड़ें"],
+  copied_photo: ["One photo also appears on another property", "एक फ़ोटो दूसरी संपत्ति पर भी है"],
+  contact_details: ["Remove phone numbers, emails and links from the text", "विवरण से फ़ोन नंबर, ईमेल और लिंक हटाएँ"],
+  group_preference: ["Remove any preference by religion, caste or region", "धर्म, जाति या क्षेत्र की कोई भी शर्त हटाएँ"],
+  tribal_land: ["A reviewer checks every property like this", "ऐसी हर संपत्ति को जाँचकर्ता देखता है"],
+  check_number: ["A reviewer is checking the number", "जाँचकर्ता नंबर देख रहा है"],
+  check_reason: ["A reviewer is checking why no number is needed", "जाँचकर्ता देख रहा है कि नंबर क्यों ज़रूरी नहीं"],
+  many_small_plots: ["Many small plots from one khasra need a RERA check", "एक खसरे के कई छोटे प्लॉट के लिए रेरा जाँच ज़रूरी है"],
+  live_video: ["The video check did not pass. Book another", "वीडियो जाँच सही नहीं रही। फिर समय लें"],
+  ownership_question: ["Another person also claims to own it", "एक और व्यक्ति मालिक होने का दावा करता है"],
+  owner_agreed: ["The owner agreed. A reviewer confirms who the owner is", "मालिक मान गया। जाँचकर्ता मालिक की पुष्टि करेगा"],
+  owner_refused: ["The owner said no", "मालिक ने मना किया"],
+  owner_withdrew: ["The owner withdrew consent", "मालिक ने सहमति वापस ली"],
+  not_confirmed: ["Availability was not confirmed", "उपलब्धता की पुष्टि नहीं हुई"],
+  not_a_picture: ["Not a JPEG, PNG or WebP picture", "यह JPEG, PNG या WebP तस्वीर नहीं है"],
+  too_small: ["The picture is too small", "तस्वीर बहुत छोटी है"],
+  damaged: ["The file is damaged", "फ़ाइल खराब है"],
+  not_a_panorama: ["A 360 photo is twice as wide as it is high", "360 फ़ोटो की चौड़ाई ऊँचाई से दोगुनी होती है"],
+  contact_in_picture: ["A phone number or link can be read in the picture", "तस्वीर में फ़ोन नंबर या लिंक दिख रहा है"],
+  not_a_video: ["Not an MP4 or MOV video", "यह MP4 या MOV वीडियो नहीं है"],
+  extra_data_track: [
+    "The video holds a flight or position track. Export it without GPS data",
+    "वीडियो में उड़ान या स्थान का डेटा है। इसे GPS डेटा के बिना निकालें",
+  ],
+  not_a_model: ["Not a GLB model", "यह GLB मॉडल नहीं है"],
+  outside_files: ["The model loads files from other addresses", "मॉडल दूसरी जगह से फ़ाइलें लेता है"],
+  wrong_type: ["Send a PDF, JPEG, PNG or WebP file", "PDF, JPEG, PNG या WebP फ़ाइल भेजें"],
+  active_content: ["The PDF contains a program or attached files", "PDF में प्रोग्राम या जुड़ी हुई फ़ाइलें हैं"],
+  deleted_after_checks: ["Deleted, because it is no longer needed", "हटा दी गई, क्योंकि अब ज़रूरत नहीं"],
+  merged: ["Joined with your other offer", "आपके दूसरे प्रस्ताव में मिला दिया गया"],
+});
+
+export const missingText = label({
+  price: ["Price", "कीमत"],
+  deposit: ["Deposit", "जमा राशि"],
+  maintenance: ["Maintenance", "रखरखाव"],
+  available_from: ["Available from", "कब से उपलब्ध"],
+  notice_period: ["Notice period", "नोटिस की अवधि"],
+  tribal_land: ["Answer about tribal ownership", "आदिवासी मालिकाना का जवाब"],
+  photos: ["Photos", "फ़ोटो"],
+  authority: ["Right to offer", "बेचने या देने का अधिकार"],
+  identity: ["Identity check", "पहचान की जाँच"],
+});
+
+export const WARNINGS = label({
+  fee_before_visit: [
+    "Do not pay before you visit. Real sellers do not need a gate pass, visit fee or token.",
+    "देखने से पहले पैसे न दें। असली विक्रेता को गेट पास, विज़िट फ़ीस या टोकन नहीं चाहिए।",
+  ],
+  one_time_code: [
+    "Never share a one-time code. We will never ask for it, and nor will a real seller.",
+    "ओटीपी कभी किसी को न बताएँ। न हम माँगते हैं, न असली विक्रेता।",
+  ],
+  qr_payment: [
+    "Scanning a QR code or entering a UPI PIN sends money. It never receives it.",
+    "QR स्कैन करने या UPI पिन डालने से पैसे जाते हैं, आते नहीं।",
+  ],
+  leaving_site: [
+    "This message leads away from the site, where we cannot help if something goes wrong.",
+    "यह संदेश आपको साइट से बाहर ले जाता है, जहाँ गड़बड़ होने पर हम मदद नहीं कर सकते।",
+  ],
+});
+
+export const CATEGORIES = {
+  fake_listing: ["The property is not real", "संपत्ति असली नहीं है"],
+  already_sold: ["Already sold or let", "पहले ही बिक चुकी या किराए पर है"],
+  wrong_details: ["Wrong price, place or details", "कीमत, जगह या जानकारी गलत है"],
+  fraud: ["Asked for money or a code", "पैसे या कोड माँगा गया"],
+  harassment: ["Threats or harassment", "धमकी या परेशान करना"],
+  discrimination: ["Refused by religion, caste or region", "धर्म, जाति या क्षेत्र के कारण मना किया"],
+  impersonation: ["Someone pretends to be another person", "कोई किसी और का रूप ले रहा है"],
+  intimate_content: ["Private or sexual pictures", "निजी या अश्लील तस्वीरें"],
+  copied_media: ["Copied photos or videos", "चुराई हुई फ़ोटो या वीडियो"],
+  illegal_content: ["Something else unlawful", "कोई और गैरकानूनी बात"],
+  privacy: ["My personal information", "मेरी निजी जानकारी"],
+  service: ["A problem with this site", "इस साइट की समस्या"],
+  other: ["Something else", "कुछ और"],
+} as const satisfies Record<string, Pair>;
+export const categoryName = label({ ...CATEGORIES, removal: ["Removed offer", "हटाया गया प्रस्ताव"] });
+
+export const factName = label({
+  landUse: ["Land use", "ज़मीन का उपयोग"],
+  diverted: ["Converted from farm use", "डायवर्टेड"],
+  partOfKhasra: ["Part of a khasra", "खसरे का हिस्सा"],
+  roadWidthFt: ["Road width", "सड़क की चौड़ाई"],
+  facing: ["Facing", "दिशा"],
+  water: ["Water", "पानी"],
+  electricity: ["Electricity", "बिजली"],
+  bathrooms: ["Bathrooms", "बाथरूम"],
+  floor: ["Floor", "मंज़िल"],
+  totalFloors: ["Floors in the building", "इमारत की मंज़िलें"],
+  furnishing: ["Furnishing", "फ़र्निशिंग"],
+  builtYear: ["Built in", "निर्माण वर्ष"],
+  parking: ["Parking places", "पार्किंग"],
+  readyBy: ["Promised date", "वादा की गई तारीख"],
+  totalUnits: ["Homes in the project", "प्रोजेक्ट में घर"],
+  noReraReason: ["Why no RERA number", "रेरा नंबर क्यों नहीं"],
+});
+
+export const factValue = label({
+  residential: ["Residential", "आवासीय"],
+  commercial: ["Commercial", "व्यावसायिक"],
+  industrial: ["Industrial", "औद्योगिक"],
+  agricultural: ["Agricultural", "कृषि"],
+  municipal: ["Municipal", "नगर निगम"],
+  borewell: ["Borewell", "बोरवेल"],
+  both: ["Municipal and borewell", "नगर निगम और बोरवेल"],
+  none: ["None", "नहीं"],
+  part: ["Partly furnished", "आंशिक"],
+  full: ["Fully furnished", "पूरी"],
+  n: ["North", "उत्तर"],
+  ne: ["North-east", "उत्तर-पूर्व"],
+  e: ["East", "पूर्व"],
+  se: ["South-east", "दक्षिण-पूर्व"],
+  s: ["South", "दक्षिण"],
+  sw: ["South-west", "दक्षिण-पश्चिम"],
+  w: ["West", "पश्चिम"],
+  nw: ["North-west", "उत्तर-पश्चिम"],
+  true: ["Yes", "हाँ"],
+  false: ["No", "नहीं"],
+});

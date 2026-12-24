@@ -1,0 +1,74 @@
+.card a {
+  display: grid;
+  grid-template-columns: 300px minmax(0, 1fr);
+  gap: 22px;
+  padding: 18px 0;
+  border-top: 1px solid var(--line);
+  text-decoration: none;
+}
+
+.card a:hover h2 {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.card img,
+.none {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 4 / 3;
+  border-radius: 6px;
+  background: var(--mist);
+  object-fit: cover;
+}
+
+.none {
+  display: grid;
+  place-items: center;
+  color: var(--ink-soft);
+}
+
+.text {
+  display: grid;
+  gap: 4px;
+  align-content: start;
+}
+
+.text h2 {
+  font-size: 1.125rem;
+  font-stretch: 100%;
+}
+
+.price {
+  font-size: 1.375rem;
+  font-weight: 650;
+}
+
+.address,
+.small {
+  color: var(--ink-soft);
+}
+
+.small {
+  font-size: 0.9375rem;
+}
+
+.frozen {
+  color: var(--brick);
+  font-weight: 550;
+}
+
+.mark {
+  justify-self: start;
+  padding: 1px 9px;
+  border: 1px solid var(--ink-soft);
+  border-radius: 4px;
+  font-size: 0.875rem;
+}
+
+@media (max-width: 700px) {
+  .card a {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+}

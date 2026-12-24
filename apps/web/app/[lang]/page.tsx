@@ -165,7 +165,7 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
           </div>
         </section>
       </main>
-      <Footer copy={copy} />
+      <Footer copy={copy} lang={lang} />
     </>
   );
 }

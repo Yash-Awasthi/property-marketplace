@@ -94,17 +94,11 @@ const en = {
     about: "Property for sale and rent in India, starting in Raipur.",
     emergency: "In danger? Call 112. Lost money online? Call 1930.",
   },
-  searchPage: {
-    title: "Search",
-    heading: "Nothing is listed yet",
-    body: "We are opening in Raipur first. Properties will appear here once their sellers have passed the checks.",
-    you: "Your search",
-    back: "Change your search",
-  },
+  searchPage: { title: "Search" },
   listPage: {
     title: "List a property",
-    heading: "Listing is not open yet",
-    body: "When it opens, have these ready so you can finish in one go.",
+    body: "It is free. Your answers are kept on this device until you send them, so you can stop and come back.",
+    ready: "What to have ready",
     items: [
       "The exact place on the map and the full address",
       "The price, or the rent and deposit",
@@ -113,7 +107,6 @@ const en = {
       "The RERA number, if it is a project that needs one",
       "Photos, and any video, 360 views or 3D models",
     ],
-    back: "Back to the first page",
   },
   notFound: { heading: "This page does not exist", back: "Go to the first page" },
 };
@@ -203,17 +196,11 @@ const hi: Copy = {
     about: "भारत में बिक्री और किराए की संपत्ति, शुरुआत रायपुर से।",
     emergency: "खतरे में हैं? 112 पर कॉल करें। ऑनलाइन ठगी हुई? 1930 पर कॉल करें।",
   },
-  searchPage: {
-    title: "खोज",
-    heading: "अभी कोई संपत्ति नहीं डाली गई है",
-    body: "हम सबसे पहले रायपुर में शुरू कर रहे हैं। विक्रेताओं की जाँच पूरी होने पर संपत्तियाँ यहाँ दिखेंगी।",
-    you: "आपकी खोज",
-    back: "खोज बदलें",
-  },
+  searchPage: { title: "खोज" },
   listPage: {
     title: "संपत्ति डालें",
-    heading: "संपत्ति डालना अभी शुरू नहीं हुआ है",
-    body: "शुरू होने पर ये चीज़ें तैयार रखें, ताकि काम एक बार में पूरा हो जाए।",
+    body: "यह मुफ़्त है। भेजने तक आपके जवाब इसी उपकरण पर रहते हैं, इसलिए रुककर बाद में आगे बढ़ सकते हैं।",
+    ready: "क्या तैयार रखें",
     items: [
       "नक्शे पर सही जगह और पूरा पता",
       "कीमत, या किराया और जमा राशि",
@@ -222,7 +209,6 @@ const hi: Copy = {
       "रेरा नंबर, यदि प्रोजेक्ट के लिए ज़रूरी हो",
       "फ़ोटो, और वीडियो, 360 व्यू या 3D मॉडल, यदि हों",
     ],
-    back: "पहले पेज पर लौटें",
   },
   notFound: { heading: "यह पेज मौजूद नहीं है", back: "पहले पेज पर जाएँ" },
 };

@@ -196,6 +196,12 @@ test("calls need permission, identity checks and a waking hour", async () => {
   const ringing = await call();
   expect(ringing.status).toBe(201);
   await b.wait("call.changed");
+  // A browser that connects while it rings hears about it too, but the caller does not.
+  const [late, again] = await Promise.all([live(seller), live(buyer)]);
+  await late.wait("call.changed");
+  expect(late.first("call.changed")).toMatchObject({ callId: ringing.body.id, outcome: "ringing", name: "Caller" });
+  expect(again.first("call.changed")).toBeUndefined();
+  for (const { socket } of [late, again]) socket.terminate();
   expect((await buyer.post(`/calls/${ringing.body.id}/answer`)).body.code).toBe("WRONG_STEP");
   expect((await seller.post(`/calls/${ringing.body.id}/answer`)).body.outcome).toBe("answered");
 

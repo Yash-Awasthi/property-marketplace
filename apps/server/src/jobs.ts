@@ -30,6 +30,7 @@ export async function prepareJobs(ownerUrl: string): Promise<void> {
     grant usage on schema pgboss to marketplace_app, marketplace_worker;
     grant select on all tables in schema pgboss to marketplace_app;
     grant insert on pgboss.job, pgboss.job_common to marketplace_app;
+    grant insert, update, delete on pgboss.instance to marketplace_app;
     grant select, insert, update, delete on all tables in schema pgboss to marketplace_worker;
     grant usage on all sequences in schema pgboss to marketplace_app, marketplace_worker;
     grant execute on all functions in schema pgboss to marketplace_app, marketplace_worker;

@@ -69,9 +69,20 @@ export async function trust(app: FastifyInstance) {
     // A visitor without an account keeps this code to follow the report.
     const code = newToken();
     const save = async (trx: Trx) => {
+      // Row security shows a message only to its two members, so nobody can report a chat they are not in.
+      const message =
+        body.subjectType === "message"
+          ? await trx
+              .selectFrom("message")
+              .where("id", "=", body.subjectId!)
+              .select("conversationId")
+              .executeTakeFirst()
+          : undefined;
+      if (body.subjectType === "message" && !message) throw new AppError("NOT_FOUND");
       const row = await trx
         .insertInto("complaint")
         .values({
+          conversationId: message?.conversationId ?? null,
           raisedBy: request.person?.id ?? null,
           category: body.category,
           subjectType: body.subjectType,

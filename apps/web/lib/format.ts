@@ -1,0 +1,64 @@
+import { type Language, LOCALE } from "./site";
+
+const ZONE = "Asia/Kolkata";
+
+/** ₹45 lakh and ₹1.25 crore, the way prices are spoken. Exact when it would otherwise hide something. */
+export function money(paise: number, lang: Language, exact = false): string {
+  const rupees = paise / 100;
+  const full = () =>
+    new Intl.NumberFormat("en-IN", {
+      style: "currency",
+      currency: "INR",
+      maximumFractionDigits: Number.isInteger(rupees) ? 0 : 2,
+    }).format(rupees);
+  if (exact || rupees < 100_000) return full();
+  const crore = rupees >= 10_000_000;
+  const amount = rupees / (crore ? 10_000_000 : 100_000);
+  const rounded = Math.round(amount * 100) / 100;
+  if (rounded !== amount) return full();
+  const unit = lang === "hi" ? (crore ? "करोड़" : "लाख") : crore ? "crore" : "lakh";
+  return `₹${rounded.toLocaleString("en-IN")} ${unit}`;
+}
+
+export function priceRange(low: number, high: number, lang: Language, rent = false): string {
+  const month = rent ? (lang === "hi" ? " प्रति माह" : " a month") : "";
+  const dash = lang === "hi" ? " से " : " to ";
+  return `${low === high ? money(low, lang) : `${money(low, lang)}${dash}${money(high, lang)}`}${month}`;
+}
+
+/** Square feet for buildings; farmland also in acres. */
+export function area(sqft: number, lang: Language, land = false): string {
+  const number = (value: number) => value.toLocaleString("en-IN", { maximumFractionDigits: 2 });
+  if (land && sqft >= 21_780)
+    return `${number(Math.round((sqft / 43_560) * 100) / 100)} ${lang === "hi" ? "एकड़" : "acre"}`;
+  return `${number(Math.round(sqft))} ${lang === "hi" ? "वर्ग फुट" : "sq ft"}`;
+}
+
+const date = (value: string | Date, lang: Language, options: Intl.DateTimeFormatOptions) =>
+  new Intl.DateTimeFormat(LOCALE[lang], { timeZone: ZONE, ...options }).format(new Date(value));
+
+export const day = (value: string | Date, lang: Language) =>
+  date(value, lang, { day: "numeric", month: "short", year: "numeric" });
+export const month = (value: string | Date, lang: Language) => date(value, lang, { month: "long", year: "numeric" });
+export const time = (value: string | Date, lang: Language) => date(value, lang, { hour: "numeric", minute: "2-digit" });
+export const dayTime = (value: string | Date, lang: Language) =>
+  date(value, lang, { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+
+export function distance(metres: number, lang: Language): string {
+  if (metres < 950) return `${Math.round(metres / 10) * 10} ${lang === "hi" ? "मी." : "m"}`;
+  return `${(metres / 1000).toLocaleString("en-IN", { maximumFractionDigits: 1 })} ${lang === "hi" ? "कि.मी." : "km"}`;
+}
+
+/** Turns "45,00,000", "45 lakh" and "1.2 cr" into paise. */
+export function parseMoney(text: string): number | null {
+  const plain = text
+    .replace(/[०-९]/g, (digit) => String(digit.charCodeAt(0) - 0x966))
+    .replace(/[₹,\s]/g, "")
+    .toLowerCase();
+  const found = /^(\d+(?:\.\d+)?)(lakhs?|lacs?|l|लाख|crores?|cr|करोड़|करोड़|k|हज़ार|हज़ार|हजार)?$/.exec(plain);
+  if (!found) return null;
+  const unit = found[2] ?? "";
+  const times = /^(cr|करोड)/.test(unit) ? 1e7 : /^(l|लाख)/.test(unit) ? 1e5 : unit ? 1e3 : 1;
+  const paise = Math.round(Number(found[1]) * times * 100);
+  return Number.isSafeInteger(paise) ? paise : null;
+}

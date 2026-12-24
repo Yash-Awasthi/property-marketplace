@@ -10,7 +10,6 @@ const FONTS: Record<Language, string[]> = {
   hi: ["anek-devanagari-650-1", "anek-devanagari-400-1", "anek-latin-1"],
 };
 
-export const dynamicParams = false;
 export const generateStaticParams = () => LANGUAGES.map((lang) => ({ lang }));
 
 export const viewport: Viewport = { themeColor: "#dcebef" };

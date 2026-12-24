@@ -85,10 +85,10 @@ test("searches without scripts and keeps the search visible", async ({ browser }
   const context = await browser.newContext({ javaScriptEnabled: false });
   const page = await context.newPage();
   await page.goto("/en");
-  await page.getByText("Rent", { exact: true }).last().click();
+  await page.locator("form").getByText("Rent", { exact: true }).click();
   await page.getByLabel("Property type").selectOption("plot");
   await page.getByLabel("Locality or village").fill("Shankar Nagar");
-  await page.getByRole("button", { name: "Search" }).click();
+  await page.getByRole("button", { name: "Search", exact: true }).click();
   await expect(page).toHaveURL(/\/en\/search\?intent=rent&type=plot&place=Shankar\+Nagar$/);
   await expect(page.locator("main")).toContainText("Rent, Plot, Shankar Nagar");
   await context.close();

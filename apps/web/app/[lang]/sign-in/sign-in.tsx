@@ -1,0 +1,193 @@
+"use client";
+
+import { type FormEvent, useEffect, useState } from "react";
+import { Field, Problem } from "@/components/forms";
+import ui from "@/components/ui.module.css";
+import { useAction } from "@/components/use";
+import { ApiError, api } from "@/lib/api";
+import type { Language } from "@/lib/site";
+import { pick } from "@/lib/text";
+
+type Step = "contact" | "code" | "details";
+
+export function SignIn({ lang, next, development }: { lang: Language; next: string; development: boolean }) {
+  const t = pick(lang);
+  const [step, setStep] = useState<Step>("contact");
+  const [contact, setContact] = useState("");
+  const [code, setCode] = useState("");
+  const [name, setName] = useState("");
+  const [adult, setAdult] = useState(false);
+  const [passkeys, setPasskeys] = useState(false);
+  const [test, setTest] = useState<string | null>(null);
+  const { busy, error, run, clear } = useAction();
+  useEffect(() => setPasskeys("PublicKeyCredential" in window), []);
+
+  const done = () => location.replace(next);
+
+  const ask = async (event?: FormEvent) => {
+    event?.preventDefault();
+    const sent = await run(() => api<{ sent: boolean }>("/auth/codes", { method: "POST", body: { contact } }));
+    if (!sent) return;
+    setCode("");
+    setStep("code");
+    if (development) {
+      const { text } = await api<{ text: string | null }>(`/dev/last-text?to=${encodeURIComponent(contact)}`).catch(
+        () => ({ text: null }),
+      );
+      setTest(text);
+    }
+  };
+
+  const enter = async (event: FormEvent) => {
+    event.preventDefault();
+    await run(async () => {
+      try {
+        await api("/auth/sessions", {
+          method: "POST",
+          body: { contact, code: code.replace(/\D/g, ""), language: lang, ...(step === "details" && { name, adult }) },
+        });
+        done();
+      } catch (problem) {
+        if (step === "code" && problem instanceof ApiError && problem.code === "DETAILS_NEEDED") setStep("details");
+        else throw problem;
+      }
+    });
+  };
+
+  const withPasskey = () =>
+    run(async () => {
+      const { startAuthentication } = await import("@simplewebauthn/browser");
+      const optionsJSON = await api<Parameters<typeof startAuthentication>[0]["optionsJSON"]>(
+        "/auth/passkey-sessions/new",
+        { method: "POST", body: {} },
+      );
+      const answer = await startAuthentication({ optionsJSON }).catch(() => null);
+      if (!answer) return;
+      await api("/auth/passkey-sessions", { method: "POST", body: answer });
+      done();
+    });
+
+  return (
+    <>
+      <h1>{step === "details" ? t("Welcome", "स्वागत है") : t("Sign in", "साइन इन करें")}</h1>
+      {step === "contact" && (
+        <form className={`${ui.stack} ${ui.section}`} onSubmit={ask}>
+          <Field
+            label={t("Mobile number or email", "मोबाइल नंबर या ईमेल")}
+            help={t("We send a one-time code. There is no password.", "हम एक बार का कोड भेजेंगे। पासवर्ड की ज़रूरत नहीं।")}
+            fault={
+              error?.fields.contact &&
+              t("Enter a 10-digit Indian mobile number or an email address", "10 अंकों का भारतीय मोबाइल नंबर या ईमेल लिखें")
+            }
+          >
+            {(field) => (
+              <input
+                {...field}
+                className={ui.input}
+                required
+                autoComplete="username"
+                value={contact}
+                onChange={(event) => setContact(event.target.value)}
+              />
+            )}
+          </Field>
+          {!error?.fields.contact && <Problem error={error} lang={lang} />}
+          <button type="submit" className={ui.button} disabled={busy}>
+            {busy ? t("Sending", "भेजा जा रहा है") : t("Send the code", "कोड भेजें")}
+          </button>
+          {passkeys && (
+            <button type="button" className={`${ui.button} ${ui.quiet}`} disabled={busy} onClick={withPasskey}>
+              {t("Use a passkey", "पासकी से साइन इन करें")}
+            </button>
+          )}
+          <p className={ui.help}>
+            {t("By signing in you accept the", "साइन इन करके आप मानते हैं:")}{" "}
+            <a href={`/${lang}/legal/terms`}>{t("terms", "शर्तें")}</a> {t("and have read the", "और पढ़ चुके हैं:")}{" "}
+            <a href={`/${lang}/legal/privacy`}>{t("privacy notice", "निजता सूचना")}</a>.
+          </p>
+        </form>
+      )}
+      {step !== "contact" && (
+        <form className={`${ui.stack} ${ui.section}`} onSubmit={enter}>
+          {step === "code" ? (
+            <>
+              <Field
+                label={t("6-digit code", "6 अंकों का कोड")}
+                help={t(
+                  `Sent to ${contact}. It works for 5 minutes. Never read it out to anyone.`,
+                  `${contact} पर भेजा गया। 5 मिनट तक चलेगा। किसी को न बताएँ।`,
+                )}
+              >
+                {(field) => (
+                  <input
+                    {...field}
+                    className={ui.input}
+                    // biome-ignore lint/a11y/noAutofocus: the person has just asked for this code
+                    autoFocus
+                    required
+                    inputMode="numeric"
+                    autoComplete="one-time-code"
+                    pattern="[0-9 ]{6,7}"
+                    value={code}
+                    onChange={(event) => setCode(event.target.value)}
+                  />
+                )}
+              </Field>
+              {test && (
+                <p className={ui.note}>
+                  <strong>{t("Development copy:", "विकास प्रति:")}</strong> {test}
+                </p>
+              )}
+            </>
+          ) : (
+            <>
+              <Field
+                label={t("Your name", "आपका नाम")}
+                help={t("People you write to will see it.", "जिन्हें आप लिखेंगे, उन्हें यह दिखेगा।")}
+              >
+                {(field) => (
+                  <input
+                    {...field}
+                    className={ui.input}
+                    // biome-ignore lint/a11y/noAutofocus: this field replaces the one just used
+                    autoFocus
+                    required
+                    maxLength={80}
+                    autoComplete="name"
+                    value={name}
+                    onChange={(event) => setName(event.target.value)}
+                  />
+                )}
+              </Field>
+              <label className={ui.tick}>
+                <input type="checkbox" required checked={adult} onChange={(event) => setAdult(event.target.checked)} />
+                <span>{t("I am 18 or over.", "मेरी उम्र 18 साल या अधिक है।")}</span>
+              </label>
+            </>
+          )}
+          <Problem error={error} lang={lang} />
+          <button type="submit" className={ui.button} disabled={busy}>
+            {step === "code" ? t("Continue", "आगे बढ़ें") : t("Create my account", "मेरा खाता बनाएँ")}
+          </button>
+          {step === "code" && (
+            <div className={ui.row}>
+              <button type="button" className={`${ui.button} ${ui.quiet}`} disabled={busy} onClick={() => ask()}>
+                {t("Send a new code", "नया कोड भेजें")}
+              </button>
+              <button
+                type="button"
+                className={`${ui.button} ${ui.quiet}`}
+                onClick={() => {
+                  clear();
+                  setStep("contact");
+                }}
+              >
+                {t("Change the number", "नंबर बदलें")}
+              </button>
+            </div>
+          )}
+        </form>
+      )}
+    </>
+  );
+}

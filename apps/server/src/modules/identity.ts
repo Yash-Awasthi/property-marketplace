@@ -8,7 +8,7 @@ import { AppError } from "../errors.ts";
 import { change, idParam, languageOf, limit, SESSION_COOKIE, signedIn } from "../http.ts";
 import { announce } from "../live.ts";
 import { CHANNELS, type Channel, DEFAULT_CHANNELS, notify, TOPICS, type Topic } from "../notify.ts";
-import { sendText } from "../sms.ts";
+import { lastText, sendText } from "../sms.ts";
 import { noticeText } from "../templates.ts";
 
 type OwnTable = "consent" | "savedProperty" | "savedSearch" | "notification" | "dataRequest";
@@ -66,11 +66,24 @@ export async function startSession(trx: Trx, request: FastifyRequest, reply: Fas
     secure: env.NODE_ENV === "production",
     maxAge: 30 * DAY,
   });
+  // Readable by pages, so they know to ask for the account. It proves nothing.
+  reply.setCookie("signed_in", "1", { path: "/", sameSite: "lax", maxAge: 30 * DAY });
   return { id: account.id, name: account.name, language: account.language };
 }
 
+const forget = (reply: FastifyReply) => {
+  reply.clearCookie(SESSION_COOKIE, { path: "/" }).clearCookie("signed_in", { path: "/" });
+};
+
 export async function identity(app: FastifyInstance) {
   const { db } = app;
+
+  if (env.NODE_ENV !== "production") {
+    app.get("/dev/last-text", async (request) => {
+      const { to } = z.object({ to: contact }).parse(request.query);
+      return { text: lastText(to.value) ?? null };
+    });
+  }
 
   app.post("/auth/codes", async (request, reply) => {
     const body = z.object({ contact }).parse(request.body);
@@ -189,7 +202,7 @@ export async function identity(app: FastifyInstance) {
       if (!ended) throw new AppError("NOT_FOUND");
       await announce(trx, { type: "session.ended", session: ended.id });
     });
-    if (id === "current") reply.clearCookie(SESSION_COOKIE, { path: "/" });
+    if (id === "current") forget(reply);
     return reply.status(204).send();
   });
 
@@ -395,7 +408,7 @@ export async function identity(app: FastifyInstance) {
       }
       return row;
     });
-    if (body.kind === "delete") reply.clearCookie(SESSION_COOKIE, { path: "/" });
+    if (body.kind === "delete") forget(reply);
     return reply.status(201).send(saved);
   });
 

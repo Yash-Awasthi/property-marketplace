@@ -1,5 +1,7 @@
 import type { Copy } from "@/lib/copy";
 import { type Language, SITE_NAME } from "@/lib/site";
+import { pick } from "@/lib/text";
+import { AccountLink } from "./account-link";
 import styles from "./chrome.module.css";
 
 export function Header({ copy, lang, path = "" }: { copy: Copy; lang: Language; path?: string }) {
@@ -25,7 +27,10 @@ export function Header({ copy, lang, path = "" }: { copy: Copy; lang: Language; 
           <a className={styles.minor} href={`/${lang}/search?intent=rent`}>
             {copy.nav.rent}
           </a>
-          <a href={`/${lang}/list`}>{copy.nav.list}</a>
+          <a className={styles.minor} href={`/${lang}/list`}>
+            {copy.nav.list}
+          </a>
+          <AccountLink lang={lang} />
           <a href={`/${other}${path}`} hrefLang={other} lang={other}>
             {copy.nav.otherLanguage}
           </a>
@@ -35,9 +40,29 @@ export function Header({ copy, lang, path = "" }: { copy: Copy; lang: Language; 
   );
 }
 
-export function Footer({ copy }: { copy: Copy }) {
+export function Footer({ copy, lang }: { copy: Copy; lang: Language }) {
+  const t = pick(lang);
+  const links: [string, string][] = [
+    ["search?intent=buy", copy.nav.buy],
+    ["search?intent=rent", copy.nav.rent],
+    ["list", copy.nav.list],
+    ["guides", t("Guides", "मार्गदर्शन")],
+    ["trust", t("Trust report", "भरोसा रिपोर्ट")],
+    ["report", t("Report a problem", "शिकायत करें")],
+    ["legal/terms", t("Terms", "शर्तें")],
+    ["legal/privacy", t("Privacy", "निजता")],
+    ["legal/ranking", t("How results are ordered", "नतीजों का क्रम")],
+    ["legal/grievance", t("Complaints policy", "शिकायत नीति")],
+  ];
   return (
     <footer className={styles.footer}>
+      <nav aria-label={t("More", "और")}>
+        {links.map(([href, name]) => (
+          <a key={href} href={`/${lang}/${href}`}>
+            {name}
+          </a>
+        ))}
+      </nav>
       <p>
         <strong>{SITE_NAME}</strong> {copy.footer.about}
       </p>

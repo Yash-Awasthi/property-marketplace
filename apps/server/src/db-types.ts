@@ -135,6 +135,7 @@ export interface Complaint {
   acknowledgedAt: Timestamp | null;
   assignedTo: string | null;
   category: string;
+  conversationId: string | null;
   createdAt: Generated<Timestamp>;
   decidedBy: string | null;
   description: string;
