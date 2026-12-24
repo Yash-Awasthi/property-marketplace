@@ -320,7 +320,7 @@ export function MediaManager({
         <div className={ui.row}>
           {movable && (
             <>
-              {step("first", 0,t("Make it first", "सबसे पहले रखें"))}
+              {step("first", 0, t("Make it first", "सबसे पहले रखें"))}
               {step("earlier", index - 1, t("Move earlier", "पहले करें"))}
               {step("later", index + 1, t("Move later", "बाद में करें"))}
             </>
