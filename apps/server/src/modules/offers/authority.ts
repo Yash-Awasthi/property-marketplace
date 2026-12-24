@@ -2,14 +2,95 @@ import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { audit } from "../../audit.ts";
 import { keyedHash, keyedHashes } from "../../crypto.ts";
-import { asAccount, now, type Trx } from "../../db.ts";
+import { asAccount, now, sql, type Trx } from "../../db.ts";
+import type { OfferStatus } from "../../db-types.ts";
 import { AppError } from "../../errors.ts";
 import { change, idParam, limit, type Person, signedIn } from "../../http.ts";
+import { numberKey } from "../../names.ts";
 import { notify } from "../../notify.ts";
 import { evaluateOffer } from "../../publishing.ts";
+import { settings } from "../../settings.ts";
 import { canReach, sendText } from "../../sms.ts";
+import { rulesFor } from "../../state-rules.ts";
 import { accountOf, contact, ownContact } from "../identity.ts";
 import { OPEN, ownOffer } from "./shared.ts";
+
+type Kind = "title" | "owner_consent" | "power_of_attorney" | "rera_project";
+type Role = "owner" | "representative" | "broker" | "builder";
+
+/** The papers each seller may send for this property. */
+const allowedPapers = (role: Role, type: string): Kind[] =>
+  ({
+    owner: ["title"],
+    representative: ["power_of_attorney", "title"],
+    broker: ["owner_consent"],
+    builder: [type === "project" ? "rera_project" : "title"],
+  })[role] as Kind[];
+
+const isOpen = (status: OfferStatus) => (OPEN as readonly string[]).includes(status);
+
+/** When an unanswered request to an owner is over. Older rows have no date of their own. */
+const requestEnds = sql<Date>`coalesce(authority.ends_at, authority.created_at + make_interval(days => ${settings.ownerRequests.endDays}))`;
+
+/** The project's own number, in the format of its state. It is kept with the property. */
+async function projectNumber(trx: Trx, propertyId: string, given: string | undefined) {
+  const property = await trx
+    .selectFrom("property")
+    .where("id", "=", propertyId)
+    .select(["stateCode", "details"])
+    .executeTakeFirstOrThrow();
+  const { identity, noReraReason } = property.details as { identity?: { reraNumber?: string }; noReraReason?: string };
+  const saved = identity?.reraNumber;
+  const refuse = (english: string, code: string) =>
+    new AppError("BAD_REQUEST", { fields: { reference: english }, problems: { reference: { code } } });
+  if (given && saved && numberKey(given) !== numberKey(saved))
+    throw refuse("This is not the registration number of the listing", "not_the_same");
+  const number = given ?? saved;
+  if (!number) {
+    if (noReraReason) return;
+    throw refuse("Enter the registration number", "needed");
+  }
+  const format = (await rulesFor(trx, property.stateCode))?.rules.registrationFormat.project;
+  if (format && !new RegExp(format).test(number))
+    throw refuse("This does not look like a registration number of this state", "registration_format");
+  if (saved) return;
+  await trx
+    .updateTable("property")
+    .set({
+      details: sql`jsonb_set(details, '{identity}', coalesce(details -> 'identity', '{}') || jsonb_build_object('reraNumber', ${number}::text))`,
+      updatedAt: now,
+    })
+    .where("id", "=", propertyId)
+    .execute();
+}
+
+/** What the SMS to the owner says. A display name is free text, so only its letters go to a stranger's phone. */
+async function requestText(trx: Trx, to: string, brokerId: string, ownerId: string | null, propertyId: string) {
+  const accounts = await trx
+    .selectFrom("account")
+    .where("id", "in", ownerId ? [brokerId, ownerId] : [brokerId])
+    .select(["id", "displayName", "language", "noticeLanguage"])
+    .execute();
+  const broker = accounts.find((row) => row.id === brokerId)!;
+  const reader = accounts.find((row) => row.id === ownerId) ?? broker;
+  const language = reader.noticeLanguage ?? reader.language;
+  const place = await trx
+    .selectFrom("property")
+    .innerJoin("locality", "locality.id", "property.localityId")
+    .where("property.id", "=", propertyId)
+    .select(["locality.nameEn", "locality.nameHi"])
+    .executeTakeFirstOrThrow();
+  const name = (broker.displayName ?? "")
+    .replace(/[^\p{L}\p{M} ]/gu, "")
+    .trim()
+    .slice(0, 40);
+  const email = to.includes("@");
+  const text =
+    language === "hi"
+      ? `${name || "एक"} (ब्रोकर) ${place.nameHi} में आपकी संपत्ति सूची में डालने की अनुमति चाहते हैं। हाँ या ना कहने के लिए इस ${email ? "ईमेल" : "नंबर"} से साइन इन करें। अगर वहाँ आपकी संपत्ति नहीं है, तो ना कहें।`
+      : `${name ? `${name}, a broker,` : "A broker"} asks your permission to list your property in ${place.nameEn}. Sign in with this ${email ? "email address" : "number"} to say yes or no. If you do not own one there, say no.`;
+  return { text, language };
+}
 
 export async function authority(app: FastifyInstance) {
   const { db } = app;
@@ -18,23 +99,69 @@ export async function authority(app: FastifyInstance) {
     const { id } = idParam.parse(request.params);
     const body = z
       .discriminatedUnion("kind", [
-        z.object({ kind: z.enum(["title", "power_of_attorney", "rera_project"]), documentId: z.uuid() }),
+        z.object({
+          kind: z.enum(["title", "power_of_attorney", "rera_project"]),
+          documentId: z.uuid(),
+          reference: z.string().trim().min(1).max(60).optional(),
+        }),
         z.object({ kind: z.literal("owner_consent"), ownerContact: contact }),
       ])
       .parse(request.body);
     const person = signedIn(request);
     await limit(db, `authority:${person.id}`, 20, 86_400);
-    const saved = await change(request, async (trx) => {
+    const { row, message } = await change(request, async (trx) => {
       const offer = await ownOffer(trx, person, id);
-      if (!(OPEN as readonly string[]).includes(offer.status)) throw new AppError("WRONG_STEP");
+      if (!isOpen(offer.status)) throw new AppError("WRONG_STEP");
+      const { type } = await trx
+        .selectFrom("property")
+        .where("id", "=", offer.propertyId)
+        .select("type")
+        .executeTakeFirstOrThrow();
+      if (!allowedPapers(offer.sellerRole, type).includes(body.kind)) throw new AppError("PAPER_KIND");
       let documentId: string | null = null;
       let ownerContactHash: Buffer | null = null;
       let ownerId: string | null = null;
+      let message: { text: string; language: string } | null = null;
       if (body.kind === "owner_consent") {
-        ownerContactHash = keyedHash(body.ownerContact.value);
-        ownerId = await accountOf(trx, body.ownerContact.value);
+        const { value } = body.ownerContact;
+        ownerContactHash = keyedHash(value);
+        ownerId = await accountOf(trx, value);
         if (ownerId === person.id)
-          throw new AppError("BAD_REQUEST", { fields: { ownerContact: "Enter the owner's number, not yours" } });
+          throw new AppError("BAD_REQUEST", {
+            fields: { ownerContact: "Enter the owner's number, not yours" },
+            problems: { ownerContact: { code: "contact_own" } },
+          });
+        // One request for each owner and property: a new one only after the earlier one is over.
+        const earlier = await trx
+          .selectFrom("authority")
+          .innerJoin("offer", "offer.id", "authority.offerId")
+          .where("offer.sellerId", "=", person.id)
+          .where("offer.propertyId", "=", offer.propertyId)
+          .where("authority.kind", "=", "owner_consent")
+          .where((eb) =>
+            eb.or([
+              eb("authority.ownerContactHash", "in", keyedHashes(value)),
+              ...(ownerId ? [eb("authority.grantedBy", "=", ownerId)] : []),
+            ]),
+          )
+          .where((eb) =>
+            eb.or([
+              eb(requestEnds, ">", now),
+              eb.and([
+                eb("authority.result", "=", "passed"),
+                eb("authority.revokedAt", "is", null),
+                eb("offer.status", "in", [...OPEN]),
+              ]),
+            ]),
+          )
+          .select("authority.id")
+          .limit(1)
+          .executeTakeFirst();
+        if (earlier) throw new AppError("WRONG_STEP");
+        // Counted with the request, so a refused one does not count.
+        const bucket = `owner-asked:${ownerContactHash.toString("hex")}`;
+        await limit(trx, bucket, settings.ownerRequests.perDay, 86_400);
+        message = await requestText(trx, value, person.id, ownerId, offer.propertyId);
       } else {
         const document = await trx
           .selectFrom("document")
@@ -45,36 +172,39 @@ export async function authority(app: FastifyInstance) {
           .executeTakeFirst();
         if (!document) throw new AppError("NOT_FOUND");
         documentId = document.id;
+        if (body.kind === "rera_project") await projectNumber(trx, offer.propertyId, body.reference);
       }
       const row = await trx
         .insertInto("authority")
-        .values({ offerId: id, kind: body.kind, documentId, ownerContactHash })
+        .values({
+          offerId: id,
+          kind: body.kind,
+          documentId,
+          ownerContactHash,
+          endsAt: ownerContactHash ? sql<Date>`now() + make_interval(days => ${settings.ownerRequests.endDays})` : null,
+        })
         .returning(["id", "kind", "result", "createdAt"])
         .executeTakeFirstOrThrow();
       if (ownerId)
         await notify(trx, ownerId, "offers", "broker_request", `authority:${row.id}`, { authorityId: row.id });
       await evaluateOffer(trx, id);
-      return row;
+      return { row, message };
     });
-    if (body.kind === "owner_consent") {
-      const to = body.ownerContact.value;
-      // The request is saved. The broker is told when the owner could not be reached and must be asked in person.
-      const ownerTold = canReach(to)
-        ? await sendText(
-            to,
-            "A broker asks your permission to list your property. Sign in with this number to say yes or no. If you do not own one, say no.",
-            "broker_request",
-          ).then(
-            () => true,
-            (error) => {
-              request.log.error({ err: error }, "owner not told");
-              return false;
-            },
-          )
-        : false;
-      return reply.status(201).send({ ...saved, ownerTold });
-    }
-    return reply.status(201).send(saved);
+    if (body.kind !== "owner_consent") return reply.status(201).send(row);
+
+    const to = body.ownerContact.value;
+    // The request is saved. The broker is told when the owner could not be reached and must be asked in person.
+    const ownerTold = canReach(to)
+      ? await sendText(to, message!.text, "broker_request", message!.language).then(
+          () => true,
+          (error) => {
+            request.log.error({ err: error }, "owner not told");
+            return false;
+          },
+        )
+      : false;
+    if (ownerTold) await db.updateTable("authority").set({ askedAt: now }).where("id", "=", row.id).execute();
+    return reply.status(201).send({ ...row, ownerTold });
   });
 
   /** Requests from brokers to the person who signs in with the number they were sent to. */
@@ -90,13 +220,19 @@ export async function authority(app: FastifyInstance) {
       .innerJoin("account as broker", "broker.id", "offer.sellerId")
       .where("authority.kind", "=", "owner_consent")
       .where((eb) =>
-        eb.or([eb("authority.ownerContactHash", "in", hashes), eb("authority.grantedBy", "=", person.id)]),
+        eb.or([
+          eb("authority.grantedBy", "=", person.id),
+          eb.and([
+            eb("authority.ownerContactHash", "in", hashes),
+            eb.or([eb("authority.grantedBy", "is not", null), eb(requestEnds, ">", now)]),
+          ]),
+        ]),
       );
 
   app.get("/me/consent-requests", async (request) => {
     const person = signedIn(request);
-    return asAccount(db, person.id, async (trx) => ({
-      items: await forOwner(trx, person, await ownHashes(trx))
+    return asAccount(db, person.id, async (trx) => {
+      const rows = await forOwner(trx, person, await ownHashes(trx))
         .select([
           "authority.id",
           "authority.result",
@@ -110,10 +246,26 @@ export async function authority(app: FastifyInstance) {
           "property.typedAddress",
           "broker.displayName as broker",
         ])
+        .select(requestEnds.as("endsAt"))
         .orderBy("authority.createdAt", "desc")
         .limit(100)
-        .execute(),
-    }));
+        .execute();
+      // The person's own title paper for each offer, if they sent one.
+      const titles = await trx
+        .selectFrom("authority")
+        .where("kind", "=", "title")
+        .where("grantedBy", "=", person.id)
+        .where("revokedAt", "is", null)
+        .orderBy("createdAt", "desc")
+        .select(["offerId", "result", "note"])
+        .execute();
+      return {
+        items: rows.map((row) => {
+          const title = titles.find((found) => found.offerId === row.offerId);
+          return { ...row, title: title ? { result: title.result, note: title.note } : null };
+        }),
+      };
+    });
   });
 
   app.post("/me/consent-requests/:id", async (request) => {
@@ -149,29 +301,94 @@ export async function authority(app: FastifyInstance) {
     });
   });
 
+  /** The title paper of an owner who said yes. It stays theirs: the broker cannot open it. */
+  app.post("/me/consent-requests/:id/title", { config: { who: "active" } }, async (request, reply) => {
+    const { id } = idParam.parse(request.params);
+    const { documentId } = z.object({ documentId: z.uuid() }).parse(request.body);
+    await limit(db, `authority:${signedIn(request).id}`, 20, 86_400);
+    const saved = await change(request, async (trx, person) => {
+      const consent = await trx
+        .selectFrom("authority")
+        .innerJoin("offer", "offer.id", "authority.offerId")
+        .where("authority.id", "=", id)
+        .where("authority.kind", "=", "owner_consent")
+        .where("authority.grantedBy", "=", person.id)
+        .where("authority.revokedAt", "is", null)
+        .where("authority.result", "in", ["pending", "passed"])
+        .select(["authority.offerId", "offer.status"])
+        .forUpdate("authority")
+        .executeTakeFirst();
+      if (!consent) throw new AppError("NOT_FOUND");
+      if (!isOpen(consent.status)) throw new AppError("WRONG_STEP");
+      const document = await trx
+        .selectFrom("document")
+        .where("id", "=", documentId)
+        .where("accountId", "=", person.id)
+        .where("state", "in", ["checking", "ready"])
+        .select("id")
+        .executeTakeFirst();
+      if (!document) throw new AppError("NOT_FOUND");
+      const earlier = await trx
+        .selectFrom("authority")
+        .where("offerId", "=", consent.offerId)
+        .where("kind", "=", "title")
+        .where("grantedBy", "=", person.id)
+        .where("revokedAt", "is", null)
+        .where("result", "in", ["pending", "passed"])
+        .select(["id", "kind", "result", "documentId"])
+        .forUpdate()
+        .execute();
+      if (earlier.some((row) => row.result === "passed")) throw new AppError("WRONG_STEP");
+      const same = earlier.find((row) => row.documentId === document.id);
+      if (same) return { id: same.id, kind: same.kind, result: same.result };
+      // Another paper is another case: a decision on the old one must not pass the new one.
+      if (earlier.length) {
+        await trx
+          .updateTable("authority")
+          .set({ result: "expired", note: "replaced" })
+          .where(
+            "id",
+            "in",
+            earlier.map((row) => row.id),
+          )
+          .execute();
+      }
+      const row = await trx
+        .insertInto("authority")
+        .values({ offerId: consent.offerId, kind: "title", documentId: document.id, grantedBy: person.id })
+        .returning(["id", "kind", "result"])
+        .executeTakeFirstOrThrow();
+      await audit(trx, person.id, "consent.title", { type: "offer", id: consent.offerId }, null);
+      await evaluateOffer(trx, consent.offerId);
+      return row;
+    });
+    return reply.status(201).send(saved);
+  });
+
+  /** A person withdraws only their own permission. Another owner asks staff. */
   app.delete("/properties/:id/broker-consents/:offerId", async (request, reply) => {
     const { id, offerId } = z.object({ id: z.uuid(), offerId: z.uuid() }).parse(request.params);
     await change(request, async (trx, person) => {
-      const isOwner = await checkedOwner(trx, person.id, id);
       const rows = await trx
         .updateTable("authority")
         .set({ revokedAt: now, note: "owner_withdrew" })
-        .where("kind", "=", "owner_consent")
+        .where("kind", "in", ["owner_consent", "title"])
+        .where("grantedBy", "=", person.id)
         .where("revokedAt", "is", null)
         .where("offerId", "=", (eb) =>
           eb.selectFrom("offer").where("id", "=", offerId).where("propertyId", "=", id).select("id"),
         )
-        .$if(!isOwner, (query) => query.where("grantedBy", "=", person.id))
-        .returning("id")
+        .returning(["id", "kind"])
         .execute();
-      if (!rows.length) throw new AppError("NOT_FOUND");
+      const consent = rows.find((row) => row.kind === "owner_consent");
+      if (!consent) throw new AppError("NOT_FOUND");
       const offer = await trx
         .selectFrom("offer")
         .where("id", "=", offerId)
         .select("sellerId")
         .executeTakeFirstOrThrow();
       await audit(trx, person.id, "consent.withdraw", { type: "offer", id: offerId }, null);
-      await notify(trx, offer.sellerId, "offers", "owner_withdrew", `withdraw:${rows[0]!.id}`, { offerId });
+      await notify(trx, offer.sellerId, "offers", "owner_withdrew", `withdraw:${consent.id}`, { offerId });
       await evaluateOffer(trx, offerId);
     });
     return reply.status(204).send();
