@@ -207,7 +207,7 @@ export function LandRecord({ lang, id }: { lang: Language; id: string }) {
   } | null>(null);
   const { busy, error, run } = useAction();
   return (
-    <section className={ui.section}>
+    <section className={ui.section} id="papers">
       <h2>{t("Land record", "भूमि रिकॉर्ड")}</h2>
       {!reply && (
         <button

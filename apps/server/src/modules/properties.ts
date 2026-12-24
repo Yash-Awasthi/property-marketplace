@@ -109,7 +109,7 @@ export async function properties(app: FastifyInstance) {
 
     const sellers = await sellersOf(db, id);
     const offerIds = sellers.map((seller) => seller.offerId);
-    const media = offerIds.length
+    const files = offerIds.length
       ? await db
           .selectFrom("media")
           .where("offerId", "in", offerIds)
@@ -125,12 +125,19 @@ export async function properties(app: FastifyInstance) {
             "label",
             "hotspots",
             "position",
+            "sha256",
           ])
           .orderBy(sql`case kind when 'photo' then 0 else 1 end`)
           .orderBy("position")
           .orderBy("id")
           .execute()
       : [];
+    // Sellers often send the same file. It is shown once.
+    const seen = new Set<string>();
+    const media = files.flatMap(({ sha256, ...file }) => {
+      const key = `${file.kind}|${sha256?.toString("hex") ?? file.id}`;
+      return seen.has(key) ? [] : (seen.add(key), [file]);
+    });
     const keys = await db
       .selectFrom("propertyIdentity")
       .where("propertyId", "=", id)

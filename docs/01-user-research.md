@@ -125,7 +125,16 @@ On duplicates: Idealista in Spain reportedly groups adverts for one home, while 
 9. Protect sellers as well as buyers. The army officer fraud targets owners.
 10. Keep core search stable. Removing price history or commute filters causes lasting anger.
 
-## 10. Still unknown
+## 10. Firms, registers and project portals
+
+- JLL India: commercial listings by size, as list and map, and quarterly office reports. Most prices are hidden behind an enquiry.
+- CBRE India: research on office, retail and industrial space. We found no public listing prices.
+- Square Yards: projects and developers, a rate heatmap, asking against registered prices, valuation and rent documents. It sells its own brokerage, loans and interiors next to the results.
+- UP RERA portal: the official register of promoters, projects and agents, complaint status, judgments and collection accounts. Search needs a captcha, progress reports are declared by the promoter and there is no download.
+
+Sources, and how far each was read, are in [section 1 of the real estate plan](12-real-estate-plan.md).
+
+## 11. Still unknown
 
 - How common each problem is. This needs a survey and interviews: about 8 buyers, 8 owners, 6 brokers and 4 land sellers in the launch city.
 - What owners would pay for once verification and spam control are free.

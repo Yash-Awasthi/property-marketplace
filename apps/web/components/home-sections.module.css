@@ -1,0 +1,165 @@
+.sections {
+  overflow-wrap: anywhere;
+}
+
+.sections ul {
+  list-style: none;
+  padding: 0;
+}
+
+/* Full-width tints, content held to the page width. */
+.section {
+  padding: clamp(32px, 5vw, 64px) max(var(--gutter), (100% - var(--width)) / 2);
+}
+
+.section h2 {
+  font-size: clamp(1.5rem, 1.2rem + 1.2vw, 2.125rem);
+  line-height: 1.2;
+}
+
+.section h2 {
+  margin-bottom: 20px;
+}
+
+.tinted {
+  background: var(--mist);
+}
+
+.soft {
+  color: var(--ink-soft);
+}
+
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr));
+  gap: 20px;
+}
+
+.tiles li {
+  display: grid;
+  min-width: 0;
+}
+
+.rows {
+  border-top: 1px solid var(--line);
+}
+
+.rows li {
+  border-bottom: 1px solid var(--line);
+}
+
+.project {
+  display: grid;
+  gap: 8px 32px;
+  min-height: 44px;
+  padding: 16px 0;
+  text-decoration: none;
+}
+
+.project img {
+  width: 200px;
+  max-width: 100%;
+  height: auto;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  border-radius: 6px;
+}
+
+.project strong span {
+  display: block;
+  font-weight: 400;
+  color: var(--ink-soft);
+}
+
+.project dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr));
+  gap: 8px 20px;
+}
+
+.project dt {
+  font-size: 0.9375rem;
+  color: var(--ink-soft);
+}
+
+.project:hover strong {
+  text-decoration: underline;
+}
+
+.more {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin-top: 12px;
+  font-weight: 600;
+  color: var(--pond);
+}
+
+.types {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.types a {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  min-height: 48px;
+  padding: 8px 20px;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  text-decoration: none;
+}
+
+.types a:hover,
+.tools a:hover {
+  border-color: var(--pond);
+}
+
+.localities {
+  columns: 260px 3;
+  column-gap: 40px;
+}
+
+.localities li {
+  break-inside: avoid;
+}
+
+.localities a {
+  display: grid;
+  min-height: 44px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+  text-decoration: none;
+}
+
+.localities a:hover strong {
+  text-decoration: underline;
+}
+
+.tools {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: 12px;
+}
+
+.tools a {
+  display: flex;
+  align-items: center;
+  height: 100%;
+  min-height: 64px;
+  padding: 12px 18px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+@media (min-width: 760px) {
+  .project {
+    grid-template-columns: 200px minmax(0, 1fr) minmax(0, 2fr);
+    align-items: center;
+  }
+}

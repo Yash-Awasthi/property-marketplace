@@ -1,0 +1,43 @@
+.filters a[aria-current="page"] {
+  border-color: var(--pond);
+  background: var(--mist);
+  font-weight: 650;
+}
+
+.types {
+  margin-top: 12px;
+}
+
+.track {
+  position: relative;
+  height: 12px;
+  border-radius: 6px;
+  background: var(--line);
+}
+
+.range,
+.middle {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+}
+
+.range {
+  border-radius: 6px;
+  background: var(--pond);
+}
+
+.middle {
+  top: -4px;
+  bottom: -4px;
+  width: 4px;
+  margin-left: -2px;
+  background: var(--ink);
+}
+
+.values {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 16px;
+}

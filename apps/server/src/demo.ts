@@ -2,7 +2,8 @@ import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import pg from "pg";
 import sharp from "sharp";
-import { encrypt, keyedHash } from "./crypto.ts";
+import { encrypt, keyedHash, sha256 } from "./crypto.ts";
+import { DRAWINGS_EACH, drawing } from "./demo-drawings.ts";
 import { polygonText } from "./geo.ts";
 
 /**
@@ -197,23 +198,129 @@ const SAMPLES: Sample[] = [
       },
     ],
   },
+  {
+    type: "home",
+    place: "Civil Lines",
+    address: "Demonstration house, Garden Road, Civil Lines, Raipur",
+    area: 2100,
+    bedrooms: 4,
+    offset: [0.003, -0.002],
+    offers: [
+      { who: "owner", role: "owner", intent: "sale", lakh: 118, text: "Demonstration only. Two floors with a garden." },
+    ],
+  },
+  {
+    type: "flat",
+    place: "Shankar Nagar",
+    address: "Demonstration flat, Green Court, Shankar Nagar, Raipur",
+    area: 1520,
+    bedrooms: 3,
+    offset: [-0.003, -0.003],
+    offers: [
+      {
+        who: "broker",
+        role: "broker",
+        intent: "rent",
+        monthly: 24000,
+        text: "Demonstration only. Three bedrooms, partly furnished.",
+      },
+    ],
+  },
+  {
+    type: "flat",
+    place: "Amlidih",
+    address: "Demonstration flat, Sunrise Block, Amlidih, Raipur",
+    area: 690,
+    bedrooms: 1,
+    offset: [-0.002, 0.003],
+    offers: [
+      { who: "owner", role: "owner", intent: "sale", lakh: 23, text: "Demonstration only. A compact first home." },
+    ],
+  },
+  {
+    type: "plot",
+    place: "Amlidih",
+    address: "Demonstration plot, School Road, Amlidih, Raipur",
+    area: 1200,
+    offset: [0.005, 0.004],
+    details: { landUse: "residential", diverted: true, roadWidthFt: 24, identity: { khasra: "301/5", plot: "8" } },
+    offers: [
+      {
+        who: "broker",
+        role: "broker",
+        intent: "sale",
+        lakh: 19.5,
+        text: "Demonstration only. Level plot with a road in front.",
+      },
+    ],
+  },
+  {
+    type: "commercial_unit",
+    place: "Telibandha",
+    address: "Demonstration shop, Market Lane, Telibandha, Raipur",
+    area: 320,
+    offset: [0.003, -0.003],
+    offers: [
+      {
+        who: "owner",
+        role: "owner",
+        intent: "rent",
+        monthly: 21000,
+        text: "Demonstration only. Ground floor shop facing the road.",
+      },
+    ],
+  },
+  {
+    type: "building",
+    place: "Shankar Nagar",
+    address: "Demonstration building, Corner Road, Shankar Nagar, Raipur",
+    area: 3800,
+    offset: [-0.001, 0.004],
+    offers: [
+      {
+        who: "owner",
+        role: "owner",
+        intent: "sale",
+        lakh: 240,
+        text: "Demonstration only. Whole building with parking.",
+      },
+    ],
+  },
+  {
+    type: "project",
+    place: "Saddu",
+    address: "Demonstration project, Plot 4, Saddu, Raipur",
+    area: 65000,
+    offset: [-0.005, 0.003],
+    details: { totalUnits: 48, readyBy: "2028-12-31", identity: { reraNumber: "DEMO-0001" } },
+    offers: [
+      {
+        who: "builder",
+        role: "builder",
+        intent: "sale",
+        lakh: 36,
+        text: "Demonstration only. Two and three bedroom homes.",
+      },
+    ],
+  },
+  {
+    type: "project",
+    place: "Mandir Hasaud",
+    address: "Demonstration project, East Side, Mandir Hasaud, Raipur",
+    area: 98000,
+    offset: [-0.008, -0.006],
+    details: { totalUnits: 56, readyBy: "2028-12-31", identity: { reraNumber: "DEMO-0002" } },
+    offers: [
+      {
+        who: "builder",
+        role: "builder",
+        intent: "sale",
+        lakh: 29,
+        text: "Demonstration only. Homes around an open court.",
+      },
+    ],
+  },
 ];
-
-/** Drawings, so that nobody can mistake them for photos of a real place. */
-function drawing(index: number, view: number, type: string): Buffer {
-  const [sky, wall, roof] = [
-    ["#dcebef", "#f3e3c3", "#9c3d1f"],
-    ["#e8efdc", "#e4ecef", "#0b5d57"],
-    ["#f6e9bf", "#fff", "#12312f"],
-  ][(index + view) % 3]!;
-  const land = type === "plot" || type === "farmland";
-  const shape = land
-    ? `<path d="M180 640 620 470 1080 600 700 800Z" fill="#8fb65a" stroke="#083f3b" stroke-width="8" stroke-dasharray="26 16"/>`
-    : `<rect x="${330 - view * 40}" y="380" width="540" height="300" fill="${wall}"/><path d="M${290 - view * 40} 390 L${600 - view * 40} 210 L${910 - view * 40} 390Z" fill="${roof}"/><rect x="${560 - view * 40}" y="520" width="90" height="160" fill="${roof}"/><rect x="${400 - view * 40}" y="450" width="90" height="80" fill="#9fc6cf"/><rect x="${720 - view * 40}" y="450" width="90" height="80" fill="#9fc6cf"/>`;
-  return Buffer.from(
-    `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="900"><rect width="1200" height="900" fill="${sky}"/><circle cx="${960 - view * 260}" cy="170" r="62" fill="#f2bb30"/><rect y="680" width="1200" height="220" fill="#a9c48a"/>${shape}</svg>`,
-  );
-}
 
 export async function addDemo(ownerUrl: string, filesDir: string): Promise<void> {
   const client = new pg.Client({ connectionString: ownerUrl });
@@ -322,20 +429,21 @@ export async function addDemo(ownerUrl: string, filesDir: string): Promise<void>
             [offerId, ids.reviewer],
           );
         }
-        for (let view = 0; view < 3; view++) {
+        for (let view = 0; view < DRAWINGS_EACH; view++) {
           const mediaId = crypto.randomUUID();
+          const picture = drawing(index, view, sample.type);
           const variants: { width: number; height: number; url: string }[] = [];
           await mkdir(join(filesDir, "public", mediaId), { recursive: true });
           for (const width of [480, 960, 1200]) {
-            await sharp(drawing(index, view, sample.type))
+            await sharp(picture)
               .resize(width)
-              .webp()
+              .webp({ effort: 1 })
               .toFile(join(filesDir, "public", mediaId, `${width}.webp`));
             variants.push({ width, height: (width * 3) / 4, url: `/v1/files/${mediaId}/${width}.webp` });
           }
           await client.query(
-            "insert into media (id, offer_id, kind, state, variants, position, label) values ($1, $2, 'photo', 'ready', $3, $4, 'Demonstration drawing')",
-            [mediaId, offerId, JSON.stringify(variants), view],
+            "insert into media (id, offer_id, kind, state, variants, position, sha256, label) values ($1, $2, 'photo', 'ready', $3, $4, $5, 'Demonstration drawing')",
+            [mediaId, offerId, JSON.stringify(variants), view, sha256(picture)],
           );
         }
       }

@@ -6,6 +6,16 @@ import styles from "./chrome.module.css";
 
 export function Header({ copy, lang, path = "" }: { copy: Copy; lang: Language; path?: string }) {
   const other = lang === "en" ? "hi" : "en";
+  const t = pick(lang);
+  const links: [string, string][] = [
+    ["search?intent=buy", copy.nav.buy],
+    ["search?intent=rent", copy.nav.rent],
+    ["projects", t("Projects", "प्रोजेक्ट")],
+    ["commercial", t("Commercial", "व्यावसायिक")],
+    ["prices", t("Prices", "कीमतें")],
+    ["tools", t("Tools", "टूल")],
+    ["list", copy.nav.list],
+  ];
   return (
     <>
       <a className={styles.skip} href="#content">
@@ -21,19 +31,25 @@ export function Header({ copy, lang, path = "" }: { copy: Copy; lang: Language; 
           {SITE_NAME}
         </a>
         <nav className={styles.nav} aria-label={copy.nav.label}>
-          <a className={styles.minor} href={`/${lang}/search?intent=buy`}>
-            {copy.nav.buy}
-          </a>
-          <a className={styles.minor} href={`/${lang}/search?intent=rent`}>
-            {copy.nav.rent}
-          </a>
-          <a className={styles.minor} href={`/${lang}/list`}>
-            {copy.nav.list}
-          </a>
+          {links.map(([href, name]) => (
+            <a key={href} className={styles.minor} href={`/${lang}/${href}`}>
+              {name}
+            </a>
+          ))}
           <AccountLink lang={lang} />
           <a href={`/${other}${path}`} hrefLang={other} lang={other}>
             {copy.nav.otherLanguage}
           </a>
+          <details className={styles.menu}>
+            <summary>{t("Menu", "मेन्यू")}</summary>
+            <div>
+              {links.map(([href, name]) => (
+                <a key={href} href={`/${lang}/${href}`}>
+                  {name}
+                </a>
+              ))}
+            </div>
+          </details>
         </nav>
       </header>
     </>
@@ -45,6 +61,11 @@ export function Footer({ copy, lang }: { copy: Copy; lang: Language }) {
   const links: [string, string][] = [
     ["search?intent=buy", copy.nav.buy],
     ["search?intent=rent", copy.nav.rent],
+    ["projects", t("Projects", "प्रोजेक्ट")],
+    ["commercial", t("Commercial", "व्यावसायिक")],
+    ["prices", t("Prices by locality", "इलाके के हिसाब से कीमत")],
+    ["tools", t("Tools", "टूल")],
+    ["rera", t("Check RERA", "रेरा जाँचें")],
     ["list", copy.nav.list],
     ["guides", t("Guides", "मार्गदर्शन")],
     ["trust", t("Trust report", "भरोसा रिपोर्ट")],

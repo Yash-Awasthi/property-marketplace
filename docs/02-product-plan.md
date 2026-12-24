@@ -24,6 +24,8 @@ Working assumptions:
 
 Outside the agreed scope: mobile apps, home loans, interiors, packers and movers, auctions, token or rent payments, automatic price estimates, AI search.
 
+The [real estate plan](12-real-estate-plan.md) adds to this scope. Feature numbers below are unchanged.
+
 ## 2. Roles
 
 | Role                      | Can do                              | Must prove                                                    |

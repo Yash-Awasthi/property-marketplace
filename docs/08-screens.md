@@ -27,6 +27,21 @@ Status: draft 1, 24 December 2026. Describes content and behaviour. Visual desig
 | Guides         | How to check land, rent safely and spot fraud                                   | Read                    |
 | Legal and help | Terms, privacy, ranking, grievance contact, report a problem                    | Report                  |
 
+### Portal pages
+
+| Page          | Main content                                                                              | Main action          |
+| ------------- | ----------------------------------------------------------------------------------------- | -------------------- |
+| `/`           | Search by intent, type and place, land map, then sections of properties, places and types | Search               |
+| `/search`     | Filters, map, property cards with photos, saved search                                    | Open property        |
+| `/property/…` | Photo gallery, sellers, facts, exact place, distances, land record                        | Contact a seller     |
+| `/projects`   | New projects, filtered by ready now or being built                                        | Open project         |
+| `/commercial` | Shops, offices and buildings for sale and rent, questions to ask before leasing           | Open property        |
+| `/prices`     | Asking prices by locality, for sale or rent and by type                                   | Choose a locality    |
+| `/tools`      | Loan payment, cost of buying, area converter, asking price estimate                       | Calculate            |
+| `/rera`       | What RERA is, official state sites, what to compare, how to complain                      | Open the state site  |
+
+The header menu links to buy, rent, projects, commercial, prices, tools and listing a property.
+
 ### Property page order
 
 1. Media, with the first photo loading first. Video, 360 and 3D open on request.

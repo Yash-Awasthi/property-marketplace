@@ -57,9 +57,43 @@
   text-underline-offset: 5px;
 }
 
-@media (max-width: 640px) {
+.menu {
+  display: none;
+}
+
+.menu summary {
+  display: grid;
+  align-items: center;
+  min-height: 44px;
+  font-weight: 600;
+  cursor: pointer;
+  list-style: none;
+}
+
+.menu summary::-webkit-details-marker {
+  display: none;
+}
+
+.menu div {
+  position: absolute;
+  right: 0;
+  z-index: 20;
+  display: grid;
+  min-width: 220px;
+  padding: 8px 20px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fff;
+}
+
+@media (max-width: 1080px) {
   .nav .minor {
     display: none;
+  }
+
+  .menu {
+    position: relative;
+    display: block;
   }
 }
 

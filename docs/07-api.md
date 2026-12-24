@@ -95,6 +95,22 @@ Status: draft 2, 24 December 2026. Matches the code in `apps/server/src/modules`
 | PUT, DELETE `/me/saved/{propertyId}`    | Save or remove a property                   | Signed in |
 | GET, POST, PATCH, DELETE `/me/searches` | Saved searches and alerts                   | Self      |
 
+### Home, projects and prices
+
+| Method and path  | Purpose                        | Who    |
+| ---------------- | ------------------------------ | ------ |
+| GET `/home`      | Home page lists and counts     | Anyone |
+| GET `/projects`  | New projects, newest first     | Anyone |
+| GET `/estimate`  | Asking price range for an area | Anyone |
+| GET `/prices`    | Asking price per square foot by locality | Anyone |
+
+- `/home` replies with `recent` (8, projects excluded), `rentals` (4 houses and flats), `projects` (4), `commercial` (up to 4, each with `rent` true or false), `localities` (up to 12, each with `id`, `nameEn`, `nameHi`, `count` and `low`, the lowest sale price in paise) and `types` (`type` and `count` for every property type).
+- `/projects` takes optional `locality` (id), `ready` (`now` or `later`) and `after` (0 to 1000, the number to skip). It replies with `items`, at most 20, and `more`. Each item is a card with `reraNumber`, `readyBy`, `totalUnits` and `builder` (`id` and `name`, or null).
+- `/estimate` needs `locality`, `type`, `intent` (`sale` or `rent`) and `area` in square feet. It replies with `records`, `low`, `middle` and `high` in paise, the quartiles of live asking rates times the area. A property with several sellers counts once, and a project is not accepted as a type. Below 10 records the three figures are null.
+- `/prices` needs `intent` and `type`, which cannot be a project. It replies with `minimum` (10) and `items`, at most 100, each with `id`, `nameEn`, `nameHi`, `records`, `low`, `middle` and `high` in paise per square foot. Below the minimum the figures are null.
+
+Merged properties are left out of all four. Frozen ones are left out too, except in the counts by type, which match the search they link to. Every property card, here and in search, has `photos` (the first five from all live sellers) and `photoCount`. A file that two sellers sent counts once.
+
 ### Conversations
 
 | Method and path                           | Purpose                                       | Who                     |

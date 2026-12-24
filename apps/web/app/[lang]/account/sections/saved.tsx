@@ -16,6 +16,15 @@ interface SavedSearch {
   frequency: string;
 }
 
+/** Saved prices are in paise; the search page reads rupees. */
+const typed = (filters: Record<string, string>) =>
+  Object.fromEntries(
+    Object.entries(filters).map(([key, value]) => [
+      key,
+      key === "minPrice" || key === "maxPrice" ? String(Number(value) / 100) : value,
+    ]),
+  );
+
 export function Saved({ lang }: SectionProps) {
   const t = pick(lang);
   const homes = useLoad<{ items: CompareCard[] }>("/me/saved");
@@ -45,7 +54,7 @@ export function Saved({ lang }: SectionProps) {
         <ul className={ui.items}>
           {searches.data?.items.map((search) => (
             <li key={search.id}>
-              <a href={`/${lang}/search?${new URLSearchParams(search.filters)}`}>
+              <a href={`/${lang}/search?${new URLSearchParams(typed(search.filters))}`}>
                 <strong>{search.name}</strong>
               </a>
               <div className={ui.row}>
@@ -103,6 +112,8 @@ export function Saved({ lang }: SectionProps) {
             confirmed={item.confirmed}
             frozen={item.frozen}
             photo={item.photo}
+            photos={item.photos}
+            photoCount={item.photoCount}
           />
         ))}
       </section>
