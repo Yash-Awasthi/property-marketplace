@@ -7,6 +7,7 @@ import { api } from "@/lib/api";
 import { day, priceRange } from "@/lib/format";
 import { pick } from "@/lib/text";
 import type { SectionProps } from "../[[...path]]/page";
+import { OwnerTitle } from "./offer/owner-title";
 
 interface Request {
   id: string;
@@ -20,6 +21,9 @@ interface Request {
   pricePaise: number | null;
   typedAddress: string;
   broker: string;
+  /** Without an answer, or without the owner's own paper, the request ends then. */
+  endsAt: string | null;
+  title: { result: string; note: string | null } | null;
 }
 
 export function Requests({ lang }: SectionProps) {
@@ -72,6 +76,7 @@ export function Requests({ lang }: SectionProps) {
                   {item.pricePaise && `, ${priceRange(item.pricePaise, item.pricePaise, lang, item.intent === "rent")}`}
                 </p>
                 <p className={ui.help}>{day(item.createdAt, lang)}</p>
+                {given && <OwnerTitle lang={lang} request={item} reload={reload} />}
                 <div className={ui.row}>
                   {open && (
                     <>
