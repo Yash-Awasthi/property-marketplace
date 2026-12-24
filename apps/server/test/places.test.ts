@@ -35,6 +35,29 @@ const find = async (q: string) =>
   }[];
 const rows = async (text: string, values: unknown[] = []) => (await t.owner.query(text, values)).rows;
 
+test("a listing is offered only places that can hold a property, and search looks inside a city", async () => {
+  const find = async (more: string) =>
+    (await t.client().get(`/localities?q=raipur${more}`)).body.items as { id: string; kind: string; nameEn: string }[];
+  const city = (await find("")).find((item) => item.kind === "city" && item.nameEn === "Raipur")!;
+  const forListing = await find("&listing=1");
+  expect(forListing.map((item) => item.id)).not.toContain(city.id);
+  expect(forListing.some((item) => item.kind === "state" || item.kind === "district")).toBe(false);
+
+  const seller = await t.signIn("In the city");
+  const home = await make.home();
+  const refused = await seller.post("/properties/match", { ...home, localityId: city.id });
+  expect(refused.body.problems.localityId.code).toBe("place");
+  const { propertyId } = await make.live(seller);
+  const { rows } = await t.owner.query(
+    "select 1 from property p join locality l on l.id = p.locality_id where p.id = $1 and l.parent_id = $2",
+    [propertyId, city.id],
+  );
+  const ids = (await t.client().get(`/search?intent=sale&locality=${city.id}&sort=newest`)).body.items.map(
+    (item: { id: string }) => item.id,
+  );
+  expect(ids.includes(propertyId)).toBe(rows.length === 1);
+});
+
 test("typing Raipur finds the city first, in both languages and with mistakes", async () => {
   for (const q of ["Raipur", "raipur", "रायपुर", "Raypur", "Raipr"]) {
     expect((await find(q))[0], q).toMatchObject({ nameEn: "Raipur", kind: "city" });

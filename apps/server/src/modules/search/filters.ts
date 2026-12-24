@@ -3,6 +3,7 @@ import { type RawBuilder, sql } from "../../db.ts";
 import { areaSqft, isSimple, type Point, polygonText, SQFT } from "../../geo.ts";
 import { PROPERTY_TYPES } from "../../matching.ts";
 import { switches } from "../../settings.ts";
+import { insideOf } from "../places.ts";
 
 export const number = z.coerce.number<string>();
 export const list = <T extends z.ZodType<unknown, string>>(item: T) =>
@@ -123,7 +124,7 @@ export function conditions(input: Partial<Filters> & { intent: Filters["intent"]
   ];
   const shown = sql`point(seen.longitude, seen.latitude)`;
   if (input.type?.length) parts.push(sql`p.type = any(${input.type}::property_type[])`);
-  if (input.locality?.length) parts.push(sql`p.locality_id = any(${input.locality}::uuid[])`);
+  if (input.locality?.length) parts.push(sql`p.locality_id in ${insideOf(...input.locality)}`);
   if (input.minPrice !== undefined) parts.push(sql`o.price_paise >= ${input.minPrice}`);
   if (input.maxPrice !== undefined) parts.push(sql`o.price_paise <= ${input.maxPrice}`);
   if (input.minArea !== undefined) parts.push(sql`p.area_sqft >= ${input.minArea}`);

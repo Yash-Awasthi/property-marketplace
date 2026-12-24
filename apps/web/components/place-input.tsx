@@ -13,12 +13,15 @@ export function PlaceInput({
   value,
   onChange,
   onClear,
+  listing,
 }: {
   lang: Language;
   value: Locality | null;
   onChange: (place: Locality) => void;
   /** Called when new typing makes the chosen place no longer the one in the field. */
   onClear?: () => void;
+  /** Offers only the places a property can lie in, not a whole city or district. */
+  listing?: boolean;
 }) {
   const t = pick(lang);
   const id = useId();
@@ -47,9 +50,12 @@ export function PlaceInput({
     }
     const stop = new AbortController();
     const timer = setTimeout(() => {
-      api<{ items: Locality[] }>(`/localities?q=${encodeURIComponent(query.slice(0, 80))}`, {
-        signal: stop.signal,
-      }).then(
+      api<{ items: Locality[] }>(
+        `/localities?q=${encodeURIComponent(query.slice(0, 80))}${listing ? "&listing=1" : ""}`,
+        {
+          signal: stop.signal,
+        },
+      ).then(
         (reply) => {
           setItems(reply.items);
           setActive(-1);
@@ -61,7 +67,7 @@ export function PlaceInput({
       clearTimeout(timer);
       stop.abort();
     };
-  }, [text, chosen]);
+  }, [text, chosen, listing]);
 
   const take = (place: Locality) => {
     cleared.current = false;

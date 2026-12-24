@@ -7,7 +7,7 @@ import { type Db, sql } from "../db.ts";
  * This month is measured every time. Months that ended while the worker was away, and earlier months with a property
  * that has been disputed, are worked out again from the history of offers.
  *
- * A month cannot hold zero and the worker cannot delete, so an emptied group is left as one record, never shown.
+ * A month cannot hold zero, so an emptied group is marked with one paisa and its row then goes.
  */
 export async function measurePrices(db: Db): Promise<void> {
   await sql`
@@ -53,4 +53,5 @@ export async function measurePrices(db: Db): Promise<void> {
       where l.locality_id = c.locality_id and l.month = c.month and l.type = c.type and l.intent = c.intent))
     on conflict (locality_id, month, type, intent) do update
       set record_count = excluded.record_count, median_paise_per_sqft = excluded.median_paise_per_sqft`.execute(db);
+  await db.deleteFrom("localityPrice").where("recordCount", "=", 1).where("medianPaisePerSqft", "=", 1).execute();
 }

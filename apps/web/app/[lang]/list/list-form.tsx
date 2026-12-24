@@ -284,6 +284,7 @@ export function ListForm({ lang }: { lang: Language }) {
           }}
         >
           <PlaceInput
+            listing
             lang={lang}
             value={form.place}
             onChange={(place) => change({ place, at: null, placed: false, boundary: [] })}
