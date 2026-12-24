@@ -29,16 +29,22 @@ export function Panorama({ rooms, video, lang }: { rooms: Room[]; video?: boolea
   const t = pick(lang);
   const canvas = useRef<HTMLCanvasElement>(null);
   const [roomId, setRoomId] = useState(rooms[0]!.id);
-  const [failed, setFailed] = useState(false);
+  const [unsupported, setUnsupported] = useState(false);
+  const [loaded, setLoaded] = useState<{ src: string; ok: boolean } | null>(null);
+  const [playing, setPlaying] = useState(false);
+  const film = useRef<HTMLVideoElement | null>(null);
   const view = useRef({ yaw: 0, pitch: 0, zoom: 0.8 });
   const redraw = useRef(() => {});
   const room = rooms.find((item) => item.id === roomId) ?? rooms[0]!;
+
+  // One missing room must not take away the others, so the outcome is kept by file.
+  const state = loaded?.src !== room.src ? "loading" : loaded.ok ? "ready" : "failed";
 
   useEffect(() => {
     const element = canvas.current!;
     const gl = element.getContext("webgl", { antialias: false });
     if (!gl) {
-      setFailed(true);
+      setUnsupported(true);
       return;
     }
     const program = gl.createProgram()!;
@@ -53,7 +59,7 @@ export function Panorama({ rooms, video, lang }: { rooms: Room[]; video?: boolea
     }
     gl.linkProgram(program);
     if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
-      setFailed(true);
+      setUnsupported(true);
       return;
     }
     // biome-ignore lint/correctness/useHookAtTopLevel: a WebGL call, not a React hook
@@ -100,34 +106,61 @@ export function Panorama({ rooms, video, lang }: { rooms: Room[]; video?: boolea
     };
     redraw.current = ask;
 
+    const settle = (ok: boolean) => setLoaded({ src: room.src, ok });
+    let stop = () => {};
     if (video) {
-      const film = document.createElement("video");
-      film.src = room.src;
-      film.loop = true;
-      film.muted = true;
-      film.playsInline = true;
-      film.oncanplay = () => {
-        source = film;
-        ask();
+      const clip = document.createElement("video");
+      const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+      clip.src = room.src;
+      clip.loop = true;
+      clip.muted = true;
+      clip.playsInline = true;
+      clip.preload = "auto";
+      clip.onloadeddata =
+        clip.onplaying =
+        clip.onseeked =
+          () => {
+            source = clip;
+            settle(true);
+            ask();
+          };
+      // Some phones fetch no picture before Play, so the sign must not wait for one.
+      if (still) clip.onloadedmetadata = () => settle(true);
+      clip.onplay = () => setPlaying(true);
+      clip.onpause = () => setPlaying(false);
+      clip.onerror = () => settle(false);
+      film.current = clip;
+      setPlaying(false);
+      if (!still) clip.play().catch(() => settle(true));
+      // It is not in the page, so nothing but this stops it, even before its first frame.
+      stop = () => {
+        clip.onloadeddata = clip.onplaying = clip.onseeked = clip.onloadedmetadata = null;
+        clip.onplay = clip.onpause = clip.onerror = null;
+        clip.pause();
+        clip.removeAttribute("src");
+        clip.load();
+        film.current = null;
       };
-      film.onerror = () => setFailed(true);
-      film.play().catch(() => {});
     } else {
       const image = new Image();
       image.onload = () => {
         source = image;
         gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, image);
+        settle(true);
         ask();
       };
-      image.onerror = () => setFailed(true);
+      image.onerror = () => settle(false);
       image.src = room.src;
+      stop = () => {
+        image.onload = image.onerror = null;
+      };
     }
     const size = new ResizeObserver(ask);
     size.observe(element);
     return () => {
       size.disconnect();
       cancelAnimationFrame(frame);
-      if (source instanceof HTMLVideoElement) source.pause();
+      stop();
     };
   }, [room.src, video]);
 
@@ -142,7 +175,14 @@ export function Panorama({ rooms, video, lang }: { rooms: Room[]; video?: boolea
     redraw.current();
   };
 
-  if (failed) {
+  const halt = () => {
+    const clip = film.current;
+    if (!clip) return;
+    clip.pause();
+    clip.currentTime = 0;
+  };
+
+  if (unsupported) {
     return (
       <p>
         {t(
@@ -154,34 +194,65 @@ export function Panorama({ rooms, video, lang }: { rooms: Room[]; video?: boolea
   }
   return (
     <div className={styles.panorama}>
-      <canvas
-        ref={canvas}
-        tabIndex={0}
-        role="img"
-        aria-label={`${t("360 view", "360 व्यू")}: ${room.label}. ${t("Use the arrow keys to look around.", "चारों ओर देखने के लिए तीर वाले बटन दबाएँ।")}`}
-        onPointerDown={(event) => event.currentTarget.setPointerCapture(event.pointerId)}
-        onPointerMove={(event) => {
-          if (!event.currentTarget.hasPointerCapture(event.pointerId)) return;
-          const degrees = (90 * view.current.zoom) / event.currentTarget.clientHeight;
-          turn(-event.movementX * degrees, event.movementY * degrees);
-        }}
-        onKeyDown={(event) => {
-          const step = { ArrowLeft: [-8, 0], ArrowRight: [8, 0], ArrowUp: [0, 6], ArrowDown: [0, -6] }[event.key];
-          if (step) {
-            event.preventDefault();
-            turn(step[0]!, step[1]!);
-          } else if (event.key === "+" || event.key === "=") zoom(0.85);
-          else if (event.key === "-") zoom(1.18);
-        }}
-      />
-      <div className={styles.tools}>
-        <button type="button" onClick={() => zoom(0.85)} aria-label={t("Closer", "पास से")}>
-          +
-        </button>
-        <button type="button" onClick={() => zoom(1.18)} aria-label={t("Wider", "दूर से")}>
-          −
-        </button>
+      <div className={styles.view} data-state={state}>
+        <canvas
+          ref={canvas}
+          tabIndex={0}
+          role="img"
+          aria-label={`${t("360 view", "360 व्यू")}: ${room.label}. ${t("Use the arrow keys to look around.", "चारों ओर देखने के लिए तीर वाले बटन दबाएँ।")}`}
+          onPointerDown={(event) => event.currentTarget.setPointerCapture(event.pointerId)}
+          onPointerMove={(event) => {
+            if (!event.currentTarget.hasPointerCapture(event.pointerId)) return;
+            const degrees = (90 * view.current.zoom) / event.currentTarget.clientHeight;
+            turn(-event.movementX * degrees, event.movementY * degrees);
+          }}
+          onKeyDown={(event) => {
+            const step = { ArrowLeft: [-8, 0], ArrowRight: [8, 0], ArrowUp: [0, 6], ArrowDown: [0, -6] }[event.key];
+            if (step) {
+              event.preventDefault();
+              turn(step[0]!, step[1]!);
+            } else if (event.key === "+" || event.key === "=") zoom(0.85);
+            else if (event.key === "-") zoom(1.18);
+          }}
+        />
+        {state === "loading" && (
+          <p role="status" className={styles.wait}>
+            {t("Loading…", "लोड हो रहा है…")}
+          </p>
+        )}
+        {state === "failed" && (
+          <p role="alert" className={styles.wait}>
+            {t("This 360 view could not be loaded.", "यह 360 व्यू लोड नहीं हो सका।")}
+          </p>
+        )}
+        <div className={styles.tools}>
+          <button type="button" onClick={() => zoom(0.85)} aria-label={t("Closer", "पास से")}>
+            +
+          </button>
+          <button type="button" onClick={() => zoom(1.18)} aria-label={t("Wider", "दूर से")}>
+            −
+          </button>
+        </div>
       </div>
+      {video && state !== "failed" && (
+        <div className={styles.playback}>
+          <button
+            type="button"
+            onClick={() => (playing ? film.current?.pause() : film.current?.play().catch(() => {}))}
+          >
+            {playing ? t("Pause", "रोकें") : t("Play", "चलाएँ")}
+          </button>
+          <button type="button" onClick={halt}>
+            {t("Stop", "पूरा रोकें")}
+          </button>
+        </div>
+      )}
+      {rooms.length > 1 && (
+        <p aria-live="polite" aria-atomic="true">
+          {room.label},{" "}
+          {t(`${rooms.indexOf(room) + 1} of ${rooms.length}`, `${rooms.length} में से ${rooms.indexOf(room) + 1}`)}
+        </p>
+      )}
       {rooms.length > 1 && (
         <ul className={styles.rooms}>
           {[...rooms.filter((item) => room.hotspots.some((spot) => spot.to === item.id)), ...rooms]

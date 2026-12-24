@@ -194,6 +194,7 @@
 
 .more,
 .steps,
+.playback,
 .head {
   display: flex;
   flex-wrap: wrap;
@@ -203,6 +204,7 @@
 .more button,
 .steps button,
 .head button,
+.playback button,
 .rooms button,
 .tools button {
   min-height: 44px;
@@ -218,6 +220,7 @@
 .more button:hover,
 .steps button:hover,
 .head button:hover,
+.playback button:hover,
 .rooms button:hover {
   border-color: var(--pond);
   background: var(--mist);
@@ -245,6 +248,7 @@
 
 .stage {
   position: relative;
+  min-height: 200px;
 }
 
 .stage img,
@@ -266,8 +270,72 @@
   margin-top: 10px;
 }
 
-.panorama {
+.view {
   position: relative;
+}
+
+.view[data-state="failed"] canvas {
+  visibility: hidden;
+}
+
+.view[data-state="failed"] .tools {
+  display: none;
+}
+
+.wait {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  gap: 10px;
+  place-content: center;
+  justify-items: center;
+  margin: 0;
+  padding: 16px;
+  background: var(--mist);
+  text-align: center;
+  pointer-events: none;
+}
+
+.stage > .wait {
+  background: transparent;
+}
+
+.wait[role="status"]::before {
+  width: 28px;
+  height: 28px;
+  border: 3px solid var(--line);
+  border-top-color: var(--pond);
+  border-radius: 50%;
+  content: "";
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .wait[role="status"]::before {
+    animation: turn 0.9s linear infinite;
+  }
+}
+
+@keyframes turn {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+.missing {
+  margin: 0;
+  padding: 60px 16px;
+  text-align: center;
+}
+
+/* Cover and grid pictures that are missing show their description instead. */
+.photos img,
+.grid img {
+  color: var(--ink-soft);
+  font-size: 0.875rem;
+}
+
+.playback {
+  margin-top: 10px;
 }
 
 .panorama canvas {
