@@ -1,0 +1,39 @@
+import type { Metadata, Viewport } from "next";
+import { notFound } from "next/navigation";
+import { preload } from "react-dom";
+import { COPY } from "@/lib/copy";
+import { isLanguage, LANGUAGES, type Language, SITE_NAME } from "@/lib/site";
+import "../globals.css";
+
+const FONTS: Record<Language, string[]> = {
+  en: ["anek-latin-1"],
+  hi: ["anek-devanagari-650-1", "anek-devanagari-400-1", "anek-latin-1"],
+};
+
+export const dynamicParams = false;
+export const generateStaticParams = () => LANGUAGES.map((lang) => ({ lang }));
+
+export const viewport: Viewport = { themeColor: "#dcebef" };
+
+export async function generateMetadata({ params }: LayoutProps<"/[lang]">): Promise<Metadata> {
+  const { lang } = await params;
+  if (!isLanguage(lang)) return {};
+  const copy = COPY[lang];
+  return {
+    title: { default: `${SITE_NAME}: ${copy.title}`, template: `%s | ${SITE_NAME}` },
+    description: copy.description,
+  };
+}
+
+export default async function Layout({ children, params }: LayoutProps<"/[lang]">) {
+  const { lang } = await params;
+  if (!isLanguage(lang)) notFound();
+  for (const font of FONTS[lang]) {
+    preload(`/fonts/${font}.woff2`, { as: "font", type: "font/woff2", crossOrigin: "anonymous" });
+  }
+  return (
+    <html lang={lang}>
+      <body>{children}</body>
+    </html>
+  );
+}

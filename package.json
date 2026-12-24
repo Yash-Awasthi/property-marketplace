@@ -1,0 +1,21 @@
+{
+  "name": "property-marketplace",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": "\u003e=26"
+  },
+  "scripts": {
+    "dev": "pnpm --filter web dev",
+    "build": "pnpm -r build",
+    "typecheck": "pnpm -r typecheck",
+    "lint": "biome check .",
+    "test": "vitest run",
+    "check": "pnpm lint \u0026\u0026 pnpm typecheck \u0026\u0026 pnpm test \u0026\u0026 pnpm build"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.11",
+    "embedded-postgres": "18.7.0-beta.19",
+    "vitest": "^5.1.2"
+  }
+}

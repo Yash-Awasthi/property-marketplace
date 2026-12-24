@@ -1,0 +1,41 @@
+.message {
+  display: grid;
+  gap: 18px;
+  align-content: center;
+  justify-items: start;
+  min-height: 64svh;
+  max-width: calc(var(--width) + 2 * var(--gutter));
+  margin: 0 auto;
+  padding: 48px var(--gutter);
+}
+
+.message h1 {
+  font-size: clamp(2rem, 1.4rem + 2.4vw, 3.25rem);
+  line-height: 1.15;
+}
+
+.message p {
+  max-width: 58ch;
+}
+
+.message ul {
+  display: grid;
+  gap: 8px;
+  padding-left: 1.2em;
+}
+
+.message a {
+  display: grid;
+  place-items: center;
+  min-height: 48px;
+  margin-top: 8px;
+  padding: 0 24px;
+  border-radius: 5px;
+  background: var(--mustard);
+  font-weight: 650;
+  text-decoration: none;
+}
+
+.message a:hover {
+  background: var(--mustard-deep);
+}

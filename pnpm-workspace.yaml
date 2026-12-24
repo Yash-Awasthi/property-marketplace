@@ -1,0 +1,8 @@
+packages:
+  - apps/*
+
+# New package versions wait 7 days before use.
+minimumReleaseAge: 10080
+
+allowBuilds:
+  "@embedded-postgres/windows-x64": false

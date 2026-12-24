@@ -1,0 +1,57 @@
+# Privacy notice
+
+**Draft for lawyer review. Do not publish.** Items in [brackets] must be completed. A Hindi version is required.
+
+Last updated: [date]. Version: [number].
+
+## Who we are
+
+[Legal company name], [registered address], runs [site name]. For privacy questions, contact [name or role] at [email] or [phone].
+
+## What we use and why
+
+| Data                                            | Purpose                                                     | Needed or your choice                                  |
+| ----------------------------------------------- | ----------------------------------------------------------- | ------------------------------------------------------ |
+| Phone and email                                 | Sign you in, protect your account and send service messages | One is needed for an account                           |
+| Name                                            | Show who is offering or asking                              | Needed to list or contact                              |
+| Identity check result                           | Help people know that the person was checked                | Needed to list, call or visit                          |
+| Ownership documents                             | Check your right to sell or rent                            | Needed to list                                         |
+| Property address, map position, price and media | Show your listing                                           | Needed to list. These are public                       |
+| Whether land has a tribal owner                 | Apply land law                                              | Needed to list. Only reviewers see it                  |
+| Messages, visits and call details               | Let you communicate, and handle reports                     | Needed to use these features                           |
+| Call recording                                  | Keep a record for both people                               | Your choice. Both must agree each time                 |
+| Saved searches and alerts                       | Tell you about matching properties                          | Your choice                                            |
+| Payment details held by us                      | Invoices, tax and refunds                                   | Only if you buy something. We do not hold card numbers |
+| Device and access logs                          | Security and legal duties                                   | Needed                                                 |
+
+We do not ask for religion or caste for profiles or search. We do not store your Aadhaar number. We do not sell your personal data.
+
+## Who can see it
+
+- Your phone number and email are not shown to other users.
+- Your listing, its exact map position and your display name are public. Your flat or door number is hidden until a visit is confirmed.
+- Your messages are visible to you and the other person. Our staff may read them only after a report or a valid legal order.
+- Our suppliers for hosting, messages, identity checks, maps, calls and payments receive only what they need. The current list is at [link], including where they store data.
+- We give data to authorities when the law requires it.
+
+## Automated checks
+
+Software looks for copied photos, repeated listings and signs of payment fraud in messages. It may warn you, limit new activity or send a case to a person. A person decides on permanent bans. You can appeal.
+
+## How long we keep it
+
+[Insert the approved retention table from the architecture document.] If you delete your account, your listings close at once and your data is no longer shown or used for the service. Indian law may require us to keep it for at least one year from when we used it. We then erase it, unless another law requires longer.
+
+## Your choices and rights
+
+From your account page you can see, download, correct and delete your data, withdraw consent, and name someone to act for you if you die or cannot act. Withdrawing consent does not affect earlier use. Some features may stop working, and we will tell you which.
+
+You can complain to our grievance officer. If you are not satisfied, you can complain to the Data Protection Board of India [confirm process and link].
+
+## Adults only
+
+You must be 18 or over. If we learn that a child has an account, we will close it and delete the data unless law requires otherwise.
+
+## Security and changes
+
+We use encryption, access controls and access logs. No system is free of risk. If a breach affects you, we will tell you what happened and what you can do. We will tell you before important changes to this notice take effect, and ask for new consent when needed.
