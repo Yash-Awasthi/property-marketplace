@@ -214,11 +214,6 @@ export function maker(t: Test) {
     });
     if (made.status !== 201) throw new Error(`offer refused: ${JSON.stringify(made.body)}`);
     const offerId = made.body.id as string;
-    if (options.publicPlace === false) {
-      await t.owner.query("update offer set public_place_agreed_at = null, public_place_text = null where id = $1", [
-        offerId,
-      ]);
-    }
     const { rows } = await t.owner.query(
       "select p.type::text, p.details from offer o join property p on p.id = o.property_id where o.id = $1",
       [offerId],
@@ -237,9 +232,21 @@ export function maker(t: Test) {
     else for (const kind of kinds) papers.push((await paper(who, offerId, kind)).id);
     const sent = await who.post(`/offers/${offerId}/submit`);
     if (sent.status !== 200) throw new Error(`submit refused: ${JSON.stringify(sent.body)}`);
+    // An older offer, from before the question was asked.
+    if (options.publicPlace === false) {
+      await t.owner.query("update offer set public_place_agreed_at = null, public_place_text = null where id = $1", [
+        offerId,
+      ]);
+    }
     for (const id of papers) await decidePaper(id);
     if ((type === "plot" || type === "farmland") && options.landChecks !== false) await passLand(offerId);
     return { offerId, propertyId: made.body.propertyId as string, status: await statusOf(offerId) };
+  }
+
+  /** The header that an edit of an offer needs. */
+  async function version(offerId: string) {
+    const { rows } = await t.owner.query("select version from offer where id = $1", [offerId]);
+    return { "if-match": `"${rows[0].version}"` };
   }
 
   /** Offers a time and has the first reviewer accept it. */
@@ -352,6 +359,7 @@ export function maker(t: Test) {
     ownerSaysYes,
     evaluate,
     statusOf,
+    version,
     SALE,
     RENT,
     stop: () => worker.destroy(),

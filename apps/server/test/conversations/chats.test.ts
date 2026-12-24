@@ -146,7 +146,7 @@ test("a live connection from another site or without sign-in can do nothing", as
   await visitor.wait("error");
   expect(visitor.first("error").code).toBe("SIGN_IN");
   visitor.send({ type: "property.watch", propertyId });
-  await seller.patch(`/offers/${offerId}`, { pricePaise: 46_00_000_00 });
+  await seller.patch(`/offers/${offerId}`, { pricePaise: 46_00_000_00 }, await make.version(offerId));
   await visitor.wait("offer.changed");
   visitor.socket.terminate();
 });
