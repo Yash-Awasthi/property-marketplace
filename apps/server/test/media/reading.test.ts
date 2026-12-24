@@ -3,8 +3,14 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import sharp from "sharp";
 import { afterAll, beforeAll, expect, test } from "vitest";
+import { connect } from "../../src/db.ts";
+import { env } from "../../src/env.ts";
+import { hasAadhaarNumber, isAadhaarCard, isMasked, verhoeff } from "../../src/identity-number.ts";
 import { cleanGlb, cleanMovie } from "../../src/media-formats.ts";
+import { processDocument } from "../../src/processing.ts";
+import { coverCodes } from "../../src/qr-code.ts";
 import { numbersIn, stopReading } from "../../src/read-text.ts";
+import { switches } from "../../src/settings.ts";
 import { type Client, startTest, type Test } from "../help.ts";
 import { maker, picture } from "../make.ts";
 
@@ -145,10 +151,164 @@ test("position and owner are blanked in a video, and nothing else moves", async 
   expect(data.includes("Asha")).toBe(false);
   expect(data.includes("location")).toBe(false);
   expect(data.includes("pictures")).toBe(true);
-  expect((await clean(cleanMovie, movie(track("vide"), track("meta")))).problem).toBe("extra_data_track");
   expect((await clean(cleanMovie, movie(track("soun")))).problem).toBe("not_a_video");
   expect((await clean(cleanMovie, Buffer.from("not a movie at all"))).problem).toBe("not_a_video");
   expect((await clean(cleanMovie, original.subarray(0, 40))).problem).toBe("not_a_video");
+});
+
+const numbers = (...values: number[]) => {
+  const out = Buffer.alloc(values.length * 4);
+  values.forEach((value, i) => {
+    out.writeUInt32BE(value, i * 4);
+  });
+  return out;
+};
+
+test("an unknown track is blanked together with its data, and the video is kept", async () => {
+  const flight = "flight path 21.2514";
+  const ftyp = box("ftyp", "isom");
+  const mdat = box("mdat", "pictures", flight);
+  const extra = box(
+    "trak",
+    box(
+      "mdia",
+      box("hdlr", Buffer.alloc(8), "meta", Buffer.alloc(12)),
+      box(
+        "minf",
+        box(
+          "stbl",
+          box("stsz", numbers(0, flight.length, 1)),
+          box("stsc", numbers(0, 1, 1, 1, 1)),
+          box("stco", numbers(0, 1, ftyp.length + 8 + "pictures".length)),
+        ),
+      ),
+    ),
+  );
+  const original = Buffer.concat([ftyp, mdat, box("moov", track("vide"), extra)]);
+  const { problem, data } = await clean(cleanMovie, original);
+  expect(problem).toBeNull();
+  expect(data).toHaveLength(original.length);
+  expect(data.includes("21.2514")).toBe(false);
+  expect(data.includes("meta")).toBe(false);
+  expect(data.includes("pictures")).toBe(true);
+});
+
+/** A made-up number that only has the right check digit. */
+const number = [..."0123456789"].map((last) => `23412341234${last}`).find(verhoeff)!;
+const spaced = number.replace(/(\d{4})(?=\d)/g, "$1 ");
+const masked = `XXXX XXXX ${number.slice(8)}`;
+
+/** Three corner squares and some dots, as an old card carries them. */
+const code = () => {
+  const square = (x: number, y: number, size: number, fill: string) =>
+    `<rect x="${800 + x * 6}" y="${150 + y * 6}" width="${size * 6}" height="${size * 6}" fill="${fill}"/>`;
+  const dots = Array.from({ length: 45 * 45 }, (_, i) => [i % 45, Math.floor(i / 45)] as const)
+    .filter(([x, y]) => (x * 7 + y * 13 + x * y) % 3 === 0)
+    .map(([x, y]) => square(x, y, 1, "#000"));
+  const corners = [
+    [0, 0],
+    [38, 0],
+    [0, 38],
+  ].map(
+    ([x, y]) =>
+      square(x! - 1, y! - 1, 9, "#fff") +
+      square(x!, y!, 7, "#000") +
+      square(x! + 1, y! + 1, 5, "#fff") +
+      square(x! + 2, y! + 2, 3, "#000"),
+  );
+  return [...dots, ...corners].join("");
+};
+const card = (shown: string) =>
+  sharp(
+    Buffer.from(
+      `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="600"><rect width="1200" height="600" fill="#fff"/><g font-family="Arial" fill="#111"><text x="60" y="100" font-size="48">Government of India - Aadhaar</text><text x="60" y="520" font-size="72">${shown}</text></g>${code()}</svg>`,
+    ),
+  )
+    .png()
+    .toBuffer();
+
+test("only twelve digits with the right check count as a number", () => {
+  expect(hasAadhaarNumber(`No. ${spaced}`)).toBe(true);
+  expect(hasAadhaarNumber(number)).toBe(true);
+  expect(hasAadhaarNumber(spaced.replace(/\d/g, (digit) => String.fromCharCode(0x966 + Number(digit))))).toBe(true);
+  expect(hasAadhaarNumber(`${number.slice(0, 11)}${(Number(number[11]) + 1) % 10}`)).toBe(false);
+  expect(hasAadhaarNumber(`VID ${spaced} 5678`)).toBe(false);
+  expect(hasAadhaarNumber(`+${number}`)).toBe(false);
+  expect(hasAadhaarNumber(masked)).toBe(false);
+  expect(isMasked(masked)).toBe(true);
+  expect(isAadhaarCard("खसरा के आधार पर", false)).toBe(false);
+  expect(isAadhaarCard("आधार", true)).toBe(true);
+});
+
+const stateOf = async (id: string) =>
+  (await t.owner.query("select state, rejected_reason, content_type, look_first from document where id = $1", [id]))
+    .rows[0];
+
+test("an Aadhaar card passes only masked, with its code covered", { timeout: 180_000 }, async () => {
+  const before = env.READ_PICTURES;
+  env.READ_PICTURES = "on";
+  try {
+    const full = await card(spaced);
+    for (const picture of [full, await sharp(full).rotate(90).png().toBuffer()]) {
+      const id = await make.document(seller, "identity", picture);
+      expect(await stateOf(id)).toMatchObject({ state: "rejected", rejected_reason: "identity_number" });
+    }
+
+    const good = await make.document(seller, "identity", await card(masked));
+    expect(await stateOf(good)).toMatchObject({ state: "ready", content_type: "image/webp", look_first: false });
+
+    const blurred = await make.document(seller, "identity", await sharp(full).blur(9).png().toBuffer());
+    expect(await stateOf(blurred)).toMatchObject({ state: "ready", look_first: true });
+
+    switches.maskedAadhaar = false;
+    const closed = await make.document(seller, "identity", await card(masked));
+    expect(await stateOf(closed)).toMatchObject({ state: "rejected", rejected_reason: "masked_not_open" });
+  } finally {
+    switches.maskedAadhaar = true;
+    env.READ_PICTURES = before;
+  }
+});
+
+test("a code on a card is painted over", async () => {
+  const covered = await coverCodes(await card(masked));
+  const { data } = await sharp(covered!)
+    .extract({ left: 830, top: 180, width: 200, height: 200 })
+    .greyscale()
+    .raw()
+    .toBuffer({ resolveWithObject: true });
+  expect(Math.max(...data)).toBe(0);
+});
+
+test("a cut-off picture is refused once, with a reason", async () => {
+  const offerId = await draft();
+  const whole = await sharp(await picture())
+    .jpeg()
+    .toBuffer();
+  const id = await make.photo(seller, offerId, whole.subarray(0, whole.length / 2));
+  expect(await itemOf(offerId, id)).toMatchObject({ state: "rejected", rejectedReason: "damaged" });
+});
+
+test("a file that stopped its job five times is not tried again", async () => {
+  const data = await picture();
+  const id = (await seller.post("/documents", { kind: "title", bytes: data.length })).body.id as string;
+  await seller.patch(`/uploads/document/${id}`, data, { "upload-offset": "0" });
+  await seller.post(`/uploads/document/${id}/complete`);
+  await t.owner.query("update pgboss.job set state = 'retry', retry_count = 5 where data ->> 'documentId' = $1", [id]);
+  const worker = connect(env.WORKER_DATABASE_URL, 1);
+  await processDocument(worker, id);
+  await worker.destroy();
+  expect(await stateOf(id)).toMatchObject({ state: "rejected", rejected_reason: "unreadable" });
+});
+
+test("marks of an editing program set the label", async () => {
+  const offerId = await draft();
+  const edited = await sharp(await picture())
+    .withExif({ IFD0: { Software: "Adobe Photoshop 26.0" } })
+    .jpeg()
+    .toBuffer();
+  const id = await make.photo(seller, offerId, edited);
+  const { rows } = await t.owner.query("select altered, altered_found from media where id = $1", [id]);
+  expect(rows[0]).toEqual({ altered: true, altered_found: true });
 });
 
 test("a 3D model must carry everything inside it", async () => {
