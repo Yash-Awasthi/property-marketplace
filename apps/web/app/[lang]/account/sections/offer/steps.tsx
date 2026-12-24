@@ -1,13 +1,21 @@
 "use client";
 
+import { useState } from "react";
+import { Problem } from "@/components/forms";
 import ui from "@/components/ui.module.css";
+import { useAction } from "@/components/use";
+import { api } from "@/lib/api";
 import { day } from "@/lib/format";
 import type { Language } from "@/lib/site";
 import { missingText, pick } from "@/lib/text";
 import type { OwnOffer } from "@/lib/types";
+import { Appeal } from "./removal";
+import { why } from "./why";
 
 export function Status({ lang, offer }: { lang: Language; offer: OwnOffer }) {
   const t = pick(lang);
+  const reason = offer.closedReason;
+  const byStaff = reason?.startsWith("staff:");
   return (
     <>
       {offer.status === "live" && (
@@ -32,40 +40,69 @@ export function Status({ lang, offer }: { lang: Language; offer: OwnOffer }) {
       {offer.status === "paused" && (
         <div className={`${ui.note} ${ui.section}`}>
           <p>
-            {t(
-              "Hidden, because you have not confirmed that it is still available.",
-              "छिपा हुआ है, क्योंकि आपने उपलब्धता की पुष्टि नहीं की।",
-            )}
+            <strong>{t("Nobody can see this offer now.", "यह प्रस्ताव अभी किसी को नहीं दिख रहा।")}</strong>{" "}
+            {byStaff && t("Our staff paused it:", "हमारे कर्मचारी ने रोका है:")}{" "}
+            {reason
+              ? why(lang, reason)
+              : t("You have not confirmed that it is still available.", "आपने उपलब्धता की पुष्टि नहीं की।")}
           </p>
+          {reason === "state_closed" && (
+            <p>{t("It comes back by itself when we open again.", "सेवा फिर शुरू होने पर यह अपने आप दिखेगा।")}</p>
+          )}
+          {reason === "account_restricted" && (
+            <a href={`/${lang}/account`}>{t("See why and appeal in your account", "अपने खाते में कारण देखें और अपील करें")}</a>
+          )}
+          {byStaff && <Appeal lang={lang} path={`/decisions/${offer.id}/appeal`} />}
         </div>
+      )}
+      {["draft", "closed", "expired"].includes(offer.status) && reason && (
+        <p className={`${ui.note} ${ui.section}`}>{why(lang, reason)}</p>
       )}
     </>
   );
 }
+
+/** Where on the page each missing part is put right. */
+const PLACE: Record<string, string> = {
+  price: "terms",
+  deposit: "terms",
+  maintenance: "terms",
+  available_from: "terms",
+  notice_period: "terms",
+  tribal_land: "terms",
+  photos: "media",
+  authority: "proof",
+  identity: "proof",
+};
 
 export function Submit({
   lang,
   offer,
   act,
   busy,
+  reload,
 }: {
   lang: Language;
   offer: OwnOffer;
   act: (path: string, body?: object) => void;
   busy: boolean;
+  reload: () => void;
 }) {
   const t = pick(lang);
   return (
-    <section className={ui.section}>
+    <section className={ui.section} id="send">
       <h2>{t("Check and send", "जाँचें और भेजें")}</h2>
       {offer.missing.length > 0 ? (
         <>
           <p>{t("Still missing:", "अभी बाकी:")}</p>
           <ul>
             {offer.missing.map((item) => (
-              <li key={item}>{missingText(lang, item)}</li>
+              <li key={item}>
+                {PLACE[item] ? <a href={`#${PLACE[item]}`}>{missingText(lang, item)}</a> : missingText(lang, item)}
+              </li>
             ))}
           </ul>
+          {offer.missing.includes("public_place") && <PublicPlace lang={lang} id={offer.id} reload={reload} />}
         </>
       ) : (
         <p>
@@ -87,6 +124,43 @@ export function Submit({
   );
 }
 
+/** The version of the text beside the box. The server knows it as settings.publicPlaceText. */
+const PUBLIC_PLACE = "1";
+
+/** For drafts made before this question was asked while listing. */
+function PublicPlace({ lang, id, reload }: { lang: Language; id: string; reload: () => void }) {
+  const t = pick(lang);
+  const [agreed, setAgreed] = useState(false);
+  const { busy, error, run } = useAction();
+  return (
+    <div className={ui.stack}>
+      <label className={ui.tick}>
+        <input type="checkbox" checked={agreed} onChange={(event) => setAgreed(event.target.checked)} />
+        <span>
+          {t(
+            "Yes, show the exact place to everybody while this offer is public. The flat number stays private.",
+            "हाँ, प्रस्ताव के सार्वजनिक रहने तक ठीक जगह सबको दिखाएँ। फ़्लैट नंबर निजी रहता है।",
+          )}
+        </span>
+      </label>
+      <Problem error={error} lang={lang} />
+      <button
+        type="button"
+        className={`${ui.button} ${ui.quiet}`}
+        disabled={busy || !agreed}
+        onClick={() =>
+          run(async () => {
+            await api(`/offers/${id}/public-place`, { method: "POST", body: { publicPlace: PUBLIC_PLACE } });
+            reload();
+          })
+        }
+      >
+        {t("Save my answer", "मेरा जवाब सहेजें")}
+      </button>
+    </div>
+  );
+}
+
 export function Availability({
   lang,
   offer,
@@ -101,11 +175,13 @@ export function Availability({
   busy: boolean;
 }) {
   const t = pick(lang);
+  // What staff paused, only staff bring back.
+  const confirmable = ["live", "paused"].includes(offer.status) && !offer.closedReason?.startsWith("staff:");
   return (
     <section className={ui.section}>
       <h2>{t("Is it still available?", "क्या यह अभी उपलब्ध है?")}</h2>
       <div className={ui.row}>
-        {(offer.status === "live" || offer.status === "paused") && (
+        {confirmable && (
           <button type="button" className={ui.button} disabled={busy} onClick={() => act("confirm-availability")}>
             {t("Yes, still available", "हाँ, अभी उपलब्ध है")}
           </button>

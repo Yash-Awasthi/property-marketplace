@@ -127,8 +127,11 @@ export async function fullOffer(trx: Trx, person: Person, id: string) {
   const media = await trx
     .selectFrom("media")
     .where("offerId", "=", id)
+    // Photos of our staff are not the seller's to order, change or remove.
+    .where("addedBy", "is", null)
     .where(sql<boolean>`rejected_reason is distinct from 'kept_aside'`)
     .select([
+      "hiddenUntil",
       "id",
       "kind",
       "state",
