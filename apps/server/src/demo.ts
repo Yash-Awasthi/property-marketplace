@@ -5,6 +5,7 @@ import sharp from "sharp";
 import { encrypt, keyedHash, sha256 } from "./crypto.ts";
 import { DRAWINGS_EACH, drawing } from "./demo-drawings.ts";
 import { polygonText } from "./geo.ts";
+import { NOTICE_VERSION } from "./settings.ts";
 
 /**
  * Invented people and properties for a development copy. Sign in with the numbers
@@ -347,7 +348,7 @@ export async function addDemo(ownerUrl: string, filesDir: string): Promise<void>
         await client.query("insert into account_role (account_id, role) values ($1, $2)", [ids[who], role]);
       }
       await client.query(
-        "insert into consent (account_id, purpose, notice_version, language, given) values ($1, 'service', 'demo', 'en', true)",
+        `insert into consent (account_id, purpose, notice_version, language, given) values ($1, 'service', '${NOTICE_VERSION}', 'en', true)`,
         [ids[who]],
       );
     }

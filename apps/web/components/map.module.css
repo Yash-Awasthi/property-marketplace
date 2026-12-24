@@ -1,3 +1,9 @@
+.whole {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
 .frame {
   position: relative;
   height: 380px;
@@ -6,10 +12,19 @@
   background: #e6eedd;
 }
 
+.frame[hidden] {
+  display: none;
+}
+
 .map {
   position: absolute;
   inset: 0;
   font: inherit;
+}
+
+.map:focus-visible {
+  outline: 3px solid var(--pond-deep);
+  outline-offset: -3px;
 }
 
 .wait {
@@ -17,7 +32,15 @@
   inset: 0;
   display: grid;
   place-items: center;
+  margin: 0;
   color: var(--ink-soft);
+}
+
+.off {
+  margin: 0;
+  padding: 14px;
+  border-radius: 8px;
+  background: #e6eedd;
 }
 
 .pin {
@@ -28,6 +51,35 @@
   height: 44px;
   transform: translate(-50%, -100%);
   pointer-events: none;
+}
+
+.cross {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 24px;
+  height: 24px;
+  transform: translate(-50%, -50%);
+  background:
+    linear-gradient(#000 0 0) center / 100% 2px no-repeat,
+    linear-gradient(#000 0 0) center / 2px 100% no-repeat;
+  pointer-events: none;
+}
+
+.keys {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.keys button {
+  min-width: 44px;
+  min-height: 44px;
+}
+
+.list {
+  max-height: 16rem;
+  overflow-y: auto;
 }
 
 .marker {
@@ -48,8 +100,14 @@
   white-space: nowrap;
 }
 
+button.marker {
+  cursor: pointer;
+}
+
 a.marker:hover,
-a.marker:focus-visible {
+a.marker:focus-visible,
+button.marker:hover,
+button.marker:focus-visible {
   z-index: 1;
   background: var(--pond-deep);
 }

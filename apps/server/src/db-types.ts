@@ -989,7 +989,25 @@ export interface StateInterest {
   stateCode: string;
 }
 
+export interface StateRuleProposal {
+  createdAt: Generated<Timestamp>;
+  decidedAt: Timestamp | null;
+  decidedBy: string | null;
+  decision: string | null;
+  effectiveFrom: string;
+  id: Generated<string>;
+  openToPublic: boolean;
+  reason: string;
+  requestedBy: string;
+  reviewedBy: string;
+  rules: Json;
+  sources: Json;
+  stateCode: string;
+}
+
 export interface StateRuleSet {
+  appliedAt: Timestamp | null;
+  appliedUpto: string | null;
   approvedAt: Timestamp | null;
   approvedBy: string | null;
   effectiveFrom: string;
@@ -1144,6 +1162,7 @@ export interface DB {
   staffAccess: StaffAccess;
   staffApproval: StaffApproval;
   stateInterest: StateInterest;
+  stateRuleProposal: StateRuleProposal;
   stateRuleSet: StateRuleSet;
   subscription: Subscription;
   systemRun: SystemRun;

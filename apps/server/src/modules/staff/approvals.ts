@@ -94,12 +94,6 @@ export function approvals(app: FastifyInstance) {
         if (!match) throw new AppError("WRONG_STEP");
         await refuseOwnCase(trx, person, null, match.propertyId);
         await refuseOwnCase(trx, person, null, match.candidateId);
-        await trx
-          .updateTable("matchDecision")
-          .set({ outcome: "same", decidedAt: now, reason: "merged with another match" })
-          .where("outcome", "=", "waiting")
-          .where("propertyId", "=", match.propertyId)
-          .execute();
         return { mergeId: await mergeProperties(trx, match.propertyId, match.candidateId, id, person.id) };
       }
       if (approval.action === "property.unmerge") {

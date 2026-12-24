@@ -346,6 +346,21 @@ export async function refuseWrongPlace(trx: Trx, place: Place, input: PropertyIn
   }
 }
 
+/** Not a state, a district, or a city with localities: one property would then have two keys. */
+export const holdsProperties = sql<boolean>`(locality.kind = 'locality' or (locality.kind = 'city'
+  and not exists (select 1 from locality inner_place where inner_place.parent_id = locality.id)))`;
+
+export async function findListingPlace(trx: Trx, id: string): Promise<Place> {
+  const place = await trx
+    .selectFrom("locality")
+    .where("id", "=", id)
+    .where(holdsProperties)
+    .select("id")
+    .executeTakeFirst();
+  if (!place) throw wrong("localityId", "place", "Choose a locality or a village");
+  return findPlace(trx, id);
+}
+
 export async function findPlace(trx: Trx, id: string): Promise<Place> {
   const place = await trx
     .selectFrom("locality")
@@ -406,7 +421,7 @@ export const columnsOf = (input: PropertyInput, accountId: string) => ({
 
 /** Finds the property these details describe, or creates it. Safe when two people submit at once. */
 export async function joinOrCreate(trx: Trx, person: Person, input: PropertyInput, different: boolean) {
-  const place = await findPlace(trx, input.localityId);
+  const place = await findListingPlace(trx, input.localityId);
   await refuseWrongPlace(trx, place, input, "property.");
   const keys = identityKeys(input, place);
   // One order for everyone, so two submissions cannot wait for each other.
