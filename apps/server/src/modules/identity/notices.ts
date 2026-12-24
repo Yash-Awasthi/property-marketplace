@@ -1,8 +1,8 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { now } from "../../db.ts";
+import { type Db, now, sql, type Trx } from "../../db.ts";
 import { AppError } from "../../errors.ts";
-import { change, languageOf, signedIn } from "../../http.ts";
+import { change, idParam, languageOf, signedIn } from "../../http.ts";
 import { CHANNELS, type Channel, DEFAULT_CHANNELS, TOPICS, type Topic } from "../../notify.ts";
 import { noticeText } from "../../templates.ts";
 
@@ -11,18 +11,36 @@ export function notices(app: FastifyInstance) {
 
   app.get("/me/notifications", async (request) => {
     const person = signedIn(request);
-    const items = await db
-      .selectFrom("notification")
-      .where("accountId", "=", person.id)
-      .where("channel", "=", "site")
-      .select(["id", "topic", "template", "data", "createdAt", "readAt"])
-      .orderBy("createdAt", "desc")
-      .limit(50)
-      .execute();
+    const own = db.selectFrom("notification").where("accountId", "=", person.id).where("channel", "=", "site");
+    const [items, { unread }] = await Promise.all([
+      own
+        .select(["id", "topic", "template", "data", "createdAt", "readAt"])
+        .orderBy("createdAt", "desc")
+        .limit(50)
+        .execute(),
+      // Counted apart, as unread notices may be older than the listed ones.
+      own.where("readAt", "is", null).select(sql<number>`count(*)::int`.as("unread")).executeTakeFirstOrThrow(),
+    ]);
     return {
       items: items.map((item) => ({ ...item, text: noticeText(item.template, languageOf(request)) })),
-      unread: items.filter((item) => !item.readAt).length,
+      unread,
     };
+  });
+
+  app.post("/me/notifications/:id/read", { config: { who: "leaving" } }, async (request, reply) => {
+    const { id } = idParam.parse(request.params);
+    await change(request, async (trx, person) => {
+      const found = await trx
+        .updateTable("notification")
+        .set({ readAt: sql`coalesce(read_at, now())` })
+        .where("id", "=", id)
+        .where("accountId", "=", person.id)
+        .where("channel", "=", "site")
+        .returning("id")
+        .executeTakeFirst();
+      if (!found) throw new AppError("NOT_FOUND");
+    });
+    return reply.status(204).send();
   });
 
   app.post("/me/notifications/read", async (request, reply) => {
@@ -37,8 +55,8 @@ export function notices(app: FastifyInstance) {
     return reply.status(204).send();
   });
 
-  const topicsOf = async (accountId: string) => {
-    const saved = await db.selectFrom("notificationChoice").where("accountId", "=", accountId).selectAll().execute();
+  const topicsOf = async (accountId: string, from: Db | Trx = db) => {
+    const saved = await from.selectFrom("notificationChoice").where("accountId", "=", accountId).selectAll().execute();
     const on = (topic: Topic, channel: Channel) =>
       saved.find((choice) => choice.topic === topic && choice.channel === channel)?.enabled ??
       DEFAULT_CHANNELS[topic].includes(channel);
@@ -59,10 +77,17 @@ export function notices(app: FastifyInstance) {
       })
       .parse(request.body);
     if (choices.some((choice) => choice.topic === "security" && choice.channel === "site" && !choice.enabled)) {
-      throw new AppError("BAD_REQUEST", { fields: { security: "Security notices stay on" } });
+      throw refused("Security notices stay on", "security_notices");
     }
-    await change(request, (trx, person) =>
-      trx
+    await change(request, async (trx, person) => {
+      // Two requests at once must not each switch off one of the last two ways.
+      const account = await trx
+        .selectFrom("account")
+        .where("id", "=", person.id)
+        .select(["phoneEncrypted", "emailEncrypted"])
+        .forUpdate()
+        .executeTakeFirstOrThrow();
+      await trx
         .insertInto("notificationChoice")
         .values(choices.map((choice) => ({ ...choice, accountId: person.id })))
         .onConflict((conflict) =>
@@ -70,8 +95,20 @@ export function notices(app: FastifyInstance) {
             .columns(["accountId", "topic", "channel"])
             .doUpdateSet((eb) => ({ enabled: eb.ref("excluded.enabled") })),
         )
-        .execute(),
-    );
+        .execute();
+      const switchedOff = choices.some(
+        (choice) => choice.topic === "security" && ["sms", "email"].includes(choice.channel) && !choice.enabled,
+      );
+      if (!switchedOff) return;
+      const { topics } = await topicsOf(person.id, trx);
+      const reachable =
+        (account.phoneEncrypted && topics.security!.includes("sms")) ||
+        (account.emailEncrypted && topics.security!.includes("email"));
+      if (!reachable) throw refused("Keep SMS or email on for security notices", "security_channel");
+    });
     return topicsOf(signedIn(request).id);
   });
 }
+
+const refused = (message: string, code: string) =>
+  new AppError("BAD_REQUEST", { fields: { security: message }, problems: { security: { code } } });

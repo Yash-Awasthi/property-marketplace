@@ -1,5 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
+import { now } from "../../db.ts";
 import { AppError } from "../../errors.ts";
 import { change } from "../../http.ts";
 
@@ -14,18 +15,40 @@ export function push(app: FastifyInstance) {
       })
       .parse(request.body);
     if (!PUSH_HOSTS.test(new URL(body.endpoint).hostname)) throw new AppError("BAD_REQUEST");
-    await change(request, (trx, person) =>
-      trx
+    await change(request, async (trx, person) => {
+      // One at a time for each account, or two new browsers could both stay.
+      await trx.selectFrom("account").where("id", "=", person.id).select("id").forUpdate().execute();
+      const keys = JSON.stringify(body.keys);
+      await trx
         .insertInto("pushSubscription")
-        .values({ endpoint: body.endpoint, accountId: person.id, keys: JSON.stringify(body.keys) })
+        .values({ endpoint: body.endpoint, accountId: person.id, keys })
         .onConflict((conflict) =>
-          conflict.column("endpoint").doUpdateSet({ accountId: person.id, keys: JSON.stringify(body.keys) }),
+          conflict.column("endpoint").doUpdateSet({ accountId: person.id, keys, createdAt: now }),
         )
-        .execute(),
-    );
+        .execute();
+      const oldest = await trx
+        .selectFrom("pushSubscription")
+        .where("accountId", "=", person.id)
+        .select("endpoint")
+        .orderBy("createdAt", "desc")
+        .offset(BROWSERS)
+        .execute();
+      if (oldest.length) {
+        await trx
+          .deleteFrom("pushSubscription")
+          .where(
+            "endpoint",
+            "in",
+            oldest.map((row) => row.endpoint),
+          )
+          .execute();
+      }
+    });
     return reply.status(204).send();
   });
 }
+
+const BROWSERS = 10;
 
 /** The server calls this address later, so only the known browser services are accepted. */
 const PUSH_HOSTS = /(^|\.)(googleapis\.com|push\.services\.mozilla\.com|push\.apple\.com|notify\.windows\.com)$/;

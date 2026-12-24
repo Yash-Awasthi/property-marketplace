@@ -19,6 +19,72 @@ test("security notices cannot be switched off", async () => {
   expect(sms.body.topics.messages).toEqual(["site"]);
 });
 
+test("the unread number counts every notice, and they are read one by one or all", async () => {
+  const person = await t.signIn("Many");
+  const other = await t.signIn("Other");
+  await t.owner.query(
+    `insert into notification (account_id, dedupe_key, channel, template, sent_at)
+     select $1, 'many:' || n, 'site', 'new_message', now() from generate_series(1, 60) n`,
+    [person.id],
+  );
+  const list = async () => (await person.get("/me/notifications")).body;
+  const first = await list();
+  expect(first.items).toHaveLength(50);
+  expect(first.unread).toBe(60);
+
+  const { id } = first.items[0];
+  expect((await other.post(`/me/notifications/${id}/read`)).status).toBe(404);
+  expect((await person.post(`/me/notifications/${id}/read`)).status).toBe(204);
+  const read = (await list()).items.find((item: { id: string }) => item.id === id);
+  expect(read.readAt).not.toBeNull();
+  expect((await person.post(`/me/notifications/${id}/read`)).status).toBe(204);
+  const again = await list();
+  expect(again.unread).toBe(59);
+  expect(again.items.find((item: { id: string }) => item.id === id).readAt).toBe(read.readAt);
+
+  expect((await person.post("/me/notifications/read")).status).toBe(204);
+  expect((await list()).unread).toBe(0);
+});
+
+test("one of SMS and email stays on for security", async () => {
+  const person = await t.signIn("Every channel");
+  const set = (channel: string, enabled: boolean, topic = "security") =>
+    person.put("/me/notification-choices", { choices: [{ topic, channel, enabled }] });
+  // Without an email address the phone is the only way out.
+  const alone = await set("sms", false);
+  expect(alone.status).toBe(400);
+  expect(alone.body.problems.security.code).toBe("security_channel");
+  expect((await set("email", false)).status).toBe(200);
+
+  await t.owner.query("update account set email_encrypted = '\\x01' where id = $1", [person.id]);
+  expect((await set("email", true)).status).toBe(200);
+  expect((await set("sms", false)).status).toBe(200);
+  expect((await set("email", false)).status).toBe(400);
+  const both = await person.put("/me/notification-choices", {
+    choices: ["sms", "email"].map((channel) => ({ topic: "security", channel, enabled: false })),
+  });
+  expect(both.status).toBe(400);
+  expect((await person.get("/me/notification-choices")).body.topics.security).toEqual(["site", "email"]);
+
+  // Other topics can be switched off altogether.
+  for (const channel of ["site", "browser", "email", "sms"]) {
+    expect((await set(channel, false, "visits")).status).toBe(200);
+  }
+});
+
+test("the eleventh browser takes the place of the oldest", async () => {
+  const person = await t.signIn("Eleven");
+  const endpoint = (n: number) => `https://fcm.googleapis.com/fcm/send/${person.id}/${n}`;
+  const add = (n: number) =>
+    person.post("/me/push-subscriptions", { endpoint: endpoint(n), keys: { p256dh: "a", auth: "b" } });
+  for (let n = 1; n <= 10; n++) expect((await add(n)).status).toBe(204);
+  // Registered again, so the second one is now the oldest.
+  await add(1);
+  expect((await add(11)).status).toBe(204);
+  const { rows } = await t.owner.query("select endpoint from push_subscription where account_id = $1", [person.id]);
+  expect(rows.map((row) => row.endpoint).sort()).toEqual([1, 3, 4, 5, 6, 7, 8, 9, 10, 11].map(endpoint).sort());
+});
+
 test("notices can go only to real browser services", async () => {
   const person = await t.signIn("Browser");
   const add = (endpoint: string) =>

@@ -1,4 +1,5 @@
 import type { FastifyInstance } from "fastify";
+import { sql } from "../../db.ts";
 import { AppError } from "../../errors.ts";
 import { change, idParam } from "../../http.ts";
 
@@ -7,11 +8,19 @@ export function blocks(app: FastifyInstance) {
     const { id } = idParam.parse(request.params);
     await change(request, async (trx, person) => {
       if (id === person.id) throw new AppError("BAD_REQUEST");
-      await trx
+      const other = await trx.selectFrom("account").where("id", "=", id).select("id").executeTakeFirst();
+      if (!other) throw new AppError("NOT_FOUND");
+      const added = await trx
         .insertInto("accountBlock")
         .values({ blockerId: person.id, blockedId: id })
         .onConflict((conflict) => conflict.doNothing())
-        .execute();
+        .returning("blockedId")
+        .executeTakeFirst();
+      // For the server processes only, never for a browser: the other person is not told.
+      if (added) {
+        const event = JSON.stringify({ blockerId: person.id, blockedId: id });
+        await sql`select pg_notify('account_blocked', ${event})`.execute(trx);
+      }
     });
     return reply.status(204).send();
   });
