@@ -58,7 +58,7 @@ interface Group {
   low: number;
 }
 
-/** The map is large, so it loads only when somebody asks for it. */
+/** The map is large, so on small screens it loads only when somebody asks for it. */
 export function SearchMap({ lang, query, center, base }: { lang: Language; query: Query; center: Spot; base: string }) {
   const t = pick(lang);
   const [open, setOpen] = useState(Boolean(query.box || query.shape));
@@ -73,6 +73,10 @@ export function SearchMap({ lang, query, center, base }: { lang: Language; query
   const [box, setBox] = useState<string | null>(null);
   const request = useRef<AbortController | null>(null);
   useEffect(() => () => request.current?.abort(), []);
+  // Wide screens have room beside the list, so the map opens by itself.
+  useEffect(() => {
+    if (matchMedia("(min-width: 960px)").matches) setOpen(true);
+  }, []);
 
   const view = useCallback(
     (bounds: [number, number, number, number], zoom: number) => {
@@ -120,6 +124,9 @@ export function SearchMap({ lang, query, center, base }: { lang: Language; query
         onView={view}
       />
       <div className={ui.row}>
+        <button type="button" className={`${ui.button} ${ui.quiet} ${styles.close}`} onClick={() => setOpen(false)}>
+          {t("Show the list only", "सिर्फ़ सूची दिखाएँ")}
+        </button>
         {drawing ? (
           <>
             <p>{t("Tap the map to place each corner.", "हर कोना लगाने के लिए नक्शे को छुएँ।")}</p>

@@ -22,6 +22,25 @@ export interface Card {
   confirmed: string;
   frozen: boolean;
   photo: Variant[] | null;
+  /** The first five photos of all sellers, for the collage. */
+  photos?: Variant[][];
+  photoCount?: number;
+}
+
+export interface ProjectCard extends Card {
+  reraNumber: string | null;
+  readyBy: string | null;
+  totalUnits: number | null;
+  builder: { id: string; name: string } | null;
+}
+
+export interface HomeReply {
+  recent: Card[];
+  rentals: Card[];
+  projects: ProjectCard[];
+  commercial: (Card & { rent: boolean })[];
+  localities: { id: string; nameEn: string; nameHi: string | null; count: number; low: number | null }[];
+  types: { type: string; count: number }[];
 }
 
 export interface CompareCard extends Omit<Card, "low" | "high"> {

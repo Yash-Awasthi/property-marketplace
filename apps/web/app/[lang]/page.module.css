@@ -17,7 +17,7 @@
 .hero {
   display: flex;
   flex-direction: column;
-  min-height: min(100svh - 72px, 868px);
+  min-height: min(74svh, 640px);
 }
 
 .intro {

@@ -9,6 +9,13 @@ const SCREENS: { who: Who | null; paths: string[] }[] = [
     paths: [
       "/search?intent=sale",
       "/search?intent=rent&view=map",
+      "/projects",
+      "/projects?ready=now",
+      "/commercial",
+      "/prices",
+      "/prices?intent=rent&type=home",
+      "/tools",
+      "/rera",
       "/compare",
       "/trust",
       "/guides",
@@ -90,4 +97,40 @@ test("a property, its seller and its locality", async ({ page }) => {
   );
   for (const path of links) faults.push(...(await inspect(page, path!)));
   expect(faults).toEqual([]);
+});
+
+test("the home page leads to properties, projects and tools", async ({ page }) => {
+  await page.goto("/en");
+  for (const name of ["Recently listed for sale", "Homes for rent", "New projects", "Popular localities"])
+    await expect(page.getByRole("heading", { name, level: 2 })).toBeVisible();
+  await expect(page.locator("main article img").first()).toHaveAttribute("srcset", /960w/);
+  for (const part of ["/en/projects", "/en/commercial", "/en/prices", "/en/tools#emi", "/en/rera"])
+    await expect(page.locator(`main a[href="${part}"]`).first()).toBeVisible();
+});
+
+test("the collage opens every photo and a result shows three", async ({ page }) => {
+  await page.goto("/en/search?intent=buy&type=home");
+  const card = page.locator("article").first();
+  await expect(card.locator("img")).toHaveCount(3);
+  await page.goto((await card.locator("a").getAttribute("href"))!);
+  await page.getByRole("button", { name: /all \d+ photos/i }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.locator("img")).toHaveCount(6);
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+});
+
+test("one filter can be removed without losing the others", async ({ page }) => {
+  await page.goto("/en/search?intent=buy&type=home&minPrice=20+lakh");
+  await page.getByRole("link", { name: /Remove filter Property type/ }).click();
+  await expect(page).toHaveURL(/minPrice=20\+lakh/);
+  await expect(page).not.toHaveURL(/type=/);
+});
+
+test("the loan calculator answers while typing", async ({ page }) => {
+  await page.goto("/en/tools");
+  await page.getByLabel("Loan amount").fill("25 lakh");
+  await page.getByLabel("Yearly interest").fill("8.5");
+  await page.getByLabel("Years").fill("20");
+  await expect(page.locator("#emi").getByRole("status")).toContainText("₹21,69");
 });

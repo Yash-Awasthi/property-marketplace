@@ -1,7 +1,7 @@
 .land {
   position: relative;
   flex: 1;
-  min-height: clamp(340px, 54svh, 460px);
+  min-height: clamp(260px, 36svh, 340px);
   overflow: hidden;
 }
 

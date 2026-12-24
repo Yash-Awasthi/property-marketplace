@@ -1,18 +1,94 @@
-.top {
-  display: grid;
-  grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
-  gap: 24px 40px;
-  align-items: start;
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 12px 40px;
   margin-top: 12px;
 }
 
+.title,
 .summary {
   display: grid;
-  gap: 12px;
+  gap: 6px;
+  align-content: start;
+  min-width: 0;
 }
 
-.top .summary h1 {
+.title {
+  flex: 1 1 420px;
+}
+
+.head .title h1 {
   font-size: clamp(1.625rem, 1.3rem + 1.2vw, 2.125rem);
+}
+
+.links,
+.jump {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 20px;
+}
+
+.links a,
+.jump a,
+.rera {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+
+.photos {
+  margin-top: 16px;
+}
+
+.body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 280px;
+  gap: 32px;
+  margin-top: 20px;
+}
+
+.main {
+  container-type: inline-size;
+  min-width: 0;
+}
+
+.main [id] {
+  scroll-margin-top: 16px;
+}
+
+.strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 32px;
+  padding: 14px 0;
+  border-block: 1px solid var(--line);
+}
+
+.strip dt {
+  color: var(--ink-soft);
+  font-size: 0.9375rem;
+}
+
+.strip dd {
+  font-weight: 650;
+}
+
+.rera {
+  margin-left: 12px;
+  font-weight: 400;
+}
+
+.side {
+  position: sticky;
+  top: 16px;
+  display: grid;
+  gap: 12px;
+  align-self: start;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: #fff;
 }
 
 .price {
@@ -118,9 +194,31 @@
   padding-left: 1.2em;
 }
 
-@media (max-width: 860px) {
-  .top,
+@container (max-width: 760px) {
   .sellers > li {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 960px) {
+  .body {
+    display: block;
+  }
+
+  /* Sticky, not fixed, so it never covers the end of the page or the footer. */
+  .side {
+    bottom: 0;
+    top: auto;
+    z-index: 5;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: 24px;
+    padding: 10px 12px;
+  }
+
+  .main :is(a, button, summary) {
+    scroll-margin-bottom: 140px;
   }
 }

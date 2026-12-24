@@ -68,6 +68,16 @@ Full journeys, load, security, accessibility, recovery and usability tests. Loca
 
 Invited users in Raipur, then public launch, then one state at a time.
 
+### Real estate portal stage
+
+Follows the [real estate plan](12-real-estate-plan.md). Order of work:
+
+1. Server replies for the home page, projects, price estimate and locality prices, with photos on cards.
+2. Pages for projects, commercial, prices, tools and RERA, and the changed home, search and property pages.
+3. Tests and documents.
+
+Remaining, as numbered in the plan: R11 unit types, R12 commercial facts, R13 shared living, R14 locality reviews, R15 price history, R16 rent papers, R17 loans, movers and interiors, R18 registered prices.
+
 ## 3. Needed from outside
 
 | Item                                                                   | Needed before                |

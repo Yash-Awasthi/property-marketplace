@@ -90,13 +90,13 @@ test("searches without scripts and keeps the search visible", async ({ browser }
   await page.getByLabel("Locality or village").fill("Shankar Nagar");
   await page.getByRole("button", { name: "Search", exact: true }).click();
   await expect(page).toHaveURL(/\/en\/search\?intent=rent&type=plot&place=Shankar\+Nagar$/);
-  await expect(page.locator("main")).toContainText("Rent, Plot, Shankar Nagar");
+  await expect(page.locator("main")).toContainText("Plot for rent in Shankar Nagar");
   await context.close();
 });
 
 test("treats odd search text as plain text", async ({ page }) => {
   await page.goto(`/en/search?type=constructor&place=${encodeURIComponent("<img src=x onerror=alert(1)>")}`);
-  await expect(page.locator("main")).toContainText("Buy, Any type, <img src=x onerror=alert(1)>");
+  await expect(page.locator("main")).toContainText("Property for sale in <img src=x onerror=alert(1)>");
   await expect(page.locator("main img")).toHaveCount(0);
 });
 

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Footer, Header } from "@/components/chrome";
+import { HomeSections } from "@/components/home-sections";
 import { LandMap } from "@/components/land-map";
 import { COPY } from "@/lib/copy";
 import { isLanguage, LOCALE } from "@/lib/site";
@@ -66,6 +67,8 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
           </div>
           <LandMap text={copy.map} locale={LOCALE[lang]} />
         </div>
+
+        <HomeSections lang={lang} />
 
         <section className={styles.sellers}>
           <div>

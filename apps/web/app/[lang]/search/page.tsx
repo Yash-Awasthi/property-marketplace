@@ -40,6 +40,7 @@ async function read(raw: Record<string, string | string[] | undefined>, lang: La
   const query: Query = { intent: one("intent") === "rent" ? "rent" : "sale" };
   if (Object.hasOwn(TYPES, one("type"))) query.type = one("type");
   for (const key of PASS) if (one(key)) query[key] = one(key).slice(0, 4000);
+  for (const key of ["minArea", "maxArea"]) if (!(Number(query[key]) > 0)) delete query[key];
   for (const key of ["minPrice", "maxPrice"] as const) {
     const paise = one(key) ? parseMoney(one(key)) : null;
     if (paise !== null && paise > 0) query[key] = String(paise);
@@ -67,7 +68,10 @@ export default async function Search({ params, searchParams }: PageProps<"/[lang
   const after = Number(text("after")) || 0;
 
   const address = (change: Query) => {
-    const next = new URLSearchParams({ ...query, ...change });
+    // Links are read like typed text, so prices go back as typed, not as paise.
+    const kept = { ...query };
+    for (const key of ["minPrice", "maxPrice"] as const) if (kept[key]) kept[key] = text(key);
+    const next = new URLSearchParams({ ...kept, ...change });
     for (const [key, value] of [...next]) if (!value) next.delete(key);
     return `/${lang}/search?${next}`;
   };
@@ -79,13 +83,11 @@ export default async function Search({ params, searchParams }: PageProps<"/[lang
       ).catch(() => undefined);
   const rent = query.intent === "rent";
   const placeName = place ? (lang === "hi" && place.nameHi) || place.nameEn : typed;
-  const summary = [
-    rent ? search.rent : search.buy,
-    query.type ? typeName(lang, query.type) : search.types.any,
-    placeName,
-  ]
-    .filter(Boolean)
-    .join(", ");
+  const kind = query.type ? typeName(lang, query.type) : t("Property", "संपत्ति");
+  const summary = t(
+    `${kind} for ${rent ? "rent" : "sale"}${placeName && ` in ${placeName}`}`,
+    `${placeName && `${placeName} में `}${rent ? "किराए" : "बिक्री"} के लिए ${kind}`,
+  );
   const filterNames: Record<string, string> = {
     type: t("Property type", "प्रकार"),
     locality: t("Place", "जगह"),
@@ -100,83 +102,121 @@ export default async function Search({ params, searchParams }: PageProps<"/[lang
     near: t("Distance", "दूरी"),
   };
 
+  const sorts = [
+    ["best", t("Best checked first", "सबसे अच्छी जाँच पहले")],
+    ["newest", t("Newest first", "सबसे नई पहले")],
+    ["price_low", t("Lowest price first", "सबसे कम कीमत पहले")],
+    ["price_high", t("Highest price first", "सबसे ज़्यादा कीमत पहले")],
+  ];
+  const chips = Object.keys(filterNames)
+    .filter((key) => query[key])
+    .map((key) => {
+      let value = query[key]!;
+      if (key === "type") value = typeName(lang, value);
+      else if (key === "locality") value = placeName;
+      else if (key === "seller") value = Object.hasOwn(ROLES, value) ? roleName(lang, value) : value;
+      else if (key === "minPrice" || key === "maxPrice") value = text(key);
+      else if (key === "box" || key === "shape" || key === "near") value = "";
+      return { key, label: value ? `${filterNames[key]}: ${value}` : filterNames[key]! };
+    });
+
   return (
     <Page lang={lang} path="/search">
-      <h1>{summary}</h1>
-      <form className={styles.filters} action={`/${lang}/search`}>
-        <label>
-          <span>{search.intent}</span>
-          <select name="intent" defaultValue={rent ? "rent" : "buy"}>
-            <option value="buy">{search.buy}</option>
-            <option value="rent">{search.rent}</option>
-          </select>
+      <div className={styles.bar}>
+        <label className={styles.toggle}>
+          <input type="checkbox" />
+          {t("Filters", "फ़िल्टर")}
         </label>
-        <label>
-          <span>{search.type}</span>
-          <select name="type" defaultValue={query.type ?? "any"}>
-            <option value="any">{search.types.any}</option>
-            {Object.keys(TYPES).map((type) => (
-              <option key={type} value={type}>
-                {typeName(lang, type)}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className={styles.wide}>
-          <span>{search.place}</span>
-          <input name="place" type="search" defaultValue={placeName} placeholder={search.example} maxLength={80} />
-        </label>
-        <label>
-          <span>{filterNames.minPrice}</span>
-          <input
-            name="minPrice"
-            defaultValue={text("minPrice")}
-            placeholder={rent ? "10,000" : t("20 lakh", "20 लाख")}
-          />
-        </label>
-        <label>
-          <span>{filterNames.maxPrice}</span>
-          <input
-            name="maxPrice"
-            defaultValue={text("maxPrice")}
-            placeholder={rent ? "25,000" : t("60 lakh", "60 लाख")}
-          />
-        </label>
-        <label>
-          <span>{filterNames.bedrooms}</span>
-          <select name="bedrooms" defaultValue={query.bedrooms ?? ""}>
-            <option value="">{t("Any", "कोई भी")}</option>
-            {[1, 2, 3, 4, 5].map((count) => (
-              <option key={count} value={count}>
-                {t(`${count} or more`, `${count} या अधिक`)}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          <span>{filterNames.seller}</span>
-          <select name="seller" defaultValue={query.seller ?? ""}>
-            <option value="">{t("Anyone", "कोई भी")}</option>
-            {Object.keys(ROLES).map((role) => (
-              <option key={role} value={role}>
-                {roleName(lang, role)}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          <span>{t("Order", "क्रम")}</span>
-          <select name="sort" defaultValue={query.sort ?? "best"}>
-            <option value="best">{t("Best checked first", "सबसे अच्छी जाँच पहले")}</option>
-            <option value="newest">{t("Newest first", "सबसे नई पहले")}</option>
-            <option value="price_low">{t("Lowest price first", "सबसे कम कीमत पहले")}</option>
-            <option value="price_high">{t("Highest price first", "सबसे ज़्यादा कीमत पहले")}</option>
-          </select>
-        </label>
-        <button type="submit" className={ui.button}>
-          {search.submit}
-        </button>
-      </form>
+        <form id="search-filters" className={styles.filters} action={`/${lang}/search`}>
+          <label>
+            <span>{search.intent}</span>
+            <select name="intent" defaultValue={rent ? "rent" : "buy"}>
+              <option value="buy">{search.buy}</option>
+              <option value="rent">{search.rent}</option>
+            </select>
+          </label>
+          <label className={styles.wide}>
+            <span>{search.place}</span>
+            <input name="place" type="search" defaultValue={placeName} placeholder={search.example} maxLength={80} />
+          </label>
+          <label>
+            <span>{search.type}</span>
+            <select name="type" defaultValue={query.type ?? "any"}>
+              <option value="any">{search.types.any}</option>
+              {Object.keys(TYPES).map((type) => (
+                <option key={type} value={type}>
+                  {typeName(lang, type)}
+                </option>
+              ))}
+            </select>
+          </label>
+          {(["minPrice", "maxPrice"] as const).map((key, index) => (
+            <label key={key}>
+              <span>{filterNames[key]}</span>
+              <input
+                name={key}
+                defaultValue={text(key)}
+                placeholder={
+                  index ? (rent ? "25,000" : t("60 lakh", "60 लाख")) : rent ? "10,000" : t("20 lakh", "20 लाख")
+                }
+              />
+            </label>
+          ))}
+          <label>
+            <span>{filterNames.bedrooms}</span>
+            <select name="bedrooms" defaultValue={query.bedrooms ?? ""}>
+              <option value="">{t("Any", "कोई भी")}</option>
+              {[1, 2, 3, 4, 5].map((count) => (
+                <option key={count} value={count}>
+                  {t(`${count} or more`, `${count} या अधिक`)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <button type="submit" className={ui.button}>
+            {search.submit}
+          </button>
+          <details className={styles.more} open={Boolean(query.seller || query.minArea || query.maxArea)}>
+            <summary>{t("More filters", "और फ़िल्टर")}</summary>
+            <div>
+              <label>
+                <span>{filterNames.seller}</span>
+                <select name="seller" defaultValue={query.seller ?? ""}>
+                  <option value="">{t("Anyone", "कोई भी")}</option>
+                  {Object.keys(ROLES).map((role) => (
+                    <option key={role} value={role}>
+                      {roleName(lang, role)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              {(["minArea", "maxArea"] as const).map((key) => (
+                <label key={key}>
+                  <span>
+                    {filterNames[key]} ({t("sq ft", "वर्ग फुट")})
+                  </span>
+                  <input name={key} type="number" min="1" step="any" defaultValue={query[key]} />
+                </label>
+              ))}
+            </div>
+          </details>
+          {!reply && query.sort && <input type="hidden" name="sort" value={query.sort} />}
+        </form>
+      </div>
+
+      <h1 className={styles.title}>{summary}</h1>
+      {chips.length > 0 && (
+        <ul className={styles.chips} aria-label={t("Active filters", "लगे हुए फ़िल्टर")}>
+          {chips.map(({ key, label }) => (
+            <li key={key}>
+              <a href={address({ [key]: "", ...(key === "near" && { within: "" }) })}>
+                <span className={ui.hidden}>{t("Remove filter", "फ़िल्टर हटाएँ")} </span>
+                {label} <span aria-hidden="true">×</span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      )}
 
       {unknownPlace && (
         <div className={ui.note}>
@@ -209,11 +249,26 @@ export default async function Search({ params, searchParams }: PageProps<"/[lang
                 ? t("Nothing matches this search yet.", "अभी इस खोज से कुछ मेल नहीं खाता।")
                 : t(
                     `${reply.total}${reply.more ? "+" : ""} ${reply.total === 1 ? "property" : "properties"}`,
-                    `${reply.total}${reply.more ? "+" : ""} संपत्तियाँ`,
+                    `${reply.total}${reply.more ? "+" : ""} ${reply.total === 1 ? "संपत्ति" : "संपत्तियाँ"}`,
                   )}{" "}
               <a href={`/${lang}/legal/ranking`}>{t("How the order works", "क्रम कैसे तय होता है")}</a>
             </p>
-            <SaveSearch lang={lang} name={summary} filters={query} />
+            <div className={styles.sort}>
+              <label>
+                <span>{t("Order", "क्रम")}</span>
+                <select name="sort" form="search-filters" defaultValue={query.sort ?? "best"}>
+                  {sorts.map(([value, name]) => (
+                    <option key={value} value={value}>
+                      {name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <button type="submit" form="search-filters" className={`${ui.button} ${ui.quiet}`}>
+                {t("Sort", "क्रम लगाएँ")}
+              </button>
+              <SaveSearch lang={lang} name={summary} filters={query} />
+            </div>
           </div>
 
           {reply.total === 0 && reply.relax && reply.relax.results > 0 && (
@@ -221,55 +276,64 @@ export default async function Search({ params, searchParams }: PageProps<"/[lang
               <p>
                 {t(
                   `Without “${filterNames[reply.relax.filter] ?? reply.relax.filter}” there would be ${reply.relax.results}.`,
-                  `“${filterNames[reply.relax.filter] ?? reply.relax.filter}” के बिना ${reply.relax.results} मिलतीं।`,
+                  `“${filterNames[reply.relax.filter] ?? reply.relax.filter}” के बिना ${reply.relax.results} संपत्ति मिल सकती है।`,
                 )}
               </p>
               <a href={address({ [reply.relax.filter]: "" })}>{t("Remove that filter", "यह शर्त हटाएँ")}</a>
             </div>
           )}
 
-          <SearchMap
-            lang={lang}
-            query={query}
-            center={place ? [place.longitude, place.latitude] : [81.6296, 21.2514]}
-            base={address({ box: "", shape: "" })}
-          />
-
-          {reply.advert && (
-            <a className={styles.advert} href={`/${lang}/property/${reply.advert.propertyId}`}>
-              <strong>{t("Advert", "विज्ञापन")}</strong> {reply.advert.typedAddress},{" "}
-              {priceRange(reply.advert.pricePaise, reply.advert.pricePaise, lang, rent)}
-            </a>
-          )}
-
-          <div className={styles.results}>
-            {reply.items.map((item, index) => (
-              <PropertyCard
-                key={item.id}
+          <div className={styles.split}>
+            <div className={styles.side}>
+              <SearchMap
                 lang={lang}
-                href={`/${lang}/property/${item.id}`}
-                type={item.type}
-                address={item.typedAddress}
-                place={(lang === "hi" && item.nameHi) || item.nameEn}
-                areaSqft={item.areaSqft}
-                bedrooms={item.bedrooms}
-                prices={[{ low: item.low, high: item.high, rent }]}
-                sellers={item.sellers}
-                confirmed={item.confirmed}
-                frozen={item.frozen}
-                photo={item.photo}
-                first={index === 0}
+                query={query}
+                center={place ? [place.longitude, place.latitude] : [81.6296, 21.2514]}
+                base={address({ box: "", shape: "" })}
               />
-            ))}
+            </div>
+            <div>
+              {reply.advert && (
+                <a className={styles.advert} href={`/${lang}/property/${reply.advert.propertyId}`}>
+                  <strong>{t("Advert", "विज्ञापन")}</strong> {reply.advert.typedAddress},{" "}
+                  {priceRange(reply.advert.pricePaise, reply.advert.pricePaise, lang, rent)}
+                </a>
+              )}
+
+              <div className={styles.results}>
+                {reply.items.map((item, index) => (
+                  <PropertyCard
+                    key={item.id}
+                    lang={lang}
+                    href={`/${lang}/property/${item.id}`}
+                    type={item.type}
+                    address={item.typedAddress}
+                    place={(lang === "hi" && item.nameHi) || item.nameEn}
+                    areaSqft={item.areaSqft}
+                    bedrooms={item.bedrooms}
+                    prices={[{ low: item.low, high: item.high, rent }]}
+                    sellers={item.sellers}
+                    confirmed={item.confirmed}
+                    frozen={item.frozen}
+                    photo={item.photo}
+                    photos={item.photos}
+                    photoCount={item.photoCount}
+                    first={index === 0}
+                  />
+                ))}
+              </div>
+              <nav className={`${ui.row} ${ui.between}`} aria-label={t("More results", "और नतीजे")}>
+                {after > 0 ? (
+                  <a href={address({ after: String(Math.max(0, after - 20)) })}>{t("Previous page", "पिछला पेज")}</a>
+                ) : (
+                  <span />
+                )}
+                {reply.next !== null && (
+                  <a href={address({ after: String(reply.next) })}>{t("Next page", "अगला पेज")}</a>
+                )}
+              </nav>
+            </div>
           </div>
-          <nav className={`${ui.row} ${ui.between}`} aria-label={t("More results", "और नतीजे")}>
-            {after > 0 ? (
-              <a href={address({ after: String(Math.max(0, after - 20)) })}>{t("Previous page", "पिछला पेज")}</a>
-            ) : (
-              <span />
-            )}
-            {reply.next !== null && <a href={address({ after: String(reply.next) })}>{t("Next page", "अगला पेज")}</a>}
-          </nav>
         </>
       )}
     </Page>

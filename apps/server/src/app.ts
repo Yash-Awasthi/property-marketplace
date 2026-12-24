@@ -3,7 +3,9 @@ import { buildHttp } from "./http.ts";
 import { commerce } from "./modules/commerce.ts";
 import { conversations } from "./modules/conversations.ts";
 import { identity } from "./modules/identity.ts";
+import { insights } from "./modules/insights.ts";
 import { liveSocket } from "./modules/live-socket.ts";
+import { market } from "./modules/market.ts";
 import { media } from "./modules/media.ts";
 import { offers } from "./modules/offers.ts";
 import { passkeys } from "./modules/passkeys.ts";
@@ -21,6 +23,8 @@ const MODULES = [
   properties,
   media,
   searchModule,
+  market,
+  insights,
   conversations,
   liveSocket,
   trust,
