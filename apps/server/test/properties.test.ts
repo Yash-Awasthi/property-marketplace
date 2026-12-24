@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, expect, test } from "vitest";
-import { startTest, type Test } from "./help.ts";
+import { writeViews } from "../src/views.ts";
+import { type Client, startTest, type Test } from "./help.ts";
 import { maker } from "./make.ts";
 
 let t: Test;
@@ -19,6 +20,21 @@ const checkedSeller = async () => {
   return seller;
 };
 
+const ROUTES = ["", "/sellers", "/history", "/distances"];
+
+const answers = async (who: Client, id: string) => {
+  const replies = await Promise.all([...ROUTES, "/land-record"].map((route) => who.get(`/properties/${id}${route}`)));
+  return replies.map((reply) => reply.status);
+};
+
+const locality = async (propertyId: string) =>
+  (
+    await t.owner.query(
+      "select l.latitude, l.longitude from property p join locality l on l.id = p.locality_id where p.id = $1",
+      [propertyId],
+    )
+  ).rows[0] as { latitude: number; longitude: number };
+
 test("search engines get public properties only, and never the demonstration ones", async () => {
   const seller = await checkedSeller();
   const { propertyId, offerId } = await make.live(seller);
@@ -29,4 +45,107 @@ test("search engines get public properties only, and never the demonstration one
   await t.owner.query("update property set details = details - 'demonstration' where id = $1", [propertyId]);
   await seller.post(`/offers/${offerId}/close`, { reason: "sold" });
   expect(await listed()).not.toContain(propertyId);
+});
+
+test("a property that was never approved is not found on any route", async () => {
+  const seller = await t.signIn("Drafting seller");
+  const made = await seller.post("/offers", { intent: "sale", sellerRole: "owner", property: await make.home() });
+  expect(await answers(seller, made.body.propertyId)).toEqual([404, 404, 404, 404, 404]);
+  expect((await t.client().get(`/properties?ids=${made.body.propertyId}`)).body.items).toEqual([]);
+});
+
+test("without an approved offer the page has no address, pin, photos or description, and later is gone", async () => {
+  const { propertyId, seller } = await make.removedOffer();
+  expect(await answers(seller, propertyId)).toEqual([200, 200, 200, 200, 200]);
+  const page = (await t.client().get(`/properties/${propertyId}`)).body;
+  expect(page).toMatchObject({
+    page: "closed",
+    available: false,
+    exactPlace: false,
+    typedAddress: "",
+    pinCode: "",
+    boundaryGeojson: null,
+    identity: {},
+    details: {},
+    sellers: [],
+    media: [],
+    ...(await locality(propertyId)),
+  });
+  expect((await t.client().get(`/properties/${propertyId}/sellers`)).body.items).toEqual([]);
+  expect((await t.client().get(`/properties/${propertyId}/distances`)).body.items).toEqual([]);
+  expect((await t.client().get(`/properties?ids=${propertyId}`)).body.items).toEqual([]);
+
+  await t.owner.query("update property set public_until = now() - interval '1 minute' where id = $1", [propertyId]);
+  expect(await answers(seller, propertyId)).toEqual([404, 404, 404, 404, 404]);
+});
+
+test("a merged property only says where it went", async () => {
+  const gone = await make.live(await checkedSeller());
+  const kept = await make.live(await checkedSeller());
+  await t.owner.query("update property set status = 'merged', merged_into = $2 where id = $1", [
+    gone.propertyId,
+    kept.propertyId,
+  ]);
+  const viewer = await t.signIn("Reader of a merged page");
+  expect((await viewer.get(`/properties/${gone.propertyId}`)).body).toEqual({ movedTo: kept.propertyId });
+  expect(await answers(viewer, gone.propertyId)).toEqual([200, 404, 404, 404, 404]);
+});
+
+test("a frozen property stays public", async () => {
+  const { propertyId } = await make.frozenProperty();
+  const viewer = await t.signIn("Reader of a frozen page");
+  expect(await answers(viewer, propertyId)).toEqual([200, 200, 200, 200, 200]);
+  expect((await viewer.get(`/properties/${propertyId}`)).body).toMatchObject({ page: "public", frozen: true });
+});
+
+test("the exact pin is shown only with the seller's yes", async () => {
+  const no = await make.live(await checkedSeller(), { publicPlace: false });
+  const hidden = (await t.client().get(`/properties/${no.propertyId}`)).body;
+  expect(hidden).toMatchObject({ page: "public", exactPlace: false, boundaryGeojson: null });
+  expect(hidden).toMatchObject(await locality(no.propertyId));
+  const measured = await t.client().get(`/properties/${no.propertyId}/distances?latitude=21.3&longitude=81.6`);
+  expect(measured.body).toMatchObject({ items: [], chosen: null });
+
+  const yes = await make.live(await checkedSeller());
+  const { rows } = await t.owner.query("select latitude, longitude from property where id = $1", [yes.propertyId]);
+  const shown = (await t.client().get(`/properties/${yes.propertyId}`)).body;
+  expect(shown).toMatchObject({ exactPlace: true, ...rows[0] });
+  expect(shown.identity).not.toHaveProperty("house");
+  expect(shown.identity).not.toHaveProperty("unit");
+});
+
+test("badges beside an offer belong to its role and property, and name no staff member", async () => {
+  const seller = await checkedSeller();
+  await make.verify(seller, "rera_agent");
+  await make.verify(seller, "rera_project", "TEST-0002");
+  const { propertyId, offerId } = await make.live(seller);
+  await make.passLand(offerId);
+  const [offer] = (await t.client().get(`/properties/${propertyId}`)).body.sellers;
+  expect(offer.checks.map((check: { kind: string }) => check.kind)).toEqual(["identity"]);
+  expect(offer.checks[0]).not.toHaveProperty("reference");
+  expect(offer.siteVisit.staff).toBe("");
+});
+
+test("a visitor counts once a day, and neither robots nor the seller count", async () => {
+  const seller = await checkedSeller();
+  const { propertyId, offerId } = await make.live(seller);
+  const views = async () => {
+    await writeViews(t.db);
+    const { rows } = await t.owner.query(
+      "select coalesce(sum(views), 0)::int as n from offer_day where offer_id = $1",
+      [offerId],
+    );
+    return rows[0].n as number;
+  };
+  const before = await views();
+  const visitor = t.client();
+  await visitor.get(`/properties/${propertyId}`);
+  await visitor.get(`/properties/${propertyId}`);
+  await t.client().get(`/properties/${propertyId}`, { "user-agent": "Googlebot/2.1" });
+  await seller.get(`/properties/${propertyId}`);
+  expect(await views()).toBe(before + 1);
+  await visitor.get(`/properties/${propertyId}`);
+  expect(await views()).toBe(before + 1);
+  await t.client().get(`/properties/${propertyId}`);
+  expect(await views()).toBe(before + 2);
 });
