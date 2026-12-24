@@ -9,6 +9,7 @@ import { checkFilesAgain } from "./clock/files.ts";
 import { tellIncidentPeople } from "./clock/incidents.ts";
 import { sendNotices } from "./clock/notices.ts";
 import { warnOnCall } from "./clock/on-call.ts";
+import { endOwnerRequests } from "./clock/owner-requests.ts";
 import { measurePrices } from "./clock/prices.ts";
 import { endUnansweredReferrals } from "./clock/referrals.ts";
 import { refundBrokenPromises } from "./clock/refunds.ts";
@@ -26,6 +27,7 @@ export {
   deleteOldChats,
   deleteOldData,
   endOldChecks,
+  endOwnerRequests,
   endUnansweredCalls,
   endUnansweredReferrals,
   findSignals,
@@ -56,6 +58,7 @@ export const TASKS: readonly Task[] = [
   { name: "visits", every: 60, limit: 60, run: remindVisits },
   { name: "checks", every: 60, limit: 300, run: endOldChecks },
   { name: "files", every: 60, limit: 60, run: checkFilesAgain },
+  { name: "owner-requests", every: 300, limit: 60, run: endOwnerRequests },
   { name: "referrals", every: 300, limit: 60, run: endUnansweredReferrals },
   { name: "refunds", every: 300, limit: 60, run: refundBrokenPromises },
   { name: "availability", every: 300, limit: 300, run: reviewAvailability, on: () => switches.jobAvailability },

@@ -1,3 +1,4 @@
+import { chatClosedAt } from "../chat-end.ts";
 import { asAccount, type Db, now, sql, type Trx } from "../db.ts";
 import { AppError } from "../errors.ts";
 import type { Person } from "../http.ts";
@@ -22,7 +23,7 @@ export interface Call extends Subject {
 
 export type Medium = "browser_voice" | "browser_video";
 
-export const callsOff = () => (switches as { calls?: boolean }).calls === false;
+export const callsOff = () => !switches.calls;
 
 /** What an event says the call is about. */
 export const about = (call: Pick<Subject, "conversationId" | "liveVideoCheckId">) =>
@@ -80,7 +81,7 @@ export async function allowCall(trx: Trx, call: Subject): Promise<void> {
         "conversation.buyerId",
         "conversation.buyerAllowsCalls",
         "conversation.sellerAllowsCalls",
-        "conversation.closedAt",
+        chatClosedAt.as("closedAt"),
         "offer.status",
       ])
       .executeTakeFirstOrThrow();
