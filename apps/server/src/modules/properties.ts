@@ -5,10 +5,20 @@ import { AppError } from "../errors.ts";
 import { metresBetween } from "../geo.ts";
 import { change, idParam, limit, signedIn } from "../http.ts";
 import { propertyFacts } from "../matching.ts";
+import { numberKey } from "../names.ts";
 import { rulesFor } from "../state-rules.ts";
+import { countViews, writeViews } from "../views.ts";
+import { shownProperty, visibility } from "../visibility.ts";
 
 /** Approved sellers. Order: number of checks passed, then latest confirmation. Payment has no effect. */
 export async function sellersOf(db: Db, propertyId: string) {
+  const property = await db
+    .selectFrom("property")
+    .where("id", "=", propertyId)
+    .select(["type", "details"])
+    .executeTakeFirst();
+  const project =
+    property?.type === "project" ? (property.details as { identity?: { reraNumber?: string } }).identity : undefined;
   const rows = await db
     .selectFrom("offer")
     .innerJoin("account", "account.id", "offer.sellerId")
@@ -30,9 +40,11 @@ export async function sellersOf(db: Db, propertyId: string) {
       "offer.publishedAt",
       "offer.updatedAt",
       "offer.availabilityConfirmedAt",
-      sql<{ kind: string; provider: string; checkedAt: string; expiresAt: string | null }[]>`(
-        select coalesce(json_agg(json_build_object('kind', v.kind, 'provider', v.provider, 'checkedAt', v.checked_at, 'expiresAt', v.expires_at) order by v.kind), '[]')
-        from (select distinct on (kind) * from verification where account_id = ${eb.ref("offer.sellerId")} order by kind, created_at desc) v
+      sql<Check[]>`(
+        select coalesce(json_agg(json_build_object('kind', v.kind, 'provider', v.provider, 'checkedAt', v.checked_at, 'expiresAt', v.expires_at, 'reference', v.reference) order by v.kind), '[]')
+        from (select distinct on (kind, case when kind = 'rera_project' then reference end) * from verification
+          where account_id = ${eb.ref("offer.sellerId")} and revoked_at is null
+          order by kind, case when kind = 'rera_project' then reference end, created_at desc) v
         where v.result = 'passed' and (v.expires_at is null or v.expires_at > now())
       )`.as("checks"),
       sql<{ kind: string; checkedAt: string }[]>`(
@@ -45,7 +57,7 @@ export async function sellersOf(db: Db, propertyId: string) {
         "liveVideoAt",
       ),
       sql<{ visitedAt: string; staff: string } | null>`(
-        select json_build_object('visitedAt', s.visited_at, 'staff', left(s.staff_id::text, 8))
+        select json_build_object('visitedAt', s.visited_at, 'staff', '')
         from site_visit s where s.offer_id = ${eb.ref("offer.id")} and s.visited_at is not null order by s.visited_at desc limit 1
       )`.as("siteVisit"),
       sql<{ kind: string; result: string }[]>`(
@@ -58,17 +70,53 @@ export async function sellersOf(db: Db, propertyId: string) {
       )`.as("reviews"),
     ])
     .execute();
-  const strength = (row: (typeof rows)[number]) =>
+  const offers = rows.map((row) => ({
+    ...row,
+    checks: row.checks
+      .filter((check) => belongs(row.role, check, project?.reraNumber))
+      .map(({ reference: _, ...check }) => check),
+  }));
+  const strength = (row: (typeof offers)[number]) =>
     row.checks.length + row.authority.length + (row.liveVideoAt ? 1 : 0) + (row.siteVisit ? 1 : 0);
-  const fresh = (row: (typeof rows)[number]) => row.availabilityConfirmedAt?.getTime() ?? 0;
-  return rows.sort((a, b) => strength(b) - strength(a) || fresh(b) - fresh(a));
+  const fresh = (row: (typeof offers)[number]) => row.availabilityConfirmedAt?.getTime() ?? 0;
+  return offers.sort((a, b) => strength(b) - strength(a) || fresh(b) - fresh(a));
+}
+
+interface Check {
+  kind: string;
+  provider: string;
+  checkedAt: string;
+  expiresAt: string | null;
+  reference: string | null;
+}
+
+/** Only checks that say something about this role and this property are shown beside an offer. */
+function belongs(role: string, { kind, reference }: Check, projectNumber: string | undefined) {
+  if (kind === "identity") return true;
+  if (role === "broker") return kind === "rera_agent";
+  if (role !== "builder") return false;
+  if (kind === "business") return true;
+  if (kind !== "rera_project" || !projectNumber || !reference) return false;
+  return numberKey(reference) === numberKey(projectNumber);
 }
 
 export async function properties(app: FastifyInstance) {
   const { db } = app;
+  const write = () => writeViews(db).catch((error) => app.log.warn({ err: error }, "views not counted"));
+  const timer = setInterval(write, 10_000).unref();
+  app.addHook("onClose", async () => {
+    clearInterval(timer);
+    await write();
+  });
 
   app.get("/properties/:id", async (request) => {
     const { id } = idParam.parse(request.params);
+    const shown = await visibility(db, id);
+    if (shown.page === "hidden") {
+      if (shown.movedTo) return { movedTo: shown.movedTo };
+      throw new AppError("NOT_FOUND");
+    }
+    const closed = shown.page === "closed";
     const property = await db
       .selectFrom("property")
       .innerJoin("locality", "locality.id", "property.localityId")
@@ -94,18 +142,7 @@ export async function properties(app: FastifyInstance) {
         "locality.nameHi",
         "locality.district",
       ])
-      .executeTakeFirst();
-    if (!property) throw new AppError("NOT_FOUND");
-    if (property.mergedInto) return { movedTo: property.mergedInto };
-
-    const wasPublic = await db
-      .selectFrom("offer")
-      .where("propertyId", "=", id)
-      .where("publishedAt", "is not", null)
-      .select("id")
-      .limit(1)
-      .executeTakeFirst();
-    if (!wasPublic) throw new AppError("NOT_FOUND");
+      .executeTakeFirstOrThrow();
 
     const sellers = await sellersOf(db, id);
     const offerIds = sellers.map((seller) => seller.offerId);
@@ -148,13 +185,7 @@ export async function properties(app: FastifyInstance) {
       .execute();
     const set = await db.transaction().execute((trx) => rulesFor(trx, property.stateCode));
 
-    if (offerIds.length) {
-      await db
-        .insertInto("offerDay")
-        .values(offerIds.map((offerId) => ({ offerId, views: 1 })))
-        .onConflict((conflict) => conflict.columns(["offerId", "day"]).doUpdateSet({ views: sql`offer_day.views + 1` }))
-        .execute();
-    }
+    countViews(request, sellers);
     const saved =
       request.person &&
       (await db
@@ -174,16 +205,23 @@ export async function properties(app: FastifyInstance) {
     };
     return {
       ...property,
-      details,
+      // A closed page keeps only the kind and size of the property and its locality.
+      details: closed ? { demonstration: (details as { demonstration?: boolean }).demonstration } : details,
+      ...(closed && { typedAddress: "", pinCode: "" }),
+      ...(!shown.exactPlace && { ...shown.centre, boundaryGeojson: null }),
+      page: shown.page,
+      exactPlace: shown.exactPlace,
       // Flat and door numbers stay private until a visit is confirmed.
-      identity: {
-        khasra: identity?.khasra,
-        plot: identity?.plot,
-        building: identity?.building,
-        tower: identity?.tower,
-        ulpin: keys.find((key) => key.kind === "ulpin")?.key.split("|")[1],
-        reraNumber: keys.find((key) => key.kind === "rera_project")?.key.split("|")[2],
-      },
+      identity: closed
+        ? {}
+        : {
+            khasra: identity?.khasra,
+            plot: identity?.plot,
+            building: identity?.building,
+            tower: identity?.tower,
+            ulpin: keys.find((key) => key.kind === "ulpin")?.key.split("|")[1],
+            reraNumber: keys.find((key) => key.kind === "rera_project")?.key.split("|")[2],
+          },
       available: sellers.length > 0,
       frozen: property.status === "frozen",
       sellers,
@@ -205,11 +243,13 @@ export async function properties(app: FastifyInstance) {
 
   app.get("/properties/:id/sellers", async (request) => {
     const { id } = idParam.parse(request.params);
+    await shownProperty(db, id);
     return { items: await sellersOf(db, id), order: ["checks_passed", "availability_confirmed"] };
   });
 
   app.get("/properties/:id/history", async (request) => {
     const { id } = idParam.parse(request.params);
+    await shownProperty(db, id);
     const [prices, events] = await Promise.all([
       db
         .selectFrom("priceHistory")
@@ -242,12 +282,14 @@ export async function properties(app: FastifyInstance) {
       .object({ latitude: z.coerce.number().min(6).max(38), longitude: z.coerce.number().min(68).max(98) })
       .partial()
       .parse(request.query);
+    const { exactPlace } = await shownProperty(db, id);
+    // Distances from the exact pin would give the pin away.
+    if (!exactPlace) return { items: [], basis: "straight_line", chosen: null };
     const property = await db
       .selectFrom("property")
       .where("id", "=", id)
       .select(["latitude", "longitude"])
-      .executeTakeFirst();
-    if (!property) throw new AppError("NOT_FOUND");
+      .executeTakeFirstOrThrow();
     const from = [property.longitude, property.latitude] as [number, number];
     const near = await db
       .selectFrom("place")
@@ -279,6 +321,7 @@ export async function properties(app: FastifyInstance) {
   app.get("/properties/:id/land-record", async (request) => {
     signedIn(request);
     const { id } = idParam.parse(request.params);
+    if ((await shownProperty(db, id)).page === "closed") return { record: null, certified: false };
     const record = await db
       .selectFrom("landRecord")
       .where("propertyId", "=", id)

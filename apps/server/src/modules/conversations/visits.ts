@@ -1,12 +1,38 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
+import { audit } from "../../audit.ts";
 import { newToken, sha256 } from "../../crypto.ts";
-import { asAccount, sql, type Trx } from "../../db.ts";
+import { asAccount, lock, now, sql, type Trx } from "../../db.ts";
 import { AppError } from "../../errors.ts";
-import { change, idParam, limit, signedIn } from "../../http.ts";
+import { change, idParam, limit, signedIn, staff } from "../../http.ts";
 import { announce } from "../../live.ts";
 import { notify } from "../../notify.ts";
+import { settings } from "../../settings.ts";
 import { member, needIdentity, refuseBlocked } from "./shared.ts";
+
+const SHOWN = ["id", "startsAt", "status", "proposedBy", "buyerSaid", "sellerSaid"] as const;
+
+interface Shown {
+  id: string;
+  status: string;
+}
+
+/** Buyer first. Row rules hide the chat from staff, who learn only its two members. */
+const sides = sql<{ id: string; name: string }[]>`(
+  select json_agg(json_build_object('id', a.id, 'name', a.display_name) order by m.n)
+  from members_of(visit.conversation_id) with ordinality as m(id, n) join account a on a.id = m.id
+)`;
+
+async function announceVisit(trx: Trx, conversationId: string, members: string[], visit: Shown) {
+  await announce(trx, {
+    type: "visit.changed",
+    to: members,
+    data: { conversationId, visitId: visit.id, status: visit.status },
+  });
+}
+
+const tell = (trx: Trx, accountId: string, conversationId: string, template: string, dedupe: string) =>
+  notify(trx, accountId, "visits", template, dedupe, { conversationId });
 
 export function visits(app: FastifyInstance) {
   const { db } = app;
@@ -17,46 +43,43 @@ export function visits(app: FastifyInstance) {
     const time = new Date(value);
     const ahead = time.getTime() - Date.now();
     if (ahead < 30 * 60_000 || ahead > 90 * 86_400_000) {
-      ctx.addIssue({ code: "custom", message: "Choose a time from 30 minutes to 90 days from now" });
+      ctx.addIssue({
+        code: "custom",
+        message: "Choose a time from 30 minutes to 90 days from now",
+        params: { code: ahead < 30 * 60_000 ? "time_past" : "time_soon", values: { days: 90 } },
+      });
       return z.NEVER;
     }
     return time;
   });
 
-  const tellVisit = async (
-    trx: Trx,
-    conversation: Awaited<ReturnType<typeof member>>,
-    visit: { id: string; status: string },
-  ) => {
-    await announce(trx, {
-      type: "visit.changed",
-      to: [conversation.buyerId, conversation.sellerId],
-      data: { conversationId: conversation.id, visitId: visit.id, status: visit.status },
-    });
-    await notify(
-      trx,
-      conversation.otherId,
-      "visits",
-      `visit_${visit.status}`,
-      `visit:${visit.id}:${visit.status}:${Date.now()}`,
-      {
-        conversationId: conversation.id,
-      },
-    );
-  };
+  /** Proposals and changes of time count together, because each can send a notice. */
+  const countProposal = (accountId: string) => limit(db, `visit:${accountId}`, settings.visits.proposalsPerDay, 86_400);
 
   app.post("/conversations/:id/visits", async (request, reply) => {
     const { id } = idParam.parse(request.params);
     const { startsAt } = z.object({ startsAt: visitTime }).parse(request.body);
+    await countProposal(signedIn(request).id);
     const saved = await change(request, async (trx, person) => {
       const conversation = await member(trx, person, id);
       await refuseBlocked(trx, person.id, conversation.otherId);
+      await lock(trx, `visit|${id}`);
+      const open = await trx
+        .selectFrom("visit")
+        .where("conversationId", "=", id)
+        .where("status", "in", ["proposed", "confirmed"])
+        .where("startsAt", ">", now)
+        .select("id")
+        .limit(1)
+        .executeTakeFirst();
+      if (open) throw new AppError("WRONG_STEP");
       const visit = await trx
         .insertInto("visit")
         .values({ conversationId: id, startsAt, proposedBy: person.id })
-        .returning(["id", "startsAt", "status", "proposedBy"])
+        .returning(SHOWN)
         .executeTakeFirstOrThrow();
-      await tellVisit(trx, conversation, visit);
+      await announceVisit(trx, id, [conversation.buyerId, conversation.sellerId], visit);
+      await tell(trx, conversation.otherId, id, "visit_proposed", `visit:${visit.id}:proposed`);
       return visit;
     });
     return reply.status(201).send(saved);
@@ -64,7 +87,7 @@ export function visits(app: FastifyInstance) {
 
   app.get("/me/visits", async (request) => {
     const person = signedIn(request);
-    const items = await asAccount(db, person.id, (trx) =>
+    const rows = await asAccount(db, person.id, (trx) =>
       trx
         .selectFrom("visit")
         .innerJoin("conversation", "conversation.id", "visit.conversationId")
@@ -82,6 +105,10 @@ export function visits(app: FastifyInstance) {
           "visit.startsAt",
           "visit.status",
           "visit.proposedBy",
+          "visit.buyerSaid",
+          "visit.sellerSaid",
+          "visit.saidAt",
+          "conversation.buyerId",
           "conversation.id as conversationId",
           "property.id as propertyId",
           "property.typedAddress",
@@ -102,6 +129,15 @@ export function visits(app: FastifyInstance) {
         .limit(100)
         .execute(),
     );
+    const items = rows.map(({ buyerId, saidAt, ...visit }) => ({
+      ...visit,
+      side: buyerId === person.id ? "buyer" : "seller",
+      /** Until then the other side can still answer. Afterwards the first answer counts. */
+      answerBy:
+        visit.status === "confirmed" && saidAt
+          ? new Date(saidAt.getTime() + settings.visits.objectHours * 3_600_000)
+          : null,
+    }));
     return { items };
   });
 
@@ -110,28 +146,39 @@ export function visits(app: FastifyInstance) {
       .object({ id: z.uuid(), action: z.enum(["confirm", "change", "cancel", "complete", "no-show"]) })
       .parse(request.params);
     const body = z.object({ startsAt: visitTime.optional() }).parse(request.body ?? {});
+    if (action === "change") await countProposal(signedIn(request).id);
     return change(request, async (trx, person) => {
       const visit = await trx.selectFrom("visit").where("id", "=", id).selectAll().forUpdate().executeTakeFirst();
       if (!visit) throw new AppError("NOT_FOUND");
       const conversation = await member(trx, person, visit.conversationId);
-      const begun = visit.startsAt.getTime() < Date.now();
+      const begun = visit.startsAt.getTime() <= Date.now();
+      const open = visit.status === "proposed" || visit.status === "confirmed";
+      const mine = conversation.mine ? "buyerSaid" : "sellerSaid";
+      const theirs = conversation.mine ? "sellerSaid" : "buyerSaid";
+      const answer = action === "complete" ? "yes" : "no";
       const step = () => {
         if (action === "confirm") {
           // A proposal is one side's wish. Only the other side can turn it into a visit.
-          return visit.status === "proposed" && visit.proposedBy !== person.id && !begun
-            ? { status: "confirmed" }
-            : null;
+          if (visit.status !== "proposed" || visit.proposedBy === person.id) return null;
+          if (begun) throw new AppError("VISIT_STARTED");
+          return { status: "confirmed" };
         }
         if (action === "change") {
-          return ["proposed", "confirmed"].includes(visit.status) && body.startsAt
-            ? { status: "proposed", startsAt: body.startsAt, proposedBy: person.id }
-            : null;
+          if (!open || !body.startsAt) return null;
+          if (begun) throw new AppError("VISIT_STARTED");
+          return { status: "proposed", startsAt: body.startsAt, proposedBy: person.id };
         }
-        if (action === "cancel")
-          return ["proposed", "confirmed"].includes(visit.status) ? { status: "cancelled" } : null;
-        return visit.status === "confirmed" && begun
-          ? { status: action === "complete" ? "completed" : "no_show" }
-          : null;
+        if (action === "cancel") {
+          if (!open) return null;
+          // A proposal that nobody accepted was never a visit, so it can still be cleared away.
+          if (begun && visit.status === "confirmed") throw new AppError("VISIT_STARTED");
+          return { status: "cancelled" };
+        }
+        const late = visit.saidAt && Date.now() - visit.saidAt.getTime() > settings.visits.objectHours * 3_600_000;
+        if (visit.status !== "confirmed" || !begun || visit[mine] || late) return null;
+        if (!visit[theirs]) return { [mine]: answer, saidAt: new Date() };
+        const agreed = answer === "yes" ? "completed" : "no_show";
+        return { [mine]: answer, status: visit[theirs] === answer ? agreed : "disputed" };
       };
       const next = step();
       if (!next) throw new AppError("WRONG_STEP");
@@ -143,10 +190,21 @@ export function visits(app: FastifyInstance) {
         .updateTable("visit")
         .set(next)
         .where("id", "=", id)
-        .returning(["id", "startsAt", "status", "proposedBy"])
+        .returning(SHOWN)
         .executeTakeFirstOrThrow();
-      if (action !== "confirm") await trx.deleteFrom("visitShare").where("visitId", "=", id).execute();
-      await tellVisit(trx, conversation, saved);
+      // A safety link ends with the plan it was made for. One answer of two leaves the other side's link.
+      if (action !== "confirm" && saved.status !== "confirmed") {
+        await trx.deleteFrom("visitShare").where("visitId", "=", id).execute();
+      }
+      await announceVisit(trx, conversation.id, [conversation.buyerId, conversation.sellerId], saved);
+      // Several changes of one unanswered proposal by the same side are one notice.
+      const sameGroup = action === "change" && visit.status === "proposed" && visit.proposedBy === person.id;
+      if (!sameGroup) {
+        const template = saved.status === "confirmed" && action !== "confirm" ? "visit_say" : `visit_${saved.status}`;
+        // A time can be moved and accepted more than once, and each time is news.
+        const dedupe = action === "change" || action === "confirm" ? `${template}:${Date.now()}` : template;
+        await tell(trx, conversation.otherId, conversation.id, template, `visit:${id}:${dedupe}`);
+      }
       return saved;
     });
   });
@@ -182,5 +240,53 @@ export function visits(app: FastifyInstance) {
     const { rows } = await sql<Record<string, unknown>>`select * from shared_visit(${sha256(token)})`.execute(db);
     if (!rows[0]) throw new AppError("NOT_FOUND");
     return rows[0];
+  });
+
+  // Different answers -------------------------------------------------------
+
+  app.get("/staff/visits", async (request) => {
+    const person = staff(request, "reviewer");
+    const items = await asAccount(db, person.id, (trx) =>
+      trx
+        .selectFrom("visit")
+        .where("status", "=", "disputed")
+        .select(["id", "conversationId", "startsAt", "saidAt", "buyerSaid", "sellerSaid", sides.as("sides")])
+        .orderBy("saidAt")
+        .limit(100)
+        .execute(),
+    );
+    return { items: items.map(({ sides: [buyer, seller], ...visit }) => ({ ...visit, buyer, seller })) };
+  });
+
+  app.post("/staff/visits/:id/decision", async (request) => {
+    staff(request, "reviewer");
+    const { id } = idParam.parse(request.params);
+    const body = z
+      .object({ result: z.enum(["completed", "no_show"]), reason: z.string().trim().min(3).max(500) })
+      .parse(request.body);
+    return change(request, async (trx, person) => {
+      const visit = await trx
+        .selectFrom("visit")
+        .where("id", "=", id)
+        .select(["conversationId", "status", sides.as("sides")])
+        .forUpdate()
+        .executeTakeFirst();
+      if (!visit) throw new AppError("NOT_FOUND");
+      const members = visit.sides.map((side) => side.id);
+      if (members.includes(person.id)) throw new AppError("NOT_ALLOWED");
+      if (visit.status !== "disputed") throw new AppError("WRONG_STEP");
+      const saved = await trx
+        .updateTable("visit")
+        .set({ status: body.result })
+        .where("id", "=", id)
+        .returning(SHOWN)
+        .executeTakeFirstOrThrow();
+      await audit(trx, person.id, "visit.decide", { type: "visit", id }, body.reason, { result: body.result });
+      await announceVisit(trx, visit.conversationId, members, saved);
+      for (const accountId of members) {
+        await tell(trx, accountId, visit.conversationId, `visit_${body.result}`, `visit:${id}:visit_${body.result}`);
+      }
+      return saved;
+    });
   });
 }

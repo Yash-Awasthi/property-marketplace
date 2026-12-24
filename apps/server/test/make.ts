@@ -124,7 +124,14 @@ export function maker(t: Test) {
       documentId: await document(who, PAPER[kind]),
       ...(reference && { reference }),
     });
-    await reviewer.post(`/staff/verifications/${made.body.id}/decision`, { result: "passed", reason: "Papers match" });
+    await reviewer.post(`/staff/verifications/${made.body.id}/decision`, {
+      result: "passed",
+      reason: "Papers match",
+      // A registration has no end of its own, so the reviewer gives it.
+      ...(kind.startsWith("rera_") && {
+        expiresOn: new Date(Date.now() + 365 * 86_400_000).toISOString().slice(0, 10),
+      }),
+    });
   }
 
   const SALE = { pricePaise: 45_00_000_00, tribalLand: "no", description: "Quiet lane, clear title." };
@@ -184,7 +191,15 @@ export function maker(t: Test) {
   /** Takes an offer from nothing to live, the way a seller and a reviewer would. */
   async function live(
     who: Client,
-    options: { intent?: "sale" | "rent"; role?: string; property?: object; propertyId?: string; terms?: object } = {},
+    options: {
+      intent?: "sale" | "rent";
+      role?: string;
+      property?: object;
+      propertyId?: string;
+      terms?: object;
+      /** False: the seller has not said yes to a public exact place. */
+      publicPlace?: boolean;
+    } = {},
   ) {
     const intent = options.intent ?? "sale";
     const property = options.propertyId ? undefined : (options.property ?? (await home()));
@@ -196,6 +211,11 @@ export function maker(t: Test) {
     });
     if (made.status !== 201) throw new Error(`offer refused: ${JSON.stringify(made.body)}`);
     const offerId = made.body.id as string;
+    if (options.publicPlace !== false) {
+      await t.owner.query("update offer set public_place_agreed_at = now(), public_place_text = 'test' where id = $1", [
+        offerId,
+      ]);
+    }
     const { rows } = await t.owner.query(
       "select p.type::text, p.details from offer o join property p on p.id = o.property_id where o.id = $1",
       [offerId],
