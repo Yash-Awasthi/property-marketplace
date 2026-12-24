@@ -1,6 +1,19 @@
 import { afterEach, expect, test, vi } from "vitest";
 import { ApiError, api } from "./api";
-import { area, dayTime, money, parseMoney, priceRange } from "./format";
+import { area, dayTime, duration, englishWords, money, parseMoney, priceRange } from "./format";
+
+test("a wait is rounded up in both languages", () => {
+  expect(duration(1, "en")).toBe("1 second");
+  expect(duration(45, "hi")).toBe("45 सेकंड");
+  expect(duration(61, "en")).toBe("2 minutes");
+  expect(duration(3600, "hi")).toBe("1 घंटा");
+  expect(duration(86_400, "en")).toBe("24 hours");
+});
+
+test("English words in Hindi text are found", () => {
+  expect(englishWords("कीमत लिखें Enter the price")).toEqual(["Enter", "the", "price"]);
+  expect(englishWords("RERA नंबर, a@b.in, ₹45 लाख")).toEqual([]);
+});
 
 test("amounts are read the way people write them", () => {
   const cases: [string, number | null][] = [
