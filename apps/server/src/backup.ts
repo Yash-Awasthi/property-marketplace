@@ -413,20 +413,23 @@ async function openAll(dir: string, manifest: Manifest, key: KeyObject, work: st
   }
 }
 
-/** People who deleted their account after this backup stay deleted. */
+/**
+ * People who deleted their account after this backup stay deleted. Here they lose their sign-in and offers.
+ * The worker then ends the account the usual way, with its files and words.
+ */
 async function deleteAgain(client: pg.Client, dir: string): Promise<number> {
   const listed = (await readdir(join(dir, "deleted")).catch(() => [])).filter((name) => UUID.test(name));
   await client.query("set local session_replication_role = replica");
   const { rowCount } = await client.query(
     `with gone as (
-       update account set status = 'deleted', deleted_at = now(), display_name = 'Deleted user', phone_hash = null, email_hash = null
+       update account set delete_after = now(), display_name = 'Deleted user', phone_hash = null, email_hash = null
        where id = any($1::uuid[]) and status <> 'deleted' returning id
      ), closed as (
        update offer set status = 'closed', closed_reason = 'account deleted', updated_at = now()
        where seller_id in (select id from gone) and status in ('draft', 'checking', 'live', 'paused')
      ), ended as (
        update session set revoked_at = now() where account_id in (select id from gone) and revoked_at is null
-     ), named as (delete from nominee where account_id in (select id from gone))
+     )
      select id from gone`,
     [listed],
   );
