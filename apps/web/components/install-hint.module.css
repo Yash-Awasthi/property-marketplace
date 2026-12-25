@@ -1,0 +1,18 @@
+.hint {
+  position: fixed;
+  z-index: 20;
+  right: 1rem;
+  bottom: max(1rem, env(safe-area-inset-bottom));
+  left: 1rem;
+  max-width: 28rem;
+  margin: 0 auto;
+  padding: 1rem;
+  border: 1px solid var(--pond);
+  border-radius: 0.75rem;
+  background: #fff;
+  box-shadow: 0 0.5rem 2rem rgb(0 0 0 / 18%);
+}
+
+.hint p {
+  margin: 0.5rem 0 0.75rem;
+}

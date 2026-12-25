@@ -4,6 +4,7 @@ import dynamic from "next/dynamic";
 import { useSearchParams } from "next/navigation";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { Problem } from "@/components/forms";
+import { usefulAct } from "@/components/install-hint";
 import type { MapPoint, Spot } from "@/components/map";
 import ui from "@/components/ui.module.css";
 import { signInPath, useAction } from "@/components/use";
@@ -87,7 +88,10 @@ export function SaveSearch({
       await api("/me/searches", { method: "POST", body: { ...body, frequency: alerts ? "daily" : "off" } });
       return true;
     });
-    if (done) setStep("saved");
+    if (done) {
+      setStep("saved");
+      usefulAct();
+    }
   };
   const start = async () => {
     if (!looksSignedIn()) {

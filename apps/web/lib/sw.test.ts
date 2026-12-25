@@ -6,12 +6,14 @@ type Handler = (event: unknown) => void;
 const handlers: Record<string, Handler> = {};
 const shown = vi.fn();
 const opened = vi.fn();
+const kept = { match: vi.fn(async (path: string) => `kept ${path}`) };
 const worker = {
   addEventListener: (name: string, handler: Handler) => {
     handlers[name] = handler;
   },
   registration: { showNotification: shown },
   clients: { openWindow: opened },
+  caches: kept,
   location: { origin: "https://site.test", host: "site.test" },
 };
 new Function("self", readFileSync(new URL("../public/sw.js", import.meta.url), "utf8"))(worker);
@@ -47,4 +49,25 @@ it("opens only addresses of this site", () => {
   opened.mockClear();
   for (const url of ["https://other.test/", "http://["]) click(url);
   expect(opened).not.toHaveBeenCalled();
+});
+
+it("shows its own page only when a page cannot be fetched", async () => {
+  const go = (path: string, mode = "navigate") => {
+    let answer: Promise<unknown> | undefined;
+    handlers.fetch!({
+      request: { url: `https://site.test${path}`, method: "GET", mode },
+      respondWith: (value: Promise<unknown>) => {
+        answer = value;
+      },
+    });
+    return answer;
+  };
+  const network = vi.spyOn(globalThis, "fetch").mockResolvedValueOnce("live" as never);
+  expect(await go("/en/search")).toBe("live");
+  network.mockRejectedValue(new Error("offline"));
+  expect(await go("/en/search")).toBe("kept /offline/en.html");
+  expect(await go("/hi/account")).toBe("kept /offline/hi.html");
+  // Prices, pictures and answers of the API are never kept.
+  expect(go("/v1/search", "cors")).toBeUndefined();
+  network.mockRestore();
 });
