@@ -239,3 +239,15 @@ test("only known tour sites can be embedded", () => {
     expect(tourAddress(bad), bad).toBeNull();
   }
 });
+
+test("a second card takes the place of one that still waits", async () => {
+  const person = await t.signIn("Two cards");
+  const send = async () => {
+    const documentId = await make.document(person, "identity", await picture());
+    return person.post("/me/verifications", { kind: "identity", documentId });
+  };
+  expect((await send()).status).toBe(201);
+  expect((await send()).status).toBe(201);
+  const { items } = (await person.get("/me/verifications")).body;
+  expect(items.map((item: { result: string }) => item.result).sort()).toEqual(["expired", "pending"]);
+});
