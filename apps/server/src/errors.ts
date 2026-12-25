@@ -170,6 +170,20 @@ const ERRORS = {
     "Your browser must solve a small task first. This takes a few seconds.",
     "आपके ब्राउज़र को पहले एक छोटा काम हल करना है। इसमें कुछ सेकंड लगते हैं।",
   ],
+  OFFICE_RIGHT: [
+    403,
+    "Your office has not given you this right. Ask the owner or a manager.",
+    "आपके दफ़्तर ने आपको यह अधिकार नहीं दिया है। मालिक या मैनेजर से कहें।",
+  ],
+  IN_OFFICE: [409, "This person already works in an office here.", "यह व्यक्ति यहाँ पहले से किसी दफ़्तर में है।"],
+  LAST_OWNER: [409, "An office needs at least one owner.", "दफ़्तर में कम से कम एक मालिक ज़रूरी है।"],
+  FILE_KNOWN: [409, "This file was brought in before.", "यह फ़ाइल पहले लाई जा चुकी है।"],
+  DAY_FULL: [
+    429,
+    "The number of new listings for today is reached. Go on tomorrow.",
+    "आज के नए प्रस्तावों की संख्या पूरी हो गई। कल आगे बढ़ें।",
+  ],
+  KEY_ENDED: [401, "This key does not exist or has ended.", "यह कुंजी मौजूद नहीं है या खत्म हो गई।"],
   TRY_LATER: [
     503,
     "A service we need does not answer. Your work is safe. Try again in a few minutes.",

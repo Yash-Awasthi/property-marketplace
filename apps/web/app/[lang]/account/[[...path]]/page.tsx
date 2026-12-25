@@ -16,7 +16,15 @@ export interface SectionProps {
 
 const SECTIONS: Record<
   string,
-  { name: [string, string]; view: ComponentType<SectionProps>; one?: ComponentType<SectionProps> }
+  {
+    name: [string, string];
+    view: ComponentType<SectionProps>;
+    one?: ComponentType<SectionProps>;
+    /** Shown while this part of the site is switched on. */
+    needs?: "offices" | "leads";
+    /** Reached from the page of the office, not from the row of tabs. */
+    within?: "office";
+  }
 > = {
   "": { name: ["Notices", "सूचनाएँ"], view: dynamic(() => import("../sections/notices").then((m) => m.Notices)) },
   offers: {
@@ -28,6 +36,11 @@ const SECTIONS: Record<
     name: ["Messages", "संदेश"],
     view: dynamic(() => import("../sections/messages").then((m) => m.Messages)),
     one: dynamic(() => import("../sections/chat").then((m) => m.Chat)),
+  },
+  leads: {
+    name: ["Enquiries", "पूछताछ"],
+    needs: "leads",
+    view: dynamic(() => import("../sections/leads").then((m) => m.Leads)),
   },
   visits: { name: ["Visits", "विज़िट"], view: dynamic(() => import("../sections/visits").then((m) => m.Visits)) },
   saved: { name: ["Saved", "सहेजी हुई"], view: dynamic(() => import("../sections/saved").then((m) => m.Saved)) },
@@ -47,6 +60,22 @@ const SECTIONS: Record<
   payments: {
     name: ["Plans and payments", "प्लान और भुगतान"],
     view: dynamic(() => import("../sections/payments").then((m) => m.Payments)),
+  },
+  office: {
+    name: ["Office", "दफ़्तर"],
+    needs: "offices",
+    view: dynamic(() => import("../sections/team").then((m) => m.Team)),
+  },
+  import: {
+    name: ["Many listings at once", "एक साथ कई प्रस्ताव"],
+    within: "office",
+    view: dynamic(() => import("../sections/bulk").then((m) => m.Bulk)),
+    one: dynamic(() => import("../sections/bulk").then((m) => m.OneImport)),
+  },
+  partners: {
+    name: ["Own programs", "अपने प्रोग्राम"],
+    within: "office",
+    view: dynamic(() => import("../sections/partners").then((m) => m.Partners)),
   },
   settings: { name: ["Settings", "सेटिंग"], view: dynamic(() => import("../sections/settings").then((m) => m.Settings)) },
 };
@@ -68,12 +97,19 @@ export default async function Account({ params }: PageProps<"/[lang]/account/[[.
   if (!(await cookies()).has("signed_in")) redirect(`/${lang}/sign-in?next=${encodeURIComponent(`/${lang}/${here}`)}`);
   const t = pick(lang);
   const [features, experts] = await Promise.all([
-    load<{ platformFee: boolean; advertising: boolean }>("/features", lang).catch(() => null),
+    load<{ platformFee: boolean; advertising: boolean; offices: boolean; leads: boolean }>("/features", lang).catch(
+      () => null,
+    ),
     load<{ states: string[] }>("/professionals", lang).catch(() => null),
   ]);
   const paid = features?.platformFee || features?.advertising;
-  const shown = (key: string) =>
-    key === name || (key === "payments" ? paid : key === "experts" ? experts?.states.length : true);
+  const shown = (key: string) => {
+    const { needs, within } = SECTIONS[key]!;
+    if (key === name) return true;
+    if (needs) return features?.[needs];
+    if (key === "payments") return paid;
+    return !within && (key !== "experts" || experts?.states.length);
+  };
   return (
     <Page lang={lang} path={`/${here}`}>
       <nav className={ui.tabs} aria-label={t("My account", "मेरा खाता")}>

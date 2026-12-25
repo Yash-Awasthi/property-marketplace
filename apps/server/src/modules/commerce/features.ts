@@ -5,6 +5,7 @@ import { type Db, now, type Trx } from "../../db.ts";
 import { env } from "../../env.ts";
 import { AppError } from "../../errors.ts";
 import { change, staff } from "../../http.ts";
+import { switches } from "../../settings.ts";
 
 const FEATURES = ["platform_fee", "advertising"] as const;
 type Feature = (typeof FEATURES)[number];
@@ -25,6 +26,12 @@ export function features(app: FastifyInstance) {
     platformFee: await isOn(db, "platform_fee"),
     advertising: await isOn(db, "advertising"),
     maskedCalls: false,
+    projects: switches.projects,
+    offices: switches.organisations,
+    bulkImport: switches.bulkImport,
+    leads: switches.leads,
+    placeReviews: switches.placeReviews,
+    partners: switches.partners,
     pushKey: env.PUSH_PUBLIC_KEY ?? null,
   }));
 

@@ -88,6 +88,9 @@ const sellerHeld = sql`exists (select 1 from offer o where o.id = r.offer_id and
 const checkOver = (end: Condition): Condition =>
   sql`greatest(r.expires_at, coalesce(${end}, r.cancelled_at, r.scheduled_at, r.created_at)) < now() - interval '1 year'`;
 
+const chatOver = sql`exists (select 1 from conversation c where c.id = r.conversation_id
+  and coalesce(c.last_message_at, c.created_at) < now() - interval '1 year')`;
+
 const simple = (due: Condition, held?: Condition): Rule => ({ parts: [{ due, held }] });
 const TAX = "Tax law sets the time. The lawyer confirms it before launch.";
 const RECORD = "Proof of what staff decided and who approved it.";
@@ -104,6 +107,8 @@ export const RULES: Record<keyof DB, Rule> = {
   passkeyChallenge: { always: true, parts: [{ due: sql`r.expires_at < now()` }] },
   queueClaim: { always: true, parts: [{ due: sql`r.ends_at < now() - interval '1 day'` }] },
   offerView: { always: true, parts: [{ due: sql`r.day < current_date - 2` }] },
+  campaignView: { always: true, parts: [{ due: sql`r.day < current_date - 2` }] },
+  travelTime: { always: true, parts: [{ due: sql`r.ends_at < now()` }] },
   session: { always: true, parts: [{ due: sql`r.expires_at < now() - interval '1 year'`, held: accountHeld }] },
   securityEvent: { always: true, parts: [{ due: sql`r.recorded_at < now() - interval '1 year'`, held: accountHeld }] },
   staffAccess: simple(sql`r.expires_at < now() - interval '1 year'`),
@@ -130,6 +135,10 @@ export const RULES: Record<keyof DB, Rule> = {
       },
     ],
   },
+  phoneCall: simple(
+    sql`r.created_at < now() - interval '1 year'`,
+    sql`exists (select 1 from call_record k where k.id = r.call_id and ${chatHeld(sql`k.conversation_id`)})`,
+  ),
   callRecord: simple(
     sql`r.started_at < now() - interval '1 year' and not exists (select 1 from recording x where x.call_id = r.id)`,
     chatHeld(sql`r.conversation_id`),
@@ -162,6 +171,8 @@ export const RULES: Record<keyof DB, Rule> = {
       and not exists (select 1 from staff_access x where x.complaint_id = r.id)`,
     complaintHeld(sql`r.id`),
   ),
+  leadNote: simple(chatOver, chatHeld(sql`r.conversation_id`)),
+  lead: simple(chatOver, chatHeld(sql`r.conversation_id`)),
   conversation: simple(
     sql`coalesce(r.last_message_at, r.created_at) < now() - interval '1 year'
       and not exists (select 1 from message x where x.conversation_id = r.id)
@@ -222,6 +233,39 @@ export const RULES: Record<keyof DB, Rule> = {
   nominee: simple(yearAfterDeletion(sql`r.account_id`), accountHeld),
   consent: simple(yearAfterDeletion(sql`r.account_id`), accountHeld),
 
+  organisationInvite: simple(sql`r.ends_at < now() - interval '30 days'`),
+  organisationMember: simple(sql`r.left_at < now() - interval '1 year'`, accountHeld),
+  organisationSignIn: simple(
+    sql`exists (select 1 from organisation o where o.id = r.organisation_id and o.closed_at < now() - interval '30 days')`,
+  ),
+  partnerEvent: simple(sql`coalesce(r.delivered_at, r.given_up_at) < now() - interval '30 days'`),
+  partnerAddress: simple(
+    sql`r.ended_at < now() - interval '1 year' and not exists (select 1 from partner_event x where x.address_id = r.id)`,
+  ),
+  partnerKey: simple(sql`coalesce(r.ended_at, r.ends_at) < now() - interval '1 year'`),
+  sellerAnswer: simple(deleted(sql`r.account_id`)),
+  localityReview: simple(
+    sql`(${deleted(sql`r.author_id`)} or (r.state = 'hidden' and r.decided_at < now() - interval '1 year'))`,
+    sql`(is_held(r.author_id) or ${inCase(sql`r.id`)})`,
+  ),
+  listingImportRow: simple(
+    sql`exists (select 1 from listing_import i where i.id = r.import_id
+      and coalesce(i.finished_at, i.created_at) < now() - interval '1 year')`,
+    sql`exists (select 1 from listing_import i where i.id = r.import_id and is_held(i.account_id))`,
+  ),
+  listingImport: {
+    parts: [
+      {
+        due: sql`coalesce(r.finished_at, r.created_at) < now() - interval '1 year'
+          and not exists (select 1 from listing_import_row x where x.import_id = r.id)`,
+        held: accountHeld,
+        files: sql`array_remove(array[r.archive_key], null)`,
+      },
+    ],
+  },
+
+  projectUnitType: simple(ended(sql`r.offer_id`), offerHeld(sql`r.offer_id`)),
+  projectRegistration: simple(ended(sql`r.offer_id`), offerHeld(sql`r.offer_id`)),
   offerCheck: simple(ended(sql`r.offer_id`), offerHeld(sql`r.offer_id`)),
   siteVisit: simple(checkOver(sql`r.visited_at`), offerHeld(sql`r.offer_id`)),
   liveVideoCheck: simple(
@@ -305,6 +349,7 @@ export const RULES: Record<keyof DB, Rule> = {
       },
     ],
   },
+  projectProgress: simple(ended(sql`r.offer_id`), offerHeld(sql`r.offer_id`)),
   offerDay: simple(sql`r.day < current_date - interval '2 years'`),
   // The monthly prices are counted again from these three, for at most three years back.
   priceHistory: simple(
@@ -363,6 +408,14 @@ export const RULES: Record<keyof DB, Rule> = {
   subscription: { keep: TAX },
   campaign: { keep: TAX },
   plan: { keep: TAX },
+  invoiceSeries: { keep: TAX },
+  taxInvoice: { keep: TAX },
+  paymentDifference: { keep: TAX },
+  campaignDay: { keep: TAX },
+  organisation: { keep: "An office, not a person. Old listings and registrations name it." },
+  registerLook: simple(sql`r.looked_at < now() - interval '2 years'`),
+  registeredPrice: { keep: NOBODY },
+  reportFigure: { keep: NOBODY },
   propertyIdentity: { keep: "Finds the same property again. Without it, duplicates come back." },
   professional: { keep: "A business in our list, not a user." },
   searchRow: { keep: "Made from public offers, and gone with them." },

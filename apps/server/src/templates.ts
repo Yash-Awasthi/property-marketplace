@@ -64,6 +64,38 @@ const TEXTS: Record<string, [english: string, hindi: string]> = {
     "The owner closed this property, so your offer closed too.",
     "मालिक ने यह संपत्ति बंद कर दी, इसलिए आपका प्रस्ताव भी बंद हो गया।",
   ],
+  office_invited: [
+    "An office invited you to its team. Answer in your account.",
+    "एक दफ़्तर ने आपको अपनी टीम में बुलाया है। अपने खाते में जवाब दें।",
+  ],
+  office_joined: ["A person joined your office.", "एक व्यक्ति आपके दफ़्तर से जुड़ा।"],
+  office_left: ["You no longer work in the office here.", "अब आप यहाँ उस दफ़्तर में नहीं हैं।"],
+  office_handed_over: ["A listing and its chats were handed over to you.", "एक प्रस्ताव और उसकी बातचीत आपको सौंपी गई।"],
+  import_done: ["Your list of properties was brought in. See the result.", "आपकी संपत्तियों की सूची आ गई। नतीजा देखें।"],
+  lead_reminder: ["You wanted to be reminded of an enquiry.", "आपने एक पूछताछ की याद दिलाने को कहा था।"],
+  saved_cheaper: ["The price of a property you saved went down.", "आपकी सहेजी हुई एक संपत्ति की कीमत घटी है।"],
+  saved_back: ["A property you saved is available again.", "आपकी सहेजी हुई एक संपत्ति फिर उपलब्ध है।"],
+  place_review_hidden: [
+    "Your review of a place is hidden. Open it to see why.",
+    "जगह के बारे में आपकी समीक्षा छिपाई गई। कारण देखने के लिए खोलें।",
+  ],
+  payment_received: ["Your payment arrived. The invoice is ready.", "आपका भुगतान मिल गया। बिल तैयार है।"],
+  payment_failed: ["A payment did not go through. Nothing was taken.", "एक भुगतान नहीं हुआ। कोई पैसा नहीं कटा।"],
+  refund_done: ["Your refund was paid.", "आपका रिफ़ंड दे दिया गया।"],
+  refund_stuck: ["Staff: a refund was refused and needs a person.", "कर्मचारी: एक रिफ़ंड अस्वीकार हुआ, किसी को देखना है।"],
+  payment_difference: [
+    "Staff: the daily comparison of payments found a difference.",
+    "कर्मचारी: भुगतान की दैनिक तुलना में अंतर मिला।",
+  ],
+  campaign_stopped: ["Your advert was stopped. See the reason.", "आपका विज्ञापन रोका गया। कारण देखें।"],
+  partner_key_ends: [
+    "A key of your office for its own program ends soon.",
+    "आपके दफ़्तर के प्रोग्राम की एक कुंजी जल्द खत्म होगी।",
+  ],
+  partner_event_failed: [
+    "Your office’s program does not take our messages. Check its address.",
+    "आपके दफ़्तर का प्रोग्राम हमारे संदेश नहीं ले रहा। उसका पता जाँचें।",
+  ],
   saved_closed: ["A property you saved is no longer available.", "आपकी सहेजी हुई एक संपत्ति अब उपलब्ध नहीं है।"],
   search_match: ["New properties match your saved search.", "आपकी सहेजी हुई खोज से मेल खाती नई संपत्तियाँ हैं।"],
   broker_request: [
