@@ -8,6 +8,7 @@ import {
 } from "@simplewebauthn/server";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
+import { asSystem, bySystem } from "../acting.ts";
 import { type Db, now, sql, type Trx } from "../db.ts";
 import { env } from "../env.ts";
 import { AppError } from "../errors.ts";
@@ -24,10 +25,12 @@ const answer = z.looseObject({
 });
 
 const keep = (db: Db, challenge: string, accountId: string | null) =>
-  db
-    .insertInto("passkeyChallenge")
-    .values({ challenge, accountId, expiresAt: sql`now() + interval '5 minutes'` })
-    .execute();
+  asSystem(() =>
+    db
+      .insertInto("passkeyChallenge")
+      .values({ challenge, accountId, expiresAt: sql`now() + interval '5 minutes'` })
+      .execute(),
+  );
 
 /** Open questions of one account are counted, so they cannot be piled up. */
 const ask = (db: Db, challenge: string, accountId: string) =>
@@ -51,7 +54,8 @@ const refuse = (code: "BAD_REQUEST" | "WRONG_STEP", field: string, message: stri
   new AppError(code, { fields: { [field]: message }, problems: { [field]: { code: "wrong" } } });
 
 /** Each question can be answered once. */
-async function take(db: Db, clientDataJSON: string): Promise<{ challenge: string; accountId: string | null }> {
+const take = bySystem(takeQuestion);
+async function takeQuestion(db: Db, clientDataJSON: string): Promise<{ challenge: string; accountId: string | null }> {
   const { challenge } = z
     .looseObject({ challenge: z.string() })
     .parse(JSON.parse(Buffer.from(clientDataJSON, "base64url").toString("utf8")));
@@ -180,11 +184,13 @@ export async function passkeys(app: FastifyInstance) {
   async function proven(given: unknown, owner: string | null) {
     const body = answer.parse(given);
     const asked = await take(db, body.response.clientDataJSON);
-    const key = await db
-      .selectFrom("passkey")
-      .where("credentialId", "=", Buffer.from(body.id, "base64url"))
-      .selectAll()
-      .executeTakeFirst();
+    const key = await asSystem(() =>
+      db
+        .selectFrom("passkey")
+        .where("credentialId", "=", Buffer.from(body.id, "base64url"))
+        .selectAll()
+        .executeTakeFirst(),
+    );
     if (!key || asked.accountId !== owner || (owner && key.accountId !== owner)) throw new AppError("CODE_WRONG");
     const checked = await verifyAuthenticationResponse({
       response: body as unknown as AuthenticationResponseJSON,
@@ -195,11 +201,13 @@ export async function passkeys(app: FastifyInstance) {
     }).catch(() => null);
     if (!checked?.verified) throw new AppError("CODE_WRONG");
     const used = (trx: Trx) =>
-      trx
-        .updateTable("passkey")
-        .set({ signCount: checked.authenticationInfo.newCounter, lastUsedAt: now })
-        .where("credentialId", "=", key.credentialId)
-        .execute();
+      asSystem(() =>
+        trx
+          .updateTable("passkey")
+          .set({ signCount: checked.authenticationInfo.newCounter, lastUsedAt: now })
+          .where("credentialId", "=", key.credentialId)
+          .execute(),
+      );
     return { accountId: key.accountId, used };
   }
 

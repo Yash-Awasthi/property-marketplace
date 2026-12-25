@@ -2,6 +2,7 @@
  * Tells the website which kept pages are out of date. The website names them the same way
  * (apps/web/lib/server-api.ts): "property:<id>", "place:<id>", and "lists" for home, projects and prices.
  */
+import { bySystem } from "./acting.ts";
 import { type Db, sql, type Trx } from "./db.ts";
 import { env } from "./env.ts";
 import { enqueue } from "./jobs.ts";
@@ -22,16 +23,16 @@ export async function publicChanged(trx: Trx, propertyIds: string[]): Promise<vo
   await enqueue(trx, "pages.refresh", { names: ["lists", ...names, ...rows.map((row) => `place:${row.id}`)] });
 }
 
-export async function offerChanged(trx: Trx, offerId: string): Promise<void> {
+export const offerChanged = bySystem(async (trx: Trx, offerId: string): Promise<void> => {
   const rows = await trx.selectFrom("offer").where("id", "=", offerId).select("propertyId").execute();
   await publicChanged(
     trx,
     rows.map((row) => row.propertyId),
   );
-}
+});
 
 /** For what a seller's pages share: reviews, and the pages that close when an account ends. */
-export async function sellerChanged(trx: Trx, sellerId: string): Promise<void> {
+export const sellerChanged = bySystem(async (trx: Trx, sellerId: string): Promise<void> => {
   const rows = await trx
     .selectFrom("offer")
     .where("sellerId", "=", sellerId)
@@ -43,7 +44,7 @@ export async function sellerChanged(trx: Trx, sellerId: string): Promise<void> {
     trx,
     rows.map((row) => row.propertyId),
   );
-}
+});
 
 /**
  * Sends the names to every website server. It throws until each one has answered, so the job comes

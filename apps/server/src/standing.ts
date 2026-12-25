@@ -1,3 +1,4 @@
+import { bySystem } from "./acting.ts";
 import { audit } from "./audit.ts";
 import { asAccount, type Db, sql, type Trx } from "./db.ts";
 import { notify } from "./notify.ts";
@@ -18,7 +19,8 @@ interface Change {
  * Restricts an account and pauses its live offers. With `review`, a person still has to look
  * at it, and `restricted_until` is the time by which they do. Without, it stays until lifted.
  */
-export async function restrict(
+export const restrict = bySystem(setRestriction);
+async function setRestriction(
   trx: Trx,
   accountId: string,
   { actor, reason, details, review }: Change & { review: boolean },
@@ -45,7 +47,8 @@ export async function restrict(
 }
 
 /** Makes a restricted or banned account active again. Offers paused for it come back by themselves. */
-export async function lift(trx: Trx, accountId: string, { actor, reason, details }: Change): Promise<boolean> {
+export const lift = bySystem(endRestriction);
+async function endRestriction(trx: Trx, accountId: string, { actor, reason, details }: Change): Promise<boolean> {
   const changed = await trx
     .updateTable("account")
     .set({ status: "active", restrictedReason: null, restrictedUntil: null })

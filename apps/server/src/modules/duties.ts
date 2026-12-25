@@ -1,5 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
+import { asSystem } from "../acting.ts";
 import { audit } from "../audit.ts";
 import { decrypt } from "../crypto.ts";
 import { asAccount, now, sql, type Trx } from "../db.ts";
@@ -327,9 +328,11 @@ export async function duties(app: FastifyInstance) {
         "accountIds" in body
           ? sql`select id from account where id = any(${body.accountIds}::uuid[])`
           : sql`select distinct account_id from session where created_at <= ${body.to} and coalesce(revoked_at, expires_at) >= ${body.from}`;
-      const added = await sql`
+      const added = await asSystem(() =>
+        sql`
         insert into data_incident_person (incident_id, account_id) select ${id}::uuid, person.id from (${chosen}) as person(id)
-        on conflict do nothing`.execute(trx);
+        on conflict do nothing`.execute(trx),
+      );
       const count = Number(added.numAffectedRows ?? 0);
       await audit(trx, person.id, "incident.people", { type: "incident", id }, null, { added: count });
       return { added: count };

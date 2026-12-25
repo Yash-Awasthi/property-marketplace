@@ -1,3 +1,4 @@
+import { bySystem } from "./acting.ts";
 import { sql, type Trx } from "./db.ts";
 import { DIRECT } from "./templates.ts";
 
@@ -39,7 +40,8 @@ async function knownDevice(trx: Trx, session: string): Promise<boolean> {
  * Saves a notice for each chosen channel. The worker sends the ones that leave the site.
  * The same dedupe key never makes a second notice. Never put private text in data.
  */
-export async function notify(
+export const notify = bySystem(saveNotice);
+async function saveNotice(
   trx: Trx,
   accountId: string,
   topic: Topic,

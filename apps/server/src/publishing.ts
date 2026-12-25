@@ -1,3 +1,4 @@
+import { bySystem } from "./acting.ts";
 import { audit } from "./audit.ts";
 import { sha256 } from "./crypto.ts";
 import { type Db, now, sql, type Trx } from "./db.ts";
@@ -457,7 +458,8 @@ async function freeze(trx: Trx, offer: Loaded, owners: string[]) {
  * public view when one no longer does. A decision by staff is kept as long as
  * the facts it was based on are the same.
  */
-export async function evaluateOffer(trx: Trx, offerId: string, spread = true): Promise<OfferStatus | null> {
+export const evaluateOffer = bySystem(evaluate);
+async function evaluate(trx: Trx, offerId: string, spread = true): Promise<OfferStatus | null> {
   const first = await loadOffer(trx, offerId);
   if (!first || !["checking", "live", "paused"].includes(first.status)) return first?.status ?? null;
   // Two claims at the same moment wait for each other here, so the second one sees the first.
@@ -657,7 +659,8 @@ export async function countChanges(db: Db): Promise<{ id: string; status: string
 }
 
 /** Checks again every open offer that one person's new evidence can change. */
-export async function evaluateSeller(trx: Trx, sellerId: string): Promise<void> {
+export const evaluateSeller = bySystem(evaluateAllOf);
+async function evaluateAllOf(trx: Trx, sellerId: string): Promise<void> {
   const offers = await trx
     .selectFrom("offer")
     .where("sellerId", "=", sellerId)

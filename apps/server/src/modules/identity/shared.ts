@@ -1,5 +1,6 @@
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
+import { bySystem } from "../../acting.ts";
 import { decrypt, keyedHash, keyedHashes, newToken, sha256 } from "../../crypto.ts";
 import { type Db, sql, type Trx } from "../../db.ts";
 import { env } from "../../env.ts";
@@ -47,7 +48,8 @@ export async function ownContact(trx: Trx) {
 }
 
 /** A person is asked again when the privacy notice has a new version. */
-export async function noticeNeeded(db: Db, accountId: string): Promise<boolean> {
+export const noticeNeeded = bySystem(lacksNotice);
+async function lacksNotice(db: Db, accountId: string): Promise<boolean> {
   const last = await db
     .selectFrom("consent")
     .where("accountId", "=", accountId)
@@ -73,7 +75,8 @@ function rememberBrowser(request: FastifyRequest, reply: FastifyReply, accountId
  * Opens a session and gives the browser its cookie. The database keeps only a hash of it.
  * A banned person gets a short session that opens only the appeal and their own data.
  */
-export async function startSession(
+export const startSession = bySystem(openSession);
+async function openSession(
   trx: Trx,
   request: FastifyRequest,
   reply: FastifyReply,
