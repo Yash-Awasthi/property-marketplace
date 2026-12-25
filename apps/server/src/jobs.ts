@@ -33,7 +33,8 @@ const QUEUES = {
   "photo.read": long,
   "document.process": long,
   "message.notify": usual,
-  "pages.refresh": usual,
+  // A website server that does not answer is asked again for longer than it may keep a page.
+  "pages.refresh": { retryLimit: 200, retryDelay: 2, retryBackoff: false, expireInSeconds: 60 },
   clock: usual,
 };
 const LARGE = new Set(["video", "video_360", "model_3d"]);

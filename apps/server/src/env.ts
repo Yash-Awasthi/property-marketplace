@@ -45,8 +45,8 @@ const schema = z.object({
   PROXY_HOPS: z.coerce.number().int().min(0).default(0),
   SITE_URL: z.url().default("http://localhost:4310"),
   SITE_NAME: z.string().default("Naksha"),
-  /** Where the API reaches the website inside our own network, and the secret both know. Without them pages end by time only. */
-  WEB_ADDRESS: z.url().optional(),
+  /** Where the worker reaches each website server inside our own network, with commas between, and the secret both know. Without them pages end by time only. */
+  WEB_ADDRESS: list.pipe(z.array(z.url())).default([]),
   REFRESH_SECRET: z.string().min(24).optional(),
   /** Named to everyone who reports something, as the law asks. */
   GRIEVANCE_OFFICER: z.string().trim().optional(),

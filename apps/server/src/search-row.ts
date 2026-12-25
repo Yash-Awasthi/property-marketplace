@@ -2,6 +2,7 @@ import { lock, sql, type Trx } from "./db.ts";
 import type { OfferIntent } from "./db-types.ts";
 import { and, conditions, published, settled, source, splitWords } from "./modules/search.ts";
 import { soundKey } from "./names.ts";
+import { publicChanged } from "./public-change.ts";
 
 const INTENTS = ["sale", "rent"] as const;
 
@@ -116,6 +117,9 @@ export async function buildChanged(trx: Trx, most: number): Promise<number> {
     delete from search_change where id in (
       select id from search_change order by id limit ${most} for update skip locked
     ) returning property_id`.execute(trx);
-  await buildSearchRows(trx, [...new Set(rows.map((row) => row.propertyId))]);
+  const ids = [...new Set(rows.map((row) => row.propertyId))];
+  await buildSearchRows(trx, ids);
+  // Home and place pages read the rows, so they are refreshed once more when the rows are new.
+  await publicChanged(trx, ids);
   return rows.length;
 }
