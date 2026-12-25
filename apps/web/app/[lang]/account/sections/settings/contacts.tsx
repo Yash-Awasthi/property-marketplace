@@ -8,9 +8,7 @@ import { ApiError, api } from "@/lib/api";
 import { dayTime } from "@/lib/format";
 import type { Language } from "@/lib/site";
 import { pick } from "@/lib/text";
-import type { Me, OwnContact } from "@/lib/types";
-
-type Waiting = NonNullable<OwnContact["change"]> & { to?: string };
+import type { Me } from "@/lib/types";
 
 interface Used {
   id: string;
@@ -90,14 +88,14 @@ export function Contacts({ lang, me, reload }: { lang: Language; me: Me; reload:
       <ul className={ui.items}>
         {kinds.map(([kind, name]) => {
           const own = me.contacts?.find((item) => item.kind === kind);
-          const change = own?.change as Waiting | null | undefined;
+          const change = own?.change;
           return (
             <li key={kind}>
               <strong>{name}</strong>: {own?.shown || t("Not added", "नहीं जोड़ा")}
               {change && (
                 <>
                   <p>
-                    {t("Changes to", "इसमें बदलेगा:")} {change.to}. {t("From", "कब से:")}{" "}
+                    {t("Changes to:", "इसमें बदलेगा:")} {change.to}. {t("From:", "कब से:")}{" "}
                     {dayTime(change.waitingUntil, lang)}
                   </p>
                   <button
