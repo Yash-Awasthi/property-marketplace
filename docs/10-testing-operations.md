@@ -1,6 +1,6 @@
 # Testing and operations
 
-Status: draft 1, 24 December 2026.
+How the product is tested, released and run. What was never tried on a real server is said where it stands.
 
 ## 1. Tests
 
@@ -12,9 +12,9 @@ Status: draft 1, 24 December 2026.
 | Supplier tests  | Success, delay, failure, repeat and wrong replies                          | Every change                                            |
 | Browser tests   | Main journeys in Hindi and English, phone and desktop                      | Every change                                            |
 | Failure tests   | Lost connection, closed browser, stopped server or worker                  | Every change for main journeys. Full set every release  |
-| Speed tests     | Page size and page speed                                                   | Every change                                            |
-| Load tests      | Expected traffic, ten times that, and a sudden surge                       | Before launch and after major changes                   |
-| Security tests  | Code, packages, containers, common attacks                                 | Every change. Independent test before launch and yearly |
+| Speed tests | Times of the server on a filled database (`load/`) | Before each stage opens |
+| Load tests | Expected traffic, twice that for an hour, and a jump to ten times | Before launch and after major changes |
+| Security tests | Packages with known flaws, secrets in the history | Each run of the workflow. Independent test before launch and yearly |
 | Accessibility   | WCAG 2.2 AA, keyboard and screen reader                                    | Automated on every change, by hand each release         |
 | Recovery        | Database failover, restore and regional recovery                           | Restore monthly, region twice a year                    |
 
@@ -35,11 +35,11 @@ Tests are named by what they show. They do not carry requirement numbers.
 
 ## 2. Release steps
 
-1. All checks pass and another person reviews the change.
+1. All checks pass and another person reviews the change. `deploy/release.sh pack` runs them again and packs only when they pass.
 2. Database change is tested on a recent-size copy with invented data.
 3. Release to staging and run the main journeys.
-4. Release to 5%, 25%, then all traffic. Watch errors, speed and failed actions at each step.
-5. Return automatically to the previous version if limits are crossed.
+4. `deploy/release.sh release-<id>.tar.gz` changes one server after the other. Each leaves its turn, is tried, and comes back. A migration that takes something away is refused unless named.
+5. If errors rise, run `deploy/roll-back.sh`. The database stays as it is, so the release before must work with it.
 6. Record the version, person, time and result.
 
 No release happens during an open serious incident, except its fix.

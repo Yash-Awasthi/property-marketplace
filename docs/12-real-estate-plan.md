@@ -1,5 +1,7 @@
 # Real estate plan
 
+Kept as a record of an earlier step. [master-plan.md](../master-plan.md) has the present order of work, and documents 04, 06, 07, 10 and 17 describe the product as it is.
+
 This plan turns the marketplace into a full real estate portal that can stand next to Magicbricks, 99acres, Housing.com, Square Yards, NoBroker, JLL India, CBRE India and the UP RERA portal. It adds to the [product plan](02-product-plan.md) and does not remove anything from it. Research was done on 24 December 2026.
 
 ## 1. What the others offer
