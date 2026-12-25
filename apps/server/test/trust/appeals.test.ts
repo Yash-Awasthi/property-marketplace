@@ -219,3 +219,99 @@ test("repeated confirmed warnings about payments restrict the sender, who can ap
   await confirm();
   expect(await statusOf(seller.id)).toBe("active");
 });
+
+const APPEAL = { reason: "This is my own home and the facts are right." };
+
+/** Staff decide, the person told appeals, and another reviewer changes it. Returns what that person reads. */
+async function changed(person: Client, id: string, url: string, action: string) {
+  const [one, two] = await make.reviewers();
+  expect((await one.post(url, { action, reason: "wrong_facts" })).status).toBe(200);
+  const appeal = await person.post(`/decisions/${id}/appeal`, APPEAL);
+  expect(appeal.status).toBe(201);
+  expect((await decide(two, appeal.body.number)).status).toBe(200);
+  return (await person.get(`/complaints/${appeal.body.number}`)).body;
+}
+
+async function listed() {
+  const seller = await t.signIn("Appealing seller");
+  return { seller, ...(await make.live(seller)) };
+}
+const page = async (propertyId: string) => (await t.client().get(`/properties/${propertyId}`)).body;
+
+test("a changed decision shows the photo again, and a removed one is only asked for", async () => {
+  const { seller, offerId, propertyId } = await listed();
+  await make.photo(seller, offerId);
+  const [file] = (await page(propertyId)).media;
+  const url = `/staff/media/${file.id}/action`;
+  const shown = async () => (await page(propertyId)).media.some((item: { id: string }) => item.id === file.id);
+  expect(await changed(seller, file.id, url, "hide")).toMatchObject({
+    category: "decision",
+    aboutDecision: "media.hide",
+  });
+  expect(await shown()).toBe(true);
+  expect(await changed(seller, file.id, url, "remove")).toMatchObject({ aboutDecision: "media.remove" });
+  expect(await shown()).toBe(false);
+  const counted = await rows(
+    "select 1 from complaint where subject_id = $1 and outcome = 'upheld' and category = 'decision'",
+    [file.id],
+  );
+  expect(counted).toEqual([]);
+});
+
+test("a changed decision shows the review of a visit again", async () => {
+  const { seller, offerId } = await listed();
+  const buyer = await t.signIn("Appealing buyer");
+  await make.verify(buyer);
+  const chat = await buyer.post(`/offers/${offerId}/conversations`, {
+    message: { id: crypto.randomUUID(), body: "Can I see it?" },
+  });
+  const startsAt = new Date(Date.now() + 7_200_000).toISOString();
+  const visit = (await buyer.post(`/conversations/${chat.body.id}/visits`, { startsAt })).body;
+  await seller.post(`/visits/${visit.id}/confirm`);
+  await t.owner.query("update visit set starts_at = now() - interval '1 hour' where id = $1", [visit.id]);
+  for (const who of [buyer, seller]) await who.post(`/visits/${visit.id}/complete`);
+  const review = await buyer.post(`/visits/${visit.id}/review`, { rating: 1, body: "A text about the visit." });
+  await changed(buyer, review.body.id, `/staff/reviews/${review.body.id}/action`, "hide");
+  expect((await t.client().get(`/sellers/${seller.id}`)).body.reviews).toHaveLength(1);
+});
+
+test("a changed decision shows the review of a place again", async () => {
+  const author = await t.signIn("Appealing neighbour");
+  const [{ id: place }] = await rows("select id from locality where kind = 'locality' order by name_en limit 1", []);
+  const made = await author.put(`/localities/${place}/reviews/mine`, {
+    water: 4,
+    body: "Water comes twice a day and the lanes are calm.",
+    lives: "now",
+    fromYear: 2020,
+  });
+  await changed(author, made.body.id, `/staff/place-reviews/${made.body.id}/action`, "hide");
+  expect((await t.client().get(`/localities/${place}/reviews`)).body.items).toHaveLength(1);
+});
+
+test("a changed decision resumes a paused offer and ends a freeze", async () => {
+  const { seller, offerId, propertyId } = await listed();
+  await changed(seller, offerId, `/staff/offers/${offerId}/action`, "pause");
+  expect(await make.statusOf(offerId)).toBe("live");
+  await changed(seller, propertyId, `/staff/properties/${propertyId}/action`, "freeze");
+  expect(await page(propertyId)).toMatchObject({ frozen: false });
+  expect(await make.statusOf(offerId)).toBe("live");
+});
+
+test("whoever reported without an account asks for the second review with the code", async () => {
+  const [one, two] = await make.reviewers();
+  const { propertyId } = await listed();
+  const visitor = t.client();
+  const report = await visitor.post("/complaints", {
+    category: "other",
+    subjectType: "property",
+    subjectId: propertyId,
+    description: "This house is not there",
+  });
+  const { number, code } = report.body;
+  await one.post(`/staff/complaints/${number}/decision`, { outcome: "not_upheld", reason: "It is there" });
+  expect((await visitor.get(`/complaints/${number}?code=${code}`)).body.canAppeal).toBe(true);
+  expect((await visitor.post(`/complaints/${number}/appeal`, APPEAL)).status).toBe(401);
+  expect((await visitor.post(`/complaints/${number}/appeal`, { ...APPEAL, code: "wrong" })).status).toBe(404);
+  expect((await visitor.post(`/complaints/${number}/appeal`, { ...APPEAL, code })).status).toBe(201);
+  expect((await decide(two, number)).status).toBe(200);
+});

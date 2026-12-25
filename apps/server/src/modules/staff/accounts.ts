@@ -58,7 +58,7 @@ export function accounts(app: FastifyInstance) {
             "liveOffers",
           ),
           sql<number>`(
-            select count(distinct (subject_id, category, resolved_at)) from complaint where outcome = 'upheld' and category not in ('account', 'removal')
+            select count(distinct (subject_id, category, resolved_at)) from complaint where outcome = 'upheld' and category not in ('account', 'removal', 'decision')
               and (subject_id = ${eb.ref("account.id")}
               or subject_id in (select id from offer where seller_id = ${eb.ref("account.id")}))
           )`.as("upheldReports"),

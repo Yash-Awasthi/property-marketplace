@@ -395,7 +395,7 @@ Status: draft 2, 24 December 2026. Matches the code in `apps/server/src/modules`
 
 | Request | Who | Purpose |
 | --- | --- | --- |
-| POST `/decisions/{id}/appeal` | Signed in, also banned | Ask for a second look at a decision about one's own photo, review or property |
+| POST `/decisions/{id}/appeal` | Signed in, also banned | Ask for a second look at a decision about one's own photo, review or property. If the second reviewer changes it, the decision is undone |
 | POST `/staff/access` | Reviewer | Open one private item for a named case, for a limited time |
 | POST `/staff/accounts/{id}/action` | Reviewer | Restrict a person, lift it, or ask for a ban or its end |
 | GET `/staff/accounts/{id}/payments` | Admin | Payments of a person, for a refund |
@@ -464,7 +464,7 @@ Status: draft 2, 24 December 2026. Matches the code in `apps/server/src/modules`
 | Request | Who | Purpose |
 | --- | --- | --- |
 | POST `/complaints/{number}/additions` | Anyone | Add words or files to a report until the decision |
-| POST `/complaints/{number}/appeal` | Signed in | Ask for a second look at the decision |
+| POST `/complaints/{number}/appeal` | Signed in, or with the report code | Ask for a second look at the decision |
 | GET `/complaints/{number}` | Anyone | Follow a report, with its number and code or signed in |
 | POST `/complaints` | Anyone. About a message: signed in | Report something |
 | POST `/me/appeal` | Signed in, also banned | Ask for a second look at a ban or restriction |

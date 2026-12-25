@@ -324,6 +324,7 @@ const QUEUES: Record<string, Queue> = {
           "complaint.subjectType",
           "complaint.subjectId",
           "complaint.outcome",
+          "complaint.aboutDecision",
           "complaintAppeal.reason",
           "complaintAppeal.firstReviewer",
           "complaintAppeal.createdAt as since",

@@ -21,6 +21,7 @@ import { visits } from "./staff/visits.ts";
 import { workspace } from "./staff/workspace.ts";
 
 export { askSecondPerson, refuseClaimed } from "./staff/shared.ts";
+export { undoDecision } from "./staff/workspace.ts";
 
 export async function staffModule(app: FastifyInstance) {
   queues(app);

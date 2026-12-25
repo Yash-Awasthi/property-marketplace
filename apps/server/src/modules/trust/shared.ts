@@ -40,6 +40,9 @@ export async function affectedBy(trx: Trx, type: string, id: string | null): Pro
   return [];
 }
 
+/** Cases that are themselves a second look, or lead to one. They have no report to appeal. */
+export const APPEALS = ["account", "removal", "decision"];
+
 /** Taken before any report about the subject is locked, so two changes cannot wait for each other. */
 export const lockSubject = (trx: Trx, subjectId: string | null) =>
   subjectId ? sql`select pg_advisory_xact_lock(hashtext(${subjectId}))`.execute(trx) : undefined;

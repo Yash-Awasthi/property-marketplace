@@ -188,6 +188,7 @@ function Followed({ lang, number, code }: { lang: Language; number: number; code
   const signedIn = useSignedIn();
   const query = code ? `?code=${encodeURIComponent(code)}` : "";
   const { data, error, reload } = useLoad<ComplaintReply>(`/complaints/${number}${query}`);
+  const t = pick(lang);
   if (!data) return <Waiting error={error} lang={lang} retry={reload} />;
   return (
     <div className={ui.stack}>
@@ -199,6 +200,15 @@ function Followed({ lang, number, code }: { lang: Language; number: number; code
           code={code || undefined}
           files={signedIn === true}
           onAdded={reload}
+        />
+      )}
+      {data.canAppeal && (
+        <AppealForm
+          lang={lang}
+          path={`/complaints/${number}/appeal`}
+          code={code || undefined}
+          label={t("Not right? Tell a different reviewer why.", "सही नहीं लगा? दूसरे जाँचकर्ता को कारण बताएँ।")}
+          done={reload}
         />
       )}
     </div>
@@ -253,13 +263,25 @@ export function FollowForm({ lang }: { lang: Language }) {
   );
 }
 
-function AppealForm({ lang, path, label, done }: { lang: Language; path: string; label: string; done: () => void }) {
+function AppealForm({
+  lang,
+  path,
+  label,
+  code,
+  done,
+}: {
+  lang: Language;
+  path: string;
+  label: string;
+  code?: string | undefined;
+  done: () => void;
+}) {
   const t = pick(lang);
   const [reason, setReason] = useState("");
   const { busy, error, run } = useAction();
   const send = async (event: FormEvent) => {
     event.preventDefault();
-    if (await run(() => api(path, { method: "POST", body: { reason } }))) done();
+    if (await run(() => api(path, { method: "POST", body: { reason, ...(code && { code }) } }))) done();
   };
   return (
     <form className={ui.stack} onSubmit={send}>

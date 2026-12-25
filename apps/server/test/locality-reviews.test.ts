@@ -141,7 +141,6 @@ test("a reported review is hidden with a reason, and a second reviewer answers t
   const url = `/staff/complaints/${appeal.body.number}/appeal-decision`;
   expect((await first.post(url, answer)).body.code).toBe("SECOND_PERSON");
   expect((await second.post(url, answer)).status).toBe(200);
-  await second.post(`/staff/place-reviews/${id}/action`, { action: "show", reason: "mistake" });
   expect((await listed(place)).items).toHaveLength(1);
 
   expect((await author.delete(`${path(place)}/mine`)).status).toBe(204);
