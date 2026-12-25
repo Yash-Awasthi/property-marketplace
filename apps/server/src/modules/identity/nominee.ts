@@ -4,6 +4,7 @@ import { encrypt } from "../../crypto.ts";
 import { asAccount, now } from "../../db.ts";
 import { AppError } from "../../errors.ts";
 import { change, signedIn } from "../../http.ts";
+import { checkName } from "./profile.ts";
 import { contact, ownContact, readNominee } from "./shared.ts";
 
 export function nominee(app: FastifyInstance) {
@@ -16,10 +17,14 @@ export function nominee(app: FastifyInstance) {
     const body = z
       .strictObject({ name: z.string().trim().min(1).max(80), relation: z.string().trim().min(1).max(60), contact })
       .parse(request.body);
+    checkName("name", body.name);
     return change(request, async (trx, person) => {
       const own = await ownContact(trx);
       if ([own.phone, own.email].includes(body.contact.value)) {
-        throw new AppError("BAD_REQUEST", { fields: { contact: "Enter the other person's number or email" } });
+        throw new AppError("BAD_REQUEST", {
+          fields: { contact: "Enter the other person's number or email" },
+          problems: { contact: { code: "contact_other" } },
+        });
       }
       const row = { name: body.name, relation: body.relation, contactEncrypted: encrypt(body.contact.value) };
       await trx

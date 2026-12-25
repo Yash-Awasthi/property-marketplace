@@ -19,9 +19,11 @@ export interface Contact {
   value: string;
 }
 /** A code is good for one thing only: a sign-in code never confirms an open session, nor the other way round. */
-type Use = "sign_in" | "fresh";
-const secret = (use: Use, to: string, code: string) =>
+type Use = "sign_in" | "fresh" | "contact";
+export const secret = (use: Use, to: string, code: string) =>
   keyedHash(use === "sign_in" ? `${to}:${code}` : `${use}:${to}:${code}`);
+export const CODE_MINUTES = MINUTES;
+export const newCode = () => String(randomInt(1_000_000)).padStart(6, "0");
 
 const TEXT = {
   en: (code: string) => `${code} is your sign-in code. It lasts ${MINUTES} minutes. Never share it with anyone.`,
@@ -71,20 +73,36 @@ export async function weigh(db: Db, request: FastifyRequest, to: string, isNew: 
   if (byAll > 0 || strangers > codes.newPerAddress) throw smallTask(task.bits, about);
 }
 
+/** Refuses before anything is saved, when no message could leave. */
+export async function mayText(db: Db, request: FastifyRequest, { kind, value }: Contact): Promise<void> {
+  if (!canReach(value)) throw new AppError(kind === "phone" ? "NO_SMS" : "NO_EMAIL");
+  if (kind === "phone" && !(await countSms(db))) {
+    request.log.error("the total of text messages for today is used up");
+    throw new AppError("NO_SMS");
+  }
+}
+
+export async function textCode(request: FastifyRequest, to: string, code: string): Promise<void> {
+  const language = languageOf(request) === "hi" ? "hi" : "en";
+  try {
+    await sendText(to, TEXT[language](code), "sign_in_code", language);
+  } catch (error) {
+    request.log.error({ err: error }, "code not sent");
+    throw new AppError("NOT_SENT");
+  }
+}
+
 /** Sends a code. It works only in the browser that asked, so nobody can use up another person's tries. */
 export async function sendCode(
   db: Db,
   request: FastifyRequest,
   reply: FastifyReply,
   use: Use,
-  { kind, value: to }: Contact,
+  contact: Contact,
 ): Promise<void> {
-  if (!canReach(to)) throw new AppError(kind === "phone" ? "NO_SMS" : "NO_EMAIL");
-  if (kind === "phone" && !(await countSms(db))) {
-    request.log.error("the total of text messages for today is used up");
-    throw new AppError("NO_SMS");
-  }
-  const code = String(randomInt(1_000_000)).padStart(6, "0");
+  const to = contact.value;
+  await mayText(db, request, contact);
+  const code = newCode();
   const { id } = await db
     .insertInto("signInCode")
     .values({
@@ -94,13 +112,7 @@ export async function sendCode(
     })
     .returning("id")
     .executeTakeFirstOrThrow();
-  const language = languageOf(request) === "hi" ? "hi" : "en";
-  try {
-    await sendText(to, TEXT[language](code), "sign_in_code", language);
-  } catch (error) {
-    request.log.error({ err: error }, "code not sent");
-    throw new AppError("NOT_SENT");
-  }
+  await textCode(request, to, code);
   reply.setCookie(ASKED, id, { ...cookie, maxAge: MINUTES * 60 });
 }
 

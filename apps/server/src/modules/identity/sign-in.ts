@@ -9,6 +9,7 @@ import { recordSecurity } from "../../security.ts";
 import { NOTICE_VERSION, settings } from "../../settings.ts";
 import { canReach, lastText } from "../../sms.ts";
 import { sendCode, tryCode, useCode, weigh } from "./codes.ts";
+import { checkName } from "./profile.ts";
 import { accountOf, contact, language, startSession } from "./shared.ts";
 
 export function signIn(app: FastifyInstance) {
@@ -57,6 +58,7 @@ export function signIn(app: FastifyInstance) {
       const column = body.contact.kind === "phone" ? "phoneHash" : "emailHash";
       const found = await accountOf(trx, to);
       if (!found && !(body.name && body.adult)) throw new AppError("DETAILS_NEEDED");
+      if (!found) checkName("name", body.name!);
 
       await useCode(trx, code);
       if (found) return startSession(trx, request, reply, found);

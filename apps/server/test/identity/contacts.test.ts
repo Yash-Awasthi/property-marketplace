@@ -1,0 +1,206 @@
+import { afterAll, beforeAll, expect, test } from "vitest";
+import * as clock from "../../src/clock.ts";
+import { lastText } from "../../src/sms.ts";
+import { type Client, newPhone, startTest, type Test } from "../help.ts";
+import { maker } from "../make.ts";
+
+let t: Test;
+let make: ReturnType<typeof maker>;
+beforeAll(async () => {
+  t = await startTest();
+  make = maker(t);
+});
+afterAll(async () => {
+  await make.stop();
+  await t.stop();
+});
+
+const newEmail = () => `${crypto.randomUUID()}@example.com`;
+const stopToken = (to: string) => /stop-change\/(\S+)/.exec(lastText(to) ?? "")![1]!;
+
+/** Asks for the change and gives the code that reached the new contact. */
+async function add(who: Client, contact: string) {
+  const asked = await who.post("/me/contacts", { contact });
+  expect(asked.status).toBe(202);
+  const reply = await who.post(`/me/contacts/changes/${asked.body.id}`, { code: t.codeFor(contact) });
+  return { id: asked.body.id as string, reply };
+}
+
+const waitOver = async (id: string) => {
+  await t.owner.query("update contact_change set waiting_until = now() - interval '1 minute' where id = $1", [id]);
+  await clock.finishContactChanges(make.worker);
+};
+
+async function signInWith(contact: string) {
+  const visitor = t.client();
+  await visitor.post("/auth/codes", { contact });
+  return visitor.post("/auth/sessions", { contact, code: t.codeFor(contact), name: "New person", adult: true });
+}
+
+const aged = (id: string) =>
+  t.owner.query("update session set created_at = now() - interval '1 hour', fresh_until = null where account_id = $1", [
+    id,
+  ]);
+
+test("a second contact waits 72 hours, is told to the old one, and then signs in like the first", async () => {
+  const person = await t.signIn("Asha");
+  const email = newEmail();
+  const { id, reply } = await add(person, email);
+  expect(reply.status).toBe(200);
+  expect(Date.parse(reply.body.waitingUntil) - Date.now()).toBeGreaterThan(71 * 3_600_000);
+  expect(lastText(person.phone)).toContain("/en/stop-change/");
+
+  const waiting = await person.get("/me");
+  expect(waiting.body.contacts).toEqual([
+    { kind: "phone", shown: `******${person.phone.slice(-4)}`, change: null },
+    { kind: "email", shown: "", change: expect.objectContaining({ id }) },
+  ]);
+  await clock.finishContactChanges(make.worker);
+  expect((await person.get("/me")).body.contacts[1].shown).toBe("");
+
+  await waitOver(id);
+  expect((await person.get("/me")).body.contacts[1]).toMatchObject({ kind: "email", change: null });
+  expect((await signInWith(email)).body.id).toBe(person.id);
+  expect((await signInWith(person.phone)).body.id).toBe(person.id);
+});
+
+test("an open session alone cannot change a contact, and the old contact stops a change by its link", async () => {
+  const person = await t.signIn("Owner");
+  await aged(person.id);
+  const thiefs = newPhone();
+  expect((await person.post("/me/contacts", { contact: thiefs })).body.code).toBe("FRESH_CHECK");
+
+  await t.owner.query("update session set fresh_until = now() + interval '5 minutes' where account_id = $1", [
+    person.id,
+  ]);
+  const { id, reply } = await add(person, thiefs);
+  expect(reply.status).toBe(200);
+  expect((await person.post("/me/contacts", { contact: newPhone() })).body.code).toBe("WRONG_STEP");
+
+  const token = stopToken(person.phone);
+  expect((await t.client().post("/contact-changes/stop", { token })).status).toBe(204);
+  expect((await person.get("/me")).status).toBe(401);
+  expect((await t.client().post("/contact-changes/stop", { token })).status).toBe(404);
+
+  await waitOver(id);
+  expect((await signInWith(person.phone)).body.id).toBe(person.id);
+  expect((await signInWith(thiefs)).body.id).not.toBe(person.id);
+});
+
+test("the signed-in person can take a change back", async () => {
+  const person = await t.signIn("Ravi");
+  const { id } = await add(person, newEmail());
+  const other = await t.signIn("Other");
+  expect((await other.delete(`/me/contacts/changes/${id}`)).status).toBe(404);
+  expect((await person.delete(`/me/contacts/changes/${id}`)).status).toBe(204);
+  await waitOver(id);
+  expect((await person.get("/me")).body.contacts).toHaveLength(1);
+});
+
+test("a number that the phone company gave to a new person opens a new account", async () => {
+  const person = await t.signIn("Meena");
+  const next = newPhone();
+  const { id } = await add(person, next);
+  await waitOver(id);
+  const newOwner = await signInWith(person.phone);
+  expect(newOwner.status).toBe(201);
+  expect(newOwner.body.id).not.toBe(person.id);
+  expect((await signInWith(next)).body.id).toBe(person.id);
+});
+
+test("a wrong code never tells whether the contact has an account, and five stop the code", async () => {
+  const holder = await t.signIn("Holder");
+  const person = await t.signIn("Asker");
+  const asked = await person.post("/me/contacts", { contact: holder.phone });
+  expect(asked.status).toBe(202);
+  const code = t.codeFor(holder.phone);
+  const wrong = code === "000000" ? "000001" : "000000";
+  for (let i = 0; i < 5; i++) {
+    const reply = await person.post(`/me/contacts/changes/${asked.body.id}`, { code: wrong });
+    expect(reply.body.code).toBe("CODE_WRONG");
+  }
+  expect((await person.post(`/me/contacts/changes/${asked.body.id}`, { code })).body.code).toBe("CODE_WRONG");
+});
+
+test("an empty account that holds the contact can be closed", async () => {
+  const empty = await t.signIn("Twice");
+  const person = await t.signIn("Real");
+  const { id, reply } = await add(person, empty.phone);
+  expect(reply).toMatchObject({ status: 409, body: { code: "CONTACT_USED", changeId: id, close: "other" } });
+
+  const closed = await person.post(`/me/contacts/changes/${id}/close-empty`, { close: "other" });
+  expect(closed.status).toBe(200);
+  expect((await empty.get("/me")).status).toBe(401);
+  await waitOver(id);
+  expect((await signInWith(empty.phone)).body.id).toBe(person.id);
+});
+
+const keepsSomething = (id: string) =>
+  t.owner.query("insert into saved_search (account_id, name, filters) values ($1, 'Mine', '{}')", [id]);
+
+test("when the other account is in use, only an empty one of one's own can be closed", async () => {
+  const used = await t.signIn("Used");
+  await keepsSomething(used.id);
+  const person = await t.signIn("Fresh");
+  const { id, reply } = await add(person, used.phone);
+  expect(reply.body).toMatchObject({ code: "CONTACT_USED", close: "this" });
+  expect((await person.post(`/me/contacts/changes/${id}/close-empty`, { close: "other" })).body.code).toBe(
+    "WRONG_STEP",
+  );
+  expect((await person.post(`/me/contacts/changes/${id}/close-empty`, { close: "this" })).status).toBe(200);
+  expect((await person.get("/me")).status).toBe(401);
+  expect((await used.get("/me")).status).toBe(200);
+
+  const busy = await t.signIn("Busy");
+  await keepsSomething(busy.id);
+  expect((await add(busy, used.phone)).reply.body).toMatchObject({ code: "CONTACT_USED", close: null });
+});
+
+test("the contact one already has is not a change", async () => {
+  const person = await t.signIn("Same");
+  const reply = await person.post("/me/contacts", { contact: person.phone });
+  expect(reply.body.problems).toEqual({ contact: { code: "nothing_changed" } });
+});
+
+test("an empty change of the profile is refused and names pass the check for public text", async () => {
+  const person = await t.signIn("Kiran");
+  const empty = await person.patch("/me", {});
+  expect(empty).toMatchObject({ status: 400, body: { problems: { profile: { code: "nothing_changed" } } } });
+  const number = await person.patch("/me", { name: "Kiran 98765 43210" });
+  expect(number.body.problems).toEqual({ name: { code: "contact_in_text" } });
+  const nominee = await person.put("/me/nominee", { name: "call 9876543210", relation: "son", contact: newPhone() });
+  expect(nominee.body.problems).toEqual({ name: { code: "contact_in_text" } });
+});
+
+test("the language of notices is a choice of its own", async () => {
+  const person = await t.signIn("Lata");
+  expect((await person.patch("/me", { language: "hi" })).body).toMatchObject({
+    language: "hi",
+    noticeLanguage: "en",
+  });
+  await person.patch("/me", { noticeLanguage: "hi" });
+  await person.patch("/me", { language: "en" });
+  expect((await person.get("/me")).body).toMatchObject({ language: "en", noticeLanguage: "hi" });
+});
+
+test("the own account says where each check stands", async () => {
+  const person = await t.signIn("Checks");
+  const add = (kind: string, result: string, days: number | null) =>
+    t.owner.query(
+      `insert into verification (account_id, kind, provider, result, checked_at, expires_at)
+       values ($1, $2, 'manual', $3, now(), now() + make_interval(days => $4::int))`,
+      [person.id, kind, result, days],
+    );
+  await add("identity", "passed", 200);
+  await add("business", "passed", 10);
+  await add("rera_agent", "passed", -1);
+  await add("live_video", "pending", null);
+  const { body } = await person.get("/me");
+  expect(body.checks.map((check: { kind: string; state: string }) => [check.kind, check.state])).toEqual([
+    ["business", "ends_soon"],
+    ["identity", "passed"],
+    ["live_video", "waiting"],
+    ["rera_agent", "ended"],
+  ]);
+  expect(body.status).toBe("active");
+});
