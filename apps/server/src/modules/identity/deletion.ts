@@ -8,7 +8,7 @@ import { notify } from "../../notify.ts";
 import { recordSecurity } from "../../security.ts";
 import { settings } from "../../settings.ts";
 import type { AfterCommit } from "../../take-down.ts";
-import { leaveAnyOffice } from "../organisations/hand-over.ts";
+import { leaveAnyOffice } from "../organisations.ts";
 import { checkName } from "./profile.ts";
 import { forget } from "./shared.ts";
 
