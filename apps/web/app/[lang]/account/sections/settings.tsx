@@ -6,6 +6,7 @@ import { pick } from "@/lib/text";
 import type { Me } from "@/lib/types";
 import type { SectionProps } from "../[[...path]]/page";
 import { Alerts, Consents } from "./settings/choices";
+import { Contacts } from "./settings/contacts";
 import { Data, IncidentNotes } from "./settings/data";
 import { Identity } from "./settings/identity";
 import { Nominee } from "./settings/nominee";
@@ -22,13 +23,14 @@ export function Settings({ lang }: SectionProps) {
       <h1>{t("Settings", "सेटिंग")}</h1>
       <IncidentNotes lang={lang} />
       <Profile lang={lang} me={me.data} />
+      <Contacts lang={lang} me={me.data} reload={me.reload} />
       <Identity lang={lang} me={me.data} reload={me.reload} />
       <Alerts lang={lang} />
       <Consents lang={lang} />
       <Passkeys lang={lang} />
       <Sessions lang={lang} />
       <Nominee lang={lang} />
-      <Data lang={lang} />
+      <Data lang={lang} me={me.data} />
     </>
   );
 }
