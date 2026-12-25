@@ -125,6 +125,7 @@ export interface Authority {
   note: string | null;
   offerId: string;
   ownerContactHash: Buffer | null;
+  reference: string | null;
   result: Generated<CheckResult>;
   reviewedDocumentId: string | null;
   revokedAt: Timestamp | null;
@@ -646,6 +647,7 @@ export interface Offer {
   availabilityConfirmedAt: Timestamp | null;
   availableFrom: string | null;
   brokeragePaise: number | null;
+  claimedProjectId: string | null;
   closedReason: string | null;
   createdAt: Generated<Timestamp>;
   depositPaise: number | null;
@@ -668,6 +670,7 @@ export interface Offer {
   ruleSetId: string | null;
   sellerId: string;
   sellerRole: SellerRole;
+  staffHold: string | null;
   status: Generated<OfferStatus>;
   tribalLand: string | null;
   updatedAt: Generated<Timestamp>;
@@ -782,11 +785,11 @@ export interface PartnerAddress {
   createdBy: string;
   endedAt: Timestamp | null;
   events: string[];
+  failures: Generated<number>;
   id: Generated<string>;
   organisationId: string;
   secretEncrypted: Buffer;
   url: string;
-  failures: Generated<number>;
   waitsUntil: Timestamp | null;
 }
 

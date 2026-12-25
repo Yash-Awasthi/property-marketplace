@@ -19,7 +19,7 @@ import { buildingKey, floorKey, namesUnit, numberKey, oneName, plain, soundKey, 
 import { publicChanged } from "./public-change.ts";
 import { LAND, settings, UNITS } from "./settings.ts";
 import { rulesFor } from "./state-rules.ts";
-import { visibility } from "./visibility.ts";
+import { visibility, visibilityOf } from "./visibility.ts";
 
 export const PROPERTY_TYPES = [
   "home",
@@ -178,6 +178,12 @@ export interface Place {
 
 type Identity = { kind: "khasra" | "ulpin" | "unit" | "municipal" | "rera_project"; key: string };
 
+/** A registration number as its key holds it: letters and digits only. */
+export const registrationKey = (number: string) =>
+  plain(number)
+    .toUpperCase()
+    .replace(/[^A-Z0-9]/g, "");
+
 /** Keys that are equal only when two people describe the same real place. */
 export function identityKeys(input: PropertyInput, place: Pick<Place, "officialCode" | "stateCode">): Identity[] {
   const { identity: id, type } = input;
@@ -195,14 +201,7 @@ export function identityKeys(input: PropertyInput, place: Pick<Place, "officialC
     const floor = id.floor ? floorKey(id.floor) : "";
     add("unit", place.officialCode, buildingKey(id.building!), tower, floor, unit);
   } else if (type === "project") {
-    if (id.reraNumber)
-      add(
-        "rera_project",
-        place.stateCode,
-        plain(id.reraNumber)
-          .toUpperCase()
-          .replace(/[^A-Z0-9]/g, ""),
-      );
+    if (id.reraNumber) add("rera_project", place.stateCode, registrationKey(id.reraNumber));
   } else if (id.municipalNumber) {
     add("municipal", place.officialCode, "number", numberKey(id.municipalNumber));
   } else {
@@ -284,11 +283,26 @@ export interface Candidate {
  */
 export const questions = (possible: Candidate[]) => possible.filter((row) => row.public || !row.byNumber);
 
-/** What a stranger may learn. Of a draft or an offer in review, only that a likely match exists. */
-export const tellCandidates = (possible: Candidate[]) => ({
-  candidates: possible.filter((row) => row.public).map(({ public: _, byNumber: __, ...row }) => row),
-  hidden: possible.filter((row) => !row.public).length,
-});
+/**
+ * What a stranger may learn. Of a draft or an offer in review, only that a likely match exists. Of a page
+ * without its exact place no pin, and neither the distance nor the score, which would give it away.
+ */
+export async function tellCandidates(trx: Trx, possible: Candidate[]) {
+  const open = possible.filter((row) => row.public);
+  const seen = await visibilityOf(
+    trx,
+    open.map((row) => row.id),
+  );
+  return {
+    candidates: open.map(({ public: _, byNumber: __, ...row }) => {
+      const page = seen.get(row.id);
+      if (page?.page === "public" && page.exactPlace) return row;
+      const { latitude: _lat, longitude: _lng, metres: _metres, score: _score, ...rest } = row;
+      return rest;
+    }),
+    hidden: possible.length - open.length,
+  };
+}
 
 /** Types that can name one and the same place by a number of the state. */
 const group = (type: PropertyType) =>
@@ -583,12 +597,9 @@ async function joinOrAdd(trx: Trx, person: Person, input: PropertyInput, differe
   for (const key of [...names, ...squares(input)].sort()) await lock(trx, key);
 
   const { exact, possible } = await findMatches(trx, input, place, { path: "property.", different });
-  if (exact[0]) {
-    if (input.projectId) await joinProject(trx, exact[0], input.projectId);
-    return { propertyId: exact[0], joined: true };
-  }
+  if (exact[0]) return { propertyId: exact[0], joined: true };
   const ask = different ? [] : questions(possible);
-  if (ask.length) throw new AppError("POSSIBLE_MATCH", { extra: tellCandidates(ask) });
+  if (ask.length) throw new AppError("POSSIBLE_MATCH", { extra: await tellCandidates(trx, ask) });
 
   const { id } = await trx
     .insertInto("property")
@@ -631,21 +642,27 @@ async function joinOrAdd(trx: Trx, person: Person, input: PropertyInput, differe
 }
 
 /** For an offer added to a known property, where the facts with the project are not sent. */
-export const takeProject = bySystem(async (trx: Trx, propertyId: string, projectId: string) => {
+export const checkProject = bySystem(async (trx: Trx, propertyId: string, projectId: string) => {
   const at = await trx
     .selectFrom("property")
     .where("id", "=", propertyId)
     .select(["latitude", "longitude"])
     .executeTakeFirstOrThrow();
   await refuseFarProject(trx, at, projectId, "");
-  await joinProject(trx, propertyId, projectId);
 });
 
-/** A record from before its project was named takes it now. One that is set stays. */
-async function joinProject(trx: Trx, propertyId: string, projectId: string) {
+/** A record from before its project was named takes the one a proven seller names. One that is set stays. */
+export async function joinProject(trx: Trx, propertyId: string, claimed: string) {
+  const { rows } = await sql<{ id: string }>`
+    with recursive at as (
+      select id, merged_into, status, type from property where id = ${claimed}
+      union all select p.id, p.merged_into, p.status, p.type from property p join at on p.id = at.merged_into
+    ) select id from at where status = 'open' and type = 'project'`.execute(trx);
+  const project = rows[0];
+  if (!project) return;
   const joined = await trx
     .updateTable("property")
-    .set({ projectId })
+    .set({ projectId: project.id })
     .where("id", "=", propertyId)
     .where("projectId", "is", null)
     .where("type", "in", [...UNITS] as PropertyType[])

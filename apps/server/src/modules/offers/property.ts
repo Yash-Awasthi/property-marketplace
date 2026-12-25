@@ -55,7 +55,8 @@ function asInput(row: Property): Record<string, unknown> {
     pinCode: row.pinCode,
     latitude: row.latitude,
     longitude: row.longitude,
-    locationFrom: row.locationFrom,
+    // A seller cannot say that staff saw the place. The stored word stays while the pin does.
+    locationFrom: row.locationFrom === "site_visit" ? "map" : row.locationFrom,
     area: details.area ?? { value: Number(row.areaSqft), unit: "sqft" },
     ...(row.bedrooms !== null && { bedrooms: row.bedrooms }),
     ...(row.projectName && { projectName: row.projectName }),
@@ -147,26 +148,32 @@ export async function changeProperty(
   const place = await findPlace(trx, input.localityId);
   await refuseWrongPlace(trx, place, input);
   const possible = await neighbours(trx, property.id, input, place.officialCode, place.stateCode);
-  if (possible.length && !different) throw new AppError("POSSIBLE_MATCH", { extra: tellCandidates(possible) });
+  if (possible.length && !different) {
+    throw new AppError("POSSIBLE_MATCH", { extra: await tellCandidates(trx, possible) });
+  }
 
-  const columns = columnsOf(input, person.id);
+  const samePin = input.latitude === property.latitude && input.longitude === property.longitude;
+  const seen = samePin && property.locationFrom === "site_visit" && { locationFrom: "site_visit" };
+  const columns = { ...columnsOf(input, offer.sellerId), ...seen };
   const details = { ...(property.details as object), ...JSON.parse(columns.details) };
   await trx
     .updateTable("property")
     .set({ ...columns, details: JSON.stringify(details), updatedAt: now })
     .where("id", "=", property.id)
     .execute();
-  // Or the old facts would come back when the right of the seller is proved.
-  await trx
-    .updateTable("propertySubmission")
-    .set({ facts: JSON.stringify(input) })
-    .where("propertyId", "=", property.id)
-    .where("accountId", "=", person.id)
-    .execute();
+  // Or the old facts would come back when the right of the seller is proved. A colleague may make the edit, or the
+  // seller who took the listing over, so it is the offer that names the facts.
+  await asSystem(() =>
+    trx
+      .updateTable("propertySubmission")
+      .set({ facts: JSON.stringify({ ...input, ...seen }) })
+      .where("propertyId", "=", property.id)
+      .where("offerId", "in", (eb) => eb.selectFrom("offer").where("propertyId", "=", property.id).select("offer.id"))
+      .execute(),
+  );
 
   const moved =
-    input.latitude !== property.latitude ||
-    input.longitude !== property.longitude ||
+    !samePin ||
     sqft(input.area) !== Number(property.areaSqft) ||
     JSON.stringify(input.boundary ?? null) !== JSON.stringify(asInput(property).boundary ?? null);
   const own = trx.selectFrom("offer").where("propertyId", "=", property.id).select("offer.id");
@@ -175,7 +182,7 @@ export async function changeProperty(
     for (const table of ["liveVideoCheck", "siteVisit"] as const) {
       await trx
         .updateTable(table)
-        .set({ cancelledAt: now, cancelledBy: person.id })
+        .set({ cancelledAt: now, cancelledBy: person.id, expiresAt: sql<Date>`least(expires_at, now())` })
         .where("offerId", "in", own)
         .where("result", "=", "passed")
         .where("cancelledAt", "is", null)

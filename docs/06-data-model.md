@@ -126,7 +126,7 @@ Background jobs use tables created by the job library.
 
 - **Property and offer are separate.** The real place exists once. Price, terms and seller belong to the offer.
 - **Identity keys** are built from official codes, for example `khasra|<village code>|48/1`. A property can have several keys. Each key can belong to only one property.
-- **Merging** keeps the old property and points it to the surviving one, so old links and history still work. The merge record lists what moved, so it can be undone. If one seller has offers on both, the older offer is closed first.
+- **Merging** keeps the old property and points it to the surviving one, so old links and history still work. The merge record lists what moved, so it can be undone. If one seller has open offers of the same kind on both, the one furthest along stays, the other is closed, and the seller is told.
 - **Money** is a whole number of paise. Decimal rounding errors cannot occur.
 - **Identifiers** are time-ordered UUIDs. They do not reveal how many records exist, although they do reveal roughly when a record was made.
 - **Phone and email** have two forms: a keyed hash for finding an account and an encrypted value for sending messages. The key is kept outside the database. The API's role cannot read either column. It asks `account_by_contact` with a known hash, or `own_contact` for the signed-in person.

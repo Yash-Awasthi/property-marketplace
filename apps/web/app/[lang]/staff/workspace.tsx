@@ -182,6 +182,7 @@ function Withdraw({ lang, title, path, done }: { lang: Language; title: string; 
 }
 
 type Offer = Data["offers"][number] & {
+  staffHold: string | null;
   papers: { id: string; kind: string; result: string; revokedAt: string | null }[];
 };
 type Full = Omit<Data, "offers" | "complaints"> & {
@@ -400,14 +401,14 @@ function OfferPart({
   shared: boolean;
 }) {
   const t = pick(lang);
-  const staffPause = offer.status === "paused" && offer.closedReason?.startsWith("staff:");
   const open = ["checking", "live", "paused"].includes(offer.status);
   const remove: Action = { action: "remove", label: t("Remove it", "हटाएँ"), notice: "removed" };
-  const actions: Action[] = !open
-    ? []
-    : staffPause
-      ? [{ action: "resume", label: t("Let it show again", "फिर दिखने दें"), notice: "undone" }, remove]
-      : [{ action: "pause", label: t("Pause it", "रोकें"), notice: "hidden" }, remove];
+  const resume: Action = { action: "resume", label: t("Let it show again", "फिर दिखने दें"), notice: "undone" };
+  const pause: Action = { action: "pause", label: t("Pause it", "रोकें"), notice: "hidden" };
+  // The hold stays on an offer that its seller closed since.
+  const actions = [offer.staffHold ? resume : open && pause, open && remove].filter((one): one is Action =>
+    Boolean(one),
+  );
   return (
     <>
       <h3>
@@ -421,7 +422,7 @@ function OfferPart({
           [t("Account", "खाता"), offer.sellerStatus !== "active" && statusName(lang, offer.sellerStatus)],
           [
             t("Paused by staff", "कर्मचारी ने रोका"),
-            staffPause && staffReason(lang, offer.closedReason!.slice("staff:".length)),
+            offer.staffHold && staffReason(lang, offer.staffHold.slice("staff:".length)),
           ],
         ]}
       />

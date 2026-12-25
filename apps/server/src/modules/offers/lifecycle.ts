@@ -35,6 +35,7 @@ async function refuseCleared(trx: Trx, offerId: string, body: Partial<z.infer<ty
   });
 }
 
+/** An owner whose title still holds. */
 async function checkedOwnerOf(trx: Trx, offer: { id: string; sellerRole: string }) {
   if (offer.sellerRole !== "owner") return false;
   const passed = await trx
@@ -42,6 +43,7 @@ async function checkedOwnerOf(trx: Trx, offer: { id: string; sellerRole: string 
     .where("offerId", "=", offer.id)
     .where("result", "=", "passed")
     .where("revokedAt", "is", null)
+    .where(sql<boolean>`coalesce(expires_at > now(), true)`)
     .select("id")
     .limit(1)
     .executeTakeFirst();
@@ -92,7 +94,8 @@ export async function updateTerms(
 
 export async function submitOffer(trx: Trx, person: Person, id: string) {
   const offer = await ownOffer(trx, person, id);
-  if (offer.status !== "draft") throw new AppError("WRONG_STEP");
+  // What staff paused, only staff bring back.
+  if (offer.status !== "draft" || offer.staffHold) throw new AppError("WRONG_STEP");
   const left = await missing(trx, id);
   if (left.length) throw new AppError("INCOMPLETE", { extra: { missing: left } });
   await refuseUnlawful(trx, (await loadOffer(trx, id))!);
@@ -104,8 +107,7 @@ export async function submitOffer(trx: Trx, person: Person, id: string) {
 export async function confirmAvailability(trx: Trx, person: Person, id: string) {
   const offer = await ownOffer(trx, person, id);
   if (offer.status !== "live" && offer.status !== "paused") throw new AppError("WRONG_STEP");
-  // What staff paused, only staff bring back.
-  if (offer.closedReason?.startsWith("staff:")) throw new AppError("WRONG_STEP");
+  if (offer.staffHold) throw new AppError("WRONG_STEP");
   await trx.updateTable("offer").set({ availabilityConfirmedAt: now, updatedAt: now }).where("id", "=", id).execute();
   if (offer.status === "paused") {
     await setStatus(trx, id, "checking");
@@ -248,7 +250,9 @@ export async function lifecycle(app: FastifyInstance) {
     const { id } = idParam.parse(request.params);
     return change(request, async (trx, person) => {
       const offer = await ownOffer(trx, person, id);
-      if (offer.status !== "closed" && offer.status !== "expired") throw new AppError("WRONG_STEP");
+      if ((offer.status !== "closed" && offer.status !== "expired") || offer.staffHold) {
+        throw new AppError("WRONG_STEP");
+      }
       await lock(trx, `offer|${offer.propertyId}|${offer.sellerId}|${offer.intent}`);
       const other = await trx
         .selectFrom("offer")

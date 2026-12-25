@@ -319,16 +319,25 @@ export async function properties(app: FastifyInstance) {
     const { id } = idParam.parse(request.params);
     await shownProperty(db, id);
     const [prices, events] = await Promise.all([
-      db
-        .selectFrom("priceHistory")
-        .innerJoin("offer", "offer.id", "priceHistory.offerId")
-        .where("offer.propertyId", "=", id)
-        .where("offer.publishedAt", "is not", null)
-        .whereRef("priceHistory.recordedAt", ">=", sql<Date>`offer.published_at - interval '1 second'`)
-        .select(["offer.intent", "offer.sellerRole", "priceHistory.pricePaise", "priceHistory.recordedAt"])
-        .orderBy("priceHistory.recordedAt")
-        .limit(500)
-        .execute(),
+      // Only what was public: a price typed into a draft counts from the day it was shown, or not at all.
+      sql<{ intent: string; sellerRole: string; pricePaise: number; recordedAt: Date }>`
+        with own as (select id, intent, seller_role from offer where property_id = ${id} and published_at is not null),
+        price as (
+          select h.id, h.offer_id, h.price_paise, h.recorded_at,
+            lead(h.recorded_at) over (partition by h.offer_id order by h.recorded_at, h.id) as ended_at
+          from price_history h join own on own.id = h.offer_id),
+        step as (
+          select e.offer_id, e.to_status, e.recorded_at,
+            lead(e.recorded_at) over (partition by e.offer_id order by e.recorded_at, e.id) as ended_at
+          from offer_event e join own on own.id = e.offer_id)
+        select own.intent, own.seller_role, price.price_paise, min(greatest(price.recorded_at, step.recorded_at)) as recorded_at
+        from own join price on price.offer_id = own.id
+          join step on step.offer_id = own.id and step.to_status = 'live'
+            and price.recorded_at < coalesce(step.ended_at, 'infinity') and step.recorded_at < coalesce(price.ended_at, 'infinity')
+        group by own.id, own.intent, own.seller_role, price.id, price.price_paise
+        order by recorded_at, price.id limit 500`
+        .execute(db)
+        .then(({ rows }) => rows),
       db
         .selectFrom("offerEvent")
         .innerJoin("offer", "offer.id", "offerEvent.offerId")

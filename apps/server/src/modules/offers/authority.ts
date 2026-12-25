@@ -6,6 +6,7 @@ import { keyedHash, keyedHashes } from "../../crypto.ts";
 import { asAccount, now, sql, type Trx } from "../../db.ts";
 import type { OfferStatus } from "../../db-types.ts";
 import { AppError } from "../../errors.ts";
+import { writeNumber } from "../../facts.ts";
 import { change, idParam, limit, type Person, signedIn } from "../../http.ts";
 import { numberKey } from "../../names.ts";
 import { notify } from "../../notify.ts";
@@ -33,12 +34,17 @@ const isOpen = (status: OfferStatus) => (OPEN as readonly string[]).includes(sta
 /** When an unanswered request to an owner is over. Older rows have no date of their own. */
 const requestEnds = sql<Date>`coalesce(authority.ends_at, authority.created_at + make_interval(days => ${settings.ownerRequests.endDays}))`;
 
-/** The project's own number, in the format of its state. It is kept with the property. */
-async function projectNumber(trx: Trx, propertyId: string, given: string | undefined) {
+/**
+ * The project's own number, in the format of its state. A property that only this seller has takes it at once,
+ * a shared one when a reviewer passes the paper, which keeps it until then.
+ */
+async function projectNumber(trx: Trx, offer: { propertyId: string; sellerId: string }, given: string | undefined) {
+  const { propertyId, sellerId } = offer;
   const property = await trx
     .selectFrom("property")
     .where("id", "=", propertyId)
     .select(["stateCode", "details"])
+    .forUpdate()
     .executeTakeFirstOrThrow();
   const { identity, noReraReason } = property.details as { identity?: { reraNumber?: string }; noReraReason?: string };
   const saved = identity?.reraNumber;
@@ -48,21 +54,34 @@ async function projectNumber(trx: Trx, propertyId: string, given: string | undef
     throw refuse("This is not the registration number of the listing", "not_the_same");
   const number = given ?? saved;
   if (!number) {
-    if (noReraReason) return;
+    if (noReraReason) return null;
     throw refuse("Enter the registration number", "needed");
   }
   const format = (await rulesFor(trx, property.stateCode))?.rules.registrationFormat.project;
   if (format && !new RegExp(format).test(number))
     throw refuse("This does not look like a registration number of this state", "registration_format");
-  if (saved) return;
-  await trx
-    .updateTable("property")
-    .set({
-      details: sql`jsonb_set(details, '{identity}', coalesce(details -> 'identity', '{}') || jsonb_build_object('reraNumber', ${number}::text))`,
-      updatedAt: now,
-    })
-    .where("id", "=", propertyId)
-    .execute();
+  if (saved) return number;
+  await asSystem(async () => {
+    const shared = await trx
+      .selectFrom("offer")
+      .where("propertyId", "=", propertyId)
+      .where((eb) => eb.or([eb("sellerId", "!=", sellerId), eb("publishedAt", "is not", null)]))
+      .select("id")
+      .limit(1)
+      .executeTakeFirst();
+    if (shared) return;
+    await writeNumber(trx, propertyId, property.stateCode, number);
+    // Or the facts without it would come back when the right of the seller is proved.
+    await trx
+      .updateTable("propertySubmission")
+      .set({
+        facts: sql`jsonb_set(facts, '{identity}', coalesce(facts -> 'identity', '{}') || jsonb_build_object('reraNumber', ${number}::text))`,
+      })
+      .where("propertyId", "=", propertyId)
+      .where("accountId", "=", sellerId)
+      .execute();
+  });
+  return number;
 }
 
 /** The words of the request to an owner, by SMS or by email. */
@@ -123,6 +142,7 @@ export async function authority(app: FastifyInstance) {
         .executeTakeFirstOrThrow();
       if (!allowedPapers(offer.sellerRole, type).includes(body.kind)) throw new AppError("PAPER_KIND");
       let documentId: string | null = null;
+      let reference: string | null = null;
       let ownerContactHash: Buffer | null = null;
       let ownerId: string | null = null;
       let message: { text: string; language: string } | null = null;
@@ -176,7 +196,7 @@ export async function authority(app: FastifyInstance) {
           .executeTakeFirst();
         if (!document) throw new AppError("NOT_FOUND");
         documentId = document.id;
-        if (body.kind === "rera_project") await projectNumber(trx, offer.propertyId, body.reference);
+        if (body.kind === "rera_project") reference = await projectNumber(trx, offer, body.reference);
       }
       const row = await trx
         .insertInto("authority")
@@ -184,6 +204,7 @@ export async function authority(app: FastifyInstance) {
           offerId: id,
           kind: body.kind,
           documentId,
+          reference,
           ownerContactHash,
           endsAt: ownerContactHash ? sql<Date>`now() + make_interval(days => ${settings.ownerRequests.endDays})` : null,
         })

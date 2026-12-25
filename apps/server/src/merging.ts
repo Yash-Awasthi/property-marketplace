@@ -10,8 +10,9 @@ import { publicChanged } from "./public-change.ts";
 import { evaluateOffer, provenOwners } from "./publishing.ts";
 import { UNITS } from "./settings.ts";
 
-const open = (status: string): status is Moved["closed"][number]["status"] =>
-  ["draft", "checking", "live", "paused"].includes(status);
+/** The open statuses, from the start of the way to the public to its end. */
+const STEPS = ["draft", "checking", "paused", "live"];
+const open = (status: string): status is Moved["closed"][number]["status"] => STEPS.includes(status);
 
 /** Rows that only name the property. History (audit, property_change, property_merge) stays where it was written. */
 const REFS = [
@@ -38,7 +39,8 @@ interface Match {
 
 interface Moved {
   offers: string[];
-  closed: { id: string; status: "checking" | "live" | "paused" | "draft" }[];
+  /** Merges from before the reason was saved have none. */
+  closed: { id: string; status: "checking" | "live" | "paused" | "draft"; closedReason?: string | null }[];
   keys: string[];
   saves: string[];
   comparisons: string[];
@@ -288,6 +290,7 @@ async function moveSubmissions(trx: Trx, from: string, into: string): Promise<Mo
 }
 
 async function restoreSubmissions(trx: Trx, moved: Moved, from: string, into: string) {
+  // What staff since gave to a property of its own stays there.
   for (const { id, usedAt, compared } of moved.submissions) {
     await trx
       .updateTable("propertySubmission")
@@ -297,6 +300,7 @@ async function restoreSubmissions(trx: Trx, moved: Moved, from: string, into: st
         ...(!compared && { facts: sql`facts - 'compared'` }),
       })
       .where("id", "=", id)
+      .where("propertyId", "=", into)
       .execute();
   }
   // Said while the two were one, about an offer that goes back.
@@ -324,30 +328,33 @@ async function merge(trx: Trx, from: string, into: string, approvalId: string, a
   const offers = await trx
     .selectFrom("offer")
     .where("propertyId", "in", [from, into])
-    .select(["id", "propertyId", "sellerId", "intent", "status"])
+    .select(["id", "propertyId", "sellerId", "intent", "status", "closedReason"])
     .orderBy("id")
     .execute();
   const closed: Moved["closed"] = [];
   const movedOffers: string[] = [];
   for (const offer of offers.filter((row) => row.propertyId === from)) {
-    const twin = offers.some(
+    const twin = offers.find(
       (other) =>
         other.propertyId === into &&
         other.sellerId === offer.sellerId &&
         other.intent === offer.intent &&
         open(other.status),
     );
-    // One seller keeps one open offer: the one already on the surviving record.
-    if (twin && open(offer.status)) closed.push({ id: offer.id, status: offer.status });
-    await trx
-      .updateTable("offer")
-      .set({
-        propertyId: into,
-        updatedAt: now,
-        ...(twin && open(offer.status) && { status: "closed", closedReason: "merged" }),
-      })
-      .where("id", "=", offer.id)
-      .execute();
+    if (twin && open(offer.status)) {
+      // One seller keeps one open offer: the one furthest along, or else the one already on the surviving record.
+      const [stays, ends] = STEPS.indexOf(offer.status) > STEPS.indexOf(twin.status) ? [offer, twin] : [twin, offer];
+      if (open(ends.status)) closed.push({ id: ends.id, status: ends.status, closedReason: ends.closedReason });
+      await trx
+        .updateTable("offer")
+        .set({ status: "closed", closedReason: "merged", updatedAt: now })
+        .where("id", "=", ends.id)
+        .execute();
+      await notify(trx, ends.sellerId, "offers", "offers_joined", `joined:${ends.id}:${approvalId}`, {
+        offerId: stays.id,
+      });
+    }
+    await trx.updateTable("offer").set({ propertyId: into, updatedAt: now }).where("id", "=", offer.id).execute();
     movedOffers.push(offer.id);
   }
 
@@ -597,14 +604,26 @@ async function unmerge(trx: Trx, mergeId: string, actor: string) {
     await trx.updateTable("property").set({ projectId: null }).where("id", "=", into).execute();
   }
   if (moved.offers.length) {
-    await trx.updateTable("offer").set({ propertyId: from, updatedAt: now }).where("id", "in", moved.offers).execute();
-  }
-  for (const { id, status } of moved.closed) {
+    // An offer that staff since gave to a property of its own stays there.
     await trx
       .updateTable("offer")
-      .set({ status: status === "live" ? "checking" : status, closedReason: null })
+      .set({ propertyId: from, updatedAt: now })
+      .where("id", "in", moved.offers)
+      .where("propertyId", "=", into)
+      .execute();
+  }
+  for (const { id, status, closedReason = null } of moved.closed) {
+    await trx
+      .updateTable("offer")
+      // The reason of a pause says who may end it, and when.
+      .set(status === "live" ? { status: "checking", closedReason: null } : { status, closedReason })
       .where("id", "=", id)
       .where("closedReason", "=", "merged")
+      .where("propertyId", "in", [from, into])
+      .where(
+        sql<boolean>`not exists (select 1 from offer other where other.property_id = offer.property_id and other.id <> offer.id
+          and other.seller_id = offer.seller_id and other.intent = offer.intent and other.status in ('draft', 'checking', 'live', 'paused'))`,
+      )
       .execute();
   }
   if (moved.keys.length) {

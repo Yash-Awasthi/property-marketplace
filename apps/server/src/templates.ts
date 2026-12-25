@@ -127,6 +127,10 @@ const TEXTS: Record<string, [english: string, hindi: string]> = {
     "Our staff corrected the facts of a property you offer. Open it and see if they are right.",
     "हमारे कर्मचारियों ने आपकी एक संपत्ति की जानकारी ठीक की है। खोलकर देखें कि सही है या नहीं।",
   ],
+  offers_joined: [
+    "Two of your offers were for the same property, so one of them was closed. Open the one that stays and see if it is right.",
+    "आपके दो प्रस्ताव एक ही संपत्ति के थे, इसलिए उनमें से एक बंद हो गया। जो बचा है, उसे खोलकर देखें कि सही है या नहीं।",
+  ],
   property_separated: [
     "Your offer and another one described two different properties, so each has its own page now. Open yours and see if it is right.",
     "आपका और एक दूसरा प्रस्ताव दो अलग संपत्तियों के थे, इसलिए अब दोनों के अलग पेज हैं। अपना खोलकर देखें कि सही है या नहीं।",

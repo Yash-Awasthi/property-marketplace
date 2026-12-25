@@ -45,6 +45,8 @@ const waiting = (reason: string): Outcome => ({ result: "pending", reason });
 const evidenceOf = (facts: unknown) => sha256(JSON.stringify(facts));
 /** Offers paused for one of these come back by themselves when it is over. */
 const HELD = ["state_closed", "account_restricted"];
+/** Starts the reason of a pause by staff, so it is told apart from the other pauses. */
+export const BY_STAFF = "staff:";
 
 interface Proof {
   result: CheckResult;
@@ -120,6 +122,7 @@ const loadOffer = (trx: Trx, id: string) =>
       "offer.propertyId",
       "offer.publishedAt",
       "offer.availabilityConfirmedAt",
+      "offer.claimedProjectId",
       "property.type",
       "property.status as propertyStatus",
       "property.stateCode",
@@ -426,10 +429,18 @@ async function check(trx: Trx, offer: Loaded, rules: StateRules | undefined) {
   return { results, rivals };
 }
 
+/** What staff paused stays held through every later status. Only staff lift it, or remove the offer. */
 export async function setStatus(trx: Trx, offerId: string, status: OfferStatus, reason: string | null = null) {
   const row = await trx
     .updateTable("offer")
-    .set((eb) => ({ status, closedReason: reason, updatedAt: now, version: eb("version", "+", 1) }))
+    .set((eb) => ({
+      status,
+      closedReason: reason,
+      ...(reason?.startsWith(BY_STAFF) && { staffHold: reason }),
+      ...(status === "removed" && { staffHold: null }),
+      updatedAt: now,
+      version: eb("version", "+", 1),
+    }))
     .where("id", "=", offerId)
     .returning(["propertyId", "sellerId", "pricePaise"])
     .executeTakeFirstOrThrow();

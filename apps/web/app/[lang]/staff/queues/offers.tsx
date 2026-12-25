@@ -60,7 +60,7 @@ export function OfferRow({ lang, row, done }: { lang: Language; row: Row; done: 
         lang={lang}
         path={`/staff/offers/${row.offerId}/decision`}
         done={done}
-        choices={passFail.map((choice) => ({ ...choice, body: { ...choice.body, check: row.kind } }))}
+        choices={passFail.map((choice) => ({ ...choice, body: { ...choice.body, check: row.kind, mark: row.mark } }))}
       />
     </>
   );

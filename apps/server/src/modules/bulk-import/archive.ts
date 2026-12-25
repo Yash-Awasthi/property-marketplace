@@ -26,9 +26,19 @@ const wrong = (fault: keyof typeof FAULTS) =>
 
 /** The pictures are matched again with each row that may still run. */
 async function matchPictures(trx: Trx, id: string, archive: Archive): Promise<void> {
+  // The call may have been sent twice, and the file started since.
+  const job = await trx
+    .selectFrom("listingImport")
+    .where("id", "=", id)
+    .where("state", "=", "checked")
+    .select("id")
+    .forUpdate()
+    .executeTakeFirst();
+  if (!job) throw new AppError("WRONG_STEP");
   const rows = await trx
     .selectFrom("listingImportRow")
     .where("importId", "=", id)
+    .where("state", "in", ["waiting", "wrong"])
     .select(["line", "pictures", "problems", "state"])
     .execute();
   for (const row of rows) {
@@ -145,9 +155,16 @@ export function archiveRoutes(app: FastifyInstance) {
       );
     } catch (error) {
       if (!(error instanceof BadArchive)) throw error;
-      await asAccount(db, person.id, (trx) =>
-        trx.updateTable("listingImport").set({ archiveKey: null }).where("id", "=", id).execute(),
+      const dropped = await asAccount(db, person.id, (trx) =>
+        trx
+          .updateTable("listingImport")
+          .set({ archiveKey: null })
+          .where("id", "=", id)
+          .where("state", "=", "checked")
+          .returning("id")
+          .executeTakeFirst(),
       );
+      if (!dropped) throw new AppError("WRONG_STEP");
       await remove(key);
       throw wrong(error.fault);
     }

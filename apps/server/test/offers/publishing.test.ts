@@ -64,7 +64,6 @@ test("the deposit limit and the smallest farm plot are enforced", async () => {
 
 test("land needs the live checks of its state, and tribal land always needs a reviewer", async () => {
   const seller = await t.signIn("Land");
-  const [reviewer] = await make.reviewers();
   const property = await make.plot("333/9", { area: { value: 0.1, unit: "acre" } });
   const { offerId } = await make.live(seller, { property, terms: { tribalLand: "unknown" } });
   const waiting = (await seller.get(`/offers/${offerId}`)).body;
@@ -72,11 +71,7 @@ test("land needs the live checks of its state, and tribal land always needs a re
   expect(checkOf(waiting, "site_visit").result).toBe("passed");
   expect(checkOf(waiting, "tribal_land").result).toBe("pending");
   expect(waiting.status).toBe("checking");
-  const done = await reviewer.post(`/staff/offers/${offerId}/decision`, {
-    check: "tribal_land",
-    result: "passed",
-    reason: "Record shows general category since 1954",
-  });
+  const done = await make.decideCheck(offerId, "tribal_land");
   expect(done.body.status).toBe("live");
 });
 
@@ -91,11 +86,7 @@ test("two people who both prove identity and claim ownership freeze the property
   const notices = (await first.get("/me/notifications")).body.items.map((item: { template: string }) => item.template);
   expect(notices).toContain("ownership_question");
   await reviewer.post(`/staff/offers/${rival.offerId}/decision`, { action: "remove", reason: "Forged deed" });
-  await reviewer.post(`/staff/offers/${offerId}/decision`, {
-    check: "dispute",
-    result: "passed",
-    reason: "Original deed seen",
-  });
+  await make.decideCheck(offerId, "dispute");
   expect((await t.client().get(`/properties/${propertyId}`)).body.frozen).toBe(false);
   expect((await second.get(`/offers/${rival.offerId}`)).body).toMatchObject({
     status: "removed",
@@ -126,10 +117,35 @@ test("a new text is not covered by the approval of the old one", async () => {
   const write = async (description: string) =>
     (await seller.patch(`/offers/${offerId}`, { description }, await make.version(offerId))).body.status;
   expect(await write("Call 98765 43210 on Sundays.")).toBe("checking");
-  const [reviewer] = await make.reviewers();
-  const decision = { check: "words", result: "passed", reason: "The number of the building's office" };
-  expect((await reviewer.post(`/staff/offers/${offerId}/decision`, decision)).body.status).toBe("live");
+  expect((await make.decideCheck(offerId, "words")).body.status).toBe("live");
   expect(await write("Only for one religion. Call 98765 43211.")).toBe("checking");
+});
+
+test("a decision counts only for the text the reviewer was shown", async () => {
+  const seller = await t.signIn("Changes it meanwhile");
+  const { offerId } = await make.live(seller);
+  const [reviewer] = await make.reviewers();
+  const write = async (description: string) =>
+    (await seller.patch(`/offers/${offerId}`, { description }, await make.version(offerId))).body.status;
+  const shown = async () => {
+    const { items } = (await reviewer.get("/staff/queues/offers")).body;
+    return items.find((item: { offerId: string; kind: string }) => item.offerId === offerId && item.kind === "words");
+  };
+  const decide = (mark: unknown) =>
+    reviewer.post(`/staff/offers/${offerId}/decision`, {
+      check: "words",
+      result: "passed",
+      reason: "The number of the office",
+      mark,
+    });
+  await write("Call 98765 43210 on Sundays.");
+  const { mark } = await shown();
+  expect(mark).toMatch(/^[0-9a-f]{64}$/);
+  await write("Only for one religion. Call 98765 43211.");
+  expect(await decide(mark)).toMatchObject({ status: 409, body: { code: "CHANGED" } });
+  expect((await decide(undefined)).status).toBe(400);
+  expect(await make.statusOf(offerId)).toBe("checking");
+  expect((await decide((await shown()).mark)).body.status).toBe("live");
 });
 
 test("a state without reviewed rules cannot publish", async () => {
@@ -199,15 +215,10 @@ test("a paper that has ended does not cover for one that is valid", async () => 
 
 test("photos deleted after the approval take the offer back, and a decision counts for the same photos only", async () => {
   const seller = await t.signIn("Photos");
-  const [reviewer] = await make.reviewers();
   const { offerId } = await make.live(seller);
   await sql('update media set private_details = \'{"copyOf": "x"}\' where offer_id = $1', [offerId]);
   expect(await make.evaluate(offerId)).toBe("checking");
-  const allowed = await reviewer.post(`/staff/offers/${offerId}/decision`, {
-    check: "media",
-    result: "passed",
-    reason: "The seller took both",
-  });
+  const allowed = await make.decideCheck(offerId, "media");
   expect(allowed.body.status).toBe("live");
   const { rows } = await sql("select id from media where offer_id = $1 order by position", [offerId]);
   expect((await seller.delete(`/media/${rows[0].id}`)).status).toBe(204);
@@ -276,11 +287,7 @@ test("two rival claims proved at the same moment are both seen", async () => {
 test("a lost dispute removes the offer and names who decided", async () => {
   const { rivalOfferId, offerId } = await make.frozenProperty();
   const [reviewer] = await make.reviewers();
-  await reviewer.post(`/staff/offers/${rivalOfferId}/decision`, {
-    check: "dispute",
-    result: "failed",
-    reason: "The deed was cancelled in 2019",
-  });
+  await make.decideCheck(rivalOfferId, "dispute", "failed", "The deed was cancelled in 2019");
   expect(await make.statusOf(rivalOfferId)).toBe("removed");
   expect(await make.statusOf(offerId)).not.toBe("removed");
   const { rows } = await sql(
