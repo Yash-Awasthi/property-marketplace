@@ -1,5 +1,7 @@
+import { area } from "./format";
 /** Readable addresses with the id at the end. Only the kind and the locality go into the words, never the address. */
 import type { Language } from "./site";
+import { typeName } from "./text";
 
 export const PLACE_KINDS = {
   home: { one: "house", many: "houses", en: "Houses", hi: "मकान" },
@@ -80,3 +82,31 @@ export const placeHeading = (
   lang === "hi"
     ? `${placeName(lang, place)} में ${intent === "sale" ? "बिक्री" : "किराए"} के लिए ${PLACE_KINDS[type].hi}`
     : `${PLACE_KINDS[type].en} for ${intent} in ${placeName(lang, place)}`;
+
+/**
+ * The name of one property, for titles, headings, cards and the share picture: "2 BHK flat for sale in Shankar
+ * Nagar, Raipur". Land is named by its size. The price is not part of it, because it changes.
+ */
+export function homeName(
+  lang: Language,
+  home: { type: string; bedrooms?: number | null | undefined; areaSqft: number },
+  place: string,
+  intents: Intent[] = [],
+) {
+  const kind = typeName(lang, home.type);
+  const small = kind.toLowerCase();
+  const what =
+    home.type === "plot" || home.type === "farmland"
+      ? `${area(home.areaSqft, lang, home.type === "farmland")} ${small}`
+      : home.bedrooms
+        ? `${home.bedrooms} BHK ${small}`
+        : kind;
+  const sale = intents.includes("sale");
+  const rent = intents.includes("rent");
+  if (lang === "hi") {
+    const offered = sale && rent ? "बिक्री और किराए के लिए " : sale ? "बिक्री के लिए " : rent ? "किराए के लिए " : "";
+    return `${place} में ${offered}${what}`;
+  }
+  const offered = sale && rent ? " for sale and rent" : sale ? " for sale" : rent ? " for rent" : "";
+  return `${what}${offered} in ${place}`;
+}

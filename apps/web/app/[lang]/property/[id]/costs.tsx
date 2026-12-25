@@ -23,7 +23,10 @@ export function Costs({ seller, lang, property }: { seller: ShownSeller; lang: L
   const notGiven = t("Not given", "नहीं बताया");
 
   const brokerage: Line = {
-    name: t("Brokerage", "ब्रोकरेज"),
+    name:
+      seller.brokeragePaise === 0
+        ? t("No brokerage, says the seller", "विक्रेता के अनुसार ब्रोकरेज नहीं")
+        : t("Brokerage", "ब्रोकरेज"),
     paise: seller.brokeragePaise,
     to:
       seller.role === "broker"

@@ -2,6 +2,7 @@
 
 import dynamic from "next/dynamic";
 import { useEffect, useRef, useState } from "react";
+import { BlockedNote, useBlocked } from "@/components/blocked";
 import { Field, Problem } from "@/components/forms";
 import { usefulAct } from "@/components/install-hint";
 import type { Spot } from "@/components/map";
@@ -25,12 +26,15 @@ export function PropertyMap({
   at,
   shape,
   exact = true,
+  place,
 }: {
   lang: Language;
   at: Spot;
   shape: Spot[];
   /** False: `at` is the middle of the locality. */
   exact?: boolean;
+  /** The name of the locality, for the map of a place without a public pin. */
+  place?: string;
 }) {
   const t = pick(lang);
   const ref = useRef<HTMLDivElement>(null);
@@ -47,7 +51,6 @@ export function PropertyMap({
   }, []);
   const zoom = exact ? 16 : 14;
   const [points] = useState([{ id: null, at, label: exact ? t("Here", "यहाँ") : t("Locality", "इलाका") }]);
-  const spot = `${at[1]}/${at[0]}`;
   return (
     <div ref={ref} style={{ minHeight: mounted ? 380 : undefined }}>
       {wanted ? (
@@ -68,11 +71,7 @@ export function PropertyMap({
       )}
       <a
         className={styles.rera}
-        href={
-          exact
-            ? `https://www.openstreetmap.org/?mlat=${at[1]}&mlon=${at[0]}#map=17/${spot}`
-            : `https://www.openstreetmap.org/#map=${zoom}/${spot}`
-        }
+        href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(exact || !place ? `${at[1]},${at[0]}` : place)}`}
         rel="noreferrer"
         target="_blank"
       >
@@ -340,7 +339,18 @@ export function LandRecord({ lang, id }: { lang: Language; id: string }) {
   );
 }
 
-export function Contact({ lang, offerId, name }: { lang: Language; offerId: string; name: string }) {
+export function Contact({
+  lang,
+  offerId,
+  sellerId,
+  name,
+}: {
+  lang: Language;
+  offerId: string;
+  sellerId: string;
+  name: string;
+}) {
+  const blocked = useBlocked(sellerId);
   const t = pick(lang);
   const [open, setOpen] = useState(false);
   const [text, setText, forget] = useKept(
@@ -361,6 +371,7 @@ export function Contact({ lang, offerId, name }: { lang: Language; offerId: stri
   useEffect(() => {
     if (open) box.current?.focus();
   }, [open]);
+  if (blocked) return <BlockedNote lang={lang} />;
   if (!open) {
     return (
       <button

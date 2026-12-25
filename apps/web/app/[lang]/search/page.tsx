@@ -395,7 +395,11 @@ export default async function Search({ params, searchParams }: PageProps<"/[lang
       ],
     },
     { name: "seen", many: false, choices: [["1", t("Seen by our staff", "हमारे कर्मचारी ने देखी")]] },
-    { name: "noBrokerage", many: false, choices: [["1", t("No brokerage", "ब्रोकरेज नहीं")]] },
+    {
+      name: "noBrokerage",
+      many: false,
+      choices: [["1", t("No brokerage, says the seller", "विक्रेता के अनुसार ब्रोकरेज नहीं")]],
+    },
   ];
   const chips = Object.keys(filterNames)
     .filter((key) => chosen[key])

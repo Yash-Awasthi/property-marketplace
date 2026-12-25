@@ -122,6 +122,8 @@ type Both = { en: string[]; hi: string[] };
 
 export interface Property {
   movedTo?: string;
+  /** When the first of its offers was published. */
+  postedAt?: string | null;
   id: string;
   type: string;
   typedAddress: string;

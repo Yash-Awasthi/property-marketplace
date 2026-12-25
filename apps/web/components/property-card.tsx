@@ -1,6 +1,7 @@
 import { area, day, money, priceRange } from "@/lib/format";
+import { homeName } from "@/lib/paths";
 import type { Language } from "@/lib/site";
-import { pick, typeName } from "@/lib/text";
+import { pick } from "@/lib/text";
 import type { Variant } from "@/lib/types";
 import styles from "./property-card.module.css";
 
@@ -44,10 +45,12 @@ export function PropertyCard(props: Props) {
         ? rate(sale.low)
         : t(`${rate(sale.low)} to ${rate(sale.high)}`, `${rate(sale.low)} से ${rate(sale.high)}`)
       : null;
-  const rooms = props.bedrooms
-    ? t(`, ${props.bedrooms} ${props.bedrooms === 1 ? "bedroom" : "bedrooms"}`, `, ${props.bedrooms} बेडरूम`)
-    : "";
-  const what = `${typeName(lang, props.type)}${rooms}, ${props.place}`;
+  const what = homeName(
+    lang,
+    props,
+    props.place,
+    prices.map((price) => (price.rent ? "rent" : "sale")),
+  );
   return (
     <article className={`${styles.card} ${layout === "tile" ? styles.tile : styles.row}`}>
       <a href={props.href}>

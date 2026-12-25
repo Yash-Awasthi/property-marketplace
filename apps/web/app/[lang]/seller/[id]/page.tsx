@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { SellerBlocked } from "@/components/blocked";
 import { Page } from "@/components/page";
 import ui from "@/components/ui.module.css";
 import { answerTime } from "@/lib/answer-time";
@@ -54,6 +55,7 @@ export default async function Seller({ params }: PageProps<"/[lang]/seller/[id]"
   return (
     <Page lang={lang} path={`/seller/${id}`}>
       <h1>{seller.name}</h1>
+      <SellerBlocked lang={lang} sellerId={id} />
       <p className={ui.lead}>
         {roles.map((role) => roleName(lang, role)).join(", ")}. {t("Member since", "सदस्य")} {day(seller.since, lang)}
       </p>

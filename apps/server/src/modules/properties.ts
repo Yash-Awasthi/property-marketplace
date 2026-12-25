@@ -254,6 +254,8 @@ export async function properties(app: FastifyInstance) {
           },
       districtHi: await districtHi(db, property.stateCode, property.district),
       available: sellers.length > 0,
+      postedAt:
+        sellers.flatMap((offer) => offer.publishedAt ?? []).sort((a, b) => a.getTime() - b.getTime())[0] ?? null,
       frozen: property.status === "frozen",
       sellers,
       media,

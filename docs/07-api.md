@@ -159,6 +159,7 @@ Status: draft 2, 24 December 2026. Matches the code in `apps/server/src/modules`
 | GET `/dev/last-text` | Anyone | The last message to a number. Exists only in development |
 | DELETE `/me/blocks/{id}` | Signed in | Unblock a person |
 | PUT `/me/blocks/{id}` | Signed in | Block a person. Open calls with them end |
+| GET `/me/blocks` | Signed in | The people the person has blocked |
 | GET `/me/consents` | Signed in | Each purpose with yes, no or not asked |
 | POST `/me/consents` | Signed in | Say yes or no to a purpose |
 | POST `/me/contacts/changes/{id}/close-empty` | Signed in, with a fresh code | When the contact belongs to another account and one of the two is empty, close that one |
