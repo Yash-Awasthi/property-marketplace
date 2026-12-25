@@ -12,7 +12,7 @@ import { notify } from "../../notify.ts";
 import { settings } from "../../settings.ts";
 import { restrictForWarnings } from "../../standing.ts";
 import { refuseClaimed } from "../staff.ts";
-import { affectedBy, findOwn, lockSubject, numberParam, regroup } from "./shared.ts";
+import { APPEALS, affectedBy, findOwn, lockSubject, numberParam, regroup } from "./shared.ts";
 
 const hours = settings.complaint;
 const usualHours = hours.resolveDays * 24;
@@ -43,7 +43,7 @@ const isUrgent = (category: string) => CATEGORIES[category as Category] === hour
 const officer = env.GRIEVANCE_OFFICER || null;
 
 function inCharge(row: { category: string; urgentLoweredBy?: string | null }) {
-  const appeal = row.category === "account" || row.category === "removal";
+  const appeal = APPEALS.includes(row.category);
   const urgent = isUrgent(row.category) && !row.urgentLoweredBy;
   return { desk: appeal ? "appeals" : urgent ? "urgent" : "complaints", officer };
 }
@@ -238,10 +238,11 @@ export function complaints(app: FastifyInstance) {
           resolveBy: row.resolveBy,
           resolvedAt: row.resolvedAt,
           outcome: row.outcome,
+          aboutDecision: row.aboutDecision,
           replies,
           appeal: appeal ?? null,
           canAdd: reporter && !row.resolvedAt,
-          canAppeal: Boolean(row.resolvedAt && !appeal && request.person),
+          canAppeal: Boolean(row.resolvedAt && !appeal && !APPEALS.includes(row.category)),
         };
       }),
     );

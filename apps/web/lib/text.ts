@@ -75,6 +75,7 @@ export const statusName = label({
   not_upheld: ["Not agreed", "शिकायत सही नहीं"],
   kept: ["First decision kept", "पहला फ़ैसला कायम"],
   changed: ["Decision changed", "फ़ैसला बदला"],
+  decided: ["Decided", "तय हुआ"],
   active: ["Active", "सक्रिय"],
   restricted: ["Restricted", "सीमित"],
   suspended: ["Banned", "रोका गया"],
@@ -268,7 +269,11 @@ export const CATEGORIES = {
   service: ["A problem with this site", "इस साइट की समस्या"],
   other: ["Something else", "कुछ और"],
 } as const satisfies Record<string, Pair>;
-export const categoryName = label({ ...CATEGORIES, removal: ["Removed offer", "हटाया गया प्रस्ताव"] });
+export const categoryName = label({
+  ...CATEGORIES,
+  removal: ["Removed offer", "हटाया गया प्रस्ताव"],
+  decision: ["Decision of our team", "हमारी टीम का फ़ैसला"],
+});
 
 /** Reasons staff choose from. The person concerned sees the same text. */
 export const STAFF_REASONS = {

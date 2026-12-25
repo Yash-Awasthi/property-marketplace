@@ -4,28 +4,38 @@ import { asSystem } from "../../acting.ts";
 import { audit } from "../../audit.ts";
 import { now, sql, type Trx } from "../../db.ts";
 import { AppError } from "../../errors.ts";
-import { change, idParam, staff } from "../../http.ts";
+import { change, idParam, signedIn, staff } from "../../http.ts";
+import { addressOf, limit } from "../../limits.ts";
 import { notify } from "../../notify.ts";
 import { lift } from "../../standing.ts";
+import type { AfterCommit } from "../../take-down.ts";
 import { ownOffer } from "../offers.ts";
-import { askSecondPerson, refuseClaimed } from "../staff.ts";
-import { findOwn, numberParam } from "./shared.ts";
+import { askSecondPerson, refuseClaimed, undoDecision } from "../staff.ts";
+import { APPEALS, findOwn, numberParam } from "./shared.ts";
 
 export function appeals(app: FastifyInstance) {
+  /** Whoever made a report without an account asks with its code. */
   app.post("/complaints/:number/appeal", async (request, reply) => {
     const { number } = numberParam.parse(request.params);
-    const body = z.object({ reason: z.string().trim().min(10).max(2000) }).parse(request.body);
-    await change(request, async (trx, person) => {
-      const { row } = await findOwn(trx, request, number);
-      if (!row.resolvedAt || !row.decidedBy) throw new AppError("WRONG_STEP");
+    const body = z
+      .object({ reason: z.string().trim().min(10).max(2000), code: z.string().max(60).optional() })
+      .parse(request.body);
+    if (!body.code) signedIn(request);
+    await limit(app.db, `follow:${addressOf(request)}`, 60, 3600);
+    const save = async (trx: Trx) => {
+      const { row } = await findOwn(trx, request, number, body.code);
+      if (!row.resolvedAt || !row.decidedBy || APPEALS.includes(row.category)) throw new AppError("WRONG_STEP");
+      const raisedBy = request.person?.id ?? null;
       const saved = await trx
         .insertInto("complaintAppeal")
-        .values({ complaintId: row.id, raisedBy: person.id, reason: body.reason, firstReviewer: row.decidedBy })
+        .values({ complaintId: row.id, raisedBy, reason: body.reason, firstReviewer: row.decidedBy })
         .onConflict((conflict) => conflict.doNothing())
         .returning("complaintId")
         .executeTakeFirst();
       if (!saved) throw new AppError("WRONG_STEP");
-    });
+    };
+    if (request.person) await change(request, save);
+    else await asSystem(() => app.db.transaction().execute(save));
     return reply.status(201).send({ number });
   });
 
@@ -84,7 +94,8 @@ export function appeals(app: FastifyInstance) {
     const body = z
       .object({ outcome: z.enum(["kept", "changed"]), reason: z.string().trim().min(5).max(2000) })
       .parse(request.body);
-    return change(request, async (trx, person) => {
+    let files: AfterCommit | null = null;
+    const answer = await change(request, async (trx, person) => {
       const row = await trx
         .selectFrom("complaintAppeal")
         .innerJoin("complaint", "complaint.id", "complaintAppeal.complaintId")
@@ -95,6 +106,7 @@ export function appeals(app: FastifyInstance) {
           "complaint.category",
           "complaint.subjectType",
           "complaint.subjectId",
+          "complaint.aboutDecision",
           "complaintAppeal.firstReviewer",
           "complaintAppeal.raisedBy",
         ])
@@ -128,12 +140,16 @@ export function appeals(app: FastifyInstance) {
       if (body.outcome === "changed" && row.category === "removal" && row.subjectId) {
         await bringBack(trx, row.subjectId);
       } else if (body.outcome === "changed" && row.category === "account") {
-        approvalId = await undoStanding(trx, person.id, row.raisedBy, body.reason);
+        approvalId = await undoStanding(trx, person.id, row.raisedBy!, body.reason);
+      } else if (body.outcome === "changed" && row.aboutDecision && row.subjectId) {
+        files = await undoDecision(trx, person, row.aboutDecision, row.subjectId, body.reason);
       }
       await audit(trx, person.id, `appeal.${body.outcome}`, { type: "complaint", id: row.id }, body.reason, { number });
-      await notify(trx, row.raisedBy, "complaints", "appeal_decided", `appeal:${row.id}`, { number });
+      if (row.raisedBy) await notify(trx, row.raisedBy, "complaints", "appeal_decided", `appeal:${row.id}`, { number });
       return { outcome: body.outcome, ...(approvalId && { approvalId }) };
     });
+    await (files as AfterCommit | null)?.();
+    return answer;
   });
 }
 

@@ -115,6 +115,7 @@ const DONE: Record<string, Pair> = {
   not_upheld: ["not agreed", "सही नहीं मानी"],
   changed: ["decision changed", "फ़ैसला बदला"],
   kept: ["decision stays", "फ़ैसला वही रहा"],
+  decided: ["decided by staff", "स्टाफ़ ने तय किया"],
   kept_safe: ["kept safe", "सुरक्षित रखा"],
   information_given: ["information given", "जानकारी दी"],
   removed: ["removed", "हटाया गया"],

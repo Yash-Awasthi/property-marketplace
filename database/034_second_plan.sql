@@ -10,6 +10,8 @@ alter table document add column page_count int;
 create index rate_limit_resets on rate_limit (resets_at);
 -- The action in the record of decisions that an appeal is about.
 alter table complaint add column about_decision text;
+-- Whoever made a report without an account appeals with its code.
+alter table complaint_appeal alter column raised_by drop not null;
 
 alter table staff_approval add column ends_at timestamptz not null default now() + interval '30 days';
 create unique index staff_approval_waiting on staff_approval (action, subject_id) where decision is null;

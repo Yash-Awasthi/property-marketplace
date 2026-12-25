@@ -30,7 +30,25 @@ export const Facts = ({ rows }: { rows: [string, ReactNode][] }) => (
   </dl>
 );
 
-export function ComplaintRow({ lang, row }: { lang: Language; row: Row }) {
+interface Queued {
+  number: number;
+  category: string;
+  description: string;
+  acknowledgedAt: string | null;
+  acknowledgeBy: string;
+  resolveBy: string;
+}
+
+interface Appealed {
+  number: number;
+  category: string;
+  aboutDecision: string | null;
+  outcome: string | null;
+  reason: string;
+  firstReviewer: string;
+}
+
+export function ComplaintRow({ lang, row }: { lang: Language; row: Queued }) {
   const t = pick(lang);
   const due = new Date(row.acknowledgedAt ? row.resolveBy : row.acknowledgeBy);
   return (
@@ -50,7 +68,17 @@ export function ComplaintRow({ lang, row }: { lang: Language; row: Row }) {
   );
 }
 
-export function AppealRow({ lang, row, done, myId }: { lang: Language; row: Row; done: () => void; myId: string }) {
+export function AppealRow({
+  lang,
+  row,
+  done,
+  myId,
+}: {
+  lang: Language;
+  row: Appealed;
+  done: () => void;
+  myId: string;
+}) {
   const t = pick(lang);
   const { say } = useContext(Around);
   return (
@@ -64,6 +92,14 @@ export function AppealRow({ lang, row, done, myId }: { lang: Language; row: Row;
           [t("Appeal", "अपील"), row.reason],
         ]}
       />
+      {row.aboutDecision === "media.remove" && (
+        <p className={ui.note}>
+          {t(
+            "The file is already gone. If you change the decision, the seller is asked to send it again.",
+            "फ़ाइल पहले ही हट चुकी है। फ़ैसला बदलने पर विक्रेता से उसे दोबारा भेजने को कहा जाता है।",
+          )}
+        </p>
+      )}
       {row.firstReviewer === myId ? (
         <p>
           {t("You made the first decision, so somebody else must decide.", "पहला फ़ैसला आपका था, इसलिए कोई और तय करेगा।")}

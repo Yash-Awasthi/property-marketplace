@@ -101,7 +101,8 @@ test("one photo is hidden, brought back and removed", async () => {
   ).toBe("SECOND_PERSON");
   expect((await answer(appealed.body.number)).status).toBe(200);
 
-  expect((await second.post(url, { action: "show", reason: "mistake" })).status).toBe(200);
+  // The change itself showed the photo again.
+  expect((await second.post(url, { action: "show", reason: "mistake" })).body.code).toBe("WRONG_STEP");
   expect(await shown()).toBe(true);
   expect((await t.client().get(address)).status).toBe(200);
   expect((await seller.post(`/decisions/${file.id}/appeal`, APPEAL)).body.code).toBe("WRONG_STEP");

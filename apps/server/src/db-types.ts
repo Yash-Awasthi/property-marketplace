@@ -220,7 +220,7 @@ export interface ComplaintAppeal {
   decidedAt: Timestamp | null;
   firstReviewer: string;
   outcome: string | null;
-  raisedBy: string;
+  raisedBy: string | null;
   reason: string;
   reviewerId: string | null;
 }

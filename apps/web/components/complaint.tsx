@@ -25,11 +25,25 @@ export interface ComplaintReply {
   resolveBy: string;
   resolvedAt: string | null;
   outcome: string | null;
+  aboutDecision?: string | null;
   replies: { body: string; createdAt: string; fromStaff: boolean }[];
   appeal: { reason: string; outcome: string | null; createdAt: string; decidedAt: string | null } | null;
   canAdd?: boolean;
   canAppeal: boolean;
 }
+
+/** What a changed decision does, by the action that was appealed. */
+const UNDONE: Record<string, [en: string, hi: string]> = {
+  "media.hide": ["The picture is public again.", "तस्वीर फिर से सबको दिखती है।"],
+  "media.remove": ["The file is gone. Please send it again.", "फ़ाइल हट चुकी है। उसे दोबारा भेजें।"],
+  "review.hide": ["The review is shown again.", "समीक्षा फिर से दिखती है।"],
+  "locality_review.hide": ["The review is shown again.", "समीक्षा फिर से दिखती है।"],
+  "offer.pause": [
+    "The offer is checked again and goes live if all is well.",
+    "प्रस्ताव की दोबारा जाँच होती है और सब ठीक होने पर वह फिर दिखेगा।",
+  ],
+  "property.freeze": ["The freeze has ended.", "संपत्ति पर लगी रोक हट गई है।"],
+};
 
 const DESKS: Record<"urgent" | "complaints" | "appeals", [en: string, hi: string]> = {
   urgent: ["Urgent desk", "तुरंत कार्रवाई वाली टीम"],
@@ -119,6 +133,9 @@ export function ComplaintView({ lang, complaint }: { lang: Language; complaint: 
           {complaint.appeal.outcome
             ? statusName(lang, complaint.appeal.outcome)
             : t("a different reviewer is deciding", "दूसरा जाँचकर्ता फ़ैसला करेगा")}
+          {complaint.appeal.outcome === "changed" && UNDONE[complaint.aboutDecision ?? ""] && (
+            <> {t(...UNDONE[complaint.aboutDecision ?? ""]!)}</>
+          )}
         </p>
       )}
     </div>

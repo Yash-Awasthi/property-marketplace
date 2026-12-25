@@ -30,7 +30,7 @@ const CODES = [
   "other",
 ] as const;
 
-const act = <A extends readonly [string, ...string[]]>(actions: A) =>
+const act = <const A extends readonly [string, ...string[]]>(actions: A) =>
   z.object({ action: z.enum(actions), reason: z.enum(CODES), note: z.string().trim().max(1000).optional() });
 
 /** Starts the closed reason of an offer that staff paused, so it is told apart from the other pauses. */
@@ -348,42 +348,129 @@ async function changeFiles<T>(
   return body;
 }
 
+type Act<A extends string> = { action: A; reason: (typeof CODES)[number]; note?: string | undefined };
+
+async function actOnFile(
+  trx: Trx,
+  person: Person,
+  id: string,
+  body: Act<"hide" | "remove" | "show">,
+): Promise<[{ done: string }, AfterCommit]> {
+  const file = await trx
+    .selectFrom("media")
+    .innerJoin("offer", "offer.id", "media.offerId")
+    .where("media.id", "=", id)
+    .select(["media.offerId", "media.rejectedReason", "offer.sellerId", "offer.propertyId"])
+    .forUpdate("media")
+    .executeTakeFirst();
+  if (!file) throw new AppError("NOT_FOUND");
+  await refuseOwnCase(trx, person, file.sellerId, file.propertyId);
+  // What a legal order keeps is left alone.
+  if (["kept_aside", "removed_by_order"].includes(file.rejectedReason ?? "")) throw new AppError("WRONG_STEP");
+
+  let files: AfterCommit;
+  if (body.action === "show") files = await bringBackMedia(trx, id);
+  else if (body.action === "hide") files = await hideMedia(trx, id, { by: person.id, reason: body.reason });
+  else {
+    files = await removeMedia(trx, id);
+    await notify(trx, file.sellerId, "offers", "photo_hidden", `removed:${id}`, { offerId: file.offerId });
+  }
+  await record(trx, person, {
+    action: `media.${body.action}`,
+    type: "media",
+    id,
+    code: body.reason,
+    note: body.note,
+    told: [file.sellerId],
+    propertyId: file.propertyId,
+  });
+  return [{ done: body.action }, files];
+}
+
+async function actOnReview(trx: Trx, person: Person, id: string, body: Act<"hide" | "show">) {
+  const review = await trx
+    .selectFrom("review")
+    .where("id", "=", id)
+    .select(["authorId", "subjectId", "hiddenReason"])
+    .forUpdate()
+    .executeTakeFirst();
+  if (!review) throw new AppError("NOT_FOUND");
+  await refuseOwnCase(trx, person, review.authorId);
+  await refuseOwnCase(trx, person, review.subjectId);
+  const hide = body.action === "hide";
+  if (hide === (review.hiddenReason !== null)) throw new AppError("WRONG_STEP");
+  await trx
+    .updateTable("review")
+    .set({
+      hiddenReason: hide ? body.reason : null,
+      hiddenAt: hide ? now : null,
+      hiddenBy: hide ? person.id : null,
+    })
+    .where("id", "=", id)
+    .execute();
+  await sellerChanged(trx, review.subjectId);
+  if (hide) {
+    await notify(trx, review.authorId, "offers", "review_hidden", `review:${id}:${Date.now()}`, { reviewId: id });
+  }
+  await record(trx, person, {
+    action: `review.${body.action}`,
+    type: "review",
+    id,
+    code: body.reason,
+    note: body.note,
+    told: [review.authorId],
+  });
+  return { done: body.action };
+}
+
+async function actOnPlaceReview(trx: Trx, person: Person, id: string, body: Act<"hide" | "show">) {
+  const review = await trx
+    .selectFrom("localityReview")
+    .where("id", "=", id)
+    .select(["authorId", "localityId", "state"])
+    .forUpdate()
+    .executeTakeFirst();
+  if (!review) throw new AppError("NOT_FOUND");
+  await refuseOwnCase(trx, person, review.authorId);
+  const hide = body.action === "hide";
+  if (review.state === (hide ? "hidden" : "shown")) throw new AppError("WRONG_STEP");
+  await trx
+    .updateTable("localityReview")
+    .set({
+      state: hide ? "hidden" : "shown",
+      hiddenReason: hide ? body.reason : null,
+      decidedBy: person.id,
+      decidedAt: now,
+    })
+    .where("id", "=", id)
+    .execute();
+  const placeId = review.localityId;
+  if (hide) {
+    await notify(trx, review.authorId, "offers", "place_review_hidden", `place-review:${id}:${Date.now()}`, {
+      placeId,
+      reason: body.reason,
+    });
+  }
+  // Letting a waiting review through takes no decision back.
+  const action = !hide && review.state === "waiting" ? "approve" : body.action;
+  await record(trx, person, {
+    action: `locality_review.${action}`,
+    type: "locality_review",
+    id,
+    code: body.reason,
+    note: body.note,
+    told: [review.authorId],
+    placeId,
+  });
+  return { done: body.action };
+}
+
 function fileActions(app: FastifyInstance) {
   app.post("/staff/media/:id/action", async (request) => {
     staff(request, "reviewer");
     const { id } = idParam.parse(request.params);
     const body = act(["hide", "remove", "show"]).parse(request.body);
-    return changeFiles(request, async (trx, person) => {
-      const file = await trx
-        .selectFrom("media")
-        .innerJoin("offer", "offer.id", "media.offerId")
-        .where("media.id", "=", id)
-        .select(["media.offerId", "media.rejectedReason", "offer.sellerId", "offer.propertyId"])
-        .forUpdate("media")
-        .executeTakeFirst();
-      if (!file) throw new AppError("NOT_FOUND");
-      await refuseOwnCase(trx, person, file.sellerId, file.propertyId);
-      // What a legal order keeps is left alone.
-      if (["kept_aside", "removed_by_order"].includes(file.rejectedReason ?? "")) throw new AppError("WRONG_STEP");
-
-      let files: AfterCommit;
-      if (body.action === "show") files = await bringBackMedia(trx, id);
-      else if (body.action === "hide") files = await hideMedia(trx, id, { by: person.id, reason: body.reason });
-      else {
-        files = await removeMedia(trx, id);
-        await notify(trx, file.sellerId, "offers", "photo_hidden", `removed:${id}`, { offerId: file.offerId });
-      }
-      await record(trx, person, {
-        action: `media.${body.action}`,
-        type: "media",
-        id,
-        code: body.reason,
-        note: body.note,
-        told: [file.sellerId],
-        propertyId: file.propertyId,
-      });
-      return [{ done: body.action }, files];
-    });
+    return changeFiles(request, (trx, person) => actOnFile(trx, person, id, body));
   });
 }
 
@@ -392,41 +479,7 @@ function reviewActions(app: FastifyInstance) {
     staff(request, "reviewer");
     const { id } = idParam.parse(request.params);
     const body = act(["hide", "show"]).parse(request.body);
-    return change(request, async (trx, person) => {
-      const review = await trx
-        .selectFrom("review")
-        .where("id", "=", id)
-        .select(["authorId", "subjectId", "hiddenReason"])
-        .forUpdate()
-        .executeTakeFirst();
-      if (!review) throw new AppError("NOT_FOUND");
-      await refuseOwnCase(trx, person, review.authorId);
-      await refuseOwnCase(trx, person, review.subjectId);
-      const hide = body.action === "hide";
-      if (hide === (review.hiddenReason !== null)) throw new AppError("WRONG_STEP");
-      await trx
-        .updateTable("review")
-        .set({
-          hiddenReason: hide ? body.reason : null,
-          hiddenAt: hide ? now : null,
-          hiddenBy: hide ? person.id : null,
-        })
-        .where("id", "=", id)
-        .execute();
-      await sellerChanged(trx, review.subjectId);
-      if (hide) {
-        await notify(trx, review.authorId, "offers", "review_hidden", `review:${id}:${Date.now()}`, { reviewId: id });
-      }
-      await record(trx, person, {
-        action: `review.${body.action}`,
-        type: "review",
-        id,
-        code: body.reason,
-        note: body.note,
-        told: [review.authorId],
-      });
-      return { done: body.action };
-    });
+    return change(request, (trx, person) => actOnReview(trx, person, id, body));
   });
 }
 
@@ -459,48 +512,51 @@ function placeReviewActions(app: FastifyInstance) {
     staff(request, "reviewer");
     const { id } = idParam.parse(request.params);
     const body = act(["hide", "show"]).parse(request.body);
-    return change(request, async (trx, person) => {
-      const review = await trx
-        .selectFrom("localityReview")
-        .where("id", "=", id)
-        .select(["authorId", "localityId", "state"])
-        .forUpdate()
-        .executeTakeFirst();
-      if (!review) throw new AppError("NOT_FOUND");
-      await refuseOwnCase(trx, person, review.authorId);
-      const hide = body.action === "hide";
-      if (review.state === (hide ? "hidden" : "shown")) throw new AppError("WRONG_STEP");
-      await trx
-        .updateTable("localityReview")
-        .set({
-          state: hide ? "hidden" : "shown",
-          hiddenReason: hide ? body.reason : null,
-          decidedBy: person.id,
-          decidedAt: now,
-        })
-        .where("id", "=", id)
-        .execute();
-      const placeId = review.localityId;
-      if (hide) {
-        await notify(trx, review.authorId, "offers", "place_review_hidden", `place-review:${id}:${Date.now()}`, {
-          placeId,
-          reason: body.reason,
-        });
-      }
-      // Letting a waiting review through takes no decision back.
-      const action = !hide && review.state === "waiting" ? "approve" : body.action;
-      await record(trx, person, {
-        action: `locality_review.${action}`,
-        type: "locality_review",
-        id,
-        code: body.reason,
-        note: body.note,
-        told: [review.authorId],
-        placeId,
-      });
-      return { done: body.action };
-    });
+    return change(request, (trx, person) => actOnPlaceReview(trx, person, id, body));
   });
+}
+
+async function actOnOffer(trx: Trx, person: Person, id: string, body: Act<"pause" | "resume" | "remove">) {
+  const offer = await trx
+    .selectFrom("offer")
+    .where("id", "=", id)
+    .select(["sellerId", "propertyId", "status", "closedReason"])
+    .forUpdate()
+    .executeTakeFirst();
+  if (!offer) throw new AppError("NOT_FOUND");
+  await refuseOwnCase(trx, person, offer.sellerId, offer.propertyId);
+  const paused = offer.status === "paused" && Boolean(offer.closedReason?.startsWith(BY_STAFF));
+  const open = (OPEN as readonly string[]).includes(offer.status);
+  if (body.action === "resume" ? !paused : !open || (body.action === "pause" && paused)) {
+    throw new AppError("WRONG_STEP");
+  }
+  const data = { offerId: id, reason: body.reason };
+
+  if (body.action === "remove") {
+    await setStatus(trx, id, "removed", body.reason);
+    await notify(trx, offer.sellerId, "offers", "offer_removed", `removed:${id}`, data);
+  } else if (body.action === "pause") {
+    await setStatus(trx, id, "paused", BY_STAFF + body.reason);
+    await notify(trx, offer.sellerId, "offers", "offer_hidden", `paused:${id}:${Date.now()}`, {
+      ...data,
+      check: "paused_by_staff",
+    });
+  } else {
+    await setStatus(trx, id, "checking");
+    await evaluateOffer(trx, id);
+  }
+  // The appeal of a removed offer looks for this action by its name.
+  await record(trx, person, {
+    action: `offer.${body.action}`,
+    type: "offer",
+    id,
+    code: body.reason,
+    note: body.note,
+    told: [offer.sellerId],
+    propertyId: offer.propertyId,
+  });
+  const { status } = await trx.selectFrom("offer").where("id", "=", id).select("status").executeTakeFirstOrThrow();
+  return { status };
 }
 
 function offerActions(app: FastifyInstance) {
@@ -508,49 +564,60 @@ function offerActions(app: FastifyInstance) {
     staff(request, "reviewer");
     const { id } = idParam.parse(request.params);
     const body = act(["pause", "resume", "remove"]).parse(request.body);
-    return change(request, async (trx, person) => {
-      const offer = await trx
-        .selectFrom("offer")
-        .where("id", "=", id)
-        .select(["sellerId", "propertyId", "status", "closedReason"])
-        .forUpdate()
-        .executeTakeFirst();
-      if (!offer) throw new AppError("NOT_FOUND");
-      await refuseOwnCase(trx, person, offer.sellerId, offer.propertyId);
-      const paused = offer.status === "paused" && Boolean(offer.closedReason?.startsWith(BY_STAFF));
-      const open = (OPEN as readonly string[]).includes(offer.status);
-      if (body.action === "resume" ? !paused : !open || (body.action === "pause" && paused)) {
-        throw new AppError("WRONG_STEP");
-      }
-      const data = { offerId: id, reason: body.reason };
-
-      if (body.action === "remove") {
-        await setStatus(trx, id, "removed", body.reason);
-        await notify(trx, offer.sellerId, "offers", "offer_removed", `removed:${id}`, data);
-      } else if (body.action === "pause") {
-        await setStatus(trx, id, "paused", BY_STAFF + body.reason);
-        await notify(trx, offer.sellerId, "offers", "offer_hidden", `paused:${id}:${Date.now()}`, {
-          ...data,
-          check: "paused_by_staff",
-        });
-      } else {
-        await setStatus(trx, id, "checking");
-        await evaluateOffer(trx, id);
-      }
-      // The appeal of a removed offer looks for this action by its name.
-      await record(trx, person, {
-        action: `offer.${body.action}`,
-        type: "offer",
-        id,
-        code: body.reason,
-        note: body.note,
-        told: [offer.sellerId],
-        propertyId: offer.propertyId,
-      });
-      const { status } = await trx.selectFrom("offer").where("id", "=", id).select("status").executeTakeFirstOrThrow();
-      return { status };
-    });
+    return change(request, (trx, person) => actOnOffer(trx, person, id, body));
   });
+}
+
+async function actOnProperty(trx: Trx, person: Person, id: string, body: Act<"freeze" | "release">) {
+  // Offers before the property, in the order the checks lock them.
+  const offers = await trx
+    .selectFrom("offer")
+    .where("propertyId", "=", id)
+    .where("status", "in", [...OPEN])
+    .select(["id", "sellerId"])
+    .orderBy("id")
+    .forUpdate()
+    .execute();
+  const property = await trx
+    .selectFrom("property")
+    .where("id", "=", id)
+    .select("status")
+    .forUpdate()
+    .executeTakeFirst();
+  if (!property) throw new AppError("NOT_FOUND");
+  await refuseOwnCase(trx, person, null, id);
+  const freeze = body.action === "freeze";
+  if (property.status !== (freeze ? "open" : "frozen")) throw new AppError("WRONG_STEP");
+  const status = freeze ? "frozen" : "open";
+  await trx.updateTable("property").set({ status, updatedAt: now }).where("id", "=", id).execute();
+
+  if (!freeze && offers.length) {
+    // Without this decision two proven owners would freeze it again at once.
+    const decided = { result: "passed" as const, reason: body.reason, decidedBy: person.id, evidence: null };
+    await trx
+      .insertInto("offerCheck")
+      .values(offers.map((offer) => ({ offerId: offer.id, kind: "dispute", decidedAt: now, ...decided })))
+      .onConflict((conflict) =>
+        conflict.columns(["offerId", "kind"]).doUpdateSet({ ...decided, decidedAt: now, updatedAt: now }),
+      )
+      .execute();
+  }
+  for (const offer of offers) await evaluateOffer(trx, offer.id);
+  const sellers = [...new Set(offers.map((offer) => offer.sellerId))];
+  if (freeze) {
+    for (const seller of sellers) {
+      await notify(trx, seller, "offers", "property_paused", `freeze:${id}:${Date.now()}`, { propertyId: id });
+    }
+  }
+  await record(trx, person, {
+    action: `property.${body.action}`,
+    type: "property",
+    id,
+    code: body.reason,
+    note: body.note,
+    told: sellers,
+  });
+  return { status };
 }
 
 function propertyActions(app: FastifyInstance) {
@@ -558,59 +625,47 @@ function propertyActions(app: FastifyInstance) {
     staff(request, "reviewer");
     const { id } = idParam.parse(request.params);
     const body = act(["freeze", "release"]).parse(request.body);
-    return change(request, async (trx, person) => {
-      // Offers before the property, in the order the checks lock them.
-      const offers = await trx
-        .selectFrom("offer")
-        .where("propertyId", "=", id)
-        .where("status", "in", [...OPEN])
-        .select(["id", "sellerId"])
-        .orderBy("id")
-        .forUpdate()
-        .execute();
-      const property = await trx
-        .selectFrom("property")
-        .where("id", "=", id)
-        .select("status")
-        .forUpdate()
-        .executeTakeFirst();
-      if (!property) throw new AppError("NOT_FOUND");
-      await refuseOwnCase(trx, person, null, id);
-      const freeze = body.action === "freeze";
-      if (property.status !== (freeze ? "open" : "frozen")) throw new AppError("WRONG_STEP");
-      const status = freeze ? "frozen" : "open";
-      await trx.updateTable("property").set({ status, updatedAt: now }).where("id", "=", id).execute();
-
-      if (!freeze && offers.length) {
-        // Without this decision two proven owners would freeze it again at once.
-        const decided = { result: "passed" as const, reason: body.reason, decidedBy: person.id, evidence: null };
-        await trx
-          .insertInto("offerCheck")
-          .values(offers.map((offer) => ({ offerId: offer.id, kind: "dispute", decidedAt: now, ...decided })))
-          .onConflict((conflict) =>
-            conflict.columns(["offerId", "kind"]).doUpdateSet({ ...decided, decidedAt: now, updatedAt: now }),
-          )
-          .execute();
-      }
-      for (const offer of offers) await evaluateOffer(trx, offer.id);
-      const sellers = [...new Set(offers.map((offer) => offer.sellerId))];
-      if (freeze) {
-        for (const seller of sellers) {
-          await notify(trx, seller, "offers", "property_paused", `freeze:${id}:${Date.now()}`, { propertyId: id });
-        }
-      }
-      await record(trx, person, {
-        action: `property.${body.action}`,
-        type: "property",
-        id,
-        code: body.reason,
-        note: body.note,
-        told: sellers,
-      });
-      return { status };
-    });
+    return change(request, (trx, person) => actOnProperty(trx, person, id, body));
   });
 }
+
+/**
+ * Takes a decision back after a second reviewer changed it, unless that was done already.
+ * A removed file is gone, so there is nothing to take back.
+ */
+export async function undoDecision(
+  trx: Trx,
+  person: Person,
+  about: string,
+  id: string,
+  note: string,
+): Promise<AfterCommit | null> {
+  const last = await lastDecision(trx, id);
+  if (!last || UNDONE.includes(last.action)) return null;
+  const body = { reason: "mistake" as const, note };
+  if (about === "media.hide") return (await actOnFile(trx, person, id, { ...body, action: "show" }))[1];
+  if (about === "review.hide") await actOnReview(trx, person, id, { ...body, action: "show" });
+  if (about === "locality_review.hide") await actOnPlaceReview(trx, person, id, { ...body, action: "show" });
+  if (about === "property.freeze") await actOnProperty(trx, person, id, { ...body, action: "release" });
+  if (about === "offer.pause") {
+    // The seller may have closed it since. Then there is nothing to resume.
+    await actOnOffer(trx, person, id, { ...body, action: "resume" }).catch((error) => {
+      if (!(error instanceof AppError && error.code === "WRONG_STEP")) throw error;
+    });
+  }
+  return null;
+}
+
+const lastDecision = (trx: Trx, id: string) =>
+  asSystem(() =>
+    trx
+      .selectFrom("auditEvent")
+      .where("subjectId", "=", id)
+      .where("action", "in", [...APPEALABLE, ...UNDONE])
+      .orderBy("id", "desc")
+      .select(["action", "actorId", "subjectType", "reason", "details", "recordedAt"])
+      .executeTakeFirst(),
+  );
 
 /**
  * A decision made here has no report to appeal, so one is opened with the decision
@@ -622,15 +677,7 @@ function appealDecisions(app: FastifyInstance) {
     const body = z.object({ reason: z.string().trim().min(10).max(2000) }).parse(request.body);
     const saved = await change(request, async (trx, person) => {
       await sql`select pg_advisory_xact_lock(hashtext(${id}))`.execute(trx);
-      const decision = await asSystem(() =>
-        trx
-          .selectFrom("auditEvent")
-          .where("subjectId", "=", id)
-          .where("action", "in", [...APPEALABLE, ...UNDONE])
-          .orderBy("id", "desc")
-          .select(["action", "actorId", "subjectType", "reason", "details", "recordedAt"])
-          .executeTakeFirst(),
-      );
+      const decision = await lastDecision(trx, id);
       const told = (decision?.details as { told?: string[] } | undefined)?.told ?? [];
       if (!decision?.actorId || !told.includes(person.id)) throw new AppError("NOT_FOUND");
       if (UNDONE.includes(decision.action)) throw new AppError("WRONG_STEP");
@@ -647,7 +694,8 @@ function appealDecisions(app: FastifyInstance) {
         .insertInto("complaint")
         .values({
           raisedBy: person.id,
-          category: "other",
+          category: "decision",
+          aboutDecision: decision.action,
           subjectType: decision.subjectType,
           subjectId: id,
           description: `${decision.action}: ${decision.reason}`,
@@ -656,7 +704,7 @@ function appealDecisions(app: FastifyInstance) {
           acknowledgedAt: now,
           resolvedAt: now,
           decidedBy: decision.actorId,
-          outcome: "upheld",
+          outcome: "decided",
         })
         .returning(["id", "number"])
         .executeTakeFirstOrThrow();
