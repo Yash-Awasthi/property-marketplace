@@ -15,6 +15,7 @@ interface Lead {
   id: string;
   state: string;
   closedReason: string | null;
+  byHand: boolean;
   waits: boolean;
   since: string;
   buyerName: string;
@@ -183,6 +184,7 @@ function LeadList({ lang, query, filtered, seen }: ListProps) {
 function Entry({ lang, lead }: { lang: Language; lead: Lead }) {
   const t = pick(lang);
   const [saved, setSaved] = useState({ state: lead.state, closedReason: lead.closedReason });
+  const [byHand, setByHand] = useState(lead.byHand);
   const [state, setState] = useState(lead.state);
   const [reason, setReason] = useState(lead.closedReason ?? "");
   const [open, setOpen] = useState(false);
@@ -193,6 +195,7 @@ function Entry({ lang, lead }: { lang: Language; lead: Lead }) {
     run(async () => {
       const body = { state, ...(state === "closed" && { closedReason: reason }) };
       setSaved(await api<typeof saved>(`/leads/${lead.id}/state`, { method: "PUT", body }));
+      setByHand(true);
     });
   };
   return (
@@ -250,6 +253,21 @@ function Entry({ lang, lead }: { lang: Language; lead: Lead }) {
           </button>
         )}
       </form>
+      {byHand && (
+        <button
+          type="button"
+          className={`${ui.button} ${ui.quiet}`}
+          disabled={busy}
+          onClick={() =>
+            run(async () => {
+              await api(`/leads/${lead.id}/state`, { method: "DELETE" });
+              setByHand(false);
+            })
+          }
+        >
+          {t("Let the state follow the chat again", "स्थिति फिर बातचीत के हिसाब से बदलने दें")}
+        </button>
+      )}
       <Problem error={error} lang={lang} />
       <details onToggle={(event) => event.currentTarget.open && setOpen(true)}>
         <summary>

@@ -2,8 +2,9 @@
 import type { FastifyRequest } from "fastify";
 import { asSystem, bySystem } from "./acting.ts";
 import { keyedHash, same } from "./crypto.ts";
-import { type Db, type RawBuilder, sql } from "./db.ts";
-import { addressOf } from "./limits.ts";
+import { type Db, type RawBuilder, sql, type Trx } from "./db.ts";
+import { AppError } from "./errors.ts";
+import { addressOf, limit } from "./limits.ts";
 import { notify } from "./notify.ts";
 import { settings } from "./settings.ts";
 import { isRobot } from "./views.ts";
@@ -50,13 +51,31 @@ async function chooseAdvert(
   return { ...found, label: "advert", why: localities ? "place" : "search", token: tokenOf(found.id).toString("hex") };
 }
 
+/** So many paid views a day come from one part of a network, a /24 of IPv4 or a /48 of IPv6. */
+const PAID_PER_NETWORK = 20;
+const network = (request: FastifyRequest) => {
+  const address = addressOf(request);
+  return address.includes(":") ? address.split(":").slice(0, 3).join(":") : address.split(".").slice(0, 3).join(".");
+};
+/** Without the browser's name: a robot can change it for each load. */
+const visitorOf = (who: string) => keyedHash(`advert-view|${dayName()}|${who}`);
+
+/** A first message about an offer counts for its advert, if the person saw that today. */
+export const countContact = bySystem(async (trx: Trx, request: FastifyRequest, offerId: string) => {
+  const seen = [request.person!.id, addressOf(request)].map(visitorOf);
+  await sql`insert into campaign_day (campaign_id, day, views, spent_paise, contacts)
+    select c.id, ${today}, 0, 0, 1 from campaign c where c.offer_id = ${offerId} and exists (
+      select 1 from campaign_view v where v.campaign_id = c.id and v.day = ${today}
+        and v.visitor in (${seen[0]}, ${seen[1]}))
+    on conflict (campaign_id, day) do update set contacts = campaign_day.contacts + 1`.execute(trx);
+});
+
 /** True when it was counted and charged. */
 export async function countAdvert(db: Db, request: FastifyRequest, id: string, token: string): Promise<boolean> {
   if (isRobot(request.headers["user-agent"]) || !same(tokenOf(id), Buffer.from(token, "hex"))) return false;
   const person = request.person?.id ?? null;
-  // Without the browser's name: a robot can change it for each load.
-  const visitor = keyedHash(`advert-view|${dayName()}|${person ?? addressOf(request)}`);
-  return asSystem(() =>
+  const visitor = visitorOf(person ?? addressOf(request));
+  const counted = asSystem(() =>
     db.transaction().execute(async (trx) => {
       const { rows } = await sql<{ cost: number }>`
         with open as (select c.id, ${cost} as cost from campaign c
@@ -67,12 +86,18 @@ export async function countAdvert(db: Db, request: FastifyRequest, id: string, t
         from open join fresh on fresh.campaign_id = open.id where c.id = open.id
         returning open.cost::float8 as cost`.execute(trx);
       if (!rows[0]) return false;
+      // Only what is charged counts, so the refusal takes the charge back with it.
+      await limit(trx, `advert-paid:${network(request)}`, PAID_PER_NETWORK, 86_400);
       await sql`insert into campaign_day (campaign_id, day, views, spent_paise) values (${id}, ${today}, 1, ${rows[0].cost}::bigint)
         on conflict (campaign_id, day) do update set views = campaign_day.views + 1,
           spent_paise = campaign_day.spent_paise + excluded.spent_paise`.execute(trx);
       return true;
     }),
   );
+  return counted.catch((error) => {
+    if (error instanceof AppError && error.code === "TOO_MANY") return false;
+    throw error;
+  });
 }
 
 /** An advert whose registration has ended is not shown from that moment. This tells its owner. */

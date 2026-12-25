@@ -13,6 +13,7 @@ import { notify } from "../../notify.ts";
 import { REACHABLE } from "../../restriction.ts";
 import { settings } from "../../settings.ts";
 import { sendText } from "../../sms.ts";
+import { visibility } from "../../visibility.ts";
 import { contact, ownContact } from "../identity.ts";
 
 /** The partner's page of the website. The token stands after "#", so it reaches no server log. */
@@ -134,6 +135,16 @@ export function professionals(app: FastifyInstance) {
         .select("id")
         .executeTakeFirst();
       if (waiting) throw new AppError("WRONG_STEP");
+      if (body.propertyId && (await visibility(trx, body.propertyId)).page !== "public") {
+        const own = await trx
+          .selectFrom("offer")
+          .where("propertyId", "=", body.propertyId)
+          .where("sellerId", "=", person.id)
+          .select("id")
+          .limit(1)
+          .executeTakeFirst();
+        if (!own) throw new AppError("NOT_FOUND");
+      }
       const property = body.propertyId ? await factsOf(trx, body.propertyId) : undefined;
       if (property && !professional.states.includes(property.stateCode)) {
         throw new AppError("BAD_REQUEST", {

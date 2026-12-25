@@ -1,5 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
+import { countContact } from "../../advert-views.ts";
 import { asAccount, lock, sql, type Trx } from "../../db.ts";
 import { AppError } from "../../errors.ts";
 import { change, idParam, type Person, signedIn } from "../../http.ts";
@@ -107,6 +108,7 @@ export function chats(app: FastifyInstance) {
           .onConflict((conflict) => conflict.doNothing())
           .returning("id")
           .executeTakeFirst();
+        if (made) await countContact(trx, request, id);
         conversationId =
           made?.id ??
           (

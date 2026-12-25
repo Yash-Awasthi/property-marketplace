@@ -141,6 +141,17 @@ async function saveProgress(trx: Trx, offer: Offer, body: z.infer<typeof progres
   if (!(await ownMedia(trx, offer.id, mediaIds, ["photo", "photo_360"]))) {
     throw wrong("mediaIds", "Choose photos of this offer", "wrong_choice");
   }
+  if (mediaIds.length) {
+    const taken = await trx
+      .selectFrom("media")
+      .where("id", "in", mediaIds)
+      .where("progressId", "is not", null)
+      .$if(id !== undefined, (query) => query.where("progressId", "!=", id!))
+      .select("id")
+      .executeTakeFirst();
+    if (taken)
+      throw wrong("mediaIds", "A photo is part of another entry already. Take it out there first.", "photo_used");
+  }
   let entryId = id;
   if (entryId) {
     const done = await trx

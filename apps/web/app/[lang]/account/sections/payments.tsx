@@ -49,6 +49,7 @@ interface Campaign {
   spentTodayPaise: number;
   dailyPaise: number | null;
   views: number;
+  contacts: number;
   pausedReason: string | null;
   status: string;
   startsAt: string;
@@ -366,6 +367,7 @@ function Campaigns({ lang, changed }: { lang: Language; changed: (paymentId: str
             , {day(item.startsAt, lang)} {t("to", "से")} {day(item.endsAt, lang)}
             <p>
               {t(`Seen by ${item.views} people.`, `${item.views} लोगों ने देखा।`)}{" "}
+              {t(`Contacted by ${item.contacts}.`, `${item.contacts} ने संपर्क किया।`)}{" "}
               {t(`Today ${money(item.spentTodayPaise, lang, true)}`, `आज ${money(item.spentTodayPaise, lang, true)}`)}
               {item.dailyPaise ? ` / ${money(item.dailyPaise, lang)}` : ""}
             </p>

@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { stopUnregistered } from "../../src/advert-views.ts";
+import { numberKey } from "../../src/names.ts";
 import { type Client, startTest, type Test } from "../help.ts";
 import { maker } from "../make.ts";
 
@@ -113,6 +114,12 @@ test("a registration that ends stops the advert at once, and a new one starts it
        values ($1, 'rera_project', 'test', 'passed', 'PCGRERA' || $2::int, now(), now() + make_interval(days => $2::int)) returning id`,
       [seller.id, days],
     );
+  for (const days of [1, 300]) {
+    await row(
+      `insert into property_identity (key, property_id, kind) values ('rera_project|cg|' || $1, $2, 'rera_project') returning key`,
+      [numberKey(`PCGRERA${days}`), propertyId],
+    );
+  }
   const { id: old } = await add(1);
   await t.owner.query("update campaign set is_project = true, rera_verification_id = $2 where id = $1", [id, old]);
   expect((await search()).advert).not.toBeNull();
@@ -125,6 +132,9 @@ test("a registration that ends stops the advert at once, and a new one starts it
     status: "paused",
     paused_reason: "registration_ended",
   });
+  expect((await seller.patch(`/campaigns/${id}`, { status: "running" })).body.code).toBe("RERA_NEEDED");
+  // The registration of another project does not count.
+  await add(77);
   expect((await seller.patch(`/campaigns/${id}`, { status: "running" })).body.code).toBe("RERA_NEEDED");
   await add(300);
   expect((await seller.patch(`/campaigns/${id}`, { status: "running" })).status).toBe(200);
