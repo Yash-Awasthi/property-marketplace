@@ -15,6 +15,7 @@ export function connect(connectionString: string, max = 10): Db {
     connectionString,
     max,
     connectionTimeoutMillis: 5_000,
+    // PgBouncer ignores these two, so behind it the logins carry the same limits (deploy/pgbouncer.ini).
     statement_timeout: 10_000,
     idle_in_transaction_session_timeout: 15_000,
   });
