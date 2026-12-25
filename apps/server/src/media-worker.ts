@@ -8,9 +8,11 @@ import { readFile, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { join } from "node:path";
 import { bareEnv, watchMemory } from "./media-watch.ts";
+import { cleanScan } from "./scan-file.ts";
 
 export type Job = { input: string; out: string } & (
   | { task: "heic"; library: string; mostPixels: number }
+  | { task: "scan" }
   | ({ task: "video"; mostSeconds: number; mostPixels: number } & Video)
   | ({ task: "frames"; every: number; most: number } & Video)
 );
@@ -61,6 +63,17 @@ async function heic(job: Job & { task: "heic" }): Promise<Picture> {
   });
   await writeFile(join(job.out, "picture.rgba"), data);
   return { width, height };
+}
+
+/** A 3D scan can unpack to hundreds of megabytes, so that happens here and not in the program. */
+async function scan(job: Job & { task: "scan" }): Promise<object> {
+  // In a folder below, because the folder itself may not be made again.
+  const refused = await cleanScan(job.input, join(job.out, "made", "scan.splat")).catch((error) => {
+    if (error.code === "ENOSPC") throw new Fault("no space left");
+    throw error;
+  });
+  if (refused) throw new Refused(refused);
+  return {};
 }
 
 function run(job: Video, args: string[]): Promise<{ code: number | null; log: string }> {
@@ -175,7 +188,8 @@ if (import.meta.main) {
   // The HEIC library talks on the screen, which is ours for the answer.
   console.log = console.error;
   const job = JSON.parse(process.argv[2]!) as Job;
-  const work = job.task === "heic" ? heic(job) : job.task === "video" ? video(job) : frames(job);
+  const work =
+    job.task === "heic" ? heic(job) : job.task === "video" ? video(job) : job.task === "scan" ? scan(job) : frames(job);
   const said = await work.then(
     (made) => ({ made }),
     (error: Error) => {

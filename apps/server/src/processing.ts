@@ -5,14 +5,13 @@ import { join } from "node:path";
 import exifr from "exifr";
 import type { Selectable } from "kysely";
 import sharp, { type Sharp } from "sharp";
-import { converter, convertVideo, decodeHeic, Unconvertible } from "./convert.ts";
+import { converter, convertScan, convertVideo, decodeHeic, Unconvertible } from "./convert.ts";
 import { decryptFile, encryptFile, sha256 } from "./crypto.ts";
 import { type Db, now, sql, type Trx } from "./db.ts";
 import type { DB } from "./db-types.ts";
 import { env } from "./env.ts";
 import { inTemp, load, move, publicAddress, remove, save, stores, withCopy, withOutput } from "./files.ts";
 import { hasAadhaarNumber, isAadhaarCard, isMasked } from "./identity-number.ts";
-import { enqueue } from "./jobs.ts";
 import { malwareIn } from "./malware.ts";
 import { cleanGlb, cleanMovie, sourceOf } from "./media-formats.ts";
 import { notify } from "./notify.ts";
@@ -21,11 +20,9 @@ import { readPdf } from "./pdf.ts";
 import { evaluateOffer } from "./publishing.ts";
 import { coverCodes } from "./qr-code.ts";
 import { readAnyWay, readText, showsContact } from "./read-text.ts";
-import { cleanScan } from "./scan-file.ts";
 import { screenPictures, screenVideo, type Verdict } from "./screening.ts";
 import { switches } from "./settings.ts";
 import { recountStorage } from "./storage.ts";
-import { addressesOf, edge } from "./take-down.ts";
 
 /** A reason the seller can act on. Anything else that goes wrong is tried again. */
 class Refused extends Error {}
@@ -49,6 +46,14 @@ async function givenUp(db: Db, key: "mediaId" | "documentId", id: string) {
       -- A try that failed because the file store was away says nothing about the file.
       and coalesce(output ->> 'message', '') <> ${STORE_DOWN}`.execute(db);
   return rows[0]!.tries > TRIES;
+}
+
+/** Refuses a picture that shows an identity number or a way to reach somebody. */
+async function refuseNumbers(image: Sharp): Promise<void> {
+  const shown = await image.clone().resize({ width: 1600, withoutEnlargement: true }).png().toBuffer();
+  const readings = await readText(shown, "photos");
+  if (readings.some(({ text }) => hasAadhaarNumber(text))) throw new Refused("identity_number");
+  if (showsContact(readings)) throw new Refused("contact_in_picture");
 }
 
 /** 64 bits that stay the same when a picture is resized or saved again. */
@@ -104,6 +109,8 @@ async function processImage(id: string, kind: keyof typeof WIDTHS, original: Buf
     await image.clone().resize({ width: 1024, height: 1024, fit: "inside", withoutEnlargement: true }).png().toBuffer(),
   ]);
   if (screening === "bad") throw new Refused("not_suitable");
+  // Read before anything is saved, so nobody sees a picture that is then taken back.
+  if (env.READ_PICTURES === "on") await refuseNumbers(image);
   // What waits for a person is kept where nobody can ask for it.
   const folder = screening === "clear" ? "public" : "hidden";
 
@@ -126,7 +133,8 @@ async function processImage(id: string, kind: keyof typeof WIDTHS, original: Buf
     screening,
     variants,
     publicKey: null as string | null,
-    hash: await pictureHash(image),
+    // Plans are mostly white, and two of them would look like copies.
+    hash: kind === "floor_plan" ? 0n : await pictureHash(image),
     edited: await editingMarks(original),
     details: taken && {
       latitude: taken.latitude as number | undefined,
@@ -215,9 +223,7 @@ async function record(db: Db, item: Media, result: Processed, fingerprint: Buffe
       .where("state", "=", "checking")
       .returning("id")
       .executeTakeFirst();
-    if (!saved) return;
-    if (result.screening === "clear") await readLater(trx, mediaId, item.kind);
-    await evaluateOffer(trx, item.offerId);
+    if (saved) await evaluateOffer(trx, item.offerId);
   });
 }
 
@@ -239,7 +245,7 @@ export async function processMedia(db: Db, mediaId: string): Promise<void> {
       } else {
         const [name, clean] =
           item.kind === "scan_3d"
-            ? (["scan.splat", cleanScan] as const)
+            ? (["scan.splat", convertScan] as const)
             : isModel
               ? (["model.glb", cleanGlb] as const)
               : (["video.mp4", cleanMovie] as const);
@@ -298,53 +304,6 @@ export async function afterRefusal(
   await recountStorage(trx, item.addedBy ?? offer.sellerId);
   await notify(trx, offer.sellerId, "offers", "file_refused", `media:${item.id}`, { offerId: item.offerId, reason });
   await evaluateOffer(trx, item.offerId);
-}
-
-/** Text is read after the picture is ready, so it does not hold the picture back. */
-export async function readLater(trx: Trx, mediaId: string, kind: string): Promise<void> {
-  const picture = kind === "photo" || kind === "photo_360" || kind === "floor_plan";
-  if (picture && env.READ_PICTURES === "on") await enqueue(trx, "photo.read", { mediaId });
-}
-
-const READ_REFUSALS = ["identity_number", "contact_in_picture"];
-
-/** Reads the text in a ready picture, and takes the picture back when it may not be shown. */
-export async function readPhoto(db: Db, mediaId: string): Promise<void> {
-  const item = await db.selectFrom("media").where("id", "=", mediaId).selectAll().executeTakeFirst();
-  if (!item) return;
-  const copies = (item.variants ?? []) as { width: number; url: string }[];
-  const hide = async () => {
-    await move(`public/${mediaId}`, `hidden/${mediaId}`);
-    await edge.purge(addressesOf(item)).catch(console.error);
-  };
-  // The job stopped between the refusal and the move.
-  if (item.state === "rejected" && READ_REFUSALS.includes(item.rejectedReason ?? "")) return hide();
-  const largest = copies.at(-1);
-  if (item.state !== "ready" || !largest) return;
-  const picture = await sharp(await load(`public/${mediaId}/${largest.width}.webp`))
-    .resize({ width: 1600, withoutEnlargement: true })
-    .png()
-    .toBuffer();
-  const readings = await readText(picture, "photos");
-  const reason = readings.some(({ text }) => hasAadhaarNumber(text))
-    ? "identity_number"
-    : item.kind !== "photo_360" && showsContact(readings)
-      ? "contact_in_picture"
-      : null;
-  if (!reason) return;
-  const refused = await db.transaction().execute(async (trx) => {
-    const changed = await trx
-      .updateTable("media")
-      // The daily clean-up deletes the files, and keeps them while a legal hold lasts.
-      .set({ state: "rejected", rejectedReason: reason, hiddenUntil: now })
-      .where("id", "=", mediaId)
-      .where("state", "=", "ready")
-      .returning("id")
-      .executeTakeFirst();
-    if (changed) await afterRefusal(trx, item, reason);
-    return changed;
-  });
-  if (refused) await hide();
 }
 
 function documentType(data: Buffer): string | null {
@@ -419,7 +378,7 @@ async function checkIdentity(kind: string, path: string, type: string, data: Buf
     if (found && pages.length === seen.count) covered = await joined(pages.map(({ page, clean }) => clean ?? page));
     if (card && !covered) lookFirst = true;
   }
-  return { covered, lookFirst };
+  return { covered, lookFirst, count: seen.count };
 }
 
 /** Looks at an uploaded paper and, when it may be kept, stores it encrypted. */
@@ -429,11 +388,14 @@ async function checkPaper(db: Db, item: Selectable<DB["document"]>, path: string
   let contentType = documentType(data);
   let refused = infected ? "malware" : !contentType ? "wrong_type" : null;
   let lookFirst = false;
+  let pageCount: number | null = null;
   if (!refused) {
     try {
       if (await givenUp(db, "documentId", item.id)) throw new Refused("unreadable");
       const checked = await checkIdentity(item.kind, path, contentType!, data);
       lookFirst = checked.lookFirst;
+      // Counted here once, so that opening a paper need not load it.
+      if (contentType === "application/pdf") pageCount = checked.count;
       let kept = checked.covered ?? data;
       if (checked.covered) contentType = "image/webp";
       // A photo sent to a stranger must not carry the place where it was taken.
@@ -453,14 +415,15 @@ async function checkPaper(db: Db, item: Selectable<DB["document"]>, path: string
       refused = error.message;
     }
   }
-  return { data, contentType, refused, lookFirst };
+  return { data, contentType, refused, lookFirst, pageCount };
 }
 
 export async function processDocument(db: Db, documentId: string): Promise<void> {
   const item = await db.selectFrom("document").where("id", "=", documentId).selectAll().executeTakeFirst();
   if (item?.state !== "checking") return;
   const incoming = `incoming/${documentId}`;
-  const { data, contentType, refused, lookFirst } = await withCopy(incoming, (path) => checkPaper(db, item, path));
+  const checked = await withCopy(incoming, (path) => checkPaper(db, item, path));
+  const { data, contentType, refused, lookFirst, pageCount } = checked;
   const state = await db.transaction().execute(async (trx) => {
     const changed = await trx
       .updateTable("document")
@@ -470,6 +433,7 @@ export async function processDocument(db: Db, documentId: string): Promise<void>
         rejectedReason: refused,
         contentHash: sha256(data),
         lookFirst,
+        pageCount,
       })
       .where("id", "=", documentId)
       .where("state", "=", "checking")

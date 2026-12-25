@@ -3,7 +3,7 @@ import { connect, type Db } from "./db.ts";
 import { env } from "./env.ts";
 import { type Jobs, startJobs, stopJobs } from "./jobs.ts";
 import { notify } from "./notify.ts";
-import { processDocument, processMedia, readPhoto } from "./processing.ts";
+import { processDocument, processMedia } from "./processing.ts";
 import { refreshPages } from "./public-change.ts";
 import { stopReading } from "./read-text.ts";
 import { schedule } from "./schedule.ts";
@@ -45,7 +45,7 @@ export async function notifyMessage(db: Db, { conversationId, sequence }: Jobs["
 }
 
 /** The queues that need much memory and time. */
-const MEDIA: readonly (keyof Jobs)[] = ["media.process", "video.process", "photo.read", "document.process"];
+const MEDIA: readonly (keyof Jobs)[] = ["media.process", "video.process", "document.process"];
 export const handles = (part: typeof env.WORKER_PART, queue: keyof Jobs): boolean =>
   part === "all" || (part === "media") === MEDIA.includes(queue);
 
@@ -66,7 +66,6 @@ if (import.meta.main) {
   };
   await handle("media.process", { together: 2 }, ({ mediaId }) => processMedia(db, mediaId));
   await handle("video.process", { together: 1 }, ({ mediaId }) => processMedia(db, mediaId));
-  await handle("photo.read", { together: 1 }, ({ mediaId }) => readPhoto(db, mediaId));
   await handle("document.process", { together: 1 }, ({ documentId }) => processDocument(db, documentId));
   await handle("message.notify", { together: 2, batchSize: 100 }, (data) => notifyMessage(db, data));
   await handle("edge.purge", { together: 1 }, ({ addresses }) => callEdge(addresses));

@@ -8,8 +8,6 @@ export interface Jobs {
   "media.process": { mediaId: string };
   /** Videos and 3D models, which can take long. */
   "video.process": { mediaId: string };
-  /** Looking at a photo that is ready, for numbers and what it shows. */
-  "photo.read": { mediaId: string };
   "document.process": { documentId: string };
   "message.notify": { conversationId: string; sequence: number };
   /** Tells the website which kept pages are out of date, by the names it gave them. */
@@ -30,7 +28,6 @@ const QUEUES = {
   "files.settle": soon,
   "media.process": long,
   "video.process": long,
-  "photo.read": long,
   "document.process": long,
   "message.notify": usual,
   // A website server that does not answer is asked again for longer than it may keep a page.
