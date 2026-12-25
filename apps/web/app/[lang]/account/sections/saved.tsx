@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import { Problem, Waiting } from "@/components/forms";
 import { keepOffline } from "@/components/offline-list";
 import { PropertyCard } from "@/components/property-card";
+import { Recent } from "@/components/recent";
 import ui from "@/components/ui.module.css";
 import { useAction, useLoad } from "@/components/use";
 import { api } from "@/lib/api";
@@ -165,6 +166,7 @@ export function Saved({ lang }: SectionProps) {
         ))}
         {shownHomes.more}
       </section>
+      <Recent lang={lang} />
     </>
   );
 }
