@@ -165,7 +165,7 @@ const allWrong = (fields: Record<string, string>) =>
   Object.fromEntries(Object.keys(fields).map((name) => [name, { code: "wrong" }]));
 
 /** The codes are those of apps/web/lib/field-text.ts. A rule of our own names its code in params. */
-function problemOf(issue: z.core.$ZodIssue): FieldProblem {
+export function problemOf(issue: z.core.$ZodIssue): FieldProblem {
   switch (issue.code) {
     case "custom":
       return typeof issue.params?.code === "string" ? (issue.params as unknown as FieldProblem) : { code: "wrong" };

@@ -202,7 +202,7 @@ async function sendPart(url: string, part: Blob, signal?: AbortSignal): Promise<
  * to the server, or straight to the file store when the server names an address for it.
  */
 export async function upload(
-  table: "media" | "document",
+  table: "media" | "document" | "import",
   id: string,
   file: Blob,
   progress: (share: number) => void,
