@@ -2,10 +2,12 @@ import { createHmac } from "node:crypto";
 import type { Readable } from "node:stream";
 import fastifyStatic from "@fastify/static";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
+import type { InsertObject } from "kysely";
 import { z } from "zod";
 import { audit } from "../audit.ts";
 import { decryptFile, same } from "../crypto.ts";
-import { asAccount, type Db, now, sql } from "../db.ts";
+import { asAccount, type Db, now, sql, type Trx } from "../db.ts";
+import type { DB } from "../db-types.ts";
 import { env } from "../env.ts";
 import { AppError } from "../errors.ts";
 import { load, moved, openSealed, publicRoot, size, stores, stream, TooLarge, writePart } from "../files.ts";
@@ -116,6 +118,31 @@ async function knownFormat(db: Db, kind: string, number: string) {
   });
 }
 
+/** A new file of a listing: within the number the listing may have and the room of the seller. */
+export async function addFile(
+  trx: Trx,
+  offer: { id: string; sellerId: string },
+  kind: (typeof KINDS)[number],
+  file: Omit<InsertObject<DB, "media">, "offerId" | "position" | "kind">,
+) {
+  const { count: mostFiles } = settings.upload[kind];
+  const { count, last } = await trx
+    .selectFrom("media")
+    .where("offerId", "=", offer.id)
+    .select([
+      sql<number>`count(*) filter (where kind = ${kind} and state <> 'rejected')`.as("count"),
+      sql<number>`coalesce(max(position), 0)`.as("last"),
+    ])
+    .executeTakeFirstOrThrow();
+  if (count >= mostFiles) throw new AppError("FILE_REFUSED", { extra: { mostFiles } });
+  if (!file.hostedUrl) await reserve(trx, offer.sellerId, Number(file.bytes));
+  return trx
+    .insertInto("media")
+    .values({ ...file, kind, offerId: offer.id, position: last + 1 })
+    .returning(["id", "state"])
+    .executeTakeFirstOrThrow();
+}
+
 export async function media(app: FastifyInstance) {
   const { db } = app;
   app.addContentTypeParser("application/octet-stream", (_request, payload, done) => done(null, payload));
@@ -144,7 +171,6 @@ export async function media(app: FastifyInstance) {
         link: z.string().max(500).optional(),
       })
       .parse(request.body);
-    const { count: mostFiles } = settings.upload[body.kind];
     const most = mostBytes(body.kind);
     const hostedUrl = body.kind === "hosted_tour" ? tourAddress(body.link ?? "") : null;
     if (body.kind === "hosted_tour" ? !hostedUrl : body.bytes < 1 || body.bytes > most) {
@@ -155,16 +181,6 @@ export async function media(app: FastifyInstance) {
     const saved = await change(request, async (trx, person) => {
       const offer = await ownOffer(trx, person, id);
       if (["closed", "expired", "removed"].includes(offer.status)) throw new AppError("WRONG_STEP");
-      const { count, last } = await trx
-        .selectFrom("media")
-        .where("offerId", "=", id)
-        .select([
-          sql<number>`count(*) filter (where kind = ${body.kind} and state <> 'rejected')`.as("count"),
-          sql<number>`coalesce(max(position), 0)`.as("last"),
-        ])
-        .executeTakeFirstOrThrow();
-      if (count >= mostFiles) throw new AppError("FILE_REFUSED", { extra: { mostFiles } });
-      if (!hostedUrl) await reserve(trx, offer.sellerId, body.bytes);
       // A tour address that staff have not seen yet waits for them.
       const seen =
         hostedUrl && !switches.peopleLookFirst
@@ -178,25 +194,18 @@ export async function media(app: FastifyInstance) {
               .limit(1)
               .executeTakeFirst()
           : undefined;
-      const row = await trx
-        .insertInto("media")
-        .values({
-          offerId: id,
-          kind: body.kind,
-          bytes: hostedUrl ? 0 : body.bytes,
-          altered: body.altered,
-          label: body.label ?? null,
-          position: last + 1,
-          hostedUrl,
-          state: !hostedUrl ? "uploading" : seen ? "ready" : "checking",
-          ...(hostedUrl && {
-            screening: seen ? "clear" : "waiting",
-            screenedAt: now,
-            rejectedReason: seen ? null : "looked_at",
-          }),
-        })
-        .returning(["id", "state"])
-        .executeTakeFirstOrThrow();
+      const row = await addFile(trx, offer, body.kind, {
+        bytes: hostedUrl ? 0 : body.bytes,
+        altered: body.altered,
+        label: body.label ?? null,
+        hostedUrl,
+        state: !hostedUrl ? "uploading" : seen ? "ready" : "checking",
+        ...(hostedUrl && {
+          screening: seen ? "clear" : "waiting",
+          screenedAt: now,
+          rejectedReason: seen ? null : "looked_at",
+        }),
+      });
       return { ...row, offset: 0 };
     });
     return reply.status(201).send(saved);

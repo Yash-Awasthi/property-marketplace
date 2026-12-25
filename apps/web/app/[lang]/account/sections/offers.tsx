@@ -47,6 +47,7 @@ export function Offers({ lang }: SectionProps) {
   const [state, setState] = useState("");
   const [whose, setWhose] = useState("");
   const office = useLoad<{ office: object | null }>("/office");
+  const features = useLoad<{ bulkImport: boolean }>("/features");
   const query = new URLSearchParams({
     limit: "20",
     ...(whose && { whose }),
@@ -65,6 +66,11 @@ export function Offers({ lang }: SectionProps) {
           {t("List a property", "संपत्ति डालें")}
         </a>
       </div>
+      {features.data?.bulkImport && (
+        <p>
+          <a href={`/${lang}/account/import`}>{t("Many listings at once", "एक साथ कई प्रस्ताव")}</a>
+        </p>
+      )}
       <div className={ui.section}>
         <search>
           <form className={ui.row} onSubmit={submit}>
