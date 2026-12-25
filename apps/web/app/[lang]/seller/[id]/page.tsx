@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Page } from "@/components/page";
 import ui from "@/components/ui.module.css";
+import { answerTime } from "@/lib/answer-time";
 import { area, day, priceRange } from "@/lib/format";
 import { pageData } from "@/lib/page-data";
 import { loadOrNull } from "@/lib/server-api";
@@ -11,6 +12,7 @@ import { checkLimit, checkName, pick, roleName, typeName } from "@/lib/text";
 interface SellerPage {
   name: string;
   since: string;
+  answerMinutes: number | null;
   offers: {
     id: string;
     propertyId: string;
@@ -55,6 +57,7 @@ export default async function Seller({ params }: PageProps<"/[lang]/seller/[id]"
       <p className={ui.lead}>
         {roles.map((role) => roleName(lang, role)).join(", ")}. {t("Member since", "सदस्य")} {day(seller.since, lang)}
       </p>
+      {typeof seller.answerMinutes === "number" && <p>{answerTime(seller.answerMinutes, lang)}</p>}
 
       <section className={ui.section}>
         <h2>{t("Checks of this person", "इस व्यक्ति की जाँचें")}</h2>
