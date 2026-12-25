@@ -1,10 +1,12 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { bySystem } from "../../acting.ts";
+import { asSystem, bySystem } from "../../acting.ts";
 import { audit } from "../../audit.ts";
 import { type Db, now, sql } from "../../db.ts";
 import { AppError } from "../../errors.ts";
 import { change, idParam, signedIn, staff } from "../../http.ts";
+import { notify } from "../../notify.ts";
+import { refundUnused } from "../../payments.ts";
 import { refuseClaimed } from "../staff.ts";
 import { isOn, needOn } from "./features.ts";
 
@@ -122,6 +124,7 @@ export function campaigns(app: FastifyInstance) {
         .returning(["id", "status", "spentPaise"])
         .executeTakeFirst();
       if (!row) throw new AppError("WRONG_STEP");
+      if (status === "ended") await asSystem(() => refundUnused(trx, id, "The advert was ended by its owner"));
       return row;
     });
   });
@@ -138,10 +141,14 @@ export function campaigns(app: FastifyInstance) {
         .where("id", "=", id)
         .where("status", "=", "checking")
         .where("accountId", "!=", person.id)
-        .returning(["id", "status"])
+        .returning(["id", "status", "accountId"])
         .executeTakeFirst();
       if (!row) throw new AppError("WRONG_STEP");
       await audit(trx, person.id, `campaign.${row.status}`, { type: "campaign", id }, body.reason);
+      if (!body.approve) {
+        await asSystem(() => refundUnused(trx, id, "The advert was refused"));
+        await notify(trx, row.accountId, "offers", "campaign_stopped", `campaign:${id}`, { reason: body.reason });
+      }
       return row;
     });
   });

@@ -1,6 +1,7 @@
 "use client";
 
-import { type FormEvent, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { type FormEvent, useEffect, useRef, useState } from "react";
 import { Badge, Field, Problem, toneOf, Waiting } from "@/components/forms";
 import { PlaceInput } from "@/components/place-input";
 import ui from "@/components/ui.module.css";
@@ -8,6 +9,7 @@ import { useAction, useLoad } from "@/components/use";
 import { api } from "@/lib/api";
 import { day, money, parseMoney } from "@/lib/format";
 import type { Language } from "@/lib/site";
+import { STATE_NAMES } from "@/lib/states";
 import { pick, statusName } from "@/lib/text";
 import type { Locality } from "@/lib/types";
 import type { SectionProps } from "../[[...path]]/page";
@@ -28,6 +30,7 @@ interface Subscription {
   endsAt: string;
   cancelledAt: string | null;
   status: string;
+  paymentId: string;
 }
 interface Invoice {
   id: string;
@@ -35,6 +38,8 @@ interface Invoice {
   status: string;
   invoiceNumber: string | null;
   createdAt: string;
+  /** The same order paid again. It goes back by itself. */
+  twice?: boolean;
   refunds: { amountPaise: number; status: string; reason: string }[];
 }
 interface Campaign {
@@ -52,17 +57,34 @@ export function Payments({ lang }: SectionProps) {
   const plans = useLoad<{ free: boolean; items: Plan[] }>("/plans");
   const mine = useLoad<{ items: Subscription[] }>("/me/subscriptions");
   const invoices = useLoad<{ items: Invoice[] }>("/me/invoices");
-  const features = useLoad<{ platformFee: boolean; advertising: boolean }>("/features");
+  const features = useLoad<{ platformFee: boolean; advertising: boolean; payments?: boolean }>("/features");
   const subscriptions = useShown(lang, mine.data?.items);
   const paid = useShown(lang, invoices.data?.items);
   const { busy, error, run } = useAction();
+  const [paying, setPaying] = useState<string | null>(null);
+  const back = useSearchParams().get("back");
+  const [news, setNews] = useState("");
+  const reloadPaid = useRef(() => {});
+  useEffect(() => {
+    if (!back) return;
+    api<{ status: string }>(`/payments/${encodeURIComponent(back)}/refresh`, { method: "POST" })
+      .then(({ status }) => {
+        setNews(status);
+        reloadPaid.current();
+      })
+      .catch(() => setNews("pending"));
+  }, [back]);
   const reload = () => {
     mine.reload();
     invoices.reload();
   };
   const buy = (planId: string) =>
     run(async () => {
-      await api("/subscriptions", { method: "POST", body: { planId } });
+      const { payment } = await api<{ payment: { id: string } }>("/subscriptions", {
+        method: "POST",
+        body: { planId },
+      });
+      setPaying(payment.id);
       reload();
     });
   const cancel = (id: string) =>
@@ -70,6 +92,7 @@ export function Payments({ lang }: SectionProps) {
       await api(`/subscriptions/${id}`, { method: "DELETE" });
       reload();
     });
+  reloadPaid.current = reload;
   if (!plans.data || !mine.data || !invoices.data || !features.data) {
     const failed = plans.error ?? mine.error ?? invoices.error ?? features.error;
     return <Waiting error={failed} lang={lang} retry={plans.reload} />;
@@ -80,6 +103,18 @@ export function Payments({ lang }: SectionProps) {
     <>
       <h1>{t("Plans and payments", "प्लान और भुगतान")}</h1>
       <Problem error={error} lang={lang} />
+      {news && (
+        <p role="status">
+          {news === "paid"
+            ? t("Your payment arrived.", "आपका भुगतान मिल गया।")
+            : news === "failed"
+              ? t("The payment did not go through. Nothing was taken.", "भुगतान नहीं हुआ। कोई पैसा नहीं कटा।")
+              : t(
+                  "The payment company has not confirmed the payment yet. We go on asking, you need not pay again.",
+                  "भुगतान कंपनी ने अभी पुष्टि नहीं की है। हम पूछते रहेंगे, आपको दोबारा भुगतान नहीं करना है।",
+                )}
+        </p>
+      )}
       {!fees && <p className={ui.lead}>{t("There is nothing to pay now.", "अभी कुछ भी भुगतान नहीं करना है।")}</p>}
       {(!plans.data.free || mine.data.items.length > 0) && (
         <section className={ui.section}>
@@ -130,7 +165,9 @@ export function Payments({ lang }: SectionProps) {
                 <strong>{item.termsCopy.name}</strong>{" "}
                 <Badge tone={toneOf(item.status)}>{statusName(lang, item.status)}</Badge>
                 <p>
-                  {t("Until", "तक")} {day(item.endsAt, lang)}.{" "}
+                  {item.status === "paid"
+                    ? `${t("Until", "तक")} ${day(item.endsAt, lang)}.`
+                    : t("It begins when it is paid.", "यह भुगतान होने पर शुरू होगा।")}{" "}
                   {t("It does not renew by itself.", "यह अपने आप नहीं बढ़ता।")}
                 </p>
                 {item.cancelledAt ? (
@@ -153,7 +190,13 @@ export function Payments({ lang }: SectionProps) {
           {subscriptions.more}
         </section>
       )}
-      <Campaigns lang={lang} changed={invoices.reload} />
+      <Campaigns
+        lang={lang}
+        changed={(paymentId) => {
+          setPaying(paymentId);
+          invoices.reload();
+        }}
+      />
       {(fees || invoices.data.items.length > 0) && (
         <section className={ui.section}>
           <h2>{t("Payments", "भुगतान")}</h2>
@@ -165,9 +208,20 @@ export function Payments({ lang }: SectionProps) {
                 <Badge tone={toneOf(item.status)}>{statusName(lang, item.status)}</Badge>
                 {item.invoiceNumber && (
                   <p>
-                    {t("Invoice", "बिल")} {item.invoiceNumber}
+                    <a href={`/v1/me/invoices/${item.id}/document`} target="_blank" rel="noreferrer">
+                      {t("Invoice", "बिल")} {item.invoiceNumber}
+                    </a>
                   </p>
                 )}
+                {item.twice && <p>{t("This order was paid twice.", "इस ऑर्डर का भुगतान दो बार हुआ।")}</p>}
+                {item.status !== "paid" && features.data?.payments && item.id !== paying && (
+                  <p>
+                    <button type="button" className={ui.button} onClick={() => setPaying(item.id)}>
+                      {t("Pay", "भुगतान करें")}
+                    </button>
+                  </p>
+                )}
+                {item.id === paying && features.data?.payments && <PayForm lang={lang} id={item.id} />}
                 {item.refunds.map((refund) => (
                   <p key={refund.reason + refund.amountPaise}>
                     {t("Refund", "वापसी")} {money(refund.amountPaise, lang, true)}: {statusName(lang, refund.status)}
@@ -183,7 +237,77 @@ export function Payments({ lang }: SectionProps) {
   );
 }
 
-function Campaigns({ lang, changed }: { lang: Language; changed: () => void }) {
+/** The invoice needs a name and a state. Then the page of the payment company opens. */
+function PayForm({ lang, id }: { lang: Language; id: string }) {
+  const t = pick(lang);
+  const me = useLoad<{ displayName: string }>("/me");
+  const [form, setForm] = useState({ name: "", stateCode: "CG", taxNumber: "" });
+  const { busy, error, run } = useAction();
+  const send = (event: FormEvent) => {
+    event.preventDefault();
+    return run(async () => {
+      const { url } = await api<{ url: string }>(`/payments/${id}/page`, {
+        method: "POST",
+        body: {
+          name: form.name || me.data?.displayName,
+          stateCode: form.stateCode,
+          ...(form.taxNumber.trim() && { taxNumber: form.taxNumber.trim().toUpperCase() }),
+        },
+      });
+      window.location.assign(url);
+    });
+  };
+  return (
+    <form className={ui.stack} onSubmit={send}>
+      <Problem error={error} lang={lang} />
+      <Field label={t("Name on the invoice", "बिल पर नाम")}>
+        {(props) => (
+          <input
+            {...props}
+            className={ui.input}
+            minLength={2}
+            maxLength={120}
+            placeholder={me.data?.displayName}
+            value={form.name}
+            onChange={(event) => setForm({ ...form, name: event.target.value })}
+          />
+        )}
+      </Field>
+      <Field label={t("Your state", "आपका राज्य")}>
+        {(props) => (
+          <select
+            {...props}
+            value={form.stateCode}
+            onChange={(event) => setForm({ ...form, stateCode: event.target.value })}
+          >
+            {Object.entries(STATE_NAMES).map(([code, [en, hi]]) => (
+              <option key={code} value={code}>
+                {t(en, hi)}
+              </option>
+            ))}
+          </select>
+        )}
+      </Field>
+      <Field label={t("GST number, if you have one", "GST नंबर, अगर हो")}>
+        {(props) => (
+          <input
+            {...props}
+            className={ui.input}
+            maxLength={15}
+            pattern="[0-9]{2}[A-Za-z]{5}[0-9]{4}[A-Za-z][A-Za-z0-9][Zz][A-Za-z0-9]"
+            value={form.taxNumber}
+            onChange={(event) => setForm({ ...form, taxNumber: event.target.value })}
+          />
+        )}
+      </Field>
+      <button type="submit" className={ui.button} disabled={busy}>
+        {t("Go to the payment page", "भुगतान पेज पर जाएँ")}
+      </button>
+    </form>
+  );
+}
+
+function Campaigns({ lang, changed }: { lang: Language; changed: (paymentId: string) => void }) {
   const t = pick(lang);
   const { data, reload } = useLoad<{ open: boolean; items: Campaign[] }>("/campaigns");
   const offers = useLoad<{ items: { id: string; status: string; typedAddress: string }[] }>("/me/offers");
@@ -203,11 +327,12 @@ function Campaigns({ lang, changed }: { lang: Language; changed: () => void }) {
       startsAt: `${form.from}T00:00:00+05:30`,
       endsAt: `${form.to}T23:59:59+05:30`,
     };
-    if (await run(() => api("/campaigns", { method: "POST", body }))) {
+    await run(async () => {
+      const { payment } = await api<{ payment: { id: string } }>("/campaigns", { method: "POST", body });
       setForm(empty);
       reload();
-      changed();
-    }
+      changed(payment.id);
+    });
   };
   const set = (id: string, status: string) =>
     run(async () => {

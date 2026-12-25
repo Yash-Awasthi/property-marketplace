@@ -52,9 +52,8 @@ export async function publishTrustReport(db: Db): Promise<void> {
         from reports where acknowledged_at >= from_time and acknowledged_at < to_time),
       'medianHoursToDecide', (select round((percentile_cont(0.5) within group (order by extract(epoch from resolved_at - created_at) / 3600))::numeric, 1)
         from reports where resolved_at >= from_time and resolved_at < to_time),
-      'medianHoursToRefund', (select round((percentile_cont(0.5) within group (order by extract(epoch from n.received_at - r.created_at) / 3600))::numeric, 1)
-        from payment_notice n join refund r on r.id::text = n.payload ->> 'ourId'
-        where n.payload ->> 'type' = 'refund.completed' and n.received_at >= from_time and n.received_at < to_time)
+      'medianHoursToRefund', (select round((percentile_cont(0.5) within group (order by extract(epoch from r.completed_at - r.created_at) / 3600))::numeric, 1)
+        from refund r where r.completed_at >= from_time and r.completed_at < to_time)
     ), ${METHOD}, case when ended then now() end
     from span
     on conflict (month) do update

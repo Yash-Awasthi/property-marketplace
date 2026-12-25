@@ -12,6 +12,7 @@ import type { Me, Page } from "@/lib/types";
 import { Audit, StateRules, Switches } from "./admin";
 import { Around, Decide } from "./decide";
 import { DataRequestRow, Incidents, Orders, SecurityLog } from "./duties";
+import { Money } from "./money";
 import { LandDifferenceRow, LandRecordForm, Merges, People, Plans, Professionals } from "./more";
 import { Numbers } from "./numbers";
 import { PlaceImports } from "./places";
@@ -90,6 +91,7 @@ export function Console({ lang, name, id }: { lang: Language; name: string; id: 
       places: [t("Places", "जगहें"), <PlaceImports key="places" lang={lang} myId={me.data.id} />],
       incidents: [t("Incidents", "घटनाएँ"), <Incidents key="incidents" lang={lang} />],
       "security-log": [t("Security log", "सुरक्षा लेखा"), <SecurityLog key="security-log" lang={lang} />],
+      money: [t("Money", "पैसा"), <Money key="money" lang={lang} />],
       numbers: [t("Numbers", "आँकड़े"), <Numbers key="numbers" lang={lang} />],
       audit: [t("Audit", "लेखा"), <Audit key="audit" lang={lang} />],
       switches: [t("Switches", "स्विच"), <Switches key="switches" lang={lang} />],

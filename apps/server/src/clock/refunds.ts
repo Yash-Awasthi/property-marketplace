@@ -7,7 +7,7 @@ export async function refundBrokenPromises(db: Db): Promise<void> {
   const { rows } = await sql<{ paymentId: string; accountId: string; amount: number }>`
     select distinct on (p.id) p.id as payment_id, s.account_id, p.amount_paise as amount
     from subscription s
-    join payment p on p.subscription_id = s.id and p.status = 'paid'
+    join payment p on p.subscription_id = s.id and p.status = 'paid' and p.second_of is null
     join offer o on o.seller_id = s.account_id and o.status = 'checking'
     join offer_check c on c.offer_id = o.id and c.result = 'pending' and c.kind in ('location', 'words', 'tribal_land', 'rera', 'authority')
       and c.reason is distinct from 'not_started'
@@ -15,7 +15,7 @@ export async function refundBrokenPromises(db: Db): Promise<void> {
       and (s.terms_copy -> 'promises' ->> 'checkHours')::int is not null
       and c.updated_at < now() - make_interval(hours => (s.terms_copy -> 'promises' ->> 'checkHours')::int)
       and c.updated_at >= s.starts_at
-      and not exists (select 1 from refund r where r.payment_id = p.id and r.status <> 'failed')
+      and not exists (select 1 from refund r where r.payment_id = p.id)
     limit ${BATCH}`.execute(db);
   for (const row of rows) {
     await db.transaction().execute(async (trx) => {
