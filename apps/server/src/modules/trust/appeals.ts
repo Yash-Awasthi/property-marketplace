@@ -1,5 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
+import { asSystem } from "../../acting.ts";
 import { audit } from "../../audit.ts";
 import { now, sql, type Trx } from "../../db.ts";
 import { AppError } from "../../errors.ts";
@@ -34,14 +35,16 @@ export function appeals(app: FastifyInstance) {
     const body = z.object({ reason: z.string().trim().min(10).max(2000) }).parse(request.body);
     const saved = await change(request, async (trx, person) => {
       const offer = await ownOffer(trx, person, id);
-      const removal = await trx
-        .selectFrom("auditEvent")
-        .where("subjectType", "=", "offer")
-        .where("subjectId", "=", id)
-        .where("action", "=", "offer.remove")
-        .orderBy("id", "desc")
-        .select(["actorId", "reason", "recordedAt"])
-        .executeTakeFirst();
+      const removal = await asSystem(() =>
+        trx
+          .selectFrom("auditEvent")
+          .where("subjectType", "=", "offer")
+          .where("subjectId", "=", id)
+          .where("action", "=", "offer.remove")
+          .orderBy("id", "desc")
+          .select(["actorId", "reason", "recordedAt"])
+          .executeTakeFirst(),
+      );
       if (offer.status !== "removed" || !removal?.actorId) throw new AppError("WRONG_STEP");
       return openAppeal(trx, {
         by: person.id,
@@ -135,14 +138,16 @@ export function appeals(app: FastifyInstance) {
 }
 
 const lastStanding = (trx: Trx, accountId: string) =>
-  trx
-    .selectFrom("auditEvent")
-    .where("subjectType", "=", "account")
-    .where("subjectId", "=", accountId)
-    .where("action", "in", ["account.suspend", "account.restrict"])
-    .orderBy("id", "desc")
-    .select(["actorId", "reason", "recordedAt"])
-    .executeTakeFirst();
+  asSystem(() =>
+    trx
+      .selectFrom("auditEvent")
+      .where("subjectType", "=", "account")
+      .where("subjectId", "=", accountId)
+      .where("action", "in", ["account.suspend", "account.restrict"])
+      .orderBy("id", "desc")
+      .select(["actorId", "reason", "recordedAt"])
+      .executeTakeFirst(),
+  );
 
 /** A decision has no report to appeal, so one is opened with the decision in it. Once for each decision. */
 async function openAppeal(

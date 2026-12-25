@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { bySystem } from "../../acting.ts";
 import { chatClosedAt } from "../../chat-end.ts";
 import { lock, now, sql, type Trx } from "../../db.ts";
 import { AppError } from "../../errors.ts";
@@ -28,7 +29,8 @@ export async function refuseClosed(trx: Trx, conversationId: string) {
   if (closedAt) throw new AppError("WRONG_STEP");
 }
 
-export async function refuseBlocked(trx: Trx, a: string, b: string) {
+export const refuseBlocked = bySystem(stopIfBlocked);
+async function stopIfBlocked(trx: Trx, a: string, b: string) {
   const row = await trx
     .selectFrom("accountBlock")
     .where((eb) =>

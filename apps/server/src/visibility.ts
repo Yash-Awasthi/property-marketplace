@@ -1,4 +1,5 @@
 /** The one place that decides whether a property is shown to the public, and how much of it. */
+import { bySystem } from "./acting.ts";
 import { type Db, sql } from "./db.ts";
 import { AppError } from "./errors.ts";
 import { settings, switches } from "./settings.ts";
@@ -32,7 +33,8 @@ function decide({ mergedInto, latitude, longitude, live, agreed, published, ende
   return published && !ended ? { page: "closed", exactPlace: false, centre } : HIDDEN;
 }
 
-export async function visibilityOf(db: Db, ids: string[]): Promise<Map<string, Visibility>> {
+export const visibilityOf = bySystem(lookUp);
+async function lookUp(db: Db, ids: string[]): Promise<Map<string, Visibility>> {
   if (!ids.length) return new Map();
   // public_until, when it is set, replaces the period counted from the day the last offer left public view.
   const { rows } = await sql<Found>`

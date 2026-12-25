@@ -1,4 +1,5 @@
 import type { FastifyRequest } from "fastify";
+import { asSystem, bySystem } from "./acting.ts";
 import { type Db, sql } from "./db.ts";
 import { env } from "./env.ts";
 import { AppError } from "./errors.ts";
@@ -6,17 +7,19 @@ import { mapsPerMonth, smsPerDay } from "./settings.ts";
 
 /** Counts a try and says how many there are. The count is kept even if the request then fails. */
 export const count = (db: Db, bucket: string, seconds: number, by = 1) =>
-  db
-    .insertInto("rateLimit")
-    .values({ bucket, hits: by, resetsAt: sql`now() + make_interval(secs => ${seconds})` })
-    .onConflict((conflict) =>
-      conflict.column("bucket").doUpdateSet({
-        hits: sql`case when rate_limit.resets_at < now() then excluded.hits else rate_limit.hits + excluded.hits end`,
-        resetsAt: sql`case when rate_limit.resets_at < now() then excluded.resets_at else rate_limit.resets_at end`,
-      }),
-    )
-    .returning(["hits", sql<number>`ceil(extract(epoch from resets_at - now()))::int`.as("wait")])
-    .executeTakeFirstOrThrow();
+  asSystem(() =>
+    db
+      .insertInto("rateLimit")
+      .values({ bucket, hits: by, resetsAt: sql`now() + make_interval(secs => ${seconds})` })
+      .onConflict((conflict) =>
+        conflict.column("bucket").doUpdateSet({
+          hits: sql`case when rate_limit.resets_at < now() then excluded.hits else rate_limit.hits + excluded.hits end`,
+          resetsAt: sql`case when rate_limit.resets_at < now() then excluded.resets_at else rate_limit.resets_at end`,
+        }),
+      )
+      .returning(["hits", sql<number>`ceil(extract(epoch from resets_at - now()))::int`.as("wait")])
+      .executeTakeFirstOrThrow(),
+  );
 
 export async function limit(db: Db, bucket: string, most: number, seconds: number): Promise<void> {
   const { hits, wait } = await count(db, bucket, seconds);
@@ -87,7 +90,8 @@ const counts = new Map<string, Count>();
  * Counts here first and tells the database now and then, so a limit holds for all
  * servers together without a write for each page. Each minute has its own row.
  */
-async function countRead(db: Db, name: string, most: number) {
+const countRead = bySystem(addRead);
+async function addRead(db: Db, name: string, most: number) {
   const slot = Math.floor(Date.now() / WINDOW);
   const key = `${name}:${slot}`;
   let count = counts.get(key);

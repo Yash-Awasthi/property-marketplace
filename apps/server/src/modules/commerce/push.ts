@@ -1,5 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
+import { asSystem } from "../../acting.ts";
 import { now } from "../../db.ts";
 import { AppError } from "../../errors.ts";
 import { change } from "../../http.ts";
@@ -19,13 +20,16 @@ export function push(app: FastifyInstance) {
       // One at a time for each account, or two new browsers could both stay.
       await trx.selectFrom("account").where("id", "=", person.id).select("id").forUpdate().execute();
       const keys = JSON.stringify(body.keys);
-      await trx
-        .insertInto("pushSubscription")
-        .values({ endpoint: body.endpoint, accountId: person.id, keys })
-        .onConflict((conflict) =>
-          conflict.column("endpoint").doUpdateSet({ accountId: person.id, keys, createdAt: now }),
-        )
-        .execute();
+      // The browser may still belong to whoever used it before.
+      await asSystem(() =>
+        trx
+          .insertInto("pushSubscription")
+          .values({ endpoint: body.endpoint, accountId: person.id, keys })
+          .onConflict((conflict) =>
+            conflict.column("endpoint").doUpdateSet({ accountId: person.id, keys, createdAt: now }),
+          )
+          .execute(),
+      );
       const oldest = await trx
         .selectFrom("pushSubscription")
         .where("accountId", "=", person.id)

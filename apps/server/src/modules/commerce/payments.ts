@@ -1,6 +1,7 @@
 import { createHmac } from "node:crypto";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
+import { asSystem } from "../../acting.ts";
 import { audit } from "../../audit.ts";
 import { same } from "../../crypto.ts";
 import { now, sql } from "../../db.ts";
@@ -50,54 +51,59 @@ export function payments(app: FastifyInstance) {
         amountPaise: z.int().positive(),
       })
       .parse(request.body);
-    await db.transaction().execute(async (trx) => {
-      const first = await trx
-        .insertInto("paymentNotice")
-        .values({ providerEventId: body.id, payload: text, processedAt: now })
-        .onConflict((conflict) => conflict.doNothing())
-        .returning("providerEventId")
-        .executeTakeFirst();
-      if (!first) return;
-      if (body.type.startsWith("payment.")) {
-        const payment = await trx
-          .selectFrom("payment")
-          .where("id", "=", body.ourId)
-          .selectAll()
-          .forUpdate()
+    await asSystem(() =>
+      db.transaction().execute(async (trx) => {
+        const first = await trx
+          .insertInto("paymentNotice")
+          .values({ providerEventId: body.id, payload: text, processedAt: now })
+          .onConflict((conflict) => conflict.doNothing())
+          .returning("providerEventId")
           .executeTakeFirst();
-        // A late "failed" must never undo a payment that arrived.
-        if (!payment || payment.status === "paid") return;
-        if (payment.amountPaise !== body.amountPaise) throw new AppError("BAD_REQUEST");
-        const paid = body.type === "payment.paid";
-        await trx
-          .updateTable("payment")
-          .set({
-            status: paid ? "paid" : "failed",
-            providerReference: body.reference,
-            ...(paid && {
-              paidAt: now,
-              invoiceNumber: sql`'INV-' || to_char(now() at time zone 'Asia/Kolkata', 'YYYY') || '-' || lpad(nextval('invoice_number')::text, 7, '0')`,
-            }),
-          })
-          .where("id", "=", payment.id)
-          .execute();
-        if (paid && payment.campaignId) {
+        if (!first) return;
+        if (body.type.startsWith("payment.")) {
+          const payment = await trx
+            .selectFrom("payment")
+            .where("id", "=", body.ourId)
+            .selectAll()
+            .forUpdate()
+            .executeTakeFirst();
+          // A late "failed" must never undo a payment that arrived.
+          if (!payment || payment.status === "paid") return;
+          if (payment.amountPaise !== body.amountPaise) throw new AppError("BAD_REQUEST");
+          const paid = body.type === "payment.paid";
           await trx
-            .updateTable("campaign")
-            .set({ status: "checking" })
-            .where("id", "=", payment.campaignId)
-            .where("status", "=", "draft")
+            .updateTable("payment")
+            .set({
+              status: paid ? "paid" : "failed",
+              providerReference: body.reference,
+              ...(paid && {
+                paidAt: now,
+                invoiceNumber: sql`'INV-' || to_char(now() at time zone 'Asia/Kolkata', 'YYYY') || '-' || lpad(nextval('invoice_number')::text, 7, '0')`,
+              }),
+            })
+            .where("id", "=", payment.id)
+            .execute();
+          if (paid && payment.campaignId) {
+            await trx
+              .updateTable("campaign")
+              .set({ status: "checking" })
+              .where("id", "=", payment.campaignId)
+              .where("status", "=", "draft")
+              .execute();
+          }
+        } else {
+          await trx
+            .updateTable("refund")
+            .set({
+              status: body.type === "refund.completed" ? "completed" : "failed",
+              providerReference: body.reference,
+            })
+            .where("id", "=", body.ourId)
+            .where("status", "in", ["approved", "sent"])
             .execute();
         }
-      } else {
-        await trx
-          .updateTable("refund")
-          .set({ status: body.type === "refund.completed" ? "completed" : "failed", providerReference: body.reference })
-          .where("id", "=", body.ourId)
-          .where("status", "in", ["approved", "sent"])
-          .execute();
-      }
-    });
+      }),
+    );
     return reply.status(200).send({ received: true });
   });
 

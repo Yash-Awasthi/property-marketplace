@@ -1,5 +1,6 @@
 import type { FastifyRequest } from "fastify";
 import { z } from "zod";
+import { bySystem } from "../../acting.ts";
 import { same, sha256 } from "../../crypto.ts";
 import { sql, type Trx } from "../../db.ts";
 import { AppError } from "../../errors.ts";
@@ -40,7 +41,8 @@ export const lockSubject = (trx: Trx, subjectId: string | null) =>
   subjectId ? sql`select pg_advisory_xact_lock(hashtext(${subjectId}))`.execute(trx) : undefined;
 
 /** The open reports about one thing are one group. Its head is the one that is due first. */
-export async function regroup(trx: Trx, type: string, subjectId: string | null) {
+export const regroup = bySystem(groupAgain);
+async function groupAgain(trx: Trx, type: string, subjectId: string | null) {
   if (!subjectId) return;
   await sql`
     with waiting as (
@@ -51,7 +53,8 @@ export async function regroup(trx: Trx, type: string, subjectId: string | null) 
     where c.id = w.id and c.group_id is distinct from nullif(w.head, c.id)`.execute(trx);
 }
 
-export async function findOwn(trx: Trx, request: FastifyRequest, number: number, code?: string) {
+export const findOwn = bySystem(findWithProof);
+async function findWithProof(trx: Trx, request: FastifyRequest, number: number, code?: string) {
   const row = await trx.selectFrom("complaint").where("number", "=", number).selectAll().executeTakeFirst();
   const person = request.person;
   const reporter =

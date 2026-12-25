@@ -1,4 +1,5 @@
 import type { FastifyInstance } from "fastify";
+import { asSystem } from "../../acting.ts";
 import { now, sql } from "../../db.ts";
 import { AppError } from "../../errors.ts";
 import { idParam } from "../../http.ts";
@@ -51,16 +52,18 @@ export function sellers(app: FastifyInstance) {
       .execute();
     // Only people who offer something have a public page.
     if (!account || !offers.length) throw new AppError("NOT_FOUND");
-    const passed = await db
-      .selectFrom("verification")
-      .where("accountId", "=", id)
-      .where("result", "=", "passed")
-      .where("revokedAt", "is", null)
-      .where((eb) => eb.or([eb("expiresAt", "is", null), eb("expiresAt", ">", now)]))
-      .select(["kind", "provider", "checkedAt", "expiresAt", "reference"])
-      .orderBy("kind")
-      .orderBy("createdAt", "desc")
-      .execute();
+    const passed = await asSystem(() =>
+      db
+        .selectFrom("verification")
+        .where("accountId", "=", id)
+        .where("result", "=", "passed")
+        .where("revokedAt", "is", null)
+        .where((eb) => eb.or([eb("expiresAt", "is", null), eb("expiresAt", ">", now)]))
+        .select(["kind", "provider", "checkedAt", "expiresAt", "reference"])
+        .orderBy("kind")
+        .orderBy("createdAt", "desc")
+        .execute(),
+    );
     // The newest of each kind. The reference stays private.
     const badges = (wanted: (check: Check) => boolean) =>
       passed

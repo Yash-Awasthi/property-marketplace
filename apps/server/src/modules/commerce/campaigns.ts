@@ -1,5 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
+import { bySystem } from "../../acting.ts";
 import { audit } from "../../audit.ts";
 import { type Db, now, sql } from "../../db.ts";
 import { AppError } from "../../errors.ts";
@@ -11,7 +12,8 @@ import { isOn, needOn } from "./features.ts";
 const VIEW_PAISE = 10;
 
 /** One running advert for this search, or null. It is charged only when it is shown. */
-export async function pickAdvert(db: Db, intent: string, localities: string[] | undefined) {
+export const pickAdvert = bySystem(chooseAdvert);
+async function chooseAdvert(db: Db, intent: string, localities: string[] | undefined) {
   if (!(await isOn(db, "advertising"))) return null;
   const { rows } = await sql<{ campaignId: string; propertyId: string; pricePaise: number; typedAddress: string }>`
     with chosen as (

@@ -1,3 +1,4 @@
+import { bySystem } from "./acting.ts";
 import { type Db, sql, type Trx } from "./db.ts";
 import { AppError } from "./errors.ts";
 import { disk } from "./files.ts";
@@ -25,25 +26,29 @@ async function mostFor(db: Db | Trx, accountId: string): Promise<number> {
 }
 
 /** Run as the account itself or by the worker: the row rules hide other people's papers. */
-export async function storageOf(db: Db | Trx, accountId: string): Promise<{ bytes: number; most: number }> {
+export const storageOf = bySystem(storedBy);
+async function storedBy(db: Db | Trx, accountId: string): Promise<{ bytes: number; most: number }> {
   return { bytes: await counted(db, accountId), most: await mostFor(db, accountId) };
 }
 
 /** Sets the saved sum right again. The same rule about who may run it. */
-export async function recountStorage(trx: Trx, accountId: string): Promise<void> {
+export const recountStorage = bySystem(countAgain);
+async function countAgain(trx: Trx, accountId: string): Promise<void> {
   const bytes = await counted(trx, accountId);
   await sql`update account_storage set bytes = ${bytes} where account_id = ${accountId}`.execute(trx);
 }
 
 /** For changes by someone else, who cannot see all files of the account. */
-export async function addStored(trx: Trx, accountId: string, bytes: number): Promise<void> {
+export const addStored = bySystem(add);
+async function add(trx: Trx, accountId: string, bytes: number): Promise<void> {
   await sql`update account_storage set bytes = greatest(0, bytes + ${bytes}) where account_id = ${accountId}`.execute(
     trx,
   );
 }
 
 /** Books room for a new upload, in the transaction that creates its row and before it does. */
-export async function reserve(trx: Trx, accountId: string, bytes: number): Promise<void> {
+export const reserve = bySystem(takeRoom);
+async function takeRoom(trx: Trx, accountId: string, bytes: number): Promise<void> {
   // The update locks the row, so two uploads at once cannot both take the last room.
   const { rows } = await sql<{ today: number }>`
     insert into account_storage as s (account_id) values (${accountId})

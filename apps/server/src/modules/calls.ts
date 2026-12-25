@@ -1,3 +1,4 @@
+import { bySystem } from "../acting.ts";
 import { chatClosedAt } from "../chat-end.ts";
 import { asAccount, type Db, now, sql, type Trx } from "../db.ts";
 import { AppError } from "../errors.ts";
@@ -62,7 +63,8 @@ export async function findCall(trx: Trx, personId: string, callId: string, forUp
 }
 
 /** Throws why this call may not start or go on. Asked at the start, on the answer and on each signal. */
-export async function allowCall(trx: Trx, call: Subject): Promise<void> {
+export const allowCall = bySystem(mayRing);
+async function mayRing(trx: Trx, call: Subject): Promise<void> {
   if (callsOff()) throw new AppError("SWITCHED_OFF");
   if (call.conversationId) {
     const block = await trx

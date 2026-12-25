@@ -12,6 +12,8 @@ create function is_staff() returns boolean
 language sql stable security definer set search_path = public as $$
   select exists (select 1 from account_role where account_id = current_account() and role in ('reviewer', 'support', 'admin'))
 $$;
+revoke execute on function acting_system(), is_staff() from public;
+grant execute on function acting_system(), is_staff() to marketplace_app, marketplace_worker;
 
 -- What each table is. The test row-rules.test.ts reads the comments and accepts nothing else.
 do $$
@@ -20,7 +22,7 @@ declare
 begin
   for t in select * from (values
     -- name, the rows a person may read, the rows a person may write, whether staff may read, whether staff may write
-    ('account_role',       'account_id = (select current_account())', null, true, true),
+    ('account_role',       'account_id = (select current_account())', null, true, false),
     ('session',            'account_id = (select current_account())', 'account_id = (select current_account())', false, false),
     ('passkey',            'account_id = (select current_account())', 'account_id = (select current_account())', false, false),
     ('passkey_challenge',  'account_id = (select current_account())', 'account_id = (select current_account())', false, false),
@@ -35,14 +37,13 @@ begin
     ('comparison_item',    'account_id = (select current_account())', 'account_id = (select current_account())', false, false),
     ('state_interest',     'account_id = (select current_account())', 'account_id = (select current_account())', false, false),
     ('account_block',      'blocker_id = (select current_account())', 'blocker_id = (select current_account())', false, false),
-    ('visit_share',        'account_id = (select current_account())', 'account_id = (select current_account())', false, false),
     ('data_request',       'account_id = (select current_account())', 'account_id = (select current_account())', true, true),
     ('verification',       'account_id = (select current_account())', 'account_id = (select current_account())', true, true),
     ('referral',           'account_id = (select current_account())', 'account_id = (select current_account())', true, false),
     ('payment',            'account_id = (select current_account())', 'account_id = (select current_account())', true, false),
     ('subscription',       'account_id = (select current_account())', 'account_id = (select current_account())', true, false),
     ('campaign',           'account_id = (select current_account())', 'account_id = (select current_account())', true, true),
-    ('refund',             'payment_id in (select id from payment where account_id = (select current_account()))', null, true, false),
+    ('refund',             'payment_id in (select id from payment where account_id = (select current_account()))', null, true, true),
     -- The rest of an offer is public or was. A draft is nobody else's business.
     ('offer',              'status <> ''draft'' or seller_id = (select current_account())', 'seller_id = (select current_account())', true, true),
     ('offer_check',        'offer_id in (select id from offer where seller_id = (select current_account()))', null, true, true),
@@ -58,11 +59,14 @@ begin
                            'reported_by = (select current_account()) or owner_id = (select current_account())', false, false),
     -- The rules of the chat decide which of these a person sees.
     ('visit',              'conversation_id in (select id from conversation where (select current_account()) in (buyer_id, seller_id))',
-                           'conversation_id in (select id from conversation where (select current_account()) in (buyer_id, seller_id))', false, false),
+                           'conversation_id in (select id from conversation where (select current_account()) in (buyer_id, seller_id))', true, true),
+    -- A visit that is called off ends the links of both sides.
+    ('visit_share',        'visit_id in (select v.id from visit v join conversation c on c.id = v.conversation_id where (select current_account()) in (c.buyer_id, c.seller_id))',
+                           'visit_id in (select v.id from visit v join conversation c on c.id = v.conversation_id where (select current_account()) in (c.buyer_id, c.seller_id))', false, false),
     ('call_record',        'conversation_id in (select id from conversation where (select current_account()) in (buyer_id, seller_id))
-                              or live_video_check_id in (select c.id from live_video_check c join offer o on o.id = c.offer_id where o.seller_id = (select current_account()))',
+                              or live_video_check_id in (select id from live_video_check)',
                            'conversation_id in (select id from conversation where (select current_account()) in (buyer_id, seller_id))
-                              or live_video_check_id in (select c.id from live_video_check c join offer o on o.id = c.offer_id where o.seller_id = (select current_account()))', false, false),
+                              or live_video_check_id in (select id from live_video_check)', false, false),
     ('recording',          'call_id in (select id from call_record)', 'call_id in (select id from call_record)', false, false),
     ('review',             'hidden_at is null or author_id = (select current_account()) or subject_id = (select current_account())',
                            'author_id = (select current_account()) or subject_id = (select current_account())', true, true),
@@ -120,6 +124,10 @@ begin
   end loop;
 end $$;
 
+-- Only an administrator changes who is staff.
+create policy admin_insert on account_role for insert to marketplace_app with check ((select is_admin()));
+create policy admin_delete on account_role for delete to marketplace_app using ((select is_admin()));
+
 -- History is written by triggers in the name of whoever made the change.
 create policy anyone_adds on property_change for insert to marketplace_app with check (true);
 create policy anyone_adds on audit_event for insert to marketplace_app with check (true);
@@ -149,6 +157,3 @@ begin
     execute format('comment on table %I is %L', t, 'public');
   end loop;
 end $$;
-
--- The session of a request is found before anybody is known.
-grant execute on function acting_system(), is_staff() to marketplace_app, marketplace_worker;

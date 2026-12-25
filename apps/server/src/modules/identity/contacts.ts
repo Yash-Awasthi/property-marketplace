@@ -1,5 +1,6 @@
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { z } from "zod";
+import { asSystem } from "../../acting.ts";
 import { decrypt, encrypt, keyedHash, newToken, sha256 } from "../../crypto.ts";
 import { asAccount, now, sql, type Trx } from "../../db.ts";
 import { env } from "../../env.ts";
@@ -275,7 +276,9 @@ export function contacts(app: FastifyInstance) {
       );
       const accountId = rows[0]?.id;
       if (!accountId) throw new AppError("NOT_FOUND");
-      await trx.updateTable("session").set({ revokedAt: now }).where("accountId", "=", accountId).execute();
+      await asSystem(() =>
+        trx.updateTable("session").set({ revokedAt: now }).where("accountId", "=", accountId).execute(),
+      );
     });
     return reply.status(204).send();
   });

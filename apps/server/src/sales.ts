@@ -1,4 +1,5 @@
 /** What a sale or a letting does to the other offers, and the question to the owner who agreed. */
+import { bySystem } from "./acting.ts";
 import { now, sql, type Trx } from "./db.ts";
 import type { OfferIntent } from "./db-types.ts";
 import { notify } from "./notify.ts";
@@ -51,7 +52,8 @@ export async function askOwner(trx: Trx, offerId: string, reportedBy: string, ow
 }
 
 /** Closes every other public or waiting offer of the same kind and tells sellers and savers. */
-export async function closeOthers(trx: Trx, sold: Sold, reason: SaleReason, answeredBy?: string): Promise<string[]> {
+export const closeOthers = bySystem(closeOffers);
+async function closeOffers(trx: Trx, sold: Sold, reason: SaleReason, answeredBy?: string): Promise<string[]> {
   const others = await trx
     .selectFrom("offer")
     .where("propertyId", "=", sold.propertyId)

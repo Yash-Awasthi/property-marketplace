@@ -1,5 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
+import { asSystem } from "../../acting.ts";
 import { encrypt, keyedHash } from "../../crypto.ts";
 import { now } from "../../db.ts";
 import { env } from "../../env.ts";
@@ -54,39 +55,41 @@ export function signIn(app: FastifyInstance) {
       throw new AppError("CODE_WRONG");
     }
 
-    const account = await db.transaction().execute(async (trx) => {
-      const column = body.contact.kind === "phone" ? "phoneHash" : "emailHash";
-      const found = await accountOf(trx, to);
-      if (!found && !(body.name && body.adult)) throw new AppError("DETAILS_NEEDED");
-      if (!found) checkName("name", body.name!);
+    const account = await asSystem(() =>
+      db.transaction().execute(async (trx) => {
+        const column = body.contact.kind === "phone" ? "phoneHash" : "emailHash";
+        const found = await accountOf(trx, to);
+        if (!found && !(body.name && body.adult)) throw new AppError("DETAILS_NEEDED");
+        if (!found) checkName("name", body.name!);
 
-      await useCode(trx, code);
-      if (found) return startSession(trx, request, reply, found);
+        await useCode(trx, code);
+        if (found) return startSession(trx, request, reply, found);
 
-      const { id } = await trx
-        .insertInto("account")
-        .values({
-          [column]: hash,
-          [body.contact.kind === "phone" ? "phoneEncrypted" : "emailEncrypted"]: encrypt(to),
-          displayName: body.name!,
-          language: body.language,
-          adultConfirmedAt: now,
-        })
-        .returning("id")
-        .executeTakeFirstOrThrow();
-      await trx.insertInto("accountRole").values({ accountId: id, role: "member" }).execute();
-      await trx
-        .insertInto("consent")
-        .values({
-          accountId: id,
-          purpose: "service",
-          noticeVersion: NOTICE_VERSION,
-          language: body.language,
-          given: true,
-        })
-        .execute();
-      return startSession(trx, request, reply, id);
-    });
+        const { id } = await trx
+          .insertInto("account")
+          .values({
+            [column]: hash,
+            [body.contact.kind === "phone" ? "phoneEncrypted" : "emailEncrypted"]: encrypt(to),
+            displayName: body.name!,
+            language: body.language,
+            adultConfirmedAt: now,
+          })
+          .returning("id")
+          .executeTakeFirstOrThrow();
+        await trx.insertInto("accountRole").values({ accountId: id, role: "member" }).execute();
+        await trx
+          .insertInto("consent")
+          .values({
+            accountId: id,
+            purpose: "service",
+            noticeVersion: NOTICE_VERSION,
+            language: body.language,
+            given: true,
+          })
+          .execute();
+        return startSession(trx, request, reply, id);
+      }),
+    );
     return reply.status(201).send(account);
   });
 }

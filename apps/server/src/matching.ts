@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { bySystem } from "./acting.ts";
 import { lock, sql, type Trx } from "./db.ts";
 import type { PropertyType } from "./db-types.ts";
 import { AppError } from "./errors.ts";
@@ -235,7 +236,8 @@ export const tellCandidates = (possible: Candidate[]) => ({
   hidden: possible.filter((row) => !row.public).length,
 });
 
-export async function findMatches(trx: Trx, input: PropertyInput, place: Place) {
+export const findMatches = bySystem(searchMatches);
+async function searchMatches(trx: Trx, input: PropertyInput, place: Place) {
   const keys = identityKeys(input, place);
   const exact = keys.length
     ? await trx
@@ -420,7 +422,8 @@ export const columnsOf = (input: PropertyInput, accountId: string) => ({
 });
 
 /** Finds the property these details describe, or creates it. Safe when two people submit at once. */
-export async function joinOrCreate(trx: Trx, person: Person, input: PropertyInput, different: boolean) {
+export const joinOrCreate = bySystem(joinOrAdd);
+async function joinOrAdd(trx: Trx, person: Person, input: PropertyInput, different: boolean) {
   const place = await findListingPlace(trx, input.localityId);
   await refuseWrongPlace(trx, place, input, "property.");
   const keys = identityKeys(input, place);
