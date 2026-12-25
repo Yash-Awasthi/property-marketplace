@@ -12,6 +12,7 @@ import { contact } from "./modules/identity.ts";
 import { rotate } from "./rotate.ts";
 import { seed } from "./seed.ts";
 import { settings } from "./settings.ts";
+import { checkStoredCards } from "./stored-cards.ts";
 
 /** Work done by a person or a timer at the server. `pnpm manage` alone lists the commands. */
 const [command, argument = "", ...more] = process.argv.slice(2);
@@ -72,6 +73,11 @@ if (command === "keys") {
   console.table(await countOldData(db));
   await db.destroy();
   console.log("Nothing was deleted. DELETE_FROM turns a table on, and the worker then deletes every hour.");
+} else if (command === "stored-cards") {
+  const db = connect(ownerUrl(), 1);
+  console.table([await checkStoredCards(db, argument === "delete")]);
+  await db.destroy();
+  if (argument !== "delete") console.log('Nothing was changed. "stored-cards delete" does it.');
 } else if (command === "migrate") {
   const applied = await migrate(ownerUrl());
   await prepareJobs(ownerUrl());
@@ -85,7 +91,7 @@ if (command === "keys") {
   console.log(await resetPasskeys(argument, more));
 } else {
   console.error(
-    'Use: keys, backup-keys, migrate, admin <mobile number or email>, passkey-reset <mobile number or email> "<first name>" "<second name>", backup, restore [name], rotate, or retention',
+    'Use: keys, backup-keys, migrate, admin <mobile number or email>, passkey-reset <mobile number or email> "<first name>" "<second name>", backup, restore [name], rotate, retention, or stored-cards [delete]',
   );
   process.exitCode = 1;
 }

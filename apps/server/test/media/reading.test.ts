@@ -11,6 +11,7 @@ import { processDocument } from "../../src/processing.ts";
 import { coverCodes } from "../../src/qr-code.ts";
 import { numbersIn, stopReading } from "../../src/read-text.ts";
 import { switches } from "../../src/settings.ts";
+import { checkStoredCards } from "../../src/stored-cards.ts";
 import { type Client, startTest, type Test } from "../help.ts";
 import { maker, picture } from "../make.ts";
 
@@ -274,6 +275,36 @@ test("an Aadhaar card passes only masked, with its code covered", { timeout: 180
     switches.maskedAadhaar = true;
     env.READ_PICTURES = before;
   }
+});
+
+test("cards stored before files were read are looked through once", { timeout: 180_000 }, async () => {
+  const person = await t.signIn("Stored cards");
+  const full = await make.document(person, "identity", await card(spaced));
+  const held = await make.document(person, "identity", await card(`${spaced} `));
+  const good = await make.document(person, "identity", await card(masked));
+  await person.post("/me/verifications", { kind: "identity", documentId: full });
+  await t.owner.query("update document set held_for_case = gen_random_uuid() where id = $1", [held]);
+  const db = connect(env.WORKER_DATABASE_URL, 1);
+  await expect(checkStoredCards(db, true)).rejects.toThrow("READ_PICTURES");
+  const before = env.READ_PICTURES;
+  env.READ_PICTURES = "on";
+  try {
+    expect(await checkStoredCards(db, false)).toMatchObject({ deleted: 1, held: 1, covered: 1 });
+    expect(await stateOf(full)).toMatchObject({ state: "ready" });
+    expect(await checkStoredCards(db, true)).toMatchObject({ deleted: 1, held: 1, covered: 1 });
+    expect(await stateOf(full)).toMatchObject({ state: "rejected", rejected_reason: "identity_number" });
+    expect(await stateOf(held)).toMatchObject({ state: "ready" });
+    expect(await stateOf(good)).toMatchObject({ state: "ready", content_type: "image/webp" });
+    expect(await checkStoredCards(db, true)).toMatchObject({ deleted: 0, held: 0, covered: 0 });
+  } finally {
+    env.READ_PICTURES = before;
+    await db.destroy();
+    await t.owner.query("delete from system_run where name = 'stored-cards'");
+  }
+  const { items } = (await person.get("/me/notifications")).body;
+  expect(items.some((item: { template: string }) => item.template === "file_refused")).toBe(true);
+  const { rows } = await t.owner.query("select result from verification where document_id = $1", [full]);
+  expect(rows).toEqual([{ result: "expired" }]);
 });
 
 test("a code on a card is painted over", async () => {

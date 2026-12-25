@@ -80,7 +80,7 @@ export function maker(t: Test) {
     return made.body.id as string;
   }
 
-  async function document(who: Client, kind = "title", data = PDF) {
+  async function document(who: Client, kind = "title", data: Buffer = PDF) {
     const made = await who.post("/documents", { kind, bytes: data.length });
     await upload(who, "document", made.body.id, data);
     await processDocument(worker, made.body.id);
