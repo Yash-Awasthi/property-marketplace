@@ -152,6 +152,15 @@ Status: draft 2, 24 December 2026. Matches the code in `apps/server/src/modules`
 | GET `/me` | Signed in | Profile, checks, contacts and what is restricted |
 | PATCH `/me` | Signed in | Change name, languages and quiet hours |
 
+### Identity check
+
+| Request | Who | Purpose |
+| --- | --- | --- |
+| POST `/identity-supplier/callback` | Anyone | News from the identity supplier about one check. The answer itself is then asked for |
+| POST `/me/identity-check/refresh` | Signed in | Ask the identity supplier for the answer to the own check |
+| GET `/me/identity-check` | Signed in | Whether the identity supplier can be used, how far the own check is, and the consent text |
+| POST `/me/identity-check` | Signed in | Consent and start a check at the identity supplier |
+
 ### Insights
 
 | Request | Who | Purpose |
@@ -351,6 +360,7 @@ Status: draft 2, 24 December 2026. Matches the code in `apps/server/src/modules`
 | POST `/staff/corrections/{id}/decision` | Reviewer | Apply or refuse a proposed correction |
 | POST `/staff/data-requests/{id}/complete` | Support | Apply or refuse a correction of personal data |
 | POST `/staff/documents/{id}/refuse` | Reviewer | Refuse a paper everywhere it is used |
+| POST `/staff/identity-samples/{id}/decision` | Reviewer | Look again at a pass that no person saw; a wrong one is withdrawn |
 | POST `/staff/live-video/{id}/accept` | Reviewer | Take one of the offered times |
 | POST `/staff/live-video/{id}/call` | Reviewer | Call the seller at that time |
 | POST `/staff/live-video/{id}/cancel` | Reviewer | Cancel the appointment |
@@ -393,7 +403,7 @@ Status: draft 2, 24 December 2026. Matches the code in `apps/server/src/modules`
 | POST `/staff/state-rules/proposals/{id}` | Admin | Approve or refuse opening or closing a state |
 | GET `/staff/state-rules` | Admin | Rules of all states in all versions, with proposals and the number of people waiting |
 | POST `/staff/state-rules` | Admin | Add a version. Opening or closing a state needs a second administrator |
-| POST `/staff/verifications/{id}/decision` | Reviewer | Pass or refuse a check of a person |
+| POST `/staff/verifications/{id}/decision` | Reviewer | Pass or refuse a check of a person. A risky one passes only after two different reviewers |
 | POST `/staff/verifications/{id}/revoke` | Reviewer | Withdraw a passed one |
 
 ### Trust
