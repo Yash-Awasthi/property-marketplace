@@ -27,9 +27,10 @@ const HURRY_MS = 3000;
 /** The longest random wait, in seconds. The server says its own once connected. */
 let back = 60;
 
-function waitMs(code: number, failures: number) {
+function waitMs(code: number, failures: number, stays?: boolean) {
   if (code === TOO_MANY) return back * 1000 * (1 + Math.random());
-  const longest = code === COME_BACK ? back : Math.min(back, 5 * 2 ** (failures - 1));
+  // A call rings for 45 seconds, so the connection that rings is back before that.
+  const longest = code === COME_BACK ? (stays ? back / 2 : back) : Math.min(back, 5 * 2 ** (failures - 1));
   return longest * 1000 * Math.random();
 }
 
@@ -71,7 +72,7 @@ export function connect({ onOpen, onEvent, onState, stays }: Handlers) {
       if (closed) return;
       failures++;
       full = code === TOO_MANY;
-      timer = setTimeout(open, waitMs(code, failures));
+      timer = setTimeout(open, waitMs(code, failures, stays));
     };
   };
   /** The person is doing something, so a page that waits tries now. */
