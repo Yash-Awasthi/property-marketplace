@@ -360,6 +360,7 @@ Status: draft 2, 24 December 2026. Matches the code in `apps/server/src/modules`
 | POST `/staff/corrections/{id}/decision` | Reviewer | Apply or refuse a proposed correction |
 | POST `/staff/data-requests/{id}/complete` | Support | Apply or refuse a correction of personal data |
 | POST `/staff/documents/{id}/refuse` | Reviewer | Refuse a paper everywhere it is used |
+| GET `/staff/figures` | Admin | Monthly figures for decisions, each for ten people or more |
 | POST `/staff/identity-samples/{id}/decision` | Reviewer | Look again at a pass that no person saw; a wrong one is withdrawn |
 | POST `/staff/live-video/{id}/accept` | Reviewer | Take one of the offered times |
 | POST `/staff/live-video/{id}/call` | Reviewer | Call the seller at that time |
