@@ -28,6 +28,7 @@ export interface Card {
 }
 
 export interface ProjectCard extends Card {
+  projectName?: string | null;
   reraNumber: string | null;
   readyBy: string | null;
   totalUnits: number | null;
@@ -44,6 +45,8 @@ export interface HomeReply {
 }
 
 export interface CompareCard extends Omit<Card, "low" | "high"> {
+  /** "closed": no offer is left. Absent from the list a visitor makes, which has no closed ones. */
+  page?: "public" | "closed";
   saleLow: number | null;
   saleHigh: number | null;
   rentLow: number | null;
