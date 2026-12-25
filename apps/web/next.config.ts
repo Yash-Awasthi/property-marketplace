@@ -8,14 +8,19 @@ const MAP_SUPPLIER = keyed ? process.env.MAP_SUPPLIER! : "";
 const MAP_KEY = keyed ? process.env.MAP_KEY! : "";
 const MAP = MAP_SUPPLIER === "mappls" ? " https://*.mappls.com" : "";
 
+// With the shared file store, pages load public files from the edge and send uploads to the store.
+const origin = (address?: string) => (address ? ` ${new URL(address).origin}` : "");
+const EDGE = origin(process.env.STORE_PUBLIC_URL);
+const STORE = origin(process.env.STORE_ENDPOINT);
+
 const policy = [
   "default-src 'self'",
   `script-src 'self' 'unsafe-inline'${dev ? " 'unsafe-eval'" : ""}${MAP}`,
   `style-src 'self' 'unsafe-inline'${MAP}`,
-  `img-src 'self' data: blob:${MAP}`,
-  "media-src 'self' blob:",
+  `img-src 'self' data: blob:${MAP}${EDGE}`,
+  `media-src 'self' blob:${EDGE}`,
   `font-src 'self'${MAP}`,
-  `connect-src 'self' ws: wss:${MAP} blob: data:`,
+  `connect-src 'self' ws: wss:${MAP}${EDGE}${STORE} blob: data:`,
   "worker-src 'self' blob:",
   "frame-src https://my.matterport.com https://kuula.co https://www.youtube-nocookie.com",
   "frame-ancestors 'none'",

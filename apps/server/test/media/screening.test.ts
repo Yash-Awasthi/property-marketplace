@@ -42,7 +42,12 @@ afterAll(async () => {
 });
 
 const draft = async () => {
-  const made = await seller.post("/offers", { intent: "sale", sellerRole: "owner", property: await make.home() });
+  const made = await seller.post("/offers", {
+    publicPlace: "1",
+    intent: "sale",
+    sellerRole: "owner",
+    property: await make.home(),
+  });
   return made.body.id as string;
 };
 const row = async (id: string) =>

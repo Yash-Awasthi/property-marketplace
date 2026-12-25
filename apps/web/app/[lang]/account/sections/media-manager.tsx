@@ -207,7 +207,7 @@ export function MediaManager({
       return [
         t("Waiting for a person", "एक व्यक्ति के देखने का इंतज़ार"),
         "pending",
-        `${reasonText(lang, item.rejectedReason)}${t(". You need to do nothing.", "। आपको कुछ नहीं करना है।")}`,
+        reasonText(lang, item.rejectedReason) + t(". You need to do nothing.", "। आपको कुछ नहीं करना है।"),
       ];
     }
     if (item.state === "checking") {

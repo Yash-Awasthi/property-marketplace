@@ -7,6 +7,7 @@ import { processDocument, processMedia, readPhoto } from "./processing.ts";
 import { stopReading } from "./read-text.ts";
 import { schedule } from "./schedule.ts";
 import { switches } from "./settings.ts";
+import { callEdge, settleFiles } from "./take-down.ts";
 
 /** One notice until the person reads the chat, however many messages arrive. */
 export async function notifyMessage(db: Db, { conversationId, sequence }: Jobs["message.notify"]): Promise<void> {
@@ -59,6 +60,8 @@ if (import.meta.main) {
   await handle("photo.read", { together: 1 }, ({ mediaId }) => readPhoto(db, mediaId));
   await handle("document.process", { together: 1 }, ({ documentId }) => processDocument(db, documentId));
   await handle("message.notify", { together: 2, batchSize: 100 }, (data) => notifyMessage(db, data));
+  await handle("edge.purge", { together: 1 }, ({ addresses }) => callEdge(addresses));
+  await handle("files.settle", { together: 1 }, (data) => settleFiles(db, data));
 
   const clock = schedule(db, TASKS);
   let timer: NodeJS.Timeout | undefined;
