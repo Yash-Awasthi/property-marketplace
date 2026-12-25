@@ -12,7 +12,7 @@ import { startLocal } from "../apps/server/src/local-postgres.ts";
 
 const need = createRequire(new URL("../apps/server/package.json", import.meta.url));
 const pg = need("pg");
-const [what = "", size = "10000000"] = process.argv.slice(2);
+const [what = "", size = "1000000"] = process.argv.slice(2);
 const folder = await mkdtemp(join(tmpdir(), "marketplace-ten-"));
 
 /** The middle and the slowest twentieth of many times, in milliseconds. */
@@ -58,9 +58,20 @@ async function copy() {
     const address = new URL(main.ownerUrl);
     const from = `host=${address.hostname} port=${address.port} user=${address.username} password=${address.password}`;
     await writeFile(join(folder, "copy", "postgresql.auto.conf"), `primary_conninfo = '${from}'\n`);
-    await second.start();
-    const reader = new pg.Client({ connectionString: main.ownerUrl.replace(":55443", ":55444") });
-    await reader.connect();
+    // It waits for the words of a database that takes changes, which a copy never says. So we knock.
+    second.start().catch(() => {});
+    const readerUrl = main.ownerUrl.replace(":55443", ":55444");
+    let reader = new pg.Client({ connectionString: readerUrl });
+    for (let tries = 0; ; tries++) {
+      try {
+        await reader.connect();
+        break;
+      } catch (error) {
+        if (tries > 60) throw error;
+        await new Promise((done) => setTimeout(done, 500));
+        reader = new pg.Client({ connectionString: readerUrl });
+      }
+    }
     console.log("a copy that follows:", (await reader.query("select pg_is_in_recovery() as it")).rows[0].it);
     const line = await times(300, async (i) => {
       await client.query("insert into t values ($1)", [i]);
@@ -97,7 +108,7 @@ async function messages(rows: number) {
     }
     // A chat lasts a few weeks and begins anywhere in the two years.
     const fill = `select md5(((n % ${chats}) + 1)::text)::uuid, n / ${chats} + 1, gen_random_uuid(), gen_random_uuid(),
-      repeat('A question about the flat. ', 3), timestamptz '2025-01-01' + make_interval(hours => (n % ${chats} * 7919 % 16500)::int + (n / ${chats})::int * 40)
+      repeat('A question about the flat. ', 3), timestamptz '2025-01-01' + make_interval(hours => (n % ${chats} ::bigint * 7919 % 16500)::int + (n / ${chats})::int * 40)
       from generate_series(0, ${rows - 1}) n`;
     for (const table of ["whole", "split"]) {
       const from = performance.now();

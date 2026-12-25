@@ -53,3 +53,22 @@ The best of four, first page. Most kinds take 5 to 85 ms.
 2. Far pages of a search by seller. They need an order of their own for each kind of seller in the prepared rows.
 3. Building all search rows took 16 minutes, about 900 a second. It runs once a day in the background.
 4. Live connections: 2,000 on one process, 95% of events within 2.2 ms. 20,000 were not tried.
+
+## Room for ten million
+
+Tried on the same laptop with `node load/ten-million.ts`. Ten million properties under the mixed load were not run: that needs a server of its own, and the commands for it are at the top of the script.
+
+**Copies for reading.** With `READ_DATABASE_URL` set, public pages read from a copy that follows the main database. On one computer a change was on the copy after 0.6 ms (95th: 1.0 ms); between two servers the network comes on top. A copy more than 5 seconds behind is not read, and one that is away is replaced by the main database within the same request. Whoever changed something reads from the main database for 20 seconds. The website is told of a change only when the copies have it, so it does not keep an old page.
+
+**Tables by month.** The audit and the security log are split by month: they only grow, are asked by time and are deleted by time. Parts are made two years ahead.
+
+Messages and notices stay whole, because splitting them made things worse. Three million messages in 300,000 chats, over 24 months:
+
+| | One table | Split by month |
+| --- | --- | --- |
+| Read a chat, 50th and 95th | 0.17 and 0.34 ms | 0.77 and 1.07 ms |
+| Send a message, 50th and 95th | 0.24 and 0.45 ms | 0.19 and 0.36 ms |
+
+A chat can be in any month, so every part is searched. The database could then also no longer refuse a message or a notice that is sent twice, because such a rule must hold within one part.
+
+**A search engine of its own.** Not now. The one target missed with a million properties is search by several common words. Copies take load off the search but do not make one search faster, so this has to be measured again on the real server before the choice is made.
