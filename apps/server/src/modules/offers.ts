@@ -6,7 +6,7 @@ import { lifecycle } from "./offers/lifecycle.ts";
 import { list } from "./offers/list.ts";
 import { papers } from "./offers/papers.ts";
 
-export { checkedOwner } from "./offers/authority.ts";
+export { checkedOwner, ownerText } from "./offers/authority.ts";
 export { agreed, forOffice, INTENTS, type Listing, SELLER_ROLES, saveOffer } from "./offers/save.ts";
 export { checkVersion, OPEN, ownOffer, terms } from "./offers/shared.ts";
 

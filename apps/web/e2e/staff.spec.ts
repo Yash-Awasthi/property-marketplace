@@ -123,6 +123,7 @@ async function sendHouse(browser: Browser) {
   await page.getByLabel("House or building number").fill(house);
   await page.getByLabel("Street or lane").fill("Canal road");
   await page.getByLabel("Area", { exact: true }).fill(String(800 + Math.floor(Math.random() * 4000)));
+  await page.getByLabel("Bedrooms").fill("3");
   await page.getByLabel(/show the exact place to everybody/).check();
   await page.getByRole("button", { name: "Continue" }).click();
   await page.waitForURL(/\/en\/account\/offers\/[0-9a-f-]{36}$/);

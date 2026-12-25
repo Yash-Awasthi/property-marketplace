@@ -20,7 +20,7 @@ import { verifications } from "./staff/verifications.ts";
 import { visits } from "./staff/visits.ts";
 import { workspace } from "./staff/workspace.ts";
 
-export { refuseClaimed } from "./staff/shared.ts";
+export { askSecondPerson, refuseClaimed } from "./staff/shared.ts";
 
 export async function staffModule(app: FastifyInstance) {
   queues(app);

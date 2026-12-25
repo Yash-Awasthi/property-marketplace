@@ -169,9 +169,9 @@ Status: draft 2, 24 December 2026. Matches the code in `apps/server/src/modules`
 | GET `/me/data-requests` | Signed in | Own requests with their state |
 | POST `/me/data-requests` | Signed in, with a fresh code | Ask for a copy, a correction or the end of the account |
 | GET `/me/data` | Signed in | The earlier way to the copy of one's data |
-| DELETE `/me/nominee` | Signed in | Take the nominee back |
+| DELETE `/me/nominee` | Signed in, with a fresh code | Take the nominee back |
 | GET `/me/nominee` | Signed in | Who may act for this person |
-| PUT `/me/nominee` | Signed in | Name who may act for this person |
+| PUT `/me/nominee` | Signed in, with a fresh code | Name who may act for this person |
 | GET `/me/notification-choices` | Signed in | Which notices come how |
 | PUT `/me/notification-choices` | Signed in | Change one of those choices |
 | POST `/me/notifications/{id}/read` | Signed in, also leaving | One notice is read |
@@ -199,15 +199,15 @@ Status: draft 2, 24 December 2026. Matches the code in `apps/server/src/modules`
 
 | Request | Who | Purpose |
 | --- | --- | --- |
-| GET `/leads/{id}/notes` | Anyone | Notes and reminders on one chat, for the seller's side only |
+| GET `/leads/{id}/notes` | Signed in | Notes and reminders on one chat, for the seller's side only |
 | POST `/leads/{id}/notes` | Signed in, also restricted | Writes a note, with a reminder if wanted |
 | PUT `/leads/{id}/state` | Signed in, also restricted | Sets the state by hand, after which events no longer move it |
-| GET `/leads/export` | Anyone | The enquiries as a CSV file, without phone numbers, emails or words of a chat |
+| GET `/leads/export` | Signed in | The enquiries as a CSV file, without phone numbers, emails or words of a chat |
 | POST `/leads/notes/{id}/done` | Signed in, also restricted | Marks a reminder as done |
 | DELETE `/leads/notes/{id}` | Signed in, also restricted | Removes a note |
-| GET `/leads` | Anyone | Enquiries, oldest first, by state, by who waits and by the responsible colleague |
-| GET `/me/results/{id}` | Anyone | Views, saves, contacts and visits of one offer by week for 12 weeks |
-| GET `/me/results` | Anyone | The same for all offers together |
+| GET `/leads` | Signed in | Enquiries, oldest first, by state, by who waits and by the responsible colleague |
+| GET `/me/results/{id}` | Signed in | Views, saves, contacts and visits of one offer by week for 12 weeks |
+| GET `/me/results` | Signed in | The same for all offers together |
 
 ### Live socket
 
@@ -422,6 +422,7 @@ Status: draft 2, 24 December 2026. Matches the code in `apps/server/src/modules`
 | GET `/staff/merges` | Reviewer | Joined properties |
 | POST `/staff/offers/{id}/action` | Reviewer | Pause, resume or remove an offer |
 | POST `/staff/offers/{id}/decision` | Reviewer | Decide one check of an offer, or remove it |
+| POST `/staff/offers/{id}/own-property` | Reviewer | Give an offer a property of its own, with a second person |
 | POST `/staff/papers/{id}/decision` | Reviewer | Pass or refuse a paper of the checklist |
 | POST `/staff/papers/{id}/revoke` | Reviewer | Withdraw a passed one |
 | POST `/staff/passkey-resets` | Admin | Ask to remove the passkeys of a colleague who lost them |

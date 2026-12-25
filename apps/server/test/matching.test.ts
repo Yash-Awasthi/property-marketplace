@@ -84,6 +84,7 @@ test.each<[string, Identity, ReturnType<typeof compareKeys>]>([
   ["the letter left out", { unit: "101" }, "unknown"],
   ["another letter", { unit: "B-101" }, "different"],
   ["other digits", { unit: "A-102" }, "different"],
+  ["a mark between its numbers", { unit: "A-10/1" }, "unknown"],
 ])("A-101 and %s", (_name, identity, result) => {
   const one = keyOf("flat", { building: "Maruti", unit: "A-101" })!;
   expect(compareKeys(one, keyOf("flat", { building: "Maruti", ...identity })!)).toBe(result);

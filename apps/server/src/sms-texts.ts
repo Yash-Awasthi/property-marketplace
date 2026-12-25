@@ -1,9 +1,8 @@
-import { urgentText } from "./clock/complaints.ts";
-import { attentionText } from "./clock/on-call.ts";
-import { MESSAGE as REFERRAL_TEXT } from "./modules/commerce/professionals.ts";
-import { CODE_TEXT } from "./modules/identity/codes.ts";
-import { ownerText } from "./modules/offers/authority.ts";
-import { inviteText } from "./modules/organisations/invites.ts";
+import { attentionText, urgentText } from "./clock.ts";
+import { REFERRAL_TEXT } from "./modules/commerce.ts";
+import { CODE_TEXT } from "./modules/identity.ts";
+import { ownerText } from "./modules/offers.ts";
+import { inviteText } from "./modules/organisations.ts";
 import { smsNeeded } from "./sms-kinds.ts";
 import { noticeText } from "./templates.ts";
 

@@ -86,6 +86,9 @@ export async function missing(trx: Trx, offerId: string): Promise<string[]> {
       .executeTakeFirst(),
   );
   const rent = offer.intent === "rent";
+  // On a page that is not public yet this seller cannot change what another left out, but may have said it.
+  const bedrooms =
+    HOMES.has(offer.type) && (offer.bedrooms ?? (await asSystem(() => ownFacts(trx, offerId)))?.bedrooms ?? null);
   return [
     row.pricePaise === null && "price",
     rent && row.depositPaise === null && "deposit",
@@ -93,7 +96,7 @@ export async function missing(trx: Trx, offerId: string): Promise<string[]> {
     rent && row.availableFrom === null && "available_from",
     rent && row.noticePeriodDays === null && "notice_period",
     row.tribalLand === null && "tribal_land",
-    HOMES.has(offer.type) && offer.bedrooms === null && "bedrooms",
+    bedrooms === null && "bedrooms",
     photos < settings.photosNeeded[LAND.has(offer.type) ? "land" : "building"] && "photos",
     !proof && "authority",
     !checked && "identity",

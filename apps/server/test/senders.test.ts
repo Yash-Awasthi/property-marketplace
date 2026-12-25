@@ -271,6 +271,25 @@ test("a sign-in notice goes by email first, and by SMS to a person without one",
   }
 });
 
+test("when the text messages of the day are used up, a notice goes by email or waits", async () => {
+  const day = new Date(Date.now() + 5.5 * 3_600_000).toISOString().slice(0, 10);
+  await t.owner.query(
+    `insert into rate_limit (bucket, hits, resets_at) values ($1, 100000, now() + interval '1 day')
+     on conflict (bucket) do update set hits = 100000`,
+    [`sms:notice:${day}`],
+  );
+  for (const [has, result] of [
+    ["both", "sent"],
+    ["phone", "no_room"],
+  ] as const) {
+    const { id } = await personWith(has);
+    await make.worker.transaction().execute((trx) => notify(trx, id, "visits", "visit_say", "used-up"));
+    const notice = { accountId: id, channel: "sms", topic: "visits", template: "visit_say" };
+    expect(await deliver(make.worker, notice)).toBe(result);
+  }
+  await t.owner.query("delete from rate_limit where bucket like 'sms:%'");
+});
+
 test("a sign-in notice is made only for a new device", async () => {
   const person = await t.signIn("Two browsers");
   const again = async (device: string) => {

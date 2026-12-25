@@ -145,6 +145,7 @@ export async function list(page: Page, kind: Kind, role: string, intent: "sale" 
     await page.getByLabel("मकान या इमारत नंबर").fill(number);
     await page.getByLabel("सड़क या गली").fill("नहर रोड");
     await area.fill(between(800, 4800));
+    await page.getByLabel("बेडरूम").fill("3");
   } else if (kind === "flat") {
     await page.getByLabel("इमारत या प्रोजेक्ट").fill(`सागर भवन ${number}`);
     await page.getByLabel("फ़्लैट या यूनिट नंबर").fill(between(101, 999));

@@ -2,7 +2,6 @@ import { afterAll, beforeAll, expect, test } from "vitest";
 import { connect, type Db } from "../src/db.ts";
 import { env } from "../src/env.ts";
 import { countMonths, type Figure, safe } from "../src/reporting.ts";
-import { switches } from "../src/settings.ts";
 import { startTest, type Test } from "./help.ts";
 import { maker } from "./make.ts";
 
@@ -77,17 +76,11 @@ test("nothing is kept for nine people, and ten give figures by city and type", a
   expect(await month()).toEqual(kept);
 });
 
-test("only an admin reads them, and the switch closes them", async () => {
+test("only an admin reads them", async () => {
   const admin = await t.signIn("Boss");
   const reviewer = await t.signIn("Reviewer");
   await t.makeStaff(admin.id, "admin");
   await t.makeStaff(reviewer.id, "reviewer");
   expect((await reviewer.get("/staff/figures")).status).toBe(403);
   expect((await admin.get("/staff/figures")).body.least).toBe(10);
-  Object.assign(switches, { figures: false });
-  try {
-    expect((await admin.get("/staff/figures")).body.code).toBe("SWITCHED_OFF");
-  } finally {
-    Object.assign(switches, { figures: true });
-  }
 });

@@ -230,6 +230,13 @@ test("a home without its bedrooms is a draft that cannot be sent, and a studio h
   };
   expect(await left(undefined)).toContain("bedrooms");
   expect(await left(0)).not.toContain("bedrooms");
+
+  // Somebody who joins that draft cannot change it. What they said themselves counts.
+  const home = await make.home({ bedrooms: undefined });
+  await seller.post("/offers", offerOf(home));
+  const second = await t.signIn("Said it");
+  const joined = await second.post("/offers", offerOf({ ...home, bedrooms: 3 }));
+  expect((await second.get(`/offers/${joined.body.id}`)).body.missing).not.toContain("bedrooms");
 });
 
 test("a hidden property cannot be joined by its id", async () => {

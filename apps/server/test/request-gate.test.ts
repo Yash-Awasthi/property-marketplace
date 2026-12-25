@@ -150,7 +150,11 @@ test("ready says no when nothing can be written, and asks for no session", async
   const ask = () => t.app.inject({ url: "/health/ready", cookies: { session: "not-a-session" } });
   expect((await ask()).statusCode).toBe(200);
   disk.full = true;
+  // The answer is kept for half a minute.
+  expect((await ask()).statusCode).toBe(200);
+  const later = vi.spyOn(Date, "now").mockReturnValue(Date.now() + 31_000);
   const reply = await ask();
+  later.mockRestore();
   disk.full = false;
   expect([reply.statusCode, reply.json().code]).toEqual([503, "TRY_LATER"]);
   expect((await t.app.inject({ url: "/health/live" })).statusCode).toBe(200);

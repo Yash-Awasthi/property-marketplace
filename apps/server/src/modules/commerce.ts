@@ -10,6 +10,7 @@ import { trustReport } from "./commerce/trust-report.ts";
 
 export { advertFor } from "./commerce/campaigns.ts";
 export { isOn } from "./commerce/features.ts";
+export { MESSAGE as REFERRAL_TEXT } from "./commerce/professionals.ts";
 
 export async function commerce(app: FastifyInstance) {
   features(app);

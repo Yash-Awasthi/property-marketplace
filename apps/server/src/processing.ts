@@ -12,7 +12,7 @@ import type { DB } from "./db-types.ts";
 import { env } from "./env.ts";
 import { inTemp, load, move, publicAddress, remove, save, stores, withCopy, withOutput } from "./files.ts";
 import { hasAadhaarNumber, isAadhaarCard, isMasked } from "./identity-number.ts";
-import { malwareIn } from "./malware.ts";
+import { malwareIn, SCANNER_DOWN } from "./malware.ts";
 import { cleanGlb, cleanMovie, sourceOf } from "./media-formats.ts";
 import { notify } from "./notify.ts";
 import { isMissing, STORE_DOWN } from "./object-store.ts";
@@ -38,13 +38,15 @@ const fromFile = <T>(work: Promise<T>): Promise<T> =>
     throw new Refused("damaged");
   });
 
+/** Faults of a try that say nothing about the file: the file store or the scanner was away. */
+export const AWAY_FAULTS = [STORE_DOWN, SCANNER_DOWN];
+
 /** A file that keeps stopping its job, for example by taking all memory, is given up. */
 async function givenUp(db: Db, key: "mediaId" | "documentId", id: string) {
   const { rows } = await sql<{ tries: number }>`
     select coalesce(sum(retry_count + 1), 0)::int as tries from pgboss.job
     where name like '%.process' and state <> 'created' and data ->> ${key} = ${id}
-      -- A try that failed because the file store was away says nothing about the file.
-      and coalesce(output ->> 'message', '') <> ${STORE_DOWN}`.execute(db);
+      and coalesce(output ->> 'message', '') <> all(${AWAY_FAULTS}::text[])`.execute(db);
   return rows[0]!.tries > TRIES;
 }
 

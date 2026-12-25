@@ -172,13 +172,14 @@ const UNIT_WORDS =
 
 /**
  * "Flat A-101", "A 101" and tower A with 101 are one number. A tower that is a number
- * stays a part of its own, or 2 with 101 would read as 2101.
+ * stays a part of its own, or 2 with 101 would read as 2101. For the same reason a mark between
+ * two numbers stays: 10/12 is not 1012.
  */
 export function unitOf(tower: string, unit: string): { tower: string; unit: string } {
   const key = towerKey(tower);
   const block = /\d/.test(key) ? "" : key;
   const own = (numberKey(plain(unit).replace(UNIT_WORDS, " ")) || numberKey(unit))
-    .replace(/\//g, "")
+    .replace(/(?<!\d)\/|\/(?!\d)/g, "")
     .replace(/(^|\D)0+(?=\d)/g, "$1");
   return { tower: block ? "" : key, unit: own.startsWith(block) ? own : block + own };
 }
