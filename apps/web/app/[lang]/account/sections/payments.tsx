@@ -11,6 +11,7 @@ import type { Language } from "@/lib/site";
 import { pick, statusName } from "@/lib/text";
 import type { Locality } from "@/lib/types";
 import type { SectionProps } from "../[[...path]]/page";
+import { useShown } from "./more";
 
 interface Plan {
   id: string;
@@ -51,6 +52,9 @@ export function Payments({ lang }: SectionProps) {
   const plans = useLoad<{ free: boolean; items: Plan[] }>("/plans");
   const mine = useLoad<{ items: Subscription[] }>("/me/subscriptions");
   const invoices = useLoad<{ items: Invoice[] }>("/me/invoices");
+  const features = useLoad<{ platformFee: boolean; advertising: boolean }>("/features");
+  const subscriptions = useShown(lang, mine.data?.items);
+  const paid = useShown(lang, invoices.data?.items);
   const { busy, error, run } = useAction();
   const reload = () => {
     mine.reload();
@@ -66,24 +70,33 @@ export function Payments({ lang }: SectionProps) {
       await api(`/subscriptions/${id}`, { method: "DELETE" });
       reload();
     });
-  if (!plans.data || !mine.data || !invoices.data) {
-    return <Waiting error={plans.error ?? mine.error ?? invoices.error} lang={lang} retry={plans.reload} />;
+  if (!plans.data || !mine.data || !invoices.data || !features.data) {
+    const failed = plans.error ?? mine.error ?? invoices.error ?? features.error;
+    return <Waiting error={failed} lang={lang} retry={plans.reload} />;
   }
+  // With fees off nothing is offered. What was bought or paid before stays visible.
+  const fees = features.data.platformFee || features.data.advertising;
   return (
     <>
       <h1>{t("Plans and payments", "प्लान और भुगतान")}</h1>
       <Problem error={error} lang={lang} />
-      {!plans.data.free && (
+      {!fees && <p className={ui.lead}>{t("There is nothing to pay now.", "अभी कुछ भी भुगतान नहीं करना है।")}</p>}
+      {(!plans.data.free || mine.data.items.length > 0) && (
         <section className={ui.section}>
           <h2>{t("Plans", "प्लान")}</h2>
-          <p>
-            {t(
-              "A plan never changes your place in the search or the checks on your offer.",
-              "प्लान से खोज में आपकी जगह या प्रस्ताव की जाँच नहीं बदलती।",
-            )}
-          </p>
+          {!plans.data.free && (
+            <p>
+              {t(
+                "A plan never changes your place in the search or the checks on your offer.",
+                "प्लान से खोज में आपकी जगह या प्रस्ताव की जाँच नहीं बदलती।",
+              )}
+            </p>
+          )}
+          {!plans.data.free && plans.data.items.length === 0 && (
+            <p>{t("No plan is offered now.", "अभी कोई प्लान उपलब्ध नहीं है।")}</p>
+          )}
           <ul className={ui.items}>
-            {plans.data.items.map((plan) => (
+            {(plans.data.free ? [] : plans.data.items).map((plan) => (
               <li key={plan.id}>
                 <h3>{plan.name}</h3>
                 <p>
@@ -110,8 +123,9 @@ export function Payments({ lang }: SectionProps) {
               </li>
             ))}
           </ul>
+          {mine.data.items.length === 0 && <p>{t("You have no plan.", "आपका कोई प्लान नहीं है।")}</p>}
           <ul className={ui.items}>
-            {mine.data.items.map((item) => (
+            {subscriptions.shown.map((item) => (
               <li key={item.id}>
                 <strong>{item.termsCopy.name}</strong>{" "}
                 <Badge tone={toneOf(item.status)}>{statusName(lang, item.status)}</Badge>
@@ -136,31 +150,35 @@ export function Payments({ lang }: SectionProps) {
               </li>
             ))}
           </ul>
+          {subscriptions.more}
         </section>
       )}
       <Campaigns lang={lang} changed={invoices.reload} />
-      <section className={ui.section}>
-        <h2>{t("Payments", "भुगतान")}</h2>
-        {invoices.data.items.length === 0 && <p>{t("No payments.", "कोई भुगतान नहीं।")}</p>}
-        <ul className={ui.items}>
-          {invoices.data.items.map((item) => (
-            <li key={item.id}>
-              {money(item.amountPaise, lang, true)}, {day(item.createdAt, lang)}{" "}
-              <Badge tone={toneOf(item.status)}>{statusName(lang, item.status)}</Badge>
-              {item.invoiceNumber && (
-                <p>
-                  {t("Invoice", "बिल")} {item.invoiceNumber}
-                </p>
-              )}
-              {item.refunds.map((refund) => (
-                <p key={refund.reason + refund.amountPaise}>
-                  {t("Refund", "वापसी")} {money(refund.amountPaise, lang, true)}: {statusName(lang, refund.status)}
-                </p>
-              ))}
-            </li>
-          ))}
-        </ul>
-      </section>
+      {(fees || invoices.data.items.length > 0) && (
+        <section className={ui.section}>
+          <h2>{t("Payments", "भुगतान")}</h2>
+          {invoices.data.items.length === 0 && <p>{t("No payments.", "कोई भुगतान नहीं।")}</p>}
+          <ul className={ui.items}>
+            {paid.shown.map((item) => (
+              <li key={item.id}>
+                {money(item.amountPaise, lang, true)}, {day(item.createdAt, lang)}{" "}
+                <Badge tone={toneOf(item.status)}>{statusName(lang, item.status)}</Badge>
+                {item.invoiceNumber && (
+                  <p>
+                    {t("Invoice", "बिल")} {item.invoiceNumber}
+                  </p>
+                )}
+                {item.refunds.map((refund) => (
+                  <p key={refund.reason + refund.amountPaise}>
+                    {t("Refund", "वापसी")} {money(refund.amountPaise, lang, true)}: {statusName(lang, refund.status)}
+                  </p>
+                ))}
+              </li>
+            ))}
+          </ul>
+          {paid.more}
+        </section>
+      )}
     </>
   );
 }
@@ -173,6 +191,7 @@ function Campaigns({ lang, changed }: { lang: Language; changed: () => void }) {
   const [form, setForm] = useState(empty);
   const [place, setPlace] = useState<Locality | null>(null);
   const { busy, error, run } = useAction();
+  const adverts = useShown(lang, data?.items);
   if (!data?.open) return null;
   const live = offers.data?.items.filter((offer) => offer.status === "live") ?? [];
   const save = async (event: FormEvent) => {
@@ -205,8 +224,9 @@ function Campaigns({ lang, changed }: { lang: Language; changed: () => void }) {
         )}
       </p>
       <Problem error={error} lang={lang} />
+      {data.items.length === 0 && <p>{t("You have no adverts.", "आपका कोई विज्ञापन नहीं है।")}</p>}
       <ul className={ui.items}>
-        {data.items.map((item) => (
+        {adverts.shown.map((item) => (
           <li key={item.id}>
             <Badge tone={toneOf(item.status)}>{statusName(lang, item.status)}</Badge>{" "}
             {t(
@@ -239,6 +259,7 @@ function Campaigns({ lang, changed }: { lang: Language; changed: () => void }) {
           </li>
         ))}
       </ul>
+      {adverts.more}
       {live.length > 0 && (
         <form className={ui.stack} onSubmit={save}>
           <Field label={t("Offer", "प्रस्ताव")}>
