@@ -46,7 +46,12 @@
   min-width: 0;
 }
 
-.filters label {
+.field,
+.wide {
+  min-width: 0;
+}
+
+.filters .field {
   flex: 1 1 120px;
 }
 
@@ -141,6 +146,12 @@
   margin-top: 16px;
 }
 
+.note {
+  margin: -6px 0 16px;
+  color: var(--ink-soft);
+  font-size: 0.9375rem;
+}
+
 .map {
   display: grid;
   gap: 12px;
@@ -192,6 +203,8 @@
 @media (max-width: 640px) {
   .toggle {
     display: flex;
+    width: 100%;
+    cursor: pointer;
   }
 
   .filters {
@@ -199,7 +212,8 @@
     margin-top: 10px;
   }
 
-  .toggle:has(input:checked) + .filters {
+  .toggle:has(input:checked) + .filters,
+  .toggle[aria-expanded="true"] + .filters {
     display: flex;
   }
 
