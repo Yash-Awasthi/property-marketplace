@@ -179,6 +179,49 @@ test.each(EDGES)("%s goes after %s, not a day before, and not while it is held",
   }
 });
 
+test("clearing one month of the security log leaves the rows of other months and of held accounts", async () => {
+  const [person, held] = [await t.signIn("Logged person"), await t.signIn("Logged and held")];
+  await hold(held.id);
+  await t.owner.query("delete from security_event");
+  for (const months of [14, 13, 6]) {
+    await t.owner.query(
+      `do $$ declare month timestamptz := date_trunc('month', now() - interval '${months} months'); begin
+         execute format('create table parts.security_event_test_${months} partition of security_event for values from (%L) to (%L)',
+           month, month + interval '1 month');
+       end $$`,
+    );
+  }
+  // The first rows of every month lie at the same places inside their parts.
+  for (const [who, months] of [
+    [person, 14],
+    [person, 13],
+    [person, 6],
+    [person, 0],
+    [held, 14],
+    [held, 0],
+  ] as const) {
+    await t.owner.query(
+      `insert into security_event (account_id, kind, recorded_at)
+       select $1, 'month', now() - make_interval(months => $2) from generate_series(1, 5)`,
+      [who.id, months],
+    );
+  }
+  const { rows: parts } = await t.owner.query("select count(distinct tableoid)::int as n from security_event");
+  expect(parts[0].n).toBe(4);
+  await deleteOldData(make.worker);
+  const { rows } = await t.owner.query(
+    `select account_id = $1 as held, round(extract(epoch from now() - recorded_at) / 2629800)::int as months, count(*)::int as n
+     from security_event group by 1, 2 order by 1, 2`,
+    [held.id],
+  );
+  expect(rows).toEqual([
+    { held: false, months: 0, n: 5 },
+    { held: false, months: 6, n: 5 },
+    { held: true, months: 0, n: 5 },
+    { held: true, months: 14, n: 5 },
+  ]);
+});
+
 test("the photos and words of an ended offer go after a year, unless the property is in dispute", async () => {
   const person = await t.signIn("Ended a year ago");
   await make.verify(person);

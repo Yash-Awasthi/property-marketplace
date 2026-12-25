@@ -5,7 +5,7 @@ import { enqueue, mediaJob, sendLater } from "../jobs.ts";
 import { notify } from "../notify.ts";
 import type { Entry, Store } from "../object-store.ts";
 import { AWAY_FAULTS, afterRefusal } from "../processing.ts";
-import { KEPT_FILES } from "../settings.ts";
+import { HELD_FILES } from "../settings.ts";
 import { addressOfFile } from "../take-down.ts";
 import { BATCH } from "./shared.ts";
 
@@ -86,7 +86,7 @@ async function namedKeysOfAll(db: Db, keys: string[]): Promise<Set<string>> {
   const { rows: pictures } = await sql<{ id: string }>`
     select m.id from media m join offer o on o.id = m.offer_id
     where m.id = any(${ofMedia}::uuid[]) and (m.state <> 'rejected' or m.hidden_until is not null
-      or m.rejected_reason = any(${KEPT_FILES}::text[]) or is_held(o.seller_id))`.execute(db);
+      or m.rejected_reason = any(${HELD_FILES}::text[]) or is_held(o.seller_id))`.execute(db);
   const { rows: uploads } = await sql<{ id: string }>`
     select id from media where id = any(${incoming}::uuid[]) and state in ('uploading', 'checking')
     union all select id from document where id = any(${incoming}::uuid[]) and state in ('uploading', 'checking')`.execute(

@@ -320,8 +320,22 @@ test("files the database names and nobody has are listed, and the result is note
     "insert into document (account_id, kind, storage_key, state) values ($1, 'title', 'private/lost', 'ready') returning id",
     [accountId],
   );
+  // Kept for an open case after the account was deleted.
+  const [kept] = await ask(
+    source,
+    `with p as (insert into property (type, state_code, locality_id, typed_address, pin_code, latitude, longitude, location_from, area_sqft)
+       select 'home', 'CG', id, 'Lane 4, Shankar Nagar', '492007', latitude, longitude, 'map', 900 from locality limit 1 returning id),
+     o as (insert into offer (property_id, seller_id, intent, seller_role, status) select id, $1, 'sale', 'owner', 'closed' from p returning id),
+     n as (select gen_random_uuid() as id)
+     insert into media (id, offer_id, kind, state, rejected_reason, variants)
+       select n.id, o.id, 'photo', 'rejected', 'account_deleted',
+         jsonb_build_array(jsonb_build_object('url', '/v1/files/' || n.id || '/480.webp')) from o, n
+     returning id, offer_id`,
+    [accountId],
+  );
   const made = await run();
   expect(made.missing).toContain("private/lost");
+  expect(made.missing).toContain(`public/${kept.id}/480.webp`);
   expect(made.missing).not.toContain("private/deed");
   const good = await noted();
   expect(good.details).toMatchObject({ id: made.id, result: "files missing", missing: made.missing.length });
@@ -344,6 +358,7 @@ test("files the database names and nobody has are listed, and the result is note
   expect(failed).toMatchObject({ error: "the disk is gone", details: { id: made.id, result: "failed" } });
   await expect(stat(join(files, MARKER))).rejects.toThrow();
   await ask(source, "delete from document where id = $1", [lost.id]);
+  await ask(source, "delete from media where id = $1", [kept.id]);
 });
 
 test("a restore that stops after any step goes on from there", { timeout: 240_000 }, async () => {

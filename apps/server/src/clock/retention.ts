@@ -25,14 +25,18 @@ const endGroup = (db: Db, table: keyof DB, part: Part) =>
   slowly(db, async (trx) => {
     // History tables refuse every other change.
     await sql`select set_config('app.retention', 'on', true)`.execute(trx);
-    const which = sql`r.ctid = any(array(
-      select r.ctid from ${sql.table(table)} as r where ${part.due} and ${free(part)} limit ${GROUP}))`;
+    // A ctid is a place inside one part of a table, so in a table split by month it needs the part beside it.
+    const picked = sql`picked as materialized (
+      select r.tableoid as part, r.ctid as place from ${sql.table(table)} as r
+      where ${part.due} and ${free(part)} limit ${GROUP})`;
+    const which = sql`r.ctid = any(array(select place from picked))
+      and (r.tableoid, r.ctid) in (select part, place from picked) and ${part.due} and ${free(part)}`;
     const back = sql`returning ${part.files ?? sql`null::text[]`} as files, ${part.owner ?? sql`null::uuid`} as owner`;
     const { rows } = await (part.set
       ? sql<{ files: string[] | null; owner: string | null }>`
-            update ${sql.table(table)} as r set ${part.set} where ${which} ${back}`
+            with ${picked} update ${sql.table(table)} as r set ${part.set} where ${which} ${back}`
       : sql<{ files: string[] | null; owner: string | null }>`
-            delete from ${sql.table(table)} as r where ${which} ${back}`
+            with ${picked} delete from ${sql.table(table)} as r where ${which} ${back}`
     ).execute(trx);
     for (const owner of new Set(rows.map((row) => row.owner))) if (owner) await recountStorage(trx, owner);
     // Before the end of the transaction: if a file cannot be removed, its row stays and names it.

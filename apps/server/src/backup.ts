@@ -23,7 +23,7 @@ import { HELD, holdFiles, MARKER } from "./file-hold.ts";
 import { mediaJob, prepareJobs, startJobs, stopJobs } from "./jobs.ts";
 import { migrate } from "./migrate.ts";
 import { folderStore, isMissing as gone, type Store } from "./object-store.ts";
-import { KEPT_FILES } from "./settings.ts";
+import { HELD_FILES } from "./settings.ts";
 
 const MARK = Buffer.from("NKB1");
 /** The note of the file move, which belongs to one server and is not a file of the site. */
@@ -194,7 +194,7 @@ async function namedFiles(client: pg.Client): Promise<string[][]> {
      ) named
      union all select array[storage_key] from recording where storage_key is not null
      union all select array[file_key] from data_request where file_key is not null`,
-    [KEPT_FILES],
+    [HELD_FILES],
   );
   return rows.map((row) => row.places);
 }
