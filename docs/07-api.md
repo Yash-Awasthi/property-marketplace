@@ -60,11 +60,13 @@ Status: draft 2, 24 December 2026. Matches the code in `apps/server/src/modules`
 | POST `/referrals` | Signed in | Ask a lawyer or surveyor, with consent to send the named details |
 | POST `/staff/campaigns/{id}/decision` | Reviewer | Allow or refuse an advert |
 | PUT `/staff/features/{name}` | Admin | Switch fees or adverts on or off |
+| POST `/staff/land-records/{id}` | Reviewer | Close the case of a record that differs from the listing |
 | POST `/staff/payments/{id}/refund` | Admin | Refund a payment |
 | POST `/staff/plans` | Admin | Add a plan |
 | PATCH `/staff/professionals/{id}` | Admin | Change a lawyer or surveyor, or take one off the list |
 | GET `/staff/professionals` | Admin | All lawyers and surveyors, with licence and contact |
 | POST `/staff/professionals` | Admin | Add one after checking the licence |
+| POST `/staff/properties/{id}/land-record/ask` | Reviewer | Ask the land record supplier by khasra or ULPIN |
 | POST `/staff/properties/{id}/land-record` | Reviewer | Save an official land record with its source |
 | DELETE `/subscriptions/{id}` | Signed in | Cancel a plan, as easily as it was bought |
 | POST `/subscriptions` | Signed in | Buy a plan |

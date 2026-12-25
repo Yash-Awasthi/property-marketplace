@@ -35,6 +35,7 @@ export function features(app: FastifyInstance) {
     convertMedia: switches.convertMedia,
     scans: switches.scans,
     recentlySeen: switches.recentlySeen,
+    landRecords: switches.landRecords,
     pushKey: env.PUSH_PUBLIC_KEY ?? null,
   }));
 
