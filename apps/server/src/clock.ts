@@ -21,7 +21,7 @@ import { countOldData, deleteOldData } from "./clock/retention.ts";
 import { closeUnansweredSales } from "./clock/sales.ts";
 import { tellSavedChanges } from "./clock/saved.ts";
 import { buildSearch, rebuildSearch } from "./clock/search-row.ts";
-import { findSignals } from "./clock/signals.ts";
+import { findLinkedAccounts, findSignals } from "./clock/signals.ts";
 import { applyStateRules } from "./clock/states.ts";
 import { publishTrustReport } from "./clock/trust-report.ts";
 import { remindVisits } from "./clock/visits.ts";
@@ -119,6 +119,13 @@ export const TASKS: readonly Task[] = [
   // Also with the feature off, to drop what is too old.
   { name: "address-hints", every: 300, limit: 300, run: compareAddresses },
   { name: "signals", every: HOUR, limit: 300, run: findSignals, on: () => switches.jobSignals },
+  {
+    name: "linked-accounts",
+    every: 24 * HOUR,
+    limit: 900,
+    run: findLinkedAccounts,
+    on: () => switches.linkedAccounts,
+  },
   { name: "imports", every: 15, limit: 600, run: runImports, on: () => switches.bulkImport },
   { name: "lead-reminders", every: 60, limit: 60, run: remindLeads, on: () => switches.leads },
   { name: "seller-answers", every: 24 * HOUR, limit: 600, run: countAnswers, on: () => switches.leads },

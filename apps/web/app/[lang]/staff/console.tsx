@@ -27,7 +27,7 @@ import { OfferRow } from "./queues/offers";
 import { PaperRow } from "./queues/papers";
 import { Pictures } from "./queues/pictures";
 import { PlaceReviewRow } from "./queues/place-reviews";
-import { SignalRow } from "./queues/signals";
+import { SignalReview, SignalRow } from "./queues/signals";
 import { DisputedVisits, VisitRow } from "./queues/visits";
 import { propertyPath, Workspace } from "./workspace";
 
@@ -89,6 +89,7 @@ export function Console({ lang, name, id }: { lang: Language; name: string; id: 
       plans: [t("Plans", "प्लान"), <Plans key="plans" lang={lang} />],
       rules: [t("State rules", "राज्य के नियम"), <StateRules key="rules" lang={lang} myId={me.data.id} />],
       places: [t("Places", "जगहें"), <PlaceImports key="places" lang={lang} myId={me.data.id} />],
+      "signal-review": [t("Signals looked at", "संकेतों की समीक्षा"), <SignalReview key="signal-review" lang={lang} />],
       incidents: [t("Incidents", "घटनाएँ"), <Incidents key="incidents" lang={lang} />],
       "security-log": [t("Security log", "सुरक्षा लेखा"), <SecurityLog key="security-log" lang={lang} />],
       money: [t("Money", "पैसा"), <Money key="money" lang={lang} />],
