@@ -60,6 +60,14 @@ const schema = z.object({
   PUSH_PRIVATE_KEY: z.string().optional(),
   /** Set only when a payment company is chosen. Until then no payment can be recorded. */
   PAYMENT_SECRET: z.string().min(32).optional(),
+  /** The adapter in payment-company.ts. */
+  PAYMENT_COMPANY: z.string().optional(),
+  /** Our own tax number and address, as they stand on every invoice. */
+  TAX_NUMBER: z
+    .string()
+    .regex(/^\d{2}[A-Z]{5}\d{4}[A-Z][A-Z\d]Z[A-Z\d]$/)
+    .optional(),
+  TAX_ADDRESS: z.string().trim().max(300).optional(),
   /** Staff must sign in with a passkey. Tests and the development copy switch this off. */
   STAFF_PASSKEY: z.enum(["on", "off"]).default("on"),
   HASH_KEY: key.default(DEV_KEY),

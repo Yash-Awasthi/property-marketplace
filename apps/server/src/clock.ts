@@ -29,6 +29,7 @@ import type { Db } from "./db.ts";
 import { runImports } from "./modules/bulk-import.ts";
 import { askWaiting } from "./modules/identity-check.ts";
 import { countAnswers, remindLeads } from "./modules/leads.ts";
+import { askPayments, comparePayments, endCampaigns, sendRefunds } from "./payments.ts";
 import { countMonths } from "./reporting.ts";
 import { lookAtRegisters } from "./rera-register.ts";
 import type { Task } from "./schedule.ts";
@@ -91,6 +92,10 @@ export const TASKS: readonly Task[] = [
   { name: "owner-requests", every: 300, limit: 60, run: endOwnerRequests },
   { name: "referrals", every: 300, limit: 60, run: endUnansweredReferrals },
   { name: "refunds", every: 300, limit: 60, run: refundBrokenPromises },
+  { name: "refunds-sent", every: 300, limit: 900, run: sendRefunds },
+  { name: "payments", every: 300, limit: 900, run: askPayments },
+  { name: "payments-compared", every: 24 * HOUR, limit: 300, run: comparePayments },
+  { name: "adverts-ended", every: 300, limit: 60, run: endCampaigns },
   { name: "sales", every: 300, limit: 300, run: closeUnansweredSales },
   { name: "availability", every: 300, limit: 300, run: reviewAvailability, on: () => switches.jobAvailability },
   { name: "alerts", every: 300, limit: 300, run: sendSearchAlerts, on: () => switches.jobAlerts },

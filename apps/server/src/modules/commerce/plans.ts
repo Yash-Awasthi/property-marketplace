@@ -34,6 +34,22 @@ export function plans(app: FastifyInstance) {
     if (!plan) throw new AppError("NOT_FOUND");
     const priced = withTax(plan);
     const saved = await change(request, async (trx, person) => {
+      // A second press must not make a second order.
+      const open = await trx
+        .selectFrom("subscription")
+        .innerJoin("payment", "payment.subscriptionId", "subscription.id")
+        .where("subscription.accountId", "=", person.id)
+        .where("subscription.planId", "=", planId)
+        .where("subscription.cancelledAt", "is", null)
+        .where("payment.status", "!=", "paid")
+        .where("payment.amountPaise", "=", priced.totalPaise)
+        .select(["subscription.id", "payment.id as paymentId", "payment.amountPaise", "payment.status"])
+        .limit(1)
+        .executeTakeFirst();
+      if (open) {
+        const payment = { id: open.paymentId, amountPaise: open.amountPaise, status: open.status };
+        return { id: open.id, payment, taxPaise: priced.taxPaise, totalPaise: priced.totalPaise };
+      }
       const { id } = await trx
         .insertInto("subscription")
         .values({
@@ -41,6 +57,7 @@ export function plans(app: FastifyInstance) {
           planId,
           // Later changes to the plan cannot change what this person bought.
           termsCopy: JSON.stringify(priced),
+          // Counted anew when the money arrives.
           startsAt: now,
           endsAt: sql`now() + make_interval(days => ${plan.days})`,
         })
@@ -78,6 +95,7 @@ export function plans(app: FastifyInstance) {
       .selectFrom("subscription")
       .innerJoin("payment", "payment.subscriptionId", "subscription.id")
       .where("subscription.accountId", "=", person.id)
+      .where("payment.secondOf", "is", null)
       .select([
         "subscription.id",
         "subscription.termsCopy",
@@ -85,6 +103,7 @@ export function plans(app: FastifyInstance) {
         "subscription.endsAt",
         "subscription.cancelledAt",
         "payment.status",
+        "payment.id as paymentId",
       ])
       .orderBy("subscription.startsAt", "desc")
       .execute();
