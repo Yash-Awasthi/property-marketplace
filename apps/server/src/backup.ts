@@ -122,6 +122,17 @@ export async function listBackups(dir: string): Promise<string[]> {
   return names.filter((_, index) => done[index]);
 }
 
+/**
+ * The owner sees every row. Should a row rule ever apply to it, the query fails: a copy that silently
+ * lacks rows is worse than none.
+ */
+async function asOwner(ownerUrl: string) {
+  const client = new pg.Client({ connectionString: ownerUrl });
+  await client.connect();
+  await client.query("set row_security = off");
+  return client;
+}
+
 /** One backup or restore at a time. The lock ends with the connection, however that ends. */
 async function alone(client: pg.Client, busy: string) {
   const { rows } = await client.query("select pg_try_advisory_lock(492003) as free");
@@ -145,8 +156,7 @@ async function copyTables(
   const waiting = [...tables];
   const done: Manifest["tables"] = [];
   const copy = async () => {
-    const client = new pg.Client({ connectionString: ownerUrl });
-    await client.connect();
+    const client = await asOwner(ownerUrl);
     try {
       await client.query("begin isolation level repeatable read read only");
       await client.query(`set transaction snapshot ${client.escapeLiteral(snapshot)}`);
@@ -255,8 +265,7 @@ export async function backup(options: {
   const run = join(options.dir, "runs", id);
   const root = resolve(options.filesDir);
 
-  const client = new pg.Client({ connectionString: options.ownerUrl });
-  await client.connect();
+  const client = await asOwner(options.ownerUrl);
   try {
     await alone(client, "A backup is already running");
     try {
@@ -413,9 +422,12 @@ async function openAll(dir: string, manifest: Manifest, key: KeyObject, work: st
 async function deleteAgain(client: pg.Client, dir: string): Promise<number> {
   const listed = (await readdir(join(dir, "deleted")).catch(() => [])).filter((name) => UUID.test(name));
   await client.query("set local session_replication_role = replica");
+  // An account needs a number or an address until it has ended, so it gets one that nobody has.
   const { rowCount } = await client.query(
     `with gone as (
-       update account set delete_after = now(), display_name = 'Deleted user', phone_hash = null, email_hash = null
+       update account set delete_after = now(), display_name = 'Deleted user',
+         phone_hash = case when phone_hash is not null then sha256(convert_to(gen_random_uuid()::text, 'UTF8')) end,
+         email_hash = case when email_hash is not null then sha256(convert_to(gen_random_uuid()::text, 'UTF8')) end
        where id = any($1::uuid[]) and status <> 'deleted' returning id
      ), closed as (
        update offer set status = 'closed', closed_reason = 'account deleted', updated_at = now()
@@ -459,8 +471,7 @@ export async function restore(options: {
 }) {
   const key = privateKey(options.privateKey);
   const files = resolve(options.filesDir);
-  const client = new pg.Client({ connectionString: options.ownerUrl });
-  await client.connect();
+  const client = await asOwner(options.ownerUrl);
   try {
     await alone(client, "A restore is already running");
     const { rows: state } = await client.query(
@@ -594,6 +605,38 @@ export async function restore(options: {
       missing: missing.length,
       deletedAgain: done.get("deletions")!.count!,
     };
+  } finally {
+    await client.end();
+  }
+}
+
+/**
+ * For a database brought back to a chosen minute from its log, before the programs start: deletes again
+ * whoever left after that minute, and says how far it reaches and which files it names that are not there.
+ */
+export async function recovered(options: { ownerUrl: string; dir: string; filesDir: string; store?: Store | null }) {
+  // Without the list of deletions, people who left would quietly come back.
+  if (!(await exists(join(options.dir, "runs")))) throw new Error(`${options.dir} is not a backup folder`);
+  const client = await asOwner(options.ownerUrl);
+  try {
+    await alone(client, "A backup or restore is running");
+    const { rows } = await client.query<{ recovering: boolean; replayed: Date | null; recorded: Date | null }>(
+      `select pg_is_in_recovery() as recovering, pg_last_xact_replay_timestamp() as replayed,
+         (select max(recorded_at) from audit_event) as recorded`,
+    );
+    const { recovering, replayed, recorded } = rows[0]!;
+    if (recovering) throw new Error("The database is still recovering. Wait until it accepts changes");
+    await client.query("begin");
+    const deletedAgain = await deleteAgain(client, options.dir);
+    await client.query("commit");
+
+    const stored = new Set<string>();
+    const sources = [...(options.store ? [options.store] : []), folderStore(options.filesDir)];
+    for (const source of sources) for await (const { key } of source.list()) stored.add(key);
+    const missing = (await namedFiles(client))
+      .filter((places) => !places.some((place) => stored.has(place)))
+      .map((places) => places[0]!);
+    return { replayed, recorded, deletedAgain, missing };
   } finally {
     await client.end();
   }

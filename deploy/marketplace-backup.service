@@ -7,6 +7,8 @@ Wants=network-online.target
 User=marketplace
 WorkingDirectory=/srv/marketplace/apps/server
 EnvironmentFile=/etc/marketplace/site.env
+# Secrets from the protected store, when there are any there.
+ImportCredential=marketplace.secrets
 ExecStart=/usr/bin/node src/manage.ts backup
 # The program that made the last good backup is kept beside it. It can read it back.
 ExecStartPost=/bin/tar -czf /mnt/backup/marketplace/program.part --exclude=node_modules --exclude=.next --exclude=.git -C /srv marketplace
