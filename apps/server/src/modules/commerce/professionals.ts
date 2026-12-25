@@ -1,5 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
+import { asSystem, bySystem } from "../../acting.ts";
 import { audit } from "../../audit.ts";
 import { decrypt, encrypt, newToken, sha256 } from "../../crypto.ts";
 import { asAccount, type Db, lock, now, sql, type Trx } from "../../db.ts";
@@ -172,7 +173,9 @@ export function professionals(app: FastifyInstance) {
       // The same answer again, after a lost reply, changes nothing.
       if (referral.status === status) return referral;
       if (referral.status !== "requested") throw new AppError("WRONG_STEP");
-      await trx.updateTable("referral").set({ status, answeredAt: now }).where("id", "=", referral.id).execute();
+      await asSystem(() =>
+        trx.updateTable("referral").set({ status, answeredAt: now }).where("id", "=", referral.id).execute(),
+      );
       return { ...referral, status };
     });
     return shown(db, found);
@@ -267,7 +270,8 @@ async function factsOf(trx: Trx, propertyId: string) {
  * Sends the link, outside of any transaction. Only the request that sets the link sends it,
  * so a repeated one never makes a second message. A request that cannot be sent is cancelled.
  */
-async function deliver(db: Db, id: string, buyerId: string) {
+const deliver = bySystem(handOver);
+async function handOver(db: Db, id: string, buyerId: string) {
   const token = newToken();
   const claimed = await db
     .updateTable("referral")
@@ -305,7 +309,8 @@ async function deliver(db: Db, id: string, buyerId: string) {
 }
 
 /** The request behind a link that still works: not ended, partner still listed, buyer still there. */
-async function byToken(db: Db | Trx, token: string) {
+const byToken = bySystem(findByToken);
+async function findByToken(db: Db | Trx, token: string) {
   const referral = await db
     .selectFrom("referral")
     .innerJoin("professional", "professional.id", "referral.professionalId")

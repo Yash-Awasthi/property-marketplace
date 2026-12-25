@@ -1,8 +1,10 @@
+import { bySystem } from "./acting.ts";
 import { audit } from "./audit.ts";
 import { now, sql, type Trx } from "./db.ts";
 import type { PropertyStatus } from "./db-types.ts";
 import { AppError } from "./errors.ts";
 import { announce } from "./live.ts";
+import { publicChanged } from "./public-change.ts";
 import { evaluateOffer } from "./publishing.ts";
 
 /** Rows that only name the property. History (audit, property_change, property_merge) stays where it was written. */
@@ -63,6 +65,7 @@ async function announceBoth(trx: Trx, ids: string[]) {
   for (const propertyId of ids) {
     await announce(trx, { type: "offer.changed", property: propertyId, data: { propertyId } });
   }
+  await publicChanged(trx, ids);
 }
 
 const waitingFor = (trx: Trx, propertyId: string) =>
@@ -289,7 +292,8 @@ async function restoreSubmissions(trx: Trx, moved: Moved, from: string, into: st
 }
 
 /** Joins two records of one place. Chats and visits hang on offers, so they move with them. */
-export async function mergeProperties(trx: Trx, from: string, into: string, approvalId: string, actor: string) {
+export const mergeProperties = bySystem(merge);
+async function merge(trx: Trx, from: string, into: string, approvalId: string, actor: string) {
   const others = (await waitingFor(trx, from)).flatMap((row) => [row.propertyId, row.candidateId]);
   const rows = await lockAll(trx, [...new Set([from, into, ...others])]);
   const old = rows.find((row) => row.id === from);
@@ -399,7 +403,8 @@ async function staffSaid(trx: Trx, propertyId: string, mergeId: string) {
   return Boolean(row);
 }
 
-export async function undoMerge(trx: Trx, mergeId: string, actor: string) {
+export const undoMerge = bySystem(unmerge);
+async function unmerge(trx: Trx, mergeId: string, actor: string) {
   const merge = await separable(trx, mergeId);
   const { fromProperty: from, intoProperty: into } = merge;
   const moved = merge.moved as unknown as Moved;

@@ -1,8 +1,11 @@
+import { statfs } from "node:fs/promises";
 import type { FastifyInstance } from "fastify";
+import { bySystem } from "./acting.ts";
 import { same, sha256 } from "./crypto.ts";
 import { type Db, sql } from "./db.ts";
 import { env } from "./env.ts";
 import { AppError } from "./errors.ts";
+import { mapsPerMonth, smsPerDay } from "./settings.ts";
 
 const LIMITS = [0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10];
 interface Timing {
@@ -11,12 +14,41 @@ interface Timing {
   sum: number;
 }
 
-/** What a person on call needs to know, counted from the database. Shared with the alert. */
-export async function measureSystem(db: Db) {
+/** Work that must not be left behind: removed files and kept pages. */
+const CLEANUP = ["edge.purge", "files.settle", "pages.refresh"];
+
+/** The smallest free share among the disks this server writes to. */
+async function diskFreeShare(): Promise<number | null> {
+  const shares: number[] = [];
+  for (const folder of [env.FILES_DIR, env.LOG_DIR, env.BACKUP_DIR]) {
+    const found = folder ? await statfs(folder).catch(() => null) : null;
+    if (found?.blocks) shares.push(found.bavail / found.blocks);
+  }
+  return shares.length ? Math.min(...shares) : null;
+}
+
+/**
+ * Processes that stopped reporting to the job queue without saying goodbye, and have no successor.
+ * Every API and worker process reports there every half minute.
+ */
+const silentProcesses = sql`(
+  with p as (
+    select id, host, started_on, heartbeat_on, stopped_on,
+      case when not supervise then 'api'
+        when workers @> '[{"queue":"media.process"}]' then 'media' else 'send' end as part
+    from pgboss.instance)
+  select count(*) from p where stopped_on is null
+    and heartbeat_on between now() - interval '7 days' and now() - interval '2 minutes'
+    and not exists (select 1 from p n where n.host = p.host and n.part = p.part and n.started_on > p.heartbeat_on))`;
+
+/** What a person on call needs to know. The alert and /metrics share it. */
+export const measureSystem = bySystem(async (db: Db) => {
   const { rows } = await sql<{
     jobsWaiting: number;
     oldestJobSeconds: number;
     jobsFailed: number;
+    cleanupFailing: number;
+    tasksFailing: number;
     complaintsLate: number;
     ordersLate: number;
     ordersNear: number;
@@ -28,12 +60,27 @@ export async function measureSystem(db: Db) {
     backupHours: number | null;
     /** 1 when the last backup failed or missed files that the database names. */
     backupFaulty: number;
+    /** Null where the database keeps no copy of its log. */
+    logCopySeconds: number | null;
+    /** As the clock last saw it: the API may not read the list of changes. */
+    searchLateSeconds: number;
+    searchRowsDifferent: number;
+    filesWithoutRow: number;
+    filesStuck: number;
+    picturesWaitingHours: number;
+    silentProcesses: number;
+    databaseConnectionShare: number;
+    alertUnsent: number;
   }>`
     select
       (select count(*) from pgboss.job where state in ('created', 'retry') and start_after <= now() and name <> 'failed')::int as jobs_waiting,
       (select coalesce(extract(epoch from now() - min(start_after)), 0) from pgboss.job
         where state in ('created', 'retry') and start_after <= now() and name <> 'failed')::float as oldest_job_seconds,
       (select count(*) from pgboss.job where name = 'failed' and created_on > now() - interval '1 hour')::int as jobs_failed,
+      (select count(*) from pgboss.job where name = any(${CLEANUP}::text[])
+        and ((state = 'retry' and retry_count >= 3) or (state = 'failed' and completed_on > now() - interval '1 hour')))::int as cleanup_failing,
+      (select count(*) from system_run where name <> 'backup' and details <> '{}'::jsonb and error is not null
+        and ran_at < now() - interval '15 minutes')::int as tasks_failing,
       (select count(*) from complaint where resolved_at is null and resolve_by < now())::int as complaints_late,
       (select late from open_orders()) as orders_late,
       (select near from open_orders()) as orders_near,
@@ -47,11 +94,37 @@ export async function measureSystem(db: Db) {
       coalesce((select hits from rate_limit
         where bucket = 'map:' || to_char(now() at time zone 'Asia/Kolkata', 'YYYY-MM')), 0) as maps_this_month,
       (select extract(epoch from now() - ran_at) / 3600 from system_run where name = 'backup')::float as backup_hours,
-      (select count(*) from system_run where name = 'backup' and details ->> 'result' <> 'ok')::int as backup_faulty`.execute(
-    db,
-  );
-  return rows[0]!;
-}
+      (select count(*) from system_run where name = 'backup' and details ->> 'result' <> 'ok')::int as backup_faulty,
+      (select case when current_setting('archive_mode') <> 'off'
+        then extract(epoch from now() - coalesce(last_archived_time, stats_reset)) end from pg_stat_archiver)::float as log_copy_seconds,
+      coalesce((select (details ->> 'searchLate')::float from system_run where name = 'watch'), 0) as search_late_seconds,
+      coalesce((select (details ->> 'different')::int from system_run where name = 'search-compare'), 0) as search_rows_different,
+      coalesce((select (details ->> 'unnamed')::int - case when details ->> 'stopped' = 'true' then 0 else (details ->> 'removed')::int end
+        from system_run where name = 'file-sweep'), 0) as files_without_row,
+      (select count(*) from media where state = 'checking' and screening is null
+        and created_at < now() - interval '1 hour')::int as files_stuck,
+      coalesce((select extract(epoch from now() - min(created_at)) / 3600 from media
+        where screening in ('waiting', 'doubtful') and state = 'checking'), 0)::float as pictures_waiting_hours,
+      ${silentProcesses}::int as silent_processes,
+      ((select count(*) from pg_stat_activity where datname is not null)::float
+        / current_setting('max_connections')::int)::float as database_connection_share,
+      (select count(*) from system_run where name = 'alert' and details ? 'unsent')::int as alert_unsent`.execute(db);
+  return {
+    ...rows[0]!,
+    diskFreeShare: await diskFreeShare(),
+    smsLimit: smsPerDay,
+    mapsLimit: mapsPerMonth,
+  };
+});
+
+const noticesByResult = bySystem(async (db: Db) => {
+  const { rows } = await sql<{ result: string; count: number }>`
+    select coalesce(result, case when sent_at is null then 'waiting' else 'sent' end) as result, count(*)::int as count
+    from notification where created_at > now() - interval '1 day' group by 1`.execute(db);
+  return rows;
+});
+
+const snake = (name: string) => `site_${name.replace(/[A-Z]/g, (letter) => `_${letter.toLowerCase()}`)}`;
 
 export function metrics(app: FastifyInstance, db: Db) {
   const timings = new Map<string, Timing>();
@@ -79,9 +152,15 @@ export function metrics(app: FastifyInstance, db: Db) {
       lines.push(`request_seconds_bucket{${key},le="+Inf"} ${count}`);
       lines.push(`request_seconds_sum{${key}} ${sum.toFixed(4)}`, `request_seconds_count{${key}} ${count}`);
     }
-    for (const [name, value] of Object.entries(await measureSystem(db))) {
-      const label = `site_${name.replace(/[A-Z]/g, (letter) => `_${letter.toLowerCase()}`)}`;
+    // The live connections of this process only.
+    const figures = { ...(await measureSystem(db)), liveConnections: app.websocketServer?.clients.size ?? 0 };
+    for (const [name, value] of Object.entries(figures)) {
+      const label = snake(name);
       if (value !== null) lines.push(`# TYPE ${label} gauge`, `${label} ${value}`);
+    }
+    lines.push("# TYPE site_notices_day gauge");
+    for (const { result, count } of await noticesByResult(db)) {
+      lines.push(`site_notices_day{result="${result}"} ${count}`);
     }
     return reply.type("text/plain; version=0.0.4").send(`${lines.join("\n")}\n`);
   });

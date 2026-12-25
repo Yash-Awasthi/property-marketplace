@@ -1,3 +1,4 @@
+import { bySystem } from "./acting.ts";
 import { audit } from "./audit.ts";
 import { sha256 } from "./crypto.ts";
 import { type Db, now, sql, type Trx } from "./db.ts";
@@ -9,6 +10,7 @@ import { announce } from "./live.ts";
 import { boundaryDiffers, findPlace, kmOutside } from "./matching.ts";
 import { numberKey } from "./names.ts";
 import { notify } from "./notify.ts";
+import { publicChanged } from "./public-change.ts";
 import { LAND, settings, switches } from "./settings.ts";
 import { rulesFor, type StateRules } from "./state-rules.ts";
 import { publicTextProblems } from "./words.ts";
@@ -425,6 +427,7 @@ export async function setStatus(trx: Trx, offerId: string, status: OfferStatus, 
     .returning(["propertyId", "sellerId", "pricePaise"])
     .executeTakeFirstOrThrow();
   await announce(trx, { type: "offer.changed", property: row.propertyId, data: { offerId, status } });
+  await publicChanged(trx, [row.propertyId]);
   return row;
 }
 
@@ -435,6 +438,7 @@ async function freeze(trx: Trx, offer: Loaded, owners: string[]) {
     .set({ status: "frozen", updatedAt: now })
     .where("id", "=", offer.propertyId)
     .execute();
+  await publicChanged(trx, [offer.propertyId]);
   await audit(
     trx,
     null,
@@ -454,7 +458,8 @@ async function freeze(trx: Trx, offer: Loaded, owners: string[]) {
  * public view when one no longer does. A decision by staff is kept as long as
  * the facts it was based on are the same.
  */
-export async function evaluateOffer(trx: Trx, offerId: string, spread = true): Promise<OfferStatus | null> {
+export const evaluateOffer = bySystem(evaluate);
+async function evaluate(trx: Trx, offerId: string, spread = true): Promise<OfferStatus | null> {
   const first = await loadOffer(trx, offerId);
   if (!first || !["checking", "live", "paused"].includes(first.status)) return first?.status ?? null;
   // Two claims at the same moment wait for each other here, so the second one sees the first.
@@ -549,7 +554,10 @@ export async function evaluateOffer(trx: Trx, offerId: string, spread = true): P
     for (const { id } of group) await evaluateOffer(trx, id, false);
   }
 
-  return move(trx, offer, results, set);
+  const status = await move(trx, offer, results, set);
+  // Photos, papers, checks and terms of a public offer are all on its page, so any look at it counts.
+  if (first.status === "live" || status === "live") await publicChanged(trx, [offer.propertyId]);
+  return status;
 }
 
 /** What must be true besides the checks. An offer held for it comes back when it is over. */
@@ -651,7 +659,8 @@ export async function countChanges(db: Db): Promise<{ id: string; status: string
 }
 
 /** Checks again every open offer that one person's new evidence can change. */
-export async function evaluateSeller(trx: Trx, sellerId: string): Promise<void> {
+export const evaluateSeller = bySystem(evaluateAllOf);
+async function evaluateAllOf(trx: Trx, sellerId: string): Promise<void> {
   const offers = await trx
     .selectFrom("offer")
     .where("sellerId", "=", sellerId)

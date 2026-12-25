@@ -1,5 +1,6 @@
-import { CamelCasePlugin, Kysely, PostgresDialect, type RawBuilder, sql, type Transaction } from "kysely";
+import { CamelCasePlugin, Kysely, type RawBuilder, sql, type Transaction } from "kysely";
 import pg from "pg";
+import { ActingDialect, asPerson } from "./acting.ts";
 import type { DB } from "./db-types.ts";
 
 // Paise and counts stay far below the largest exact integer.
@@ -21,7 +22,7 @@ export function connect(connectionString: string, max = 10): Db {
   });
   pool.on("error", (error) => console.error("database connection lost", error.message));
   return new Kysely<DB>({
-    dialect: new PostgresDialect({ pool }),
+    dialect: new ActingDialect({ pool }),
     plugins: [new CamelCasePlugin({ maintainNestedObjectKeys: true })],
   });
 }
@@ -31,10 +32,7 @@ export function connect(connectionString: string, max = 10): Db {
  * unless this is set, and it lasts only for the transaction.
  */
 export function asAccount<T>(db: Db, accountId: string | null, work: (trx: Trx) => Promise<T>): Promise<T> {
-  return db.transaction().execute(async (trx) => {
-    await sql`select set_config('app.account_id', ${accountId ?? ""}, true)`.execute(trx);
-    return work(trx);
-  });
+  return asPerson(accountId, () => db.transaction().execute(work));
 }
 
 /** One transaction with more time than usual. For deleting old data in groups, and nothing else. */

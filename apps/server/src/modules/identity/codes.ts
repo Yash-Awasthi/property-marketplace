@@ -1,5 +1,6 @@
 import { createHash, randomBytes, randomInt } from "node:crypto";
 import type { FastifyReply, FastifyRequest } from "fastify";
+import { bySystem } from "../../acting.ts";
 import { keyedHash, same } from "../../crypto.ts";
 import { type Db, now, sql } from "../../db.ts";
 import { env } from "../../env.ts";
@@ -93,7 +94,8 @@ export async function textCode(request: FastifyRequest, to: string, code: string
 }
 
 /** Sends a code. It works only in the browser that asked, so nobody can use up another person's tries. */
-export async function sendCode(
+export const sendCode = bySystem(makeCode);
+async function makeCode(
   db: Db,
   request: FastifyRequest,
   reply: FastifyReply,
@@ -117,13 +119,8 @@ export async function sendCode(
 }
 
 /** The id of the code if it is right. Counted outside of any transaction, so a wrong try is never forgotten. */
-export async function tryCode(
-  db: Db,
-  request: FastifyRequest,
-  use: Use,
-  to: string,
-  code: string,
-): Promise<string | null> {
+export const tryCode = bySystem(checkCode);
+async function checkCode(db: Db, request: FastifyRequest, use: Use, to: string, code: string): Promise<string | null> {
   const asked = request.cookies[ASKED];
   if (!asked || !/^[0-9a-f-]{36}$/.test(asked)) return null;
   const attempt = await db
@@ -140,7 +137,8 @@ export async function tryCode(
 }
 
 /** Each code is good once. */
-export async function useCode(db: Db, id: string): Promise<void> {
+export const useCode = bySystem(endCode);
+async function endCode(db: Db, id: string): Promise<void> {
   const used = await db
     .updateTable("signInCode")
     .set({ usedAt: now })

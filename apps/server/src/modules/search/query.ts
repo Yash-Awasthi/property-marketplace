@@ -1,3 +1,4 @@
+import { asSystem } from "../../acting.ts";
 import { type Db, type RawBuilder, sql } from "../../db.ts";
 import { metresBetween, type Point } from "../../geo.ts";
 import { settings, switches } from "../../settings.ts";
@@ -81,7 +82,9 @@ export async function search(
       : switches.publishedOrder
         ? published(input)
         : before;
-  const { rows } = await sql<Found>`
+  // The order counts the checks of the sellers, which are rows of theirs.
+  const { rows } = await asSystem(() =>
+    sql<Found>`
     with found as (
       select o.property_id as id, min(o.price_paise) as low, max(o.price_paise) as high,
         count(distinct o.seller_id)::int as sellers, max(o.availability_confirmed_at) as confirmed,
@@ -103,7 +106,8 @@ export async function search(
       from offer where property_id = r.id and status = 'live' and intent = ${input.intent}::offer_intent
     ) total
     order by r.rank
-    limit ${take} offset ${skip}`.execute(db);
+    limit ${take} offset ${skip}`.execute(db),
+  );
   return withPhotos(db, rows);
 }
 

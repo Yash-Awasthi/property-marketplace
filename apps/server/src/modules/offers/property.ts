@@ -1,6 +1,8 @@
 /** The only seller of a property that was never public may still correct where it is and how large. */
+
 import type { FastifyRequest } from "fastify";
 import { z } from "zod";
+import { asSystem, bySystem } from "../../acting.ts";
 import { now, sql, type Trx } from "../../db.ts";
 import { AppError } from "../../errors.ts";
 import { degreesFor, metresBetween, polygonText } from "../../geo.ts";
@@ -63,7 +65,8 @@ function asInput(row: Property): Record<string, unknown> {
 }
 
 /** Other properties that the new pin, area or boundary comes close to. */
-async function neighbours(trx: Trx, id: string, input: PropertyInput, officialCode: string, stateCode: string) {
+const neighbours = bySystem(lookAround);
+async function lookAround(trx: Trx, id: string, input: PropertyInput, officialCode: string, stateCode: string) {
   const mine = identityKeys(input, { officialCode, stateCode });
   const land = LAND.has(input.type);
   const most = settings.matchMetres[land ? "land" : "building"];
@@ -111,7 +114,8 @@ async function neighbours(trx: Trx, id: string, input: PropertyInput, officialCo
 }
 
 /** Only while this person is the one seller and no page of it was ever public. */
-async function refuseShared(trx: Trx, property: Property, personId: string) {
+const refuseShared = bySystem(stopIfShared);
+async function stopIfShared(trx: Trx, property: Property, personId: string) {
   const other = await trx
     .selectFrom("offer")
     .where("propertyId", "=", property.id)
@@ -177,19 +181,23 @@ export async function changeProperty(
     }
   }
   if (possible.length) {
-    await trx
-      .insertInto("matchDecision")
-      .values(
-        possible.map((candidate) => ({
-          propertyId: property.id,
-          candidateId: candidate.id,
-          score: candidate.score,
-          signals: JSON.stringify({ metres: candidate.metres, overlaps: candidate.overlaps, unknown: false }),
-          outcome: "waiting",
-        })),
-      )
-      .execute();
-    await trx.deleteFrom("offerCheck").where("offerId", "in", own).where("kind", "=", "duplicate").execute();
+    await asSystem(() =>
+      trx
+        .insertInto("matchDecision")
+        .values(
+          possible.map((candidate) => ({
+            propertyId: property.id,
+            candidateId: candidate.id,
+            score: candidate.score,
+            signals: JSON.stringify({ metres: candidate.metres, overlaps: candidate.overlaps, unknown: false }),
+            outcome: "waiting",
+          })),
+        )
+        .execute(),
+    );
+    await asSystem(() =>
+      trx.deleteFrom("offerCheck").where("offerId", "in", own).where("kind", "=", "duplicate").execute(),
+    );
   }
 
   const open = await trx

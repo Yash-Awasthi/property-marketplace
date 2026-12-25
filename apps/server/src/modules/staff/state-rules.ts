@@ -1,5 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
+import { asSystem } from "../../acting.ts";
 import { audit } from "../../audit.ts";
 import { lock, now, sql, type Trx } from "../../db.ts";
 import { AppError } from "../../errors.ts";
@@ -74,11 +75,13 @@ export function stateRuleSets(app: FastifyInstance) {
       .selectAll()
       .orderBy("createdAt")
       .execute();
-    const interest = await db
-      .selectFrom("stateInterest")
-      .groupBy("stateCode")
-      .select(["stateCode", sql<number>`count(*)::int`.as("people")])
-      .execute();
+    const interest = await asSystem(() =>
+      db
+        .selectFrom("stateInterest")
+        .groupBy("stateCode")
+        .select(["stateCode", sql<number>`count(*)::int`.as("people")])
+        .execute(),
+    );
     return { items, proposals, waiting: Object.fromEntries(interest.map((row) => [row.stateCode, row.people])) };
   });
 
