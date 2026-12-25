@@ -49,6 +49,8 @@ export const settings = {
   freeDiskShare: 0.15,
   hiddenFileDays: 30,
   unusedFileDays: 7,
+  /** Of one hourly run that deletes old data. */
+  retentionMinutes: 5,
   screening: { firstPictures: 10, videoFrameSeconds: 5 },
   closedPageDays: 90,
   mapPoints: 200,

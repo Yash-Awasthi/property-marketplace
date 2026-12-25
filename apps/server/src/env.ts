@@ -36,6 +36,8 @@ const schema = z.object({
   PROXY_HOPS: z.coerce.number().int().min(0).default(0),
   SITE_URL: z.url().default("http://localhost:4310"),
   SITE_NAME: z.string().default("Naksha"),
+  /** Named to everyone who reports something, as the law asks. */
+  GRIEVANCE_OFFICER: z.string().trim().optional(),
   /** Lets anyone read the last code sent to a number. */
   DEV_INBOX: z.enum(["on", "off"]).default("off"),
   /** The paid map and our key for it. */
@@ -64,6 +66,11 @@ const schema = z.object({
   /** One request log file a day, next to the screen. */
   LOG_DIR: z.string().optional(),
   LOG_DAYS: z.coerce.number().int().min(365).default(366),
+  /**
+   * The tables whose old rows are deleted, or "all". `pnpm manage retention` first shows what would go.
+   * Without it production deletes only what lives for days and what was deleted before; elsewhere all.
+   */
+  DELETE_FROM: list.optional(),
   /** "inbox" keeps codes in memory and in the log, for development only. "off" closes sign-in by mobile number. */
   SMS_PROVIDER: z.enum(["inbox", "http", "off"]).default("inbox"),
   SMS_URL: z.url().optional(),

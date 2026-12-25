@@ -43,6 +43,12 @@ export const activeClaim = (trx: Trx, queue: string, caseId: string) =>
 export const claimedByOther = (claim: { displayName: string; endsAt: Date | string }) =>
   new AppError("CLAIMED", { extra: { by: claim.displayName, until: claim.endsAt } });
 
+/** For decisions that the hook of the queues does not see. */
+export async function refuseClaimed(trx: Trx, person: Person, queue: string, caseId: string) {
+  const claim = await activeClaim(trx, queue, caseId);
+  if (claim && claim.staffId !== person.id) throw claimedByOther(claim);
+}
+
 /** One statement decides, so of two people who claim at once only one gets the case. */
 export async function claimCase(trx: Trx, person: Person, queue: string, caseId: string, takeOver: boolean) {
   const before = takeOver ? await activeClaim(trx, queue, caseId) : undefined;

@@ -1,105 +1,130 @@
-import { type Db, now, sql } from "../db.ts";
+import { type Db, slowly, sql } from "../db.ts";
+import type { DB } from "../db-types.ts";
 import { env } from "../env.ts";
 import { remove } from "../files.ts";
 import { deleteOldLogs } from "../log-files.ts";
-import { KEPT_FILES, settings } from "../settings.ts";
-import { BATCH } from "./shared.ts";
+import { type Part, RULES, tableName } from "../retention.ts";
+import { settings } from "../settings.ts";
+import { recountStorage } from "../storage.ts";
 
-/** Deletes what is no longer needed. Papers held for a case stay. */
-export async function deleteOldData(db: Db): Promise<void> {
-  await db.deleteFrom("signInCode").where("expiresAt", "<", sql<Date>`now() - interval '1 day'`).execute();
-  await db.deleteFrom("requestKey").where("createdAt", "<", sql<Date>`now() - interval '7 days'`).execute();
-  await db.deleteFrom("rateLimit").where("resetsAt", "<", now).execute();
-  await db.deleteFrom("passkeyChallenge").where("expiresAt", "<", now).execute();
-  await db.deleteFrom("visitShare").where("expiresAt", "<", now).execute();
-  await db
-    .deleteFrom("session")
-    .where("expiresAt", "<", sql<Date>`now() - interval '1 year'`)
-    .where(sql<boolean>`not is_held(account_id)`)
-    .execute();
+const TABLES = Object.keys(RULES) as (keyof DB)[];
+const GROUP = 500;
+const free = (part: Part) => (part.held ? sql`(${part.held}) is not true` : sql`true`);
 
-  // A paper nobody checked has no end date, so its age counts. Chat files end with their chat.
-  const papers = await db
-    .updateTable("document")
-    .set({ state: "rejected", rejectedReason: "deleted_after_checks", deleteAfter: null })
-    .where(
-      sql<boolean>`coalesce(delete_after, case when kind <> 'chat' then created_at + make_interval(days => ${settings.documentKeepDays}) end) < now()`,
-    )
-    .where(sql<boolean>`rejected_reason is distinct from 'deleted_after_checks'`)
-    .where(
-      sql<boolean>`not exists (
-        select 1 from offer o
-        where o.id in (
-          select offer_id from authority where document_id = document.id
-          union select offer_id from offer_paper where document_id = document.id
-        ) and (
-          o.status in ('draft', 'checking', 'live', 'paused')
-          or exists (select 1 from offer_event e where e.offer_id = o.id and e.recorded_at > now() - make_interval(days => ${settings.documentKeepDays}))
-        )
-      )`,
-    )
-    .where("heldForCase", "is", null)
-    .where(sql<boolean>`not is_held(account_id)`)
-    .returning("storageKey")
-    .execute();
-  for (const { storageKey } of papers) await remove(storageKey);
+const chosen = env.DELETE_FROM ?? (env.NODE_ENV === "production" ? [] : ["all"]);
 
-  const abandoned = await db
-    .deleteFrom("media")
-    .where("state", "=", "uploading")
-    .where("createdAt", "<", sql<Date>`now() - interval '7 days'`)
-    .returning("id")
-    .execute();
-  for (const { id } of abandoned) await remove(`incoming/${id}`);
-
-  // The law asks for one year of records. After that nothing in the row points to a person.
-  await db
-    .updateTable("account")
-    .set({ phoneEncrypted: null, emailEncrypted: null })
-    .where("status", "=", "deleted")
-    .where("deletedAt", "<", sql<Date>`now() - interval '1 year'`)
-    .where((eb) => eb.or([eb("phoneEncrypted", "is not", null), eb("emailEncrypted", "is not", null)]))
-    .where(sql<boolean>`not is_held(id)`)
-    .execute();
-
-  // What the seller had deleted goes now. What an order removed keeps its line, so the seller knows why.
-  const { rows: evidence } = await sql<{ id: string }>`
-    with free as (
-      select m.id, m.rejected_reason from media m join offer o on o.id = m.offer_id
-      where m.rejected_reason = any(${KEPT_FILES}::text[]) and not is_held(o.seller_id)
-    ), gone as (delete from media where id in (select id from free where rejected_reason = 'kept_aside')),
-    kept as (update media set rejected_reason = 'removed' where id in (select id from free where rejected_reason <> 'kept_aside'))
-    select id from free`.execute(db);
-  for (const { id } of evidence) await remove(`held/${id}`);
-
-  await db
-    .deleteFrom("securityEvent")
-    .where("recordedAt", "<", sql<Date>`now() - interval '1 year'`)
-    .where(sql<boolean>`(account_id is null or not is_held(account_id))`)
-    .execute();
-  if (env.LOG_DIR) await deleteOldLogs(env.LOG_DIR, env.LOG_DAYS);
+/** Whether rows of this table go, or are only counted by the dry run. */
+function turnedOn(table: keyof DB): boolean {
+  const rule = RULES[table];
+  if ("keep" in rule) return false;
+  return rule.always === true || chosen.includes("all") || chosen.includes(tableName(table));
 }
 
-/** Chats end one year after the last message, unless a report about them is open or recent. */
-export async function deleteOldChats(db: Db): Promise<void> {
-  await db.transaction().execute(async (trx) => {
-    const { rows } = await sql<{ id: string }>`
-      select c.id from conversation c
-      where c.last_sequence > 0 and not is_held(c.buyer_id) and not is_held(c.seller_id)
-        and not exists (select 1 from message m where m.conversation_id = c.id and m.sent_at > now() - interval '1 year')
-        and exists (select 1 from message m where m.conversation_id = c.id)
-        and not exists (
-          select 1 from complaint r where r.conversation_id = c.id
-            and (r.resolved_at is null or r.resolved_at > now() - interval '1 year')
-        )
-      limit ${BATCH}`.execute(trx);
-    if (!rows.length) return;
-    const ids = rows.map((row) => row.id);
-    await sql`
-      update document set delete_after = now()
-      where kind = 'chat' and id::text in (select details ->> 'documentId' from message where conversation_id = any(${ids}::uuid[]) and kind = 'document')`.execute(
-      trx,
-    );
-    await trx.deleteFrom("message").where("conversationId", "in", ids).execute();
+/** One group in one transaction. Returns how many rows it had. */
+const endGroup = (db: Db, table: keyof DB, part: Part) =>
+  slowly(db, async (trx) => {
+    // History tables refuse every other change.
+    await sql`select set_config('app.retention', 'on', true)`.execute(trx);
+    const which = sql`r.ctid = any(array(
+      select r.ctid from ${sql.table(table)} as r where ${part.due} and ${free(part)} limit ${GROUP}))`;
+    const back = sql`returning ${part.files ?? sql`null::text[]`} as files, ${part.owner ?? sql`null::uuid`} as owner`;
+    const { rows } = await (part.set
+      ? sql<{ files: string[] | null; owner: string | null }>`
+            update ${sql.table(table)} as r set ${part.set} where ${which} ${back}`
+      : sql<{ files: string[] | null; owner: string | null }>`
+            delete from ${sql.table(table)} as r where ${which} ${back}`
+    ).execute(trx);
+    for (const owner of new Set(rows.map((row) => row.owner))) if (owner) await recountStorage(trx, owner);
+    // Before the end of the transaction: if a file cannot be removed, its row stays and names it.
+    for (const { files } of rows) for (const file of files ?? []) await remove(file);
+    return rows.length;
   });
+
+/**
+ * Ends what is older than its period, table by table, until the time for one run is used up.
+ * The next run goes on where this one stopped.
+ */
+export async function deleteOldData(db: Db): Promise<void> {
+  const known = new Set(["all", ...TABLES.map(tableName)]);
+  const wrong = chosen.filter((name) => !known.has(name));
+  if (wrong.length) throw new Error(`DELETE_FROM names no table: ${wrong.join(", ")}`);
+
+  const { rows } = await sql<{ marker: string | null }>`
+    select marker from system_run where name = 'retention'`.execute(db);
+  const first = Math.max(0, TABLES.indexOf(rows[0]?.marker as keyof DB));
+  const ends = Date.now() + settings.retentionMinutes * 60_000;
+  const counts: Record<string, number> = {};
+  const failures: unknown[] = [];
+  let next: string | null = null;
+
+  for (const table of [...TABLES.slice(first), ...TABLES.slice(0, first)]) {
+    const rule = RULES[table];
+    if ("keep" in rule || !turnedOn(table)) continue;
+    if (Date.now() >= ends) {
+      next = table;
+      break;
+    }
+    try {
+      for (const part of rule.parts) {
+        for (let count = GROUP; count === GROUP && Date.now() < ends; ) {
+          count = await endGroup(db, table, part);
+          if (count) counts[tableName(table)] = (counts[tableName(table)] ?? 0) + count;
+        }
+      }
+    } catch (error) {
+      // One table must not keep all others.
+      console.error(`old rows of ${tableName(table)} not deleted`, error);
+      failures.push(error);
+    }
+    if (Date.now() >= ends) {
+      next = table;
+      break;
+    }
+  }
+
+  const result = JSON.stringify({ deleted: counts });
+  await sql`
+    insert into system_run (name, ran_at, marker, details) values ('retention', now(), ${next}, ${result}::jsonb)
+    on conflict (name) do update set marker = excluded.marker, details = system_run.details || excluded.details`.execute(
+    db,
+  );
+  if (Object.keys(counts).length) console.log(JSON.stringify({ msg: "old rows deleted", deleted: counts, next }));
+  if (env.LOG_DIR) await deleteOldLogs(env.LOG_DIR, env.LOG_DAYS);
+  if (failures.length) throw new AggregateError(failures, `${failures.length} tables were not cleaned`);
+}
+
+/** Past this many the exact number does not matter for the decision to turn a table on. */
+const ENOUGH = 10_000;
+
+export interface Due {
+  table: string;
+  due: number;
+  held: number;
+  state: string;
+}
+
+/** What the next run would end. Changes nothing. */
+export async function countOldData(db: Db): Promise<Due[]> {
+  const list: Due[] = [];
+  for (const table of TABLES) {
+    const rule = RULES[table];
+    if ("keep" in rule) {
+      list.push({ table: tableName(table), due: 0, held: 0, state: `kept: ${rule.keep}` });
+      continue;
+    }
+    const total = { due: 0, held: 0 };
+    for (const part of rule.parts) {
+      const { rows } = await slowly(db, (trx) =>
+        sql<{ due: number; held: number }>`
+          select count(*) filter (where free)::int as due, count(*) filter (where not free)::int as held
+          from (select ${free(part)} as free from ${sql.table(table)} as r where ${part.due} limit ${ENOUGH}) x`.execute(
+          trx,
+        ),
+      );
+      total.due += rows[0]!.due;
+      total.held += rows[0]!.held;
+    }
+    list.push({ table: tableName(table), ...total, state: turnedOn(table) ? "on" : "only counted" });
+  }
+  return list;
 }

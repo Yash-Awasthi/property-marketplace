@@ -2,7 +2,9 @@ import { randomBytes } from "node:crypto";
 import pg from "pg";
 import * as webpush from "web-push";
 import { backup, makeBackupKeys, restore } from "./backup.ts";
+import { countOldData } from "./clock.ts";
 import { keyedHash } from "./crypto.ts";
+import { connect } from "./db.ts";
 import { env } from "./env.ts";
 import { prepareJobs } from "./jobs.ts";
 import { migrate } from "./migrate.ts";
@@ -60,6 +62,11 @@ if (command === "keys") {
   );
   console.log("Run it once more. When all four numbers are 0, DATA_KEYS_OLD can be emptied.");
   console.log("Keep HASH_KEYS_OLD while owners still have broker requests to answer.");
+} else if (command === "retention") {
+  const db = connect(ownerUrl(), 1);
+  console.table(await countOldData(db));
+  await db.destroy();
+  console.log("Nothing was deleted. DELETE_FROM turns a table on, and the worker then deletes every hour.");
 } else if (command === "migrate") {
   const applied = await migrate(ownerUrl());
   await prepareJobs(ownerUrl());
@@ -73,7 +80,7 @@ if (command === "keys") {
   console.log(await resetPasskeys(argument, more));
 } else {
   console.error(
-    'Use: keys, backup-keys, migrate, admin <mobile number or email>, passkey-reset <mobile number or email> "<first name>" "<second name>", backup, restore [name], or rotate',
+    'Use: keys, backup-keys, migrate, admin <mobile number or email>, passkey-reset <mobile number or email> "<first name>" "<second name>", backup, restore [name], rotate, or retention',
   );
   process.exitCode = 1;
 }
