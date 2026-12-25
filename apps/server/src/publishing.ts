@@ -72,10 +72,16 @@ function allOf(outcomes: Outcome[]): Outcome {
   return { ...passed, until: ends.length ? new Date(Math.min(...ends)) : null };
 }
 
-async function verification(trx: Trx, accountId: string, kind: string, number?: string): Promise<Outcome> {
+/** The identity is the seller's own. A registration may also be that of the office that offers. */
+async function verification(trx: Trx, offer: Loaded, kind: string, number?: string): Promise<Outcome> {
   const rows = await trx
     .selectFrom("verification")
-    .where("accountId", "=", accountId)
+    .where((eb) =>
+      eb.or([
+        eb.and([eb("accountId", "=", offer.sellerId), eb("organisationId", "is", null)]),
+        ...(offer.organisationId ? [eb("organisationId", "=", offer.organisationId)] : []),
+      ]),
+    )
     .where("kind", "=", kind)
     .where("revokedAt", "is", null)
     .orderBy("createdAt", "desc")
@@ -102,6 +108,7 @@ const loadOffer = (trx: Trx, id: string) =>
       "offer.intent",
       "offer.sellerId",
       "offer.sellerRole",
+      "offer.organisationId",
       "offer.pricePaise",
       "offer.depositPaise",
       "offer.maintenancePaise",
@@ -302,7 +309,7 @@ async function registration(trx: Trx, offer: Loaded): Promise<Outcome> {
     const number = identity?.reraNumber;
     const facts = [number ?? null, noReraReason ?? null];
     if (!number) return { ...waiting("check_reason"), facts };
-    const own = offer.sellerRole === "builder" && (await verification(trx, offer.sellerId, "rera_project", number));
+    const own = offer.sellerRole === "builder" && (await verification(trx, offer, "rera_project", number));
     return own && own.result === "passed" ? { ...own, facts } : { ...waiting("check_number"), facts };
   }
   const group = await smallPlots(trx, offer);
@@ -371,7 +378,7 @@ async function dispute(trx: Trx, offer: Loaded): Promise<Outcome & { rivals: str
 }
 
 async function check(trx: Trx, offer: Loaded, rules: StateRules | undefined) {
-  const { sellerId, sellerRole } = offer;
+  const { sellerRole } = offer;
   const roles =
     sellerRole === "broker"
       ? ["rera_agent"]
@@ -398,8 +405,8 @@ async function check(trx: Trx, offer: Loaded, rules: StateRules | undefined) {
   const { identity } = offer.details as { identity?: { khasra?: string } };
   const { rivals, ...disputed } = await dispute(trx, offer);
   const results: Record<CheckKind, Outcome> = {
-    identity: await verification(trx, sellerId, "identity"),
-    role: roles.length ? allOf(await Promise.all(roles.map((kind) => verification(trx, sellerId, kind)))) : notNeeded,
+    identity: await verification(trx, offer, "identity"),
+    role: roles.length ? allOf(await Promise.all(roles.map((kind) => verification(trx, offer, kind)))) : notNeeded,
     authority: await authority(trx, offer),
     location: {
       ...location,
@@ -659,12 +666,14 @@ export async function countChanges(db: Db): Promise<{ id: string; status: string
   return changed;
 }
 
-/** Checks again every open offer that one person's new evidence can change. */
+/** Checks again every open offer that one person's new evidence can change, also those of an office. */
 export const evaluateSeller = bySystem(evaluateAllOf);
 async function evaluateAllOf(trx: Trx, sellerId: string): Promise<void> {
   const offers = await trx
     .selectFrom("offer")
-    .where("sellerId", "=", sellerId)
+    .where(
+      sql<boolean>`(seller_id = ${sellerId} or organisation_id in (select v.organisation_id from verification v where v.account_id = ${sellerId}))`,
+    )
     .where((eb) =>
       eb.or([
         eb("status", "in", ["checking", "live"]),

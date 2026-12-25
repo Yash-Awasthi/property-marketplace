@@ -42,6 +42,8 @@ export function sellers(app: FastifyInstance) {
         "offer.intent",
         "offer.pricePaise",
         "offer.sellerRole",
+        "offer.organisationId",
+        sql<string | null>`office_name(offer.organisation_id)`.as("office"),
         "property.type",
         "property.typedAddress",
         "property.areaSqft",
@@ -52,10 +54,16 @@ export function sellers(app: FastifyInstance) {
       .execute();
     // Only people who offer something have a public page.
     if (!account || !offers.length) throw new AppError("NOT_FOUND");
+    const offices = [...new Set(offers.flatMap((offer) => offer.organisationId ?? []))];
     const passed = await asSystem(() =>
       db
         .selectFrom("verification")
-        .where("accountId", "=", id)
+        .where((eb) =>
+          eb.or([
+            eb.and([eb("accountId", "=", id), eb("organisationId", "is", null)]),
+            ...(offices.length ? [eb("organisationId", "in", offices)] : []),
+          ]),
+        )
         .where("result", "=", "passed")
         .where("revokedAt", "is", null)
         .where((eb) => eb.or([eb("expiresAt", "is", null), eb("expiresAt", ">", now)]))
@@ -93,7 +101,7 @@ export function sellers(app: FastifyInstance) {
       .executeTakeFirstOrThrow();
     return {
       ...account,
-      offers: offers.map(({ reraNumber, ...offer }) => ({
+      offers: offers.map(({ reraNumber, organisationId: _, ...offer }) => ({
         ...offer,
         checks: badges((check) => belongs(check, { ...offer, reraNumber })),
       })),

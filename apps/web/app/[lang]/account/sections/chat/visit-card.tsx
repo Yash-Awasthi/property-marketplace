@@ -130,6 +130,8 @@ export function VisitBox({
   const past = visits.filter((item) => begun(item) && item.status !== "cancelled");
   const unsettled = past.filter(open);
   const shownPast = unsettled.length ? unsettled : upcoming ? [] : past.slice(0, 1);
+  /** Whoever of an office asked, it was the seller's side. */
+  const weAsked = upcoming && (upcoming.proposedBy === chat.buyerId) === buying;
   const stopped = chat.blocked || Boolean(chat.closedAt);
   /** The chat is loaded again even after a refusal, which mostly means that this page is behind. */
   const act = (path: string, body: object = {}) =>
@@ -188,11 +190,11 @@ export function VisitBox({
             {dayTime(upcoming.startsAt, lang)}{" "}
             <Badge tone={toneOf(upcoming.status)}>{statusName(lang, upcoming.status)}</Badge>
           </p>
-          {upcoming.status === "proposed" && upcoming.proposedBy === myId && (
+          {upcoming.status === "proposed" && weAsked && (
             <p className={ui.help}>{t(`Waiting for ${otherName}.`, `${otherName} का इंतज़ार है।`)}</p>
           )}
           <div className={ui.row}>
-            {upcoming.status === "proposed" && upcoming.proposedBy !== myId && !stopped && (
+            {upcoming.status === "proposed" && !weAsked && !stopped && (
               <button
                 type="button"
                 className={ui.button}

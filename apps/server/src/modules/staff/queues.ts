@@ -131,6 +131,9 @@ const QUEUES: Record<string, Queue> = {
           "verification.createdAt as since",
           "account.id as accountId",
           "account.displayName as name",
+          sql<string | null>`(select o.name from organisation o where o.id = verification.organisation_id)`.as(
+            "office",
+          ),
           "verification.id as caseId",
           lookFirst("verification.document_id").as("rank"),
           dueAt("verification.created_at").as("due"),

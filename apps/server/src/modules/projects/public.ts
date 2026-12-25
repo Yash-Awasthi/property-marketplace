@@ -75,11 +75,7 @@ const projectOf = bySystem(async (db: Db, id: string) => {
   };
   const offer = await builderOffer(db, id);
   const [unitTypes, progress, registrations] = offer
-    ? await Promise.all([
-        unitTypesOf(db, offer.id),
-        progressOf(db, offer.id, 1, true),
-        registrationsOf(db, offer.id, offer.sellerId),
-      ])
+    ? await Promise.all([unitTypesOf(db, offer.id), progressOf(db, offer.id, 1, true), registrationsOf(db, offer.id)])
     : [[], [], []];
   return {
     ...shown,

@@ -227,7 +227,7 @@ async function listing(trx: Trx, offer: Offer) {
     version,
     unitTypes: await unitTypesOf(trx, offer.id),
     progress: await progressOf(trx, offer.id, settings.project.progress, false),
-    registrations: await registrationsOf(trx, offer.id, offer.sellerId),
+    registrations: await registrationsOf(trx, offer.id),
     limits: settings.project,
   };
 }

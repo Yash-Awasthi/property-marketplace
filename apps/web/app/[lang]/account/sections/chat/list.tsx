@@ -25,7 +25,7 @@ export function MessageList({
   showOlder,
   messages,
   myId,
-  otherName,
+  buyerId,
   otherRead,
   unsent,
   send,
@@ -38,7 +38,7 @@ export function MessageList({
   showOlder: () => void;
   messages: Message[];
   myId: string | undefined;
-  otherName: string;
+  buyerId: string;
   otherRead: number;
   unsent: Unsent[];
   send: (message: Unsent) => void;
@@ -55,7 +55,7 @@ export function MessageList({
           </button>
         </li>
       )}
-      <Thread lang={lang} messages={messages} myId={myId} otherName={otherName} otherRead={otherRead} />
+      <Thread lang={lang} messages={messages} myId={myId} buyerId={buyerId} otherRead={otherRead} />
       {unsent.map((message) => (
         <li key={message.id} data-mine="true">
           <div className={styles.bubble} data-unsent="true">

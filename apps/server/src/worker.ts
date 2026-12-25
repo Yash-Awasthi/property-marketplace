@@ -27,7 +27,8 @@ export async function notifyMessage(db: Db, { conversationId, sequence }: Jobs["
       ])
       .executeTakeFirst();
     if (!message) return;
-    const toBuyer = message.senderId === message.sellerId;
+    // The seller's side can be a colleague in the office.
+    const toBuyer = message.senderId !== message.buyerId;
     const readTo = toBuyer ? message.buyerReadTo : message.sellerReadTo;
     if (readTo >= sequence) return;
     await notify(

@@ -99,7 +99,7 @@ export async function appointments(app: FastifyInstance) {
           return answer(row.id);
         }
         if (await hasBegun(trx, kind, waiting)) throw new AppError("VISIT_STARTED");
-        if (kind === "video" && waiting.staffId) await endCheckCalls(trx, person.id, person.id, waiting.id);
+        if (kind === "video" && waiting.staffId) await endCheckCalls(trx, offer.sellerId, person.id, waiting.id);
         await trx.updateTable(table).set(set).where("id", "=", waiting.id).execute();
         if (waiting.acceptedAt && waiting.staffId) {
           const template = kind === "video" ? "video_times" : "visit_proposed";
@@ -115,11 +115,11 @@ export async function appointments(app: FastifyInstance) {
     app.post(`/offers/:id/${path}/cancel`, { config: { who: "restricted" } }, async (request, reply) => {
       const { id } = idParam.parse(request.params);
       await change(request, async (trx, person) => {
-        await ownOffer(trx, person, id);
+        const offer = await ownOffer(trx, person, id);
         const waiting = await waitingCheck(trx, kind, id);
         if (!waiting) throw new AppError("WRONG_STEP");
         if (await hasBegun(trx, kind, waiting)) throw new AppError("VISIT_STARTED");
-        if (kind === "video" && waiting.staffId) await endCheckCalls(trx, person.id, person.id, waiting.id);
+        if (kind === "video" && waiting.staffId) await endCheckCalls(trx, offer.sellerId, person.id, waiting.id);
         await trx
           .updateTable(table)
           .set({ cancelledAt: new Date(), cancelledBy: person.id })
@@ -140,7 +140,8 @@ export async function appointments(app: FastifyInstance) {
     const { id } = idParam.parse(request.params);
     await limit(db, `call:${signedIn(request).id}`, 30, 3600);
     const saved = await change(request, async (trx, person) => {
-      await ownOffer(trx, person, id);
+      // Staff meet the seller they checked, not a colleague.
+      if ((await ownOffer(trx, person, id)).sellerId !== person.id) throw new AppError("NOT_ALLOWED");
       const waiting = await waitingCheck(trx, "video", id);
       if (!waiting || !mayJoin(waiting)) throw new AppError("WRONG_STEP");
       return (

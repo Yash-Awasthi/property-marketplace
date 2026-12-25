@@ -31,6 +31,7 @@ export const sellersOf = bySystem(async (db: Db, propertyId: string) => {
       "offer.id as offerId",
       "offer.sellerId",
       "account.displayName as name",
+      sql<string | null>`office_name(offer.organisation_id)`.as("office"),
       "offer.sellerRole as role",
       "offer.intent",
       "offer.pricePaise",
@@ -46,7 +47,7 @@ export const sellersOf = bySystem(async (db: Db, propertyId: string) => {
       sql<Check[]>`(
         select coalesce(json_agg(json_build_object('kind', v.kind, 'provider', v.provider, 'checkedAt', v.checked_at, 'expiresAt', v.expires_at, 'reference', v.reference) order by v.kind), '[]')
         from (select distinct on (kind, case when kind = 'rera_project' then reference end) * from verification
-          where account_id = ${eb.ref("offer.sellerId")} and revoked_at is null
+          where ((account_id = ${eb.ref("offer.sellerId")} and organisation_id is null) or organisation_id = ${eb.ref("offer.organisationId")}) and revoked_at is null
           order by kind, case when kind = 'rera_project' then reference end, created_at desc) v
         where v.result = 'passed' and (v.expires_at is null or v.expires_at > now())
       )`.as("checks"),

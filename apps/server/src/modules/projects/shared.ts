@@ -1,5 +1,7 @@
+import { bySystem } from "../../acting.ts";
 import { type Db, sql, type Trx } from "../../db.ts";
 import { numberKey } from "../../names.ts";
+import { speaksFor } from "../../office.ts";
 
 export interface Picture {
   id: string;
@@ -65,8 +67,8 @@ export async function progressOf(db: Db | Trx, offerId: string, take: number, sh
   }));
 }
 
-/** Checked: the latest check of the seller for this number has passed and still holds. */
-export async function registrationsOf(db: Db | Trx, offerId: string, sellerId: string) {
+/** Checked: the latest check of the seller, or of their office, for this number has passed and still holds. */
+export const registrationsOf = bySystem(async (db: Db | Trx, offerId: string) => {
   const rows = await db
     .selectFrom("projectRegistration")
     .where("offerId", "=", offerId)
@@ -75,14 +77,15 @@ export async function registrationsOf(db: Db | Trx, offerId: string, sellerId: s
     .orderBy("id")
     .execute();
   const checks = await db
-    .selectFrom("verification")
-    .where("accountId", "=", sellerId)
-    .where("kind", "=", "rera_project")
+    .selectFrom("offer as o")
+    .innerJoin("verification as v", (join) => join.on(speaksFor))
+    .where("o.id", "=", offerId)
+    .where("v.kind", "=", "rera_project")
     .select([
-      "reference",
-      sql<boolean>`result = 'passed' and revoked_at is null and coalesce(expires_at > now(), true)`.as("holds"),
+      "v.reference",
+      sql<boolean>`v.result = 'passed' and v.revoked_at is null and coalesce(v.expires_at > now(), true)`.as("holds"),
     ])
-    .orderBy("createdAt", "desc")
+    .orderBy("v.createdAt", "desc")
     .execute();
   const latest = new Map<string, boolean>();
   for (const { reference, holds } of checks) {
@@ -90,4 +93,4 @@ export async function registrationsOf(db: Db | Trx, offerId: string, sellerId: s
     if (!latest.has(key)) latest.set(key, holds);
   }
   return rows.map((row) => ({ ...row, checked: latest.get(numberKey(row.number)) ?? false }));
-}
+});

@@ -1,10 +1,12 @@
 import type { FastifyRequest } from "fastify";
 import { z } from "zod";
+import { asSystem } from "../../acting.ts";
 import { sql, type Trx } from "../../db.ts";
 import { AppError } from "../../errors.ts";
 import { ownFacts } from "../../facts.ts";
 import type { Person } from "../../http.ts";
 import { columnsOf } from "../../matching.ts";
+import { sellsAs } from "../../office.ts";
 import { loadOffer } from "../../publishing.ts";
 import { LAND, settings } from "../../settings.ts";
 import { rulesFor } from "../../state-rules.ts";
@@ -24,12 +26,12 @@ export const terms = z.strictObject({
 
 export const OPEN = ["draft", "checking", "live", "paused"] as const;
 
-/** Locks the seller's own offer. Others get the same answer as for one that does not exist. */
+/** Locks the seller's own offer, or one of their office. Others get the same answer as for one that does not exist. */
 export async function ownOffer(trx: Trx, person: Person, id: string) {
   const offer = await trx
     .selectFrom("offer")
     .where("id", "=", id)
-    .where("sellerId", "=", person.id)
+    .where(sellsAs("offer", person.id, "list"))
     .selectAll()
     .forUpdate()
     .executeTakeFirst();
@@ -64,14 +66,17 @@ export async function missing(trx: Trx, offerId: string): Promise<string[]> {
     .select("id")
     .limit(1)
     .executeTakeFirst();
-  const checked = await trx
-    .selectFrom("verification")
-    .where("accountId", "=", offer.sellerId)
-    .where("kind", "=", "identity")
-    .where("result", "in", ["pending", "passed"])
-    .select("id")
-    .limit(1)
-    .executeTakeFirst();
+  // A colleague may finish the offer, but not see the checks of the seller.
+  const checked = await asSystem(() =>
+    trx
+      .selectFrom("verification")
+      .where("accountId", "=", offer.sellerId)
+      .where("kind", "=", "identity")
+      .where("result", "in", ["pending", "passed"])
+      .select("id")
+      .limit(1)
+      .executeTakeFirst(),
+  );
   const rent = offer.intent === "rent";
   return [
     row.pricePaise === null && "price",
@@ -92,10 +97,12 @@ export async function fullOffer(trx: Trx, person: Person, id: string) {
     .selectFrom("offer")
     .innerJoin("property", "property.id", "offer.propertyId")
     .innerJoin("locality", "locality.id", "property.localityId")
+    .innerJoin("account", "account.id", "offer.sellerId")
     .where("offer.id", "=", id)
-    .where("offer.sellerId", "=", person.id)
+    .where(sellsAs("offer", person.id, "list"))
     .selectAll("offer")
     .select([
+      "account.displayName as sellerName",
       "property.type",
       "property.status as propertyStatus",
       "property.typedAddress",
@@ -116,8 +123,10 @@ export async function fullOffer(trx: Trx, person: Person, id: string) {
     .executeTakeFirst();
   if (!offer) throw new AppError("NOT_FOUND");
   // While the page is not public, this seller sees their own words and not those of another.
-  const own = (await visibility(trx, offer.propertyId)).page === "public" ? null : await ownFacts(trx, id);
-  if (own) Object.assign(offer, columnsOf(own, person.id), { details: { ...own.details, identity: own.identity } });
+  const own =
+    (await visibility(trx, offer.propertyId)).page === "public" ? null : await asSystem(() => ownFacts(trx, id));
+  if (own)
+    Object.assign(offer, columnsOf(own, offer.sellerId), { details: { ...own.details, identity: own.identity } });
   const { boundary: _, ...shown } = offer as typeof offer & { boundary?: unknown };
   const checks = await trx
     .selectFrom("offerCheck")

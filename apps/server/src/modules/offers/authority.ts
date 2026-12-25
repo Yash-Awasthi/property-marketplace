@@ -127,7 +127,7 @@ export async function authority(app: FastifyInstance) {
         const { value } = body.ownerContact;
         ownerContactHash = keyedHash(value);
         ownerId = await accountOf(trx, value);
-        if (ownerId === person.id)
+        if (ownerId === person.id || ownerId === offer.sellerId)
           throw new AppError("BAD_REQUEST", {
             fields: { ownerContact: "Enter the owner's number, not yours" },
             problems: { ownerContact: { code: "contact_own" } },
@@ -136,7 +136,7 @@ export async function authority(app: FastifyInstance) {
         const earlier = await trx
           .selectFrom("authority")
           .innerJoin("offer", "offer.id", "authority.offerId")
-          .where("offer.sellerId", "=", person.id)
+          .where("offer.sellerId", "=", offer.sellerId)
           .where("offer.propertyId", "=", offer.propertyId)
           .where("authority.kind", "=", "owner_consent")
           .where((eb) =>
@@ -162,7 +162,7 @@ export async function authority(app: FastifyInstance) {
         // Counted with the request, so a refused one does not count.
         const bucket = `owner-asked:${ownerContactHash.toString("hex")}`;
         await limit(trx, bucket, settings.ownerRequests.perDay, 86_400);
-        message = await requestText(trx, value, person.id, ownerId, offer.propertyId);
+        message = await requestText(trx, value, offer.sellerId, ownerId, offer.propertyId);
       } else {
         const document = await trx
           .selectFrom("document")
