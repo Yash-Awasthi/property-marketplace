@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, expect, test } from "vitest";
+import { evaluateOffer } from "../src/publishing.ts";
 import { writeViews } from "../src/views.ts";
 import { type Client, startTest, type Test } from "./help.ts";
 import { maker } from "./make.ts";
@@ -153,4 +154,13 @@ test("a visitor counts once a day, and neither robots nor the seller count", asy
   expect(await views()).toBe(before + 1);
   await t.client().get(`/properties/${propertyId}`);
   expect(await views()).toBe(before + 2);
+});
+
+test("a page that the leaving of a seller closed counts its days afresh with a new public offer", async () => {
+  const { offerId, propertyId } = await make.live(await t.signIn("Comes after"));
+  await t.owner.query("update property set public_until = now() where id = $1", [propertyId]);
+  await t.owner.query("update offer set status = 'checking' where id = $1", [offerId]);
+  expect(await t.db.transaction().execute((trx) => evaluateOffer(trx, offerId))).toBe("live");
+  const { rows } = await t.owner.query("select public_until from property where id = $1", [propertyId]);
+  expect(rows).toEqual([{ public_until: null }]);
 });
