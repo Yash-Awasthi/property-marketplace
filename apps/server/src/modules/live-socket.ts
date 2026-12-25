@@ -358,6 +358,7 @@ export async function liveSocket(app: FastifyInstance) {
         )
         .where("callRecord.outcome", "=", "ringing")
         .where("callRecord.endedAt", "is", null)
+        .where("callRecord.medium", "!=", "phone")
         .where("callRecord.startedBy", "!=", person.id)
         .select([
           "callRecord.id as callId",

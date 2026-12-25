@@ -33,6 +33,8 @@ export function supplierSlot<T extends { name: string }>(slot: {
     pick,
     /** Null when the feature is off or no supplier is named. */
     get: () => (slot.on() ? chosen : null),
+    /** For what must be ended also after the switch went off. */
+    kept: () => chosen,
     use(next: T | null) {
       if (env.NODE_ENV === "production" && next?.name === "stand-in") throw new Error("Not for production");
       chosen = next;

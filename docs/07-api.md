@@ -101,10 +101,12 @@ Status: draft 2, 24 December 2026. Matches the code in `apps/server/src/modules`
 | --- | --- | --- |
 | POST `/calls/{id}/{action}` | Signed in | Answer, decline or end a call, or say that it failed |
 | PUT `/calls/{id}/recording-consent` | Signed in | Agree to a recording or take the yes back |
+| GET `/calls/{id}` | Signed in | How a call stands, for a page that waits for the phones to ring |
 | PUT `/conversations/{id}/call-permission` | Signed in | Allow or stop calls in this chat |
 | POST `/conversations/{id}/calls` | Signed in | Ring the other person |
 | GET `/conversations/{id}/messages` | Signed in | Messages, after or before an order number |
 | POST `/conversations/{id}/messages` | Signed in | Send a message, also with an uploaded file. The same id is saved once |
+| POST `/conversations/{id}/phone-calls` | Signed in | Rings the ordinary phones of both. No number is shown |
 | PUT `/conversations/{id}/read` | Signed in | Read up to this message |
 | POST `/conversations/{id}/visits` | Signed in | Propose a visit |
 | GET `/conversations/{id}` | Signed in | One chat with its offer and visits |
@@ -113,6 +115,7 @@ Status: draft 2, 24 December 2026. Matches the code in `apps/server/src/modules`
 | GET `/me/reviews` | Signed in | Reviews about oneself, and visits that can be reviewed |
 | GET `/me/visits` | Signed in | Own visits |
 | POST `/offers/{id}/conversations` | Signed in | Contact one chosen seller |
+| POST `/phone-calls/notices` | Anyone | The phone supplier has news of a call. We then ask for it |
 | POST `/reviews/{id}/reply` | Signed in | One reply to a review about oneself |
 | GET `/sellers/{id}` | Anyone | Public page of a seller: checks, offers and reviews |
 | GET `/shared-visits/{token}` | Anyone | A planned visit, by its safety link |
