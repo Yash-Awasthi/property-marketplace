@@ -152,7 +152,7 @@ sudo systemd-run --pty --uid=marketplace --working-directory=/srv/marketplace/ap
 
 With secrets in systemd's store, add `-p LoadCredentialEncrypted=marketplace.secrets:/etc/credstore.encrypted/marketplace.secrets`.
 
-The list of deleted accounts is written once an hour, so a deletion from the last hour before a loss may be missing. Ask support for requests from that hour.
+The list of deleted accounts is written once a minute, so a deletion from the last minutes before a loss may be missing. Ask support for requests from that time.
 
 ## How to know it is complete
 
