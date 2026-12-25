@@ -2,6 +2,7 @@ import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { type Db, type RawBuilder, sql } from "../db.ts";
 import { PROPERTY_TYPES } from "../matching.ts";
+import { settings } from "../settings.ts";
 import { askingRates, MINIMUM, QUARTILES, RATED } from "./insights.ts";
 import { insideOf } from "./places.ts";
 import { filters, fromRows, type Result, search } from "./search.ts";
@@ -37,7 +38,8 @@ const readyBy = (now: boolean): Extra => {
   return { live, rows: sql`exists (select 1 from property p where p.id = s.property_id and ${live})` };
 };
 
-async function featured(db: Db) {
+/** Places with most properties, and how many there are of each type. Counts every row, so an answer serves a while. */
+async function countAll(db: Db) {
   const rows = await fromRows(db);
   const found = rows
     ? sql`select places[1] as locality_id, count(distinct property_id)::int as count,
@@ -90,6 +92,27 @@ async function asProjects(db: Db, cards: Result[]) {
 export async function market(app: FastifyInstance) {
   const { db } = app;
 
+  let kept: { until: number; counts: ReturnType<typeof countAll> } | undefined;
+  const featured = () => {
+    const old = kept;
+    if (old && old.until > Date.now()) return old.counts;
+    const made = { until: Date.now() + settings.homeCountsSeconds * 1000, counts: countAll(db) };
+    kept = made;
+    made.counts.catch(() => {
+      if (kept === made) kept = undefined;
+    });
+    if (!old) return made.counts;
+    // Nobody waits for the new counts: the last ones are shown until they are there.
+    kept = { ...made, counts: old.counts };
+    made.counts.then(
+      () => {
+        kept = made;
+      },
+      () => {},
+    );
+    return old.counts;
+  };
+
   app.get("/home", async () => {
     const [recent, rentals, projects, forSale, toRent, [localities, counts]] = await Promise.all([
       newest(db, { type: PROPERTY_TYPES.filter((type) => type !== "project").join(",") }, 8),
@@ -97,7 +120,7 @@ export async function market(app: FastifyInstance) {
       newest(db, { type: "project" }, 4).then((cards) => asProjects(db, cards)),
       newest(db, { type: "commercial_unit,building" }, 2),
       newest(db, { intent: "rent", type: "commercial_unit,building" }, 2),
-      featured(db),
+      featured(),
     ]);
     const types = PROPERTY_TYPES.map((type) => ({
       type,

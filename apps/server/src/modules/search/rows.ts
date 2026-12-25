@@ -10,6 +10,10 @@ import { FACTORS, FULL, settled } from "./order.ts";
 
 export type Wanted = Partial<Filters> & { intent: Filters["intent"] };
 
+/** The zoom of `search_row.square`. */
+const DEEPEST = 24;
+const MOST_SQUARES = 32;
+
 const ready = new WeakSet<Db>();
 
 /** Whether this search may read the prepared rows. */
@@ -47,10 +51,13 @@ function offerFilter({ minPrice, maxPrice, seller }: Wanted) {
     every.push(sql`not jsonb_path_exists(s.offers, '$[*] ? (@.role != $r)', ${JSON.stringify({ r: seller })}::jsonb)`);
   }
   const meets = and(one);
+  // The cheapest offer meets a highest price if any does, so nobody has to look into the offers.
+  const cheapest = maxPrice !== undefined && minPrice === undefined && !seller;
   const offers = sql`from jsonb_array_elements(s.offers) e where ${meets}`;
   return {
     // With one seller the columns say everything about the one offer.
-    some: and([...rough, sql`(s.sellers = 1 or exists (select 1 ${offers}))`]),
+    some: and(cheapest ? rough : [...rough, sql`(s.sellers = 1 or exists (select 1 ${offers}))`]),
+    cheapest,
     every: and(every),
     // Written as choices of columns, which the indexes of rows with several sellers can use.
     notEvery: sql`(${sql.join(
@@ -61,8 +68,8 @@ function offerFilter({ minPrice, maxPrice, seller }: Wanted) {
   };
 }
 
-/** Everything a row `s` must meet. */
-function rowConditions(input: Wanted): RawBuilder<unknown>[] {
+/** Everything a row `s` must meet. With `inSquares` the rows come from the squares of the area already. */
+function rowConditions(input: Wanted, inSquares = false): RawBuilder<unknown>[] {
   const parts: RawBuilder<unknown>[] = [sql`s.intent = ${input.intent}::offer_intent`];
   if (input.type?.length) parts.push(sql`s.type = any(${input.type}::property_type[])`);
   if (input.locality?.length) parts.push(sql`s.places && ${input.locality}::uuid[]`);
@@ -72,7 +79,9 @@ function rowConditions(input: Wanted): RawBuilder<unknown>[] {
   for (const any of spellings(input.words ?? "")) parts.push(sql`s.words && ${any}::text[]`);
   if (input.box) {
     const [west, south, east, north] = input.box;
-    parts.push(sql`s.spot <@ box(point(${west}, ${south}), point(${east}, ${north}))`);
+    if (inSquares) {
+      parts.push(sql`s.longitude between ${west} and ${east}`, sql`s.latitude between ${south} and ${north}`);
+    } else parts.push(sql`s.spot <@ box(point(${west}, ${south}), point(${east}, ${north}))`);
   }
   if (input.shape) {
     const corners = input.shape.map(([lng, lat]) => `(${lng},${lat})`).join(",");
@@ -108,8 +117,7 @@ const DIRECTION = {
 
 /**
  * A partly matching row can beat the last of `take` wholly matching ones only if its column of all offers reaches
- * that far. The offers that match are never cheaper, dearer or confirmed later than all offers together, and they
- * are newer by at most the whole weight of newness.
+ * that far. The offers that match are never cheaper, dearer, confirmed later or newer than all offers together.
  */
 function reachable(input: Filters, take: number): RawBuilder<unknown> | null {
   const last = (value: RawBuilder<unknown>) => sql`(select ${value} from whole having count(*) = ${take})`;
@@ -118,9 +126,9 @@ function reachable(input: Filters, take: number): RawBuilder<unknown> | null {
   if (input.sort === "price_high") return sql`s.high >= coalesce(${last(sql`min(key)`)}, 0)`;
   if (input.sort === "area_low") return sql`s.area_sqft <= coalesce(${last(sql`max(key)`)}, ${most})`;
   if (input.sort === "area_high") return sql`s.area_sqft >= coalesce(${last(sql`min(key)`)}, 0)`;
-  if (input.sort !== "best" || input.near) return null;
-  const below = sql`min(key) - ${weight("newness")} - 0.001`;
-  return sql`s.order_value >= coalesce(${last(below)}, '-infinity')`;
+  if (input.sort === "newest") return sql`s.latest >= coalesce(${last(sql`min(key)`)}, '-infinity')`;
+  if (input.near) return null;
+  return sql`s.order_most >= coalesce(${last(sql`min(key) - 0.001`)}, '-infinity')`;
 }
 
 /** What a row is sorted by. `m` holds the values of the offers that match, `s` of all offers. */
@@ -180,7 +188,7 @@ export function rowPage(input: Filters, take: number, skip: number, extra: RawBu
     with found as (${found}), page as (select * from found ${order} limit ${take} offset ${skip})
     select r.id, r.type, p.typed_address, r.latitude, r.longitude, r.exact_place, r.area_sqft, r.bedrooms,
       r.low, r.high, r.sellers, r.all_low, r.all_high, r.all_sellers, r.confirmed, r.published, r.frozen,
-      l.name_en, l.name_hi,
+      l.name_en, l.name_hi, l.district,
       (select m.variants from media m join offer o on o.id = m.offer_id
         where o.property_id = r.id and o.status = 'live' and m.kind = 'photo' and m.state = 'ready'
         order by m.position, m.id limit 1) as photo
@@ -193,19 +201,62 @@ export const rowCount = (input: Wanted) => sql<{ total: number }>`
     select 1 from search_row s where ${and(rowConditions(input))} limit ${settings.searchMost + 1}
   ) t`;
 
+/** The number of a square as `map_square` in the database makes it: the bits of both numbers in turn. */
+function squareAt(x: number, y: number, level: number): bigint {
+  let square = 0n;
+  for (let bit = level - 1; bit >= 0; bit--) {
+    square = (square << 2n) | BigInt((x >> bit) & 1) | (BigInt((y >> bit) & 1) << 1n);
+  }
+  return square;
+}
+
+/** The runs of deepest squares that cover an area, from the finest zoom that needs at most `MOST_SQUARES`. */
+export function squaresOf([west, south, east, north]: NonNullable<Filters["box"]>) {
+  const at = (degrees: number, level: number) => Math.floor(((degrees + 180) / 360) * 2 ** level);
+  let level = DEEPEST;
+  const sides = () => [at(west, level), at(east, level), at(south, level), at(north, level)] as const;
+  for (; ; level--) {
+    const [x0, x1, y0, y1] = sides();
+    if ((x1 - x0 + 1) * (y1 - y0 + 1) <= MOST_SQUARES) break;
+  }
+  const [x0, x1, y0, y1] = sides();
+  const found: bigint[] = [];
+  for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) found.push(squareAt(x, y, level));
+  found.sort((a, b) => (a < b ? -1 : 1));
+  const deeper = BigInt(2 * (DEEPEST - level));
+  const runs: { first: bigint; last: bigint }[] = [];
+  for (const square of found) {
+    const first = square << deeper;
+    const last = ((square + 1n) << deeper) - 1n;
+    const before = runs.at(-1);
+    if (before && before.last + 1n === first) before.last = last;
+    else runs.push({ first, last });
+  }
+  return runs;
+}
+
 /** Points of the map as the live query groups them, in squares of `360 / 2 ** level` degrees. */
 export function rowMap(input: Filters, level: number) {
   const offer = offerFilter(input);
-  const low = offer
-    ? sql`case when s.sellers = 1 then s.low else (select min((e ->> 'price')::bigint) ${offer.offers}) end`
-    : sql`s.low`;
+  // A place, words or a drawn shape leave few rows, which their own indexes find. Without them the index by
+  // square holds all that is needed, and the rows themselves are not read.
+  const squares =
+    input.box && !input.locality && !input.words && !input.shape && !input.near ? squaresOf(input.box) : null;
+  const from = squares
+    ? sql`unnest(${squares.map((run) => String(run.first))}::bigint[], ${squares.map((run) => String(run.last))}::bigint[])
+        as run (first, last) join search_row s on s.square between run.first and run.last`
+    : sql`search_row s`;
+  const low =
+    offer && !offer.cheapest
+      ? sql`case when s.sellers = 1 then s.low else (select min((e ->> 'price')::bigint) ${offer.offers}) end`
+      : sql`s.low`;
   return sql`
     select avg(latitude) as latitude, avg(longitude) as longitude, count(*)::int as count, min(low) as low,
-      case when count(*) = 1 then min(id::text) end as id, bool_and(exact) as exact,
+      case when count(*) = 1 then any_value(id) end as id, bool_and(exact) as exact,
       min(longitude) as west, min(latitude) as south, max(longitude) as east, max(latitude) as north
     from (
       select s.property_id as id, s.latitude, s.longitude, s.exact_place as exact, s.square, ${low} as low
-      from search_row s where ${and(rowConditions(input))}
+      from ${from} where ${and(rowConditions(input, !!squares))}
     ) found
     group by square >> ${2 * (24 - level)}::int`;
 }
