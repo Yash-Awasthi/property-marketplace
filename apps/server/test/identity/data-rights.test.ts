@@ -1,0 +1,197 @@
+import { afterAll, beforeAll, expect, test } from "vitest";
+import * as clock from "../../src/clock.ts";
+import { DOWNLOAD } from "../../src/data-copy.ts";
+import { tableName } from "../../src/retention.ts";
+import { type Client, startTest, type Test } from "../help.ts";
+import { maker } from "../make.ts";
+
+let t: Test;
+let make: ReturnType<typeof maker>;
+beforeAll(async () => {
+  t = await startTest();
+  make = maker(t);
+});
+afterAll(async () => {
+  await make.stop();
+  await t.stop();
+});
+
+const accountOf = async (id: string) =>
+  (await t.owner.query("select status, delete_after, display_name, phone_hash from account where id = $1", [id]))
+    .rows[0];
+
+const chat = async (buyer: Client, offerId: string) => {
+  const made = await buyer.post(`/offers/${offerId}/conversations`, {
+    message: { id: crypto.randomUUID(), body: "Is it available?" },
+  });
+  return made.body.id as string;
+};
+
+/** The copy as the person gets it: asked for, made in the background, opened by a signed link. */
+async function copyOf(person: Client) {
+  const asked = await person.post("/me/data-requests", { kind: "download" });
+  expect(asked.status).toBe(201);
+  await clock.makeCopies(make.worker);
+  const { url } = (await person.get(`/me/data-requests/${asked.body.id}/link`)).body;
+  const file = await person.get(url.replace("/v1", ""));
+  expect(file.status).toBe(200);
+  return { id: asked.body.id as string, url: url.replace("/v1", "") as string, data: file.body };
+}
+
+/** Every address under which the public sees something of this offer. */
+async function addresses(sellerId: string, offerId: string, propertyId: string) {
+  const { rows } = await t.owner.query("select variants from media where offer_id = $1", [offerId]);
+  const files = rows.flatMap((row) => row.variants.map((copy: { url: string }) => copy.url.replace("/v1", "")));
+  expect(files.length).toBeGreaterThan(0);
+  return [`/properties/${propertyId}`, `/sellers/${sellerId}`, ...(files as string[])];
+}
+
+const answers = (urls: string[]) => Promise.all(urls.map(async (url) => (await t.client().get(url)).status));
+
+test("deleting hides everything at once, and signing in keeps the account", async () => {
+  const seller = await t.signIn("Stays after all");
+  const { offerId, propertyId } = await make.live(seller);
+  const urls = await addresses(seller.id, offerId, propertyId);
+  expect(await answers(urls)).toEqual(urls.map(() => 200));
+
+  const asked = await seller.post("/me/data-requests", { kind: "delete" });
+  expect(asked.status).toBe(201);
+  const days = (Date.parse(asked.body.deleteAfter) - Date.now()) / 86_400_000;
+  expect(Math.round(days)).toBe(7);
+  expect((await seller.get("/me")).status).toBe(401);
+  expect(await answers(urls)).toEqual(urls.map(() => 404));
+  // Nothing is gone yet.
+  await clock.endAccounts(make.worker);
+  expect(await accountOf(seller.id)).toMatchObject({ status: "active", display_name: "Stays after all" });
+
+  const back = await t.signIn("Stays after all", seller.phone);
+  expect(back.id).toBe(seller.id);
+  expect((await accountOf(seller.id)).delete_after).toBeNull();
+  await clock.endAccounts(make.worker);
+  expect(await make.statusOf(offerId)).toBe("live");
+  expect(await answers(urls)).toEqual(urls.map(() => 200));
+  const { items } = (await back.get("/me/data-requests")).body;
+  expect(items[0]).toMatchObject({ kind: "delete", completedAt: expect.any(String) });
+});
+
+test("after the days to cancel, words, names, files and pages are gone", async () => {
+  const seller = await t.signIn("Goes for good");
+  const buyer = await t.signIn("Buyer who stays");
+  const { offerId, propertyId } = await make.live(seller);
+  const conversationId = await chat(buyer, offerId);
+  const urls = await addresses(seller.id, offerId, propertyId);
+  const paper = await make.document(seller);
+  const copy = await copyOf(seller);
+  await seller.put("/me/nominee", { name: "Asha", relation: "Sister", contact: "asha@example.test" });
+  await seller.post("/me/data-requests", { kind: "delete" });
+  await make.finishDeletion(seller.id);
+
+  expect(await answers(urls)).toEqual(urls.map(() => 404));
+  for (const url of [copy.url, `/documents/${paper}/link`]) {
+    expect((await seller.get(url)).status).toBe(401);
+    expect((await buyer.get(url)).status).toBe(404);
+  }
+  expect(await accountOf(seller.id)).toMatchObject({
+    status: "deleted",
+    display_name: "Deleted user",
+    phone_hash: null,
+  });
+  const left = async (sql: string) => (await t.owner.query(sql, [seller.id])).rowCount;
+  expect(await left("select 1 from media m join offer o on o.id = m.offer_id where o.seller_id = $1")).toBe(0);
+  expect(await left("select 1 from offer where seller_id = $1 and (description <> '' or status <> 'closed')")).toBe(0);
+  expect(await left("select 1 from contact_change where account_id = $1")).toBe(0);
+  expect(await left("select 1 from data_request where account_id = $1 and file_key is not null")).toBe(0);
+  // What the retention list keeps for a time is still there, and so is the buyer's chat.
+  expect(await left("select 1 from nominee where account_id = $1")).toBe(1);
+  expect((await buyer.get(`/conversations/${conversationId}/messages`)).status).toBe(200);
+});
+
+test("deleting needs a fresh check", async () => {
+  const person = await t.signIn("Old session");
+  await t.owner.query(
+    "update session set created_at = now() - interval '1 hour', fresh_until = null where account_id = $1",
+    [person.id],
+  );
+  expect((await person.post("/me/data-requests", { kind: "delete" })).body.code).toBe("FRESH_CHECK");
+  expect((await accountOf(person.id)).delete_after).toBeNull();
+});
+
+test("every table is in the download or has a reason for being left out", async () => {
+  const { rows } = await t.owner.query(
+    "select table_name as name from information_schema.tables where table_schema = 'public' and table_type = 'BASE TABLE'",
+  );
+  expect(Object.keys(DOWNLOAD).map(tableName).sort()).toEqual(rows.map((row) => row.name).sort());
+});
+
+test("the copy holds all of 30,000 messages, both sides of a chat, and the papers", { timeout: 120_000 }, async () => {
+  const seller = await t.signIn("Talks a lot");
+  const buyer = await t.signIn("Asks a lot");
+  const { offerId } = await make.live(seller);
+  const conversationId = await chat(buyer, offerId);
+  await t.owner.query(
+    `insert into message (conversation_id, sequence, id, sender_id, kind, body)
+     select $1, n, gen_random_uuid(), case when n % 2 = 0 then $2::uuid else $3::uuid end, 'text', 'Message ' || n
+     from generate_series(2, 30000) n`,
+    [conversationId, seller.id, buyer.id],
+  );
+  const { data } = await copyOf(seller);
+  expect(data.messages).toHaveLength(30_000);
+  expect(data.messages.filter((message: { mine: boolean }) => message.mine)).toHaveLength(15_000);
+  expect(data.account.phone).toBe(seller.phone);
+  expect(data.papers.every((paper: { file?: string }) => paper.file)).toBe(true);
+  expect(data.securityEvents.length).toBeGreaterThan(0);
+  expect(data.leftOut.length).toBeGreaterThan(0);
+  for (const words of data.leftOut) expect(words).toMatchObject({ en: expect.any(String), hi: expect.any(String) });
+});
+
+test("a copy is for its owner only, and ends after some days", async () => {
+  const person = await t.signIn("Copy owner");
+  const other = await t.signIn("Somebody else");
+  const copy = await copyOf(person);
+  expect((await other.get(copy.url)).status).toBe(404);
+  expect((await other.get(`/me/data-requests/${copy.id}/link`)).status).toBe(404);
+  await t.owner.query("update data_request set file_ends_at = now() - interval '1 minute' where id = $1", [copy.id]);
+  await clock.makeCopies(make.worker);
+  expect((await person.get(copy.url)).status).toBe(404);
+  expect((await person.get("/me/data-requests")).body.items[0]).toMatchObject({ ready: false });
+});
+
+test("a correction names the field and value, and staff apply it or refuse it", async () => {
+  const person = await t.signIn("Wrong Name");
+  const support = await t.signIn("Support for corrections");
+  await t.makeStaff(support.id, "support");
+  expect((await person.post("/me/data-requests", { kind: "correct" })).body.problems).toMatchObject({
+    field: { code: "needed" },
+    value: { code: "needed" },
+  });
+  const ask = async (value: string) =>
+    (await person.post("/me/data-requests", { kind: "correct", field: "name", value })).body.id as string;
+  const complete = (id: string, more: object = {}) =>
+    support.post(`/staff/data-requests/${id}/complete`, { reason: "Seen on the paper", ...more });
+
+  const refused = await ask("Another Name");
+  expect((await complete(refused)).body.problems).toMatchObject({ result: { code: "needed" } });
+  expect((await complete(refused, { result: "refused" })).status).toBe(200);
+  expect((await accountOf(person.id)).display_name).toBe("Wrong Name");
+
+  const applied = await ask("Right Name");
+  expect((await complete(applied, { result: "applied" })).status).toBe(200);
+  expect((await accountOf(person.id)).display_name).toBe("Right Name");
+  expect((await complete(applied, { result: "applied" })).body.code).toBe("WRONG_STEP");
+  const { items } = (await person.get("/me/data-requests")).body;
+  expect(items[0]).toMatchObject({ field: "name", result: "applied", note: "Seen on the paper" });
+
+  const copy = await person.post("/me/data-requests", { kind: "download" });
+  expect((await complete(copy.body.id)).body.code).toBe("WRONG_STEP");
+});
+
+test("consent is yes, no or not asked, and not asked means no", async () => {
+  const person = await t.signIn("Three answers");
+  const alerts = async () =>
+    (await person.get("/me/consents")).body.items.find((item: { purpose: string }) => item.purpose === "alerts");
+  expect(await alerts()).toMatchObject({ given: false, answer: "not_asked" });
+  await person.post("/me/consents", { purpose: "alerts", given: true });
+  expect(await alerts()).toMatchObject({ given: true, answer: "yes" });
+  await person.post("/me/consents", { purpose: "alerts", given: false });
+  expect(await alerts()).toMatchObject({ given: false, answer: "no" });
+});

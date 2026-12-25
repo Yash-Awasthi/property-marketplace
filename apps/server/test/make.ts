@@ -1,5 +1,6 @@
 import { randomInt } from "node:crypto";
 import sharp from "sharp";
+import { endAccounts } from "../src/account-end.ts";
 import { connect } from "../src/db.ts";
 import { env } from "../src/env.ts";
 import { processDocument, processMedia } from "../src/processing.ts";
@@ -300,10 +301,19 @@ export function maker(t: Test) {
   };
   const WHY = "Made by a test";
 
+  /** As if the days to cancel a deletion were over. */
+  async function finishDeletion(accountId: string) {
+    await t.owner.query("update account set delete_after = now() where id = $1", [accountId]);
+    await endAccounts(worker);
+  }
+
   /** A signed-in person brought to a state the way staff or the person would. Two states end the session. */
   async function account(state: "active" | "restricted" | "suspended" | "deleted") {
     const who = await t.signIn(`${state} person`);
-    if (state === "deleted") must(await who.post("/me/data-requests", { kind: "delete" }));
+    if (state === "deleted") {
+      must(await who.post("/me/data-requests", { kind: "delete" }));
+      await finishDeletion(who.id);
+    }
     if (state === "restricted" || state === "suspended") {
       const [first] = await reviewers();
       const action = state === "restricted" ? "restrict" : "suspend";
@@ -336,6 +346,7 @@ export function maker(t: Test) {
 
   return {
     account,
+    finishDeletion,
     frozenProperty,
     removedOffer,
     staffMember,

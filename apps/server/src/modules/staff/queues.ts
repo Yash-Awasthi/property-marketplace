@@ -300,6 +300,8 @@ const QUEUES: Record<string, Queue> = {
       trx
         .selectFrom("dataRequest")
         .where("completedAt", "is", null)
+        // Copies and deletions end by themselves.
+        .where("kind", "in", ["correct", "nominate"])
         .select([
           "id",
           "accountId",
