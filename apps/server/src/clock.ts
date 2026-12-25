@@ -30,6 +30,7 @@ import type { Db } from "./db.ts";
 import { runImports } from "./modules/bulk-import.ts";
 import { askWaiting } from "./modules/identity-check.ts";
 import { countAnswers, remindLeads } from "./modules/leads.ts";
+import { sendPartnerEvents } from "./partner-events.ts";
 import { askPayments, comparePayments, endCampaigns, sendRefunds } from "./payments.ts";
 import { takeRegisteredPrices } from "./registered-prices.ts";
 import { countMonths } from "./reporting.ts";
@@ -124,6 +125,7 @@ export const TASKS: readonly Task[] = [
   { name: "identity-answers", every: 300, limit: 600, run: askWaiting, on: () => switches.identitySupplier },
   { name: "registers", every: HOUR, limit: 900, run: lookAtRegisters, on: () => switches.registers },
   { name: "figures", every: 24 * HOUR, limit: 1800, run: countMonths, on: () => switches.figures },
+  { name: "partner-events", every: 15, limit: 600, run: sendPartnerEvents, on: () => switches.partners },
   { name: "on-call", every: 60, limit: 60, run: (db) => warnOnCall(db) },
 ];
 
