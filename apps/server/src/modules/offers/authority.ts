@@ -422,6 +422,7 @@ export async function checkedOwner(trx: Trx, accountId: string, propertyId: stri
     .where("authority.kind", "=", "title")
     .where("authority.result", "=", "passed")
     .where("authority.revokedAt", "is", null)
+    .where(sql<boolean>`coalesce(authority.expires_at > now(), true)`)
     .select("authority.id")
     .limit(1)
     .executeTakeFirst();

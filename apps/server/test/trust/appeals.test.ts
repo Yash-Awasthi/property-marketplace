@@ -139,11 +139,12 @@ test("lifting a ban or making it a restriction needs a second person", async () 
     expect(await statusOf(person.id)).toBe("suspended");
   }
   expect((await act(one, person.id, "suspend")).body.code).toBe("WRONG_STEP");
+  // The request from above is given back, with the reason it was asked with.
   const asked = await act(one, person.id, "restrict", "Now of age");
   await approve(admin, asked.body.id);
   expect(await statusOf(person.id)).toBe("restricted");
   const back = await t.signIn("Under age", person.phone);
-  expect((await back.get("/me")).body.restriction).toEqual({ reason: "Now of age", until: null });
+  expect((await back.get("/me")).body.restriction).toEqual({ reason: WHY, until: null });
 });
 
 test("a removed offer does not come back beside another open one", async () => {

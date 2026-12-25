@@ -500,6 +500,7 @@ const QUEUES: Record<string, Queue> = {
         .selectFrom("staffApproval")
         .innerJoin("account", "account.id", "staffApproval.requestedBy")
         .where("staffApproval.decision", "is", null)
+        .where("staffApproval.endsAt", ">", now)
         .select([
           "staffApproval.id",
           "staffApproval.action",

@@ -104,6 +104,31 @@ test("a revoked identity takes both live offers out of view", async () => {
   expect((await reviewer.post(path, { reason: "Once more" })).body.code).toBe("WRONG_STEP");
 });
 
+test("withdrawing the check of an office leaves the person's own, and the other way round", async () => {
+  const [reviewer] = await make.reviewers();
+  const person = await t.signIn("In an office");
+  const made = await t.owner.query(
+    "insert into organisation (name, kind, created_by) values ('Shree Homes', 'builder', $1) returning id",
+    [person.id],
+  );
+  const pass = async (office: string | null) =>
+    (
+      await t.owner.query(
+        `insert into verification (account_id, organisation_id, kind, provider, result, checked_at, expires_at)
+         values ($1, $2, 'business', 'document_review', 'passed', now(), now() + interval '1 year') returning id`,
+        [person.id, office],
+      )
+    ).rows[0].id as string;
+  const revoke = (id: string) => reviewer.post(`/staff/verifications/${id}/revoke`, { reason: "The paper is forged" });
+  const office = await pass(made.rows[0].id);
+  const own = await pass(null);
+  expect((await revoke(office)).status).toBe(200);
+  expect((await row("verification", own)).result).toBe("passed");
+  const again = await pass(made.rows[0].id);
+  expect((await revoke(own)).status).toBe(200);
+  expect((await row("verification", again)).result).toBe("passed");
+});
+
 test("a revoked title takes the offer out of view", async () => {
   const [reviewer] = await make.reviewers();
   const seller = await t.signIn("Forged deed");
