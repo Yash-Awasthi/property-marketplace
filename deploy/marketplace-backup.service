@@ -12,6 +12,8 @@ ExecStart=/usr/bin/node src/manage.ts backup
 ExecStartPost=/bin/tar -czf /mnt/backup/marketplace/program.part --exclude=node_modules --exclude=.next --exclude=.git -C /srv marketplace
 ExecStartPost=/bin/mv /mnt/backup/marketplace/program.part /mnt/backup/marketplace/program.tar.gz
 Type=oneshot
+# 2: the backup is complete but names lost files. The program is still kept beside it.
+SuccessExitStatus=2
 # One line: OWNER_DATABASE_URL=...
 EnvironmentFile=/etc/marketplace/owner.env
 NoNewPrivileges=yes
