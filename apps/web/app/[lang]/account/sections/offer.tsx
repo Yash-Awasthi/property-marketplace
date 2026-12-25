@@ -13,6 +13,7 @@ import { MediaManager } from "./media-manager";
 import { Checks } from "./offer/checklist";
 import { Authority } from "./offer/owner";
 import { Preview } from "./offer/preview";
+import { ProjectEditor } from "./offer/project";
 import { Proofs } from "./offer/proof";
 import { EditProperty } from "./offer/property";
 import { Removed } from "./offer/removal";
@@ -94,6 +95,7 @@ export function Offer({ lang, id }: SectionProps) {
             <Appointments lang={lang} offer={offer} changed={reload} />
           </section>
           <Checklist lang={lang} offer={offer} reload={reload} />
+          {offer.type === "project" && offer.sellerRole === "builder" && <ProjectEditor {...{ lang, offer, reload }} />}
           {!offer.publishedAt && (
             <EditProperty lang={lang} offer={offer} onSaved={(next) => setData(next as SellerOffer)} />
           )}

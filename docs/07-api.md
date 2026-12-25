@@ -249,6 +249,17 @@ Status: draft 2, 24 December 2026. Matches the code in `apps/server/src/modules`
 | POST `/states/{code}/interest` | Signed in | Tell me when this state opens |
 | GET `/states` | Anyone | Which states are open, with their rules for the listing form |
 
+### Projects
+
+| Request | Who | Purpose |
+| --- | --- | --- |
+| DELETE `/offers/{id}/project/{list}/{item}` | Signed in | The builder removes a unit type, progress entry or registration |
+| PUT `/offers/{id}/project/{list}/{item}` | Signed in | The builder changes one of them |
+| POST `/offers/{id}/project/{list}` | Signed in | The builder adds one of them |
+| GET `/offers/{id}/project` | Signed in | What the builder has told about the project |
+| GET `/projects/{id}` | Anyone | One project: facts, unit types, latest progress, registrations and listed flats |
+| GET `/projects/near` | Anyone | Projects near a pin, to pick one when a flat is listed |
+
 ### Properties
 
 | Request | Who | Purpose |

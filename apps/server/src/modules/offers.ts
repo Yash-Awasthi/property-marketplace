@@ -7,7 +7,7 @@ import { list } from "./offers/list.ts";
 import { papers } from "./offers/papers.ts";
 
 export { checkedOwner } from "./offers/authority.ts";
-export { ownOffer, terms } from "./offers/shared.ts";
+export { checkVersion, OPEN, ownOffer, terms } from "./offers/shared.ts";
 
 export async function offers(app: FastifyInstance) {
   await create(app);

@@ -14,6 +14,7 @@ import type { Language } from "@/lib/site";
 import { factName, factValue, pick, ROLES, roleName, TYPES, typeName } from "@/lib/text";
 import type { Intent, Locality } from "@/lib/types";
 import { PinStep } from "./pin-step";
+import { ProjectPick } from "./project-pick";
 
 const PlaceMap = dynamic(() => import("@/components/map").then((module) => module.PlaceMap), { ssr: false });
 
@@ -30,6 +31,8 @@ interface Form {
   placed: boolean;
   from: "map" | "device";
   projectName: string;
+  /** The project on the site that a flat or shop is in. */
+  projectId?: string;
   areaValue: string;
   areaUnit: string;
   bedrooms: string;
@@ -157,6 +160,7 @@ export function ListForm({ lang }: { lang: Language }) {
       locationFrom: form.from,
       area: { value: Number(form.areaValue.replace(/,/g, "")), unit: form.areaUnit },
       ...(form.type === "project" && form.projectName.trim() && { projectName: form.projectName }),
+      ...(unit && form.projectId && { projectId: form.projectId }),
       ...(form.bedrooms && { bedrooms: Number(form.bedrooms) }),
       ...(land && form.boundary.length > 2 && { boundary: form.boundary }),
       details,
@@ -369,6 +373,17 @@ export function ListForm({ lang }: { lang: Language }) {
           )}
           {unit && (
             <>
+              {form.at && (
+                <ProjectPick
+                  lang={lang}
+                  at={form.at}
+                  value={form.projectId ?? ""}
+                  fault={fault("projectId")}
+                  onPick={(projectId, name) =>
+                    change({ projectId, ...(name && { identity: { ...form.identity, building: name } }) })
+                  }
+                />
+              )}
               {text("building", t("Building or project", "इमारत या प्रोजेक्ट"), undefined, true)}
               <div className={ui.two}>
                 {text("tower", t("Tower, if any", "टावर, यदि हो"))}

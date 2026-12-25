@@ -21,4 +21,6 @@ export type PageData = Omit<Property, "sellers"> & {
   /** False: latitude and longitude are the middle of the locality. */
   exactPlace?: boolean;
   preview?: boolean;
+  /** The public project page of this property, or of the project it is in. */
+  project?: { id: string; name: string } | null;
 };

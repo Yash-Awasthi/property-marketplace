@@ -121,6 +121,15 @@ export function PropertyView({ property, lang, history = null, distances = null 
         </div>
       )}
       {!preview && <LiveNote lang={lang} id={property.id} />}
+      {!closed && property.project && (
+        <p>
+          <a href={`/${lang}/projects/${property.project.id}`}>
+            {property.project.id === property.id
+              ? t("Compare unit types, prices and building work", "यूनिट के प्रकार, कीमतें और निर्माण कार्य देखें")
+              : t(`Part of the project ${property.project.name}`, `${property.project.name} प्रोजेक्ट का हिस्सा`)}
+          </a>
+        </p>
+      )}
       {!closed && property.media.length > 0 && (
         <div className={styles.photos}>
           <Gallery media={property.media} title={titleOf(property, lang)} lang={lang} />

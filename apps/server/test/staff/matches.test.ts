@@ -92,6 +92,7 @@ const PLACES = [
   "match_decision.property_id",
   "offer.property_id",
   "property.merged_into",
+  "property.project_id",
   "property_change.property_id",
   "property_correction.property_id",
   "property_identity.property_id",
