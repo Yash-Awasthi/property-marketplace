@@ -108,7 +108,7 @@ All media types are welcome. Only location, price and the other items in section
 | R-MED-2 | Every file is checked for type, size and malware before it is public | Given a renamed program file, then it is rejected                                                           |
 | R-MED-3 | Embedded location data is removed from public copies                 | Given a photo with GPS data, then the public copy has none. The original value is kept privately for checks |
 | R-MED-4 | Edited, staged or generated media must be declared and labelled      | Given a virtually furnished room, then the label is visible on the image                                    |
-| R-MED-5 | Phone numbers and links inside images are detected                   | Given a number on a photo, then the seller is asked to remove it                                            |
+| R-MED-5 | Phone numbers and links inside images are detected                   | Given a number on a photo, then the picture is refused                                            |
 | R-MED-6 | Photos copied from another property are flagged                      | Given a match, then the listing goes to review                                                              |
 | R-MED-7 | Heavy media never blocks the page                                    | Given a slow mobile connection, then price, address and first photo appear before any tour loads            |
 | R-MED-8 | Every tour has a plain alternative                                   | Given a browser without 3D support, then photos are shown instead                                           |

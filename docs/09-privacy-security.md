@@ -6,7 +6,7 @@ Working document for the privacy assessment, incident plan and lawyer review. Th
 
 | Data                        | Why                                 | Who sees it                                              | Kept                                                                                                     |
 | --------------------------- | ----------------------------------- | -------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| Phone, email | Sign-in, security and chosen alerts | The person. Never other users | Hidden on deletion, erased after seven days |
+| Phone, email | Sign-in, security and chosen alerts | The person. Never other users | Not usable after seven days, kept encrypted for one year, then erased |
 | Name                        | Shown in chat and on offers         | People they contact, and visitors for sellers            | With the account                                                                                         |
 | Identity result | Trust and safety | Others see only that it passed, and when | Until one year after the account ends or a newer check replaces it. It must be renewed after two years, a business check after one |
 | Ownership documents | Check the right to sell or rent | The uploader, and a reviewer with a case | One year after the check or offer closing, whichever is later. Longer under a legal order or an open case |

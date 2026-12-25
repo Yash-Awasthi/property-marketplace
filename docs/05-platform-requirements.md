@@ -107,7 +107,7 @@ These complete the 54 features in the product plan.
 | R-ADV-6  | E6      | Comparison                                          | Given up to four properties, then the same facts appear side by side and missing facts say so                                                 |
 | R-ADV-7  | E7      | Price trends                                        | Given fewer than 30 records in an area (start), then no trend is shown. Asking prices are never called sale prices                            |
 | R-ADV-8  | F7      | Video call                                          | Given a poor connection, then the call drops to audio before it ends                                                                          |
-| R-ADV-9 | F8 | Masked phone call. Not built, waits for a licensed provider | Given a call to an ordinary phone, then neither person sees the other's number |
+| R-ADV-9 | F8 | Masked phone call. The work around it is built, the adapter for a licensed provider is not | Given a call to an ordinary phone, then neither person sees the other's number |
 | R-ADV-10 | F9      | Recording                                           | Given either side has not agreed, then recording cannot start. Given agreement is withdrawn, then it stops                                    |
 | R-ADV-11 | G1      | Platform fee                                        | Given charging is switched off, then no price or payment screen appears. Given it is on, then the full price with tax is shown before payment |
 | R-ADV-12 | G2      | Refunds                                             | Given a stated promise is missed, then the refund starts without a request and its progress is visible                                        |

@@ -6,5 +6,4 @@ What changed:
 - [ ] The "done" line of the card is true
 - [ ] Texts exist in English and Hindi
 - [ ] No private data in any log
-- [ ] Note written in `docs/changes/<task>.md`
 - [ ] The register shows the finding as closed, with the test that proves it

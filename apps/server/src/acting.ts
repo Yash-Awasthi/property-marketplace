@@ -1,3 +1,13 @@
+/**
+ * Says to the database whom each query is for, so that its row rules hold everywhere. The driver at the end of
+ * this file does it with a setting that lasts for one transaction, because a pool hands a connection to the
+ * next request as it is. A query outside of a transaction therefore gets one of its own.
+ *
+ * `asSystem` sets the rules aside. It is right where work needs rows of others by its nature: telling the other
+ * side, counting checks, the jobs of the clock. It is wrong for anything whose result goes to a person as it
+ * is, and as a way around a rule that refuses: then the rule or the query is at fault. Keep it around the one
+ * query that needs it, not around a whole request.
+ */
 import { AsyncLocalStorage } from "node:async_hooks";
 import {
   CompiledQuery,
