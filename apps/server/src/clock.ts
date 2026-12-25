@@ -32,6 +32,7 @@ import { askWaiting } from "./modules/identity-check.ts";
 import { countAnswers, remindLeads } from "./modules/leads.ts";
 import { sendPartnerEvents } from "./partner-events.ts";
 import { askPayments, comparePayments, endCampaigns, sendRefunds } from "./payments.ts";
+import { watchPhoneCalls } from "./phone-calls.ts";
 import { takeRegisteredPrices } from "./registered-prices.ts";
 import { countMonths } from "./reporting.ts";
 import { lookAtRegisters } from "./rera-register.ts";
@@ -126,6 +127,8 @@ export const TASKS: readonly Task[] = [
   { name: "registers", every: HOUR, limit: 900, run: lookAtRegisters, on: () => switches.registers },
   { name: "figures", every: 24 * HOUR, limit: 1800, run: countMonths, on: () => switches.figures },
   { name: "partner-events", every: 15, limit: 600, run: sendPartnerEvents, on: () => switches.partners },
+  // Also with the switch off, for calls that are going on.
+  { name: "phone-calls", every: 5, limit: 120, run: watchPhoneCalls },
   { name: "on-call", every: 60, limit: 60, run: (db) => warnOnCall(db) },
 ];
 

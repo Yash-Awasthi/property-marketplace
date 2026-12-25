@@ -66,14 +66,89 @@ interface Props {
 
 /** The call buttons of a chat. */
 export function CallPanel({ lang, conversationId, otherName, canCall }: Props) {
+  const features = useLoad<{ maskedCalls?: boolean }>("/features");
   if (!canCall) return null;
   return (
-    <CallButtons
-      lang={lang}
-      path={`/conversations/${conversationId}/calls`}
-      name={otherName}
-      conversationId={conversationId}
-    />
+    <>
+      <CallButtons
+        lang={lang}
+        path={`/conversations/${conversationId}/calls`}
+        name={otherName}
+        conversationId={conversationId}
+      />
+      {features.data?.maskedCalls && <PhoneCall lang={lang} conversationId={conversationId} name={otherName} />}
+    </>
+  );
+}
+
+/** For somebody who does not have the site open. Both phones ring, and neither shows the other's number. */
+function PhoneCall({ lang, conversationId, name }: { lang: Language; conversationId: string; name: string }) {
+  const t = pick(lang);
+  const [call, setCall] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
+  const { busy, error, run } = useAction();
+  useEffect(() => {
+    if (!call) return;
+    const timer = setInterval(async () => {
+      const now = await api<{ outcome: string; ended: boolean }>(`/calls/${call}`).catch(() => null);
+      if (!now?.ended) return;
+      setFailed(now.outcome === "failed");
+      setCall(null);
+    }, 4000);
+    return () => clearInterval(timer);
+  }, [call]);
+  if (call) {
+    return (
+      <div className={ui.stack}>
+        <p role="status">
+          {t(
+            `Your phone rings in a moment. Pick it up and we ring ${name}. Neither of you sees the other's number, and nothing is recorded.`,
+            `आपका फ़ोन अभी बजेगा। उठाने पर हम ${name} को फ़ोन लगाएँगे। किसी को दूसरे का नंबर नहीं दिखता, और कुछ रिकॉर्ड नहीं होता।`,
+          )}
+        </p>
+        <button
+          type="button"
+          className={`${ui.button} ${ui.quiet}`}
+          disabled={busy}
+          onClick={() =>
+            run(async () => {
+              await api(`/calls/${call}/end`, { method: "POST" }).catch((problem) => {
+                // It is over already.
+                if (!(problem instanceof ApiError && problem.code === "WRONG_STEP")) throw problem;
+              });
+              setCall(null);
+            })
+          }
+        >
+          {t("End the call", "कॉल खत्म करें")}
+        </button>
+        <Problem error={error} lang={lang} />
+      </div>
+    );
+  }
+  return (
+    <div className={ui.stack}>
+      <button
+        type="button"
+        className={`${ui.button} ${ui.quiet}`}
+        disabled={busy}
+        onClick={() =>
+          run(async () => {
+            setFailed(false);
+            const { id } = await api<{ id: string }>(`/conversations/${conversationId}/phone-calls`, {
+              method: "POST",
+            });
+            setCall(id);
+          })
+        }
+      >
+        {t("Call on the phone", "फ़ोन पर कॉल करें")}
+      </button>
+      {failed && (
+        <p role="alert">{t("The call could not be made. Try again later.", "कॉल नहीं लग सका। बाद में फिर कोशिश करें।")}</p>
+      )}
+      <Problem error={error} lang={lang} />
+    </div>
   );
 }
 

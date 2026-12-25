@@ -43,6 +43,8 @@ export const settings = {
   /** Metres between the phone of the staff member and the pin. */
   siteVisitMetres: { land: 200, building: 50 },
   chatCloseDays: 90,
+  /** Each call costs money, so one person and all together have a limit for the day. */
+  phoneCalls: { mostSeconds: 900, perPerson: 10, perDay: 300 },
   calls: { signSeconds: 15, silentSeconds: 45, keepSignalsSeconds: 30, relayMinutes: 10 },
   deletionCancelDays: 7,
   contactStopHours: 72,

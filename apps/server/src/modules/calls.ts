@@ -18,6 +18,7 @@ export interface Subject {
 
 export interface Call extends Subject {
   id: string;
+  medium: string;
   outcome: string;
   endedAt: Date | null;
 }
@@ -45,7 +46,7 @@ export async function findCall(trx: Trx, personId: string, callId: string, forUp
   const row = await trx
     .selectFrom("callRecord")
     .where("id", "=", callId)
-    .select(["id", "conversationId", "liveVideoCheckId", "startedBy", "outcome", "endedAt"])
+    .select(["id", "conversationId", "liveVideoCheckId", "startedBy", "medium", "outcome", "endedAt"])
     .$if(forUpdate, (query) => query.forUpdate())
     .executeTakeFirst();
   if (!row) throw new AppError("NOT_FOUND");
@@ -194,7 +195,14 @@ export async function endSilentCalls(db: Db): Promise<void> {
   const silent = sql<boolean>`case when outcome = 'ringing' then started_at < ${long}
     else coalesce(last_sign_at, started_at) < ${long} end`;
   const rows = await asSystem(() =>
-    db.selectFrom("callRecord").where("endedAt", "is", null).where(silent).select(["id", "startedBy"]).execute(),
+    db
+      .selectFrom("callRecord")
+      .where("endedAt", "is", null)
+      // An ordinary phone gives no sign here. The supplier is asked instead.
+      .where("medium", "!=", "phone")
+      .where(silent)
+      .select(["id", "startedBy"])
+      .execute(),
   );
   for (const row of rows) {
     await asAccount(db, row.startedBy, async (trx) => {
