@@ -1,7 +1,7 @@
 import { createHmac } from "node:crypto";
 import type { Readable } from "node:stream";
 import fastifyStatic from "@fastify/static";
-import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
+import type { FastifyInstance, FastifyReply, FastifyRequest, RouteShorthandOptions } from "fastify";
 import type { InsertObject } from "kysely";
 import { z } from "zod";
 import { audit } from "../audit.ts";
@@ -11,7 +11,7 @@ import type { DB } from "../db-types.ts";
 import { env } from "../env.ts";
 import { AppError } from "../errors.ts";
 import { load, moved, openSealed, publicRoot, size, stores, stream, TooLarge, writePart } from "../files.ts";
-import { change, idParam, languageOf, limit, signedIn, staff } from "../http.ts";
+import { change, idParam, languageOf, limit, type Person, signedIn, staff } from "../http.ts";
 import { enqueue, mediaJob } from "../jobs.ts";
 import { notify } from "../notify.ts";
 import { StoreDown } from "../object-store.ts";
@@ -145,9 +145,184 @@ export async function addFile(
     .executeTakeFirstOrThrow();
 }
 
+/**
+ * Sending the bytes of a file, on the site and for the programs of an office. `options` says who may, and puts
+ * that person on the request.
+ */
+export function uploadRoutes(app: FastifyInstance, path: string, options: RouteShorthandOptions = {}) {
+  const { db } = app;
+  if (!app.hasContentTypeParser("application/octet-stream")) {
+    app.addContentTypeParser("application/octet-stream", (_request, payload, done) => done(null, payload));
+  }
+
+  const uploadParams = z.object({ table: z.enum(["media", "document"]), id: z.uuid() });
+
+  /** The upload must belong to this person. Media belongs to the seller of its offer and their office. */
+  const findUpload = (personId: string, table: "media" | "document", id: string) =>
+    asAccount(db, personId, async (trx) => {
+      const row =
+        table === "document"
+          ? await trx
+              .selectFrom("document")
+              .where("id", "=", id)
+              .where("accountId", "=", personId)
+              .select(["state", "bytes", "uploadedBytes"])
+              .executeTakeFirst()
+          : await trx
+              .selectFrom("media")
+              .innerJoin("offer", "offer.id", "media.offerId")
+              .where("media.id", "=", id)
+              .where((eb) =>
+                eb.or([
+                  eb("media.addedBy", "=", personId),
+                  eb.and([eb("media.addedBy", "is", null), sellsAs("offer", personId, "list")]),
+                ]),
+              )
+              .select(["media.state", "media.bytes", "media.uploadedBytes"])
+              .executeTakeFirst();
+      if (!row) throw new AppError("NOT_FOUND");
+      return row;
+    });
+
+  const keepOffset = (personId: string, table: "media" | "document", id: string, from: number, to: number) =>
+    asAccount(db, personId, (trx) =>
+      trx
+        .updateTable(table)
+        .set({ uploadedBytes: to })
+        .where("id", "=", id)
+        .where("uploadedBytes", "=", from)
+        .where("state", "=", "uploading")
+        .returning("id")
+        .executeTakeFirst(),
+    );
+
+  /** Where the browser sends the next part, when it sends it to the store itself. */
+  async function nextPart(id: string, offset: number, total: number) {
+    if (!stores.remote || offset >= total) return {};
+    return { direct: await stores.remote.partAddress(`incoming/${id}`, offset, total).catch(later) };
+  }
+
+  app.get(`${path}/:table/:id`, options, async (request) => {
+    const { table, id } = uploadParams.parse(request.params);
+    const person = signedIn(request);
+    const upload = await findUpload(person.id, table, id);
+    const { bytes, state } = upload;
+    let offset = upload.uploadedBytes ?? 0;
+    if (!stores.remote || state !== "uploading") return { offset, bytes, state };
+    // The store knows what arrived, also when the page stopped before it could say so.
+    const sent = await stores.remote.sent(`incoming/${id}`, bytes ?? 0).catch(later);
+    if (sent !== offset) await keepOffset(person.id, table, id, offset, sent);
+    offset = sent;
+    return { offset, bytes, state, ...(await nextPart(id, offset, bytes ?? 0)) };
+  });
+
+  app.patch(`${path}/:table/:id`, options, async (request) => {
+    const { table, id } = uploadParams.parse(request.params);
+    const person = signedIn(request);
+    const offset = z.coerce.number().int().min(0).parse(request.headers["upload-offset"]);
+    const upload = await findUpload(person.id, table, id);
+    if (upload.state !== "uploading") throw new AppError("WRONG_STEP");
+    if (upload.uploadedBytes !== offset) {
+      throw new AppError("UPLOAD_OFFSET", { extra: { offset: upload.uploadedBytes } });
+    }
+    if (stores.remote) {
+      // The part is in the store already. This call only says so.
+      const total = upload.bytes ?? 0;
+      const sent = await stores.remote.sent(`incoming/${id}`, total).catch(later);
+      if (sent <= offset) throw new AppError("TRY_LATER", { extra: { retryAfter: 5 } });
+      if (!(await keepOffset(person.id, table, id, offset, sent))) throw new AppError("UPLOAD_OFFSET");
+      return { offset: sent, ...(await nextPart(id, sent, total)) };
+    }
+    let end: number;
+    try {
+      end = await writePart(`incoming/${id}`, offset, request.body as Readable, upload.bytes ?? 0);
+    } catch (error) {
+      if (error instanceof TooLarge) throw new AppError("FILE_REFUSED");
+      request.log.error({ err: error }, "upload not written");
+      // The browser waits before it sends the same part again.
+      throw new AppError("TRY_LATER", { extra: { retryAfter: 60 } });
+    }
+    if (!(await keepOffset(person.id, table, id, offset, end))) throw new AppError("UPLOAD_OFFSET");
+    return { offset: end };
+  });
+
+  app.post(`${path}/:table/:id/complete`, options, async (request, reply) => {
+    const { table, id } = uploadParams.parse(request.params);
+    const person = signedIn(request);
+    const upload = await findUpload(person.id, table, id);
+    if (stores.remote && upload.state === "uploading" && upload.uploadedBytes === upload.bytes) {
+      if (!(await stores.remote.finish(`incoming/${id}`, upload.bytes ?? 0).catch(later))) {
+        await keepOffset(person.id, table, id, upload.uploadedBytes ?? 0, 0);
+        throw new AppError("UPLOAD_OFFSET", { extra: { offset: 0 } });
+      }
+    }
+    await change(request, async (trx) => {
+      const row = await trx
+        .updateTable(table)
+        .set({ state: "checking" })
+        .where("id", "=", id)
+        .where("state", "=", "uploading")
+        .whereRef("uploadedBytes", "=", "bytes")
+        .returning("id")
+        .executeTakeFirst();
+      if (!row) throw new AppError("WRONG_STEP");
+      if (table === "media") {
+        const { kind } = await trx.selectFrom("media").where("id", "=", id).select("kind").executeTakeFirstOrThrow();
+        await enqueue(trx, mediaJob(kind), { mediaId: id });
+      } else await enqueue(trx, "document.process", { documentId: id });
+    });
+    return reply.status(202).send({ state: "checking" });
+  });
+}
+
+export const newFile = z.object({
+  kind: z.enum(KINDS),
+  bytes: z.int().min(0).default(0),
+  altered: z.boolean().default(false),
+  label: z.string().trim().max(60).optional(),
+  link: z.string().max(500).optional(),
+});
+
+/** The new file of an offer, which the bytes are then sent to. Ask `ensureRoom` first. */
+export async function startFile(trx: Trx, person: Person, offerId: string, body: z.infer<typeof newFile>) {
+  if (body.kind === "scan_3d" && !switches.scans) throw new AppError("SWITCHED_OFF");
+  const most = settings.upload[body.kind].bytes;
+  const hostedUrl = body.kind === "hosted_tour" ? tourAddress(body.link ?? "") : null;
+  if (body.kind === "hosted_tour" ? !hostedUrl : body.bytes < 1 || body.bytes > most) {
+    throw new AppError("FILE_REFUSED", { extra: { most } });
+  }
+  const offer = await ownOffer(trx, person, offerId);
+  if (["closed", "expired", "removed"].includes(offer.status)) throw new AppError("WRONG_STEP");
+  // A tour address that staff have not seen yet waits for them.
+  const seen =
+    hostedUrl && !switches.peopleLookFirst
+      ? await trx
+          .selectFrom("media")
+          .where("hostedUrl", "=", hostedUrl)
+          .where("state", "=", "ready")
+          .where("screening", "=", "clear")
+          .where("screenedBy", "is not", null)
+          .select("id")
+          .limit(1)
+          .executeTakeFirst()
+      : undefined;
+  const row = await addFile(trx, offer, body.kind, {
+    bytes: hostedUrl ? 0 : body.bytes,
+    altered: body.altered,
+    label: body.label ?? null,
+    hostedUrl,
+    state: !hostedUrl ? "uploading" : seen ? "ready" : "checking",
+    ...(hostedUrl && {
+      screening: seen ? "clear" : "waiting",
+      screenedAt: now,
+      rejectedReason: seen ? null : "looked_at",
+    }),
+  });
+  return { ...row, offset: 0 };
+}
+
 export async function media(app: FastifyInstance) {
   const { db } = app;
-  app.addContentTypeParser("application/octet-stream", (_request, payload, done) => done(null, payload));
   await app.register(fastifyStatic, {
     root: publicRoot,
     prefix: "/files/",
@@ -164,53 +339,10 @@ export async function media(app: FastifyInstance) {
 
   app.post("/offers/:id/media", async (request, reply) => {
     const { id } = idParam.parse(request.params);
-    const body = z
-      .object({
-        kind: z.enum(KINDS),
-        bytes: z.int().min(0).default(0),
-        altered: z.boolean().default(false),
-        label: z.string().trim().max(60).optional(),
-        link: z.string().max(500).optional(),
-      })
-      .parse(request.body);
-    if (body.kind === "scan_3d" && !switches.scans) throw new AppError("SWITCHED_OFF");
-    const most = settings.upload[body.kind].bytes;
-    const hostedUrl = body.kind === "hosted_tour" ? tourAddress(body.link ?? "") : null;
-    if (body.kind === "hosted_tour" ? !hostedUrl : body.bytes < 1 || body.bytes > most) {
-      throw new AppError("FILE_REFUSED", { extra: { most } });
-    }
+    const body = newFile.parse(request.body);
     signedIn(request);
-    if (!hostedUrl) await ensureRoom(db);
-    const saved = await change(request, async (trx, person) => {
-      const offer = await ownOffer(trx, person, id);
-      if (["closed", "expired", "removed"].includes(offer.status)) throw new AppError("WRONG_STEP");
-      // A tour address that staff have not seen yet waits for them.
-      const seen =
-        hostedUrl && !switches.peopleLookFirst
-          ? await trx
-              .selectFrom("media")
-              .where("hostedUrl", "=", hostedUrl)
-              .where("state", "=", "ready")
-              .where("screening", "=", "clear")
-              .where("screenedBy", "is not", null)
-              .select("id")
-              .limit(1)
-              .executeTakeFirst()
-          : undefined;
-      const row = await addFile(trx, offer, body.kind, {
-        bytes: hostedUrl ? 0 : body.bytes,
-        altered: body.altered,
-        label: body.label ?? null,
-        hostedUrl,
-        state: !hostedUrl ? "uploading" : seen ? "ready" : "checking",
-        ...(hostedUrl && {
-          screening: seen ? "clear" : "waiting",
-          screenedAt: now,
-          rejectedReason: seen ? null : "looked_at",
-        }),
-      });
-      return { ...row, offset: 0 };
-    });
+    if (body.kind !== "hosted_tour") await ensureRoom(db);
+    const saved = await change(request, (trx, person) => startFile(trx, person, id, body));
     return reply.status(201).send(saved);
   });
 
@@ -348,124 +480,7 @@ export async function media(app: FastifyInstance) {
     return reply.status(201).send({ ...saved, notice: languageOf(request) === "hi" ? hi : en });
   });
 
-  const uploadParams = z.object({ table: z.enum(["media", "document"]), id: z.uuid() });
-
-  /** The upload must belong to this person. Media belongs to the seller of its offer and their office. */
-  const findUpload = (personId: string, table: "media" | "document", id: string) =>
-    asAccount(db, personId, async (trx) => {
-      const row =
-        table === "document"
-          ? await trx
-              .selectFrom("document")
-              .where("id", "=", id)
-              .where("accountId", "=", personId)
-              .select(["state", "bytes", "uploadedBytes"])
-              .executeTakeFirst()
-          : await trx
-              .selectFrom("media")
-              .innerJoin("offer", "offer.id", "media.offerId")
-              .where("media.id", "=", id)
-              .where((eb) =>
-                eb.or([
-                  eb("media.addedBy", "=", personId),
-                  eb.and([eb("media.addedBy", "is", null), sellsAs("offer", personId, "list")]),
-                ]),
-              )
-              .select(["media.state", "media.bytes", "media.uploadedBytes"])
-              .executeTakeFirst();
-      if (!row) throw new AppError("NOT_FOUND");
-      return row;
-    });
-
-  const keepOffset = (personId: string, table: "media" | "document", id: string, from: number, to: number) =>
-    asAccount(db, personId, (trx) =>
-      trx
-        .updateTable(table)
-        .set({ uploadedBytes: to })
-        .where("id", "=", id)
-        .where("uploadedBytes", "=", from)
-        .where("state", "=", "uploading")
-        .returning("id")
-        .executeTakeFirst(),
-    );
-
-  /** Where the browser sends the next part, when it sends it to the store itself. */
-  async function nextPart(id: string, offset: number, total: number) {
-    if (!stores.remote || offset >= total) return {};
-    return { direct: await stores.remote.partAddress(`incoming/${id}`, offset, total).catch(later) };
-  }
-
-  app.get("/uploads/:table/:id", async (request) => {
-    const { table, id } = uploadParams.parse(request.params);
-    const person = signedIn(request);
-    const upload = await findUpload(person.id, table, id);
-    const { bytes, state } = upload;
-    let offset = upload.uploadedBytes ?? 0;
-    if (!stores.remote || state !== "uploading") return { offset, bytes, state };
-    // The store knows what arrived, also when the page stopped before it could say so.
-    const sent = await stores.remote.sent(`incoming/${id}`, bytes ?? 0).catch(later);
-    if (sent !== offset) await keepOffset(person.id, table, id, offset, sent);
-    offset = sent;
-    return { offset, bytes, state, ...(await nextPart(id, offset, bytes ?? 0)) };
-  });
-
-  app.patch("/uploads/:table/:id", async (request) => {
-    const { table, id } = uploadParams.parse(request.params);
-    const person = signedIn(request);
-    const offset = z.coerce.number().int().min(0).parse(request.headers["upload-offset"]);
-    const upload = await findUpload(person.id, table, id);
-    if (upload.state !== "uploading") throw new AppError("WRONG_STEP");
-    if (upload.uploadedBytes !== offset) {
-      throw new AppError("UPLOAD_OFFSET", { extra: { offset: upload.uploadedBytes } });
-    }
-    if (stores.remote) {
-      // The part is in the store already. This call only says so.
-      const total = upload.bytes ?? 0;
-      const sent = await stores.remote.sent(`incoming/${id}`, total).catch(later);
-      if (sent <= offset) throw new AppError("TRY_LATER", { extra: { retryAfter: 5 } });
-      if (!(await keepOffset(person.id, table, id, offset, sent))) throw new AppError("UPLOAD_OFFSET");
-      return { offset: sent, ...(await nextPart(id, sent, total)) };
-    }
-    let end: number;
-    try {
-      end = await writePart(`incoming/${id}`, offset, request.body as Readable, upload.bytes ?? 0);
-    } catch (error) {
-      if (error instanceof TooLarge) throw new AppError("FILE_REFUSED");
-      request.log.error({ err: error }, "upload not written");
-      // The browser waits before it sends the same part again.
-      throw new AppError("TRY_LATER", { extra: { retryAfter: 60 } });
-    }
-    if (!(await keepOffset(person.id, table, id, offset, end))) throw new AppError("UPLOAD_OFFSET");
-    return { offset: end };
-  });
-
-  app.post("/uploads/:table/:id/complete", async (request, reply) => {
-    const { table, id } = uploadParams.parse(request.params);
-    const person = signedIn(request);
-    const upload = await findUpload(person.id, table, id);
-    if (stores.remote && upload.state === "uploading" && upload.uploadedBytes === upload.bytes) {
-      if (!(await stores.remote.finish(`incoming/${id}`, upload.bytes ?? 0).catch(later))) {
-        await keepOffset(person.id, table, id, upload.uploadedBytes ?? 0, 0);
-        throw new AppError("UPLOAD_OFFSET", { extra: { offset: 0 } });
-      }
-    }
-    await change(request, async (trx) => {
-      const row = await trx
-        .updateTable(table)
-        .set({ state: "checking" })
-        .where("id", "=", id)
-        .where("state", "=", "uploading")
-        .whereRef("uploadedBytes", "=", "bytes")
-        .returning("id")
-        .executeTakeFirst();
-      if (!row) throw new AppError("WRONG_STEP");
-      if (table === "media") {
-        const { kind } = await trx.selectFrom("media").where("id", "=", id).select("kind").executeTakeFirstOrThrow();
-        await enqueue(trx, mediaJob(kind), { mediaId: id });
-      } else await enqueue(trx, "document.process", { documentId: id });
-    });
-    return reply.status(202).send({ state: "checking" });
-  });
+  uploadRoutes(app, "/uploads");
 
   app.patch("/media/:id", async (request) => {
     const { id } = idParam.parse(request.params);

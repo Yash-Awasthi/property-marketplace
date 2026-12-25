@@ -8,7 +8,9 @@ The owner or a manager makes a key on the page "Own programs" of the account, af
 
 ## Listings and enquiries
 
-A listing sent in is a draft with the same checks, matching and consent as on the site. Photos, proof of the right to sell and sending it for publication are done on the site. `publicPlace` is the version of the consent text for showing the exact place, as the site asks it. `reference` is your own name for the listing: sending the same one again changes nothing and answers with the listing that is there, with `created` false.
+A listing sent in is a draft with the same checks, matching and consent as on the site. It can then be changed, given photos, sent for publication, confirmed as still available and closed. Proof of the right to sell is given on the site. `publicPlace` is the version of the consent text for showing the exact place, as the site asks it. `reference` is your own name for the listing: sending the same one again changes nothing and answers with the listing that is there, with `created` false and the fields that differ in `differs`.
+
+A photo is started with `POST .../photos`, which answers with its `upload` address. `GET` that address says how many bytes arrived, and `direct` there names where to send the next part when it goes to the file store itself. Otherwise send the bytes with `PATCH`, the header `upload-offset` and the content type `application/octet-stream`. Then `POST` the address with `/complete`.
 
 When the answer is `POSSIBLE_MATCH`, look at the candidates and send again with `propertyId` or with `different` true. Errors have a `code` and a `message`; `KEY_ENDED` means the key does not exist or has ended.
 
@@ -33,6 +35,8 @@ OpenID Connect with a code, PKCE, state and nonce. The owner enters the issuer, 
 ### POST /v1/partner/listings
 
 The key needs the right `listings.write`.
+
+`publicPlace` is `"1"`. By sending it the seller agrees to these words: "Yes, show the exact place to everybody while the offer is public. Flat numbers stay private."
 
 Send:
 
@@ -107,7 +111,7 @@ Send:
   - `yearlyIncreasePercent`: number or null
   - `description`: string
   - `tribalLand`: "no" or "yes" or "unknown" or null
-- `publicPlace`: string
+- `publicPlace` (required): string
 
 Answer:
 
@@ -122,6 +126,119 @@ Answer:
   - `type` (required): string
   - `typedAddress` (required): string
   - `updatedAt` (required): string
+- `differs`: list of string
+
+### PATCH /v1/partner/listings/{id}
+
+The key needs the right `listings.write`.
+
+Send:
+
+- `terms`: object
+  - `pricePaise`: integer or null
+  - `depositPaise`: integer or null
+  - `maintenancePaise`: integer or null
+  - `brokeragePaise`: integer or null
+  - `availableFrom`: string or null
+  - `noticePeriodDays`: integer or null
+  - `lockInMonths`: integer or null
+  - `yearlyIncreasePercent`: number or null
+  - `description`: string
+  - `tribalLand`: "no" or "yes" or "unknown" or null
+- `property`: object
+  - `typedAddress`: string
+  - `pinCode`: string
+  - `district`: string
+  - `latitude`: number
+  - `longitude`: number
+  - `locationFrom`: "map" or "device"
+  - `area`: any
+  - `bedrooms`: any
+  - `boundary`: any
+  - `different`: boolean
+
+Answer:
+
+- `id` (required): string
+- `reference` (required): string or null
+- `propertyId` (required): string
+- `intent` (required): string
+- `status` (required): string
+- `pricePaise` (required): integer or null
+- `type` (required): string
+- `typedAddress` (required): string
+- `updatedAt` (required): string
+
+### POST /v1/partner/listings/{id}/submit
+
+The key needs the right `listings.write`.
+
+Answer:
+
+- `id` (required): string
+- `reference` (required): string or null
+- `propertyId` (required): string
+- `intent` (required): string
+- `status` (required): string
+- `pricePaise` (required): integer or null
+- `type` (required): string
+- `typedAddress` (required): string
+- `updatedAt` (required): string
+
+### POST /v1/partner/listings/{id}/confirm
+
+The key needs the right `listings.write`.
+
+Answer:
+
+- `id` (required): string
+- `reference` (required): string or null
+- `propertyId` (required): string
+- `intent` (required): string
+- `status` (required): string
+- `pricePaise` (required): integer or null
+- `type` (required): string
+- `typedAddress` (required): string
+- `updatedAt` (required): string
+
+### POST /v1/partner/listings/{id}/close
+
+The key needs the right `listings.write`.
+
+Send:
+
+- `reason` (required): "sold" or "let" or "withdrawn"
+
+Answer:
+
+- `id` (required): string
+- `reference` (required): string or null
+- `propertyId` (required): string
+- `intent` (required): string
+- `status` (required): string
+- `pricePaise` (required): integer or null
+- `type` (required): string
+- `typedAddress` (required): string
+- `updatedAt` (required): string
+
+### POST /v1/partner/listings/{id}/photos
+
+The key needs the right `listings.write`.
+
+Send:
+
+- `kind` (required): "photo" or "video" or "photo_360" or "video_360" or "model_3d" or "scan_3d" or "floor_plan" or "hosted_tour"
+- `bytes`: integer
+- `altered`: boolean
+- `label`: string
+- `link`: string
+
+Answer:
+
+- `id` (required): string
+- `state` (required): string
+- `offset` (required): integer
+- `upload` (required): string
 
 ### GET /v1/partner/listings
 

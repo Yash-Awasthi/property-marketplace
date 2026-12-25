@@ -1,9 +1,9 @@
-import type { FastifyInstance } from "fastify";
+import type { FastifyInstance, FastifyRequest } from "fastify";
 import { z } from "zod";
 import { asSystem } from "../../acting.ts";
 import { lock, now, sql, type Trx } from "../../db.ts";
 import { AppError } from "../../errors.ts";
-import { change, idParam, signedIn } from "../../http.ts";
+import { change, idParam, type Person, signedIn } from "../../http.ts";
 import { announce } from "../../live.ts";
 import { notify } from "../../notify.ts";
 import { evaluateOffer, loadOffer, missingTerms, refuseUnlawful, setStatus } from "../../publishing.ts";
@@ -48,46 +48,109 @@ async function checkedOwnerOf(trx: Trx, offer: { id: string; sellerRole: string 
   return passed !== undefined;
 }
 
+export async function updateTerms(
+  trx: Trx,
+  person: Person,
+  id: string,
+  body: Partial<z.infer<typeof terms>>,
+  /** Given where the caller says which version it has seen. */
+  request?: FastifyRequest,
+) {
+  const offer = await ownOffer(trx, person, id);
+  if (request) checkVersion(request, offer.version);
+  if (!(OPEN as readonly string[]).includes(offer.status)) throw new AppError("WRONG_STEP");
+  // Before saving: the database refuses a public offer without its terms.
+  if (offer.status !== "draft") await refuseCleared(trx, id, body);
+  await trx
+    .updateTable("offer")
+    .set((eb) => ({ ...body, updatedAt: now, version: eb("version", "+", 1) }))
+    .where("id", "=", id)
+    .execute();
+  if (offer.status !== "draft") {
+    await refuseUnlawful(trx, (await loadOffer(trx, id))!);
+    const changed = [
+      body.description !== undefined && body.description !== offer.description && "words",
+      body.tribalLand !== undefined && body.tribalLand !== offer.tribalLand && "tribal_land",
+    ].filter((kind): kind is string => Boolean(kind));
+    // A reviewer approved the old text, not the new one.
+    if (changed.length) {
+      await asSystem(() =>
+        trx.deleteFrom("offerCheck").where("offerId", "=", id).where("kind", "in", changed).execute(),
+      );
+    }
+    await evaluateOffer(trx, id);
+    if (body.pricePaise !== undefined && body.pricePaise !== offer.pricePaise) {
+      await announce(trx, {
+        type: "offer.changed",
+        property: offer.propertyId,
+        data: { offerId: id, pricePaise: body.pricePaise },
+      });
+    }
+  }
+  return fullOffer(trx, person, id);
+}
+
+export async function submitOffer(trx: Trx, person: Person, id: string) {
+  const offer = await ownOffer(trx, person, id);
+  if (offer.status !== "draft") throw new AppError("WRONG_STEP");
+  const left = await missing(trx, id);
+  if (left.length) throw new AppError("INCOMPLETE", { extra: { missing: left } });
+  await refuseUnlawful(trx, (await loadOffer(trx, id))!);
+  await setStatus(trx, id, "checking");
+  await evaluateOffer(trx, id);
+  return fullOffer(trx, person, id);
+}
+
+export async function confirmAvailability(trx: Trx, person: Person, id: string) {
+  const offer = await ownOffer(trx, person, id);
+  if (offer.status !== "live" && offer.status !== "paused") throw new AppError("WRONG_STEP");
+  // What staff paused, only staff bring back.
+  if (offer.closedReason?.startsWith("staff:")) throw new AppError("WRONG_STEP");
+  await trx.updateTable("offer").set({ availabilityConfirmedAt: now, updatedAt: now }).where("id", "=", id).execute();
+  if (offer.status === "paused") {
+    await setStatus(trx, id, "checking");
+    await evaluateOffer(trx, id);
+  }
+  return fullOffer(trx, person, id);
+}
+
+export async function closeOffer(trx: Trx, person: Person, id: string, reason: "sold" | "let" | "withdrawn") {
+  const offer = await ownOffer(trx, person, id);
+  if (!(OPEN as readonly string[]).includes(offer.status)) throw new AppError("WRONG_STEP");
+  if ((reason === "sold") !== (offer.intent === "sale") && reason !== "withdrawn") throw new AppError("WRONG_STEP");
+  const wasPublic = offer.publishedAt !== null;
+  await setStatus(trx, id, "closed", reason);
+  if (reason === "withdrawn" || !wasPublic) return { closed: [id] };
+
+  if (await checkedOwnerOf(trx, offer)) {
+    return { closed: [id, ...(await closeOthers(trx, offer, reason, person.id))] };
+  }
+  const owner = offer.sellerRole === "broker" ? await consentingOwner(trx, id) : null;
+  if (owner && owner !== person.id) await askOwner(trx, id, person.id, owner, reason);
+  const owners = await trx
+    .selectFrom("offer")
+    .where("propertyId", "=", offer.propertyId)
+    .where("intent", "=", offer.intent)
+    .where("status", "in", ["checking", "live", "paused"])
+    .where("sellerRole", "=", "owner")
+    .select(["id", "sellerId"])
+    .orderBy("id")
+    .execute();
+  for (const other of owners) {
+    // The owner who was asked above gets one notice, not two.
+    if (other.sellerId === owner) continue;
+    await notify(trx, other.sellerId, "offers", "confirm_sold", `sold:${id}`, { offerId: other.id, reason });
+  }
+  return { closed: [id], ownerMustConfirm: true };
+}
+
 export async function lifecycle(app: FastifyInstance) {
   const { db } = app;
 
   app.patch("/offers/:id", async (request) => {
     const { id } = idParam.parse(request.params);
     const body = terms.partial().parse(request.body);
-    return change(request, async (trx, person) => {
-      const offer = await ownOffer(trx, person, id);
-      checkVersion(request, offer.version);
-      if (!(OPEN as readonly string[]).includes(offer.status)) throw new AppError("WRONG_STEP");
-      // Before saving: the database refuses a public offer without its terms.
-      if (offer.status !== "draft") await refuseCleared(trx, id, body);
-      await trx
-        .updateTable("offer")
-        .set((eb) => ({ ...body, updatedAt: now, version: eb("version", "+", 1) }))
-        .where("id", "=", id)
-        .execute();
-      if (offer.status !== "draft") {
-        await refuseUnlawful(trx, (await loadOffer(trx, id))!);
-        const changed = [
-          body.description !== undefined && body.description !== offer.description && "words",
-          body.tribalLand !== undefined && body.tribalLand !== offer.tribalLand && "tribal_land",
-        ].filter((kind): kind is string => Boolean(kind));
-        // A reviewer approved the old text, not the new one.
-        if (changed.length) {
-          await asSystem(() =>
-            trx.deleteFrom("offerCheck").where("offerId", "=", id).where("kind", "in", changed).execute(),
-          );
-        }
-        await evaluateOffer(trx, id);
-        if (body.pricePaise !== undefined && body.pricePaise !== offer.pricePaise) {
-          await announce(trx, {
-            type: "offer.changed",
-            property: offer.propertyId,
-            data: { offerId: id, pricePaise: body.pricePaise },
-          });
-        }
-      }
-      return fullOffer(trx, person, id);
-    });
+    return change(request, (trx, person) => updateTerms(trx, person, id, body, request));
   });
 
   app.patch("/offers/:id/property", { config: { who: "active" } }, async (request) => {
@@ -104,70 +167,18 @@ export async function lifecycle(app: FastifyInstance) {
 
   app.post("/offers/:id/submit", async (request) => {
     const { id } = idParam.parse(request.params);
-    return change(request, async (trx, person) => {
-      const offer = await ownOffer(trx, person, id);
-      if (offer.status !== "draft") throw new AppError("WRONG_STEP");
-      const left = await missing(trx, id);
-      if (left.length) throw new AppError("INCOMPLETE", { extra: { missing: left } });
-      await refuseUnlawful(trx, (await loadOffer(trx, id))!);
-      await setStatus(trx, id, "checking");
-      await evaluateOffer(trx, id);
-      return fullOffer(trx, person, id);
-    });
+    return change(request, (trx, person) => submitOffer(trx, person, id));
   });
 
   app.post("/offers/:id/confirm-availability", async (request) => {
     const { id } = idParam.parse(request.params);
-    return change(request, async (trx, person) => {
-      const offer = await ownOffer(trx, person, id);
-      if (offer.status !== "live" && offer.status !== "paused") throw new AppError("WRONG_STEP");
-      // What staff paused, only staff bring back.
-      if (offer.closedReason?.startsWith("staff:")) throw new AppError("WRONG_STEP");
-      await trx
-        .updateTable("offer")
-        .set({ availabilityConfirmedAt: now, updatedAt: now })
-        .where("id", "=", id)
-        .execute();
-      if (offer.status === "paused") {
-        await setStatus(trx, id, "checking");
-        await evaluateOffer(trx, id);
-      }
-      return fullOffer(trx, person, id);
-    });
+    return change(request, (trx, person) => confirmAvailability(trx, person, id));
   });
 
   app.post("/offers/:id/close", async (request) => {
     const { id } = idParam.parse(request.params);
     const { reason } = z.object({ reason: z.enum(["sold", "let", "withdrawn"]) }).parse(request.body);
-    return change(request, async (trx, person) => {
-      const offer = await ownOffer(trx, person, id);
-      if (!(OPEN as readonly string[]).includes(offer.status)) throw new AppError("WRONG_STEP");
-      if ((reason === "sold") !== (offer.intent === "sale") && reason !== "withdrawn") throw new AppError("WRONG_STEP");
-      const wasPublic = offer.publishedAt !== null;
-      await setStatus(trx, id, "closed", reason);
-      if (reason === "withdrawn" || !wasPublic) return { closed: [id] };
-
-      if (await checkedOwnerOf(trx, offer)) {
-        return { closed: [id, ...(await closeOthers(trx, offer, reason, person.id))] };
-      }
-      const owner = offer.sellerRole === "broker" ? await consentingOwner(trx, id) : null;
-      if (owner && owner !== person.id) await askOwner(trx, id, person.id, owner, reason);
-      const owners = await trx
-        .selectFrom("offer")
-        .where("propertyId", "=", offer.propertyId)
-        .where("intent", "=", offer.intent)
-        .where("status", "in", ["checking", "live", "paused"])
-        .where("sellerRole", "=", "owner")
-        .select(["id", "sellerId"])
-        .orderBy("id")
-        .execute();
-      for (const other of owners) {
-        // The owner who was asked above gets one notice, not two.
-        if (other.sellerId === owner) continue;
-        await notify(trx, other.sellerId, "offers", "confirm_sold", `sold:${id}`, { offerId: other.id, reason });
-      }
-      return { closed: [id], ownerMustConfirm: true };
-    });
+    return change(request, (trx, person) => closeOffer(trx, person, id, reason));
   });
 
   /** The questions that wait for this person as the owner. */
