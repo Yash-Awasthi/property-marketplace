@@ -220,8 +220,12 @@ export function complaints(app: FastifyInstance) {
         const appeal = await trx
           .selectFrom("complaintAppeal")
           .where("complaintId", "=", row.id)
-          .select(["reason", "outcome", "createdAt", "decidedAt"])
+          .select(["raisedBy", "reason", "outcome", "createdAt", "decidedAt"])
           .executeTakeFirst();
+        // The words of an appeal are for whoever wrote it. The other side learns only that there was one.
+        const wrote =
+          appeal &&
+          ((request.person && appeal.raisedBy === request.person.id) || (reporter && appeal.raisedBy === row.raisedBy));
         return {
           number: row.number,
           category: row.category,
@@ -241,7 +245,14 @@ export function complaints(app: FastifyInstance) {
           aboutDecision: row.aboutDecision,
           ...(row.aboutDecision && appeal?.outcome === "changed" && { undone: await wasUndone(trx, row.id) }),
           replies,
-          appeal: appeal ?? null,
+          appeal: appeal
+            ? {
+                ...(wrote && { reason: appeal.reason }),
+                outcome: appeal.outcome,
+                createdAt: appeal.createdAt,
+                decidedAt: appeal.decidedAt,
+              }
+            : null,
           canAdd: reporter && !row.resolvedAt,
           canAppeal: Boolean(row.resolvedAt && !appeal && !APPEALS.includes(row.category)),
         };
