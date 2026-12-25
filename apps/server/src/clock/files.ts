@@ -1,10 +1,41 @@
-import { type Db, sql } from "../db.ts";
+import { type Db, sql, type Trx } from "../db.ts";
 import { HELD, MARKER } from "../file-hold.ts";
 import { MOVED, stores } from "../files.ts";
-import { enqueue, mediaJob } from "../jobs.ts";
-import type { Entry, Store } from "../object-store.ts";
+import { enqueue, mediaJob, sendLater } from "../jobs.ts";
+import { notify } from "../notify.ts";
+import { type Entry, STORE_DOWN, type Store } from "../object-store.ts";
+import { afterRefusal } from "../processing.ts";
 import { KEPT_FILES } from "../settings.ts";
+import { addressesUnder } from "../take-down.ts";
 import { BATCH } from "./shared.ts";
+
+/** After so many failed jobs a file that is missing or cannot be read is given up. */
+const ROUNDS = 3;
+
+async function giveUp(trx: Trx, table: "media" | "document", id: string): Promise<void> {
+  const set = { state: "rejected", rejectedReason: "unreadable" } as const;
+  if (table === "media") {
+    const item = await trx
+      .updateTable("media")
+      .set(set)
+      .where("id", "=", id)
+      .where("state", "=", "checking")
+      .returning(["id", "offerId", "addedBy"])
+      .executeTakeFirst();
+    if (item) await afterRefusal(trx, item, set.rejectedReason);
+    return;
+  }
+  const item = await trx
+    .updateTable("document")
+    .set(set)
+    .where("id", "=", id)
+    .where("state", "=", "checking")
+    .returning("accountId")
+    .executeTakeFirst();
+  if (!item) return;
+  const reason = set.rejectedReason;
+  await notify(trx, item.accountId, "offers", "file_refused", `document:${id}`, { reason });
+}
 
 /** A file whose check kept failing, for example while the scanner was away, is tried again. One that waits for a person is not. */
 export async function checkFilesAgain(db: Db): Promise<void> {
@@ -13,13 +44,16 @@ export async function checkFilesAgain(db: Db): Promise<void> {
       ["media", "mediaId"],
       ["document", "documentId"],
     ] as const) {
-      const { rows } = await sql<{ id: string; kind: string }>`
-        select f.id, f.kind from ${sql.table(table)} f
+      const { rows } = await sql<{ id: string; kind: string; failed: number }>`
+        select f.id, f.kind, (select count(*)::int from pgboss.job j where j.name like '%.process' and j.state = 'failed'
+            and j.data ->> ${key} = f.id::text and coalesce(j.output ->> 'message', '') <> ${STORE_DOWN}) as failed
+        from ${sql.table(table)} f
         where f.state = 'checking' and to_jsonb(f) ->> 'screening' is null and f.created_at < now() - interval '30 minutes'
           and not exists (select 1 from pgboss.job j where j.name like '%.process' and j.state in ('created', 'retry', 'active') and j.data ->> ${key} = f.id::text)
         order by f.created_at limit ${BATCH}`.execute(trx);
-      for (const { id, kind } of rows) {
-        if (table === "media") await enqueue(trx, mediaJob(kind), { mediaId: id });
+      for (const { id, kind, failed } of rows) {
+        if (failed >= ROUNDS) await giveUp(trx, table, id);
+        else if (table === "media") await enqueue(trx, mediaJob(kind), { mediaId: id });
         else await enqueue(trx, "document.process", { documentId: id });
       }
     }
@@ -120,10 +154,13 @@ export async function sweepFiles(db: Db): Promise<void> {
   const stopped = unnamed.length > MOST.count && unnamed.length > files * MOST.share;
   let removed = 0;
   if (!stopped) {
+    const addresses: string[] = [];
     for (const { store, key } of unnamed) {
+      if (key.startsWith("public/")) addresses.push(...(await addressesUnder(key)));
       await store.remove(key);
       removed++;
     }
+    if (addresses.length) await sendLater("edge.purge", { addresses });
     // What a stopped backup had set aside.
     if (!(await busy())) for (const { store, key } of aside) await store.remove(key);
     await endUploads(db);

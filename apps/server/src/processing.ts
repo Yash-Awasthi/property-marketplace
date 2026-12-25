@@ -285,7 +285,11 @@ export async function processMedia(db: Db, mediaId: string): Promise<void> {
   await remove(incoming);
 }
 
-async function afterRefusal(trx: Trx, item: { id: string; offerId: string; addedBy: string | null }, reason: string) {
+export async function afterRefusal(
+  trx: Trx,
+  item: { id: string; offerId: string; addedBy: string | null },
+  reason: string,
+) {
   const offer = await trx
     .selectFrom("offer")
     .where("id", "=", item.offerId)

@@ -3,7 +3,16 @@ import { join } from "node:path";
 import { afterAll, beforeAll, expect, test, vi } from "vitest";
 import { asAccount, type Trx } from "../src/db.ts";
 import { env } from "../src/env.ts";
-import { type AfterCommit, bringBackMedia, edge, endHidden, hideMedia, removeMedia } from "../src/take-down.ts";
+import { stores } from "../src/files.ts";
+import {
+  type AfterCommit,
+  bringBackMedia,
+  edge,
+  endHidden,
+  hideMedia,
+  removeMedia,
+  settleFiles,
+} from "../src/take-down.ts";
 import { type Client, startTest, type Test } from "./help.ts";
 import { maker } from "./make.ts";
 
@@ -56,7 +65,7 @@ test("a hidden file is gone from its old address and can be brought back", async
   const before = await stored(seller);
   const shown = await t.client().get(address);
   expect(shown.status).toBe(200);
-  expect(shown.headers["cache-control"]).toBe("public, max-age=86400, s-maxage=31536000");
+  expect(shown.headers["cache-control"]).toBe("public, max-age=86400, s-maxage=604800");
 
   await hide(id);
   expect((await t.client().get(address)).status).toBe(404);
@@ -79,6 +88,22 @@ test("a hidden file is gone from its old address and can be brought back", async
   expect((await t.client().get(address)).status).toBe(200);
   expect(await stored(seller)).toBe(before);
   purge.mockRestore();
+});
+
+test("when the move behind the answer fails, the saved job takes the picture off", async () => {
+  const { id, address } = await published("Stopped seller");
+  const move = vi.spyOn(stores.local, "move").mockRejectedValueOnce(new Error("the disk is away"));
+  await hide(id);
+  move.mockRestore();
+  expect((await t.client().get(address)).status).toBe(200);
+
+  const { rows } = await t.owner.query(
+    "select data from pgboss.job where name = 'files.settle' and data ->> 'mediaId' = $1",
+    [id],
+  );
+  expect(rows).toHaveLength(1);
+  await settleFiles(make.worker, rows[0].data);
+  expect((await t.client().get(address)).status).toBe(404);
 });
 
 test("after the time limit a hidden file is deleted and cannot come back", async () => {

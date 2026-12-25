@@ -6,10 +6,9 @@
 import { type Db, sql, type Trx } from "./db.ts";
 import { env } from "./env.ts";
 import { AppError } from "./errors.ts";
-import { move, remove } from "./files.ts";
-import { type Jobs, sendLater } from "./jobs.ts";
+import { move, publicAddress, remove, stores } from "./files.ts";
+import { enqueue, type Jobs, sendLater } from "./jobs.ts";
 import { notify } from "./notify.ts";
-import { StoreDown } from "./object-store.ts";
 import { evaluateOffer } from "./publishing.ts";
 import { KEPT_FILES, settings } from "./settings.ts";
 import { addStored } from "./storage.ts";
@@ -47,17 +46,34 @@ export const edge = {
 export function addressesOf(row: { variants: unknown; publicKey: string | null }): string[] {
   const copies = (row.variants ?? []) as { url: string }[];
   const paths = [...copies.map(({ url }) => url), ...(row.publicKey ? [row.publicKey] : [])];
-  return paths.map((path) => (path.startsWith("/") ? env.SITE_URL + path : path));
+  return paths.map(fullAddress);
 }
 
-/** Work on files after the commit. While the file store is away, the queue finishes it later. */
-export async function orSettle(mediaId: string, addresses: string[], work: () => Promise<unknown>): Promise<void> {
+const fullAddress = (path: string) => (path.startsWith("/") ? env.SITE_URL + path : path);
+
+/** The addresses of the files under a public folder or key. Ask before they are removed. */
+export async function addressesUnder(key: string): Promise<string[]> {
+  const found = new Set<string>();
+  for (const store of [stores.remote, stores.local]) {
+    if (!store) continue;
+    for await (const entry of store.list(key)) {
+      const [, id, name] = entry.key.split("/");
+      found.add(fullAddress(publicAddress(id!, name!)));
+    }
+  }
+  return [...found];
+}
+
+/** Saved with the change itself, so the files follow even when the program stops behind the answer. */
+export const settleSoon = (trx: Trx, mediaId: string, addresses: string[]) =>
+  enqueue(trx, "files.settle", { mediaId, addresses }, { startAfter: 10 });
+
+/** The quick move behind the answer. What fails here is done by the job that is already saved. */
+export async function quickly(work: () => Promise<unknown>): Promise<void> {
   try {
     await work();
   } catch (error) {
-    if (!(error instanceof StoreDown)) throw error;
-    console.error(`files of a picture not moved, tried again: ${error.message}`);
-    await sendLater("files.settle", { mediaId, addresses });
+    console.error(`files of a picture not moved, tried again: ${(error as Error).message}`);
   }
 }
 
@@ -79,9 +95,13 @@ export async function settleFiles(db: Db, { mediaId, addresses }: Jobs["files.se
     const from = row.leaving ? ["public"] : ["hidden", AWAY];
     for (const folder of from) await move(`${folder}/${mediaId}`, `${row.leaving ? AWAY : "public"}/${mediaId}`);
   } else if (row.state === "rejected") {
-    const to = KEPT_FILES.includes(row.rejectedReason ?? "") ? "held" : "hidden";
+    const kept = [...KEPT_FILES, "account_deleted"].includes(row.rejectedReason ?? "");
+    const to = kept ? "held" : "hidden";
     await move(`public/${mediaId}`, `${to}/${mediaId}`);
-    if (to === "held") for (const folder of ["hidden", AWAY]) await move(`${folder}/${mediaId}`, `held/${mediaId}`);
+    if (kept) {
+      for (const folder of ["hidden", AWAY]) await move(`${folder}/${mediaId}`, `held/${mediaId}`);
+      await remove(`incoming/${mediaId}`);
+    }
   }
   await callEdge(addresses);
 }
@@ -149,9 +169,10 @@ export async function hideMedia(
   await notify(trx, row.sellerId, "offers", "photo_hidden", `hidden:${mediaId}:${Date.now()}`, {
     offerId: row.offerId,
   });
+  await settleSoon(trx, mediaId, addressesOf(row));
   const purge = purging(row);
   return async () => {
-    await orSettle(mediaId, addressesOf(row), () => move(`public/${mediaId}`, `hidden/${mediaId}`));
+    await quickly(() => move(`public/${mediaId}`, `hidden/${mediaId}`));
     await purge();
   };
 }
@@ -168,7 +189,8 @@ export async function bringBackMedia(trx: Trx, mediaId: string): Promise<AfterCo
     .execute();
   await addStored(trx, row.owner, row.bytes);
   await evaluateOffer(trx, row.offerId);
-  return () => orSettle(mediaId, addressesOf(row), () => move(`hidden/${mediaId}`, `public/${mediaId}`));
+  await settleSoon(trx, mediaId, addressesOf(row));
+  return () => quickly(() => move(`hidden/${mediaId}`, `public/${mediaId}`));
 }
 
 /** Closed to the public and kept as evidence. A secret order looks to the seller like their own removal. */
@@ -181,13 +203,14 @@ export async function keepForOrder(trx: Trx, mediaId: string, { secret }: { secr
     .execute();
   await notCounted(trx, row);
   await evaluateOffer(trx, row.offerId);
+  await settleSoon(trx, mediaId, addressesOf(row));
   return keptAside(mediaId, row);
 }
 
 function keptAside(mediaId: string, row: Found): AfterCommit {
   const purge = purging(row);
   return async () => {
-    await orSettle(mediaId, addressesOf(row), async () => {
+    await quickly(async () => {
       await move(`public/${mediaId}`, `held/${mediaId}`);
       await move(`hidden/${mediaId}`, `held/${mediaId}`);
       await remove(`incoming/${mediaId}`);
@@ -203,9 +226,10 @@ export async function removeMedia(trx: Trx, mediaId: string): Promise<AfterCommi
   await trx.deleteFrom("media").where("id", "=", mediaId).execute();
   await notCounted(trx, row);
   await evaluateOffer(trx, row.offerId);
+  await settleSoon(trx, mediaId, addressesOf(row));
   const purge = purging(row);
   return async () => {
-    await orSettle(mediaId, addressesOf(row), async () => {
+    await quickly(async () => {
       for (const folder of FOLDERS) await remove(`${folder}/${mediaId}`);
     });
     await purge();

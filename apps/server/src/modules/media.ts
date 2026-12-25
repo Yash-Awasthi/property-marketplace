@@ -24,7 +24,7 @@ import { showFiles } from "../screening.ts";
 import { recordSecurity } from "../security.ts";
 import { KEPT_FILES, settings, switches } from "../settings.ts";
 import { addStored, ensureRoom, reserve } from "../storage.ts";
-import { type AfterCommit, addressesOf, orSettle, removeMedia } from "../take-down.ts";
+import { type AfterCommit, addressesOf, quickly, removeMedia, settleSoon } from "../take-down.ts";
 import { cardCase, identityCheck } from "./identity-check.ts";
 import { ownOffer } from "./offers.ts";
 
@@ -157,8 +157,8 @@ export async function media(app: FastifyInstance) {
     // With the shared store the edge serves these. Old addresses work only until the files are moved.
     allowedPath: () => !stores.remote || !moved(),
     setHeaders: (reply) => {
-      // A day in the browser, so a removed file is soon gone there. The edge keeps it until it is removed by address.
-      reply.header("cache-control", "public, max-age=86400, s-maxage=31536000");
+      // A day in the browser, so a removed file is soon gone there. The edge asks again after a week, if no purge came.
+      reply.header("cache-control", "public, max-age=86400, s-maxage=604800");
       reply.header("content-security-policy", "default-src 'none'; sandbox");
     },
   });
@@ -311,7 +311,8 @@ export async function media(app: FastifyInstance) {
         .execute();
       if (passed) {
         await readLater(trx, id, item.kind);
-        files = () => orSettle(id, addressesOf(item), () => showFiles(id, filesOf(item)));
+        await settleSoon(trx, id, addressesOf(item));
+        files = () => quickly(() => showFiles(id, filesOf(item)));
       } else {
         await addStored(trx, item.owner, -item.bytes);
         await notify(trx, item.sellerId, "offers", "file_refused", `media:${id}`, {

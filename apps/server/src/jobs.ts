@@ -16,7 +16,7 @@ export interface Jobs {
   "pages.refresh": { names: string[] };
   /** Asks the edge again to forget removed files. */
   "edge.purge": { addresses: string[] };
-  /** Puts the files of a picture where its row says, after the file store was away. */
+  /** Puts the files of a picture where its row says. Saved with every change that moves them. */
   "files.settle": { mediaId: string; addresses: string[] };
 }
 
@@ -97,9 +97,15 @@ export async function sendLater<Name extends keyof Jobs>(name: Name, data: Jobs[
 }
 
 /** Saves a job in the caller's transaction: both are kept, or neither is. */
-export async function enqueue<Name extends keyof Jobs>(trx: Trx, name: Name, data: Jobs[Name]): Promise<void> {
+export async function enqueue<Name extends keyof Jobs>(
+  trx: Trx,
+  name: Name,
+  data: Jobs[Name],
+  { startAfter }: { startAfter?: number } = {},
+): Promise<void> {
   if (!boss) throw new Error("jobs are not started");
   await boss.send(name, data, {
+    ...(startAfter && { startAfter }),
     db: {
       executeSql: (text, values = []) => trx.executeQuery<Record<string, unknown>>(CompiledQuery.raw(text, values)),
     },
