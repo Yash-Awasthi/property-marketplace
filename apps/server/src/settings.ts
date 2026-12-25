@@ -54,6 +54,8 @@ export const settings = {
     /** An address of a mobile network has many people behind it. */
     mostOnDevice: 10,
   },
+  /** A copy further behind than this is not read. A change is read from the main database for longer. */
+  readCopy: { behindSeconds: 5, ownChangeSeconds: 20 },
   phoneCalls: { mostSeconds: 900, perPerson: 10, perDay: 300 },
   calls: { signSeconds: 15, silentSeconds: 45, keepSignalsSeconds: 30, relayMinutes: 10 },
   deletionCancelDays: 7,

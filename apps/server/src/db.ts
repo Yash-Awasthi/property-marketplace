@@ -1,6 +1,6 @@
 import { CamelCasePlugin, Kysely, type RawBuilder, sql, type Transaction } from "kysely";
 import pg from "pg";
-import { ActingDialect, asPerson } from "./acting.ts";
+import { ActingDialect, asPerson, type Copy } from "./acting.ts";
 import type { DB } from "./db-types.ts";
 
 // Paise and counts stay far below the largest exact integer.
@@ -11,7 +11,7 @@ pg.types.setTypeParser(pg.types.builtins.DATE, (value) => value);
 export type Db = Kysely<DB>;
 export type Trx = Transaction<DB>;
 
-export function connect(connectionString: string, max = 10): Db {
+export function connect(connectionString: string, max = 10, copy: Copy | null = null): Db {
   const pool = new pg.Pool({
     connectionString,
     max,
@@ -21,8 +21,10 @@ export function connect(connectionString: string, max = 10): Db {
     idle_in_transaction_session_timeout: 15_000,
   });
   pool.on("error", (error) => console.error("database connection lost", error.message));
+  // A connection lost in the middle of a query says so twice: to the query, and here, where nobody listening ends the process.
+  pool.on("connect", (client) => client.on("error", () => {}));
   return new Kysely<DB>({
-    dialect: new ActingDialect({ pool }),
+    dialect: new ActingDialect({ pool }, copy),
     plugins: [new CamelCasePlugin({ maintainNestedObjectKeys: true })],
   });
 }

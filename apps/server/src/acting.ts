@@ -14,6 +14,8 @@ import {
 interface Acting {
   accountId?: string;
   system?: boolean;
+  /** Reads may come from a copy that can be a moment behind. */
+  copy?: boolean;
 }
 const acting = new AsyncLocalStorage<Acting>();
 
@@ -23,6 +25,12 @@ export const asRequest = <T>(work: () => T): T => acting.run({}, work);
 export function actFor(accountId: string | undefined): void {
   const store = acting.getStore();
   if (store) store.accountId = accountId;
+}
+
+/** From here on this request may read from a copy of the database. */
+export function readFromCopy(): void {
+  const store = acting.getStore();
+  if (store) store.copy = true;
 }
 
 export const asPerson = <T>(accountId: string | null, work: () => T): T =>
@@ -53,6 +61,20 @@ const NOBODY = asRequest(telling);
 
 const say = (text: string) => CompiledQuery.raw(text);
 
+const READ_ONLY = "25006";
+/** A change on a copy, a query that the copy gave up to follow the main database, or a lost connection. */
+const beyondCopy = (error: unknown) => {
+  const { code = "" } = error as { code?: string };
+  return code === READ_ONLY || code === "40001" || /^(08|57P|ECONN|EPIPE)/.test(code) || !code;
+};
+
+/** A second place to read from. */
+export interface Copy {
+  driver: PostgresDriver;
+  usable: () => boolean;
+  failed: () => void;
+}
+
 /**
  * Tells the database whom each query is for, so that its row rules hold everywhere. The setting lasts
  * for one transaction, because a pool gives the same connection to others. A query outside of a
@@ -63,8 +85,34 @@ class ActingDriver extends PostgresDriver {
   #told = new WeakMap<DatabaseConnection, string>();
   #ready = new WeakSet<DatabaseConnection>();
 
+  #copy: Copy | null;
+
+  constructor(config: PostgresDialectConfig, copy: Copy | null) {
+    super(config);
+    this.#copy = copy;
+  }
+
   override async acquireConnection(options?: Parameters<Driver["acquireConnection"]>[0]): Promise<DatabaseConnection> {
-    const connection = await super.acquireConnection(options);
+    if (this.#copy?.usable() && acting.getStore()?.copy) {
+      const connection = await this.#copy.driver.acquireConnection(options).catch(() => null);
+      if (connection) return this.#prepare(connection, true);
+      this.#copy.failed();
+    }
+    return this.#prepare(await super.acquireConnection(options), false);
+  }
+
+  /** What a copy cannot do, or did not finish because it went away, the main database does. */
+  async #onMain<R>(query: CompiledQuery): Promise<QueryResult<R>> {
+    const connection = await super.acquireConnection();
+    this.#prepare(connection, false);
+    try {
+      return await connection.executeQuery<R>(query);
+    } finally {
+      await super.releaseConnection(connection as Parameters<PostgresDriver["releaseConnection"]>[0]);
+    }
+  }
+
+  #prepare(connection: DatabaseConnection, isCopy: boolean): DatabaseConnection {
     if (this.#ready.has(connection)) return connection;
     this.#ready.add(connection);
     const run = connection.executeQuery.bind(connection);
@@ -92,7 +140,17 @@ class ActingDriver extends PostgresDriver {
         }
       };
       // Queries that are started together on one connection would change each other's words.
-      const turn = last.then(mine, mine);
+      const safe = async (): Promise<QueryResult<R>> => {
+        try {
+          return await mine();
+        } catch (error) {
+          // Inside a transaction the first words are lost with it, so the caller hears of it.
+          if (!isCopy || this.#told.has(connection) || !beyondCopy(error)) throw error;
+          if ((error as { code?: string }).code !== READ_ONLY) this.#copy?.failed();
+          return this.#onMain<R>(query);
+        }
+      };
+      const turn = last.then(safe, safe);
       last = turn.catch(() => {});
       return turn;
     };
@@ -143,13 +201,15 @@ class ActingDriver extends PostgresDriver {
 
 export class ActingDialect extends PostgresDialect {
   #config: PostgresDialectConfig;
+  #copy: Copy | null;
 
-  constructor(config: PostgresDialectConfig) {
+  constructor(config: PostgresDialectConfig, copy: Copy | null = null) {
     super(config);
     this.#config = config;
+    this.#copy = copy;
   }
 
   override createDriver(): Driver {
-    return new ActingDriver(this.#config);
+    return new ActingDriver(this.#config, this.#copy);
   }
 }

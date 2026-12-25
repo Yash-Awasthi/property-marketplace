@@ -6,6 +6,7 @@ import { bySystem } from "./acting.ts";
 import { type Db, sql, type Trx } from "./db.ts";
 import { env } from "./env.ts";
 import { enqueue } from "./jobs.ts";
+import { copiesCaughtUp } from "./read-copy.ts";
 import { switches } from "./settings.ts";
 
 /** Call in the transaction of the change. The job is sent only if the change is saved. */
@@ -52,6 +53,7 @@ export const sellerChanged = bySystem(async (trx: Trx, sellerId: string): Promis
  * that is wrong once started_at is older than settings.publicPage.goneSeconds.
  */
 export async function refreshPages(db: Db, names: string[]): Promise<void> {
+  if (env.READ_DATABASE_URL) await copiesCaughtUp(db);
   const failed = await Promise.all(
     env.WEB_ADDRESS.map(async (address) => {
       const reply = await fetch(new URL("/refresh", address), {

@@ -26,7 +26,7 @@ import { applyStateRules } from "./clock/states.ts";
 import { publishTrustReport } from "./clock/trust-report.ts";
 import { remindVisits } from "./clock/visits.ts";
 import { makeCopies } from "./data-copy.ts";
-import type { Db } from "./db.ts";
+import { type Db, sql } from "./db.ts";
 import { runImports } from "./modules/bulk-import.ts";
 import { askWaiting } from "./modules/identity-check.ts";
 import { countAnswers, remindLeads } from "./modules/leads.ts";
@@ -136,6 +136,12 @@ export const TASKS: readonly Task[] = [
   { name: "partner-events", every: 15, limit: 600, run: sendPartnerEvents, on: () => switches.partners },
   // Also with the switch off, for calls that are going on.
   { name: "phone-calls", every: 5, limit: 120, run: watchPhoneCalls },
+  {
+    name: "month-parts",
+    every: 24 * HOUR,
+    limit: 60,
+    run: async (db) => void (await sql`select make_month_parts()`.execute(db)),
+  },
   { name: "on-call", every: 60, limit: 60, run: (db) => warnOnCall(db) },
 ];
 

@@ -124,7 +124,7 @@ export function calls(app: FastifyInstance) {
   });
 
   /** Rings the ordinary phones of both. Neither sees the number of the other. */
-  app.post("/conversations/:id/phone-calls", async (request, reply) => {
+  app.post("/conversations/:id/phone-calls", { config: { who: "active" } }, async (request, reply) => {
     const { id } = idParam.parse(request.params);
     if (callsOff() || !phones.get()) throw new AppError("SWITCHED_OFF");
     const person = signedIn(request);

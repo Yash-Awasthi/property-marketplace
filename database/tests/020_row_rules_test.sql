@@ -4,13 +4,13 @@
 set client_min_messages = notice;
 
 select expect('every table is public, private or for staff', (
-  select count(*) = 0 from pg_class where relnamespace = 'public'::regnamespace and relkind = 'r'
+  select count(*) = 0 from pg_class where relnamespace = 'public'::regnamespace and relkind in ('r', 'p')
     and coalesce(obj_description(oid, 'pg_class'), '') not in ('public', 'private', 'staff')));
 select expect('every table that is not public has row rules', (
-  select count(*) = 0 from pg_class where relnamespace = 'public'::regnamespace and relkind = 'r'
+  select count(*) = 0 from pg_class where relnamespace = 'public'::regnamespace and relkind in ('r', 'p')
     and obj_description(oid, 'pg_class') <> 'public' and not relrowsecurity));
 select expect('a public table has no row rules that hide something', (
-  select count(*) = 0 from pg_class where relnamespace = 'public'::regnamespace and relkind = 'r'
+  select count(*) = 0 from pg_class where relnamespace = 'public'::regnamespace and relkind in ('r', 'p')
     and obj_description(oid, 'pg_class') = 'public' and relrowsecurity));
 
 delete from saved_search where account_id = '00000000-0000-7000-8000-000000000001';

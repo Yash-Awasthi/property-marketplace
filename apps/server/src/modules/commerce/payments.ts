@@ -48,7 +48,7 @@ export function payments(app: FastifyInstance) {
       .executeTakeFirst();
 
   /** The page of the company, where the person pays. The same one again while it is not paid. */
-  app.post("/payments/:id/page", async (request) => {
+  app.post("/payments/:id/page", { config: { who: "active" } }, async (request) => {
     const { id } = idParam.parse(request.params);
     const person = signedIn(request);
     const by = company();
@@ -93,7 +93,7 @@ export function payments(app: FastifyInstance) {
   });
 
   /** The person came back from the page. The company is asked, because the address they come back with proves nothing. */
-  app.post("/payments/:id/refresh", async (request) => {
+  app.post("/payments/:id/refresh", { config: { who: "restricted" } }, async (request) => {
     const { id } = idParam.parse(request.params);
     const person = signedIn(request);
     await limit(db, `payment-refresh:${person.id}`, 60, 3600);

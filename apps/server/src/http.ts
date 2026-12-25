@@ -5,7 +5,7 @@ import cookie from "@fastify/cookie";
 import websocket from "@fastify/websocket";
 import Fastify, { type FastifyInstance, type FastifyRequest, type FastifyServerOptions } from "fastify";
 import { z } from "zod";
-import { actFor, asRequest, bySystem } from "./acting.ts";
+import { actFor, asRequest, bySystem, readFromCopy } from "./acting.ts";
 import { sha256 } from "./crypto.ts";
 import { asAccount, type Db, now, sql, type Trx } from "./db.ts";
 import type { RoleName } from "./db-types.ts";
@@ -14,6 +14,7 @@ import { AppError, type FieldProblem } from "./errors.ts";
 import { limitReads } from "./limits.ts";
 import { dailyLog, serializers } from "./log-files.ts";
 import { metrics } from "./metrics.ts";
+import { FROM_COPY, OWN_CHANGE } from "./read-copy.ts";
 import { type AccountState, refusal, ruleFor, stateOf } from "./restriction.ts";
 import { recordSecurity } from "./security.ts";
 import { settings } from "./settings.ts";
@@ -105,6 +106,18 @@ export function buildHttp(db: Db): FastifyInstance {
     else if (refused) throw new AppError(refused, { extra: { state: person.state } });
     else request.person = person;
     await limitReads(db, request);
+    if (FROM_COPY.has(url) && !request.cookies[OWN_CHANGE]) readFromCopy();
+  });
+  app.addHook("onSend", async (request, reply) => {
+    if (!env.READ_DATABASE_URL || !CHANGES.has(request.method) || reply.statusCode >= 400) return;
+    const maxAge = settings.readCopy.ownChangeSeconds;
+    reply.setCookie(OWN_CHANGE, "1", {
+      path: "/",
+      httpOnly: true,
+      sameSite: "lax",
+      secure: env.NODE_ENV === "production",
+      maxAge,
+    });
   });
 
   app.setErrorHandler(async (error, request, reply) => {
