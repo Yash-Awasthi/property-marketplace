@@ -11,8 +11,9 @@ import { pick } from "@/lib/text";
 import type { Me, Page } from "@/lib/types";
 import { Audit, StateRules, Switches } from "./admin";
 import { Around, Decide } from "./decide";
-import { Incidents, Orders, SecurityLog } from "./duties";
+import { DataRequestRow, Incidents, Orders, SecurityLog } from "./duties";
 import { LandRecordForm, Merges, People, Plans, Professionals } from "./more";
+import { PlaceImports } from "./places";
 import { ApprovalRow } from "./queues/approvals";
 import { AuthorityRow } from "./queues/authority";
 import { AppealRow, Complaint, ComplaintRow, Facts, type Row } from "./queues/complaints";
@@ -73,11 +74,15 @@ export function Console({ lang, name, id }: { lang: Language; name: string; id: 
       orders: [t("Legal orders", "कानूनी आदेश"), <Orders key="orders" lang={lang} />],
       joined: [t("Joined properties", "जोड़ी गई संपत्तियाँ"), <Merges key="joined" lang={lang} />],
     }),
-    people: [t("People", "लोग"), <People key="people" lang={lang} admin={admin} />],
+    people: [
+      t("People", "लोग"),
+      <People key="people" lang={lang} admin={admin} reviewer={reviewer} myId={me.data.id} />,
+    ],
     ...(admin && {
       professionals: [t("Lawyers and surveyors", "वकील और सर्वेयर"), <Professionals key="professionals" lang={lang} />],
       plans: [t("Plans", "प्लान"), <Plans key="plans" lang={lang} />],
-      rules: [t("State rules", "राज्य के नियम"), <StateRules key="rules" lang={lang} />],
+      rules: [t("State rules", "राज्य के नियम"), <StateRules key="rules" lang={lang} myId={me.data.id} />],
+      places: [t("Places", "जगहें"), <PlaceImports key="places" lang={lang} myId={me.data.id} />],
       incidents: [t("Incidents", "घटनाएँ"), <Incidents key="incidents" lang={lang} />],
       "security-log": [t("Security log", "सुरक्षा लेखा"), <SecurityLog key="security-log" lang={lang} />],
       audit: [t("Audit", "लेखा"), <Audit key="audit" lang={lang} />],
@@ -328,22 +333,5 @@ function QueueRow({
     );
   }
   if (name === "approvals") return <ApprovalRow lang={lang} row={row} done={done} myId={myId} admin={admin} />;
-  return (
-    <>
-      <h2>{row.kind}</h2>
-      <Facts
-        rows={[
-          [t("Account", "खाता"), row.accountId],
-          [t("Details", "जानकारी"), row.details?.text],
-          [t("Due", "अंतिम तारीख"), row.dueAt && dayTime(row.dueAt, lang)],
-        ]}
-      />
-      <Decide
-        lang={lang}
-        path={`/staff/data-requests/${row.id}/complete`}
-        done={done}
-        choices={[{ label: t("Done", "पूरा हुआ"), body: {} }]}
-      />
-    </>
-  );
+  return <DataRequestRow lang={lang} row={row} done={done} />;
 }
