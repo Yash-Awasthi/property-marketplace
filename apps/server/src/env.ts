@@ -113,6 +113,8 @@ const schema = z.object({
   METRICS_TOKEN: z.string().min(24).optional(),
   /** The mobile number or email address that hears about faults. */
   ALERT_CONTACT: z.string().optional(),
+  /** Asked each minute. A watcher outside our servers calls us by its own way when the asking stops. */
+  WATCHER_URL: z.url().optional(),
   /** Our own call relay. The secret is shared with it and never leaves the server. */
   TURN_URLS: list.default([]),
   TURN_SECRET: z.string().min(16).optional(),

@@ -103,7 +103,7 @@ export async function warnOnCall(
   db: Db,
   send = sendText,
   contact = env.ALERT_CONTACT,
-  watcher = process.env.WATCHER_URL,
+  watcher = env.WATCHER_URL,
 ): Promise<void> {
   await noteSearchLate(db);
   if (contact) await tell(db, send, contact);
