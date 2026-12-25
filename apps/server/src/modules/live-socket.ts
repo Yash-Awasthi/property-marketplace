@@ -46,32 +46,51 @@ const PER_ADDRESS = 200;
 const PER_ACCOUNT = 10;
 const VISITOR_MS = 5000;
 const KEPT_PARTS = 200;
+const PING_SLICE = 200;
+/** A server that stops closes its connections over this long. */
+const DRAIN_MS = 5000;
+const GOODBYE_MS = 5000;
+/** Tells a page to come back later, at a random time. */
+const COME_BACK = 1012;
+
+type Index = Map<string, Set<Connection>>;
+
+function add(index: Index, key: string, connection: Connection) {
+  index.set(key, (index.get(key) ?? new Set()).add(connection));
+}
+
+function drop(index: Index, key: string, connection: Connection) {
+  const set = index.get(key);
+  set?.delete(connection);
+  if (set && !set.size) index.delete(key);
+}
 
 export async function liveSocket(app: FastifyInstance) {
   const { db } = app;
   const open = new Set<Connection>();
-  const byPerson = new Map<string, Set<Connection>>();
-  const byAddress = new Map<string, number>();
+  const byPerson: Index = new Map();
+  const bySession: Index = new Map();
+  const byProperty: Index = new Map();
+  const byAddress: Index = new Map();
   const kept = new Map<string, Kept[]>();
   const fresh = (item: Kept) => item.at > Date.now() - settings.calls.keepSignalsSeconds * 1000;
   const failed = (what: string) => (error: unknown) => app.log.error({ err: error }, what);
 
-  const send = (connection: Connection, data: unknown) => {
+  const write = (connection: Connection, text: string) => {
     if (connection.socket.readyState !== connection.socket.OPEN) return;
     // A browser that stopped reading would fill memory. It reconnects and catches up.
     if (connection.socket.bufferedAmount > BUFFER_LIMIT) connection.socket.terminate();
-    else connection.socket.send(JSON.stringify(data));
+    else connection.socket.send(text);
   };
-
-  const connectionsOf = (accounts: string[]) =>
-    [...new Set(accounts)].flatMap((account) => [...(byPerson.get(account) ?? [])]);
+  const send = (connection: Connection, data: unknown) => write(connection, JSON.stringify(data));
+  const comeBack = (connection: Connection) => connection.socket.close(COME_BACK, "restart");
 
   function deliver(event: LiveEvent) {
     if (event.type === "offer.changed") {
-      for (const connection of open) if (connection.watching === event.property) send(connection, event);
+      const text = JSON.stringify(event);
+      for (const connection of byProperty.get(event.property) ?? []) write(connection, text);
     } else if (event.type === "session.ended") {
-      for (const connection of open) {
-        if (connection.person?.sessionId !== event.session) continue;
+      for (const connection of bySession.get(event.session) ?? []) {
         send(connection, { type: event.type });
         connection.socket.close(4401, "session ended");
       }
@@ -79,9 +98,12 @@ export async function liveSocket(app: FastifyInstance) {
       if (event.type === "call.signal") keep(event.data.callId, event.to, event.data);
       const call = event.type === "call.changed" ? (event.data as { callId?: string; ended?: boolean }) : null;
       if (call?.ended) kept.delete(call.callId!);
-      for (const connection of connectionsOf(event.to)) {
-        if (call?.ended) connection.calls.delete(call.callId!);
-        send(connection, { type: event.type, data: event.data });
+      const text = JSON.stringify({ type: event.type, data: event.data });
+      for (const account of new Set(event.to)) {
+        for (const connection of byPerson.get(account) ?? []) {
+          if (call?.ended) connection.calls.delete(call.callId!);
+          write(connection, text);
+        }
       }
     }
   }
@@ -94,11 +116,16 @@ export async function liveSocket(app: FastifyInstance) {
     kept.set(callId, list);
   }
 
-  // One connection listens for changes made by every server process.
+  // One connection listens for changes made by every server process. Unset while it cannot hear them.
   let listener: pg.Client | undefined;
   let stopped = false;
   async function listen() {
-    const client = new pg.Client({ connectionString: env.DATABASE_URL, keepAlive: true });
+    const client = new pg.Client({
+      connectionString: env.DATABASE_URL,
+      application_name: `live ${process.pid}`,
+      keepAlive: true,
+      connectionTimeoutMillis: 5000,
+    });
     client.on("notification", ({ channel, payload }) => {
       if (!payload) return;
       if (channel === "live") return deliver(JSON.parse(payload));
@@ -108,19 +135,35 @@ export async function liveSocket(app: FastifyInstance) {
     });
     client.on("error", () => client.end().catch(() => {}));
     client.on("end", () => {
+      if (listener !== client) return;
       listener = undefined;
       if (stopped) return;
+      app.log.error("live events lost, listening again");
       // Events were missed, so browsers must reconnect and ask for what is new.
-      for (const connection of open) connection.socket.close(1012, "restart");
-      setTimeout(() => !stopped && listen().catch(() => {}), 1000).unref();
+      for (const connection of open) comeBack(connection);
+      listenLater();
     });
-    await client.connect();
-    await client.query("listen live");
-    await client.query("listen account_blocked");
-    listener = client;
+    try {
+      await client.connect();
+      await client.query("listen live");
+      await client.query("listen account_blocked");
+    } catch (error) {
+      client.end().catch(() => {});
+      throw error;
+    }
+    if (stopped) await client.end();
+    else listener = client;
+  }
+  function listenLater() {
+    setTimeout(() => {
+      if (stopped) return;
+      listen().catch((error) => {
+        failed("not listening for live events")(error);
+        listenLater();
+      });
+    }, 1000).unref();
   }
   await listen();
-
   async function checkOpen() {
     const sessions = new Set([...open].flatMap((connection) => connection.person?.sessionId ?? []));
     const checked = await checkSessions(db, [...sessions]);
@@ -132,32 +175,73 @@ export async function liveSocket(app: FastifyInstance) {
       const state = checked.valid.get(person.sessionId);
       if (state) connection.person = { ...person, state };
       // Nothing is sent over a session that could not be checked. The browser comes back later.
-      else if (checked.failed.has(person.sessionId)) connection.socket.close(1012, "restart");
+      else if (checked.failed.has(person.sessionId)) comeBack(connection);
       else ended.add(person.sessionId);
     }
     for (const session of ended) deliver({ type: "session.ended", session });
   }
 
-  const timer = setInterval(() => {
+  /** In slices, so that thousands of pings do not hold up the events. */
+  async function heartbeat() {
+    let done = 0;
     for (const connection of open) {
       if (!connection.alive) connection.socket.terminate();
       connection.alive = false;
       connection.socket.ping();
+      if (++done % PING_SLICE === 0) await new Promise((next) => setImmediate(next));
     }
+  }
+
+  let checking = false;
+  const timer = setInterval(() => {
+    heartbeat().catch(failed("heartbeat failed"));
     for (const [callId, list] of kept) if (!list.some(fresh)) kept.delete(callId);
-    checkOpen().catch(failed("sessions not checked"));
+    // A slow database must not pile up one check on another.
+    if (!checking) {
+      checking = true;
+      checkOpen()
+        .catch(failed("sessions not checked"))
+        .finally(() => {
+          checking = false;
+        });
+    }
     endSilentCalls(db).catch(failed("silent calls not ended"));
   }, settings.calls.signSeconds * 1000);
 
   app.addHook("onClose", async () => {
     stopped = true;
     clearInterval(timer);
-    for (const connection of open) connection.socket.close(1001, "restart");
+    for (const connection of open) comeBack(connection);
     await listener?.end();
   });
 
-  const signOfLife = (callIds: string[]) =>
-    db.updateTable("callRecord").set({ lastSignAt: now }).where("id", "in", callIds).where("endedAt", "is", null);
+  const signOfLife = (personId: string, callIds: string[]) =>
+    asAccount(db, personId, (trx) =>
+      trx
+        .updateTable("callRecord")
+        .set({ lastSignAt: now })
+        .where("id", "in", callIds)
+        .where("endedAt", "is", null)
+        .execute(),
+    );
+
+  function watch(connection: Connection, property: string) {
+    if (connection.watching) drop(byProperty, connection.watching, connection);
+    connection.watching = property;
+    add(byProperty, property, connection);
+  }
+
+  // The socket plugin closes with no code when the server stops. Pages are told to come back, a few at a time.
+  function leaveSlowly(socket: WebSocket) {
+    const close = socket.close.bind(socket);
+    socket.close = (code?: number, reason?: string | Buffer) => {
+      if (code !== undefined) return close(code, reason);
+      setTimeout(() => {
+        close(COME_BACK, "restart");
+        setTimeout(() => socket.terminate(), GOODBYE_MS).unref();
+      }, Math.random() * Math.min(DRAIN_MS, open.size));
+    };
+  }
 
   app.get("/live", { websocket: true }, (socket, request) => {
     const connection: Connection = {
@@ -169,16 +253,20 @@ export async function liveSocket(app: FastifyInstance) {
       calls: new Set(),
     };
     socket.on("error", () => socket.terminate());
+    // Events are not heard just now, and this page would miss them without knowing.
+    if (!listener) return comeBack(connection);
     const account = connection.person?.id;
-    const mine = account ? (byPerson.get(account) ?? new Set<Connection>()) : null;
-    const here = byAddress.get(connection.address) ?? 0;
-    if (here >= PER_ADDRESS || (mine?.size ?? 0) >= PER_ACCOUNT) {
+    const session = connection.person?.sessionId;
+    const here = byAddress.get(connection.address)?.size ?? 0;
+    if (here >= PER_ADDRESS || (account && (byPerson.get(account)?.size ?? 0) >= PER_ACCOUNT)) {
       socket.close(1013, "too many connections");
       return;
     }
+    leaveSlowly(socket);
     open.add(connection);
-    byAddress.set(connection.address, here + 1);
-    if (mine) byPerson.set(account!, mine.add(connection));
+    add(byAddress, connection.address, connection);
+    if (account) add(byPerson, account, connection);
+    if (session) add(bySession, session, connection);
     // A visitor costs us something only while watching a property.
     const visitor = account
       ? undefined
@@ -186,18 +274,15 @@ export async function liveSocket(app: FastifyInstance) {
     socket.on("close", () => {
       clearTimeout(visitor);
       open.delete(connection);
-      const left = byAddress.get(connection.address)! - 1;
-      if (left) byAddress.set(connection.address, left);
-      else byAddress.delete(connection.address);
-      mine?.delete(connection);
-      if (mine && !mine.size) byPerson.delete(account!);
+      drop(byAddress, connection.address, connection);
+      if (account) drop(byPerson, account, connection);
+      if (session) drop(bySession, session, connection);
+      if (connection.watching) drop(byProperty, connection.watching, connection);
     });
     socket.on("pong", () => {
       connection.alive = true;
-      if (connection.calls.size)
-        signOfLife([...connection.calls])
-          .execute()
-          .catch(failed("sign of life not saved"));
+      if (account && connection.calls.size)
+        signOfLife(account, [...connection.calls]).catch(failed("sign of life not saved"));
     });
     socket.on("message", async (raw) => {
       connection.alive = true;
@@ -205,7 +290,8 @@ export async function liveSocket(app: FastifyInstance) {
       try {
         const event = incoming.parse(JSON.parse(raw.toString()));
         if (event.type === "property.watch") {
-          connection.watching = event.propertyId;
+          // A message can still arrive after the close, and nothing would take it off the list again.
+          if (open.has(connection)) watch(connection, event.propertyId);
           return;
         }
         const { person } = connection;
@@ -225,7 +311,7 @@ export async function liveSocket(app: FastifyInstance) {
           await limit(db, `signal:${person.id}`, 600, 60);
           const other = await takePart(person, event.callId);
           connection.calls.add(event.callId);
-          await signOfLife([event.callId]).execute();
+          await signOfLife(person.id, [event.callId]);
           if (event.type === "call.signal") await passSignal(other, event.callId, event.signal);
           else if (event.type === "call.ready") {
             for (const item of kept.get(event.callId) ?? []) {
@@ -246,7 +332,10 @@ export async function liveSocket(app: FastifyInstance) {
         });
       }
     });
-    send(connection, { type: "ready", data: { signedIn: Boolean(request.person) } });
+    send(connection, {
+      type: "ready",
+      data: { signedIn: Boolean(request.person), backSeconds: settings.liveBackSeconds },
+    });
     if (request.person) showRinging(connection, request.person).catch(() => {});
   });
 

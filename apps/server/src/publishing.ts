@@ -613,6 +613,13 @@ async function move(
     }))
     .where("id", "=", offer.id)
     .execute();
+  // A seller who left closed the page at once. With a new public offer it counts its days afresh.
+  await trx
+    .updateTable("property")
+    .set({ publicUntil: null })
+    .where("id", "=", offer.propertyId)
+    .where("publicUntil", "is not", null)
+    .execute();
   await announce(trx, {
     type: "offer.changed",
     property: offer.propertyId,
