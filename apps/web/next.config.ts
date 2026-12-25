@@ -30,6 +30,8 @@ const config: NextConfig = {
     MAP_KEY,
     STORE_PUBLIC_ORIGIN,
     STORE_ORIGIN,
+    // Says in a report of a fault which build it came from.
+    BUILD: process.env.BUILD_ID || new Date().toISOString().slice(0, 16),
   },
   reactStrictMode: true,
   // Media workers prepare images, so the server never resizes them.

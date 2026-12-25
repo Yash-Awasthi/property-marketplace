@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { preload } from "react-dom";
+import { FaultWatch } from "@/components/fault-watch";
 import { InstallHint } from "@/components/install-hint";
 import { Ringer } from "@/components/ringer";
 import { COPY } from "@/lib/copy";
@@ -41,6 +42,7 @@ export default async function Layout({ children, params }: LayoutProps<"/[lang]"
   return (
     <html lang={lang}>
       <body>
+        <FaultWatch />
         {children}
         <InstallHint lang={lang} />
         <Ringer lang={lang} />

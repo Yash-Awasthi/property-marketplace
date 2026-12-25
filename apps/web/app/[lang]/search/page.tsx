@@ -73,6 +73,14 @@ type Query = Record<string, string>;
 type Faults = Record<string, string>;
 type Raw = Record<string, string | string[] | undefined>;
 
+/** "Civil Lines in Bilaspur", as the line that offers the other places writes it. */
+function inDistrict(place: Locality, lang: Language) {
+  const hindi = lang === "hi";
+  const name = (hindi && place.nameHi) || place.nameEn;
+  const district = (hindi && place.districtHi) || place.district;
+  return pick(lang)(`${name} in ${district}`, `${district} में ${name}`);
+}
+
 /** A name with its district, which tells apart places of one name. */
 function placeLabel(place: Locality, hindi: boolean) {
   const name = (hindi && place.nameHi) || place.nameEn;
@@ -579,12 +587,7 @@ export default async function Search({ params, searchParams }: PageProps<"/[lang
           {others.map((other, index) => (
             <span key={other.id}>
               {index > 0 && ", "}
-              <a href={address({ locality: other.id })}>
-                {t(
-                  `${other.nameEn} in ${other.district}`,
-                  `${other.districtHi || other.district} में ${other.nameHi || other.nameEn}`,
-                )}
-              </a>
+              <a href={address({ locality: other.id })}>{inDistrict(other, lang)}</a>
             </span>
           ))}
           ?

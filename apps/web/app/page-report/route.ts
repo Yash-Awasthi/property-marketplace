@@ -41,6 +41,27 @@ function write(rule: unknown, page: unknown, refused: unknown) {
   seen.set(key, { count: 0, until: now + HOUR });
 }
 
+const MOST_FAULTS = 200;
+let faults = { count: 0, until: 0 };
+
+/** A fault of a page in a browser: a line in the log, and a count in the metrics of the server. */
+function fault({ name, stack, page, build }: Record<string, unknown>) {
+  const now = Date.now();
+  if (faults.until <= now) faults = { count: 0, until: now + HOUR };
+  if (++faults.count > MOST_FAULTS) return;
+  const short = (text: unknown, most: number) => String(text ?? "").slice(0, most);
+  console.warn(
+    JSON.stringify({
+      msg: "page fault",
+      name: short(name, 40).replace(/[^A-Za-z]/g, ""),
+      stack: (Array.isArray(stack) ? stack : []).slice(0, 5).map((line) => short(line, 200)),
+      page: kindOfPage(`https://site${short(page, 200)}`),
+      build: short(build, 40).replace(/[^\w.:-]/g, ""),
+    }),
+  );
+  fetch(`${process.env.API_URL ?? "http://127.0.0.1:4320"}/v1/page-faults`, { method: "POST" }).catch(() => {});
+}
+
 export async function POST(request: Request) {
   const text =
     Number(request.headers.get("content-length") ?? 0) > MOST_BYTES ? "" : await request.text().catch(() => "");
@@ -53,7 +74,9 @@ export async function POST(request: Request) {
   // Older browsers send one report, newer ones a list.
   for (const one of Array.isArray(sent) ? sent.slice(0, 20) : [sent]) {
     const old = one?.["csp-report"];
-    if (old) write(old["effective-directive"] ?? old["violated-directive"], old["document-uri"], old["blocked-uri"]);
+    if (one?.type === "page-fault") fault(one);
+    else if (old)
+      write(old["effective-directive"] ?? old["violated-directive"], old["document-uri"], old["blocked-uri"]);
     else if (one?.type === "csp-violation") {
       write(one.body?.effectiveDirective, one.body?.documentURL, one.body?.blockedURL);
     }

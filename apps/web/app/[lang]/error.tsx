@@ -1,10 +1,13 @@
 "use client";
 
 import { useParams } from "next/navigation";
+import { useEffect } from "react";
 import ui from "@/components/ui.module.css";
+import { reportFault } from "@/lib/page-fault";
 import { pick } from "@/lib/text";
 
-export default function Fault({ retry }: { error: Error; retry: () => void }) {
+export default function Fault({ error, retry }: { error: Error; retry: () => void }) {
+  useEffect(() => reportFault(error), [error]);
   const lang = useParams().lang === "hi" ? "hi" : "en";
   const t = pick(lang);
   return (

@@ -5,6 +5,8 @@ import { type Db, now, type Trx } from "../../db.ts";
 import { env } from "../../env.ts";
 import { AppError } from "../../errors.ts";
 import { change, staff } from "../../http.ts";
+import { limit } from "../../limits.ts";
+import { countPageFault } from "../../metrics.ts";
 import { company } from "../../payment-company.ts";
 import { phones } from "../../phone-calls.ts";
 import { settings, switches } from "../../settings.ts";
@@ -24,21 +26,31 @@ export async function needOn(db: Db | Trx, feature: Feature) {
 export function features(app: FastifyInstance) {
   const { db } = app;
 
-  app.get("/features", async () => ({
-    platformFee: await isOn(db, "platform_fee"),
-    advertising: await isOn(db, "advertising"),
-    maskedCalls: !!phones.get(),
-    payments: switches.payments && !!company(),
-    bulkImport: switches.bulkImport,
-    partners: switches.partners,
-    convertMedia: switches.convertMedia,
-    scans: switches.scans,
-    landRecords: switches.landRecords,
-    registeredPrices: switches.registeredPrices,
-    travelTime: switches.travelTime,
-    pushKey: env.PUSH_PUBLIC_KEY ?? null,
-    publicPlace: { version: settings.publicPlaceText, ...settings.publicPlaceWords[settings.publicPlaceText] },
-  }));
+  /** Said by the website for a fault in a browser. It is only counted; the website keeps the line. */
+  app.post("/page-faults", { config: { who: "anyone" } }, async (_request, reply) => {
+    await limit(db, "page-faults", 600, 600);
+    countPageFault();
+    return reply.status(204).send();
+  });
+
+  // The same for everybody, and asked on every page.
+  app.get("/features", async (_request, reply) =>
+    reply.header("cache-control", "public, max-age=300").send({
+      platformFee: await isOn(db, "platform_fee"),
+      advertising: await isOn(db, "advertising"),
+      maskedCalls: !!phones.get(),
+      payments: switches.payments && !!company(),
+      bulkImport: switches.bulkImport,
+      partners: switches.partners,
+      convertMedia: switches.convertMedia,
+      scans: switches.scans,
+      landRecords: switches.landRecords,
+      registeredPrices: switches.registeredPrices,
+      travelTime: switches.travelTime,
+      pushKey: env.PUSH_PUBLIC_KEY ?? null,
+      publicPlace: { version: settings.publicPlaceText, ...settings.publicPlaceWords[settings.publicPlaceText] },
+    }),
+  );
 
   app.put("/staff/features/:name", async (request) => {
     staff(request, "admin");

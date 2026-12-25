@@ -122,14 +122,41 @@ async function send<T>(path: string, request: RequestInit, signal?: AbortSignal)
   return json as T;
 }
 
+/** What is switched on is asked on every page by several parts of it, which share one answer. */
+const SHARED = "/features";
+const SHARED_FOR = 5 * 60_000;
+let shared: { until: number; answer: Promise<unknown> } | undefined;
+/** After a change of a switch the browser's own copy is passed over too. */
+let changed = false;
+
 /**
  * Calls the server. A change that got no answer is tried again with the same
  * key, so it is never done twice. A small task or a fresh check is done here,
  * and the same request is then sent again.
  */
-export async function api<T = unknown>(
+export async function api<T = unknown>(path: string, options: Options = {}): Promise<T> {
+  if (path.startsWith("/staff/features/")) {
+    shared = undefined;
+    changed = true;
+  }
+  if (path !== SHARED || (options.method ?? "GET") !== "GET") return call<T>(path, options);
+  if (!shared || shared.until < Date.now()) {
+    // One caller that leaves must not take the answer from the others, so it has no signal.
+    const answer = call<T>(path, {}, changed ? "reload" : undefined);
+    changed = false;
+    const kept = { until: Date.now() + SHARED_FOR, answer };
+    shared = kept;
+    answer.catch(() => {
+      if (shared === kept) shared = undefined;
+    });
+  }
+  return shared.answer as Promise<T>;
+}
+
+async function call<T>(
   path: string,
-  { method = "GET", body, headers, signal }: Options = {},
+  { method = "GET", body, headers, signal }: Options,
+  cache?: RequestCache,
 ): Promise<T> {
   const change = method !== "GET";
   const raw = body instanceof Blob;
@@ -144,6 +171,7 @@ export async function api<T = unknown>(
   const request: RequestInit = {
     method,
     signal,
+    cache,
     headers: sent,
     body: raw ? body : body === undefined ? undefined : JSON.stringify(body),
   };
