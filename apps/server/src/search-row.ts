@@ -1,7 +1,7 @@
 import { lock, sql, type Trx } from "./db.ts";
 import type { OfferIntent } from "./db-types.ts";
-import { and, conditions, published, source } from "./modules/search.ts";
-import { plain, soundKey } from "./names.ts";
+import { and, conditions, published, settled, source, splitWords } from "./modules/search.ts";
+import { soundKey } from "./names.ts";
 
 const INTENTS = ["sale", "rent"] as const;
 
@@ -10,10 +10,7 @@ export function wordsOf(...texts: (string | null | undefined)[]): string[] {
   const found = new Set<string>();
   for (const text of texts) {
     if (!text) continue;
-    const words = plain(text)
-      .toLowerCase()
-      .split(/[^\p{L}\p{M}\p{N}]+/u)
-      .filter(Boolean);
+    const words = splitWords(text);
     for (const word of words) found.add(word);
     // The whole name too, because people write "Shankarnagar" for "Shankar Nagar".
     for (const word of [...words, words.join("")]) {
@@ -50,7 +47,7 @@ async function factsOf(trx: Trx, ids: string[], intent: OfferIntent) {
     ), ${published(input)}
     select r.id as property_id, p.type, above.places, above.names as place_names, r.latitude, r.longitude, r.exact_place,
       p.area_sqft, p.bedrooms, r.low, r.high, r.sellers, r.offers, r.confirmed, r.published, p.status = 'frozen' as frozen,
-      r.score as order_value, p.typed_address, p.project_name,
+      ${settled(sql`r.score`)} as order_value, p.typed_address, p.project_name,
       (select array_agg(distinct a.display_name) from offer o join account a on a.id = o.seller_id
         where o.property_id = r.id and o.status = 'live' and o.seller_role = 'builder') as builders
     from ranked r join property p on p.id = r.id

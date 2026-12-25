@@ -5,9 +5,10 @@ import { saved } from "./search/saved.ts";
 import { searches } from "./search/searches.ts";
 import { sitemap } from "./search/sitemap.ts";
 
-export { and, conditions, type Filters, filters, source } from "./search/filters.ts";
-export { published } from "./search/order.ts";
+export { and, conditions, type Filters, filters, source, splitWords } from "./search/filters.ts";
+export { published, settled } from "./search/order.ts";
 export { kilometres, type Result, search, withPhotos } from "./search/query.ts";
+export { fromRows } from "./search/rows.ts";
 
 export async function searchModule(app: FastifyInstance) {
   routes(app);

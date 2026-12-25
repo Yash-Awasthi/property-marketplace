@@ -42,6 +42,15 @@ export const SORTS: Record<Exclude<Filters["sort"], "best">, RawBuilder<unknown>
 const weight = (name: (typeof FACTORS)[number]["name"]) =>
   sql`${FACTORS.find((factor) => factor.name === name)!.weight}::float8`;
 
+/**
+ * Without a distance every score is a whole number of these parts. Brought to it, equal scores are equal in every
+ * digit, however they were added up, and the id decides between them.
+ */
+export const settled = (score: RawBuilder<unknown>) => {
+  const parts = sql.raw(`${30 * FULL.freshDays}::float8`);
+  return sql`round((${score}) * ${parts}) / ${parts}`;
+};
+
 /** Every match meets every filter, so only the distance from a chosen place can tell two apart. */
 function closeness(input: Filters) {
   if (!input.near) return sql`1`;
@@ -102,7 +111,7 @@ export function published(input: Filters): RawBuilder<unknown> {
       left join checked c on c.id = f.id
       left join pictured i on i.id = f.id
     ), ranked as (
-      select *, row_number() over (order by score desc, id desc) as rank from scored
+      select *, row_number() over (order by ${input.near ? sql`score` : settled(sql`score`)} desc, id desc) as rank from scored
     )`;
 }
 
