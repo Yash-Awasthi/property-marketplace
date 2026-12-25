@@ -1,9 +1,10 @@
 import { readdir, utimes } from "node:fs/promises";
 import { join } from "node:path";
-import { afterAll, beforeAll, expect, test } from "vitest";
+import { afterAll, beforeAll, expect, test, vi } from "vitest";
 import * as clock from "../../src/clock.ts";
 import { DOWNLOAD } from "../../src/data-copy.ts";
 import { env } from "../../src/env.ts";
+import { stores } from "../../src/files.ts";
 import { tableName } from "../../src/retention.ts";
 import { type Client, startTest, type Test } from "../help.ts";
 import { maker } from "../make.ts";
@@ -221,6 +222,110 @@ test("a correction names the field and value, and staff apply it or refuse it", 
 
   const copy = await person.post("/me/data-requests", { kind: "download" });
   expect((await complete(copy.body.id)).body.code).toBe("WRONG_STEP");
+});
+
+test("a corrected number is checked by a reviewer before it counts", async () => {
+  const [person, support] = [await t.signIn("Broker with a typo"), await t.signIn("Support for numbers")];
+  await t.makeStaff(support.id, "support");
+  const paper = await make.document(person);
+  await t.owner.query(
+    `insert into verification (account_id, kind, provider, result, reference, document_id, checked_at, expires_at)
+     values ($1, 'rera_agent', 'document_review', 'passed', 'OLD-1', $2, now(), now() + interval '1 year')`,
+    [person.id, paper],
+  );
+  const correct = async (value: string) => {
+    const asked = await person.post("/me/data-requests", { kind: "correct", field: "rera_agent_number", value });
+    const done = await support.post(`/staff/data-requests/${asked.body.id}/complete`, {
+      reason: "Typed wrongly",
+      result: "applied",
+    });
+    expect(done.status).toBe(200);
+  };
+  const checks = async () =>
+    (
+      await t.owner.query(
+        "select reference, result, document_id = $2 as paper from verification where account_id = $1 order by created_at",
+        [person.id, paper],
+      )
+    ).rows;
+  await correct("NEW-2");
+  expect(await checks()).toEqual([
+    { reference: "OLD-1", result: "passed", paper: true },
+    { reference: "NEW-2", result: "pending", paper: true },
+  ]);
+  // A reviewer who has the case open does not pass a number they did not see.
+  await correct("NEW-3");
+  expect(await checks()).toEqual([
+    { reference: "OLD-1", result: "passed", paper: true },
+    { reference: "NEW-2", result: "expired", paper: true },
+    { reference: "NEW-3", result: "pending", paper: true },
+  ]);
+});
+
+const wayBack = async (name: string, contact: string) => {
+  const visitor = t.client();
+  await visitor.post("/auth/codes", { contact });
+  return visitor.post("/auth/sessions", { contact, code: t.codeFor(contact), name, adult: true });
+};
+
+test("a banned person does not come back by deleting the account", async () => {
+  const banned = await t.signIn("Banned");
+  await t.owner.query("update account set status = 'suspended' where id = $1", [banned.id]);
+  const appeal = await wayBack("Banned", banned.phone);
+  expect(appeal.body.appealOnly).toBe(true);
+  await t.owner.query("update account set delete_after = now() where id = $1", [banned.id]);
+  await clock.endAccounts(make.worker);
+  expect((await accountOf(banned.id)).status).toBe("deleted");
+  expect((await wayBack("Same person", banned.phone)).body.code).toBe("ACCOUNT_CLOSED");
+
+  // Nor by adding the number to another account.
+  const other = await t.signIn("Second account");
+  const asked = await other.post("/me/contacts", { contact: banned.phone });
+  const change = await other.post(`/me/contacts/changes/${asked.body.id}`, { code: t.codeFor(banned.phone) });
+  expect(change.body.code).toBe("ACCOUNT_CLOSED");
+
+  await t.owner.query("update banned_contact set ends_at = now() - interval '1 minute'");
+  await clock.deleteOldData(make.worker);
+  expect((await t.owner.query("select 1 from banned_contact")).rowCount).toBe(0);
+  expect((await wayBack("New holder of the number", banned.phone)).status).toBe(201);
+});
+
+test("who asks to leave again while the account is being kept leaves", async () => {
+  const seller = await t.signIn("Changes the mind twice");
+  const { offerId } = await make.live(seller);
+  await seller.post("/me/data-requests", { kind: "delete" });
+  const back = await t.signIn("Changes the mind twice", seller.phone);
+  const { rows } = await t.owner.query("select id from media where offer_id = $1", [offerId]);
+  const publicFiles = async () => {
+    let count = 0;
+    for (const { id } of rows) for await (const _ of stores.local.list(`public/${id}`)) count++;
+    return count;
+  };
+  const move = stores.local.move;
+  let asked = false;
+  const spy = vi.spyOn(stores.local, "move").mockImplementation(async (from, to) => {
+    await move(from, to);
+    if (asked || !to.startsWith("public/")) return;
+    asked = true;
+    expect((await back.post("/me/data-requests", { kind: "delete" })).status).toBe(201);
+  });
+  try {
+    await clock.endAccounts(make.worker);
+  } finally {
+    spy.mockRestore();
+  }
+  expect(asked).toBe(true);
+  expect(await publicFiles()).toBe(0);
+  const request = await t.owner.query(
+    "select completed_at from data_request where account_id = $1 and kind = 'delete' and completed_at is null",
+    [seller.id],
+  );
+  expect(request.rowCount).toBe(1);
+  const told = await t.owner.query(
+    "select 1 from notification where account_id = $1 and template = 'deletion_cancelled'",
+    [seller.id],
+  );
+  expect(told.rowCount).toBe(0);
 });
 
 test("consent is yes, no or not asked, and not asked means no", async () => {

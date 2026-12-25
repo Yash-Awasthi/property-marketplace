@@ -38,6 +38,14 @@ export async function accountOf(trx: Trx, value: string): Promise<string | null>
   return rows[0]?.id ?? null;
 }
 
+/** Refuses a contact of a banned person who deleted the account. Ask only after its code was right. */
+export async function refuseBanned(trx: Trx, value: string): Promise<void> {
+  const { rows } = await sql<{
+    banned: boolean;
+  }>`select contact_banned(${keyedHashes(value)}::bytea[]) as banned`.execute(trx);
+  if (rows[0]!.banned) throw new AppError("ACCOUNT_CLOSED");
+}
+
 /** Only inside asAccount: the signed-in person's own phone and email. */
 export async function ownContact(trx: Trx) {
   const { rows } = await sql<{ phone: Buffer | null; email: Buffer | null }>`select * from own_contact()`.execute(trx);

@@ -13,7 +13,7 @@ import { NOTICE_VERSION, settings } from "../../settings.ts";
 import { canReach, lastText } from "../../sms.ts";
 import { knownTo, sendCode, tryCode, useCode, weigh } from "./codes.ts";
 import { checkName } from "./profile.ts";
-import { accountOf, contact, language, startSession } from "./shared.ts";
+import { accountOf, contact, language, refuseBanned, startSession } from "./shared.ts";
 
 export function signIn(app: FastifyInstance) {
   const { db } = app;
@@ -75,6 +75,7 @@ export function signIn(app: FastifyInstance) {
       db.transaction().execute(async (trx) => {
         const column = body.contact.kind === "phone" ? "phoneHash" : "emailHash";
         const found = await accountOf(trx, to);
+        if (!found) await refuseBanned(trx, to);
         if (!found && !(body.name && body.adult)) throw new AppError("DETAILS_NEEDED");
         if (!found) checkName("name", body.name!);
 

@@ -13,7 +13,7 @@ import { deliverText } from "../../sms.ts";
 import { noticeText } from "../../templates.ts";
 import { CODE_MINUTES, mayText, newCode, secret, textCode, weigh } from "./codes.ts";
 import { masked } from "./fresh.ts";
-import { accountOf, contact, forget, ownContact } from "./shared.ts";
+import { accountOf, contact, forget, ownContact, refuseBanned } from "./shared.ts";
 
 /** How long the right code counts as proof, for the choice to close an empty account. */
 const CHOICE_MINUTES = 15;
@@ -40,6 +40,7 @@ async function isEmpty(trx: Trx, id: string): Promise<boolean> {
   const { rows } = await sql`
     select 1 from account a where a.id = ${id} and a.status = 'active' and not is_held(a.id)
       and not exists (select 1 from account_role r where r.account_id = a.id and r.role <> 'member')
+      and not exists (select 1 from organisation_member where account_id = a.id and left_at is null)
       and not exists (select 1 from offer where seller_id = a.id)
       and not exists (select 1 from authority where granted_by = a.id)
       and not exists (select 1 from verification where account_id = a.id)
@@ -214,6 +215,7 @@ export function contacts(app: FastifyInstance) {
       await lock(trx, person.id);
       await refuseSecond(trx, person.id, attempt.kind);
       const holder = await accountOf(trx, to!);
+      if (!holder) await refuseBanned(trx, to!);
       if (!holder || holder === person.id) return { started: await startWaiting(trx, person.id, id) };
       await trx.updateTable("contactChange").set({ confirmedAt: now }).where("id", "=", id).execute();
       return { holder };

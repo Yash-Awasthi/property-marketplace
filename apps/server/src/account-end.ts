@@ -31,6 +31,10 @@ async function closePages(trx: Trx, accountId: string) {
 export async function hideAccount(trx: Trx, accountId: string): Promise<AfterCommit> {
   await evaluateSeller(trx, accountId);
   await closePages(trx, accountId);
+  return hideFiles(trx, accountId);
+}
+
+async function hideFiles(trx: Trx, accountId: string): Promise<AfterCommit> {
   const media = await mediaOf(trx, accountId);
   const addresses: string[] = [];
   for (const id of media) {
@@ -50,11 +54,26 @@ async function addressesFor(trx: Trx, ids: string[]) {
   return rows.flatMap(addressesOf);
 }
 
-/** The person signed in again, which cleared delete_after. */
+const stays = async (trx: Trx, accountId: string) =>
+  Boolean(
+    await trx
+      .selectFrom("account")
+      .where("id", "=", accountId)
+      .where("deleteAfter", "is", null)
+      .select("id")
+      .forUpdate()
+      .executeTakeFirst(),
+  );
+
+/** The person signed in again, which cleared delete_after. Whoever asked once more since then leaves after all. */
 async function keep(db: Db, requestId: string, accountId: string): Promise<void> {
-  const media = await db.transaction().execute((trx) => mediaOf(trx, accountId));
+  const media = await db
+    .transaction()
+    .execute(async (trx) => ((await stays(trx, accountId)) ? mediaOf(trx, accountId) : null));
+  if (!media) return;
   for (const id of media) await move(`${AWAY}/${id}`, `public/${id}`);
-  await db.transaction().execute(async (trx) => {
+  const again = await db.transaction().execute(async (trx) => {
+    if (!(await stays(trx, accountId))) return hideFiles(trx, accountId);
     await sql`update property set public_until = null
       where id in (select property_id from offer where seller_id = ${accountId})`.execute(trx);
     await evaluateSeller(trx, accountId);
@@ -62,6 +81,16 @@ async function keep(db: Db, requestId: string, accountId: string): Promise<void>
     await trx.updateTable("dataRequest").set({ completedAt: now }).where("id", "=", requestId).execute();
     await notify(trx, accountId, "security", "deletion_cancelled", `kept:${requestId}`, {});
   });
+  await again?.();
+}
+
+/** The number of a banned person is not free again when the account ends, or deleting it would end the ban. */
+async function keepBanned(trx: Trx, hashes: (Buffer | null)[]): Promise<void> {
+  for (const hash of hashes) {
+    if (!hash) continue;
+    await sql`insert into banned_contact (contact_hash, ends_at) values (${hash}, now() + interval '1 year')
+      on conflict (contact_hash) do update set ends_at = excluded.ends_at`.execute(trx);
+  }
 }
 
 /** What a hold on the offer keeps goes out of public reach, and ends with the offer's period. */
@@ -125,10 +154,11 @@ async function end(db: Db, accountId: string): Promise<void> {
       .where("id", "=", accountId)
       .where("status", "!=", "deleted")
       .where("deleteAfter", "<=", now)
-      .select("id")
+      .select(["status", "phoneHash", "emailHash"])
       .forUpdate()
       .executeTakeFirst();
     if (!due) return null;
+    if (due.status === "suspended") await keepBanned(trx, [due.phoneHash, due.emailHash]);
     const offers = await trx
       .selectFrom("offer")
       .where("sellerId", "=", accountId)

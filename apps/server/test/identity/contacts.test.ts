@@ -175,6 +175,22 @@ test("when the other account is in use, only an empty one of one's own can be cl
   expect((await add(busy, used.phone)).reply.body).toMatchObject({ code: "CONTACT_USED", close: null });
 });
 
+test("an account that leads an office is not empty", async () => {
+  const chief = await t.signIn("Chief");
+  await make.verify(chief);
+  expect((await chief.post("/office", { name: "Lone Homes", kind: "builder" })).status).toBe(201);
+  // A check would keep the account by itself.
+  await t.owner.query("delete from verification where account_id = $1", [chief.id]);
+  await t.owner.query("delete from document where account_id = $1", [chief.id]);
+  const person = await t.signIn("Other account");
+  const { id, reply } = await add(person, chief.phone);
+  expect(reply.body).toMatchObject({ code: "CONTACT_USED", close: "this" });
+  expect((await person.post(`/me/contacts/changes/${id}/close-empty`, { close: "other" })).body.code).toBe(
+    "WRONG_STEP",
+  );
+  expect((await chief.get("/me")).status).toBe(200);
+});
+
 test("the contact one already has is not a change", async () => {
   const person = await t.signIn("Same");
   const reply = await person.post("/me/contacts", { contact: person.phone });

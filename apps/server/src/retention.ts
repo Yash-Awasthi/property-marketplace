@@ -112,6 +112,7 @@ export const RULES: Record<keyof DB, Rule> = {
   session: { always: true, parts: [{ due: sql`r.expires_at < now() - interval '1 year'`, held: accountHeld }] },
   securityEvent: { always: true, parts: [{ due: sql`r.recorded_at < now() - interval '1 year'`, held: accountHeld }] },
   staffAccess: simple(sql`r.expires_at < now() - interval '1 year'`),
+  bannedContact: { always: true, parts: [{ due: sql`r.ends_at < now()` }] },
   contactChange: simple(
     sql`r.created_at < now() - case when r.waiting_until is null then interval '30 days' else interval '1 year' end`,
     accountHeld,

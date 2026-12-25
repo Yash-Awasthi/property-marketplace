@@ -133,6 +133,11 @@ export interface Authority {
   revokeReason: string | null;
 }
 
+export interface BannedContact {
+  contactHash: Buffer;
+  endsAt: Timestamp;
+}
+
 export interface CallRecord {
   conversationId: string | null;
   endedAt: Timestamp | null;
@@ -1522,6 +1527,7 @@ export interface DB {
   accountStorage: AccountStorage;
   auditEvent: AuditEvent;
   authority: Authority;
+  bannedContact: BannedContact;
   callRecord: CallRecord;
   campaign: Campaign;
   campaignDay: CampaignDay;
