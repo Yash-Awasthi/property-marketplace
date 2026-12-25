@@ -47,7 +47,7 @@ test("a video goes on where it stopped when the connection comes back", async ({
 
   // These bytes are not a video, so the check refuses it and says why.
   const card = page.getByRole("listitem", { name: "Video, refused" });
-  await expect(card).toContainText("Not an MP4 or MOV video", { timeout: 40_000 });
+  await expect(card).toContainText("Not an MP4, MOV or WebM video", { timeout: 40_000 });
   await card.getByRole("button", { name: "Remove" }).click();
   await expect(card).toHaveCount(0);
   await context.close();
