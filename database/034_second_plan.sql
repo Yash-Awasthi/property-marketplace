@@ -7,6 +7,8 @@ create index property_identity_shared on property_identity (key) where kind not 
 
 alter table contact_change add column told_at timestamptz, add column tell_tries int not null default 0;
 alter table document add column page_count int;
+-- An address that fails again and again is left alone for a while.
+alter table partner_address add column failures int not null default 0, add column waits_until timestamptz;
 create index rate_limit_resets on rate_limit (resets_at);
 -- The action in the record of decisions that an appeal is about.
 alter table complaint add column about_decision text;

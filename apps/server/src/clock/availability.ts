@@ -13,8 +13,32 @@ const reminder = (age = sql`true`) =>
 
 const olderThan = (days: number) => sql<Date>`now() - make_interval(days => ${days})`;
 
+/** The clock gives this task five minutes. */
+const FOR_MS = 4 * 60_000;
+
 /** Asks sellers whether a property is still available, hides it if they do not answer, and later ends it. */
 export async function reviewAvailability(db: Db): Promise<void> {
+  const end = Date.now() + FOR_MS;
+  /** Takes one group after another, as long as they are full and there is time. */
+  const all = async (group: () => Promise<number>) => {
+    while ((await group()) === BATCH && Date.now() < end);
+  };
+  await all(() => askGroup(db));
+
+  // The pause waits for the question to be old enough, also when the worker was away.
+  const unanswered = reminder(sql`n.created_at <= now() - make_interval(hours => ${settings.pauseAfterAskHours})`);
+  await all(() => move(db, "live", "paused", settings.reconfirmDays, unanswered, "offer_paused"));
+
+  // Ended only so long after the question as after a pause on time. Other pauses are not the clock's to end.
+  const days = settings.reconfirmDays + settings.expireAfterPausedDays;
+  const askedLately = reminder(
+    sql`n.created_at > now() - make_interval(days => ${settings.expireAfterPausedDays}, hours => ${settings.pauseAfterAskHours})`,
+  );
+  const waited = sql<boolean>`offer.closed_reason = 'not_confirmed' and not ${askedLately}`;
+  await all(() => move(db, "paused", "expired", days, waited, "offer_expired"));
+}
+
+async function askGroup(db: Db): Promise<number> {
   const toAsk = await db
     .selectFrom("offer")
     .where("status", "=", "live")
@@ -25,18 +49,7 @@ export async function reviewAvailability(db: Db): Promise<void> {
     .limit(BATCH)
     .execute();
   for (const offer of toAsk) await db.transaction().execute((trx) => ask(trx, offer));
-
-  // The pause waits for the question to be old enough, also when the worker was away.
-  const unanswered = reminder(sql`n.created_at <= now() - make_interval(hours => ${settings.pauseAfterAskHours})`);
-  await move(db, "live", "paused", settings.reconfirmDays, unanswered, "offer_paused");
-
-  // Ended only so long after the question as after a pause on time. Other pauses are not the clock's to end.
-  const days = settings.reconfirmDays + settings.expireAfterPausedDays;
-  const askedLately = reminder(
-    sql`n.created_at > now() - make_interval(days => ${settings.expireAfterPausedDays}, hours => ${settings.pauseAfterAskHours})`,
-  );
-  const waited = sql<boolean>`offer.closed_reason = 'not_confirmed' and not ${askedLately}`;
-  await move(db, "paused", "expired", days, waited, "offer_expired");
+  return toAsk.length;
 }
 
 async function ask(trx: Trx, offer: { id: string; sellerId: string; key: string }) {
@@ -65,14 +78,15 @@ async function move(
   days: number,
   ready: ReturnType<typeof reminder>,
   template: string,
-) {
+): Promise<number> {
   const due = (trx: Db | Trx) =>
     trx
       .selectFrom("offer")
       .where("status", "=", from)
       .where("availabilityConfirmedAt", "<", olderThan(days))
       .where(ready);
-  for (const { id } of await due(db).select("id").limit(BATCH).execute()) {
+  const found = await due(db).select("id").limit(BATCH).execute();
+  for (const { id } of found) {
     await db.transaction().execute(async (trx) => {
       // The seller may have confirmed a moment ago.
       const still = await due(trx)
@@ -87,4 +101,5 @@ async function move(
       });
     });
   }
+  return found.length;
 }

@@ -35,6 +35,10 @@ async function settleVisits(db: Db): Promise<void> {
   });
 }
 
+/** More than start within three hours of one run. */
+const REMINDERS = 500;
+const REMINDER_KEY = sql<string>`'soon:' || visit.id || ':' || floor(extract(epoch from visit.starts_at) * 1000)::bigint`;
+
 export async function remindVisits(db: Db): Promise<void> {
   await settleVisits(db);
   const rows = await db
@@ -43,18 +47,23 @@ export async function remindVisits(db: Db): Promise<void> {
     .where("visit.status", "=", "confirmed")
     .where("visit.startsAt", ">", now)
     .where("visit.startsAt", "<", sql<Date>`now() + interval '3 hours'`)
+    .where(
+      sql<boolean>`not exists (select 1 from notification n where n.account_id in (conversation.buyer_id, conversation.seller_id) and n.dedupe_key = ${REMINDER_KEY})`,
+    )
     .select([
       "visit.id",
-      "visit.startsAt",
       "conversation.id as conversationId",
       "conversation.buyerId",
       "conversation.sellerId",
+      REMINDER_KEY.as("key"),
     ])
+    .orderBy("visit.startsAt")
+    .limit(REMINDERS)
     .execute();
   for (const visit of rows) {
     await db.transaction().execute(async (trx) => {
       for (const accountId of [visit.buyerId, visit.sellerId]) {
-        await notify(trx, accountId, "visits", "visit_soon", `soon:${visit.id}:${visit.startsAt.getTime()}`, {
+        await notify(trx, accountId, "visits", "visit_soon", visit.key, {
           conversationId: visit.conversationId,
         });
       }
