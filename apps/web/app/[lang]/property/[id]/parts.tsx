@@ -13,40 +13,70 @@ import { day, distance } from "@/lib/format";
 import { connect } from "@/lib/live";
 import type { Language } from "@/lib/site";
 import { pick } from "@/lib/text";
+import styles from "./property.module.css";
 
 const PlaceMap = dynamic(() => import("@/components/map").then((module) => module.PlaceMap), { ssr: false });
 
-/** Waits until the reader is near, so the map never slows the first screen. */
-export function PropertyMap({ lang, at, shape }: { lang: Language; at: Spot; shape: Spot[] }) {
+/** Each map load is paid for, so it waits until the reader is near or asks for it. */
+export function PropertyMap({
+  lang,
+  at,
+  shape,
+  exact = true,
+}: {
+  lang: Language;
+  at: Spot;
+  shape: Spot[];
+  /** False: `at` is the middle of the locality. */
+  exact?: boolean;
+}) {
   const t = pick(lang);
   const ref = useRef<HTMLDivElement>(null);
-  const [near, setNear] = useState(false);
+  const [mounted, setMounted] = useState(false);
+  const [wanted, setWanted] = useState(false);
   useEffect(() => {
-    const watch = new IntersectionObserver(([entry]) => entry?.isIntersecting && setNear(true), {
+    setMounted(true);
+    if (typeof IntersectionObserver === "undefined") return;
+    const watch = new IntersectionObserver(([entry]) => entry?.isIntersecting && setWanted(true), {
       rootMargin: "300px",
     });
     watch.observe(ref.current!);
     return () => watch.disconnect();
   }, []);
-  const [points] = useState([{ id: null, at, label: t("Here", "यहाँ") }]);
+  const zoom = exact ? 16 : 14;
+  const [points] = useState([{ id: null, at, label: exact ? t("Here", "यहाँ") : t("Locality", "इलाका") }]);
+  const spot = `${at[1]}/${at[0]}`;
   return (
-    <div ref={ref} style={{ minHeight: 380 }}>
-      {near && (
+    <div ref={ref} style={{ minHeight: mounted ? 380 : undefined }}>
+      {wanted ? (
         <PlaceMap
           lang={lang}
           center={at}
-          zoom={16}
+          zoom={zoom}
           shape={shape}
           points={points}
-          label={t("Map with the exact place", "सही जगह का नक्शा")}
+          label={exact ? t("Map with the exact place", "सही जगह का नक्शा") : t("Map of the locality", "इलाके का नक्शा")}
         />
+      ) : (
+        mounted && (
+          <button type="button" className={`${ui.button} ${ui.quiet}`} onClick={() => setWanted(true)}>
+            {t("Show the map", "नक्शा दिखाएँ")}
+          </button>
+        )
       )}
       <a
-        href={`https://www.openstreetmap.org/?mlat=${at[1]}&mlon=${at[0]}#map=17/${at[1]}/${at[0]}`}
+        className={styles.rera}
+        href={
+          exact
+            ? `https://www.openstreetmap.org/?mlat=${at[1]}&mlon=${at[0]}#map=17/${spot}`
+            : `https://www.openstreetmap.org/#map=${zoom}/${spot}`
+        }
         rel="noreferrer"
         target="_blank"
       >
-        {t("Open in a full map", "पूरे नक्शे में खोलें")} ({at[1].toFixed(5)}, {at[0].toFixed(5)})
+        {exact
+          ? `${t("Open in a full map", "पूरे नक्शे में खोलें")} (${at[1].toFixed(5)}, ${at[0].toFixed(5)})`
+          : t("Open a map of the locality", "इलाके का नक्शा खोलें")}
       </a>
     </div>
   );
@@ -143,6 +173,7 @@ export function MyPlace({ lang, id }: { lang: Language; id: string }) {
   const t = pick(lang);
   const [place, setPlace] = useKept<Chosen | null>("my-place", null);
   const [metres, setMetres] = useState<number | null>(null);
+  const [failed, setFailed] = useState<"refused" | "unknown" | "distance" | null>(null);
   useEffect(() => {
     if (!place) return;
     const stop = new AbortController();
@@ -150,21 +181,33 @@ export function MyPlace({ lang, id }: { lang: Language; id: string }) {
       `/properties/${id}/distances?latitude=${place.latitude}&longitude=${place.longitude}`,
       { signal: stop.signal },
     ).then(
-      (reply) => setMetres(reply.chosen?.metres ?? null),
-      () => {},
+      (reply) => {
+        setMetres(reply.chosen?.metres ?? null);
+        setFailed(null);
+      },
+      () => {
+        if (stop.signal.aborted) return;
+        setMetres(null);
+        setFailed("distance");
+      },
     );
     return () => stop.abort();
   }, [id, place]);
-  const here = () =>
-    navigator.geolocation?.getCurrentPosition(
+  const here = () => {
+    setFailed(null);
+    if (!navigator.geolocation) return setFailed("unknown");
+    navigator.geolocation.getCurrentPosition(
       ({ coords }) =>
         setPlace({
           name: t("Where I was", "जहाँ मैं था/थी"),
           latitude: Number(coords.latitude.toFixed(4)),
           longitude: Number(coords.longitude.toFixed(4)),
         }),
-      () => {},
+      // 1 is a refusal. Anything else means the device could not tell.
+      (problem) => setFailed(problem.code === 1 ? "refused" : "unknown"),
+      { timeout: 15_000 },
     );
+  };
   return (
     <details>
       <summary>
@@ -190,6 +233,17 @@ export function MyPlace({ lang, id }: { lang: Language; id: string }) {
         <button type="button" className={`${ui.button} ${ui.quiet}`} onClick={here}>
           {t("Use where I am now", "मेरी अभी की जगह लें")}
         </button>
+        <p role="status">
+          {failed === "refused" &&
+            t(
+              "Your browser did not share your location. Allow it in the browser settings, or type a place above.",
+              "आपके ब्राउज़र ने आपकी जगह नहीं बताई। ब्राउज़र की सेटिंग में अनुमति दें, या ऊपर कोई जगह लिखें।",
+            )}
+          {failed === "unknown" &&
+            t("Your location could not be found. Type a place above.", "आपकी जगह पता नहीं चल सकी। ऊपर कोई जगह लिखें।")}
+          {failed === "distance" &&
+            t("The distance could not be worked out. Try again.", "दूरी पता नहीं चल सकी। फिर कोशिश करें।")}
+        </p>
         {place && (
           <a href={`/${lang}/search?near=${place.longitude},${place.latitude}&within=5`}>
             {t(`Search within 5 km of ${place.name}`, `${place.name} से 5 कि.मी. में खोजें`)}
@@ -262,12 +316,25 @@ export function Contact({ lang, offerId, name }: { lang: Language; offerId: stri
     `contact:${offerId}`,
     t("Is this still available? I would like to see it.", "क्या यह अभी उपलब्ध है? मैं इसे देखना चाहता/चाहती हूँ।"),
   );
-  const [id] = useState(() => (typeof crypto === "undefined" ? "" : crypto.randomUUID()));
+  // The same text sent again keeps its id, so a lost answer never makes two messages.
+  const sent = useRef<{ text: string; id: string }>(null);
+  const box = useRef<HTMLTextAreaElement>(null);
   const { busy, error, run } = useAction();
+  const anchor = `contact-${offerId}`;
+  useEffect(() => {
+    const asked = () => location.hash === `#${anchor}` && looksSignedIn() && setOpen(true);
+    asked();
+    window.addEventListener("hashchange", asked);
+    return () => window.removeEventListener("hashchange", asked);
+  }, [anchor]);
+  useEffect(() => {
+    if (open) box.current?.focus();
+  }, [open]);
   if (!open) {
     return (
       <button
         type="button"
+        id={anchor}
         className={ui.button}
         onClick={() => (looksSignedIn() ? setOpen(true) : location.assign(signInPath(lang)))}
       >
@@ -278,9 +345,12 @@ export function Contact({ lang, offerId, name }: { lang: Language; offerId: stri
   }
   return (
     <form
+      id={anchor}
       className={ui.stack}
       onSubmit={async (event) => {
         event.preventDefault();
+        if (sent.current?.text !== text) sent.current = { text, id: crypto.randomUUID() };
+        const { id } = sent.current;
         const reply = await run(() =>
           api<{ id: string }>(`/offers/${offerId}/conversations`, {
             method: "POST",
@@ -300,6 +370,7 @@ export function Contact({ lang, offerId, name }: { lang: Language; offerId: stri
         {(field) => (
           <textarea
             {...field}
+            ref={box}
             value={text}
             maxLength={4000}
             required

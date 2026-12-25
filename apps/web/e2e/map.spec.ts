@@ -1,0 +1,167 @@
+import { AxeBuilder } from "@axe-core/playwright";
+import { expect, type Page, test } from "@playwright/test";
+
+// The build has no key, so on localhost it draws the stand-in map.
+const keyed = Boolean(process.env.MAP_SUPPLIER && process.env.MAP_KEY);
+const SEARCH = "/en/search?intent=sale&view=map";
+const drawn = (page: Page) => page.locator("[data-map=stand-in]");
+const surface = (page: Page) => page.getByRole("application", { name: "Map of the results" });
+
+const GROUPS = [
+  { latitude: 21.2514, longitude: 81.6296, count: 7, low: 100_000_000, id: null, exact: true },
+  {
+    latitude: 21.2516,
+    longitude: 81.6299,
+    count: 1,
+    low: 200_000_000,
+    id: "00000000-0000-7000-8000-000000000001",
+    exact: true,
+  },
+];
+
+test.describe("the stand-in map", () => {
+  test.skip(keyed, "the build has the supplier's map");
+
+  test("appears on the built site", async ({ page }) => {
+    const errors: string[] = [];
+    page.on("console", (message) => message.type() === "error" && errors.push(message.text()));
+    await page.goto(SEARCH);
+    await expect(drawn(page)).toBeVisible();
+    await expect(drawn(page)).toHaveAttribute("data-zoom", "12");
+    const { violations } = await new AxeBuilder({ page }).analyze();
+    expect(violations.map((fault) => `${fault.id}: ${fault.nodes[0]?.html}`)).toEqual([]);
+    expect(errors).toEqual([]);
+  });
+
+  test("is moved, zoomed and drawn on with keys only", async ({ page }) => {
+    await page.goto(SEARCH);
+    await expect(drawn(page)).toHaveAttribute("data-center", /\d/);
+    const start = (await drawn(page).getAttribute("data-center"))!;
+    await surface(page).focus();
+    await page.keyboard.press("ArrowRight");
+    await expect(drawn(page)).not.toHaveAttribute("data-center", start);
+    await page.keyboard.press("+");
+    await expect(drawn(page)).toHaveAttribute("data-zoom", "13");
+    await page.keyboard.press("-");
+    await expect(drawn(page)).toHaveAttribute("data-zoom", "12");
+
+    await page.getByRole("button", { name: "Draw an area" }).press("Enter");
+    await surface(page).focus();
+    for (const key of ["ArrowRight", "ArrowUp", "ArrowLeft"]) {
+      await page.keyboard.press("Enter");
+      await page.keyboard.press(`Shift+${key}`);
+    }
+    const inside = page.getByRole("link", { name: "Search inside this shape" });
+    await expect(inside).toHaveAttribute("href", /shape=(-?[\d.]+,-?[\d.]+;?){3}$/);
+    await page.keyboard.press("Backspace");
+    await expect(inside).toHaveCount(0);
+  });
+
+  test("has buttons that move and zoom", async ({ page }) => {
+    await page.goto(SEARCH);
+    await page.getByRole("button", { name: "Zoom in", exact: true }).click();
+    await expect(drawn(page)).toHaveAttribute("data-zoom", "13");
+    const start = (await drawn(page).getAttribute("data-center"))!;
+    await page.getByRole("button", { name: "Move north" }).press("Enter");
+    await expect(drawn(page)).not.toHaveAttribute("data-center", start);
+  });
+
+  test("opens groups and lists the same places", async ({ page }) => {
+    await page.route("**/v1/search/map?**", (route) => route.fulfill({ json: { items: GROUPS } }));
+    await page.goto(SEARCH);
+    await page.getByText("Places on the map (2)").click();
+    await expect(page.locator("details li").getByRole("link", { name: /₹/ })).toHaveAttribute(
+      "href",
+      `/en/property/${GROUPS[1]!.id}`,
+    );
+    await page.getByRole("button", { name: "7 properties together: zoom in" }).press("Enter");
+    await expect(drawn(page)).toHaveAttribute("data-zoom", "14");
+    await expect(drawn(page)).toHaveAttribute("data-center", "81.62960,21.25140");
+    await expect(surface(page)).toBeFocused();
+  });
+
+  test("places the pin of a new listing with keys", async ({ page }) => {
+    await page.addInitScript(() => {
+      const place = { id: "1", nameEn: "Tekari", nameHi: null, latitude: 21.2514, longitude: 81.6296 };
+      const form = {
+        intent: "sale",
+        type: "plot",
+        role: "owner",
+        place,
+        address: "",
+        pinCode: "",
+        at: [81.6296, 21.2514],
+        from: "map",
+        areaValue: "",
+        areaUnit: "sqft",
+        bedrooms: "",
+        boundary: [],
+        identity: {},
+        details: {},
+      };
+      localStorage.setItem("list-form", JSON.stringify(form));
+      localStorage.setItem("list-step", "2");
+    });
+    await page.goto("/en/list");
+    const longitude = page.getByLabel("Longitude");
+    await expect(drawn(page)).toBeVisible();
+    await page.getByRole("application", { name: "Map for placing the pin" }).focus();
+    await page.keyboard.press("ArrowRight");
+    await expect.poll(async () => Number(await longitude.inputValue())).toBeGreaterThan(81.6296);
+  });
+
+  for (const [fault, why] of [
+    ["down", "the supplier is down"],
+    ["silent", "the key is refused or the budget is used up"],
+  ] as const) {
+    test(`keeps the list when ${why}`, async ({ page }) => {
+      await page.addInitScript((value) => Object.assign(window, { mapFault: value }), fault);
+      await page.goto(SEARCH);
+      await expect(page.getByText("The map could not be loaded.")).toBeVisible({ timeout: 25_000 });
+      await expect(surface(page)).toBeHidden();
+      await expect(page.locator("article").first()).toBeVisible();
+    });
+  }
+
+  test("shows the list only, without a key, at any other address", async ({ page, baseURL }) => {
+    await page.goto(`${baseURL!.replace("localhost", "127.0.0.1")}${SEARCH}`);
+    await expect(page.getByText("The map is not available now.")).toBeVisible();
+    await expect(drawn(page)).toHaveCount(0);
+    await expect(page.locator("article").first()).toBeVisible();
+  });
+});
+
+/**
+ * Pictures along the northern and eastern border. The stored pictures are accepted only after a
+ * person has compared each one with the official map of the Survey of India; a difference stops
+ * the release.
+ */
+test.describe("the official border", () => {
+  test.skip(!keyed, "needs a build with the supplier's key");
+
+  const PLACES = [
+    ["ladakh-north", 77.8, 35.5],
+    ["aksai-chin", 79.3, 35.2],
+    ["kashmir-west", 73.9, 34.4],
+    ["uttarakhand", 80.2, 30.4],
+    ["sikkim", 88.6, 27.9],
+    ["arunachal-west", 92.1, 27.8],
+    ["arunachal-east", 96.6, 28.3],
+    ["nagaland-east", 95.0, 26.3],
+  ] as const;
+
+  for (const [name, longitude, latitude] of PLACES) {
+    test(name, async ({ page }) => {
+      const box = [longitude - 0.01, latitude - 0.01, longitude + 0.01, latitude + 0.01].join(",");
+      await page.route("**/v1/search/map?**", (route) => route.fulfill({ json: { items: [] } }));
+      await page.goto(`${SEARCH}&box=${box}`);
+      const frame = surface(page);
+      await frame.focus();
+      for (let zoom = 14; zoom >= 8; zoom--) {
+        await page.waitForLoadState("networkidle");
+        if (zoom <= 12) await expect(frame).toHaveScreenshot(`${name}-${zoom}.png`);
+        await page.keyboard.press("-");
+      }
+    });
+  }
+});

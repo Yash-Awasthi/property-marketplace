@@ -2,7 +2,6 @@
 
 import { type FormEvent, useEffect, useState } from "react";
 import { Badge, Problem, Waiting } from "@/components/forms";
-import { Ringer } from "@/components/ringer";
 import ui from "@/components/ui.module.css";
 import { useAction, useLoad } from "@/components/use";
 import { api } from "@/lib/api";
@@ -43,7 +42,6 @@ export function Messages({ lang }: SectionProps) {
   };
   return (
     <>
-      <Ringer lang={lang} />
       <h1>{t("Messages", "संदेश")}</h1>
       <div className={ui.section}>
         <search>

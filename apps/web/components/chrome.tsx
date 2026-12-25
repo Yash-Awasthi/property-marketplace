@@ -1,8 +1,9 @@
 import type { Copy } from "@/lib/copy";
 import { type Language, SITE_NAME } from "@/lib/site";
 import { pick } from "@/lib/text";
-import { AccountLink } from "./account-link";
+import { AccountLink, AccountMark, AccountState } from "./account-link";
 import styles from "./chrome.module.css";
+import { LanguageLink } from "./language-link";
 
 export function Header({ copy, lang, path = "" }: { copy: Copy; lang: Language; path?: string }) {
   const other = lang === "en" ? "hi" : "en";
@@ -17,7 +18,7 @@ export function Header({ copy, lang, path = "" }: { copy: Copy; lang: Language; 
     ["list", copy.nav.list],
   ];
   return (
-    <>
+    <AccountState lang={lang}>
       <a className={styles.skip} href="#content">
         {copy.skip}
       </a>
@@ -37,9 +38,9 @@ export function Header({ copy, lang, path = "" }: { copy: Copy; lang: Language; 
             </a>
           ))}
           <AccountLink lang={lang} />
-          <a href={`/${other}${path}`} hrefLang={other} lang={other}>
+          <LanguageLink to={other} path={path}>
             {copy.nav.otherLanguage}
-          </a>
+          </LanguageLink>
           <details className={styles.menu}>
             <summary>{t("Menu", "मेन्यू")}</summary>
             <div>
@@ -51,8 +52,9 @@ export function Header({ copy, lang, path = "" }: { copy: Copy; lang: Language; 
             </div>
           </details>
         </nav>
+        <AccountMark lang={lang} />
       </header>
-    </>
+    </AccountState>
   );
 }
 
