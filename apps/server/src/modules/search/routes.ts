@@ -1,13 +1,22 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
+import { asSystem } from "../../acting.ts";
 import { type Db, type RawBuilder, sql } from "../../db.ts";
 import { AppError } from "../../errors.ts";
-import { settings } from "../../settings.ts";
+import { filtersOff, settings } from "../../settings.ts";
 import { pickAdvert } from "../commerce.ts";
-import { and, conditions, type Filters, filters, number, source } from "./filters.ts";
+import { facetCounts } from "./facets.ts";
+import { and, conditions, FACETS, type Filters, filters, number, source } from "./filters.ts";
 import { count, countOf, search } from "./query.ts";
 import { fromRows, rowMap } from "./rows.ts";
 import { findNamed, understand } from "./words.ts";
+
+/** A filter that is switched off changes nothing, so an old link still works. */
+function read(query: unknown): Filters {
+  const input = filters.parse(query);
+  for (const facet of FACETS) if (filtersOff.has(facet)) delete input[facet];
+  return input;
+}
 
 const EMPTY = { sort: undefined, within: undefined, intent: undefined };
 
@@ -33,7 +42,8 @@ async function whatToRelax(db: Db, input: Filters) {
   const counts = set.map(
     (key, at) => sql`(${countOf({ ...input, [key]: undefined }, rows)}) as ${sql.raw(`without${at}`)}`,
   );
-  const found = (await sql<Record<string, number>>`select ${sql.join(counts)}`.execute(db)).rows[0]!;
+  const query = sql<Record<string, number>>`select ${sql.join(counts)}`;
+  const found = (await asSystem(() => query.execute(db))).rows[0]!;
   const tries = set.map((filter, at) => ({ filter, results: found[`without${at}`]! }));
   return tries.sort((a, b) => b.results - a.results)[0]!;
 }
@@ -70,7 +80,7 @@ export function routes(app: FastifyInstance) {
     } = z
       .looseObject({ limit: number.int().min(1).max(50).default(20), after: number.int().min(0).max(most).default(0) })
       .parse(request.query);
-    const input = filters.parse(rest);
+    const input = read(rest);
     const counted = count(db, input);
     const [items, total, advert] = await Promise.all([
       search(db, input, Math.min(take, most - after), after, [], undefined, counted),
@@ -92,6 +102,12 @@ export function routes(app: FastifyInstance) {
     };
   });
 
+  /** How many results each choice of the further filters would give. */
+  app.get("/search/facets", { config: { reads: "search" } }, async (request) => ({
+    counts: await facetCounts(db, read(request.query)),
+    most,
+  }));
+
   /** How a search written in words is understood, as filters that the caller then sends. */
   app.get("/search/words", { config: { reads: "search" } }, async (request) => {
     const { q } = z.strictObject({ q: z.string().trim().max(200) }).parse(request.query);
@@ -100,7 +116,7 @@ export function routes(app: FastifyInstance) {
 
   app.get("/search/map", async (request) => {
     const { zoom, ...rest } = z.looseObject({ zoom: number.min(3).max(22) }).parse(request.query);
-    const input = filters.parse(rest);
+    const input = read(rest);
     if (!input.box && !input.shape) {
       throw new AppError("BAD_REQUEST", {
         fields: { box: "Send the visible area" },
@@ -121,7 +137,7 @@ export function routes(app: FastifyInstance) {
       ) found
       group by floor(longitude / ${size}), floor(latitude / ${size})`;
     const query = (await fromRows(db)) ? rowMap(input, Math.round(Math.log2(360 / size))) : live;
-    const { rows } = await (query as RawBuilder<Group>).execute(db);
+    const { rows } = await asSystem(() => (query as RawBuilder<Group>).execute(db));
     // The area that holds what was counted, which a link to the list can ask for. These points are public.
     const items = rows.map(({ west, south, east, north, ...group }) => ({
       ...group,

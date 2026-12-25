@@ -5,8 +5,8 @@ import { saved } from "./search/saved.ts";
 import { searches } from "./search/searches.ts";
 import { sitemap } from "./search/sitemap.ts";
 
-export { and, conditions, type Filters, filters, source, splitWords } from "./search/filters.ts";
-export { newer, published, settled } from "./search/order.ts";
+export { and, conditions, type Filters, filters, seenByStaff, source, splitWords } from "./search/filters.ts";
+export { newer, published, settled, withTimes } from "./search/order.ts";
 export { kilometres, type Result, search, withPhotos } from "./search/query.ts";
 export { fromRows } from "./search/rows.ts";
 
