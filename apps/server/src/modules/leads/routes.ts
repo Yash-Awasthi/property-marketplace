@@ -127,6 +127,17 @@ export function routes(app: FastifyInstance) {
     });
   });
 
+  /** The state follows the chat again, from the next run of the clock. */
+  app.delete("/leads/:id/state", { config: { who: "restricted" } }, async (request) => {
+    signedIn(request);
+    const { id } = idParam.parse(request.params);
+    return change(request, async (trx, person) => {
+      await sellerOf(trx, person, id);
+      await trx.updateTable("lead").set({ byHand: false }).where("conversationId", "=", id).execute();
+      return { byHand: false };
+    });
+  });
+
   const notes = (trx: Trx) =>
     trx
       .selectFrom("leadNote")

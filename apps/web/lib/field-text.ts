@@ -76,6 +76,7 @@ export const FIELD_TEXTS = {
   nothing_changed: ["Nothing was changed", "कुछ बदला नहीं गया"],
 
   time_soon: ["Choose a time in the next {days} days", "अगले {days} दिनों में कोई समय चुनें"],
+  photo_used: ["A photo is part of another entry already", "एक फ़ोटो पहले से किसी दूसरी प्रविष्टि में है"],
   time_past: ["Choose a time that has not passed", "वह समय चुनें जो बीता न हो"],
   subject_needed: ["Say what you are reporting", "बताएँ कि शिकायत किस बारे में है"],
   reason_needed: ["Choose or write a reason", "कारण चुनें या लिखें"],
