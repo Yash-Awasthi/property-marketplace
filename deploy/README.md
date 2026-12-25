@@ -17,7 +17,7 @@ For Linux servers with Debian 13 or Ubuntu 24.04 (systemd 254 or newer). They ha
 
 1. Install Node.js 26, pnpm, the PostgreSQL 18 client, PgBouncer, Caddy, ClamAV, coturn and curl. Create the user `marketplace` and the folders `/var/lib/marketplace`, `/var/log/marketplace`, `/srv/releases`, `/srv/static` and `/srv/drain`. Unpack the release package into `/srv/marketplace`.
 2. On the database: a UTF-8 locale and an owner. After the first migration, the logins `api` and `worker` in the roles `marketplace_app` and `marketplace_worker`, each with the two limits in servers/README.md.
-3. Fill `site.env`, `/etc/marketplace/web.env` (root only, mode 600) and `/etc/marketplace/owner.env`. `web.env` has `SITE_URL`, `SITE_NAME`, `SMS_PROVIDER`, `EMAIL_PROVIDER`, `MAP_SUPPLIER`, `MAP_KEY`, the two `STORE_` addresses and `REFRESH_SECRET`, with quotes around a value that has spaces. `manage keys` prints the secret keys. Run `manage backup-keys` on another computer and bring only the public key to the server.
+3. Fill `site.env`, `/etc/marketplace/web.env` (root only, mode 600) and `/etc/marketplace/owner.env`. `web.env` has `SITE_URL`, `SITE_NAME`, `SMS_PROVIDER`, `EMAIL_PROVIDER`, `MAP_SUPPLIER`, `MAP_KEY`, the two `STORE_` addresses, `REFRESH_SECRET` and `PAGE_POLICY`, with quotes around a value that has spaces. `manage keys` prints the secret keys. Run `manage backup-keys` on another computer and bring only the public key to the server.
 4. `pnpm install --frozen-lockfile`, `manage migrate`, then build the website with `web.env` set. With an https address the build stops while a legal text is a draft. Copy `apps/web/.next/static/.` to `/srv/static/`.
 5. Write `/etc/caddy/site.env` with `PRIVATE_ADDRESS` and `GATES`, and load it with `systemctl edit caddy`: `[Service]` and `EnvironmentFile=/etc/caddy/site.env`.
 6. `systemctl enable --now marketplace-api@4320 marketplace-api@4321 marketplace-worker marketplace-media marketplace-web`, and the backup timer on the first server. Take one backup by hand and restore it on another machine before real people use the site.
@@ -99,3 +99,13 @@ You need the backup folder (or a copy of it), `BACKUP_PRIVATE_KEY`, and the site
 8. It ends with "Every check passed" and the number of accounts it deleted again. A line "Named in the database but not in the backup" names a file that was already lost when the backup was made. Note these.
 9. Remove the secrets: `sudo shred -u /root/restore.env`.
 10. Only now create the logins `api` and `worker`, run `manage migrate`, build the website and start the services, as in the order above.
+
+## Page policy
+
+A page may run only our own scripts, and those written into it only with a number that is new for each visit (`apps/web/proxy.ts`). Set `PAGE_POLICY=report` in `web.env` for the first release: browsers then only report what they would refuse. Read the reports with
+
+```sh
+journalctl -u marketplace-web --since -7d | grep "page policy broken"
+```
+
+After seven days without a line from our own pages, take the setting out and restart the website. Putting it back is the way back.
