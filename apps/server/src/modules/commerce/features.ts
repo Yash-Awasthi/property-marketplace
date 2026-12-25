@@ -37,6 +37,7 @@ export function features(app: FastifyInstance) {
     recentlySeen: switches.recentlySeen,
     landRecords: switches.landRecords,
     registeredPrices: switches.registeredPrices,
+    travelTime: switches.travelTime,
     pushKey: env.PUSH_PUBLIC_KEY ?? null,
   }));
 

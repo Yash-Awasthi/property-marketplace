@@ -40,10 +40,14 @@ export function supplierSlot<T extends { name: string }>(slot: {
       stoppedUntil = 0;
     },
     /** Null when the supplier is down, slow or wrong. */
-    async ask<R>(shape: z.ZodType<R>, run: (signal: AbortSignal) => Promise<unknown>): Promise<R | null> {
+    async ask<R>(
+      shape: z.ZodType<R>,
+      run: (signal: AbortSignal) => Promise<unknown>,
+      tries = limits.tries,
+    ): Promise<R | null> {
       if (stoppedUntil > Date.now()) return null;
       let fault = "down";
-      for (let turn = 0; turn < limits.tries; turn++) {
+      for (let turn = 0; turn < tries; turn++) {
         try {
           const read = shape.safeParse(await withinTime(run));
           if (read.success) {

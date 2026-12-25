@@ -42,7 +42,7 @@ interface Wrong {
 const COLUMNS = {
   locality:
     "code, old_code, kind, state, district, tehsil, name_en, name_hi, aliases, latitude, longitude, radius_km, pin_codes, parent",
-  landmark: "kind, name_en, name_hi, latitude, longitude, source",
+  landmark: "kind, name_en, name_hi, latitude, longitude, source, licence, seen_on",
 };
 
 const fieldNames = (t: Pick): Record<string, string> => ({

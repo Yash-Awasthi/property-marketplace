@@ -13,6 +13,7 @@ import { Audit, StateRules, Switches } from "./admin";
 import { Around, Decide } from "./decide";
 import { DataRequestRow, Incidents, Orders, SecurityLog } from "./duties";
 import { LandDifferenceRow, LandRecordForm, Merges, People, Plans, Professionals } from "./more";
+import { Numbers } from "./numbers";
 import { PlaceImports } from "./places";
 import { ApprovalRow } from "./queues/approvals";
 import { AuthorityRow } from "./queues/authority";

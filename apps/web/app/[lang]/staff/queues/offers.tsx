@@ -3,7 +3,7 @@
 import dynamic from "next/dynamic";
 import { useState } from "react";
 import ui from "@/components/ui.module.css";
-import { area } from "@/lib/format";
+import { area, day, distance } from "@/lib/format";
 import type { Language } from "@/lib/site";
 import { checkName, pick, reasonText, typeName } from "@/lib/text";
 import { Decide } from "../decide";
@@ -32,6 +32,17 @@ export function OfferRow({ lang, row, done }: { lang: Language; row: Row; done: 
           [t("RERA number", "रेरा नंबर"), row.details?.identity?.reraNumber ?? row.details?.noReraReason],
         ]}
       />
+      {row.hint && (
+        <p className={ui.note}>
+          {row.hint.metres === null
+            ? t("The map supplier does not find the typed address.", "नक्शे की सेवा को लिखा हुआ पता नहीं मिलता।")
+            : t(
+                `The map supplier places the typed address ${distance(row.hint.metres, lang)} from the pin.`,
+                `नक्शे की सेवा के अनुसार लिखा पता निशान से ${distance(row.hint.metres, lang)} दूर है।`,
+              )}{" "}
+          {t("Asked on", "पूछने की तारीख")} {day(row.hint.askedAt, lang)}. {t("Only a hint.", "यह सिर्फ़ संकेत है।")}
+        </p>
+      )}
       {map ? (
         <PlaceMap
           lang={lang}

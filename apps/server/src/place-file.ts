@@ -100,6 +100,11 @@ const landmark = z
     latitude,
     longitude,
     source: z.string().min(3).max(200),
+    licence: optional,
+    seen_on: z
+      .literal("")
+      .transform(() => null)
+      .or(z.iso.date()),
   })
   .transform((row) => ({
     kind: row.kind,
@@ -108,13 +113,25 @@ const landmark = z
     latitude: row.latitude,
     longitude: row.longitude,
     source: row.source,
+    licence: row.licence,
+    seenOn: row.seen_on,
   }));
 
 export type LocalityRow = z.output<typeof locality> & { line: number };
 export type LandmarkRow = z.output<typeof landmark> & { line: number };
 
 /** The columns a file may leave out. */
-const MAY_LACK = new Set(["old_code", "tehsil", "name_hi", "aliases", "radius_km", "pin_codes", "parent"]);
+const MAY_LACK = new Set([
+  "old_code",
+  "tehsil",
+  "name_hi",
+  "aliases",
+  "radius_km",
+  "pin_codes",
+  "parent",
+  "licence",
+  "seen_on",
+]);
 const COLUMNS = {
   locality: Object.keys(locality.in.shape),
   landmark: Object.keys(landmark.in.shape),

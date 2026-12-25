@@ -163,7 +163,7 @@ async function compareLandmarks(trx: Trx, rows: LandmarkRow[]): Promise<Differen
   const found = await trx
     .selectFrom("place")
     .where(sql<boolean>`lower(name_en) = any(${names}::text[])`)
-    .select(["id", "kind", "nameEn", "nameHi", "latitude", "longitude", "source"])
+    .select(["id", "kind", "nameEn", "nameHi", "latitude", "longitude", "source", "licence", "seenOn"])
     .execute();
   const result: Differences<Landmark> = {
     added: [],
@@ -192,8 +192,10 @@ async function compareLandmarks(trx: Trx, rows: LandmarkRow[]): Promise<Differen
     }
     taken.add(old.id);
     const { id, ...before } = old as Landmark & { id: string };
-    if (differs(before, after, ["nameEn", "nameHi", "latitude", "longitude", "source"])) {
-      result.changed.push({ id, before, after });
+    // A file without these columns leaves what is known.
+    const next = { ...after, licence: after.licence ?? before.licence, seenOn: after.seenOn ?? before.seenOn };
+    if (differs(before, next, ["nameEn", "nameHi", "latitude", "longitude", "source", "licence", "seenOn"])) {
+      result.changed.push({ id, before, after: next });
     } else result.same++;
   }
   return result;
@@ -205,7 +207,7 @@ const compare = (trx: Trx, kind: Kind, rows: unknown): Promise<Differences<Place
 const records = (rows: unknown[]) => sql`jsonb_to_recordset(${JSON.stringify(rows)}::jsonb) as r(
   id uuid, "code" text, "kind" text, "state" text, "district" text, "tehsil" text, "nameEn" text, "nameHi" text,
   "aliases" text[], "latitude" float8, "longitude" float8, "radiusKm" numeric, "pinCodes" text[], "parent" text,
-  "searchKeys" text, "provisional" boolean, "source" text)`;
+  "searchKeys" text, "provisional" boolean, "source" text, "licence" text, "seenOn" date)`;
 
 /** The values of changed places, as they should now be. */
 async function writeLocalities(trx: Trx, rows: (Place & { id: string })[]) {
@@ -239,7 +241,8 @@ async function addLocalities(trx: Trx, found: Differences<Place>, importId: numb
 
 async function writeLandmarks(trx: Trx, rows: (Landmark & { id: string })[]) {
   await sql`update place p set name_en = r."nameEn", name_hi = r."nameHi", latitude = r."latitude",
-    longitude = r."longitude", source = r."source" from ${records(rows)} where p.id = r.id`.execute(trx);
+    longitude = r."longitude", source = r."source", licence = r."licence",
+    seen_on = r."seenOn" from ${records(rows)} where p.id = r.id`.execute(trx);
 }
 
 async function addLandmarks(trx: Trx, found: Differences<Landmark>, importId: number) {
@@ -247,8 +250,9 @@ async function addLandmarks(trx: Trx, found: Differences<Landmark>, importId: nu
     trx,
     found.changed.map(({ id, after }) => ({ ...after, id })),
   );
-  await sql`insert into place (kind, name_en, name_hi, latitude, longitude, source, import_id)
-    select r."kind", r."nameEn", r."nameHi", r."latitude", r."longitude", r."source", ${importId}
+  await sql`insert into place (kind, name_en, name_hi, latitude, longitude, source, licence, seen_on, import_id)
+    select r."kind", r."nameEn", r."nameHi", r."latitude", r."longitude", r."source", r."licence", r."seenOn",
+      ${importId}
     from ${records(found.added)}`.execute(trx);
 }
 
