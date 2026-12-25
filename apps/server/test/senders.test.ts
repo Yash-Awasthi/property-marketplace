@@ -224,7 +224,8 @@ async function tell(accountId: string, topic: Topic, template: string) {
     [accountId, template],
   );
   const results: string[] = [];
-  for (const { channel } of rows) results.push(await deliver(make.worker, { accountId, channel, template }));
+  for (const { channel } of rows)
+    results.push(await deliver(make.worker, { accountId, channel, topic: TOPIC_OF[template]!, template }));
   return results.sort();
 }
 

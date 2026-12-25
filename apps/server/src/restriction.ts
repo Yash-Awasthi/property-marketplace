@@ -1,3 +1,4 @@
+import type { Db } from "./db.ts";
 import type { AccountStatus } from "./db-types.ts";
 import type { ErrorCode } from "./errors.ts";
 
@@ -124,6 +125,20 @@ export const stateOf = (account: { status: AccountStatus; deleteAfter: string | 
   if (account.status === "suspended" || account.status === "deleted") return "suspended";
   return account.deleteAfter ? "leaving" : account.status;
 };
+
+/** What a person is told about their own account. `until`: a person looks at the restriction by then. */
+export async function restrictionOf(db: Db, person: { id: string; state: AccountState }) {
+  const row = await db
+    .selectFrom("account")
+    .where("id", "=", person.id)
+    .select(["status", "restrictedReason", "restrictedUntil"])
+    .executeTakeFirstOrThrow();
+  const held = row.status === "restricted" || row.status === "suspended";
+  return {
+    status: person.state,
+    restriction: held ? { reason: row.restrictedReason ?? "other", until: row.restrictedUntil } : null,
+  };
+}
 
 /** The rule for a route, or null when a route that changes something has none. */
 export function ruleFor(method: string, url: string, own?: Who): Who | null {

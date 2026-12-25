@@ -11,6 +11,7 @@ interface Notice {
   id: string;
   accountId: string;
   channel: string;
+  topic: string;
   template: string;
   attempts: number;
 }
@@ -34,7 +35,7 @@ async function claim(db: Db, channel: string): Promise<Notice[]> {
         and coalesce(n.next_try_at, n.created_at) <= now() and coalesce(n.claimed_until, '-infinity') < now()
         and ${MAY_GO}
       order by coalesce(n.next_try_at, n.created_at) limit ${atOnce} for update of n skip locked
-    ) returning id, account_id, channel, template, attempts`.execute(db);
+    ) returning id, account_id, channel, topic, template, attempts`.execute(db);
   return rows;
 }
 

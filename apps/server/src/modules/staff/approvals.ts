@@ -6,8 +6,10 @@ import type { RoleName } from "../../db-types.ts";
 import { AppError } from "../../errors.ts";
 import { change, idParam, staff } from "../../http.ts";
 import { mergeProperties, undoMerge } from "../../merging.ts";
+import { notify } from "../../notify.ts";
 import { setStatus } from "../../publishing.ts";
 import { recordSecurity } from "../../security.ts";
+import { lift, restrict } from "../../standing.ts";
 import { endSessions, type StaffRole, takeRole } from "./roles.ts";
 import { askSecondPerson, reason, refuseOwnCase } from "./shared.ts";
 
@@ -23,6 +25,38 @@ const isAdmin = async (trx: Trx, accountId: string) =>
       .select("accountId")
       .executeTakeFirst(),
   );
+
+/** Each removed offer gets its own record, so that each can be appealed. */
+async function ban(trx: Trx, approval: { subjectId: string; requestedBy: string; reason: string }, approvedBy: string) {
+  const { subjectId: id, requestedBy, reason: why } = approval;
+  const banned = await trx
+    .updateTable("account")
+    .set({ status: "suspended", restrictedReason: why, restrictedUntil: null })
+    .where("id", "=", id)
+    .where("status", "in", ["active", "restricted"])
+    .returning("id")
+    .executeTakeFirst();
+  if (!banned) throw new AppError("WRONG_STEP");
+  await endSessions(trx, id);
+  const details = { approvedBy, told: [id] };
+  await audit(trx, requestedBy, "account.suspend", { type: "account", id }, why, details);
+  await notify(trx, id, "security", "appeal_open", `banned:${id}:${Date.now()}`);
+  const open = await trx
+    .selectFrom("offer")
+    .where("sellerId", "=", id)
+    .where("status", "in", ["draft", "checking", "live", "paused"])
+    .select("id")
+    .orderBy("id")
+    .execute();
+  for (const offer of open) {
+    await setStatus(trx, offer.id, "removed", why);
+    await audit(trx, requestedBy, "offer.remove", { type: "offer", id: offer.id }, why, details);
+    await notify(trx, id, "offers", "offer_removed", `removed:${offer.id}:${Date.now()}`, {
+      offerId: offer.id,
+      reason: why,
+    });
+  }
+}
 
 export function approvals(app: FastifyInstance) {
   /** For a staff member who lost their passkeys and so cannot remove them. */
@@ -58,6 +92,8 @@ export function approvals(app: FastifyInstance) {
         .executeTakeFirst();
       if (!approval) throw new AppError("WRONG_STEP");
       if (approval.requestedBy === person.id) throw new AppError("SECOND_PERSON");
+      // A reviewer proposes a ban or its end, and an administrator decides.
+      if (approval.action.startsWith("account.") && !person.roles.includes("admin")) throw new AppError("NOT_ALLOWED");
       if (ADMIN_ONLY.test(approval.action)) {
         if (!person.roles.includes("admin")) throw new AppError("NOT_ALLOWED");
         // Whoever has lost the role since asking can no longer ask.
@@ -100,15 +136,22 @@ export function approvals(app: FastifyInstance) {
         await undoMerge(trx, approval.subjectId, person.id);
       } else if (approval.action === "account.suspend") {
         await refuseOwnCase(trx, person, approval.subjectId);
-        await trx.updateTable("account").set({ status: "suspended" }).where("id", "=", approval.subjectId).execute();
-        await endSessions(trx, approval.subjectId);
-        const open = await trx
-          .selectFrom("offer")
-          .where("sellerId", "=", approval.subjectId)
-          .where("status", "in", ["draft", "checking", "live", "paused"])
+        await ban(trx, approval, person.id);
+      } else if (approval.action === "account.restore" || approval.action === "account.restrict") {
+        await refuseOwnCase(trx, person, approval.subjectId);
+        const banned = await trx
+          .selectFrom("account")
+          .where("id", "=", approval.subjectId)
+          .where("status", "=", "suspended")
           .select("id")
-          .execute();
-        for (const offer of open) await setStatus(trx, offer.id, "removed", approval.reason);
+          .forUpdate()
+          .executeTakeFirst();
+        if (!banned) throw new AppError("WRONG_STEP");
+        // The sessions for the appeal end here. The person signs in as before.
+        await endSessions(trx, approval.subjectId);
+        const change = { actor: approval.requestedBy, reason: approval.reason, details: { approvedBy: person.id } };
+        if (approval.action === "account.restore") await lift(trx, approval.subjectId, change);
+        else await restrict(trx, approval.subjectId, { ...change, review: false });
       } else if (approval.action.startsWith("role.grant.")) {
         const role = approval.action.slice("role.grant.".length) as RoleName;
         await trx

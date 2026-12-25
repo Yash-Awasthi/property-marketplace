@@ -27,7 +27,7 @@ export async function publishTrustReport(db: Db): Promise<void> {
     insert into trust_report (month, figures, method, published_at)
     select month, jsonb_build_object(
       'offersPublished', (select count(*) from offer where published_at >= from_time and published_at < to_time),
-      'offersRemoved', (select count(*) from audit_event where action = 'offer.remove' and recorded_at >= from_time and recorded_at < to_time),
+      'offersRemoved', (select count(*) from audit_event where action = 'offer.remove' and not details ? 'approvedBy' and recorded_at >= from_time and recorded_at < to_time),
       -- A ban removes the offers in the transaction that records the approval, so their times are equal.
       'offersRemovedByBan', (select count(*) from audit_event b
         join offer o on o.seller_id = b.subject_id

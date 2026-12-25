@@ -51,19 +51,31 @@ export function AccountLink({ lang }: { lang: Language }) {
   );
 }
 
+const REASONS: Record<string, readonly [en: string, hi: string]> = {
+  payment_requests: [
+    "Several of your messages asked for money in a way we warn about.",
+    "आपके कई संदेशों में उस तरह पैसे माँगे गए, जिससे हम सावधान करते हैं।",
+  ],
+  under_age: ["We were told that you are under 18.", "हमें बताया गया कि आपकी उम्र 18 साल से कम है।"],
+  other: ["Our team made this decision.", "यह फ़ैसला हमारी टीम ने लिया।"],
+};
+
 export function AccountMark({ lang }: { lang: Language }) {
   const { me } = useContext(Context);
   const t = pick(lang);
   if (me?.status !== "restricted") return null;
+  // The time by which a person looks at it, not the end of the restriction.
   const until = me.restriction?.until;
+  const reason = me.restriction?.reason;
   return (
     <p className={styles.mark}>
-      <strong>
-        {until
-          ? t(`Your account is restricted until ${day(until, lang)}.`, `आपके खाते पर ${day(until, lang)} तक रोक है।`)
-          : t("Your account is restricted.", "आपके खाते पर रोक है।")}
-      </strong>
-      {me.restriction?.reason && <span>{me.restriction.reason}</span>}
+      <strong>{t("Your account is restricted.", "आपके खाते पर रोक है।")}</strong>
+      {reason && <span>{REASONS[reason] ? t(...REASONS[reason]) : reason}</span>}
+      {until && (
+        <span>
+          {t(`A person will review this by ${day(until, lang)}.`, `${day(until, lang)} तक हमारा कोई साथी इसे देखेगा।`)}
+        </span>
+      )}
       <a href={`/${lang}/appeal`}>{t("Appeal this decision", "इस फ़ैसले पर अपील करें")}</a>
     </p>
   );
