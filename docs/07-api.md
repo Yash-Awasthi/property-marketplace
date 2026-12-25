@@ -201,8 +201,8 @@ Status: draft 2, 24 December 2026. Matches the code in `apps/server/src/modules`
 | --- | --- | --- |
 | GET `/leads/{id}/notes` | Signed in | Notes and reminders on one chat, for the seller's side only |
 | POST `/leads/{id}/notes` | Signed in, also restricted | Writes a note, with a reminder if wanted |
-| PUT `/leads/{id}/state` | Signed in, also restricted | Sets the state by hand, after which events no longer move it |
 | DELETE `/leads/{id}/state` | Signed in, also restricted | Lets the state follow the chat again |
+| PUT `/leads/{id}/state` | Signed in, also restricted | Sets the state by hand, after which events no longer move it |
 | GET `/leads/export` | Signed in | The enquiries as a CSV file, without phone numbers, emails or words of a chat |
 | POST `/leads/notes/{id}/done` | Signed in, also restricted | Marks a reminder as done |
 | DELETE `/leads/notes/{id}` | Signed in, also restricted | Removes a note |
@@ -248,6 +248,9 @@ Status: draft 2, 24 December 2026. Matches the code in `apps/server/src/modules`
 | PATCH `/media/{id}` | Signed in | Change its label, or say that it was edited |
 | PUT `/offers/{id}/media/order` | Signed in | Put the photos in order |
 | POST `/offers/{id}/media` | Signed in | Start the upload of a photo, video, tour or model |
+| POST `/partner/uploads/{table}/{id}/complete` | Signed in | Say that the whole photo has arrived, with a key |
+| GET `/partner/uploads/{table}/{id}` | Signed in | How many bytes of a photo arrived, with a key |
+| PATCH `/partner/uploads/{table}/{id}` | Signed in | Send the next part of a photo, with a key |
 | GET `/staff/media/{id}/file` | Reviewer | A photo that waits or is hidden |
 | POST `/staff/media/{id}/look` | Reviewer | Say whether a waiting photo is suitable |
 | GET `/staff/pictures` | Reviewer | Photos and videos that wait for a person |
@@ -318,6 +321,11 @@ Status: draft 2, 24 December 2026. Matches the code in `apps/server/src/modules`
 | GET `/office/sign-in` | Signed in | The team sign-in of the office. Owner or manager |
 | PUT `/office/sign-in` | Signed in, with a fresh code | Set the issuer, client and domain. Owner |
 | GET `/partner/leads` | Anyone | With a key. Enquiries of the office, names and states only. See 28 |
+| POST `/partner/listings/{id}/close` | Anyone | Close a listing as sold, let or withdrawn |
+| POST `/partner/listings/{id}/confirm` | Anyone | Say that a listing is still available |
+| POST `/partner/listings/{id}/photos` | Anyone | Start the upload of a photo |
+| POST `/partner/listings/{id}/submit` | Anyone | Send a draft for checking and publication |
+| PATCH `/partner/listings/{id}` | Anyone | Change the price, terms or facts of a listing |
 | GET `/partner/listings/{reference}` | Anyone | With a key. One listing by the partner's reference |
 | GET `/partner/listings` | Anyone | With a key. Listings of the office |
 | POST `/partner/listings` | Anyone | With a key. A draft listing, once for each reference, checked as on the site |
@@ -465,7 +473,7 @@ Status: draft 2, 24 December 2026. Matches the code in `apps/server/src/modules`
 | Request | Who | Purpose |
 | --- | --- | --- |
 | POST `/complaints/{number}/additions` | Anyone | Add words or files to a report until the decision |
-| POST `/complaints/{number}/appeal` | Signed in, or with the report code | Ask for a second look at the decision |
+| POST `/complaints/{number}/appeal` | Signed in | Ask for a second look at the decision. A reporter without an account sends the report code |
 | GET `/complaints/{number}` | Anyone | Follow a report, with its number and code or signed in |
 | POST `/complaints` | Anyone. About a message: signed in | Report something |
 | POST `/me/appeal` | Signed in, also banned | Ask for a second look at a ban or restriction |

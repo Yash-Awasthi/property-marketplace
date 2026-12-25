@@ -149,7 +149,7 @@ export async function addFile(
  * Sending the bytes of a file, on the site and for the programs of an office. `options` says who may, and puts
  * that person on the request.
  */
-export function uploadRoutes(app: FastifyInstance, path: string, options: RouteShorthandOptions = {}) {
+export function uploadRoutes(app: FastifyInstance, base: string, options: RouteShorthandOptions = {}) {
   const { db } = app;
   if (!app.hasContentTypeParser("application/octet-stream")) {
     app.addContentTypeParser("application/octet-stream", (_request, payload, done) => done(null, payload));
@@ -202,7 +202,7 @@ export function uploadRoutes(app: FastifyInstance, path: string, options: RouteS
     return { direct: await stores.remote.partAddress(`incoming/${id}`, offset, total).catch(later) };
   }
 
-  app.get(`${path}/:table/:id`, options, async (request) => {
+  app.get(`${base}/:table/:id`, options, async (request) => {
     const { table, id } = uploadParams.parse(request.params);
     const person = signedIn(request);
     const upload = await findUpload(person.id, table, id);
@@ -216,7 +216,7 @@ export function uploadRoutes(app: FastifyInstance, path: string, options: RouteS
     return { offset, bytes, state, ...(await nextPart(id, offset, bytes ?? 0)) };
   });
 
-  app.patch(`${path}/:table/:id`, options, async (request) => {
+  app.patch(`${base}/:table/:id`, options, async (request) => {
     const { table, id } = uploadParams.parse(request.params);
     const person = signedIn(request);
     const offset = z.coerce.number().int().min(0).parse(request.headers["upload-offset"]);
@@ -246,7 +246,7 @@ export function uploadRoutes(app: FastifyInstance, path: string, options: RouteS
     return { offset: end };
   });
 
-  app.post(`${path}/:table/:id/complete`, options, async (request, reply) => {
+  app.post(`${base}/:table/:id/complete`, options, async (request, reply) => {
     const { table, id } = uploadParams.parse(request.params);
     const person = signedIn(request);
     const upload = await findUpload(person.id, table, id);
