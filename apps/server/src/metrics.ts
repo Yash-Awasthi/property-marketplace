@@ -1,5 +1,6 @@
 import { statfs } from "node:fs/promises";
 import type { FastifyInstance } from "fastify";
+import { bySystem } from "./acting.ts";
 import { same, sha256 } from "./crypto.ts";
 import { type Db, sql } from "./db.ts";
 import { env } from "./env.ts";
@@ -41,7 +42,7 @@ const silentProcesses = sql`(
     and not exists (select 1 from p n where n.host = p.host and n.part = p.part and n.started_on > p.heartbeat_on))`;
 
 /** What a person on call needs to know. The alert and /metrics share it. */
-export async function measureSystem(db: Db) {
+export const measureSystem = bySystem(async (db: Db) => {
   const { rows } = await sql<{
     jobsWaiting: number;
     oldestJobSeconds: number;
@@ -114,14 +115,14 @@ export async function measureSystem(db: Db) {
     smsLimit: smsPerDay,
     mapsLimit: mapsPerMonth,
   };
-}
+});
 
-async function noticesByResult(db: Db) {
+const noticesByResult = bySystem(async (db: Db) => {
   const { rows } = await sql<{ result: string; count: number }>`
     select coalesce(result, case when sent_at is null then 'waiting' else 'sent' end) as result, count(*)::int as count
     from notification where created_at > now() - interval '1 day' group by 1`.execute(db);
   return rows;
-}
+});
 
 const snake = (name: string) => `site_${name.replace(/[A-Z]/g, (letter) => `_${letter.toLowerCase()}`)}`;
 
