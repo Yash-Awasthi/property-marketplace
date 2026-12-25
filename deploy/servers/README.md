@@ -28,7 +28,7 @@ Also needed, from a supplier or run by us:
 - The standby confirms each commit before the program hears of it (`synchronous_standby_names`), so no confirmed data is lost with a server or a zone. While the standby is away the primary waits, unless the failover tool drops it from that list. Use the supplier's managed database, or a failover tool that does both.
 - The standby takes over by itself in under 2 minutes. `db.internal` always points at the primary, and the certificate of both databases carries that name.
 - `max_connections = 200`.
-- The loss of the whole region needs a copy of the change log in a second region, at most 5 minutes behind. The daily backup does not give that. It is not set up by these files.
+- The loss of the whole region needs a copy of the change log in a second region, at most 5 minutes behind. The daily backup does not give that. [database-log-copy.md](../database-log-copy.md) says how to set it up.
 - Each program login carries its own limits, because PgBouncer does not pass them on:
 
 ```sql

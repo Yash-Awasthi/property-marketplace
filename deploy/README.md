@@ -34,7 +34,7 @@ sudo systemd-creds encrypt --name=marketplace.secrets /run/secrets.tmp /etc/cred
 sudo shred -u /run/secrets.tmp
 ```
 
-The API and both workers get them at their start, and they win over `site.env`. For the backup add `ImportCredential=marketplace.secrets` with `systemctl edit marketplace-backup`. The encrypted file opens on this server only, so keep the keys in the company's own safe place too.
+The API, both workers and the backup get them at their start, and they win over `site.env`. The encrypted file opens on this server only, so keep the keys in the company's own safe place too.
 
 ## Limits at the edge
 
