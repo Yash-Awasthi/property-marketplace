@@ -192,8 +192,8 @@ export function identityCheck(app: FastifyInstance) {
       .where("kind", "=", "identity")
       // A case for people stays with people, and a pass with time left needs no new one.
       .where(
-        sql<boolean>`(result = 'pending' and level is not null)
-          or (result = 'passed' and revoked_at is null and expires_at > now() + make_interval(days => ${settings.checkReminderDays}::int))`,
+        sql<boolean>`((result = 'pending' and level is not null)
+          or (result = 'passed' and revoked_at is null and expires_at > now() + make_interval(days => ${settings.checkReminderDays}::int)))`,
       )
       .select("id")
       .limit(1)
