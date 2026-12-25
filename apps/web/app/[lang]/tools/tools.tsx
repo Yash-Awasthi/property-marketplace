@@ -272,6 +272,10 @@ export function Value({ lang }: Props) {
           change();
           setPlace(next);
         }}
+        onClear={() => {
+          change();
+          setPlace(null);
+        }}
       />
       <div className={ui.two}>
         <Field label={t("Type", "प्रकार")}>
@@ -325,20 +329,20 @@ export function Value({ lang }: Props) {
           (reply.low === null || reply.high === null || reply.middle === null ? (
             <p>
               {t(
-                `Too few properties to give a range: ${reply.records} found, at least 10 are needed.`,
-                `सीमा बताने के लिए संपत्तियाँ बहुत कम हैं: ${reply.records} मिले, कम से कम 10 चाहिए।`,
+                `Too few properties to give a range: ${reply.records} found, at least 30 are needed.`,
+                `सीमा बताने के लिए संपत्तियाँ बहुत कम हैं: ${reply.records} मिले, कम से कम 30 चाहिए।`,
               )}
             </p>
           ) : (
             <>
               <p className={styles.big}>{priceRange(reply.low, reply.high, lang, reply.rent)}</p>
               <p>
-                {t("Middle:", "बीच की कीमत:")} {money(reply.middle, lang)}
+                {t("Middle:", "बीच की कीमत:")} {priceRange(reply.middle, reply.middle, lang, reply.rent)}
               </p>
               <p>
                 {t(
-                  `From ${reply.records} properties. These are asking prices, not a valuation.`,
-                  `${reply.records} संपत्तियों के आधार पर। ये माँगी जा रही कीमतें हैं, मूल्यांकन नहीं।`,
+                  `From ${reply.records} properties: their asking prices per square foot, for your ${size} square feet. This is not a valuation.`,
+                  `${reply.records} संपत्तियों के आधार पर: उनकी प्रति वर्ग फुट माँगी जा रही कीमतें, आपके ${size} वर्ग फुट के लिए। यह मूल्यांकन नहीं है।`,
                 )}
               </p>
             </>

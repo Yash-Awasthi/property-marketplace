@@ -399,6 +399,11 @@ export async function addDemo(ownerUrl: string, filesDir: string): Promise<void>
         ],
       );
       const propertyId = rows[0].id;
+      if (sample.type === "project") {
+        await client.query("update property set project_name = split_part(typed_address, ',', 1) where id = $1", [
+          propertyId,
+        ]);
+      }
       await client.query("insert into property_identity values ($1, 'municipal', $2)", [`demo|${index}`, propertyId]);
 
       for (const offer of sample.offers) {

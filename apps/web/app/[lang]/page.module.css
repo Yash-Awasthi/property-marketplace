@@ -464,8 +464,34 @@
     font-size: 0.8125rem;
   }
 
-  .offers th,
+  .offers,
+  .offers tbody {
+    display: block;
+  }
+
+  .offers thead {
+    display: none;
+  }
+
+  .offers tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 6px 12px;
+    padding: 14px 8px;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .offers tbody th,
   .offers td {
-    padding-inline: 8px;
+    padding: 0;
+    border: 0;
+  }
+
+  .offers td:first-of-type {
+    grid-area: 2 / 1 / 3 / -1;
+  }
+
+  .offers td:last-child {
+    grid-area: 1 / 2;
   }
 }

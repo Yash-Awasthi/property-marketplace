@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, expect, test } from "vitest";
+import { env } from "../../src/env.ts";
 import { startTest, type Test } from "../help.ts";
 import { maker } from "../make.ts";
 
@@ -37,7 +38,11 @@ test("a ban needs two people, ends sessions and hides offers", async () => {
   const { propertyId } = await make.live(seller);
   const asked = await one.post(`/staff/accounts/${seller.id}/action`, { action: "suspend", reason: "Forged papers" });
   expect((await seller.get("/me")).status).toBe(200);
-  await two.post(`/staff/approvals/${asked.body.id}`, { decision: "approved" });
+  const decision = { decision: "approved" };
+  expect((await two.post(`/staff/approvals/${asked.body.id}`, decision)).body.code).toBe("NOT_ALLOWED");
+  const admin = await make.staffMember("admin");
+  if (env.STAFF_PASSKEY === "on") await make.passkeySession(admin);
+  expect((await admin.post(`/staff/approvals/${asked.body.id}`, decision)).status).toBe(200);
   expect((await seller.get("/me")).status).toBe(401);
   expect((await t.client().get(`/properties/${propertyId}`)).body.available).toBe(false);
   const back = await t.signIn("Banned", seller.phone);

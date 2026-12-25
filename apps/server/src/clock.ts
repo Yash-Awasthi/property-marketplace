@@ -3,6 +3,7 @@ import { reviewAvailability } from "./clock/availability.ts";
 import { endUnansweredCalls } from "./clock/calls.ts";
 import { endOldChecks } from "./clock/checks.ts";
 import { raiseLateComplaints } from "./clock/complaints.ts";
+import { finishContactChanges } from "./clock/contacts.ts";
 import { listDeletions } from "./clock/deletions.ts";
 import { raiseDuties } from "./clock/duties.ts";
 import { checkFilesAgain } from "./clock/files.ts";
@@ -36,6 +37,7 @@ export {
   endUnansweredCalls,
   endUnansweredReferrals,
   findSignals,
+  finishContactChanges,
   listDeletions,
   measurePrices,
   publishTrustReport,
@@ -57,6 +59,7 @@ export const TASKS: readonly Task[] = [
   { name: "notices", every: 5, limit: 60, run: sendNotices },
   { name: "calls", every: 15, limit: 60, run: endUnansweredCalls },
   { name: "deletions", every: 60, limit: 60, run: listDeletions },
+  { name: "contacts", every: 60, limit: 60, run: finishContactChanges },
   { name: "duties", every: 60, limit: 60, run: raiseDuties },
   { name: "complaints", every: 60, limit: 60, run: raiseLateComplaints },
   { name: "incidents", every: 60, limit: 300, run: tellIncidentPeople },

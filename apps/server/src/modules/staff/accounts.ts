@@ -1,12 +1,29 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { audit } from "../../audit.ts";
-import { sql } from "../../db.ts";
+import { sql, type Trx } from "../../db.ts";
 import type { RoleName } from "../../db-types.ts";
 import { AppError } from "../../errors.ts";
 import { change, idParam, staff } from "../../http.ts";
+import { lift, restrict } from "../../standing.ts";
 import { accountOf, contact } from "../identity.ts";
 import { askSecondPerson, reason, refuseOwnCase } from "./shared.ts";
+
+/** A second person has looked at a restriction and leaves it in place. */
+async function keepRestriction(trx: Trx, by: string, id: string, until: Date | string | null, why: string) {
+  if (!until) throw new AppError("WRONG_STEP");
+  const made = await trx
+    .selectFrom("auditEvent")
+    .where("subjectType", "=", "account")
+    .where("subjectId", "=", id)
+    .where("action", "=", "account.restrict")
+    .orderBy("id", "desc")
+    .select("actorId")
+    .executeTakeFirst();
+  if (made?.actorId === by) throw new AppError("SECOND_PERSON");
+  await trx.updateTable("account").set({ restrictedUntil: null }).where("id", "=", id).execute();
+  await audit(trx, by, "account.review", { type: "account", id }, why);
+}
 
 export function accounts(app: FastifyInstance) {
   const { db } = app;
@@ -26,6 +43,8 @@ export function accounts(app: FastifyInstance) {
           "displayName",
           "status",
           "createdAt",
+          "restrictedReason",
+          "restrictedUntil",
           sql<
             RoleName[]
           >`array(select role from account_role where account_id = ${eb.ref("account.id")} order by role)`.as("roles"),
@@ -37,7 +56,8 @@ export function accounts(app: FastifyInstance) {
             "liveOffers",
           ),
           sql<number>`(
-            select count(*) from complaint where outcome = 'upheld' and (subject_id = ${eb.ref("account.id")}
+            select count(*) from complaint where outcome = 'upheld' and category not in ('account', 'removal')
+              and (subject_id = ${eb.ref("account.id")}
               or subject_id in (select id from offer where seller_id = ${eb.ref("account.id")}))
           )`.as("upheldReports"),
         ])
@@ -54,19 +74,45 @@ export function accounts(app: FastifyInstance) {
     const body = z.object({ action: z.enum(["restrict", "suspend", "restore"]), reason }).parse(request.body);
     return change(request, async (trx, person) => {
       await refuseOwnCase(trx, person, id);
-      // A ban takes away a person's livelihood here, so one reviewer is not enough.
-      if (body.action === "suspend") return askSecondPerson(trx, person, "account.suspend", "account", id, body.reason);
-      const changed = await trx
-        .updateTable("account")
-        .set({ status: body.action === "restrict" ? "restricted" : "active" })
+      const account = await trx
+        .selectFrom("account")
         .where("id", "=", id)
         .where("status", "in", ["active", "restricted", "suspended"])
-        .returning("status")
+        .select(["status", "restrictedUntil"])
+        .forUpdate()
         .executeTakeFirst();
-      if (!changed) throw new AppError("NOT_FOUND");
-      await audit(trx, person.id, `account.${body.action}`, { type: "account", id }, body.reason);
-      return changed;
+      if (!account) throw new AppError("NOT_FOUND");
+      if (account.status === "suspended") {
+        if (body.action === "suspend") throw new AppError("WRONG_STEP");
+        // Lifting a ban, or making it a restriction, needs a second person as the ban did.
+        return askSecondPerson(trx, person, `account.${body.action}`, "account", id, body.reason);
+      }
+      // A ban takes away a person's livelihood here, so one reviewer is not enough.
+      if (body.action === "suspend") return askSecondPerson(trx, person, "account.suspend", "account", id, body.reason);
+
+      const change = { actor: person.id, reason: body.reason };
+      if (body.action === "restore") {
+        if (!(await lift(trx, id, change))) throw new AppError("WRONG_STEP");
+        return { status: "active" };
+      }
+      if (account.status === "active") await restrict(trx, id, { ...change, review: true });
+      else await keepRestriction(trx, person.id, id, account.restrictedUntil, body.reason);
+      return { status: "restricted" };
     });
+  });
+
+  /** Restrictions that a person has still to look at, the most urgent first. */
+  app.get("/staff/restrictions", async (request) => {
+    staff(request, "reviewer");
+    const items = await db
+      .selectFrom("account")
+      .where("status", "=", "restricted")
+      .where("restrictedUntil", "is not", null)
+      .select(["id", "displayName", "restrictedReason as reason", "restrictedUntil as until"])
+      .orderBy("restrictedUntil")
+      .limit(100)
+      .execute();
+    return { items };
   });
 
   app.get("/staff/accounts/:id/payments", async (request) => {
