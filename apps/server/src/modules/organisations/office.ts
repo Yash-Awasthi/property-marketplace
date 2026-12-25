@@ -10,7 +10,7 @@ import { settings } from "../../settings.ts";
 import { needIdentity } from "../conversations.ts";
 import { checkName } from "../identity.ts";
 import { handOver } from "./hand-over.ts";
-import { membersOf, needLeader, type Place, placeOf } from "./shared.ts";
+import { identityChecked, membersOf, needLeader, type Place, placeOf } from "./shared.ts";
 
 const officeName = z.string().trim().min(2).max(120);
 
@@ -33,8 +33,7 @@ const shown = bySystem(async (trx: Trx, place: Place, person: Person) => {
       sql<number>`(select count(*)::int from offer o where o.organisation_id = ${place.id} and o.seller_id = account.id and o.status in ('draft', 'checking', 'live', 'paused'))`.as(
         "offers",
       ),
-      sql<boolean>`exists (select 1 from verification v where v.account_id = account.id and v.kind = 'identity'
-        and v.result = 'passed' and v.revoked_at is null and coalesce(v.expires_at > now(), true))`.as("checked"),
+      identityChecked.as("checked"),
     ])
     .execute();
   const invites = await trx

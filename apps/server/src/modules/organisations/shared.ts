@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { bySystem } from "../../acting.ts";
-import { lock, type Trx } from "../../db.ts";
+import { lock, sql, type Trx } from "../../db.ts";
 import { AppError } from "../../errors.ts";
 import type { Person } from "../../http.ts";
 
@@ -45,6 +45,10 @@ export type Place = Awaited<ReturnType<typeof placeOf>>;
 export function needLeader(place: { role: string }) {
   if (place.role === "member") throw new AppError("OFFICE_RIGHT");
 }
+
+/** Of a member: the identity check holds today. */
+export const identityChecked = sql<boolean>`exists (select 1 from verification v where v.account_id = account.id and v.kind = 'identity'
+  and v.result = 'passed' and v.revoked_at is null and coalesce(v.expires_at > now(), true))`;
 
 export const membersOf = (trx: Trx, officeId: string) =>
   trx

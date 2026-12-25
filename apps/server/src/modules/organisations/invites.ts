@@ -38,8 +38,11 @@ async function ownHashes(trx: Trx) {
   return [own.phone, own.email].flatMap((value) => (value ? keyedHashes(value) : []));
 }
 
-/** Open invitations to these contacts. The office itself is hidden from others by its row rules. */
-const openInvites = (trx: Trx, hashes: Buffer[]) =>
+/**
+ * Open invitations to these contacts. The office itself is hidden from others by its row rules. One counts only
+ * while the person who sent it could still send it, and not for somebody who left the office after it was made.
+ */
+const openInvites = (trx: Trx, hashes: Buffer[], personId: string) =>
   trx
     .selectFrom("organisationInvite as invite")
     .innerJoin("organisation", "organisation.id", "invite.organisationId")
@@ -48,6 +51,15 @@ const openInvites = (trx: Trx, hashes: Buffer[]) =>
     .where("invite.answeredAt", "is", null)
     .where("invite.endsAt", ">", now)
     .where("organisation.closedAt", "is", null)
+    .where(
+      sql<boolean>`exists (select 1 from organisation_member m where m.organisation_id = invite.organisation_id
+        and m.account_id = invite.invited_by and m.left_at is null
+        and m.role in ('owner', case when invite.role = 'member' then 'manager' end))`,
+    )
+    .where(
+      sql<boolean>`not exists (select 1 from organisation_member m where m.organisation_id = invite.organisation_id
+        and m.account_id = ${personId} and m.left_at >= invite.created_at)`,
+    )
     .select([
       "invite.id",
       "invite.role",
@@ -142,7 +154,7 @@ export function invites(app: FastifyInstance) {
     const person = signedIn(request);
     const items = await asAccount(db, person.id, async (trx) => {
       const hashes = await ownHashes(trx);
-      return hashes.length ? asSystem(() => openInvites(trx, hashes).execute()) : [];
+      return hashes.length ? asSystem(() => openInvites(trx, hashes, person.id).execute()) : [];
     });
     return { items };
   });
@@ -154,7 +166,7 @@ export function invites(app: FastifyInstance) {
       const hashes = await ownHashes(trx);
       const found = hashes.length
         ? await asSystem(() =>
-            openInvites(trx, hashes)
+            openInvites(trx, hashes, person.id)
               .where("invite.id", "=", id)
               .select(["invite.organisationId", "invite.invitedBy as inviter"])
               .executeTakeFirst(),

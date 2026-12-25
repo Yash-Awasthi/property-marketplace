@@ -1,5 +1,5 @@
 /** Money that arrives and goes back: each step once, whoever tells us of it and however often. */
-import { type Db, now, sql, type Trx } from "./db.ts";
+import { type Db, lock, now, sql, type Trx } from "./db.ts";
 import { AppError } from "./errors.ts";
 import { notify } from "./notify.ts";
 import { company, dayList, type Entry, paymentState, refundState, sendRefund } from "./payment-company.ts";
@@ -116,20 +116,28 @@ export async function refundUnused(trx: Trx, campaignId: string, reason: string)
   if (rows[0] && rows[0].rest >= 100) await askRefund(trx, rows[0].id, rows[0].rest, reason);
 }
 
-/** What was bought begins now. False when it was taken back before the money came. */
-async function begin(trx: Trx, payment: { subscriptionId: string | null; campaignId: string | null }) {
+/**
+ * What was bought begins now, and a plan that is bought again before it ends when the days that are left are
+ * over. False when it was taken back before the money came.
+ */
+async function begin(
+  trx: Trx,
+  payment: { accountId: string; subscriptionId: string | null; campaignId: string | null },
+) {
   if (payment.subscriptionId) {
-    const begun = await trx
-      .updateTable("subscription")
-      .set({
-        startsAt: now,
-        endsAt: sql<Date>`now() + make_interval(days => coalesce((terms_copy ->> 'days')::int, extract(day from ends_at - starts_at)::int))`,
-      })
-      .where("id", "=", payment.subscriptionId)
-      .where("cancelledAt", "is", null)
-      .returning("id")
-      .executeTakeFirst();
-    return !!begun;
+    // Two orders paid at the same moment follow each other too.
+    await lock(trx, `plans|${payment.accountId}`);
+    const { rows } = await sql`
+      with start as (
+        select s.id, greatest(now(), (
+          select max(o.ends_at) from subscription o join payment p on p.subscription_id = o.id
+          where o.account_id = s.account_id and o.plan_id = s.plan_id and o.id <> s.id and o.cancelled_at is null
+            and p.status = 'paid' and p.second_of is null)) as at
+        from subscription s where s.id = ${payment.subscriptionId} and s.cancelled_at is null)
+      update subscription s set starts_at = start.at, ends_at = start.at
+        + make_interval(days => coalesce((s.terms_copy ->> 'days')::int, extract(day from s.ends_at - s.starts_at)::int))
+      from start where s.id = start.id returning s.id`.execute(trx);
+    return rows.length > 0;
   }
   const checking = await trx
     .updateTable("campaign")
@@ -207,17 +215,34 @@ export async function tellAdmins(trx: Trx, template: string, dedupe: string, dat
 
 const TRIES = 5;
 
-export async function settleRefund(
-  trx: Trx,
-  id: string,
-  news: { done: boolean; reference: string | null; reason?: string | null },
-): Promise<void> {
+interface RefundNews {
+  done: boolean;
+  reference: string | null;
+  reason?: string | null;
+  /** Set for an answer to a question of ours: the try it was asked about. A notice does not say which one it means. */
+  asked?: number;
+}
+
+/**
+ * The end of a refund. The money is gone when the company says so, whichever try it was and whatever we thought of
+ * it. A failure counts only for the try that is on its way: another one started too early would pay twice.
+ */
+export async function settleRefund(trx: Trx, id: string, news: RefundNews): Promise<void> {
   const row = await trx
     .selectFrom("refund")
     .innerJoin("payment", "payment.id", "refund.paymentId")
     .where("refund.id", "=", id)
-    .where("refund.status", "in", ["approved", "sent"])
-    .select(["refund.id", "refund.paymentId", "refund.amountPaise", "refund.tries", "payment.accountId"])
+    .where("refund.status", "!=", "completed")
+    .select([
+      "refund.id",
+      "refund.status",
+      "refund.paymentId",
+      "refund.amountPaise",
+      "refund.tries",
+      "refund.providerReference",
+      "refund.pastReferences",
+      "payment.accountId",
+    ])
     .forUpdate("refund")
     .executeTakeFirst();
   if (!row) return;
@@ -236,8 +261,19 @@ export async function settleRefund(
     await notify(trx, row.accountId, "offers", "refund_done", `refund-done:${id}`, { paymentId: row.paymentId });
     return;
   }
+  if (row.status === "failed" || (news.reference && row.pastReferences.includes(news.reference))) return;
+  if (news.asked === undefined) {
+    if (row.status !== "sent") return;
+    if (row.providerReference !== news.reference) {
+      // The company named no reference when it took this try, so it is asked how that one stands.
+      if (!row.providerReference)
+        await trx.updateTable("refund").set({ nextTryAt: now }).where("id", "=", id).execute();
+      return;
+    }
+  } else if (news.asked !== row.tries) return;
   const tries = row.tries + 1;
   const again = !!company() && tries < TRIES;
+  const past = news.reference ?? row.providerReference;
   await trx
     .updateTable("refund")
     .set({
@@ -245,6 +281,8 @@ export async function settleRefund(
       tries,
       lastError: news.reason ?? "refused",
       nextTryAt: sql<Date>`now() + make_interval(hours => ${2 ** tries}::int)`,
+      providerReference: null,
+      ...(past && { pastReferences: [...row.pastReferences, past] }),
     })
     .where("id", "=", id)
     .execute();
@@ -252,6 +290,25 @@ export async function settleRefund(
 }
 
 const BATCH = 50;
+/** After so many calls without a valid answer the admins hear of it. */
+const SILENT = 5;
+
+/** The same try is asked about later, so that a refund the company cannot answer does not stand before the others. */
+const waitLonger = (db: Db, row: { id: string; paymentId: string }) =>
+  db.transaction().execute(async (trx) => {
+    const { noAnswer } = await trx
+      .updateTable("refund")
+      .set({
+        noAnswer: sql`no_answer + 1`,
+        nextTryAt: sql<Date>`now() + least(interval '5 minutes' * 2 ^ least(no_answer, 10), interval '1 day')`,
+      })
+      .where("id", "=", row.id)
+      .returning("noAnswer")
+      .executeTakeFirstOrThrow();
+    if (noAnswer === SILENT) {
+      await tellAdmins(trx, "refund_stuck", `refund-silent:${row.id}`, { paymentId: row.paymentId });
+    }
+  });
 
 /** Sends what was approved, and asks about what was sent and not answered for a day. */
 export async function sendRefunds(db: Db): Promise<void> {
@@ -263,7 +320,14 @@ export async function sendRefunds(db: Db): Promise<void> {
     .where("refund.status", "in", ["approved", "sent"])
     .where("refund.nextTryAt", "<=", now)
     .where((eb) => eb.or([eb("payment.supplier", "is", null), eb("payment.supplier", "=", by.name)]))
-    .select(["refund.id", "refund.status", "refund.tries", "refund.amountPaise", "payment.providerReference"])
+    .select([
+      "refund.id",
+      "refund.status",
+      "refund.tries",
+      "refund.amountPaise",
+      "refund.paymentId",
+      "payment.providerReference",
+    ])
     .orderBy("refund.nextTryAt")
     .limit(BATCH)
     .execute();
@@ -277,14 +341,27 @@ export async function sendRefunds(db: Db): Promise<void> {
             paymentReference: row.providerReference!,
             amountPaise: row.amountPaise,
           });
-    if (!answer) continue;
+    if (!answer) {
+      await waitLonger(db, row);
+      continue;
+    }
     await db.transaction().execute(async (trx) => {
+      await trx.updateTable("refund").set({ noAnswer: 0 }).where("id", "=", row.id).execute();
       if (answer.state !== "sent") {
         await settleRefund(trx, row.id, {
           done: answer.state === "completed",
           reference: answer.reference,
           reason: answer.reason,
+          asked: row.tries,
         });
+        // An answer about an earlier try leaves this one waiting.
+        await trx
+          .updateTable("refund")
+          .set({ nextTryAt: sql<Date>`now() + interval '1 day'` })
+          .where("id", "=", row.id)
+          .where("status", "=", "sent")
+          .where("nextTryAt", "<=", now)
+          .execute();
         return;
       }
       await trx
@@ -295,6 +372,7 @@ export async function sendRefunds(db: Db): Promise<void> {
           ...(answer.reference && { providerReference: answer.reference }),
         })
         .where("id", "=", row.id)
+        .where("tries", "=", row.tries)
         .where("status", "in", ["approved", "sent"])
         .execute();
     });
@@ -320,41 +398,62 @@ export async function askPayment(db: Db, row: { id: string; orderReference: stri
   return true;
 }
 
-/** For payments whose message never arrived. */
+/** For payments whose message never arrived. Those not asked about longest come first, so each has its turn. */
 export async function askPayments(db: Db): Promise<void> {
   if (!company()) return;
   const rows = await db
     .selectFrom("payment")
     .where("status", "=", "pending")
     .where("orderReference", "is not", null)
-    .where(sql<boolean>`created_at between now() - interval '3 days' and now() - interval '5 minutes'`)
+    .where(sql<boolean>`page_opened_at between now() - interval '3 days' and now() - interval '5 minutes'`)
     .select(["id", "orderReference"])
-    .orderBy("createdAt", "desc")
+    .orderBy("askedAt", (order) => order.asc().nullsFirst())
+    .orderBy("pageOpenedAt", "desc")
     .limit(BATCH)
     .execute();
   const failures: unknown[] = [];
-  for (const row of rows) await askPayment(db, row).catch((error) => failures.push(error));
+  for (const row of rows) {
+    await db.updateTable("payment").set({ askedAt: now }).where("id", "=", row.id).execute();
+    await askPayment(db, row).catch((error) => failures.push(error));
+  }
   if (failures.length) throw new AggregateError(failures, `${failures.length} payments could not be settled`);
 }
 
+/** Days that a worker which was away for long still catches up on. */
+const CAUGHT_UP = 31;
+
 /**
- * Lays the list of the company beside ours, for the day before yesterday. Their day can end at another
- * minute than ours, so the days beside it are read too.
+ * Lays the lists of the company beside ours, for every day since the last one that was compared, up to the day
+ * before yesterday. The marker is that last day, so neither a late run nor one that drifts past midnight skips one.
  */
 export async function comparePayments(db: Db): Promise<void> {
   const by = company();
   if (!by) return;
   const { rows: days } = await sql<{ day: string }>`
-    select to_char((now() at time zone 'Asia/Kolkata')::date - n, 'YYYY-MM-DD') as day from generate_series(3, 1, -1) n`.execute(
-    db,
-  );
-  const lists: Entry[][] = [];
-  for (const { day } of days) {
-    const list = await dayList(by, day);
+    with ends as (select (now() at time zone 'Asia/Kolkata')::date - 2 as last)
+    select to_char(d, 'YYYY-MM-DD') as day from ends, generate_series(
+      greatest(coalesce((select marker::date + 1 from system_run where name = 'payments-compared'), last), last - ${CAUGHT_UP - 1}::int),
+      last, interval '1 day') d order by d`.execute(db);
+  const kept = new Map<string, Entry[]>();
+  const listOf = async (day: string) => {
+    const list = kept.get(day) ?? (await dayList(by, day));
     if (!list) throw new Error("The payment company gave no list");
-    lists.push(list);
+    kept.set(day, list);
+    return list;
+  };
+  for (const { day } of days) {
+    await compareDay(db, day, listOf);
+    await sql`insert into system_run (name, marker) values ('payments-compared', ${day})
+      on conflict (name) do update set marker = excluded.marker`.execute(db);
   }
-  const day = days[1]!.day;
+}
+
+/** Their day can end at another minute than ours, so the days beside it are read too. */
+async function compareDay(db: Db, day: string, listOf: (day: string) => Promise<Entry[]>): Promise<void> {
+  const lists: Entry[][] = [];
+  for (const beside of [-1, 0, 1]) {
+    lists.push(await listOf(new Date(Date.parse(day) + beside * 86_400_000).toISOString().slice(0, 10)));
+  }
   const theirs = new Map(lists.flat().map((one) => [one.reference, one]));
   const { rows: ours } = await sql<{ reference: string; paise: number; state: string; today: boolean }>`
     with span as (select ${day}::date::timestamp at time zone 'Asia/Kolkata' as from_time,

@@ -1,6 +1,7 @@
 /** Listings and chats of an office go from one colleague to another, so that nothing leaves with a person. */
 import { asPerson, bySystem } from "../../acting.ts";
 import { audit } from "../../audit.ts";
+import { keyedHashes } from "../../crypto.ts";
 import { lock, now, sql, type Trx } from "../../db.ts";
 import { AppError } from "../../errors.ts";
 import { notify } from "../../notify.ts";
@@ -8,8 +9,9 @@ import { sellerChanged } from "../../public-change.ts";
 import { evaluateOffer, evaluateSeller, setStatus } from "../../publishing.ts";
 import { recountStorage } from "../../storage.ts";
 import { endChatCalls } from "../calls.ts";
+import { ownContact } from "../identity.ts";
 import { OPEN } from "../offers.ts";
-import { membersOf } from "./shared.ts";
+import { identityChecked, membersOf } from "./shared.ts";
 
 /** Papers that only this listing or the office needs go along. One that proves something else stays. */
 async function giveFiles(trx: Trx, from: string, to: string, documents: string[]) {
@@ -104,6 +106,20 @@ async function close(trx: Trx, officeId: string, accountId: string) {
   await evaluateSeller(trx, accountId);
 }
 
+/** Who left invites nobody any more, and an invitation from before does not bring them back. */
+async function dropInvites(trx: Trx, officeId: string, accountId: string) {
+  const own = await asPerson(accountId, () => ownContact(trx));
+  const hashes = [own.phone, own.email].flatMap((value) => (value ? keyedHashes(value) : []));
+  await trx
+    .deleteFrom("organisationInvite")
+    .where("organisationId", "=", officeId)
+    .where("answeredAt", "is", null)
+    .where((eb) =>
+      eb.or([eb("invitedBy", "=", accountId), ...(hashes.length ? [eb("contactHash", "in", hashes)] : [])]),
+    )
+    .execute();
+}
+
 /**
  * Ends the work of a person in an office. `to` takes over their listings, chats and the registrations
  * they sent. Without it an owner does. `anyway` is for an account that ends: another becomes the owner.
@@ -116,7 +132,7 @@ export const leave = bySystem(
     { to, by, anyway = false }: { to?: string; by: string | null; anyway?: boolean },
   ) => {
     await lock(trx, `office|${office.id}`);
-    const all = await membersOf(trx, office.id).execute();
+    const all = await membersOf(trx, office.id).select(identityChecked.as("checked")).execute();
     const leaver = all.find((member) => member.id === accountId);
     if (!leaver) throw new AppError("NOT_FOUND");
     const others = all.filter((member) => member.id !== accountId);
@@ -144,13 +160,29 @@ export const leave = bySystem(
         .where("accountId", "=", head.id)
         .execute();
     }
-    const next = to ? others.find((member) => member.id === to) : head;
+    // Listings of a person whose identity is not checked leave public view, so a checked leader goes first.
+    const leaders = others.filter((member) => member.role !== "member");
+    const best =
+      leaders.find((member) => member === head && member.checked) ?? leaders.find((member) => member.checked);
+    const next = to ? others.find((member) => member.id === to) : (best ?? head);
     if (!next || (next.role === "member" && next !== head && !(next.mayList && next.mayChat))) {
       throw new AppError("BAD_REQUEST", {
         fields: { to: "Choose a colleague who may handle listings and chats" },
         problems: { to: { code: "wrong_choice" } },
       });
     }
+    if (to && !next.checked) {
+      const open = await trx
+        .selectFrom("offer")
+        .where("organisationId", "=", office.id)
+        .where("sellerId", "=", accountId)
+        .where("status", "in", [...OPEN])
+        .select("id")
+        .limit(1)
+        .executeTakeFirst();
+      if (open) throw new AppError("IDENTITY_NEEDED");
+    }
+    await dropInvites(trx, office.id, accountId);
     await handOver(trx, office.id, accountId, next.id, by);
     const sent = await trx
       .updateTable("verification")

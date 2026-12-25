@@ -2,14 +2,28 @@ import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { asSystem } from "../../acting.ts";
 import { audit } from "../../audit.ts";
-import { now, sql } from "../../db.ts";
+import { now, sql, type Trx } from "../../db.ts";
 import { env } from "../../env.ts";
 import { AppError } from "../../errors.ts";
 import { change, idParam, languageOf, limit, signedIn, staff } from "../../http.ts";
 import { company, openPage, readNotice } from "../../payment-company.ts";
-import { askPayment, askRefund, settlePayment, settleRefund } from "../../payments.ts";
-import { switches } from "../../settings.ts";
+import { askPayment, askRefund, refundUnused, settlePayment, settleRefund } from "../../payments.ts";
+import { settings, switches } from "../../settings.ts";
 import { invoiceDocument } from "./invoice.ts";
+
+/** The first two digits of a tax number and the state they stand for. */
+const TAX_STATES: Record<string, string> = Object.fromEntries(
+  (
+    "01JK 02HP 03PB 04CH 05UK 06HR 07DL 08RJ 09UP 10BR 11SK 12AR 13NL 14MN 15MZ 16TR 17ML 18AS 19WB 20JH " +
+    "21OD 22CG 23MP 24GJ 25DN 26DN 27MH 28AP 29KA 30GA 31LD 32KL 33TN 34PY 35AN 36TS 37AP 38LA"
+  )
+    .split(" ")
+    .map((pair) => [pair.slice(0, 2), pair.slice(2)]),
+);
+
+/** The order can still begin when its money arrives. */
+const stillWanted = sql<boolean>`not exists (select 1 from subscription s where s.id = payment.subscription_id and s.cancelled_at is not null)
+  and not exists (select 1 from campaign c where c.id = payment.campaign_id and c.status <> 'draft')`;
 
 export function payments(app: FastifyInstance) {
   const { db } = app;
@@ -27,6 +41,7 @@ export function payments(app: FastifyInstance) {
         "createdAt",
         "paidAt",
         sql<boolean>`second_of is not null`.as("twice"),
+        sql<boolean>`status <> 'paid' and ${stillWanted}`.as("payable"),
         sql<
           unknown[]
         >`(select coalesce(json_agg(json_build_object('amountPaise', r.amount_paise, 'status', r.status, 'reason', r.reason, 'dueAt', r.due_at) order by r.created_at), '[]')
@@ -44,7 +59,7 @@ export function payments(app: FastifyInstance) {
       .where("id", "=", id)
       .where("accountId", "=", accountId)
       .where("secondOf", "is", null)
-      .select(["id", "amountPaise", "status", "orderReference"])
+      .select(["id", "amountPaise", "status", "orderReference", stillWanted.as("wanted")])
       .executeTakeFirst();
 
   /** The page of the company, where the person pays. The same one again while it is not paid. */
@@ -63,9 +78,17 @@ export function payments(app: FastifyInstance) {
           .optional(),
       })
       .parse(request.body);
+    // The invoice cannot be corrected, and the tax on it depends on the state.
+    const state = billTo.taxNumber && TAX_STATES[billTo.taxNumber.slice(0, 2)];
+    if (state && state !== billTo.stateCode) {
+      throw new AppError("BAD_REQUEST", {
+        fields: { stateCode: "The tax number belongs to another state" },
+        problems: { stateCode: { code: "wrong_choice" } },
+      });
+    }
     const payment = await own(person.id, id);
     if (!payment) throw new AppError("NOT_FOUND");
-    if (payment.status === "paid") throw new AppError("WRONG_STEP");
+    if (payment.status === "paid" || !payment.wanted) throw new AppError("WRONG_STEP");
     await limit(db, `payment-page:${person.id}`, 20, 3600);
     const language = languageOf(request) === "hi" ? "hi" : "en";
     const page = await openPage(by, {
@@ -83,6 +106,7 @@ export function payments(app: FastifyInstance) {
           orderReference: page.reference,
           status: "pending",
           providerReference: null,
+          pageOpenedAt: now,
           billTo: JSON.stringify(billTo),
         })
         .where("id", "=", id)
@@ -158,7 +182,9 @@ export function payments(app: FastifyInstance) {
       .selectFrom("refund")
       .innerJoin("payment", "payment.id", "refund.paymentId")
       .where("refund.status", "!=", "completed")
-      .where((eb) => eb.or([eb("refund.status", "=", "failed"), eb("refund.dueAt", "<", now)]))
+      .where((eb) =>
+        eb.or([eb("refund.status", "=", "failed"), eb("refund.dueAt", "<", now), eb("refund.noAnswer", ">=", 5)]),
+      )
       .select([
         "refund.id",
         "refund.status",
@@ -232,7 +258,7 @@ export function payments(app: FastifyInstance) {
       const payment = await trx
         .selectFrom("payment")
         .where("id", "=", id)
-        .select(["amountPaise", "status", "accountId"])
+        .select(["amountPaise", "status", "accountId", "campaignId", "secondOf"])
         .executeTakeFirst();
       if (!payment) throw new AppError("NOT_FOUND");
       if (payment.accountId === person.id) throw new AppError("NOT_ALLOWED");
@@ -245,7 +271,13 @@ export function payments(app: FastifyInstance) {
       if (payment.status !== "paid" || refunded + body.amountPaise > payment.amountPaise)
         throw new AppError("WRONG_STEP");
       // The check in the database locks the payment, which staff may only read.
-      const row = await asSystem(() => askRefund(trx, id, body.amountPaise, body.reason, false));
+      const row = await asSystem(async () => {
+        const advert = payment.secondOf ? null : payment.campaignId;
+        const ends = advert && (await takeFromBudget(trx, advert, body.amountPaise));
+        const made = await askRefund(trx, id, body.amountPaise, body.reason, false);
+        if (ends) await refundUnused(trx, advert, "The advert ended before its budget was used");
+        return made;
+      });
       await audit(trx, person.id, "refund.approve", { type: "payment", id }, body.reason, {
         amountPaise: body.amountPaise,
       });
@@ -253,4 +285,25 @@ export function payments(app: FastifyInstance) {
     });
     return reply.status(201).send(saved);
   });
+}
+
+/** What goes back cannot be spent as well. True when too little is left for one more view and the advert ended. */
+async function takeFromBudget(trx: Trx, campaignId: string, amountPaise: number): Promise<boolean> {
+  const campaign = await trx
+    .selectFrom("campaign")
+    .where("id", "=", campaignId)
+    .select(["status", "budgetPaise", "spentPaise", "viewPaise"])
+    .forUpdate()
+    .executeTakeFirstOrThrow();
+  // The rest of an advert that is over went back already.
+  if (!["checking", "running", "paused"].includes(campaign.status)) throw new AppError("WRONG_STEP");
+  const left = campaign.budgetPaise - campaign.spentPaise - amountPaise;
+  if (left < 0) throw new AppError("WRONG_STEP");
+  const ends = left < (campaign.viewPaise ?? settings.adverts.viewPaise);
+  await trx
+    .updateTable("campaign")
+    .set(ends ? { status: "ended" } : { budgetPaise: campaign.budgetPaise - amountPaise })
+    .where("id", "=", campaignId)
+    .execute();
+  return ends;
 }

@@ -128,3 +128,49 @@ test("the last person closes the office and keeps the own listings", async () =>
   expect(left).toEqual({ seller_id: owner.id, organisation_id: null });
   expect((await owner.get(`/conversations/${chatId}`)).status).toBe(200);
 });
+
+test("an invitation holds only while its sender could send it, and brings back nobody who left", async () => {
+  const [boss, manager, third] = [await t.signIn("Boss"), await t.signIn("Manager"), await t.signIn("Third")];
+  for (const who of [boss, manager]) await make.verify(who);
+  await boss.post("/office", { name: "Second Homes", kind: "builder" });
+  const invites = async (who: Client) => (await who.get("/me/office-invites")).body.items;
+  const invite = async (by: Client, who: SignedIn, role: string) =>
+    (await by.post("/office/invites", { contact: who.phone, role })).body.id;
+  const answer = (who: Client, id: string) => who.post(`/me/office-invites/${id}`, { answer: "yes" });
+  expect((await answer(manager, await invite(boss, manager, "manager"))).status).toBe(204);
+
+  const id = await invite(manager, third, "member");
+  expect(await invites(third)).toHaveLength(1);
+  await boss.patch(`/office/members/${manager.id}`, { role: "member" });
+  expect(await invites(third)).toEqual([]);
+  expect((await answer(third, id)).status).toBe(404);
+  await boss.patch(`/office/members/${manager.id}`, { role: "manager" });
+  expect(await invites(third)).toHaveLength(1);
+  expect((await manager.delete(`/office/members/${manager.id}`)).status).toBe(204);
+  expect(await row("select count(*)::int as open from organisation_invite where id = $1", [id])).toEqual({ open: 0 });
+
+  const back = await invite(boss, manager, "member");
+  await t.owner.query("update organisation_invite set created_at = now() - interval '1 day' where id = $1", [back]);
+  expect(await invites(manager)).toEqual([]);
+  expect((await answer(manager, back)).status).toBe(404);
+  expect((await answer(manager, await invite(boss, manager, "member"))).status).toBe(204);
+});
+
+test("listings of a person who leaves go to somebody whose identity is checked", async () => {
+  const [boss, plain, checked] = [await t.signIn("Chief"), await t.signIn("Unchecked"), await t.signIn("Checked")];
+  for (const who of [boss, checked]) await make.verify(who);
+  await boss.post("/office", { name: "Third Homes", kind: "builder" });
+  const made = await make.live(boss, { role: "builder" });
+  for (const [who, role] of [
+    [plain, "manager"],
+    [checked, "manager"],
+  ] as const) {
+    const { id } = (await boss.post("/office/invites", { contact: who.phone, role })).body;
+    expect((await who.post(`/me/office-invites/${id}`, { answer: "yes" })).status).toBe(204);
+  }
+  expect((await boss.patch(`/office/members/${plain.id}`, { role: "owner" })).status).toBe(204);
+  const path = `/office/members/${boss.id}`;
+  expect((await boss.delete(`${path}?to=${plain.id}`)).body.code).toBe("IDENTITY_NEEDED");
+  expect((await boss.delete(path)).status).toBe(204);
+  expect((await row("select seller_id, status from offer where id = $1", [made.offerId])).seller_id).toBe(checked.id);
+});
