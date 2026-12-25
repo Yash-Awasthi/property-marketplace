@@ -1,10 +1,11 @@
 import { createDecipheriv } from "node:crypto";
 import { createReadStream } from "node:fs";
-import { type FileHandle, mkdir, open, readFile, rename, rm, stat, statfs, writeFile } from "node:fs/promises";
+import { type FileHandle, mkdir, open, readFile, rename, stat, statfs, writeFile } from "node:fs/promises";
 import { dirname, join, resolve, sep } from "node:path";
 import { Readable } from "node:stream";
 import { decryptFile, sha256 } from "./crypto.ts";
 import { env } from "./env.ts";
+import { removeOrHold } from "./file-hold.ts";
 
 const root = resolve(env.FILES_DIR);
 
@@ -79,7 +80,7 @@ export async function move(from: string, to: string): Promise<void> {
 export const load = (key: string) => readFile(pathOf(key));
 export const stream = (key: string) => createReadStream(pathOf(key));
 export const size = async (key: string) => (await stat(pathOf(key))).size;
-export const remove = (key: string) => rm(pathOf(key), { recursive: true, force: true });
+export const remove = (key: string) => removeOrHold(root, pathOf(key));
 
 // The layout written by encryptFile: mark, key number, iv, tag, then the text.
 const SEALED = { mark: "NKS1", number: 4, iv: 8, tag: 20, body: 36 };

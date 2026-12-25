@@ -43,6 +43,11 @@ if (command === "keys") {
     days: env.BACKUP_DAYS,
   });
   console.log(`Backup ${made.id}: ${made.tables} tables, ${made.files} files. Old backups removed: ${made.removed}`);
+  if (made.missing.length) {
+    console.error(`${made.missing.length} files that the database names are not stored.`);
+    // The backup counts, but whoever watches the timer has to look.
+    process.exitCode = 2;
+  }
 } else if (command === "restore") {
   const secret = process.env.BACKUP_PRIVATE_KEY;
   if (!env.BACKUP_DIR || !secret) throw new Error("Set BACKUP_DIR and BACKUP_PRIVATE_KEY");

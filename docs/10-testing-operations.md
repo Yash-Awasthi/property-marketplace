@@ -69,14 +69,18 @@ The worker already sends one message an hour at most to `ALERT_CONTACT` for fail
 2. Point `BACKUP_DIR` to another disk or a mounted remote folder.
 3. Run `manage backup` each night. `deploy/` has a timer for it.
 4. Each month restore the newest backup on another machine and note the time it took.
+5. One backup runs at a time. While it runs, removed files are only set aside, and are deleted when it ends.
+6. The result, size and time are in the `system_run` row `backup`. "files missing" means the database names files that are not stored; the backup's log lists them.
 
 ### Restore from our own backup
 
+The commands are in the [deploy folder](../deploy/README.md#restore-on-another-machine).
+
 1. Create an empty database with a UTF-8 locale and an empty files folder. Never use the live ones.
 2. Set `BACKUP_DIR`, `BACKUP_PRIVATE_KEY`, `FILES_DIR` and `OWNER_DATABASE_URL`, then run `manage restore`. Add a backup's name to choose an older one.
-3. It stops if a count, hash or key is wrong. It deletes again every account that was deleted after the backup.
+3. It stops if a count, hash or key is wrong. After a stop, run the same command again. At the end it deletes again every account that was deleted after the backup.
 4. The API and worker need the same `DATA_KEY`, `HASH_KEY` and old keys as before. Keep them with the private key, away from the server.
-5. Remove `BACKUP_PRIVATE_KEY` from the machine.
+5. Remove `BACKUP_PRIVATE_KEY` from the machine. Start the programs only after the restore has finished.
 
 ### Change the data key
 

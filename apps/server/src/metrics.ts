@@ -26,6 +26,8 @@ export async function measureSystem(db: Db) {
     smsToday: number;
     mapsThisMonth: number;
     backupHours: number | null;
+    /** 1 when the last backup failed or missed files that the database names. */
+    backupFaulty: number;
   }>`
     select
       (select count(*) from pgboss.job where state in ('created', 'retry') and start_after <= now() and name <> 'failed')::int as jobs_waiting,
@@ -44,7 +46,8 @@ export async function measureSystem(db: Db) {
         where bucket = 'sms:' || to_char(now() at time zone 'Asia/Kolkata', 'YYYY-MM-DD')), 0) as sms_today,
       coalesce((select hits from rate_limit
         where bucket = 'map:' || to_char(now() at time zone 'Asia/Kolkata', 'YYYY-MM')), 0) as maps_this_month,
-      (select extract(epoch from now() - ran_at) / 3600 from system_run where name = 'backup')::float as backup_hours`.execute(
+      (select extract(epoch from now() - ran_at) / 3600 from system_run where name = 'backup')::float as backup_hours,
+      (select count(*) from system_run where name = 'backup' and details ->> 'result' <> 'ok')::int as backup_faulty`.execute(
     db,
   );
   return rows[0]!;
