@@ -6,7 +6,7 @@ import { now, type Trx } from "../../db.ts";
 import type { RoleName } from "../../db-types.ts";
 import { AppError } from "../../errors.ts";
 import { change, idParam, staff } from "../../http.ts";
-import { mergeProperties, undoMerge } from "../../merging.ts";
+import { mergeProperties, separableOffer, separateOffer, undoMerge } from "../../merging.ts";
 import { notify } from "../../notify.ts";
 import { worksInOffice } from "../../office.ts";
 import { setStatus } from "../../publishing.ts";
@@ -138,6 +138,10 @@ export function approvals(app: FastifyInstance) {
       }
       if (approval.action === "property.unmerge") {
         await undoMerge(trx, approval.subjectId, person.id);
+      } else if (approval.action === "offer.separate") {
+        const { propertyId } = await separableOffer(trx, approval.subjectId);
+        await refuseOwnCase(trx, person, null, propertyId);
+        return { propertyId: await separateOffer(trx, approval.subjectId, approval, person.id) };
       } else if (approval.action === "account.suspend") {
         await refuseOwnCase(trx, person, approval.subjectId);
         await ban(trx, approval, person.id);

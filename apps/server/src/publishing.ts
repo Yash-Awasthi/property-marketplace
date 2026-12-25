@@ -335,7 +335,7 @@ async function smallPlots(trx: Trx, offer: Loaded): Promise<string[]> {
 }
 
 /** Everybody whose identity and title for this property have passed. Two of them make a dispute. */
-async function provenOwners(trx: Trx, propertyId: string) {
+export async function provenOwners(trx: Trx, propertyId: string) {
   return trx
     .selectFrom("offer")
     .innerJoin("authority", "authority.offerId", "offer.id")

@@ -22,6 +22,7 @@ const ACTIONS: Record<string, [en: string, hi: string]> = {
   "passkey.reset": ["Reset the passkeys of a staff member", "कर्मचारी की पासकी हटाएँ"],
   "property.merge": ["Join two properties", "दो संपत्तियाँ जोड़ें"],
   "property.unmerge": ["Take a joined property apart", "जोड़ी गई संपत्ति अलग करें"],
+  "offer.separate": ["Give an offer its own property", "प्रस्ताव को उसकी अलग संपत्ति दें"],
 };
 
 export function ApprovalRow({

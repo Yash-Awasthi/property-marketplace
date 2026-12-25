@@ -129,6 +129,7 @@ export const propertyPart = label({
   localityId: ["Locality", "इलाका"],
   latitude: ["Latitude", "अक्षांश"],
   longitude: ["Longitude", "देशांतर"],
+  apart: ["Perhaps two properties", "शायद दो अलग संपत्तियाँ"],
   address: ["Address", "पता"],
   typedAddress: ["Address", "पता"],
   pinCode: ["PIN code", "पिन कोड"],

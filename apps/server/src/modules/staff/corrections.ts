@@ -30,6 +30,8 @@ interface Proposed {
   bedrooms?: number;
   boundary?: Point[];
   details?: PropertyInput["details"];
+  /** Not a change: the offer whose pin is so far that it may be another property. */
+  apart?: { offerId: string; metres: number };
 }
 
 const loadProperty = (trx: Trx, id: string) =>
@@ -258,8 +260,9 @@ export function corrections(app: FastifyInstance) {
       if (!row) throw new AppError("NOT_FOUND");
       await refuseOwnCase(trx, person, row.requestedBy, row.propertyId);
       if (row.result !== "pending") throw new AppError("WRONG_STEP");
-      const sellers =
-        body.result === "passed" ? await apply(trx, id, row.propertyId, row.proposed as unknown as Proposed) : [];
+      const { apart: _, ...proposed } = row.proposed as unknown as Proposed;
+      const changes = body.result === "passed" && Object.keys(proposed).length > 0;
+      const sellers = changes ? await apply(trx, id, row.propertyId, proposed) : [];
       await trx
         .updateTable("propertyCorrection")
         .set({ result: body.result, note: body.reason, decidedBy: person.id, decidedAt: now })

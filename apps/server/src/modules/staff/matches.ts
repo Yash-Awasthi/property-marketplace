@@ -4,7 +4,7 @@ import { audit } from "../../audit.ts";
 import { now } from "../../db.ts";
 import { AppError } from "../../errors.ts";
 import { change, idParam, staff } from "../../http.ts";
-import { separable } from "../../merging.ts";
+import { separable, separableOffer } from "../../merging.ts";
 import { evaluateOffer } from "../../publishing.ts";
 import { askSecondPerson, reason, refuseOwnCase } from "./shared.ts";
 
@@ -44,6 +44,19 @@ export function matches(app: FastifyInstance) {
         .execute();
       for (const offer of offers) await evaluateOffer(trx, offer.id);
       return { outcome: "different" };
+    });
+  });
+
+  /** For a seller whose offer was put on the property of somebody else's home. */
+  app.post("/staff/offers/:id/own-property", async (request) => {
+    staff(request, "reviewer");
+    const { id } = idParam.parse(request.params);
+    const body = z.object({ reason }).parse(request.body);
+    return change(request, async (trx, person) => {
+      // Refused now, not when the second person agrees.
+      const { propertyId } = await separableOffer(trx, id);
+      await refuseOwnCase(trx, person, null, propertyId);
+      return askSecondPerson(trx, person, "offer.separate", "offer", id, body.reason);
     });
   });
 
