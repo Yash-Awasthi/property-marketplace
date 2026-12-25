@@ -20,39 +20,77 @@ const CALL = randomUUID();
 const PAYMENT = randomUUID();
 const COMPLAINT = randomUUID();
 const OTHER = randomUUID();
+const OFFICE = randomUUID();
+const CAMPAIGN = randomUUID();
+const IMPORT = randomUUID();
+const ADDRESS = randomUUID();
 
 /** What makes the row that of the victim, where it is not simply account_id, and what a table insists on. */
 const OWN: Record<string, Record<string, unknown>> = {
   account_block: { blocker_id: VICTIM },
   authority: { offer_id: OFFER },
+  campaign: { id: CAMPAIGN },
+  campaign_day: { campaign_id: CAMPAIGN },
   call_record: { id: CALL, conversation_id: CHAT, live_video_check_id: null },
   complaint: { id: COMPLAINT, raised_by: VICTIM },
   complaint_appeal: { complaint_id: COMPLAINT, raised_by: VICTIM },
   complaint_file: { complaint_id: COMPLAINT },
   complaint_reply: { complaint_id: COMPLAINT },
-  conversation: { id: CHAT, buyer_id: VICTIM, seller_id: OTHER },
+  conversation: { id: CHAT, buyer_id: OTHER, seller_id: VICTIM },
+  lead: { conversation_id: CHAT },
+  lead_note: { conversation_id: CHAT, author_id: VICTIM },
   legal_order: { received_at: new Date(), subject_id: OFFER },
+  listing_import: { id: IMPORT },
+  listing_import_row: { import_id: IMPORT },
   live_video_check: { offer_id: OFFER },
+  locality_review: { author_id: VICTIM, state: "waiting", water: 3 },
   media: { offer_id: OFFER, state: "checking" },
   message: { conversation_id: CHAT, sender_id: VICTIM },
   offer: { id: OFFER, seller_id: VICTIM, status: "draft" },
   offer_check: { offer_id: OFFER },
   offer_paper: { offer_id: OFFER },
+  organisation: { id: OFFICE, created_by: VICTIM },
+  organisation_invite: { organisation_id: OFFICE },
+  organisation_member: { organisation_id: OFFICE, account_id: VICTIM },
+  organisation_sign_in: { organisation_id: OFFICE, issuer: "https://office.test", domain: "office.test" },
+  partner_address: { id: ADDRESS, organisation_id: OFFICE, url: "https://office.test/events", events: ["lead"] },
+  partner_event: { address_id: ADDRESS },
+  partner_key: { organisation_id: OFFICE, rights: ["listings.write"] },
   payment: { id: PAYMENT, account_id: VICTIM, campaign_id: OTHER },
+  phone_call: { call_id: CALL },
+  project_progress: { offer_id: OFFER },
+  project_registration: { offer_id: OFFER },
+  project_unit_type: { offer_id: OFFER },
   property_correction: { requested_by: VICTIM },
   recording: { call_id: CALL, buyer_agreed_at: new Date(), seller_agreed_at: new Date() },
   refund: { payment_id: PAYMENT },
+  report_figure: { month: "2026-12-01", people: 10 },
   review: { subject_id: VICTIM, hidden_at: new Date() },
   sale_report: { owner_id: VICTIM },
   site_visit: { offer_id: OFFER },
   staff_access: { staff_id: STAFF, complaint_id: COMPLAINT },
   subscription: { starts_at: new Date() },
+  tax_invoice: { payment_id: PAYMENT, kind: "invoice" },
+  travel_time: { spot: "21.25,81.63" },
   visit: { id: VISIT, conversation_id: CHAT },
   visit_share: { visit_id: VISIT },
 };
 
 /** Parents first, because the rules of the others look at them. */
-const FIRST = ["offer", "conversation", "visit", "payment", "complaint", "live_video_check", "call_record"];
+const FIRST = [
+  "organisation",
+  "organisation_member",
+  "campaign",
+  "listing_import",
+  "partner_address",
+  "offer",
+  "conversation",
+  "visit",
+  "payment",
+  "complaint",
+  "live_video_check",
+  "call_record",
+];
 
 interface Column {
   name: string;

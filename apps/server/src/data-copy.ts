@@ -58,6 +58,12 @@ const give = (as: string, columns: string, where: Given["where"], more: Partial<
   ...more,
 });
 
+const PROGRAMS = left(
+  "Records of the programs an office connects. Your listings and chats are given.",
+  "दफ़्तर के जोड़े हुए प्रोग्रामों का रिकॉर्ड। आपके प्रस्ताव और बातचीत दी गई हैं।",
+);
+const myCampaigns = (me: string) => sql`r.campaign_id in (select id from campaign where account_id = ${me})`;
+
 export const DOWNLOAD: Record<keyof DB, Part> = {
   account: { as: "account" },
   accountBlock: give("blocks", "r.blocked_id, r.created_at", own("blocker_id")),
@@ -80,6 +86,11 @@ export const DOWNLOAD: Record<keyof DB, Part> = {
     "campaigns",
     "r.id, r.offer_id, r.area, r.budget_paise, r.spent_paise, r.status, r.starts_at, r.ends_at",
     account,
+  ),
+  campaignDay: give("campaignDays", "r.campaign_id, r.day, r.views, r.contacts, r.spent_paise", myCampaigns),
+  campaignView: left(
+    "Coded marks for counting the views of adverts once. They are deleted after two days.",
+    "विज्ञापन के व्यू एक बार गिनने के कोड वाले निशान। ये दो दिन बाद मिट जाते हैं।",
   ),
   comparisonItem: give("comparison", "r.slot, r.property_id", account),
   complaint: give(
@@ -133,12 +144,25 @@ export const DOWNLOAD: Record<keyof DB, Part> = {
     account,
   ),
   fraudSignal: FRAUD,
+  invoiceSeries: NOTHING,
   landRecord: left(
     "Copies of public land records. They are not about your account.",
     "सार्वजनिक भूमि अभिलेखों की प्रतियाँ। ये आपके खाते के बारे में नहीं हैं।",
   ),
+  lead: give(
+    "enquiries",
+    "r.conversation_id, r.state, r.closed_reason, r.changed_at",
+    (me) => sql`r.conversation_id in (select id from conversation where seller_id = ${me})`,
+  ),
+  leadNote: give("enquiryNotes", "r.conversation_id, r.body, r.remind_at, r.done_at, r.created_at", own("author_id")),
   legalHold: LEGAL,
   legalOrder: LEGAL,
+  listingImport: give("imports", "r.id, r.file_name, r.state, r.rows_total, r.rows_wrong, r.created_at", account),
+  listingImportRow: give(
+    "importRows",
+    "r.import_id, r.line, r.facts, r.problems, r.state, r.offer_id",
+    (me) => sql`r.import_id in (select id from listing_import where account_id = ${me})`,
+  ),
   liveVideoCheck: give(
     "videoChecks",
     "r.id, r.offer_id, r.scheduled_at, r.completed_at, r.cancelled_at, r.result, r.note, r.checklist, r.position",
@@ -146,6 +170,12 @@ export const DOWNLOAD: Record<keyof DB, Part> = {
   ),
   locality: NOTHING,
   localityPrice: NOTHING,
+  localityReview: give(
+    "placeReviews",
+    `r.locality_id, r.water, r.power, r.noise, r.roads, r.safety, r.transport, r.body, r.lives, r.from_year, r.to_year,
+     r.known_by, r.state, r.hidden_reason, r.created_at`,
+    own("author_id"),
+  ),
   matchDecision: FRAUD,
   media: give(
     "media",
@@ -174,7 +204,7 @@ export const DOWNLOAD: Record<keyof DB, Part> = {
     own("seller_id"),
   ),
   offerCheck: give("offerChecks", "r.offer_id, r.kind, r.result, r.reason, r.decided_at, r.expires_at", ofMyOffer),
-  offerDay: give("offerCounts", "r.offer_id, r.day, r.views, r.contacts", ofMyOffer),
+  offerDay: give("offerCounts", "r.offer_id, r.day, r.views, r.contacts, r.saves, r.visits", ofMyOffer),
   offerEvent: give("offerHistory", "r.offer_id, r.from_status, r.to_status, r.recorded_at", ofMyOffer),
   offerPaper: give(
     "offerPapers",
@@ -185,12 +215,36 @@ export const DOWNLOAD: Record<keyof DB, Part> = {
     "Coded marks for counting views once. They are deleted after two days.",
     "व्यू एक बार गिनने के कोड वाले निशान। ये दो दिन बाद मिट जाते हैं।",
   ),
+  organisation: give(
+    "offices",
+    "r.id, r.name, r.kind, r.created_at, r.closed_at",
+    (me) => sql`r.id in (select organisation_id from organisation_member where account_id = ${me})`,
+  ),
+  organisationInvite: left(
+    "Invitations to an office. They hold only a coded contact.",
+    "दफ़्तर के न्योते। इनमें केवल कोड में बदला संपर्क है।",
+  ),
+  organisationMember: give(
+    "officeMemberships",
+    "r.organisation_id, r.role, r.may_list, r.may_chat, r.may_numbers, r.joined_at, r.left_at",
+    account,
+  ),
+  organisationSignIn: PROGRAMS,
+  partnerAddress: PROGRAMS,
+  partnerEvent: PROGRAMS,
+  partnerKey: PROGRAMS,
   passkey: give("passkeys", "r.name, r.created_at, r.last_used_at", account),
   passkeyChallenge: SHORT,
   payment: give("payments", "r.id, r.amount_paise, r.status, r.invoice_number, r.created_at, r.paid_at", account),
+  paymentDifference: STAFF,
   paymentNotice: left(
     "Raw messages of the payment provider. Your payments and refunds are given.",
     "भुगतान कंपनी के मूल संदेश। आपके भुगतान और रिफ़ंड दिए गए हैं।",
+  ),
+  phoneCall: give(
+    "phoneCalls",
+    "r.call_id, r.state, r.number_ends_at, r.seconds, r.created_at",
+    (me) => sql`r.call_id in (select id from call_record where conversation_id in ${myChats(me)})`,
   ),
   place: NOTHING,
   placeImport: NOTHING,
@@ -200,6 +254,18 @@ export const DOWNLOAD: Record<keyof DB, Part> = {
   professional: left(
     "Our list of lawyers and surveyors. The ones you asked are named under referrals.",
     "वकीलों और सर्वेक्षकों की हमारी सूची। आपने जिनसे पूछा उनके नाम अनुरोधों में हैं।",
+  ),
+  projectProgress: give(
+    "projectProgress",
+    "r.offer_id, r.stage, r.percent, r.note, r.happened_on, r.created_at",
+    ofMyOffer,
+  ),
+  projectRegistration: give("projectRegistrations", "r.offer_id, r.number, r.covers, r.ends_on", ofMyOffer),
+  projectUnitType: give(
+    "unitTypes",
+    `r.offer_id, r.name, r.bedrooms, r.carpet_sqft, r.built_up_sqft, r.price_paise, r.price_on, r.units_total,
+     r.units_left, r.left_on`,
+    ofMyOffer,
   ),
   property: give(
     "properties",
@@ -234,6 +300,9 @@ export const DOWNLOAD: Record<keyof DB, Part> = {
     "r.payment_id, r.amount_paise, r.reason, r.status, r.created_at",
     (me) => sql`r.payment_id in (select id from payment where account_id = ${me})`,
   ),
+  registeredPrice: NOTHING,
+  registerLook: NOTHING,
+  reportFigure: NOTHING,
   requestKey: SHORT,
   review: give(
     "reviews",
@@ -255,6 +324,7 @@ export const DOWNLOAD: Record<keyof DB, Part> = {
     "खोज के लिए सार्वजनिक प्रस्तावों की तैयार प्रति। आपके प्रस्ताव दिए गए हैं।",
   ),
   securityEvent: give("securityEvents", "r.kind, r.address, r.device, r.recorded_at", account, { job: true }),
+  sellerAnswer: give("answerTimes", "r.first_messages, r.answered, r.middle_minutes, r.counted_at", account),
   session: give("sessions", "r.device, r.created_at, r.expires_at, r.revoked_at", account),
   signInCode: SHORT,
   siteVisit: give(
@@ -269,6 +339,13 @@ export const DOWNLOAD: Record<keyof DB, Part> = {
   stateRuleSet: NOTHING,
   subscription: give("subscriptions", "r.id, r.plan_id, r.starts_at, r.ends_at, r.cancelled_at, r.terms_copy", account),
   systemRun: NOTHING,
+  taxInvoice: give(
+    "invoices",
+    `r.number, r.kind, r.issued_at, r.buyer_name, r.place_of_supply, r.tax_percent, r.net_paise, r.central_paise,
+     r.state_paise, r.joint_paise, r.total_paise`,
+    (me) => sql`r.payment_id in (select id from payment where account_id = ${me})`,
+  ),
+  travelTime: NOTHING,
   trustReport: NOTHING,
   verification: give(
     "checks",
