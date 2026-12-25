@@ -20,6 +20,14 @@ export const terms = z.strictObject({
   brokeragePaise: paise.nullable(),
   availableFrom: z.iso.date().nullable(),
   noticePeriodDays: z.int().min(0).max(365).nullable(),
+  /** Asked for shops, offices and buildings to let. Never compulsory. */
+  lockInMonths: z.int().min(0).max(600).nullable(),
+  yearlyIncreasePercent: z
+    .number()
+    .min(0)
+    .max(100)
+    .transform((value) => Math.round(value * 100) / 100)
+    .nullable(),
   description: z.string().trim().max(5000),
   tribalLand: z.enum(["no", "yes", "unknown"]).nullable(),
 });

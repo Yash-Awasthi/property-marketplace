@@ -40,6 +40,8 @@ export const sellersOf = bySystem(async (db: Db, propertyId: string) => {
       "offer.brokeragePaise",
       "offer.availableFrom",
       "offer.noticePeriodDays",
+      "offer.lockInMonths",
+      "offer.yearlyIncreasePercent",
       "offer.description",
       "offer.publishedAt",
       "offer.updatedAt",

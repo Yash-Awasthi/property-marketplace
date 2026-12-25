@@ -63,6 +63,7 @@ export function PropertyView({ property, lang, history = null, distances = null 
     return [{ intent, low, high, text }];
   });
   const forSale = prices.find((price) => price.intent === "sale");
+  const forRent = prices.find((price) => price.intent === "rent");
   const hasHistory = !closed && history !== null && history.prices.length + history.events.length > 0;
   const only = sellers.length === 1 ? sellers[0] : undefined;
 
@@ -138,7 +139,7 @@ export function PropertyView({ property, lang, history = null, distances = null 
 
       <div className={prices.length && !preview ? styles.body : styles.alone}>
         <div className={styles.main}>
-          <KeyFacts property={property} lang={lang} forSale={forSale} />
+          <KeyFacts property={property} lang={lang} forSale={forSale} forRent={forRent} />
           {closed ? (
             <p>
               <a href={`/${lang}/report?type=property&id=${property.id}`}>
