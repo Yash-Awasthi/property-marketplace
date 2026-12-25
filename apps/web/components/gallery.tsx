@@ -62,6 +62,25 @@ function Model({ src, label, done, fail }: { src: string; label: string; done: (
   });
 }
 
+/** A converted video has a still picture and a smaller copy; an older one is only itself. */
+function Video({ item, done, fail }: { item: MediaItem; done: () => void; fail: () => void }) {
+  const still = item.variants.find((copy) => copy.url.endsWith(".webp"))?.url;
+  const small = item.variants.find((copy) => copy.url.endsWith(".mp4"))?.url;
+  // Read once when the video is opened. Only some browsers say how fast the line is.
+  const [slow] = useState(() => {
+    const line = (navigator as { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
+    return !!line && (!!line.saveData || /2g|3g/.test(line.effectiveType ?? ""));
+  });
+  return (
+    // biome-ignore lint/a11y/useMediaCaption: sellers' videos rarely have speech and carry no caption file
+    <video controls playsInline preload="metadata" poster={still} onLoadedMetadata={done}>
+      {small && <source src={small} type="video/mp4" media={slow ? undefined : "(max-width: 719px)"} />}
+      {/* The last source reports that none could be played. */}
+      <source src={item.publicKey!} type="video/mp4" onError={fail} />
+    </video>
+  );
+}
+
 /** Photos first. Heavy views load only when somebody opens them. */
 export function Gallery({ media, title, lang }: { media: MediaItem[]; title: string; lang: Language }) {
   const t = pick(lang);
@@ -233,17 +252,7 @@ export function Gallery({ media, title, lang }: { media: MediaItem[]; title: str
                 )}
                 {open.kind === "video" && (
                   <Waiting key={current.id} lang={lang}>
-                    {(done, fail) => (
-                      // biome-ignore lint/a11y/useMediaCaption: sellers' videos rarely have speech and carry no caption file
-                      <video
-                        src={current.publicKey!}
-                        controls
-                        playsInline
-                        preload="metadata"
-                        onLoadedMetadata={done}
-                        onError={fail}
-                      />
-                    )}
+                    {(done, fail) => <Video item={current} done={done} fail={fail} />}
                   </Waiting>
                 )}
                 {(open.kind === "photo_360" || open.kind === "video_360") && (

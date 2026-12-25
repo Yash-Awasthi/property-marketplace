@@ -3,6 +3,7 @@
  * A file that was not looked at is never clear: it waits for a person.
  */
 import { basename } from "node:path";
+import { videoFrames } from "./convert.ts";
 import { env } from "./env.ts";
 import { move, remove } from "./files.ts";
 import { settings, switches } from "./settings.ts";
@@ -24,7 +25,7 @@ export const screener: Screener = {
   // No model is installed yet, so a real server sends every file to a person.
   // Only development and test copies let pictures pass without one.
   picture: env.NODE_ENV === "production" ? null : async () => 0,
-  frames: null,
+  frames: videoFrames,
 };
 
 export async function screenPictures(pictures: Buffer[]): Promise<Verdict> {
@@ -44,6 +45,8 @@ export async function screenPictures(pictures: Buffer[]): Promise<Verdict> {
 }
 
 export async function screenVideo(path: string): Promise<Verdict> {
+  // Without a model the pictures would only be thrown away.
+  if (switches.peopleLookFirst || !screener.picture) return "waiting";
   const frames = await screener.frames?.(path, settings.screening.videoFrameSeconds).catch((error) => {
     console.error("screening", (error as Error).message);
     return null;

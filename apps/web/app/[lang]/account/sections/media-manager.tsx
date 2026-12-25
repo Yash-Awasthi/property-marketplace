@@ -30,15 +30,14 @@ interface Sending {
   error: ApiError | null;
 }
 
-const ACCEPT: Partial<Record<MediaItem["kind"], string>> = {
+/** What can be sent while the server converts files, and what without that. */
+function accepted(kind: MediaItem["kind"], convert: boolean): string | undefined {
+  if (kind === "model_3d") return ".glb,model/gltf-binary";
+  if (kind === "hosted_tour") return;
+  if (kind === "video" || kind === "video_360") return `video/mp4,video/quicktime${convert ? ",video/webm" : ""}`;
   // iPhones turn their own format into JPEG when only these are accepted.
-  photo: "image/jpeg,image/png,image/webp",
-  photo_360: "image/jpeg,image/png,image/webp",
-  floor_plan: "image/jpeg,image/png,image/webp",
-  video: "video/mp4,video/quicktime",
-  video_360: "video/mp4,video/quicktime",
-  model_3d: ".glb,model/gltf-binary",
-};
+  return `image/jpeg,image/png,image/webp${convert ? ",image/heic,image/heif,.heic,.heif" : ""}`;
+}
 
 /** Removed after an order: the server keeps these. */
 const KEPT = "removed_by_order";
@@ -65,6 +64,8 @@ export function MediaManager({
   const queue = useRef(Promise.resolve());
   const { busy, error, run } = useAction();
   const me = useLoad<Me>("/me");
+  const features = useLoad<{ convertMedia?: boolean }>("/features");
+  const convert = features.data?.convertMedia !== false;
   /** The order on screen while it is saved. */
   const [moved, setMoved] = useState<string[] | null>(null);
   const [said, setSaid] = useState("");
@@ -210,6 +211,16 @@ export function MediaManager({
         reasonText(lang, item.rejectedReason) + t(". You need to do nothing.", "। आपको कुछ नहीं करना है।"),
       ];
     }
+    if (item.state === "checking" && item.kind.startsWith("video")) {
+      return [
+        t("Being prepared", "तैयार हो रहा है"),
+        "checking",
+        t(
+          "We are preparing your video. This can take some minutes. You may leave this page.",
+          "आपका वीडियो तैयार किया जा रहा है। इसमें कुछ मिनट लग सकते हैं। आप यह पेज छोड़ सकते हैं।",
+        ),
+      ];
+    }
     if (item.state === "checking") {
       return [
         t("Being checked", "जाँच चल रही है"),
@@ -298,7 +309,7 @@ export function MediaManager({
           <p className={ui.fault}>{reasonText(lang, item.rejectedReason)}</p>
         )}
         {help && <p className={ui.help}>{help}</p>}
-        {inOrder && item.state !== "uploading" && ACCEPT[item.kind]?.startsWith("image") && (
+        {inOrder && item.state !== "uploading" && accepted(item.kind, convert)?.startsWith("image") && (
           <label className={ui.tick}>
             <input
               type="checkbox"
@@ -431,7 +442,7 @@ export function MediaManager({
                 className={ui.input}
                 type="file"
                 multiple
-                accept={ACCEPT[kind]}
+                accept={accepted(kind, convert)}
                 onChange={(event) => {
                   for (const file of event.target.files ?? []) {
                     start({ key: crypto.randomUUID(), file, kind, altered });

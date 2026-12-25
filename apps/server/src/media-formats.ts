@@ -137,6 +137,23 @@ export const cleanMovie = (from: string, to: string) =>
     return null;
   });
 
+const HEIF = new Set(["heic", "heix", "hevc", "hevx", "heim", "heis", "mif1", "msf1"]);
+
+/** What a phone file is, by its first 64 bytes, when it is one that gets converted. */
+export function sourceOf(head: Buffer): "image/heic" | "video/mp4" | "video/quicktime" | "video/webm" | null {
+  if (head.length >= 4 && head.readUInt32BE(0) === 0x1a45dfa3) return "video/webm";
+  const type = head.toString("latin1", 4, 8);
+  // Old QuickTime files begin with the movie itself.
+  if (type === "moov" || type === "mdat" || type === "wide") return "video/quicktime";
+  if (type !== "ftyp") return null;
+  const brand = head.toString("latin1", 8, 12);
+  const others = head.toString("latin1", 16, Math.max(16, Math.min(head.length, head.readUInt32BE(0))));
+  // AVIF shares the box layout and some of the names.
+  if (brand === "avif" || brand === "avis" || others.includes("avif")) return null;
+  if (HEIF.has(brand)) return "image/heic";
+  return brand === "qt  " ? "video/quicktime" : "video/mp4";
+}
+
 /** Accepts one self-contained GLB file. A model that loads other addresses could track visitors. */
 export const cleanGlb = (from: string, to: string) =>
   copyThen(from, to, async (file, size) => {
