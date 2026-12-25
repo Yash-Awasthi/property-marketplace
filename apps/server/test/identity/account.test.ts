@@ -39,7 +39,7 @@ test("repeating a request with the same key changes nothing twice", async () => 
   const body = { kind: "download" };
   const replies = await Promise.all([1, 2, 3].map(() => person.post("/me/data-requests", body, headers)));
   expect(new Set(replies.map((reply) => reply.body.id)).size).toBe(1);
-  const reused = await person.post("/me/data-requests", { kind: "correct" }, headers);
+  const reused = await person.post("/me/data-requests", { kind: "nominate" }, headers);
   expect(reused.body.code).toBe("KEY_REUSED");
 });
 
@@ -114,7 +114,7 @@ test("the download holds every kind of record and nobody else's", async () => {
   expect(body.chats).toHaveLength(1);
   expect(body.papers.length).toBeGreaterThan(1);
   expect(body.checks).toEqual([expect.objectContaining({ kind: "identity", result: "passed" })]);
-  expect(body.messages).toEqual([]);
+  expect(body.messages).toEqual([expect.objectContaining({ body: "Hello there", mine: false })]);
   expect(body.complaints).toEqual([]);
   for (const part of ["visits", "calls", "reviews", "sessions", "noticeChoices", "blocks", "payments", "referrals"]) {
     expect(body, part).toHaveProperty(part);

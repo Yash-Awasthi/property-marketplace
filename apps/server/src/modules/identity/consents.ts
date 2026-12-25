@@ -19,7 +19,12 @@ export function consents(app: FastifyInstance) {
       .orderBy("recordedAt", "desc")
       .execute();
     return {
-      items: PURPOSES.map((purpose) => rows.find((row) => row.purpose === purpose) ?? { purpose, given: false }),
+      items: PURPOSES.map((purpose) => {
+        const row = rows.find((found) => found.purpose === purpose);
+        // Not asked counts as no.
+        if (!row) return { purpose, given: false, answer: "not_asked" };
+        return { ...row, answer: row.given ? "yes" : "no" };
+      }),
     };
   });
 

@@ -1,54 +1,102 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { now, sql } from "../../db.ts";
-import { change } from "../../http.ts";
+import { hideAccount } from "../../account-end.ts";
+import { sql, type Trx } from "../../db.ts";
+import { AppError } from "../../errors.ts";
+import { change, requireFresh } from "../../http.ts";
+import { notify } from "../../notify.ts";
 import { recordSecurity } from "../../security.ts";
+import { settings } from "../../settings.ts";
+import type { AfterCommit } from "../../take-down.ts";
+import { checkName } from "./profile.ts";
 import { forget } from "./shared.ts";
+
+/** What staff can correct. Everything else the person changes themselves, or has its own request. */
+const FIELDS = ["name", "rera_agent_number", "business_number"] as const;
+const CHECK_KIND = { rera_agent_number: "rera_agent", business_number: "business" } as const;
+
+const asked = z
+  .object({
+    kind: z.enum(["download", "correct", "delete", "nominate"]),
+    details: z.string().max(2000).default(""),
+    field: z.enum(FIELDS).optional(),
+    value: z.string().trim().max(80).optional(),
+  })
+  .superRefine((body, ctx) => {
+    if (body.kind !== "correct") return;
+    for (const name of ["field", "value"] as const) {
+      if (body[name]) continue;
+      ctx.addIssue({ code: "custom", path: [name], message: "This is needed", params: { code: "needed" } });
+    }
+  });
+
+async function checkCorrection(trx: Trx, accountId: string, field: (typeof FIELDS)[number], value: string) {
+  if (field === "name") return checkName("value", value);
+  const check = await trx
+    .selectFrom("verification")
+    .where("accountId", "=", accountId)
+    .where("kind", "=", CHECK_KIND[field])
+    .where("revokedAt", "is", null)
+    .select("id")
+    .limit(1)
+    .executeTakeFirst();
+  if (!check) {
+    throw new AppError("BAD_REQUEST", {
+      fields: { field: "There is no such number to correct" },
+      problems: { field: { code: "wrong_choice" } },
+    });
+  }
+}
 
 export function deletion(app: FastifyInstance) {
   app.post("/me/data-requests", async (request, reply) => {
-    const body = z
-      .object({
-        kind: z.enum(["download", "correct", "delete", "nominate"]),
-        details: z.string().max(2000).default(""),
-      })
-      .parse(request.body);
+    const body = asked.parse(request.body);
+    if (body.kind === "delete") requireFresh(request);
+    let files: AfterCommit | undefined;
     const saved = await change(request, async (trx, person) => {
-      const row = await trx
-        .insertInto("dataRequest")
-        .values({
-          accountId: person.id,
-          kind: body.kind,
-          details: JSON.stringify({ text: body.details }),
-          dueAt: sql`now() + interval '30 days'`,
-        })
-        .returning(["id", "dueAt"])
-        .executeTakeFirstOrThrow();
-      if (body.kind === "delete") {
-        await trx
-          .updateTable("offer")
-          .set({ status: "closed", closedReason: "account deleted", updatedAt: now })
-          .where("sellerId", "=", person.id)
-          .where("status", "in", ["draft", "checking", "live", "paused"])
-          .execute();
-        await trx
-          .updateTable("account")
-          .set({
-            // The number is free to be used again. The encrypted copy stays for the year the law asks.
-            status: "deleted",
-            deletedAt: now,
-            displayName: "Deleted user",
-            phoneHash: null,
-            emailHash: null,
+      const open =
+        (body.kind === "delete" || body.kind === "download") &&
+        (await trx
+          .selectFrom("dataRequest")
+          .where("accountId", "=", person.id)
+          .where("kind", "=", body.kind)
+          .where("completedAt", "is", null)
+          .select(["id", "dueAt"])
+          .limit(1)
+          .executeTakeFirst());
+      if (body.kind === "correct") await checkCorrection(trx, person.id, body.field!, body.value!);
+      const row =
+        open ||
+        (await trx
+          .insertInto("dataRequest")
+          .values({
+            accountId: person.id,
+            kind: body.kind,
+            details: JSON.stringify({
+              text: body.details,
+              ...(body.kind === "correct" && { field: body.field, value: body.value }),
+            }),
+            dueAt: sql`now() + interval '30 days'`,
           })
-          .where("id", "=", person.id)
-          .execute();
-        await trx.updateTable("session").set({ revokedAt: now }).where("accountId", "=", person.id).execute();
-        await trx.deleteFrom("nominee").where("accountId", "=", person.id).execute();
-        await recordSecurity(trx, request, "account_deleted", person.id);
-      }
-      return row;
+          .returning(["id", "dueAt"])
+          .executeTakeFirstOrThrow());
+      if (body.kind !== "delete") return row;
+
+      const { deleteAfter } = await trx
+        .updateTable("account")
+        .set({
+          deleteAfter: sql<Date>`coalesce(delete_after, now() + make_interval(days => ${settings.deletionCancelDays}))`,
+        })
+        .where("id", "=", person.id)
+        .returning("deleteAfter")
+        .executeTakeFirstOrThrow();
+      await trx.updateTable("session").set({ revokedAt: sql`now()` }).where("accountId", "=", person.id).execute();
+      files = await hideAccount(trx, person.id);
+      await notify(trx, person.id, "security", "deletion_started", `leaving:${row.id}:${Date.now()}`, {});
+      await recordSecurity(trx, request, "account_deleted", person.id);
+      return { ...row, deleteAfter };
     });
+    await files?.();
     if (body.kind === "delete") forget(reply);
     return reply.status(201).send(saved);
   });

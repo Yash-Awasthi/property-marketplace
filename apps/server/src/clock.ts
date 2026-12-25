@@ -1,3 +1,4 @@
+import { endAccounts } from "./account-end.ts";
 import { sendSearchAlerts } from "./clock/alerts.ts";
 import { reviewAvailability } from "./clock/availability.ts";
 import { endUnansweredCalls } from "./clock/calls.ts";
@@ -21,6 +22,7 @@ import { findSignals } from "./clock/signals.ts";
 import { applyStateRules } from "./clock/states.ts";
 import { publishTrustReport } from "./clock/trust-report.ts";
 import { remindVisits } from "./clock/visits.ts";
+import { makeCopies } from "./data-copy.ts";
 import type { Db } from "./db.ts";
 import type { Task } from "./schedule.ts";
 import { switches } from "./settings.ts";
@@ -32,6 +34,7 @@ export {
   closeUnansweredSales,
   countOldData,
   deleteOldData,
+  endAccounts,
   endOldChecks,
   endOwnerRequests,
   endUnansweredCalls,
@@ -39,6 +42,7 @@ export {
   findSignals,
   finishContactChanges,
   listDeletions,
+  makeCopies,
   measurePrices,
   publishTrustReport,
   raiseDuties,
@@ -58,6 +62,8 @@ const HOUR = 3600;
 export const TASKS: readonly Task[] = [
   { name: "notices", every: 5, limit: 60, run: sendNotices },
   { name: "calls", every: 15, limit: 60, run: endUnansweredCalls },
+  { name: "account-ends", every: 15, limit: 600, run: endAccounts },
+  { name: "data-copies", every: 15, limit: 600, run: makeCopies },
   { name: "deletions", every: 60, limit: 60, run: listDeletions },
   { name: "contacts", every: 60, limit: 60, run: finishContactChanges },
   { name: "duties", every: 60, limit: 60, run: raiseDuties },
