@@ -87,6 +87,33 @@ test("chats end a year after the last message, but not while a report is open", 
   expect(await left()).toBe(0);
 });
 
+test("reports and looked-up land records end after a year, but not while an appeal is open", async () => {
+  const report = async (months: number) =>
+    (
+      await t.owner.query(
+        `insert into complaint (category, subject_type, description, acknowledge_by, resolve_by, resolved_at, outcome)
+         values ('other', 'service', 'Old report', now(), now(), now() - make_interval(months => $1), 'upheld') returning id`,
+        [months],
+      )
+    ).rows[0].id as string;
+  const [old, recent, appealed] = [await report(13), await report(11), await report(13)];
+  await t.owner.query(
+    "insert into complaint_appeal (complaint_id, raised_by, reason, first_reviewer) values ($1, $2, 'Look again', $2)",
+    [appealed, seller.id],
+  );
+  const { rows } = await t.owner.query(
+    `insert into land_record (property_id, source, record, fetched_at)
+     select property_id, 'register', '{}', now() - make_interval(months => m) from offer, unnest(array[13, 11]) m
+     where offer.id = $1 returning id`,
+    [offerId],
+  );
+  await deleteOldData(make.worker);
+  const reports = await t.owner.query("select id from complaint where id = any($1)", [[old, recent, appealed]]);
+  expect(reports.rows.map((row) => row.id).sort()).toEqual([recent, appealed].sort());
+  const records = await t.owner.query("select id from land_record where id = any($1)", [rows.map((row) => row.id)]);
+  expect(records.rowCount).toBe(1);
+});
+
 test("every table has a period or a reason to stay", async () => {
   const { rows } = await t.owner.query(
     "select table_name as name from information_schema.tables where table_schema = 'public' and table_type = 'BASE TABLE'",

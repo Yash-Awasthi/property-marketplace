@@ -76,6 +76,18 @@ test("the collage opens every photo and a result shows three", async ({ page }) 
   await expect(dialog).toBeHidden();
 });
 
+test("one photo can be reported by a visitor", async ({ page }) => {
+  await page.goto("/en/search?intent=buy&type=home");
+  await page.goto((await page.locator("article a[href*='/property/']").first().getAttribute("href"))!);
+  await page.getByRole("button", { name: /all \d+ photos/i }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("link", { name: "Report" })).toHaveCount(0);
+  await dialog.locator("li button").nth(1).click();
+  await dialog.getByRole("link", { name: "Report" }).click();
+  await expect(page).toHaveURL(/\/en\/report\?type=media&id=[0-9a-f-]{36}$/);
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+});
+
 test("one filter can be removed without losing the others", async ({ page }) => {
   await page.goto("/en/search?intent=buy&type=home&minPrice=20+lakh");
   await page.getByRole("link", { name: /Remove filter Property type/ }).click();

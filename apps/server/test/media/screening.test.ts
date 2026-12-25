@@ -12,6 +12,8 @@ let t: Test;
 let make: ReturnType<typeof maker>;
 let seller: Client;
 const usual = screener.picture;
+const usualFrames = screener.frames;
+const usualCheck = switches.pictureCheck;
 
 /** Marked test pictures: plain red stands for a bad one, plain blue for a doubtful one. */
 const marked = async (value: Buffer) => {
@@ -28,13 +30,16 @@ const BAD = () => plain(255, 0, 0);
 const DOUBTFUL = () => plain(0, 0, 255);
 
 beforeAll(async () => {
+  switches.pictureCheck = true;
   t = await startTest();
   make = maker(t);
   seller = await t.signIn("Picture seller");
 });
 afterEach(() => {
   screener.picture = usual;
+  screener.frames = usualFrames;
   switches.peopleLookFirst = false;
+  switches.pictureCheck = true;
 });
 afterAll(async () => {
   await make.stop();
@@ -97,6 +102,23 @@ test("a failing model and a video without frames leave the file waiting", async 
   expect(await screenPictures([await picture()])).toBe("waiting");
   screener.picture = usual;
   expect(await screenVideo("no-decoder.mp4")).toBe("waiting");
+});
+
+test("with the check off a picture is public at once, and no model is asked", async () => {
+  expect(usualCheck).toBe(false);
+  switches.pictureCheck = false;
+  screener.picture = async () => {
+    throw new Error("asked");
+  };
+  screener.frames = async () => {
+    throw new Error("asked");
+  };
+  const id = await make.photo(seller, await draft());
+  expect(await row(id)).toMatchObject({ state: "ready", screening: "clear", screened_by: null });
+  expect(await there(`public/${id}`)).toBe(true);
+  expect(await screenVideo("any.mp4")).toBe("clear");
+  switches.peopleLookFirst = true;
+  expect(await screenVideo("any.mp4")).toBe("waiting");
 });
 
 test("the switch sends every new picture to a person", async () => {

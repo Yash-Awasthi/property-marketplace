@@ -8,7 +8,7 @@ Each is off in `settings.ts`, and there is no contract with any supplier. An ada
 
 ## Registered prices
 
-`registeredPrices`, `REGISTERED_PRICE_SOURCE`, `registered-prices.ts`. Needed: a licence for sums of registered sales (X-13) and an adapter for `PriceSource`, which gives sums by village or locality code, never single sales. They are read once a day. Fewer than ten sales give no figure; a period that overlaps one already kept is not taken; a correction that changes the number of sales by fewer than ten ends the figure of that period. The way back is `registeredPrices=off`.
+`registeredPrices`, `REGISTERED_PRICE_SOURCE`, `registered-prices.ts`. Needed: a licence for sums of registered sales (X-13) and an adapter for `PriceSource`, which gives sums by village or locality code, never single sales. They are read once a day. Fewer than ten sales give no figure; a period that overlaps one already kept is not taken; a correction replaces the figure of its period, and hides it while fewer than ten sales are left. The way back is `registeredPrices=off`.
 
 ## Travel time and address hint
 

@@ -1,6 +1,6 @@
 /**
  * Sums of registered sales from a licensed or official source. Only sums are taken, never a single sale, and no
- * two that are shown can be subtracted into fewer sales than the least.
+ * two that are shown at one time can be subtracted into fewer sales than the least.
  */
 import { z } from "zod";
 import type { Db, Trx } from "./db.ts";
@@ -11,7 +11,7 @@ import { switches } from "./settings.ts";
 import { supplierSlot } from "./supplier.ts";
 
 export const LEAST_SALES = 10;
-/** Marks a period that gives no figure from now on. No real price is one paisa. */
+/** Marks a period that gives no figure until a correction brings enough sales. No real price is one paisa. */
 const WITHHELD = 1;
 
 export interface PriceSource {
@@ -80,9 +80,12 @@ async function take(trx: Trx, localityId: string, row: Sum): Promise<boolean> {
     return true;
   }
 
-  const older = sourceDate < old.sourceDate;
-  if (older || old.medianPaisePerSqft === WITHHELD) return false;
-  if (sales === old.sales && median === old.medianPaisePerSqft) {
+  if (sourceDate < old.sourceDate) return false;
+  const next =
+    sales < LEAST_SALES
+      ? { sales: Math.max(1, sales), medianPaisePerSqft: WITHHELD }
+      : { sales, medianPaisePerSqft: median };
+  if (next.sales === old.sales && next.medianPaisePerSqft === old.medianPaisePerSqft) {
     if (sourceDate === old.sourceDate) return false;
     await trx
       .updateTable("registeredPrice")
@@ -91,16 +94,9 @@ async function take(trx: Trx, localityId: string, row: Sum): Promise<boolean> {
       .execute();
     return true;
   }
-  // The old and the new figure together would tell of the few sales between them.
-  const few = sales < LEAST_SALES || (sales !== old.sales && Math.abs(sales - old.sales) < LEAST_SALES);
   await trx
     .updateTable("registeredPrice")
-    .set({
-      sales: Math.max(1, sales),
-      medianPaisePerSqft: few ? WITHHELD : median,
-      sourceDate,
-      correctedAt: new Date(),
-    })
+    .set({ ...next, sourceDate, correctedAt: new Date() })
     .where((eb) => eb.and(key))
     .execute();
   return true;
