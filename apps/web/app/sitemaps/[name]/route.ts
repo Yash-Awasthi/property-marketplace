@@ -47,7 +47,9 @@ async function entries(name: string): Promise<Entry[]> {
       ? (lang) => placePath(lang, item.type, item.intent, { ...item, id: item.place })
       : name.startsWith("sellers")
         ? under(`/seller/${item.id}`)
-        : (lang) => propertyPath(lang, item),
+        : name.startsWith("projects")
+          ? under(`/projects/${item.id}`)
+          : (lang) => propertyPath(lang, item),
   }));
 }
 
@@ -62,7 +64,7 @@ function url({ path, changed }: Entry) {
 }
 
 export async function GET(_: Request, { params }: RouteContext<"/sitemaps/[name]">) {
-  const name = /^(pages|(?:properties|places|sellers)-\d{1,5})\.xml$/.exec((await params).name)?.[1];
+  const name = /^(pages|(?:properties|projects|places|sellers)-\d{1,5})\.xml$/.exec((await params).name)?.[1];
   if (!name) return new Response(null, { status: 404 });
   return served(name, async () => {
     const list = await entries(name);

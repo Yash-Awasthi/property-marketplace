@@ -6,6 +6,7 @@ import { AppError } from "./errors.ts";
 import { announce } from "./live.ts";
 import { publicChanged } from "./public-change.ts";
 import { evaluateOffer } from "./publishing.ts";
+import { UNITS } from "./settings.ts";
 
 /** Rows that only name the property. History (audit, property_change, property_merge) stays where it was written. */
 const REFS = [
@@ -16,7 +17,11 @@ const REFS = [
   { table: "legal_order", column: "subject_id", subject: true },
   // Records merged into this one earlier.
   { table: "property", column: "merged_into" },
+  // Flats and shops of a project.
+  { table: "property", column: "project_id", key: "flats" },
 ] as const;
+
+const keyOf = (ref: (typeof REFS)[number]) => ("key" in ref ? ref.key : ref.table);
 
 interface Match {
   id: string;
@@ -35,6 +40,8 @@ interface Moved {
   droppedSaves: { accountId: string; savedAt: string }[];
   droppedComparisons: { accountId: string; slot: number }[];
   refs: Record<string, string[]>;
+  /** The project that the kept record took from the merged one. */
+  tookProject?: string;
   matches: Match[];
   submissions: { id: string; usedAt: string | null; compared: boolean }[];
   fromStatus: PropertyStatus;
@@ -47,7 +54,13 @@ interface Moved {
  */
 async function lockAll(trx: Trx, ids: string[]) {
   await trx.selectFrom("offer").where("propertyId", "in", ids).select("id").orderBy("id").forUpdate().execute();
-  return trx.selectFrom("property").where("id", "in", ids).select(["id", "status"]).orderBy("id").forUpdate().execute();
+  return trx
+    .selectFrom("property")
+    .where("id", "in", ids)
+    .select(["id", "status", "type", "projectId"])
+    .orderBy("id")
+    .forUpdate()
+    .execute();
 }
 
 async function evaluateAll(trx: Trx, ids: string[]) {
@@ -163,14 +176,14 @@ async function moveRefs(trx: Trx, from: string, into: string) {
     const { rows } = await sql<{ id: string }>`
       update ${sql.table(ref.table)} set ${column} = ${into} where ${column} = ${from}
       ${"subject" in ref ? sql`and subject_type = 'property'` : sql``} returning id`.execute(trx);
-    moved[ref.table] = rows.map((row) => row.id);
+    moved[keyOf(ref)] = rows.map((row) => row.id);
   }
   return moved;
 }
 
 async function restoreRefs(trx: Trx, moved: Record<string, string[]>, from: string, into: string) {
   for (const ref of REFS) {
-    const ids = moved[ref.table];
+    const ids = moved[keyOf(ref)];
     if (!ids?.length) continue;
     const column = sql.ref(ref.column);
     await sql`update ${sql.table(ref.table)} set ${column} = ${from}
@@ -352,6 +365,11 @@ async function merge(trx: Trx, from: string, into: string, approvalId: string, a
     fromStatus: old.status,
     intoStatus: kept.status,
   };
+  // Only a flat or shop can be in a project.
+  if (old.projectId && !kept.projectId && UNITS.has(kept.type) && old.projectId !== into) {
+    await trx.updateTable("property").set({ projectId: old.projectId }).where("id", "=", into).execute();
+    moved.tookProject = old.projectId;
+  }
 
   await trx
     .updateTable("property")
@@ -427,6 +445,9 @@ async function unmerge(trx: Trx, mergeId: string, actor: string) {
       .set({ status: moved.intoStatus, updatedAt: now })
       .where("id", "=", into)
       .execute();
+  }
+  if (moved.tookProject) {
+    await trx.updateTable("property").set({ projectId: null }).where("id", "=", into).execute();
   }
   if (moved.offers.length) {
     await trx.updateTable("offer").set({ propertyId: from, updatedAt: now }).where("id", "in", moved.offers).execute();
