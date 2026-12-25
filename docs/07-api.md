@@ -257,6 +257,7 @@ Status: draft 2, 24 December 2026. Matches the code in `apps/server/src/modules`
 | GET `/properties/{id}/distances` | Anyone | Distance to chosen places |
 | GET `/properties/{id}/history` | Anyone | Public history of price and state |
 | GET `/properties/{id}/land-record` | Signed in | The saved land record, with source and date |
+| GET `/properties/{id}/mine` | Anyone | Whether the reader has saved it. Counts the view, because the page itself is kept |
 | GET `/properties/{id}/sellers` | Anyone | Sellers in the published order |
 | GET `/properties/{id}` | Anyone | The public page of a property |
 
