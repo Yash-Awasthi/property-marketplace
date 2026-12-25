@@ -59,6 +59,20 @@ const schema = z.object({
   HASH_KEYS_OLD: list.pipe(z.array(key)).default([]),
   DATA_KEYS_OLD: list.pipe(z.array(key)).default([]),
   FILES_DIR: z.string().default(".data/files"),
+  /** An S3-compatible store that all servers share. Without it the files stay in FILES_DIR. */
+  STORE_ENDPOINT: z.url().optional(),
+  STORE_REGION: z.string().default("ap-south-1"),
+  STORE_PUBLIC_BUCKET: z.string().optional(),
+  STORE_PUBLIC_KEY_ID: z.string().optional(),
+  STORE_PUBLIC_SECRET: z.string().optional(),
+  STORE_PRIVATE_BUCKET: z.string().optional(),
+  STORE_PRIVATE_KEY_ID: z.string().optional(),
+  STORE_PRIVATE_SECRET: z.string().optional(),
+  /** Where the edge shows the public bucket. */
+  STORE_PUBLIC_URL: z.url().optional(),
+  /** Asked to forget removed files. Without it nothing is asked. */
+  EDGE_PURGE_URL: z.url().optional(),
+  EDGE_PURGE_SECRET: z.string().min(24).optional(),
   /** Looks for phone numbers inside photos. Slow, so most tests switch it off. */
   READ_PICTURES: z.enum(["on", "off"]).default("on"),
   /** Our own ClamAV as host:port. Without it nothing is scanned, so production needs it. */
@@ -107,6 +121,40 @@ function apart(backup: string, files: string): boolean {
   return found === undefined || found !== disk(files);
 }
 
+const STORE_NAMES = [
+  "STORE_ENDPOINT",
+  "STORE_PUBLIC_BUCKET",
+  "STORE_PUBLIC_KEY_ID",
+  "STORE_PUBLIC_SECRET",
+  "STORE_PRIVATE_BUCKET",
+  "STORE_PRIVATE_KEY_ID",
+  "STORE_PRIVATE_SECRET",
+  "STORE_PUBLIC_URL",
+] as const;
+
+function storeProblems(value: z.infer<typeof schema>): [boolean, string, string][] {
+  const unset = STORE_NAMES.filter((name) => !value[name]);
+  const used = unset.length < STORE_NAMES.length;
+  const secure = (url?: string) => !url || url.startsWith("https:");
+  return [
+    [used && unset.length > 0, unset.join(", "), "all STORE_ settings or none"],
+    [!secure(value.STORE_ENDPOINT), "STORE_ENDPOINT", "an https address"],
+    [!secure(value.STORE_PUBLIC_URL), "STORE_PUBLIC_URL", "an https address"],
+    [
+      used && !unset.length && value.STORE_PUBLIC_BUCKET === value.STORE_PRIVATE_BUCKET,
+      "STORE_PRIVATE_BUCKET",
+      "another bucket than the public one",
+    ],
+    [
+      used && !unset.length && value.STORE_PUBLIC_KEY_ID === value.STORE_PRIVATE_KEY_ID,
+      "STORE_PRIVATE_KEY_ID",
+      "another key than the public one",
+    ],
+    [!value.EDGE_PURGE_URL !== !value.EDGE_PURGE_SECRET, "EDGE_PURGE_URL and EDGE_PURGE_SECRET", "both or neither"],
+    [!secure(value.EDGE_PURGE_URL), "EDGE_PURGE_URL", "an https address"],
+  ];
+}
+
 /** What would make this setup unsafe for real people. */
 export function problemsIn(value: z.infer<typeof schema>): string[] {
   const missing =
@@ -147,6 +195,7 @@ export function problemsIn(value: z.infer<typeof schema>): string[] {
     [alertByPhone && value.SMS_PROVIDER === "off", "ALERT_CONTACT", "an address on a channel that is on"],
     [value.TURN_URLS.length > 0 && !value.TURN_SECRET, "TURN_SECRET", "the secret shared with the relay"],
     [!value.SITE_URL.startsWith("https:"), "SITE_URL", "an https address"],
+    ...storeProblems(value),
   ];
   return found.filter(([bad]) => bad).map(([, name, expected]) => `${name}: ${expected}`);
 }

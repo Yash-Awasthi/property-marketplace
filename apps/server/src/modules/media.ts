@@ -8,10 +8,11 @@ import { decryptFile, same } from "../crypto.ts";
 import { asAccount, type Db, now, sql } from "../db.ts";
 import { env } from "../env.ts";
 import { AppError } from "../errors.ts";
-import { load, openSealed, publicRoot, size, stream, TooLarge, writePart } from "../files.ts";
+import { load, moved, openSealed, publicRoot, size, stores, stream, TooLarge, writePart } from "../files.ts";
 import { change, idParam, languageOf, limit, signedIn, staff } from "../http.ts";
 import { enqueue, mediaJob } from "../jobs.ts";
 import { notify } from "../notify.ts";
+import { StoreDown } from "../object-store.ts";
 import { pageCount, pagePicture } from "../paper-pages.ts";
 import { readLater } from "../processing.ts";
 import { evaluateOffer } from "../publishing.ts";
@@ -19,7 +20,7 @@ import { showFiles } from "../screening.ts";
 import { recordSecurity } from "../security.ts";
 import { KEPT_FILES, settings, switches } from "../settings.ts";
 import { addStored, ensureRoom, reserve } from "../storage.ts";
-import { type AfterCommit, removeMedia } from "../take-down.ts";
+import { type AfterCommit, addressesOf, orSettle, removeMedia } from "../take-down.ts";
 import { ownOffer } from "./offers.ts";
 
 const KINDS = ["photo", "video", "photo_360", "video_360", "model_3d", "floor_plan", "hosted_tour"] as const;
@@ -61,6 +62,12 @@ const filesOf = (item: { variants: unknown; publicKey: string | null }) =>
   [...(item.variants as { url: string }[]).map(({ url }) => url), ...(item.publicKey ? [item.publicKey] : [])].map(
     (address) => address.slice(address.lastIndexOf("/") + 1),
   );
+
+/** The page waits and tries again. */
+const later = (error: unknown): never => {
+  if (error instanceof StoreDown) throw new AppError("TRY_LATER", { extra: { retryAfter: 60 } });
+  throw error;
+};
 
 /** Turns a shared tour link into the address that may be embedded, or refuses it. */
 export function tourAddress(link: string): string | null {
@@ -115,6 +122,8 @@ export async function media(app: FastifyInstance) {
     prefix: "/files/",
     index: false,
     cacheControl: false,
+    // With the shared store the edge serves these. Old addresses work only until the files are moved.
+    allowedPath: () => !stores.remote || !moved(),
     setHeaders: (reply) => {
       // A day in the browser, so a removed file is soon gone there. The edge keeps it until it is removed by address.
       reply.header("cache-control", "public, max-age=86400, s-maxage=31536000");
@@ -223,7 +232,8 @@ export async function media(app: FastifyInstance) {
       .executeTakeFirst();
     if (!item || !filesOf(item).includes(name)) throw new AppError("NOT_FOUND");
     const key = `hidden/${id}/${name}`;
-    const length = await size(key).catch(() => {
+    const length = await size(key).catch((error) => {
+      if (error instanceof StoreDown) return later(error);
       throw new AppError("NOT_FOUND");
     });
     return reply
@@ -231,7 +241,7 @@ export async function media(app: FastifyInstance) {
       .header("content-length", length)
       .header("content-security-policy", "default-src 'none'; sandbox")
       .header("cache-control", "no-store")
-      .send(stream(key));
+      .send(await stream(key));
   });
 
   app.post("/staff/media/:id/look", async (request) => {
@@ -286,7 +296,7 @@ export async function media(app: FastifyInstance) {
         .execute();
       if (passed) {
         await readLater(trx, id, item.kind);
-        files = () => showFiles(id, filesOf(item));
+        files = () => orSettle(id, addressesOf(item), () => showFiles(id, filesOf(item)));
       } else {
         await addStored(trx, item.owner, -item.bytes);
         await notify(trx, item.sellerId, "offers", "file_refused", `media:${id}`, {
@@ -349,10 +359,36 @@ export async function media(app: FastifyInstance) {
       return row;
     });
 
+  const keepOffset = (personId: string, table: "media" | "document", id: string, from: number, to: number) =>
+    asAccount(db, personId, (trx) =>
+      trx
+        .updateTable(table)
+        .set({ uploadedBytes: to })
+        .where("id", "=", id)
+        .where("uploadedBytes", "=", from)
+        .where("state", "=", "uploading")
+        .returning("id")
+        .executeTakeFirst(),
+    );
+
+  /** Where the browser sends the next part, when it sends it to the store itself. */
+  async function nextPart(id: string, offset: number, total: number) {
+    if (!stores.remote || offset >= total) return {};
+    return { direct: await stores.remote.partAddress(`incoming/${id}`, offset, total).catch(later) };
+  }
+
   app.get("/uploads/:table/:id", async (request) => {
     const { table, id } = uploadParams.parse(request.params);
-    const upload = await findUpload(signedIn(request).id, table, id);
-    return { offset: upload.uploadedBytes, bytes: upload.bytes, state: upload.state };
+    const person = signedIn(request);
+    const upload = await findUpload(person.id, table, id);
+    const { bytes, state } = upload;
+    let offset = upload.uploadedBytes ?? 0;
+    if (!stores.remote || state !== "uploading") return { offset, bytes, state };
+    // The store knows what arrived, also when the page stopped before it could say so.
+    const sent = await stores.remote.sent(`incoming/${id}`, bytes ?? 0).catch(later);
+    if (sent !== offset) await keepOffset(person.id, table, id, offset, sent);
+    offset = sent;
+    return { offset, bytes, state, ...(await nextPart(id, offset, bytes ?? 0)) };
   });
 
   app.patch("/uploads/:table/:id", async (request) => {
@@ -364,6 +400,14 @@ export async function media(app: FastifyInstance) {
     if (upload.uploadedBytes !== offset) {
       throw new AppError("UPLOAD_OFFSET", { extra: { offset: upload.uploadedBytes } });
     }
+    if (stores.remote) {
+      // The part is in the store already. This call only says so.
+      const total = upload.bytes ?? 0;
+      const sent = await stores.remote.sent(`incoming/${id}`, total).catch(later);
+      if (sent <= offset) throw new AppError("TRY_LATER", { extra: { retryAfter: 5 } });
+      if (!(await keepOffset(person.id, table, id, offset, sent))) throw new AppError("UPLOAD_OFFSET");
+      return { offset: sent, ...(await nextPart(id, sent, total)) };
+    }
     let end: number;
     try {
       end = await writePart(`incoming/${id}`, offset, request.body as Readable, upload.bytes ?? 0);
@@ -373,23 +417,20 @@ export async function media(app: FastifyInstance) {
       // The browser waits before it sends the same part again.
       throw new AppError("TRY_LATER", { extra: { retryAfter: 60 } });
     }
-    const kept = await asAccount(db, person.id, (trx) =>
-      trx
-        .updateTable(table)
-        .set({ uploadedBytes: end })
-        .where("id", "=", id)
-        .where("uploadedBytes", "=", offset)
-        .where("state", "=", "uploading")
-        .returning("id")
-        .executeTakeFirst(),
-    );
-    if (!kept) throw new AppError("UPLOAD_OFFSET");
+    if (!(await keepOffset(person.id, table, id, offset, end))) throw new AppError("UPLOAD_OFFSET");
     return { offset: end };
   });
 
   app.post("/uploads/:table/:id/complete", async (request, reply) => {
     const { table, id } = uploadParams.parse(request.params);
-    await findUpload(signedIn(request).id, table, id);
+    const person = signedIn(request);
+    const upload = await findUpload(person.id, table, id);
+    if (stores.remote && upload.state === "uploading" && upload.uploadedBytes === upload.bytes) {
+      if (!(await stores.remote.finish(`incoming/${id}`, upload.bytes ?? 0).catch(later))) {
+        await keepOffset(person.id, table, id, upload.uploadedBytes ?? 0, 0);
+        throw new AppError("UPLOAD_OFFSET", { extra: { offset: 0 } });
+      }
+    }
     await change(request, async (trx) => {
       const row = await trx
         .updateTable(table)
@@ -575,6 +616,7 @@ export async function media(app: FastifyInstance) {
     reply
       .header("content-type", type)
       .header("content-disposition", "inline")
+      .header("cache-control", "private, no-store")
       .header("content-security-policy", "default-src 'none'; sandbox");
 
   app.get("/documents/:id/file", async (request, reply) => {
