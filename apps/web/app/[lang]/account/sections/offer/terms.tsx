@@ -5,6 +5,7 @@ import { Choices, Field, Problem } from "@/components/forms";
 import ui from "@/components/ui.module.css";
 import { useAction, useKept } from "@/components/use";
 import { api } from "@/lib/api";
+import { isBusiness } from "@/lib/commercial";
 import { money, parseMoney } from "@/lib/format";
 import type { Language } from "@/lib/site";
 import { pick } from "@/lib/text";
@@ -25,6 +26,7 @@ export function Terms({
 }) {
   const t = pick(lang);
   const rent = offer.intent === "rent";
+  const business = rent && isBusiness(offer.type);
   const [form, setForm, forget] = useKept(`terms:${offer.id}:${offer.version}`, {
     price: typed(offer.pricePaise),
     deposit: typed(offer.depositPaise),
@@ -32,6 +34,8 @@ export function Terms({
     brokerage: typed(offer.brokeragePaise),
     availableFrom: offer.availableFrom ?? "",
     notice: offer.noticePeriodDays === null ? "" : String(offer.noticePeriodDays),
+    lockIn: offer.lockInMonths === null ? "" : String(offer.lockInMonths),
+    increase: offer.yearlyIncreasePercent === null ? "" : String(offer.yearlyIncreasePercent),
     description: offer.description,
     tribalLand: offer.tribalLand,
   });
@@ -58,6 +62,8 @@ export function Terms({
     return key === "price" && paise < 100 ? t("At least ₹1", "कम से कम ₹1") : undefined;
   };
   const notice = Number(form.notice);
+  const between = (text: string, most: number) => Number(text) >= 0 && Number(text) <= most;
+  const number = (text: string) => (text === "" ? null : Number(text));
   const faults = {
     price: amountFault("price"),
     deposit: rent ? amountFault("deposit") : undefined,
@@ -73,8 +79,22 @@ export function Terms({
         : Number.isInteger(notice) && notice >= 0 && notice <= 365
           ? undefined
           : t("A whole number from 0 to 365", "0 से 365 तक की पूरी संख्या"),
+    lockIn:
+      !business || form.lockIn === "" || (Number.isInteger(Number(form.lockIn)) && between(form.lockIn, 600))
+        ? undefined
+        : t("A whole number from 0 to 600", "0 से 600 तक की पूरी संख्या"),
+    increase:
+      !business || form.increase === "" || between(form.increase, 100)
+        ? undefined
+        : t("A number from 0 to 100", "0 से 100 तक की संख्या"),
   };
-  const labels = { ...names, availableFrom: t("Available from", "कब से उपलब्ध"), notice: t("Notice period", "नोटिस") };
+  const labels = {
+    ...names,
+    availableFrom: t("Available from", "कब से उपलब्ध"),
+    notice: t("Notice period", "नोटिस"),
+    lockIn: t("Lock-in period in months", "लॉक-इन अवधि (महीने)"),
+    increase: t("Rent increase each year in %", "हर साल किराया बढ़ोतरी (%)"),
+  };
   const wrong = (Object.keys(faults) as (keyof typeof faults)[]).filter((key) => faults[key]);
 
   const amount = (key: Amount, help?: string) => {
@@ -110,6 +130,7 @@ export function Terms({
             availableFrom: form.availableFrom || null,
             noticePeriodDays: form.notice === "" ? null : notice,
           }),
+          ...(business && { lockInMonths: number(form.lockIn), yearlyIncreasePercent: number(form.increase) }),
         },
       }),
     );
@@ -160,6 +181,28 @@ export function Terms({
               </Field>
             </>
           )}
+          {business &&
+            (
+              [
+                ["lockIn", "lockInMonths", 600, 1],
+                ["increase", "yearlyIncreasePercent", 100, 0.01],
+              ] as const
+            ).map(([key, sent, most, step]) => (
+              <Field key={key} label={labels[key]} fault={faults[key] ?? error?.fields[sent]}>
+                {(field) => (
+                  <input
+                    {...field}
+                    className={ui.input}
+                    type="number"
+                    min={0}
+                    max={most}
+                    step={step}
+                    value={form[key]}
+                    onChange={(event) => set(key, event.target.value)}
+                  />
+                )}
+              </Field>
+            ))}
         </div>
         <Field
           label={t("Description", "विवरण")}

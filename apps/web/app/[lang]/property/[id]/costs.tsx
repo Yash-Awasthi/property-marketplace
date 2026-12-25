@@ -1,4 +1,5 @@
 import ui from "@/components/ui.module.css";
+import { isBusiness } from "@/lib/commercial";
 import { day, money } from "@/lib/format";
 import type { Language } from "@/lib/site";
 import { pick } from "@/lib/text";
@@ -118,6 +119,22 @@ export function Costs({ seller, lang, property }: { seller: ShownSeller; lang: L
                   : t(`${seller.noticePeriodDays} days`, `${seller.noticePeriodDays} दिन`)
               }
             />
+          )}
+          {rent && isBusiness(property.type) && (
+            <>
+              <Term
+                name={t("Lock-in period", "लॉक-इन अवधि")}
+                value={
+                  seller.lockInMonths === null
+                    ? notGiven
+                    : t(`${seller.lockInMonths} months`, `${seller.lockInMonths} महीने`)
+                }
+              />
+              <Term
+                name={t("Rent increase each year", "हर साल किराया बढ़ोतरी")}
+                value={seller.yearlyIncreasePercent === null ? notGiven : `${seller.yearlyIncreasePercent}%`}
+              />
+            </>
           )}
         </dl>
         {shown.some((line) => line.paise === null && !line.unknown) && (

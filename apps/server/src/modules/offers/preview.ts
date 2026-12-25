@@ -117,6 +117,8 @@ export async function preview(db: Db, person: Person, offerId: string) {
         brokeragePaise: offer.brokeragePaise,
         availableFrom: offer.availableFrom,
         noticePeriodDays: offer.noticePeriodDays,
+        lockInMonths: offer.lockInMonths,
+        yearlyIncreasePercent: offer.yearlyIncreasePercent,
         description: offer.description,
         publishedAt: offer.publishedAt,
         updatedAt: offer.updatedAt,
