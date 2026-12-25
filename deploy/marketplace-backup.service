@@ -8,11 +8,17 @@ User=marketplace
 WorkingDirectory=/srv/marketplace/apps/server
 EnvironmentFile=/etc/marketplace/site.env
 ExecStart=/usr/bin/node src/manage.ts backup
+# The program that made the last good backup is kept beside it. It can read it back.
+ExecStartPost=/bin/tar -czf /mnt/backup/marketplace/program.part --exclude=node_modules --exclude=.next --exclude=.git -C /srv marketplace
+ExecStartPost=/bin/mv /mnt/backup/marketplace/program.part /mnt/backup/marketplace/program.tar.gz
 Type=oneshot
+# 2: the backup is complete but names lost files. The program is still kept beside it.
+SuccessExitStatus=2
 # One line: OWNER_DATABASE_URL=...
 EnvironmentFile=/etc/marketplace/owner.env
 NoNewPrivileges=yes
 ProtectSystem=strict
 ProtectHome=yes
 PrivateTmp=yes
-ReadWritePaths=/mnt/backup/marketplace
+# The files folder too: removals wait while the backup runs, and are done by it at the end.
+ReadWritePaths=/var/lib/marketplace /mnt/backup/marketplace
