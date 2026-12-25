@@ -22,7 +22,9 @@ NoNewPrivileges=yes
 ProtectSystem=strict
 ProtectHome=yes
 PrivateTmp=yes
-ReadWritePaths=/var/lib/marketplace /var/log/marketplace /mnt/backup/marketplace
+# The backup folder is mounted before the worker starts. Without it the worker still runs, and says that it cannot
+# list the deleted accounts.
+ReadWritePaths=/var/lib/marketplace /var/log/marketplace -/mnt/backup/marketplace
 
 [Install]
 WantedBy=multi-user.target

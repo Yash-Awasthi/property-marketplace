@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
 import { TASKS } from "../../src/clock.ts";
+import { sql } from "../../src/db.ts";
 import { measureSystem } from "../../src/metrics.ts";
 import { schedule, type Task } from "../../src/schedule.ts";
 import { startTest, type Test } from "../help.ts";
@@ -98,4 +99,24 @@ test("a late task is counted for the person on call", async () => {
 test("every task has a name of its own and time to finish", () => {
   expect(new Set(TASKS.map((task) => task.name)).size).toBe(TASKS.length);
   for (const task of TASKS) expect(task.limit).toBeGreaterThanOrEqual(30);
+});
+
+test("what a task counts from run to run is still there in the next one", async () => {
+  const seen: (number | null)[] = [];
+  const { task } = counting("test-counter", {
+    run: async (db) => {
+      const { rows } = await sql<{ stayed: number | null }>`
+        select (details ->> 'stayed')::int as stayed from system_run where name = 'test-counter'`.execute(db);
+      seen.push(rows[0]!.stayed);
+      await sql`update system_run set details = details || jsonb_build_object('stayed', ${(rows[0]!.stayed ?? 0) + 1}::int)
+        where name = 'test-counter'`.execute(db);
+    },
+  });
+  const worker = schedule(make.worker, [task]);
+  for (let i = 0; i < 3; i++) {
+    await worker.look();
+    await worker.settled();
+    await age(task.name, "61 seconds");
+  }
+  expect(seen).toEqual([null, 1, 2]);
 });

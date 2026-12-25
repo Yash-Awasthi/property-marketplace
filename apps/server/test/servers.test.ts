@@ -27,12 +27,18 @@ test("the two kinds of worker share the queues and leave none out", () => {
     "message.notify",
     "edge.purge",
     "files.settle",
+    "files.remove",
   ] as const;
   for (const queue of queues) {
     expect(handles("all", queue)).toBe(true);
     expect(handles("media", queue)).not.toBe(handles("send", queue));
   }
-  expect(queues.filter((queue) => handles("send", queue))).toEqual(["message.notify", "edge.purge", "files.settle"]);
+  expect(queues.filter((queue) => handles("send", queue))).toEqual([
+    "message.notify",
+    "edge.purge",
+    "files.settle",
+    "files.remove",
+  ]);
 });
 
 test.each([

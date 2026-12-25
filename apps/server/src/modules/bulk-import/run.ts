@@ -8,6 +8,7 @@ import { asAccount, type Db, now, sql, type Trx } from "../../db.ts";
 import { AppError } from "../../errors.ts";
 import { remove, save, withCopy } from "../../files.ts";
 import type { Person } from "../../http.ts";
+import { today } from "../../india.ts";
 import { enqueue, mediaJob } from "../../jobs.ts";
 import { notify } from "../../notify.ts";
 import { officeFor } from "../../office.ts";
@@ -35,18 +36,18 @@ export interface Run {
  */
 export async function dayRoom(trx: Trx, accountId: string): Promise<{ perDay: number; left: number }> {
   const { firstPerDay, provenPerDay, provenShare } = settings.imports;
-  const { rows } = await sql<{ passed: number; failed: number; today: number }>`
+  const { rows } = await sql<{ passed: number; failed: number; done: number }>`
     select
       count(*) filter (where o.published_at is not null and o.status <> 'removed')::int as passed,
       count(*) filter (where o.status = 'removed' or (o.published_at is null and exists (
         select 1 from offer_check c where c.offer_id = o.id and c.result = 'failed')))::int as failed,
       (select count(*) from listing_import_row r join listing_import i on i.id = r.import_id
-        where i.account_id = ${accountId} and r.done_at >= current_date)::int as today
+        where i.account_id = ${accountId} and r.done_at >= ${today}::timestamp at time zone 'Asia/Kolkata')::int as done
     from offer o where o.seller_id = ${accountId}`.execute(trx);
-  const { passed, failed, today } = rows[0]!;
+  const { passed, failed, done } = rows[0]!;
   const proven = passed >= firstPerDay && passed >= provenShare * (passed + failed);
   const perDay = proven ? provenPerDay : firstPerDay;
-  return { perDay, left: Math.max(0, perDay - today) };
+  return { perDay, left: Math.max(0, perDay - done) };
 }
 
 const stopped = (db: Db, run: Run, code: string | null, end = false) =>

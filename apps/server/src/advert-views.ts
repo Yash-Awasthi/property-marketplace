@@ -4,12 +4,12 @@ import { asSystem, bySystem } from "./acting.ts";
 import { keyedHash, same } from "./crypto.ts";
 import { type Db, type RawBuilder, sql, type Trx } from "./db.ts";
 import { AppError } from "./errors.ts";
+import { today } from "./india.ts";
 import { addressOf, limit } from "./limits.ts";
 import { notify } from "./notify.ts";
 import { settings } from "./settings.ts";
 import { isRobot } from "./views.ts";
 
-const today = sql`(now() at time zone 'Asia/Kolkata')::date`;
 const cost = sql`coalesce(c.view_paise, ${settings.adverts.viewPaise}::bigint)`;
 /** The registration behind a project ends or is withdrawn while its advert runs. */
 const registered = sql`(not c.is_project or exists (select 1 from verification v where v.id = c.rera_verification_id

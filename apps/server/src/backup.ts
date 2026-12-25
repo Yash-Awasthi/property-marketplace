@@ -332,7 +332,7 @@ export async function backup(options: {
         [started, JSON.stringify(details)],
       );
       for (const name of missing) console.error(`Named in the database but not stored: ${name}`);
-      return { id, ...counts, missing, bytes, removed };
+      return { id, ...counts, missing, bytes, removed, rights: await missingRights(client) };
     } catch (error) {
       // The time of the last good backup stays, so the warning about its age still comes.
       await client
@@ -350,6 +350,16 @@ export async function backup(options: {
   } finally {
     await client.end();
   }
+}
+
+/** Commands for the administrator of the database. Nothing else shows that they are missing before the day they are needed. */
+export async function missingRights(client: pg.Client): Promise<string[]> {
+  const { rows } = await client.query<{ command: string }>(`
+    select format('grant set on parameter session_replication_role to %I', current_user) as command
+      where not has_parameter_privilege('session_replication_role', 'set')
+    union all select format('grant pg_read_all_stats to %I', current_user)
+      where not pg_has_role('pg_read_all_stats', 'usage')`);
+  return rows.map((row) => row.command);
 }
 
 /** Removes old and unfinished backups, then every file no kept backup needs. The newest finished one always stays. */

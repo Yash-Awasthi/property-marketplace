@@ -1,5 +1,6 @@
 import { bySystem } from "../../acting.ts";
 import { type Db, sql, type Trx } from "../../db.ts";
+import { today } from "../../india.ts";
 import { numberKey } from "../../names.ts";
 import { speaksFor } from "../../office.ts";
 
@@ -72,7 +73,7 @@ export const registrationsOf = bySystem(async (db: Db | Trx, offerId: string) =>
   const rows = await db
     .selectFrom("projectRegistration")
     .where("offerId", "=", offerId)
-    .select(["id", "number", "covers", "endsOn", sql<boolean>`coalesce(ends_on < current_date, false)`.as("ended")])
+    .select(["id", "number", "covers", "endsOn", sql<boolean>`coalesce(ends_on < ${today}, false)`.as("ended")])
     .orderBy("createdAt")
     .orderBy("id")
     .execute();

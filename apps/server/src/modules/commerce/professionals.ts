@@ -8,6 +8,7 @@ import { districtHi } from "../../districts.ts";
 import { env } from "../../env.ts";
 import { AppError } from "../../errors.ts";
 import { change, idParam, languageOf, limit, signedIn, staff } from "../../http.ts";
+import { today } from "../../india.ts";
 import { addressOf } from "../../limits.ts";
 import { notify } from "../../notify.ts";
 import { REACHABLE } from "../../restriction.ts";
@@ -50,7 +51,7 @@ const reachable = (db: Db | Trx) =>
     .selectFrom("professional")
     .where("active", "=", true)
     .where("contactEncrypted", "is not", null)
-    .where("licenceEndsAt", ">=", sql<string>`current_date`);
+    .where("licenceEndsAt", ">=", today);
 
 export function professionals(app: FastifyInstance) {
   const { db } = app;

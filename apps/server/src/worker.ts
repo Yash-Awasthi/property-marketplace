@@ -7,7 +7,7 @@ import { processDocument, processMedia } from "./processing.ts";
 import { refreshPages } from "./public-change.ts";
 import { stopReading } from "./read-text.ts";
 import { schedule } from "./schedule.ts";
-import { callEdge, settleFiles } from "./take-down.ts";
+import { callEdge, removeFiles, settleFiles } from "./take-down.ts";
 
 /** One notice until the person reads the chat, however many messages arrive. */
 export async function notifyMessage(db: Db, { conversationId, sequence }: Jobs["message.notify"]): Promise<void> {
@@ -70,6 +70,7 @@ if (import.meta.main) {
   await handle("message.notify", { together: 2, batchSize: 100 }, (data) => notifyMessage(db, data));
   await handle("edge.purge", { together: 1 }, ({ addresses }) => callEdge(addresses));
   await handle("files.settle", { together: 1 }, (data) => settleFiles(db, data));
+  await handle("files.remove", { together: 1 }, removeFiles);
   if (handles(env.WORKER_PART, "pages.refresh")) {
     // Waiting names go in one call.
     const options = { batchSize: 100, pollingIntervalSeconds: 1 };

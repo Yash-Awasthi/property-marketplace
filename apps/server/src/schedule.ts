@@ -32,7 +32,8 @@ async function claim(db: Db, task: Task, mark: string | null): Promise<boolean> 
   const { rows } = await sql`
     insert into system_run as r (name, started_at, details)
     values (${task.name}, now(), ${JSON.stringify({ every: task.every })}::jsonb)
-    on conflict (name) do update set started_at = now(), details = excluded.details
+    -- What a task counts from run to run stays.
+    on conflict (name) do update set started_at = now(), details = r.details || excluded.details
     where r.started_at::text is not distinct from ${mark}::text
     returning name`.execute(db);
   return rows.length > 0;
