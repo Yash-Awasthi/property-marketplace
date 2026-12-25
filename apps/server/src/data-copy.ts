@@ -1,0 +1,440 @@
+/**
+ * The copy of a person's data. Every table is here with what is given from it, or why nothing is.
+ * A new table must be added, or a test fails.
+ */
+import { decrypt, decryptFile, encryptFile } from "./crypto.ts";
+import { asAccount, type Db, now, type RawBuilder, sql, type Trx } from "./db.ts";
+import type { DB } from "./db-types.ts";
+import { load, remove, save } from "./files.ts";
+import { notify } from "./notify.ts";
+import { tableName } from "./retention.ts";
+
+type Condition = RawBuilder<unknown>;
+type Words = { en: string; hi: string };
+
+interface Given {
+  /** The name in the file. */
+  as: string;
+  columns: string;
+  /** In the condition `r` is the row in question. */
+  where: (me: string) => Condition;
+  /** True in a column `mine` when this column names the person. */
+  mine?: string;
+  mineAs?: string;
+  /** Only the background job may read it. */
+  job?: true;
+}
+export type Part = Given | { left: Words } | { as: "account" };
+
+const left = (en: string, hi: string): Part => ({ left: { en, hi } });
+const NOTHING = left("Nothing here is about a person.", "इसमें किसी व्यक्ति के बारे में कुछ नहीं है।");
+const SHORT = left(
+  "Codes and counters that protect signing in and pages. They are deleted within days.",
+  "साइन-इन और पन्नों की सुरक्षा के कोड और गिनती। ये कुछ दिनों में मिट जाते हैं।",
+);
+const STAFF = left(
+  "Records of staff work and of how decisions were checked. Your requests and their results are given.",
+  "कर्मचारियों के काम और फ़ैसलों की जाँच का रिकॉर्ड। आपके अनुरोध और उनके नतीजे दिए गए हैं।",
+);
+const LEGAL = left(
+  "Records about legal orders. The law does not always let us say whether there is one.",
+  "कानूनी आदेशों का रिकॉर्ड। कानून हमेशा यह बताने की अनुमति नहीं देता कि कोई आदेश है या नहीं।",
+);
+const FRAUD = left(
+  "Signals used to find fraud and matching properties. Showing them would help fraud, and they name other people.",
+  "धोखाधड़ी और मिलती-जुलती संपत्तियाँ पकड़ने के संकेत। इन्हें दिखाने से धोखा आसान होगा, और इनमें दूसरे लोगों के नाम हैं।",
+);
+
+const own = (column: string) => (me: string) => sql`r.${sql.raw(column)} = ${me}`;
+const account = own("account_id");
+const myOffers = (me: string) => sql`(select id from offer where seller_id = ${me})`;
+const myChats = (me: string) => sql`(select id from conversation where buyer_id = ${me} or seller_id = ${me})`;
+const ofMyOffer = (me: string) => sql`r.offer_id in ${myOffers(me)}`;
+const either = (a: string, b: string) => (me: string) => sql`(r.${sql.raw(a)} = ${me} or r.${sql.raw(b)} = ${me})`;
+const give = (as: string, columns: string, where: Given["where"], more: Partial<Given> = {}): Part => ({
+  as,
+  columns,
+  where,
+  ...more,
+});
+
+export const DOWNLOAD: Record<keyof DB, Part> = {
+  account: { as: "account" },
+  accountBlock: give("blocks", "r.blocked_id, r.created_at", own("blocker_id")),
+  accountRole: give("roles", "r.role, r.granted_at", account),
+  accountStorage: give("storage", "r.bytes, r.day, r.day_bytes", account),
+  auditEvent: give("actions", "r.action, r.subject_type, r.recorded_at", own("actor_id")),
+  authority: give(
+    "authorities",
+    "r.id, r.offer_id, r.kind, r.result, r.note, r.checked_at, r.expires_at, r.revoked_at, r.revoke_reason, r.created_at",
+    (me) => sql`(${ofMyOffer(me)} or r.granted_by = ${me})`,
+  ),
+  callRecord: give(
+    "calls",
+    "r.id, r.conversation_id, r.live_video_check_id, r.medium, r.outcome, r.started_at, r.ended_at",
+    (me) => sql`(r.conversation_id in ${myChats(me)}
+      or r.live_video_check_id in (select id from live_video_check where offer_id in ${myOffers(me)}))`,
+    { mine: "started_by" },
+  ),
+  campaign: give(
+    "campaigns",
+    "r.id, r.offer_id, r.area, r.budget_paise, r.spent_paise, r.status, r.starts_at, r.ends_at",
+    account,
+  ),
+  comparisonItem: give("comparison", "r.slot, r.property_id", account),
+  complaint: give(
+    "complaints",
+    "r.id, r.number, r.category, r.subject_type, r.subject_id, r.description, r.created_at, r.acknowledged_at, r.resolved_at, r.outcome",
+    own("raised_by"),
+  ),
+  complaintAppeal: give("appeals", "r.complaint_id, r.reason, r.outcome, r.created_at, r.decided_at", own("raised_by")),
+  complaintFile: give(
+    "complaintFiles",
+    "r.complaint_id, r.document_id, r.created_at",
+    (me) => sql`r.complaint_id in (select id from complaint where raised_by = ${me})`,
+  ),
+  complaintReply: give(
+    "complaintReplies",
+    "r.complaint_id, r.body, r.created_at",
+    (me) => sql`(r.author_id = ${me} or r.complaint_id in (select id from complaint where raised_by = ${me}))`,
+    { mine: "author_id" },
+  ),
+  consent: give("consents", "r.purpose, r.given, r.notice_version, r.language, r.recorded_at", account),
+  contactChange: give(
+    "contactChanges",
+    "r.kind, r.new_encrypted, r.created_at, r.confirmed_at, r.waiting_until, r.stopped_at, r.done_at",
+    account,
+  ),
+  conversation: give(
+    "chats",
+    "r.id, r.offer_id, r.created_at, r.last_message_at, r.closed_at",
+    either("buyer_id", "seller_id"),
+    { mine: "seller_id", mineAs: "as_seller" },
+  ),
+  dataIncident: left(
+    "The register of incidents. What was told to you is under incidents.",
+    "घटनाओं का रजिस्टर। आपको जो बताया गया वह घटनाओं के हिस्से में है।",
+  ),
+  dataIncidentPerson: give(
+    "incidents",
+    `(select i.message_en from data_incident i where i.id = r.incident_id) as message_en,
+     (select i.message_hi from data_incident i where i.id = r.incident_id) as message_hi, r.told_at`,
+    (me) => sql`r.account_id = ${me} and r.told_at is not null`,
+    { job: true },
+  ),
+  dataRequest: give(
+    "dataRequests",
+    "r.id, r.kind, r.details, r.created_at, r.due_at, r.completed_at, r.result, r.note",
+    account,
+  ),
+  document: give(
+    "papers",
+    "r.id, r.kind, r.state, r.rejected_reason, r.content_type, r.bytes, r.created_at, r.delete_after, r.storage_key",
+    account,
+  ),
+  fraudSignal: FRAUD,
+  landRecord: left(
+    "Copies of public land records. They are not about your account.",
+    "सार्वजनिक भूमि अभिलेखों की प्रतियाँ। ये आपके खाते के बारे में नहीं हैं।",
+  ),
+  legalHold: LEGAL,
+  legalOrder: LEGAL,
+  liveVideoCheck: give(
+    "videoChecks",
+    "r.id, r.offer_id, r.scheduled_at, r.completed_at, r.cancelled_at, r.result, r.note, r.checklist, r.position",
+    ofMyOffer,
+  ),
+  locality: NOTHING,
+  localityPrice: NOTHING,
+  matchDecision: FRAUD,
+  media: give(
+    "media",
+    "r.id, r.offer_id, r.kind, r.label, r.state, r.variants, r.hosted_url, r.private_details, r.created_at",
+    // What a secret order set aside looks like the person's own removal.
+    (me) => sql`(${ofMyOffer(me)} or r.added_by = ${me}) and r.rejected_reason is distinct from 'kept_aside'`,
+  ),
+  message: give(
+    "messages",
+    "r.conversation_id, r.sequence, r.kind, r.body, r.details, r.sent_at",
+    (me) => sql`r.conversation_id in ${myChats(me)}`,
+    { mine: "sender_id" },
+  ),
+  nominee: give("nominee", "r.name, r.relation, r.contact_encrypted, r.updated_at", account),
+  notification: give(
+    "notifications",
+    "r.topic, r.channel, r.template, r.data, r.created_at, r.sent_at, r.read_at, r.result",
+    account,
+  ),
+  notificationChoice: give("noticeChoices", "r.topic, r.channel, r.enabled", account),
+  offer: give(
+    "offers",
+    `r.id, r.property_id, r.intent, r.seller_role, r.status, r.closed_reason, r.description, r.price_paise,
+     r.deposit_paise, r.maintenance_paise, r.brokerage_paise, r.available_from, r.notice_period_days,
+     r.public_place_agreed_at, r.published_at, r.created_at, r.updated_at`,
+    own("seller_id"),
+  ),
+  offerCheck: give("offerChecks", "r.offer_id, r.kind, r.result, r.reason, r.decided_at, r.expires_at", ofMyOffer),
+  offerDay: give("offerCounts", "r.offer_id, r.day, r.views, r.contacts", ofMyOffer),
+  offerEvent: give("offerHistory", "r.offer_id, r.from_status, r.to_status, r.recorded_at", ofMyOffer),
+  offerPaper: give(
+    "offerPapers",
+    "r.offer_id, r.kind, r.document_id, r.result, r.note, r.created_at, r.decided_at, r.revoked_at, r.revoke_reason",
+    ofMyOffer,
+  ),
+  offerView: left(
+    "Coded marks for counting views once. They are deleted after two days.",
+    "व्यू एक बार गिनने के कोड वाले निशान। ये दो दिन बाद मिट जाते हैं।",
+  ),
+  passkey: give("passkeys", "r.name, r.created_at, r.last_used_at", account),
+  passkeyChallenge: SHORT,
+  payment: give("payments", "r.id, r.amount_paise, r.status, r.invoice_number, r.created_at, r.paid_at", account),
+  paymentNotice: left(
+    "Raw messages of the payment provider. Your payments and refunds are given.",
+    "भुगतान कंपनी के मूल संदेश। आपके भुगतान और रिफ़ंड दिए गए हैं।",
+  ),
+  place: NOTHING,
+  placeImport: NOTHING,
+  plan: NOTHING,
+  priceHistory: give("priceHistory", "r.offer_id, r.price_paise, r.recorded_at", ofMyOffer),
+  productSetting: NOTHING,
+  professional: left(
+    "Our list of lawyers and surveyors. The ones you asked are named under referrals.",
+    "वकीलों और सर्वेक्षकों की हमारी सूची। आपने जिनसे पूछा उनके नाम अनुरोधों में हैं।",
+  ),
+  property: give(
+    "properties",
+    "r.id, r.type, r.typed_address, r.pin_code, r.latitude, r.longitude, r.area_sqft, r.bedrooms, r.project_name",
+    (me) => sql`r.id in (select property_id from offer where seller_id = ${me})`,
+  ),
+  propertyChange: give("propertyChanges", "r.property_id, r.before, r.after, r.recorded_at", own("changed_by")),
+  propertyCorrection: give(
+    "propertyCorrections",
+    "r.property_id, r.proposed, r.reason, r.result, r.note, r.created_at, r.decided_at",
+    own("requested_by"),
+  ),
+  propertyIdentity: FRAUD,
+  propertyMerge: STAFF,
+  propertySubmission: give("propertyFacts", "r.property_id, r.offer_id, r.facts, r.created_at", account),
+  pushSubscription: give("browserNotices", "r.endpoint, r.created_at", account),
+  queueClaim: STAFF,
+  rateLimit: SHORT,
+  recording: give(
+    "recordings",
+    "r.call_id, r.buyer_agreed_at, r.seller_agreed_at, r.started_at, r.stopped_at, r.delete_after",
+    (me) => sql`r.call_id in (select id from call_record where conversation_id in ${myChats(me)})`,
+  ),
+  referral: give(
+    "referrals",
+    `r.professional_id, (select p.name from professional p where p.id = r.professional_id) as professional,
+     r.property_id, r.status, r.facts, r.consent_at, r.sent_at, r.answered_at, r.payment_disclosed, r.created_at`,
+    account,
+  ),
+  refund: give(
+    "refunds",
+    "r.payment_id, r.amount_paise, r.reason, r.status, r.created_at",
+    (me) => sql`r.payment_id in (select id from payment where account_id = ${me})`,
+  ),
+  requestKey: SHORT,
+  review: give(
+    "reviews",
+    "r.id, r.rating, r.reply, r.created_at, r.hidden_at, r.hidden_reason",
+    either("author_id", "subject_id"),
+    { mine: "author_id" },
+  ),
+  saleReport: give(
+    "saleReports",
+    "r.offer_id, r.reason, r.answer, r.answer_by, r.answered_at, r.created_at",
+    either("reported_by", "owner_id"),
+  ),
+  savedProperty: give("savedProperties", "r.property_id, r.saved_at", account),
+  savedSearch: give("savedSearches", "r.id, r.name, r.filters, r.frequency, r.consent_at, r.created_at", account),
+  schemaMigration: NOTHING,
+  securityEvent: give("securityEvents", "r.kind, r.address, r.device, r.recorded_at", account, { job: true }),
+  session: give("sessions", "r.device, r.created_at, r.expires_at, r.revoked_at", account),
+  signInCode: SHORT,
+  siteVisit: give(
+    "siteVisits",
+    "r.id, r.offer_id, r.scheduled_at, r.visited_at, r.cancelled_at, r.result, r.note, r.findings, r.latitude, r.longitude",
+    ofMyOffer,
+  ),
+  staffAccess: STAFF,
+  staffApproval: STAFF,
+  stateInterest: give("stateInterest", "r.state_code, r.created_at", account),
+  stateRuleProposal: NOTHING,
+  stateRuleSet: NOTHING,
+  subscription: give("subscriptions", "r.id, r.plan_id, r.starts_at, r.ends_at, r.cancelled_at, r.terms_copy", account),
+  systemRun: NOTHING,
+  trustReport: NOTHING,
+  verification: give(
+    "checks",
+    "r.kind, r.reference, r.result, r.note, r.checked_at, r.expires_at, r.revoked_at, r.revoke_reason, r.created_at",
+    account,
+  ),
+  visit: give(
+    "visits",
+    "r.id, r.conversation_id, r.starts_at, r.status, r.seller_said, r.buyer_said, r.created_at",
+    (me) => sql`r.conversation_id in ${myChats(me)}`,
+    { mine: "proposed_by" },
+  ),
+  visitShare: give("sharedVisits", "r.visit_id, r.expires_at", account),
+};
+
+const FILES_ELSEWHERE: Words = {
+  en: "Photos, videos and recordings are listed, but the files are not inside. Open them from your offers and chats.",
+  hi: "फ़ोटो, वीडियो और रिकॉर्डिंग की सूची दी गई है, पर फ़ाइलें अंदर नहीं हैं। उन्हें अपने प्रस्तावों और चैट से खोलें।",
+};
+const OTHERS: Words = {
+  en: "Reports that other people made, and the names and contacts of other people, are not given.",
+  hi: "दूसरों की की हुई शिकायतें, और दूसरे लोगों के नाम और संपर्क नहीं दिए गए हैं।",
+};
+const FULL_ONLY: Words = {
+  en: "Sign-in records, safety notices and the files of your papers are in the full copy. Ask for it in your settings.",
+  hi: "साइन-इन का रिकॉर्ड, सुरक्षा सूचनाएँ और आपके कागज़ों की फ़ाइलें पूरी प्रति में हैं। इसे अपनी सेटिंग से माँगें।",
+};
+const TOO_LARGE: Words = {
+  en: "Some papers are too large to put inside. Open them under your papers.",
+  hi: "कुछ कागज़ इतने बड़े हैं कि अंदर नहीं रखे जा सकते। उन्हें अपने कागज़ों में खोलें।",
+};
+
+const leftOut = (full: boolean): Words[] => [
+  ...new Set(Object.values(DOWNLOAD).flatMap((part) => ("left" in part ? [part.left] : []))),
+  FILES_ELSEWHERE,
+  OTHERS,
+  ...(full ? [] : [FULL_ONLY]),
+];
+
+async function accountPart(trx: Trx, me: string, full: boolean) {
+  const row = await trx
+    .selectFrom("account")
+    .where("id", "=", me)
+    .select([
+      "id",
+      "displayName as name",
+      "language",
+      "noticeLanguage",
+      "createdAt",
+      "adultConfirmedAt",
+      "quietFrom",
+      "quietTo",
+      "deleteAfter",
+      "restrictedReason",
+      "restrictedUntil",
+    ])
+    .executeTakeFirstOrThrow();
+  let phone: Buffer | null;
+  let email: Buffer | null;
+  // The API cannot read the columns, only ask for its own. The job has no "own".
+  if (full) {
+    const found = await trx
+      .selectFrom("account")
+      .where("id", "=", me)
+      .select(["phoneEncrypted", "emailEncrypted"])
+      .executeTakeFirstOrThrow();
+    ({ phoneEncrypted: phone, emailEncrypted: email } = found);
+  } else {
+    const { rows } = await sql<{ phone: Buffer | null; email: Buffer | null }>`select * from own_contact()`.execute(
+      trx,
+    );
+    ({ phone, email } = rows[0]!);
+  }
+  const { quietFrom, quietTo, ...rest } = row;
+  return {
+    ...rest,
+    phone: phone && decrypt(phone),
+    email: email && decrypt(email),
+    quietHours: [quietFrom, quietTo],
+  };
+}
+
+const opened = (row: Record<string, unknown>) => {
+  const { newEncrypted, contactEncrypted, storageKey, ...rest } = row;
+  const contact = (newEncrypted ?? contactEncrypted) as Buffer | undefined;
+  return { ...rest, ...(contact && { contact: decrypt(contact) }), ...(storageKey !== undefined && { storageKey }) };
+};
+
+/** `full` is the background job. Without it the transaction must be the person's own. */
+export async function collect(trx: Trx, me: string, full: boolean) {
+  const copy: Record<string, unknown> = { account: await accountPart(trx, me, full) };
+  for (const [key, part] of Object.entries(DOWNLOAD)) {
+    if (!("columns" in part) || (part.job && !full)) continue;
+    const mine = part.mine ? sql`, (r.${sql.raw(part.mine)} = ${me}) as ${sql.raw(part.mineAs ?? "mine")}` : sql``;
+    // A review that staff hid is shown again only to its author.
+    const body =
+      key === "review" ? sql`, case when r.hidden_at is null or r.author_id = ${me} then r.body end as body` : sql``;
+    const { rows } = await sql<Record<string, unknown>>`
+      select ${sql.raw(part.columns)}${mine}${body} from ${sql.table(tableName(key))} r
+      where ${part.where(me)} order by 1, 2`.execute(trx);
+    copy[part.as] = key === "nominee" ? (rows[0] ? opened(rows[0]) : null) : rows.map(opened);
+  }
+  return { ...copy, leftOut: leftOut(full) };
+}
+
+type Paper = { id: string; state: string; storageKey?: string; file?: string };
+
+/** The most that all papers together may weigh inside one copy. */
+const PAPER_BYTES = 50 * 1024 * 1024;
+
+async function addPapers(papers: Paper[]): Promise<boolean> {
+  let room = PAPER_BYTES;
+  let all = true;
+  for (const paper of papers) {
+    const key = paper.storageKey;
+    delete paper.storageKey;
+    if (!key || paper.state !== "ready") continue;
+    const data = decryptFile(await load(key));
+    if (data.length > room) all = false;
+    else {
+      room -= data.length;
+      paper.file = data.toString("base64");
+    }
+  }
+  return all;
+}
+
+export const COPY_DAYS = 7;
+
+async function make(db: Db, id: string, accountId: string): Promise<void> {
+  const copy = await asAccount(db, null, (trx) => collect(trx, accountId, true));
+  if (!(await addPapers((copy as unknown as { papers: Paper[] }).papers))) copy.leftOut.push(TOO_LARGE);
+  const key = `private/exports/${id}`;
+  await save(key, encryptFile(Buffer.from(JSON.stringify(copy, null, 2))));
+  await db.transaction().execute(async (trx) => {
+    await trx
+      .updateTable("dataRequest")
+      .set({
+        fileKey: key,
+        fileReadyAt: now,
+        fileEndsAt: sql<Date>`now() + make_interval(days => ${COPY_DAYS})`,
+        leftOut: JSON.stringify(copy.leftOut),
+        completedAt: now,
+      })
+      .where("id", "=", id)
+      .execute();
+    await notify(trx, accountId, "security", "download_ready", `copy:${id}`, {});
+  });
+}
+
+/** Makes the copies that were asked for and removes those whose time is over. */
+export async function makeCopies(db: Db): Promise<void> {
+  const old = await db
+    .selectFrom("dataRequest")
+    .where("fileEndsAt", "<", now)
+    .where("fileKey", "is not", null)
+    .select(["id", "fileKey"])
+    .execute();
+  for (const { id, fileKey } of old) {
+    await remove(fileKey!);
+    await db.updateTable("dataRequest").set({ fileKey: null }).where("id", "=", id).execute();
+  }
+  const asked = await db
+    .selectFrom("dataRequest")
+    .where("kind", "=", "download")
+    .where("completedAt", "is", null)
+    .orderBy("createdAt")
+    .select(["id", "accountId"])
+    .limit(20)
+    .execute();
+  const failures: unknown[] = [];
+  for (const row of asked) await make(db, row.id, row.accountId).catch((error) => failures.push(error));
+  if (failures.length) throw new AggregateError(failures, `${failures.length} copies failed`);
+}

@@ -86,6 +86,7 @@ test("a hold keeps papers and contacts past their time, and a secret order tells
   const made = await one.post("/staff/orders", order("account", person.id, { kind: "police", secret: true }));
   await t.owner.query("update document set delete_after = now() - interval '1 day' where id = $1", [paper]);
   await person.post("/me/data-requests", { kind: "delete" });
+  await make.finishDeletion(person.id);
   await t.owner.query("update account set deleted_at = now() - interval '2 years' where id = $1", [person.id]);
   await clock.deleteOldData(make.worker);
   const kept = async () =>
