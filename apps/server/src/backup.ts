@@ -162,7 +162,10 @@ async function copyTables(
       await client.query(`set transaction snapshot ${client.escapeLiteral(snapshot)}`);
       for (let table = waiting.shift(); table; table = waiting.shift()) {
         const { name, columns } = table;
-        const rows = client.query(copyTo(`copy ${quote(name)} (${columns.map(quote).join(", ")}) to stdout`));
+        const rows = client.query(
+          // A table in parts can only be copied through a query.
+          copyTo(`copy (select ${columns.map(quote).join(", ")} from ${quote(name)}) to stdout`),
+        );
         await lockTo(join(run, name), `${id}/${name}`, key, rows, createGzip());
         done.push({ name, columns, rows: rows.rowCount });
       }
@@ -283,7 +286,7 @@ export async function backup(options: {
         const { rows: columns } = await client.query<Table>(`
           select c.relname as name, array_agg(a.attname::text order by a.attnum) as columns
           from pg_class c join pg_attribute a on a.attrelid = c.oid and a.attnum > 0 and not a.attisdropped and a.attgenerated = ''
-          where c.relnamespace = 'public'::regnamespace and c.relkind = 'r' and c.relname <> 'schema_migration'
+          where c.relnamespace = 'public'::regnamespace and c.relkind in ('r', 'p') and c.relname <> 'schema_migration'
           group by c.relname order by c.relname`);
         const named = await namedFiles(client);
         const tables = await copyTables(options.ownerUrl, shared[0].id, columns, run, id, key);

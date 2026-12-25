@@ -1,0 +1,10 @@
+insert into audit_event (action, subject_type, recorded_at) values ('test.now', 'account', now()), ('test.far', 'account', now() + interval '9 years');
+select expect('a row goes into its month', (select tableoid::regclass::text = 'parts.audit_event_' || to_char(now() at time zone 'UTC', 'YYYY_MM') from audit_event where action = 'test.now'));
+select expect('and one outside of all months is still kept', (select tableoid::regclass::text = 'parts.audit_event_rest' from audit_event where action = 'test.far'));
+select expect('two years ahead are ready', (select count(*) >= 50 from pg_class where relnamespace = 'parts'::regnamespace and relkind = 'r'));
+select expect('a second run makes nothing', make_month_parts() = 0);
+select expect_error('the audit is still never changed', $$update audit_event set action = 'x' where action = 'test.now'$$);
+select expect_error('nor deleted', $$delete from audit_event where action = 'test.now'$$);
+set role marketplace_app;
+select expect_error('nobody reads a part past the rules', $$select 1 from parts.audit_event_rest$$);
+reset role;
