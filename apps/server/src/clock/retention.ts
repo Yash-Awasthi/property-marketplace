@@ -2,10 +2,12 @@ import { type Db, slowly, sql } from "../db.ts";
 import type { DB } from "../db-types.ts";
 import { env } from "../env.ts";
 import { remove } from "../files.ts";
+import { enqueue } from "../jobs.ts";
 import { deleteOldLogs } from "../log-files.ts";
 import { type Part, RULES, tableName } from "../retention.ts";
 import { deleteFrom, settings } from "../settings.ts";
 import { recountStorage } from "../storage.ts";
+import { addressesUnder } from "../take-down.ts";
 
 const TABLES = Object.keys(RULES) as (keyof DB)[];
 const GROUP = 500;
@@ -34,7 +36,14 @@ const endGroup = (db: Db, table: keyof DB, part: Part) =>
     ).execute(trx);
     for (const owner of new Set(rows.map((row) => row.owner))) if (owner) await recountStorage(trx, owner);
     // Before the end of the transaction: if a file cannot be removed, its row stays and names it.
-    for (const { files } of rows) for (const file of files ?? []) await remove(file);
+    const addresses: string[] = [];
+    for (const { files } of rows) {
+      for (const file of files ?? []) {
+        if (file.startsWith("public/")) addresses.push(...(await addressesUnder(file)));
+        await remove(file);
+      }
+    }
+    if (addresses.length) await enqueue(trx, "edge.purge", { addresses });
     return rows.length;
   });
 

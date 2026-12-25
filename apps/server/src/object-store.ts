@@ -153,7 +153,7 @@ export function s3Store(settings: StoreSettings): SharedStore {
 
   const described = (key: string) => ({
     ContentType: TYPES[key.slice(key.lastIndexOf(".") + 1)] ?? "application/octet-stream",
-    CacheControl: sideOf(key) === open ? "public, max-age=86400, s-maxage=31536000" : "no-store",
+    CacheControl: sideOf(key) === open ? "public, max-age=86400, s-maxage=604800" : "no-store",
   });
 
   async function write(key: string, body: Buffer | Readable, length: number) {

@@ -8,7 +8,7 @@ import { notify } from "./notify.ts";
 import { sellerChanged } from "./public-change.ts";
 import { evaluateSeller, setStatus } from "./publishing.ts";
 import { RULES } from "./retention.ts";
-import { type AfterCommit, AWAY, addressesOf, edge, orSettle, removeMedia } from "./take-down.ts";
+import { type AfterCommit, AWAY, addressesOf, edge, quickly, removeMedia, settleSoon } from "./take-down.ts";
 
 async function mediaOf(trx: Trx, accountId: string) {
   const { rows } = await sql<{ id: string }>`
@@ -32,9 +32,14 @@ export async function hideAccount(trx: Trx, accountId: string): Promise<AfterCom
   await evaluateSeller(trx, accountId);
   await closePages(trx, accountId);
   const media = await mediaOf(trx, accountId);
-  const addresses = await addressesFor(trx, media);
+  const addresses: string[] = [];
+  for (const id of media) {
+    const own = await addressesFor(trx, [id]);
+    await settleSoon(trx, id, own);
+    addresses.push(...own);
+  }
   return async () => {
-    for (const id of media) await orSettle(id, [], () => move(`public/${id}`, `${AWAY}/${id}`));
+    for (const id of media) await quickly(() => move(`public/${id}`, `${AWAY}/${id}`));
     if (addresses.length) await edge.purge(addresses).catch(console.error);
   };
 }
@@ -78,8 +83,9 @@ async function removeFiles(trx: Trx, accountId: string): Promise<AfterCommit> {
         .where((eb) => eb.or([eb("rejectedReason", "is", null), eb("rejectedReason", "=", "hidden_by_staff")]))
         .execute();
       const addresses = await addressesFor(trx, [id]);
+      await settleSoon(trx, id, addresses);
       work.push(async () => {
-        await orSettle(id, [], async () => {
+        await quickly(async () => {
           for (const folder of ["public", "hidden"]) await move(`${folder}/${id}`, `held/${id}`);
         });
         if (addresses.length) await edge.purge(addresses).catch(console.error);
