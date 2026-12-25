@@ -1,8 +1,8 @@
 /** First guesses to tune during the pilot. Laws are not here: they are in the state rule sets. */
 export const settings = {
-  /** Our own state decides between one tax and two halves. The percent for adverts needs the word of an accountant. */
   /** What an advertiser pays for one person who saw the advert, on one day. */
   adverts: { viewPaise: 10 },
+  /** Our own state decides between one tax and two halves. The percent for adverts needs the word of an accountant. */
   tax: { homeState: "CG", advertPercent: 18 },
   /** The text a seller agrees to before the exact place is public (PUBLIC_PLACE in the website). */
   publicPlaceText: "1",
@@ -10,6 +10,7 @@ export const settings = {
   pinRefuseKm: 10,
   matchMetres: { land: 200, building: 50 },
   matchArea: 0.1,
+  sameMetres: 150,
   boundaryAreaDifference: 0.25,
   photosNeeded: { land: 1, building: 3 },
   smallPlots: { count: 5, sqft: 2178, days: 365 },
@@ -31,7 +32,11 @@ export const settings = {
   claimMinutes: 20,
   administrators: 2,
   passkeyChallenges: 5,
-  codes: { perRequester: 5, perAddress: 300, newPerAddress: 20 },
+  codes: { perRequester: 5, perNumberDay: 10, perAddress: 60, newPerAddress: 20, wrongPerDay: 30 },
+  /** Text messages with a code for the whole site in one day, counted apart from the notices. */
+  sms: { codesPerDay: Number(process.env.SMS_CODES_PER_DAY || 3000) },
+  approvalDays: 30,
+  documents: { drawSeconds: 20, drawAtOnce: 2 },
   /** Zero bits a browser must find. Each more doubles the work. 16 take a phone a few seconds. */
   smallTask: { bits: 16, mostBits: 22, minutes: 10 },
   checkMonths: { identity: 24, business: 12, live_video: 12, site_visit: 12 },
@@ -43,7 +48,6 @@ export const settings = {
   /** Metres between the phone of the staff member and the pin. */
   siteVisitMetres: { land: 200, building: 50 },
   chatCloseDays: 90,
-  /** Each call costs money, so one person and all together have a limit for the day. */
   /**
    * How much each thing in common says that two accounts are one person. One thing alone is never enough,
    * apart from the same identity. A family shares a phone, and an office an address.
@@ -56,14 +60,15 @@ export const settings = {
   },
   /** A copy further behind than this is not read. A change is read from the main database for longer. */
   readCopy: { behindSeconds: 5, ownChangeSeconds: 20 },
+  /** Each call costs money, so one person and all together have a limit for the day. */
   phoneCalls: { mostSeconds: 900, perPerson: 10, perDay: 300 },
   calls: { signSeconds: 15, silentSeconds: 45, keepSignalsSeconds: 30, relayMinutes: 10 },
   deletionCancelDays: 7,
   contactStopHours: 72,
+  contactStop: { tellTries: 24 },
   restriction: { warnings: 3, reviewHours: 48 },
   storage: { bytes: 3 * 2 ** 30, checkedBytes: 10 * 2 ** 30, perDay: 2 ** 30 },
-  /** Replaces the byte limit of a video below once uploads count what an account stores. */
-  largestVideo: 300 * 2 ** 20,
+
   freeDiskShare: 0.15,
   hiddenFileDays: 30,
   unusedFileDays: 7,
@@ -107,8 +112,8 @@ export const settings = {
     photo: { count: 50, bytes: 25 * 2 ** 20 },
     floor_plan: { count: 10, bytes: 25 * 2 ** 20 },
     photo_360: { count: 30, bytes: 50 * 2 ** 20 },
-    video: { count: 5, bytes: 2 ** 30 },
-    video_360: { count: 5, bytes: 2 ** 30 },
+    video: { count: 5, bytes: 300 * 2 ** 20 },
+    video_360: { count: 5, bytes: 300 * 2 ** 20 },
     model_3d: { count: 3, bytes: 200 * 2 ** 20 },
     scan_3d: { count: 3, bytes: 100 * 2 ** 20 },
     hosted_tour: { count: 5, bytes: 0 },
@@ -121,19 +126,13 @@ export const UNITS = new Set(["flat", "commercial_unit"]);
 /** Photos that left the site but may be evidence. Their files wait in the held folder. */
 export const KEPT_FILES = ["removed_by_order", "kept_aside"];
 
-/** Text messages for the whole site in one day. The owner sets the sum they can pay. */
+/** Text messages with notices for the whole site in one day. The owner sets the sum they can pay. */
 export const smsPerDay = Number(process.env.SMS_PER_DAY || 1000);
 /** Maps opened on the whole site in one month, which the supplier bills. After that pages show the list only. */
 export const mapsPerMonth = Number(process.env.MAPS_PER_MONTH || 50_000);
 
-/**
- * New behaviour that can be turned off without a release: SWITCHES="exactPin=off,autoRestrict=off".
- * Each one keeps the old way for one release.
- */
+/** What somebody may want to close in an emergency, or open for a supplier: SWITCHES="exactPin=off,calls=off". */
 export const switches = {
-  autoRestrict: true,
-  /** A staff decision counts only while the facts it was based on are the same. */
-  checkFingerprints: true,
   wordsCaste: true,
   wordsReligion: true,
   wordsRegion: true,
@@ -141,17 +140,13 @@ export const switches = {
   wordsMarital: true,
   /** Off for real people until the lawyer has answered on masked cards. */
   maskedAadhaar: process.env.NODE_ENV !== "production",
-  ownSchedules: true,
   calls: true,
   exactPin: true,
-  strictPdf: true,
   /** Off by decision of the owner: pictures and videos are public at once, and reports are what stops a bad one. */
   pictureCheck: false,
   /** Sends every new picture to a person first. */
   peopleLookFirst: false,
-  publishedOrder: true,
-  /** Off: the search reads the offers themselves, as before the prepared rows. */
-  searchRows: true,
+
   /** Off: every visit to a public page asks the API. */
   publicPages: true,
   jobAvailability: true,
@@ -159,19 +154,12 @@ export const switches = {
   jobSignals: true,
   jobPrices: true,
   jobTrustReport: true,
-  projects: true,
-  organisations: true,
   bulkImport: true,
-  leads: true,
-  placeReviews: true,
-  similarHomes: true,
-  recentlySeen: true,
   jobPriceNotices: true,
   convertMedia: true,
   scans: true,
   partners: true,
-  figures: true,
-  linkedAccounts: true,
+
   /** These wait for a supplier with a contract. The adapters are tried against an invented one only. */
   identitySupplier: false,
   registers: false,
@@ -192,11 +180,11 @@ for (const part of (process.env.SWITCHES ?? "").split(",").filter((text) => text
 /** Search filters that are not offered and not applied: FILTERS_OFF="facing,age". */
 export const filtersOff = new Set((process.env.FILTERS_OFF ?? "").split(",").map((name) => name.trim()));
 
-/** Tables that old rows are really deleted from, or "all". For the others the worker only counts them. */
+/** Tables that old rows are really deleted from, "all" or "none". For the others the worker only counts them. */
 export const deleteFrom = (process.env.DELETE_FROM ?? (process.env.NODE_ENV === "production" ? "" : "all"))
   .split(",")
   .map((name) => name.trim())
-  .filter(Boolean);
+  .filter((name) => name && name !== "none");
 
 /** The version of the privacy notice. A person who saw an earlier one is asked again after sign-in. */
 export const NOTICE_VERSION = "2026-12-draft";

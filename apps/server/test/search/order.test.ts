@@ -2,7 +2,6 @@ import { readFile } from "node:fs/promises";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { filters } from "../../src/modules/search/filters.ts";
 import { FACTORS, OTHER_SORTS, SELLER_ORDER } from "../../src/modules/search/order.ts";
-import { switches } from "../../src/settings.ts";
 import { type Client, startTest, type Test } from "../help.ts";
 import { maker } from "../make.ts";
 
@@ -152,7 +151,7 @@ test("wrong coordinates, shapes and distances name their field", async () => {
   expect((await get("/search?box=40,-10,120,60")).status).toBe(200);
 });
 
-test("the best order follows distance, then freshness, and can be turned back", async () => {
+test("the best order follows distance, then freshness", async () => {
   const [south, north] = [few[0]!.propertyId, few[1]!.propertyId];
   const query = `locality=${fewId}`;
   expect(await order(`${query}&near=82.5,22.0`)).toEqual([south, north]);
@@ -161,12 +160,6 @@ test("the best order follows distance, then freshness, and can be turned back", 
     few[1]!.offerId,
   ]);
   expect(await order(query)).toEqual([south, north]);
-  switches.publishedOrder = false;
-  try {
-    expect(await order(query)).toEqual([south, north]);
-  } finally {
-    switches.publishedOrder = true;
-  }
 });
 
 test("payment changes neither the order of results nor of sellers", async () => {

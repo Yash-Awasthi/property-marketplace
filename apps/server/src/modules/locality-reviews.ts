@@ -7,7 +7,7 @@ import { type Db, now, sql, type Trx } from "../db.ts";
 import { AppError } from "../errors.ts";
 import { change, idParam, signedIn } from "../http.ts";
 import { limit } from "../limits.ts";
-import { settings, switches } from "../settings.ts";
+import { settings } from "../settings.ts";
 import { namesGroup, textProblems } from "../words.ts";
 import { browserKnows } from "./identity.ts";
 import { insideOf } from "./places.ts";
@@ -44,10 +44,6 @@ const written = z
       fault("toYear", `Enter ${value.fromYear} or more`, "too_small", { least: value.fromYear });
     }
   });
-
-function isOpen() {
-  if (!switches.placeReviews) throw new AppError("SWITCHED_OFF");
-}
 
 function checkWords(text: string) {
   const [problem] = textProblems(text);
@@ -199,14 +195,12 @@ export async function localityReviews(app: FastifyInstance) {
   const { db } = app;
 
   app.get("/localities/:id/reviews", { config: { reads: "page" } }, async (request) => {
-    isOpen();
     const { id } = idParam.parse(request.params);
     await placeExists(db, id);
     return publicList(db, id);
   });
 
   app.get("/localities/:id/reviews/mine", async (request) => {
-    isOpen();
     const person = signedIn(request);
     const { id } = idParam.parse(request.params);
     const review = await ownOf(db, id, person.id).select(OWN).executeTakeFirst();
@@ -214,7 +208,6 @@ export async function localityReviews(app: FastifyInstance) {
   });
 
   app.put("/localities/:id/reviews/mine", { config: { who: "active" } }, async (request) => {
-    isOpen();
     const { id } = idParam.parse(request.params);
     const body = written.parse(request.body);
     checkWords(body.body);
@@ -222,7 +215,6 @@ export async function localityReviews(app: FastifyInstance) {
   });
 
   app.delete("/localities/:id/reviews/mine", { config: { who: "restricted" } }, async (request, reply) => {
-    isOpen();
     const { id } = idParam.parse(request.params);
     await change(request, async (trx, person) => {
       const old = await ownOf(trx, id, person.id).select("state").forUpdate().executeTakeFirst();

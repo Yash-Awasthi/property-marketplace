@@ -52,9 +52,6 @@ const MASK_NOTICE = {
   none: ["We do not accept Aadhaar cards yet. Send another card.", "हम अभी आधार कार्ड नहीं लेते। कोई दूसरा कार्ड भेजें।"],
 } as const;
 
-const mostBytes = (kind: (typeof KINDS)[number]) =>
-  kind === "video" || kind === "video_360" ? settings.largestVideo : settings.upload[kind].bytes;
-
 const look = z.discriminatedUnion("result", [
   z.object({ result: z.literal("passed") }),
   z.object({ result: z.literal("failed"), reason: z.string().trim().min(5).max(1000) }),
@@ -178,7 +175,7 @@ export async function media(app: FastifyInstance) {
       })
       .parse(request.body);
     if (body.kind === "scan_3d" && !switches.scans) throw new AppError("SWITCHED_OFF");
-    const most = mostBytes(body.kind);
+    const most = settings.upload[body.kind].bytes;
     const hostedUrl = body.kind === "hosted_tour" ? tourAddress(body.link ?? "") : null;
     if (body.kind === "hosted_tour" ? !hostedUrl : body.bytes < 1 || body.bytes > most) {
       throw new AppError("FILE_REFUSED", { extra: { most } });

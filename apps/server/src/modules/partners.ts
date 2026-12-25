@@ -9,7 +9,7 @@ import { signInRoutes } from "./partners/sign-in.ts";
 /** Keys, listings and events for the own programs of an office. */
 export async function partners(app: FastifyInstance) {
   app.addHook("onRequest", async () => {
-    if (!switches.partners || !switches.organisations) throw new AppError("SWITCHED_OFF");
+    if (!switches.partners) throw new AppError("SWITCHED_OFF");
   });
   keys(app);
   addresses(app);

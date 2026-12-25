@@ -17,7 +17,7 @@ import {
 import type { Person } from "./http.ts";
 import { buildingKey, floorKey, namesUnit, numberKey, plain, soundKey, towerKey } from "./names.ts";
 import { publicChanged } from "./public-change.ts";
-import { LAND, settings, switches, UNITS } from "./settings.ts";
+import { LAND, settings, UNITS } from "./settings.ts";
 import { rulesFor } from "./state-rules.ts";
 import { visibility } from "./visibility.ts";
 
@@ -377,7 +377,7 @@ export async function refuseWrongPlace(trx: Trx, place: Place, input: PropertyIn
   if (!input.boundary && (needed as string[]).includes(input.type)) {
     throw wrong(`${path}boundary`, "boundary_needed", "Draw the boundary. This state asks for it");
   }
-  if (input.projectId && switches.projects) await refuseFarProject(trx, input, input.projectId, path);
+  if (input.projectId) await refuseFarProject(trx, input, input.projectId, path);
 }
 
 /** Only an open project with a public page, close enough to the pin. */
@@ -483,7 +483,7 @@ async function joinOrAdd(trx: Trx, person: Person, input: PropertyInput, differe
 
   const { exact, possible } = await findMatches(trx, input, place);
   if (exact[0]) {
-    if (switches.projects && input.projectId) await joinProject(trx, exact[0], input.projectId);
+    if (input.projectId) await joinProject(trx, exact[0], input.projectId);
     return { propertyId: exact[0], joined: true };
   }
   if (possible.length && !different) throw new AppError("POSSIBLE_MATCH", { extra: tellCandidates(possible) });
@@ -495,7 +495,7 @@ async function joinOrAdd(trx: Trx, person: Person, input: PropertyInput, differe
       stateCode: place.stateCode,
       localityId: place.id,
       ...columnsOf(input, person.id),
-      projectId: (switches.projects && input.projectId) || null,
+      projectId: input.projectId || null,
     })
     .returning("id")
     .executeTakeFirstOrThrow();

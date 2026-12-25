@@ -1,4 +1,4 @@
-import { TASKS, tick } from "./clock.ts";
+import { TASKS } from "./clock.ts";
 import { connect, type Db } from "./db.ts";
 import { env } from "./env.ts";
 import { type Jobs, startJobs, stopJobs } from "./jobs.ts";
@@ -7,7 +7,6 @@ import { processDocument, processMedia, readPhoto } from "./processing.ts";
 import { refreshPages } from "./public-change.ts";
 import { stopReading } from "./read-text.ts";
 import { schedule } from "./schedule.ts";
-import { switches } from "./settings.ts";
 import { callEdge, settleFiles } from "./take-down.ts";
 
 /** One notice until the person reads the chat, however many messages arrive. */
@@ -86,19 +85,12 @@ if (import.meta.main) {
   const clock = schedule(db, TASKS);
   let timer: NodeJS.Timeout | undefined;
   // Several clocks are safe: each run is claimed in the database (schedule.ts).
-  if (env.WORKER_PART === "media") {
-    // The clock runs in the other worker.
-  } else if (switches.ownSchedules) {
-    await boss.unschedule("clock");
+  // The clock runs in the other worker when this one does media only.
+  if (env.WORKER_PART !== "media") {
     await clock.forgetOff();
     const look = () => clock.look().catch((error) => console.error("clock", (error as Error).message));
     await look();
     timer = setInterval(look, 1000);
-  } else {
-    await boss.schedule("clock", "* * * * *");
-    await boss.work("clock", async () => tick(db, new Date().getMinutes() === 0));
-    // Each failed task is logged and comes again with the clock. It must not stop the other jobs.
-    await tick(db, true).catch(() => {});
   }
   console.log("worker ready");
 

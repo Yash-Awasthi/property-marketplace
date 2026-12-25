@@ -35,7 +35,6 @@ const QUEUES = {
   "message.notify": usual,
   // A website server that does not answer is asked again for longer than it may keep a page.
   "pages.refresh": { retryLimit: 200, retryDelay: 2, retryBackoff: false, expireInSeconds: 60 },
-  clock: usual,
 };
 const LARGE = new Set(["video", "video_360", "model_3d", "scan_3d"]);
 
@@ -77,7 +76,6 @@ export async function startJobs(connectionString: string, worker = false): Promi
     max: worker ? 4 : 1,
     ...quiet,
     supervise: worker,
-    schedule: worker,
     // How soon jobs of a worker that died are noticed and given to another.
     superviseIntervalSeconds: 15,
     monitorIntervalSeconds: 15,

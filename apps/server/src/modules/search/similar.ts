@@ -3,7 +3,7 @@ import { bySystem } from "../../acting.ts";
 import { type Db, sql } from "../../db.ts";
 import { AppError } from "../../errors.ts";
 import { idParam } from "../../http.ts";
-import { settings, switches } from "../../settings.ts";
+import { settings } from "../../settings.ts";
 import { shownProperty } from "../../visibility.ts";
 import { filters } from "./filters.ts";
 import { kilometres, type Result, search } from "./query.ts";
@@ -104,7 +104,6 @@ async function similarTo(db: Db, id: string) {
 
 export function similar(app: FastifyInstance) {
   app.get("/properties/:id/similar", { config: { reads: "page" } }, async (request) => {
-    if (!switches.similarHomes) return { intent: "sale", items: [] };
     const { id } = idParam.parse(request.params);
     return similarTo(app.db, id);
   });

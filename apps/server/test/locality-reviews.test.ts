@@ -1,6 +1,5 @@
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { SESSION_COOKIE } from "../src/http.ts";
-import { switches } from "../src/settings.ts";
 import { type Client, newPhone, startTest, type Test } from "./help.ts";
 import { maker } from "./make.ts";
 
@@ -171,17 +170,4 @@ test("a person writes a few reviews a month, rates something, and in years that 
   expect((await write(who, places[9]!)).body.code).toBe("TOO_MANY");
   // A change is not a new review.
   expect((await write(who, places[4]!, { water: 1 })).body.water).toBe(1);
-});
-
-test("the switch takes the feature away", async () => {
-  const who = await t.signIn("Late");
-  switches.placeReviews = false;
-  try {
-    expect((await t.client().get(path(places[0]!))).body.code).toBe("SWITCHED_OFF");
-    expect((await who.get(`${path(places[0]!)}/mine`)).body.code).toBe("SWITCHED_OFF");
-    expect((await write(who, places[0]!)).body.code).toBe("SWITCHED_OFF");
-    expect((await who.delete(`${path(places[0]!)}/mine`)).body.code).toBe("SWITCHED_OFF");
-  } finally {
-    switches.placeReviews = true;
-  }
 });

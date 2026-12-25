@@ -17,9 +17,9 @@ const MOST_SQUARES = 32;
 const ready = new WeakSet<Db>();
 
 /** Whether this search may read the prepared rows. */
-export async function fromRows(db: Db, sort: Filters["sort"] = "best"): Promise<boolean> {
+export async function fromRows(db: Db): Promise<boolean> {
   // Switching exact pins off must hide them at once, and the rows learn it only when built again.
-  if (!switches.searchRows || !switches.exactPin || (sort === "best" && !switches.publishedOrder)) return false;
+  if (!switches.exactPin) return false;
   if (ready.has(db)) return true;
   // Until the first build of all rows has ended, some are missing.
   const { rows } = await sql`select 1 from system_run where name = 'search-compare' and details ? 'complete'`.execute(

@@ -14,6 +14,12 @@ const filled = {
   METRICS_TOKEN: "m".repeat(24),
   TURN_SECRET: "t".repeat(16),
   MAP_KEY: "k",
+  REFRESH_SECRET: "r".repeat(24),
+  EDGE_PURGE_SECRET: "e".repeat(24),
+  STORE_PUBLIC_KEY_ID: "1",
+  STORE_PUBLIC_SECRET: "a",
+  STORE_PRIVATE_KEY_ID: "2",
+  STORE_PRIVATE_SECRET: "b",
 };
 const complaints = (source: Record<string, string | undefined>) => {
   try {
@@ -39,6 +45,9 @@ test("the example file as it is names every secret still missing", () => {
     "METRICS_TOKEN",
     "MAP_KEY",
     "TURN_SECRET",
+    "REFRESH_SECRET",
+    "STORE_PUBLIC_KEY_ID, STORE_PUBLIC_SECRET, STORE_PRIVATE_KEY_ID, STORE_PRIVATE_SECRET",
+    "EDGE_PURGE_URL and EDGE_PURGE_SECRET",
   ]);
 });
 
@@ -61,6 +70,26 @@ test.each<[string, string, string]>([
   ["SITE_URL", "http://example.in", "SITE_URL"],
 ])("%s set to '%s' is named once", (name, value, complaint) => {
   expect(complaints({ ...filled, [name]: value })).toEqual([complaint]);
+});
+
+test("production names everything it cannot start without", () => {
+  const without = {
+    SITE_NAME: "",
+    GRIEVANCE_OFFICER: "",
+    REFRESH_SECRET: "",
+    TURN_URLS: "",
+    DELETE_FROM: "",
+    STORE_PRIVATE_SECRET: "",
+    EDGE_PURGE_URL: "",
+    MAP_SUPPLIER: "",
+  };
+  expect(complaints({ ...filled, ...without }).sort()).toEqual(
+    Object.keys(without)
+      .map((name) => (name === "EDGE_PURGE_URL" ? "EDGE_PURGE_URL and EDGE_PURGE_SECRET" : name))
+      .sort(),
+  );
+  expect(complaints({ ...filled, TURN_URLS: "", SWITCHES: "calls=off" })).toEqual([]);
+  expect(complaints({ ...filled, DELETE_FROM: "none" })).toEqual([]);
 });
 
 test("a backup on the same disk as the files is refused", () => {

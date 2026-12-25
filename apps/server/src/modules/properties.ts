@@ -113,7 +113,6 @@ function belongs(role: string, { kind, reference }: Check, projectNumber: string
 
 /** The project page of this property: its own, or that of the project it is in. Only one that is public. */
 async function projectOf(db: Db, id: string) {
-  if (!switches.projects) return null;
   const project = await db
     .selectFrom("property as own")
     .innerJoin("property as p", (join) =>

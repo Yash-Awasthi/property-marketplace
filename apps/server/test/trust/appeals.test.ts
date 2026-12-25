@@ -1,7 +1,6 @@
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { env } from "../../src/env.ts";
 import { type AccountState, refusal, ruleFor } from "../../src/restriction.ts";
-import { switches } from "../../src/settings.ts";
 import { type Client, startTest, type Test } from "../help.ts";
 import { maker } from "../make.ts";
 
@@ -198,10 +197,8 @@ test("repeated confirmed warnings about payments restrict the sender, who can ap
     await one.post(`/staff/complaints/${report.body.number}/decision`, { outcome: "upheld", reason: "It was asked" });
   };
 
-  switches.autoRestrict = false;
-  for (let i = 0; i < 3; i++) await confirm();
+  for (let i = 0; i < 2; i++) await confirm();
   expect(await statusOf(seller.id)).toBe("active");
-  switches.autoRestrict = true;
   await confirm();
 
   expect(await statusOf(seller.id)).toBe("restricted");

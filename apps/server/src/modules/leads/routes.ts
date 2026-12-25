@@ -1,11 +1,11 @@
-import type { FastifyInstance, FastifyRequest } from "fastify";
+import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { asAccount, lock, sql, type Trx } from "../../db.ts";
 import { AppError } from "../../errors.ts";
 import { change, idParam, languageOf, limit, type Person, signedIn } from "../../http.ts";
 import { officeFor, sellsAs } from "../../office.ts";
 import { cursor, page } from "../../pages.ts";
-import { settings, switches } from "../../settings.ts";
+import { settings } from "../../settings.ts";
 import { csv } from "./csv.ts";
 import { countWaiting, listLeads, mine } from "./list.ts";
 
@@ -13,11 +13,6 @@ const STATES = ["new", "answered", "visit", "price", "closed"] as const;
 const REASONS = ["sold", "let", "not_interested", "no_answer", "other"] as const;
 const REMIND_DAYS = 365;
 const WEEKS = 12;
-
-function open(request: FastifyRequest): Person {
-  if (!switches.leads) throw new AppError("SWITCHED_OFF");
-  return signedIn(request);
-}
 
 /** The chat, if this person is on its seller's side. Row rules hide notes from everybody else too. */
 async function sellerOf(trx: Trx, person: Person, id: string) {
@@ -79,7 +74,7 @@ export function routes(app: FastifyInstance) {
   });
 
   app.get("/leads", async (request) => {
-    const person = open(request);
+    const person = signedIn(request);
     const { limit: size, waits, ...filters } = listInput.parse(request.query);
     return asAccount(db, person.id, async (trx) => {
       const rows = await listLeads(trx, person.id, size + 1, { ...filters, waits: Boolean(waits) });
@@ -100,7 +95,7 @@ export function routes(app: FastifyInstance) {
   });
 
   app.put("/leads/:id/state", { config: { who: "restricted" } }, async (request) => {
-    open(request);
+    signedIn(request);
     const { id } = idParam.parse(request.params);
     const body = z
       .strictObject({ state: z.enum(STATES), closedReason: z.enum(REASONS).optional() })
@@ -146,7 +141,7 @@ export function routes(app: FastifyInstance) {
       ]);
 
   app.get("/leads/:id/notes", async (request) => {
-    const person = open(request);
+    const person = signedIn(request);
     const { id } = idParam.parse(request.params);
     return asAccount(db, person.id, async (trx) => {
       await sellerOf(trx, person, id);
@@ -160,7 +155,7 @@ export function routes(app: FastifyInstance) {
   });
 
   app.post("/leads/:id/notes", { config: { who: "restricted" } }, async (request, reply) => {
-    open(request);
+    signedIn(request);
     const { id } = idParam.parse(request.params);
     const body = z
       .strictObject({ body: z.string().trim().min(1).max(2000), remindAt: remindAt.optional() })
@@ -192,7 +187,7 @@ export function routes(app: FastifyInstance) {
 
   /** Row rules leave only the notes of chats that this person answers for. */
   app.post("/leads/notes/:id/done", { config: { who: "restricted" } }, async (request, reply) => {
-    open(request);
+    signedIn(request);
     const { id } = idParam.parse(request.params);
     await change(request, async (trx) => {
       const done = await trx
@@ -207,7 +202,7 @@ export function routes(app: FastifyInstance) {
   });
 
   app.delete("/leads/notes/:id", { config: { who: "restricted" } }, async (request, reply) => {
-    open(request);
+    signedIn(request);
     const { id } = idParam.parse(request.params);
     await change(request, async (trx) => {
       const gone = await trx.deleteFrom("leadNote").where("id", "=", id).returning("id").executeTakeFirst();
@@ -217,7 +212,7 @@ export function routes(app: FastifyInstance) {
   });
 
   app.get("/leads/export", async (request, reply) => {
-    const person = open(request);
+    const person = signedIn(request);
     await limit(db, `leads-export:${person.id}`, 20, 3600);
     const rows = await asAccount(db, person.id, (trx) => listLeads(trx, person.id, settings.leads.exportRows, {}));
     return reply
@@ -228,12 +223,12 @@ export function routes(app: FastifyInstance) {
   });
 
   app.get("/me/results", async (request) => {
-    const person = open(request);
+    const person = signedIn(request);
     return asAccount(db, person.id, (trx) => weeks(trx, sql`${sellsAs("offer", person.id, "numbers")}`));
   });
 
   app.get("/me/results/:id", async (request) => {
-    const person = open(request);
+    const person = signedIn(request);
     const { id } = idParam.parse(request.params);
     return asAccount(db, person.id, async (trx) => {
       const offer = await trx
@@ -244,7 +239,7 @@ export function routes(app: FastifyInstance) {
       if (!offer) throw new AppError("NOT_FOUND");
       if (offer.sellerId !== person.id) {
         const { rows } = await sql<{ id: string | null }>`select my_office() as id`.execute(trx);
-        if (!switches.organisations || !offer.organisationId || offer.organisationId !== rows[0]!.id) {
+        if (!offer.organisationId || offer.organisationId !== rows[0]!.id) {
           throw new AppError("NOT_FOUND");
         }
         if (offer.organisationId !== (await officeFor(trx, "numbers"))) throw new AppError("OFFICE_RIGHT");

@@ -351,16 +351,12 @@ function documentType(data: Buffer): string | null {
   return null;
 }
 
-/** The check of before, kept for one release: it searches the raw bytes. */
-const ACTIVE_BYTES = /\/(?:JavaScript|JS|Launch|EmbeddedFile|OpenAction)\b/;
-
 /** The text of a card or paper and pictures of its pages. */
 async function lookAt(path: string, type: string, data: Buffer) {
   const reading = env.READ_PICTURES === "on";
   if (type === "application/pdf") {
     const pdf = await readPdf(path, reading);
-    const problem = switches.strictPdf ? pdf.problem : ACTIVE_BYTES.test(data.toString("latin1")) && "active_content";
-    if (problem) throw new Refused(problem);
+    if (pdf.problem) throw new Refused(pdf.problem);
     return pdf;
   }
   const page = await fromFile(

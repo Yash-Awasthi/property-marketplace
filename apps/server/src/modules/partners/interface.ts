@@ -7,7 +7,6 @@ import { limit, type Person } from "../../http.ts";
 import { propertyInput } from "../../matching.ts";
 import { sellsAs } from "../../office.ts";
 import { cursor, exactTime, page } from "../../pages.ts";
-import { switches } from "../../settings.ts";
 import { agreed, INTENTS, saveOffer, terms } from "../offers.ts";
 import { asKey, type Key } from "./keys.ts";
 
@@ -146,7 +145,6 @@ export function interfaceRoutes(app: FastifyInstance) {
 
   /** The enquiries of the office as its lead list shows them: names and states, no contacts and no messages. */
   app.get("/partner/leads", async (request) => {
-    if (!switches.leads) throw new AppError("SWITCHED_OFF");
     return asKey(db, request, "leads.read", async (trx, key) => {
       const { limit: size, after } = pageQuery.parse(request.query);
       const { rows } = await sql<{

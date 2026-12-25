@@ -1,9 +1,9 @@
 import { asSystem } from "../../acting.ts";
 import { type Db, type RawBuilder, sql } from "../../db.ts";
 import { metresBetween, type Point } from "../../geo.ts";
-import { settings, switches } from "../../settings.ts";
+import { settings } from "../../settings.ts";
 import { and, conditions, type Filters, source } from "./filters.ts";
-import { before, published, SORTS } from "./order.ts";
+import { published, SORTS } from "./order.ts";
 import { fromRows, rowCount, rowPage, type Wanted } from "./rows.ts";
 
 export interface Result {
@@ -71,7 +71,7 @@ export async function search(
   /** How many there are, if the caller counts them anyway. */
   total?: Promise<number>,
 ): Promise<Result[]> {
-  if ((rowExtra || !extra.length) && (await fromRows(db, input.sort))) {
+  if ((rowExtra || !extra.length) && (await fromRows(db))) {
     // Words are the one filter that can match next to nothing while the database expects plenty.
     const few = input.words ? (await (total ?? count(db, input))) <= settings.searchMost : false;
     const page = rowPage(input, take, skip, rowExtra ?? [], few) as RawBuilder<Found>;
@@ -81,9 +81,7 @@ export async function search(
   const ranked =
     input.sort !== "best"
       ? sql`ranked as (select *, row_number() over (order by ${SORTS[input.sort]}) as rank from found)`
-      : switches.publishedOrder
-        ? published(input)
-        : before;
+      : published(input);
   // The order counts the checks of the sellers, which are rows of theirs.
   const { rows } = await asSystem(() =>
     sql<Found>`

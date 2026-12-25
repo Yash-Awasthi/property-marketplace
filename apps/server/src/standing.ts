@@ -3,7 +3,7 @@ import { audit } from "./audit.ts";
 import { asAccount, type Db, sql, type Trx } from "./db.ts";
 import { notify } from "./notify.ts";
 import { evaluateSeller } from "./publishing.ts";
-import { settings, switches } from "./settings.ts";
+import { settings } from "./settings.ts";
 
 /** Warnings of words.ts that are about money. */
 const PAYMENT_WARNINGS = ["fee_before_visit", "qr_payment"];
@@ -71,7 +71,6 @@ async function endRestriction(trx: Trx, accountId: string, { actor, reason, deta
  * about payments are confirmed that way. Warnings before the last lifting do not count again.
  */
 export async function restrictForWarnings(db: Db, complaintNumber: number): Promise<void> {
-  if (!switches.autoRestrict) return;
   const report = await asSystem(() =>
     db
       .selectFrom("complaint")

@@ -1,6 +1,5 @@
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { tellSavedChanges } from "../src/clock/saved.ts";
-import { switches } from "../src/settings.ts";
 import { startTest, type Test } from "./help.ts";
 import { maker } from "./make.ts";
 
@@ -60,13 +59,6 @@ test("similar homes are close in place, size and price, with the reason, and nev
     [dearer.offerId],
   );
   expect((await ask()).items.map((item: { id: string }) => item.id)).toEqual(ids);
-
-  switches.similarHomes = false;
-  try {
-    expect((await ask()).items).toEqual([]);
-  } finally {
-    switches.similarHomes = true;
-  }
 });
 
 test("a saved property tells of a lower price once, and not of one that went up and down", async () => {

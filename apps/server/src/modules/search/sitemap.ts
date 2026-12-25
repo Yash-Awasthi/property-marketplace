@@ -4,7 +4,7 @@ import { type Db, sql } from "../../db.ts";
 import { districtHi } from "../../districts.ts";
 import { AppError } from "../../errors.ts";
 import { PROPERTY_TYPES } from "../../matching.ts";
-import { settings, switches } from "../../settings.ts";
+import { settings } from "../../settings.ts";
 
 const { group: GROUP, leastListings: LEAST, keepMinutes: KEEP } = settings.siteList;
 
@@ -13,7 +13,7 @@ const REAL = sql`search_row s join property p on p.id = s.property_id
   and p.status = 'open' and p.details ->> 'demonstration' is null`;
 
 /** A project with a page of its own is listed there, not as a property. */
-const ownPage = () => (switches.projects ? sql`p.type = 'project'` : sql`false`);
+const OWN_PAGE = sql`p.type = 'project'`;
 
 /** Private owners are not put before search engines by name. */
 const BUSINESS = sql`o.status = 'live' and o.seller_role in ('broker', 'builder')
@@ -60,8 +60,8 @@ export function sitemap(app: FastifyInstance) {
   /** The parts of the list of public pages, of at most 10,000 addresses each. */
   app.get("/sitemap", async () => {
     const { rows } = await sql<{ properties: number; projects: number; sellers: number }>`
-      select (select count(distinct s.property_id) from ${REAL} where not ${ownPage()})::int as properties,
-        (select count(distinct s.property_id) from ${REAL} where ${ownPage()})::int as projects,
+      select (select count(distinct s.property_id) from ${REAL} where not ${OWN_PAGE})::int as properties,
+        (select count(distinct s.property_id) from ${REAL} where ${OWN_PAGE})::int as projects,
         (select count(distinct o.seller_id) from offer o where ${BUSINESS})::int as sellers`.execute(db);
     const parts = (name: string, total: number) =>
       Array.from({ length: Math.ceil(total / GROUP) }, (_, at) => `${name}-${at}`);
@@ -89,7 +89,7 @@ export function sitemap(app: FastifyInstance) {
         group by o.seller_id order by o.seller_id limit ${GROUP} offset ${skip}`.execute(db);
       return { items: rows };
     }
-    const which = name === "projects" ? ownPage() : sql`not ${ownPage()}`;
+    const which = name === "projects" ? OWN_PAGE : sql`not ${OWN_PAGE}`;
     const { rows } = await sql`
       select f.id, f.type, f.area_sqft, f.bedrooms, l.name_en, f.district, f.changed from (
         select p.id, p.type, p.area_sqft, p.bedrooms, p.locality_id, l.district,

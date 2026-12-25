@@ -5,7 +5,7 @@ import { AppError } from "../../errors.ts";
 import { change, idParam, type Person, signedIn } from "../../http.ts";
 import { officeFor, sellsAs } from "../../office.ts";
 import { type Cursor, cursor, exactTime, page, search } from "../../pages.ts";
-import { settings, switches } from "../../settings.ts";
+import { settings } from "../../settings.ts";
 import { chatClosedAt, messageInput, refuseBlocked, saveMessage } from "./shared.ts";
 
 interface Filters {
@@ -36,15 +36,11 @@ export function chatPage(personId: string, size: number, { after, property, stat
   const sides = [
     { mine: sql`conversation.buyer_id = ${personId}`, other: sql`conversation.seller_id` },
     { mine: sql`conversation.seller_id = ${personId}`, other: sql`conversation.buyer_id` },
-    ...(switches.organisations
-      ? [
-          {
-            mine: sql`conversation.organisation_id = (select office_for('chat'))
-              and conversation.seller_id <> ${personId} and conversation.buyer_id <> ${personId}`,
-            other: sql`conversation.buyer_id`,
-          },
-        ]
-      : []),
+    {
+      mine: sql`conversation.organisation_id = (select office_for('chat'))
+        and conversation.seller_id <> ${personId} and conversation.buyer_id <> ${personId}`,
+      other: sql`conversation.buyer_id`,
+    },
   ];
   const parts = sides.flatMap(({ mine, other }) =>
     steps.map((step) => {

@@ -1,6 +1,5 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, expect, test } from "vitest";
-import { switches } from "../src/settings.ts";
 import { type Client, startTest, type Test } from "./help.ts";
 import { maker } from "./make.ts";
 
@@ -128,13 +127,4 @@ test("the last person closes the office and keeps the own listings", async () =>
   const left = await row("select seller_id, organisation_id from offer where id = $1", [offerId]);
   expect(left).toEqual({ seller_id: owner.id, organisation_id: null });
   expect((await owner.get(`/conversations/${chatId}`)).status).toBe(200);
-});
-
-test("with offices switched off the routes say so", async () => {
-  switches.organisations = false;
-  try {
-    expect((await owner.get("/office")).body.code).toBe("SWITCHED_OFF");
-  } finally {
-    switches.organisations = true;
-  }
 });
