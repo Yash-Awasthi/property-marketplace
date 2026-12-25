@@ -54,6 +54,7 @@ export const subjectName = label(SUBJECTS);
 const DONE: Record<string, Pair> = {
   accept: ["time accepted", "समय स्वीकार किया"],
   add: ["added", "जोड़ा गया"],
+  again: ["sent again", "फिर भेजा गया"],
   applied: ["applied", "लागू हुआ"],
   apply: ["applied", "लागू हुआ"],
   approve: ["approved", "मंज़ूर हुआ"],
@@ -65,6 +66,7 @@ const DONE: Record<string, Pair> = {
   decide: ["decided", "फ़ैसला हुआ"],
   different: ["two different properties", "दो अलग संपत्तियाँ"],
   end: ["ended", "खत्म हुआ"],
+  explained: ["explained", "समझाया गया"],
   failed: ["not passed", "सही नहीं पाया"],
   find: ["looked up", "खोजा गया"],
   freeze: ["frozen", "रोकी गई"],

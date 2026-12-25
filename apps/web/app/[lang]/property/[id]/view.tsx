@@ -17,8 +17,29 @@ export interface History {
   events: { intent: string; sellerRole: string; status: string; recordedAt: string }[];
 }
 export interface Distances {
-  items: { kind: string; nameEn: string; nameHi: string | null; metres: number }[];
+  items: {
+    kind: string;
+    nameEn: string;
+    nameHi: string | null;
+    metres: number;
+    source: string;
+    seenOn: string | null;
+    travel?: { way: "car" | "two_wheeler" | "bus"; metres: number; minutes: number; askedAt: string }[];
+  }[];
 }
+
+const byRoad = (lang: Language, travel: NonNullable<Distances["items"][number]["travel"]>[number]) => {
+  const t = pick(lang);
+  const way = {
+    car: t("by car", "कार से"),
+    two_wheeler: t("by two-wheeler", "दोपहिया से"),
+    bus: t("by bus", "बस से"),
+  }[travel.way];
+  return t(
+    `By road ${way}: ${distance(travel.metres, lang)}, about ${travel.minutes} min (map supplier, ${day(travel.askedAt, lang)})`,
+    `सड़क से ${way}: ${distance(travel.metres, lang)}, लगभग ${travel.minutes} मिनट (नक्शे की सेवा, ${day(travel.askedAt, lang)})`,
+  );
+};
 
 /** No approved offer is left, so only the kind, size and locality may be shown. */
 export const isClosed = (property: PageData) => property.page === "closed" || !property.available;
@@ -246,6 +267,13 @@ export function PropertyView({ property, lang, history = null, distances = null 
                               `${distance(item.metres, lang)} in a straight line`,
                               `सीधी रेखा में ${distance(item.metres, lang)}`,
                             )}
+                            {item.travel?.map((travel) => (
+                              <div key={travel.way}>{byRoad(lang, travel)}</div>
+                            ))}
+                            <div className={ui.help}>
+                              {t("Place from:", "जगह का स्रोत:")} {item.source}
+                              {item.seenOn && `, ${day(item.seenOn, lang)}`}
+                            </div>
                           </dd>
                         </div>
                       ))}

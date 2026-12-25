@@ -6,10 +6,12 @@ import { districtHi } from "../districts.ts";
 import { AppError } from "../errors.ts";
 import { metresBetween } from "../geo.ts";
 import { change, idParam, limit, signedIn } from "../http.ts";
+import { withoutOwners } from "../land-record-supplier.ts";
 import { propertyFacts } from "../matching.ts";
 import { numberKey } from "../names.ts";
 import { switches } from "../settings.ts";
 import { rulesFor } from "../state-rules.ts";
+import { travelTimes } from "../travel-time.ts";
 import { countViews, writeViews } from "../views.ts";
 import { shownProperty, visibility } from "../visibility.ts";
 import { answerTime } from "./leads.ts";
@@ -340,7 +342,7 @@ export async function properties(app: FastifyInstance) {
     return { prices, events };
   });
 
-  /** Straight-line distance. A road distance needs a routing service, so it is not claimed here. */
+  /** Straight-line distance, and travel by road where the supplier of the map gives it. */
   app.get("/properties/:id/distances", async (request) => {
     const { id } = idParam.parse(request.params);
     const own = z
@@ -361,20 +363,21 @@ export async function properties(app: FastifyInstance) {
       .where(
         sql<boolean>`point(longitude, latitude) <@ box(point(${from[0] - 0.1}, ${from[1] - 0.1}), point(${from[0] + 0.1}, ${from[1] + 0.1}))`,
       )
-      .select(["kind", "nameEn", "nameHi", "latitude", "longitude", "source"])
+      .select(["id", "kind", "nameEn", "nameHi", "latitude", "longitude", "source", "licence", "seenOn"])
       .limit(2000)
       .execute();
     const items = near
-      .map(({ latitude, longitude, ...place }) => ({
-        ...place,
-        metres: Math.round(metresBetween(from, [longitude, latitude])),
-      }))
+      .map((place) => ({ ...place, metres: Math.round(metresBetween(from, [place.longitude, place.latitude])) }))
       .sort((a, b) => a.metres - b.metres);
     const nearest = [...new Set(items.map((item) => item.kind))].flatMap((kind) =>
       items.filter((item) => item.kind === kind).slice(0, 3),
     );
+    const travel = await travelTimes(db, from, nearest);
     return {
-      items: nearest,
+      items: nearest.map(({ id: placeId, latitude: _latitude, longitude: _longitude, ...place }) => ({
+        ...place,
+        travel: travel.get(placeId),
+      })),
       basis: "straight_line",
       chosen:
         own.latitude !== undefined && own.longitude !== undefined
@@ -387,15 +390,23 @@ export async function properties(app: FastifyInstance) {
     signedIn(request);
     const { id } = idParam.parse(request.params);
     if ((await shownProperty(db, id)).page === "closed") return { record: null, certified: false };
-    const record = await asSystem(() =>
+    const rows = await asSystem(() =>
       db
         .selectFrom("landRecord")
         .where("propertyId", "=", id)
+        // With the switch off, only what staff typed.
+        .$if(!switches.landRecords, (query) => query.where("supplier", "is", null))
         .orderBy("fetchedAt", "desc")
-        .select(["source", "isCertified", "record", "fetchedAt"])
-        .executeTakeFirst(),
+        .orderBy("id")
+        .select(["source", "isCertified", "record", "fetchedAt", "recordedOn"])
+        .limit(10)
+        .execute(),
     );
-    return { record: record ?? null, certified: false };
+    // One answer of a source can hold several records; they share the time.
+    const records = rows
+      .filter((row) => row.fetchedAt.valueOf() === rows[0]!.fetchedAt.valueOf())
+      .map((row) => ({ ...row, record: withoutOwners(row.record) }));
+    return { record: records[0] ?? null, records, certified: records[0]?.isCertified ?? false };
   });
 
   app.post("/properties/:id/corrections", async (request, reply) => {

@@ -1,0 +1,410 @@
+/** Money that arrives and goes back: each step once, whoever tells us of it and however often. */
+import { type Db, now, sql, type Trx } from "./db.ts";
+import { AppError } from "./errors.ts";
+import { notify } from "./notify.ts";
+import { company, dayList, type Entry, paymentState, refundState, sendRefund } from "./payment-company.ts";
+import { settings } from "./settings.ts";
+
+export interface BillTo {
+  name: string;
+  stateCode: string;
+  taxNumber?: string;
+}
+
+/** The next number of a series. The row stays locked until the invoice is saved, so no number is lost. */
+async function nextNumber(trx: Trx, kind: "INV" | "CRN") {
+  // The tax year begins in April. With the number this is 16 signs, the most that is allowed.
+  const { rows } = await sql<{ series: string; serial: number }>`
+    insert into invoice_series (name, last)
+    values (${kind}::text || '-' || extract(year from now() at time zone 'Asia/Kolkata' - interval '3 months'), 1)
+    on conflict (name) do update set last = invoice_series.last + 1
+    returning name as series, last as serial`.execute(trx);
+  const { series, serial } = rows[0]!;
+  return { series, serial, number: `${series}-${String(serial).padStart(7, "0")}` };
+}
+
+/** The tax inside a price: one tax for another state, two halves for our own. */
+export function splitTax(totalPaise: number, percent: number, sameState: boolean) {
+  const netPaise = Math.round((totalPaise * 100) / (100 + percent));
+  const tax = totalPaise - netPaise;
+  const half = Math.floor(tax / 2);
+  return sameState
+    ? { netPaise, centralPaise: half, statePaise: tax - half, jointPaise: 0 }
+    : { netPaise, centralPaise: 0, statePaise: 0, jointPaise: tax };
+}
+
+async function invoice(
+  trx: Trx,
+  payment: { id: string; accountId: string; amountPaise: number; billTo: unknown; subscriptionId: string | null },
+) {
+  const { displayName } = await trx
+    .selectFrom("account")
+    .where("id", "=", payment.accountId)
+    .select("displayName")
+    .executeTakeFirstOrThrow();
+  const plan = payment.subscriptionId
+    ? await trx
+        .selectFrom("subscription")
+        .where("id", "=", payment.subscriptionId)
+        .select(sql<number>`(terms_copy ->> 'taxPercent')::float8`.as("percent"))
+        .executeTakeFirst()
+    : null;
+  const taxPercent = plan?.percent ?? settings.tax.advertPercent;
+  const bill = (payment.billTo as BillTo | null) ?? { name: displayName, stateCode: settings.tax.homeState };
+  const { series, serial, number } = await nextNumber(trx, "INV");
+  await trx
+    .insertInto("taxInvoice")
+    .values({
+      kind: "invoice",
+      paymentId: payment.id,
+      series,
+      serial,
+      number,
+      buyerName: bill.name,
+      buyerTaxNumber: bill.taxNumber ?? null,
+      placeOfSupply: bill.stateCode,
+      taxPercent,
+      totalPaise: payment.amountPaise,
+      ...splitTax(payment.amountPaise, taxPercent, bill.stateCode === settings.tax.homeState),
+    })
+    .execute();
+  return number;
+}
+
+/** The invoice stays as it is. Money that went back gets a note of its own. */
+async function creditNote(trx: Trx, refund: { id: string; paymentId: string; amountPaise: number }) {
+  const first = await trx
+    .selectFrom("taxInvoice")
+    .where("paymentId", "=", refund.paymentId)
+    .where("kind", "=", "invoice")
+    .select(["buyerName", "buyerTaxNumber", "placeOfSupply", "taxPercent"])
+    .executeTakeFirst();
+  if (!first) return;
+  const { series, serial, number } = await nextNumber(trx, "CRN");
+  await trx
+    .insertInto("taxInvoice")
+    .values({
+      ...first,
+      kind: "credit_note",
+      paymentId: refund.paymentId,
+      refundId: refund.id,
+      series,
+      serial,
+      number,
+      totalPaise: refund.amountPaise,
+      ...splitTax(refund.amountPaise, Number(first.taxPercent), first.placeOfSupply === settings.tax.homeState),
+    })
+    .execute();
+}
+
+export async function askRefund(trx: Trx, paymentId: string, amountPaise: number, reason: string, automatic = true) {
+  return trx
+    .insertInto("refund")
+    .values({ paymentId, amountPaise, reason, automatic, dueAt: sql`now() + interval '7 days'` })
+    .returning(["id", "status", "dueAt"])
+    .executeTakeFirstOrThrow();
+}
+
+/** Gives back what an advert did not use. */
+export async function refundUnused(trx: Trx, campaignId: string, reason: string) {
+  const { rows } = await sql<{ id: string; rest: number }>`
+    select p.id, (p.amount_paise - c.spent_paise - coalesce((select sum(amount_paise) from refund r
+      where r.payment_id = p.id), 0))::float8 as rest
+    from payment p join campaign c on c.id = p.campaign_id
+    where c.id = ${campaignId} and p.status = 'paid' and p.second_of is null for update of p`.execute(trx);
+  // A company sends no sum below one rupee.
+  if (rows[0] && rows[0].rest >= 100) await askRefund(trx, rows[0].id, rows[0].rest, reason);
+}
+
+/** What was bought begins now. False when it was taken back before the money came. */
+async function begin(trx: Trx, payment: { subscriptionId: string | null; campaignId: string | null }) {
+  if (payment.subscriptionId) {
+    const begun = await trx
+      .updateTable("subscription")
+      .set({
+        startsAt: now,
+        endsAt: sql<Date>`now() + make_interval(days => coalesce((terms_copy ->> 'days')::int, extract(day from ends_at - starts_at)::int))`,
+      })
+      .where("id", "=", payment.subscriptionId)
+      .where("cancelledAt", "is", null)
+      .returning("id")
+      .executeTakeFirst();
+    return !!begun;
+  }
+  const checking = await trx
+    .updateTable("campaign")
+    .set({ status: "checking" })
+    .where("id", "=", payment.campaignId!)
+    .where("status", "=", "draft")
+    .returning("id")
+    .executeTakeFirst();
+  return !!checking;
+}
+
+export interface PaymentNews {
+  paid: boolean;
+  reference: string;
+  amountPaise: number;
+  reason?: string | null;
+}
+
+export async function settlePayment(trx: Trx, id: string, news: PaymentNews): Promise<void> {
+  const payment = await trx.selectFrom("payment").where("id", "=", id).selectAll().forUpdate().executeTakeFirst();
+  if (!payment) return;
+  if (payment.status === "paid") {
+    // A late "failed" must never undo a payment that arrived.
+    if (!news.paid || news.reference === payment.providerReference) return;
+    const second = await trx
+      .insertInto("payment")
+      .values({
+        accountId: payment.accountId,
+        subscriptionId: payment.subscriptionId,
+        campaignId: payment.campaignId,
+        supplier: payment.supplier,
+        amountPaise: news.amountPaise,
+        status: "paid",
+        paidAt: now,
+        providerReference: news.reference,
+        secondOf: payment.id,
+      })
+      .onConflict((conflict) => conflict.column("providerReference").doNothing())
+      .returning("id")
+      .executeTakeFirst();
+    if (second) await askRefund(trx, second.id, news.amountPaise, "The same order was paid twice");
+    return;
+  }
+  if (payment.amountPaise !== news.amountPaise) throw new AppError("BAD_REQUEST");
+  if (!news.paid) {
+    if (payment.status === "failed") return;
+    await trx
+      .updateTable("payment")
+      .set({ status: "failed", providerReference: news.reference, failedReason: news.reason ?? null })
+      .where("id", "=", id)
+      .execute();
+    await notify(trx, payment.accountId, "offers", "payment_failed", `payment:${id}:${news.reference}`, {
+      paymentId: id,
+    });
+    return;
+  }
+  const invoiceNumber = await invoice(trx, payment);
+  await trx
+    .updateTable("payment")
+    .set({ status: "paid", providerReference: news.reference, paidAt: now, invoiceNumber, failedReason: null })
+    .where("id", "=", id)
+    .execute();
+  await notify(trx, payment.accountId, "offers", "payment_received", `payment:${id}`, { paymentId: id });
+  if (!(await begin(trx, payment))) {
+    await askRefund(trx, id, payment.amountPaise, "The order was cancelled before the money arrived");
+  }
+}
+
+/** Tells every admin, once for each case. */
+export async function tellAdmins(trx: Trx, template: string, dedupe: string, data: Record<string, unknown> = {}) {
+  const { rows } = await sql<{ id: string }>`select a.id from account_role r join account a on a.id = r.account_id
+    where r.role = 'admin' and a.status = 'active'`.execute(trx);
+  for (const { id } of rows) await notify(trx, id, "offers", template, dedupe, data);
+}
+
+const TRIES = 5;
+
+export async function settleRefund(
+  trx: Trx,
+  id: string,
+  news: { done: boolean; reference: string | null; reason?: string | null },
+): Promise<void> {
+  const row = await trx
+    .selectFrom("refund")
+    .innerJoin("payment", "payment.id", "refund.paymentId")
+    .where("refund.id", "=", id)
+    .where("refund.status", "in", ["approved", "sent"])
+    .select(["refund.id", "refund.paymentId", "refund.amountPaise", "refund.tries", "payment.accountId"])
+    .forUpdate("refund")
+    .executeTakeFirst();
+  if (!row) return;
+  if (news.done) {
+    await trx
+      .updateTable("refund")
+      .set({
+        status: "completed",
+        completedAt: now,
+        lastError: null,
+        ...(news.reference && { providerReference: news.reference }),
+      })
+      .where("id", "=", id)
+      .execute();
+    await creditNote(trx, row);
+    await notify(trx, row.accountId, "offers", "refund_done", `refund-done:${id}`, { paymentId: row.paymentId });
+    return;
+  }
+  const tries = row.tries + 1;
+  const again = !!company() && tries < TRIES;
+  await trx
+    .updateTable("refund")
+    .set({
+      status: again ? "approved" : "failed",
+      tries,
+      lastError: news.reason ?? "refused",
+      nextTryAt: sql<Date>`now() + make_interval(hours => ${2 ** tries}::int)`,
+    })
+    .where("id", "=", id)
+    .execute();
+  if (!again) await tellAdmins(trx, "refund_stuck", `refund-stuck:${id}:${tries}`, { paymentId: row.paymentId });
+}
+
+const BATCH = 50;
+
+/** Sends what was approved, and asks about what was sent and not answered for a day. */
+export async function sendRefunds(db: Db): Promise<void> {
+  const by = company();
+  if (!by) return;
+  const rows = await db
+    .selectFrom("refund")
+    .innerJoin("payment", "payment.id", "refund.paymentId")
+    .where("refund.status", "in", ["approved", "sent"])
+    .where("refund.nextTryAt", "<=", now)
+    .where((eb) => eb.or([eb("payment.supplier", "is", null), eb("payment.supplier", "=", by.name)]))
+    .select(["refund.id", "refund.status", "refund.tries", "refund.amountPaise", "payment.providerReference"])
+    .orderBy("refund.nextTryAt")
+    .limit(BATCH)
+    .execute();
+  for (const row of rows) {
+    const answer =
+      row.status === "sent"
+        ? await refundState(by, row.id)
+        : await sendRefund(by, {
+            ourId: row.id,
+            key: `${row.id}-${row.tries}`,
+            paymentReference: row.providerReference!,
+            amountPaise: row.amountPaise,
+          });
+    if (!answer) continue;
+    await db.transaction().execute(async (trx) => {
+      if (answer.state !== "sent") {
+        await settleRefund(trx, row.id, {
+          done: answer.state === "completed",
+          reference: answer.reference,
+          reason: answer.reason,
+        });
+        return;
+      }
+      await trx
+        .updateTable("refund")
+        .set({
+          status: "sent",
+          nextTryAt: sql<Date>`now() + interval '1 day'`,
+          ...(answer.reference && { providerReference: answer.reference }),
+        })
+        .where("id", "=", row.id)
+        .where("status", "in", ["approved", "sent"])
+        .execute();
+    });
+  }
+}
+
+/** Asks for one payment whose page was opened. False when there is no answer. */
+export async function askPayment(db: Db, row: { id: string; orderReference: string | null }): Promise<boolean> {
+  const by = company();
+  if (!by || !row.orderReference) return false;
+  const answer = await paymentState(by, row.orderReference);
+  if (!answer) return false;
+  if (answer.state !== "waiting") {
+    await db.transaction().execute((trx) =>
+      settlePayment(trx, row.id, {
+        paid: answer.state === "paid",
+        reference: answer.reference,
+        amountPaise: answer.amountPaise,
+        reason: answer.state === "failed" ? answer.reason : null,
+      }),
+    );
+  }
+  return true;
+}
+
+/** For payments whose message never arrived. */
+export async function askPayments(db: Db): Promise<void> {
+  if (!company()) return;
+  const rows = await db
+    .selectFrom("payment")
+    .where("status", "=", "pending")
+    .where("orderReference", "is not", null)
+    .where(sql<boolean>`created_at between now() - interval '3 days' and now() - interval '5 minutes'`)
+    .select(["id", "orderReference"])
+    .orderBy("createdAt", "desc")
+    .limit(BATCH)
+    .execute();
+  const failures: unknown[] = [];
+  for (const row of rows) await askPayment(db, row).catch((error) => failures.push(error));
+  if (failures.length) throw new AggregateError(failures, `${failures.length} payments could not be settled`);
+}
+
+/**
+ * Lays the list of the company beside ours, for the day before yesterday. Their day can end at another
+ * minute than ours, so the days beside it are read too.
+ */
+export async function comparePayments(db: Db): Promise<void> {
+  const by = company();
+  if (!by) return;
+  const { rows: days } = await sql<{ day: string }>`
+    select to_char((now() at time zone 'Asia/Kolkata')::date - n, 'YYYY-MM-DD') as day from generate_series(3, 1, -1) n`.execute(
+    db,
+  );
+  const lists: Entry[][] = [];
+  for (const { day } of days) {
+    const list = await dayList(by, day);
+    if (!list) throw new Error("The payment company gave no list");
+    lists.push(list);
+  }
+  const day = days[1]!.day;
+  const theirs = new Map(lists.flat().map((one) => [one.reference, one]));
+  const { rows: ours } = await sql<{ reference: string; paise: number; state: string; today: boolean }>`
+    with span as (select ${day}::date::timestamp at time zone 'Asia/Kolkata' as from_time,
+      (${day}::date + 1)::timestamp at time zone 'Asia/Kolkata' as to_time)
+    select provider_reference as reference, amount_paise::float8 as paise, status as state,
+        coalesce(status = 'paid' and paid_at >= from_time and paid_at < to_time, false) as today
+      from payment, span where provider_reference is not null
+        and ((paid_at >= from_time and paid_at < to_time) or provider_reference = any(${lists[1]!.map((one) => one.reference)}::text[]))
+    union all
+    select provider_reference, amount_paise::float8, status,
+        coalesce(status = 'completed' and completed_at >= from_time and completed_at < to_time, false)
+      from refund, span where provider_reference is not null
+        and ((completed_at >= from_time and completed_at < to_time) or provider_reference = any(${lists[1]!.map((one) => one.reference)}::text[]))`.execute(
+    db,
+  );
+  const known = new Map(ours.map((one) => [one.reference, one]));
+  const found: { reference: string; kind: string; oursPaise: number | null; theirsPaise: number | null }[] = [];
+  for (const one of lists[1]!) {
+    const here = known.get(one.reference);
+    const both = { reference: one.reference, oursPaise: here?.paise ?? null, theirsPaise: one.amountPaise };
+    // A payment that failed and that we never heard of moved no money.
+    if (!here) {
+      if (one.state !== "failed") found.push({ ...both, kind: "missing_here" });
+    } else if (here.paise !== one.amountPaise) found.push({ ...both, kind: "other_amount" });
+    else if (here.state !== one.state) found.push({ ...both, kind: "other_state" });
+  }
+  for (const one of ours) {
+    if (one.today && !theirs.has(one.reference)) {
+      found.push({ reference: one.reference, kind: "missing_there", oursPaise: one.paise, theirsPaise: null });
+    }
+  }
+  if (!found.length) return;
+  await db.transaction().execute(async (trx) => {
+    const saved = await trx
+      .insertInto("paymentDifference")
+      .values(found.map((one) => ({ ...one, day })))
+      .onConflict((conflict) => conflict.doNothing())
+      .returning("id")
+      .execute();
+    if (saved.length) await tellAdmins(trx, "payment_difference", `payment-difference:${day}`);
+  });
+}
+
+/** Adverts whose time is over stop, and what they did not use goes back. */
+export async function endCampaigns(db: Db): Promise<void> {
+  await db.transaction().execute(async (trx) => {
+    const { rows } = await sql<{ id: string }>`
+      update campaign set status = 'ended' where id in (select id from campaign
+        where status in ('checking', 'running', 'paused') and ends_at < now() limit ${BATCH} for update skip locked)
+      returning id`.execute(trx);
+    for (const { id } of rows) await refundUnused(trx, id, "The advert ended before its budget was used");
+  });
+}

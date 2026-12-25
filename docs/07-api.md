@@ -64,10 +64,13 @@ Status: draft 2, 24 December 2026. Matches the code in `apps/server/src/modules`
 | GET `/campaigns` | Signed in | Own adverts with their figures |
 | POST `/campaigns` | Signed in | Book an advert. Off until an administrator allows adverts |
 | GET `/features` | Anyone | Which optional parts are on, and the public key for browser notices |
+| GET `/me/invoices/{id}/document` | Signed in | Tax invoice of a payment with its credit notes, as a page to print |
 | GET `/me/invoices` | Signed in | Own payments, invoices and refunds |
 | POST `/me/push-subscriptions` | Signed in | Allow notices in this browser |
 | GET `/me/referrals` | Signed in | Own requests to lawyers and surveyors, with their answers |
 | GET `/me/subscriptions` | Signed in | Own plans and their payments |
+| POST `/payments/{id}/page` | Signed in | Address of the payment page. Takes the name, state and tax number for the invoice |
+| POST `/payments/{id}/refresh` | Signed in | Asks the payment company again and gives the state |
 | POST `/payments/notices` | The payment company | Signed notice of the payment company, each used once |
 | GET `/plans` | Anyone | Plans that can be bought |
 | GET `/professionals` | Anyone | Lawyers and surveyors of a state, those who pay us marked |
@@ -76,12 +79,17 @@ Status: draft 2, 24 December 2026. Matches the code in `apps/server/src/modules`
 | POST `/referrals` | Signed in | Ask a lawyer or surveyor, with consent to send the named details |
 | POST `/staff/campaigns/{id}/decision` | Reviewer | Allow or refuse an advert |
 | PUT `/staff/features/{name}` | Admin | Switch fees or adverts on or off |
+| POST `/staff/land-records/{id}` | Reviewer | Close the case of a record that differs from the listing |
+| GET `/staff/money` | Admin | Refunds that are stuck or late, and differences of the daily comparison |
+| POST `/staff/payment-differences/{id}/explain` | Admin | Closes a difference with a reason |
 | POST `/staff/payments/{id}/refund` | Admin | Refund a payment |
 | POST `/staff/plans` | Admin | Add a plan |
 | PATCH `/staff/professionals/{id}` | Admin | Change a lawyer or surveyor, or take one off the list |
 | GET `/staff/professionals` | Admin | All lawyers and surveyors, with licence and contact |
 | POST `/staff/professionals` | Admin | Add one after checking the licence |
+| POST `/staff/properties/{id}/land-record/ask` | Reviewer | Ask the land record supplier by khasra or ULPIN |
 | POST `/staff/properties/{id}/land-record` | Reviewer | Save an official land record with its source |
+| POST `/staff/refunds/{id}/again` | Admin | Sends a refused refund again |
 | DELETE `/subscriptions/{id}` | Signed in | Cancel a plan, as easily as it was bought |
 | POST `/subscriptions` | Signed in | Buy a plan |
 | GET `/trust-report` | Anyone | Published trust figures |
