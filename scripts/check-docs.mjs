@@ -82,9 +82,7 @@ function requests() {
       const [hole, names] = start[2].includes("${base}")
         ? ["${base}", ["/uploads", "/partner/uploads"]]
         : ["${path}", ["live-video", "site-visits"]];
-      const paths = start[2].includes(hole)
-        ? names.map((name) => start[2].replace(hole, name))
-        : [start[2]];
+      const paths = start[2].includes(hole) ? names.map((name) => start[2].replace(hole, name)) : [start[2]];
       for (const path of paths) {
         const shown = path.replaceAll(/:(\w+)/g, "{$1}");
         found.push({
