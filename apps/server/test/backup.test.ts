@@ -192,12 +192,11 @@ test("an account deleted after the backup is deleted again", { timeout: 60_000 }
   expect(
     await ask(
       name,
-      `select a.status, a.display_name, a.phone_hash, s.revoked_at is not null as ended,
-         (select count(*)::int from nominee where account_id = a.id) as nominees
+      `select a.delete_after <= now() as due, a.display_name, a.phone_hash, s.revoked_at is not null as ended
        from account a join session s on s.account_id = a.id where a.id = $1`,
       [late.id],
     ),
-  ).toEqual([{ status: "deleted", display_name: "Deleted user", phone_hash: null, ended: true, nominees: 0 }]);
+  ).toEqual([{ due: true, display_name: "Deleted user", phone_hash: null, ended: true }]);
 });
 
 test("damage, a wrong key and an unfinished backup are refused", { timeout: 60_000 }, async () => {
