@@ -46,20 +46,12 @@ No release happens during an open serious incident, except its fix.
 
 ## 3. Alerts
 
-| Alert                  | Limit to start with                                      | First action                         |
-| ---------------------- | -------------------------------------------------------- | ------------------------------------ |
-| Failed requests        | Over 1% for 5 minutes                                    | Stop release or roll back            |
-| Slow search            | 95th percentile over 500 ms for 10 minutes               | Check database load and slow queries |
-| Messages not delivered | Any waiting over 1 minute | Check the API's live connections and the database listener |
-| Sign-in codes failing  | Under 90% delivered in 10 minutes                        | Switch SMS provider                  |
-| Jobs waiting           | Oldest over 10 minutes                                   | Add workers, inspect failed jobs     |
-| Standby behind         | Over 30 seconds on a read copy, or synchronous copy lost | Move reads. Page the database owner  |
-| Backup missing         | Any                                                      | Take one now, then find the cause    |
-| Legal deadline         | 75% of time used                                         | Alert senior reviewer                |
-| Disk or connection use | Over 80%                                                 | Increase capacity                    |
-| Spending               | 50%, 80% and 100% of limit                               | Slow media work, review              |
+Two ways lead to a person:
 
-The worker already sends one message an hour at most to `ALERT_CONTACT` for failed or stuck jobs, notices that could not be sent, late complaints, orders or incident reports near their time, and a backup older than 26 hours. The other limits need a monitoring program that reads `/metrics`.
+- The worker sends one message an hour at most to `ALERT_CONTACT`, with everything that is wrong: late tasks, waiting or failed jobs, silent programs, notices that could not be sent, late complaints, orders and reports near their time, backups, disk space, search rows and files.
+- `deploy/alerts.yml` has the same limits, and those for failed requests, slow answers and live connections, for a monitoring program that reads `/metrics`. No such program is set up yet.
+
+An outside watcher (`WATCHER_URL`) is asked each minute, and calls when the asking stops. Each alarm has a page in [16-runbooks.md](16-runbooks.md) with its owner.
 
 ## 4. Runbooks
 
@@ -104,29 +96,9 @@ Follow the times in section 4 of [privacy and security](09-privacy-security.md).
 
 Uploads wait and nothing is let through. Restart ClamAV. Waiting files are checked again by themselves.
 
-### Database primary fails
+### Loss of data, a server or a region
 
-1. Confirm the standby has taken over. The host does this automatically.
-2. Check that the API and workers reconnected, and that saving works.
-3. Compare the last confirmed actions with the database.
-4. Rebuild the missing standby before closing the incident.
-
-### Restore after deletion or corruption
-
-1. Pause the damaging program or feature, not the whole site if avoidable.
-2. Restore to a new database at the minute before the damage. Never restore over the live one.
-3. Compare and copy back only the affected rows.
-4. Apply the deletion list again.
-5. Check rule tests and counts, then reopen.
-
-### Recovery region
-
-1. Incident lead decides. Block saving in the old region if it is still reachable.
-2. Restore the database and confirm file copies.
-3. Start programs from infrastructure code, with the same versions.
-4. Run main journeys, then change the web address.
-5. Tell users the time range that may be missing.
-6. Return only after a planned copy back.
+Follow [17-recovery.md](17-recovery.md).
 
 ### Moving to another provider
 

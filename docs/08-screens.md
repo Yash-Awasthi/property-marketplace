@@ -1,6 +1,6 @@
 # Screens and flows
 
-Status: draft 1, 24 December 2026. Describes content and behaviour. Visual design comes after the first clickable version is tested.
+What the pages hold and how they behave. The usability test of section 7 has not been held.
 
 ## 1. Design principles
 
@@ -17,15 +17,17 @@ Status: draft 1, 24 December 2026. Describes content and behaviour. Visual desig
 | -------------- | ------------------------------------------------------------------------------- | ----------------------- |
 | Home           | Buy or rent switch, place search, recent verified properties                    | Search                  |
 | Results        | Filters, list and map, one card per property                                    | Open property           |
-| Property       | Media, price range, exact pin, facts, checks, history, sellers of this property | Contact a chosen seller |
-| Project        | RERA number, units, promised date, builder, documents                           | Contact builder         |
+| Property | Media, price range, place on the map (exact only with the seller's yes), facts, checks, history, sellers of this property | Contact a chosen seller |
+| Projects | Units, promised date, builder and RERA number on the card and the property page of the project | Open the project |
 | Land           | Boundary, khasra, conversion status, document list, buyer notice                | Contact a chosen seller |
 | Seller profile | Role, checks passed, live offers                                                | View offers             |
 | Compare        | Up to four properties side by side                                              | Contact a seller        |
 | Locality       | Facts, distances and asking price trend with record count                       | Search here             |
 | Trust report   | Monthly figures and how they were counted                                       | Read                    |
 | Guides         | How to check land, rent safely and spot fraud                                   | Read                    |
-| Legal and help | Terms, privacy, ranking, grievance contact, report a problem                    | Report                  |
+| Legal and help | Terms, privacy, ranking, grievance contact, report a problem and follow it by its number | Report |
+| Appeal | What was decided about a person or an offer, and a second look at it | Ask for a second look |
+| Links from messages | Stop a change of contact, see a planned visit of someone, answer a request as a lawyer or surveyor | Depends on the link |
 
 ### Portal pages
 
@@ -33,7 +35,8 @@ Status: draft 1, 24 December 2026. Describes content and behaviour. Visual desig
 | ------------- | ----------------------------------------------------------------------------------------- | -------------------- |
 | `/`           | Search by intent, type and place, land map, then sections of properties, places and types | Search               |
 | `/search`     | Filters, map, property cards with photos, saved search                                    | Open property        |
-| `/property/…` | Photo gallery, sellers, facts, exact place, distances, land record                        | Contact a seller     |
+| `/property/<id>` | Photo gallery, sellers, facts, place, distances, land record | Contact a seller |
+| `/in/<kind>-for-<sale or rent>/<place>` | Real listings of one kind in one place, prices, near places. For search engines from five listings on | Open property |
 | `/projects`   | New projects, filtered by ready now or being built                                        | Open project         |
 | `/commercial` | Shops, offices and buildings for sale and rent, questions to ask before leasing           | Open property        |
 | `/prices`     | Asking prices by locality, for sale or rent and by type                                   | Choose a locality    |
@@ -48,7 +51,7 @@ The header menu links to buy, rent, projects, commercial, prices, tools and list
 2. Price or price range, sale or rent, area, place and last availability check.
 3. What has been checked, and what has not.
 4. Facts and total cost estimate.
-5. Map with pin, and boundary for land.
+5. Map with the place that may be shown, and the boundary for land.
 6. Sellers of this property: role, checks, price, terms, updated date and contact button.
 7. Price and status history.
 8. Safety note and report button.
@@ -67,7 +70,7 @@ If the property is frozen, a neutral notice replaces the contact buttons.
 | Requests from brokers | For owners: approve or withdraw broker consent                            |
 | Account               | Profile, verification, privacy choices, sessions, data requests           |
 | Complaints            | Number, status, deadline, replies                                         |
-| Calls                 | Voice, video and masked calls, with separate recording agreement          |
+| Calls | Voice and video in a window over any page, with separate recording agreement |
 | Referrals             | Lawyers and surveyors, with any payment to us disclosed                   |
 | Plans and invoices    | Price, renewal date, cancel and refund. Hidden while the service is free  |
 | Campaigns             | Advert, area, budget, results. Hidden while advertising is off            |
@@ -80,7 +83,7 @@ If the property is frozen, a neutral notice replaces the contact buttons.
 | 2. Where          | Pin and typed address                                          | A mismatch is shown at once with the distance              |
 | 3. Which one      | Khasra, unit or house number                                   | Shows an existing property if found, and offers to join it |
 | 4. Details        | Area, facts and total price. For rent: deposit and maintenance | State rules are checked here                               |
-| 5. Media          | Photos and other media                                         | Uploads continue while the person moves on                 |
+| 5. Media | Photos and other media, added once the draft is saved | Uploads continue while the person moves on |
 | 6. Proof          | Identity and right to offer                                    | Explains who can see the documents                         |
 | 7. Check and send | Full preview                                                   | Lists anything missing with links                          |
 
@@ -88,24 +91,26 @@ If the property is frozen, a neutral notice replaces the contact buttons.
 
 | Screen             | Purpose                                              |
 | ------------------ | ---------------------------------------------------- |
-| Work queue         | Cases in deadline order                              |
+| Work lists | Cases in deadline order. One person takes a case at a time |
 | Compare properties | Two records side by side, with map, areas and photos |
 | Offer review       | Evidence, checks, history and decision with reason   |
 | Complaint          | Timeline, legal clock, reply, appeal                 |
-| State rules        | Versions, source, start date                         |
+| State rules | Every rule as a field, versions side by side, sources, approval by a second administrator |
+| Places | Import from a file with a trial run, approval and way back |
+| People | Find by exact contact, restrict, ban with two people, roles, passkey resets |
 | Audit              | Search by person, item or date                       |
 | Legal orders       | Record an order, see the time left, act, keep records |
 | Incidents          | Report times, affected people, message, lessons      |
 | Security log       | One person's sign-ins and refused steps, with a reason |
 | Live video check   | Checklist, result and evidence                       |
-| Site visits        | Schedule, route and dated photos                     |
-| Payments           | Reconciliation, refunds and failures                 |
+| Site visits | Appointment, position and photos taken on the spot |
+| Payments | Payments of a person and refunds |
 
 Settings in the account also hold the nominee and any message about an incident.
 
 ## 5. Main journeys
 
-**Buyer:** search, open property, compare sellers, sign in, contact one seller, pass identity check, book visit, share visit, attend, close or report.
+**Buyer:** search, open property, compare sellers, sign in, contact one seller, book visit, share visit, attend, close or report.
 
 **Owner:** sign in, enter place and identity, pass checks, go live, answer enquiries, approve or refuse brokers, reconfirm availability, mark sold or let.
 

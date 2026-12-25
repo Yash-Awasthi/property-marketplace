@@ -257,6 +257,7 @@ Status: draft 2, 24 December 2026. Matches the code in `apps/server/src/modules`
 | GET `/properties/{id}/distances` | Anyone | Distance to chosen places |
 | GET `/properties/{id}/history` | Anyone | Public history of price and state |
 | GET `/properties/{id}/land-record` | Signed in | The saved land record, with source and date |
+| GET `/properties/{id}/mine` | Anyone | Whether the reader has saved it. Counts the view, because the page itself is kept |
 | GET `/properties/{id}/sellers` | Anyone | Sellers in the published order |
 | GET `/properties/{id}` | Anyone | The public page of a property |
 
@@ -264,6 +265,7 @@ Status: draft 2, 24 December 2026. Matches the code in `apps/server/src/modules`
 
 | Request | Who | Purpose |
 | --- | --- | --- |
+| GET `/localities/{id}/listings` | Anyone | What a page such as flats for sale in a place says: count, prices, near places and landmarks |
 | GET `/me/comparison` | Signed in | Properties one compares |
 | PUT `/me/comparison` | Signed in | Set up to four properties to compare |
 | DELETE `/me/saved/{id}` | Signed in | Remove a saved property |
@@ -277,7 +279,8 @@ Status: draft 2, 24 December 2026. Matches the code in `apps/server/src/modules`
 | GET `/search/map` | Anyone | Points and groups for the map |
 | GET `/search/words` | Anyone | How a search written in words is understood, as filters to send |
 | GET `/search` | Anyone | Results by words, filters and map area, in the published order |
-| GET `/sitemap` | Anyone | Public pages for search engines, without demonstration properties |
+| GET `/sitemap/{group}` | Anyone | One list of at most 10,000 addresses, with the date of the last change |
+| GET `/sitemap` | Anyone | The names of those lists. Without demonstration properties and private owners |
 
 ### Staff
 

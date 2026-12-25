@@ -7,7 +7,7 @@ Status: draft 1, 24 December 2026. Completes [03-requirements.md](03-requirement
 | ID      | Requirement                                       | Acceptance test                                                                                                                           |
 | ------- | ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
 | R-ACC-1 | Sign in with a one-time code or passkey           | Given a correct code within 5 minutes, then the person is signed in. Given an old or used code, then it is refused                        |
-| R-ACC-2 | Code requests and attempts are limited            | Given 5 wrong attempts, then that code stops working. Given 5 requests in an hour (start), then the next is refused with the waiting time |
+| R-ACC-2 | Code requests and attempts are limited | Given 5 wrong attempts, then that code stops working. Given 5 requests in an hour (start), then the browser solves a small task before the next one |
 | R-ACC-3 | The reply does not reveal who has an account      | Given a known and an unknown number, then both see the same message                                                                       |
 | R-ACC-4 | Each purpose has its own consent                  | Given a user who refuses marketing, then sign-in and chat still work                                                                      |
 | R-ACC-5 | Withdrawing consent is as easy as giving it       | Given alerts are switched off, then no further alert is sent                                                                              |
@@ -56,7 +56,7 @@ Default order (start): match to the search, checks passed, how recently availabi
 | R-CON-7  | Risky messages carry a warning                          | Given a message asks for a gate pass fee, one-time code or QR payment, then a warning appears before the reader acts       |
 | R-CON-8  | New accounts are limited                                | Given an account less than 24 hours old, then it can start at most 10 conversations a day (start)                          |
 | R-CON-9  | Both sides confirm a visit                              | Given one proposal, then no visit exists until the other accepts. Changes need fresh acceptance                            |
-| R-CON-10 | Calls and visits need an identity check from both sides | Given one side is unchecked, then calling or confirming a visit asks for the check first                                   |
+| R-CON-10 | Calls need a checked seller | Given a seller without an identity check, then calls are not offered. A buyer needs a confirmed phone, and an identity check only if the seller asks for one |
 | R-CON-11 | Visit details can be shared with a trusted person       | Given sharing is chosen, then a private link shows time, place and the other person's first name, and ends after the visit |
 | R-CON-12 | Quiet hours apply                                       | Given it is 9 pm to 8 am (start), then calls are not offered unless both agreed                                            |
 | R-CON-13 | A frozen property stops new contact                     | Given an ownership dispute, then new conversations are refused with a neutral explanation                                  |
@@ -107,7 +107,7 @@ These complete the 54 features in the product plan.
 | R-ADV-6  | E6      | Comparison                                          | Given up to four properties, then the same facts appear side by side and missing facts say so                                                 |
 | R-ADV-7  | E7      | Price trends                                        | Given fewer than 30 records in an area (start), then no trend is shown. Asking prices are never called sale prices                            |
 | R-ADV-8  | F7      | Video call                                          | Given a poor connection, then the call drops to audio before it ends                                                                          |
-| R-ADV-9  | F8      | Masked phone call                                   | Given a call to an ordinary phone, then neither person sees the other's number                                                                |
+| R-ADV-9 | F8 | Masked phone call. Not built, waits for a licensed provider | Given a call to an ordinary phone, then neither person sees the other's number |
 | R-ADV-10 | F9      | Recording                                           | Given either side has not agreed, then recording cannot start. Given agreement is withdrawn, then it stops                                    |
 | R-ADV-11 | G1      | Platform fee                                        | Given charging is switched off, then no price or payment screen appears. Given it is on, then the full price with tax is shown before payment |
 | R-ADV-12 | G2      | Refunds                                             | Given a stated promise is missed, then the refund starts without a request and its progress is visible                                        |
