@@ -15,7 +15,7 @@ import { endOwnerRequests } from "./clock/owner-requests.ts";
 import { measurePrices } from "./clock/prices.ts";
 import { endUnansweredReferrals } from "./clock/referrals.ts";
 import { refundBrokenPromises } from "./clock/refunds.ts";
-import { deleteOldChats, deleteOldData } from "./clock/retention.ts";
+import { countOldData, deleteOldData } from "./clock/retention.ts";
 import { closeUnansweredSales } from "./clock/sales.ts";
 import { findSignals } from "./clock/signals.ts";
 import { applyStateRules } from "./clock/states.ts";
@@ -30,7 +30,7 @@ export {
   applyStateRules,
   checkFilesAgain,
   closeUnansweredSales,
-  deleteOldChats,
+  countOldData,
   deleteOldData,
   endOldChecks,
   endOwnerRequests,
@@ -75,7 +75,6 @@ export const TASKS: readonly Task[] = [
   { name: "availability", every: 300, limit: 300, run: reviewAvailability, on: () => switches.jobAvailability },
   { name: "alerts", every: 300, limit: 300, run: sendSearchAlerts, on: () => switches.jobAlerts },
   { name: "hidden-files", every: HOUR, limit: 300, run: endHidden },
-  { name: "chats", every: HOUR, limit: 900, run: deleteOldChats },
   { name: "retention", every: HOUR, limit: 900, run: deleteOldData },
   { name: "prices", every: HOUR, limit: 300, run: measurePrices, on: () => switches.jobPrices },
   { name: "signals", every: HOUR, limit: 300, run: findSignals, on: () => switches.jobSignals },

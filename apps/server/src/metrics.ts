@@ -38,7 +38,7 @@ export async function measureSystem(db: Db) {
       (select count(*) from notification where sent_at is null and (result in ('given_up', 'uncertain') or attempts >= 5)
         and coalesce(next_try_at, handed_over_at, created_at) > now() - interval '1 day')::int as notices_failed,
       -- Late by more than twice the interval. The scheduler saves the interval beside the last good run.
-      (select count(*) from system_run where ran_at < now() - make_interval(secs => greatest(3 * (details ->> 'every')::int, 300)))::int as tasks_late,
+      (select count(*) from system_run where details ? 'every' and ran_at < now() - make_interval(secs => greatest(3 * (details ->> 'every')::int, 300)))::int as tasks_late,
       coalesce((select hits from rate_limit
         where bucket = 'sms:' || to_char(now() at time zone 'Asia/Kolkata', 'YYYY-MM-DD')), 0) as sms_today,
       (select extract(epoch from now() - ran_at) / 3600 from system_run where name = 'backup')::float as backup_hours`.execute(

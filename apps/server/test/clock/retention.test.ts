@@ -2,9 +2,11 @@ import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, expect, test, vi } from "vitest";
+import { countOldData, deleteOldData } from "../../src/clock/retention.ts";
 import * as clock from "../../src/clock.ts";
-import { deleteOldChats } from "../../src/clock.ts";
+import { load, save } from "../../src/files.ts";
 import { dailyLog, deleteOldLogs } from "../../src/log-files.ts";
+import { RULES, tableName } from "../../src/retention.ts";
 import { type Client, startTest, type Test } from "../help.ts";
 import { maker } from "../make.ts";
 
@@ -75,14 +77,148 @@ test("chats end a year after the last message, but not while a report is open", 
   );
   const left = async () =>
     (await t.owner.query("select 1 from message where conversation_id = $1", [chat])).rowCount as number;
-  await deleteOldChats(make.worker);
+  await deleteOldData(make.worker);
   expect(await left()).toBe(1);
   await t.owner.query(
     "update complaint set resolved_at = now() - interval '14 months', outcome = 'upheld' where conversation_id = $1",
     [chat],
   );
-  await deleteOldChats(make.worker);
+  await deleteOldData(make.worker);
   expect(await left()).toBe(0);
+});
+
+test("every table has a period or a reason to stay", async () => {
+  const { rows } = await t.owner.query(
+    "select table_name as name from information_schema.tables where table_schema = 'public' and table_type = 'BASE TABLE'",
+  );
+  expect(Object.keys(RULES).map(tableName).sort()).toEqual(rows.map((row) => row.name).sort());
+});
+
+/** Stops the deleting for one person, as an order does. */
+async function hold(accountId: string) {
+  const { rows } = await t.owner.query(
+    `insert into legal_order (kind, authority, reference, demand, subject_type, subject_id, received_at, due_at, recorded_by)
+     values ('court', 'Court of Raipur', 'R/1', 'Keep everything', 'other', null, now(), now() + interval '1 day', $1) returning id`,
+    [accountId],
+  );
+  await t.owner.query("insert into legal_hold (order_id, account_id) values ($1, $2)", [rows[0].id, accountId]);
+}
+
+/** A row of each kind, made at a time that is given. $1 is the account, $2 the time, $3 the offer. */
+const EDGES: [table: string, period: string, insert: string][] = [
+  [
+    "notification",
+    "1 year",
+    "insert into notification (account_id, created_at, dedupe_key, channel, template, topic, data) values ($1, $2, 'edge' || $2::text, 'site', 'legal_order', 'security', jsonb_build_object('offer', $3::text))",
+  ],
+  [
+    "security_event",
+    "1 year",
+    "insert into security_event (account_id, recorded_at, kind, details) values ($1, $2, 'edge', jsonb_build_object('offer', $3::text))",
+  ],
+  [
+    "session",
+    "1 year",
+    "insert into session (account_id, expires_at, token_hash) values ($1, $2, sha256(convert_to($1::text || $2::text || $3::text, 'UTF8')))",
+  ],
+  [
+    "sale_report",
+    "1 year",
+    "insert into sale_report (reported_by, owner_id, created_at, answered_at, answer_by, answer, reason, offer_id) values ($1, $1, $2, $2, $2, 'no', 'sold', $3)",
+  ],
+  [
+    "fraud_signal",
+    "1 year",
+    "insert into fraud_signal (account_id, decided_at, decided_by, kind, offer_id, fingerprint) values ($1, $2, $1, 'price', $3, 'edge' || $2::text)",
+  ],
+];
+
+test.each(EDGES)("%s goes after %s, not a day before, and not while it is held", async (table, period, insert) => {
+  const who = table === "sale_report" ? "owner_id" : "account_id";
+  const rowsOf = async (person: Client) =>
+    (await t.owner.query(`select 1 from ${table} where ${who} = $1`, [person.id])).rowCount as number;
+  for (const held of [false, true]) {
+    const person = await t.signIn(`Edge of ${table}`);
+    await make.verify(person);
+    const offer = await make.live(person);
+    await t.owner.query(`delete from ${table} where ${who} = $1`, [person.id]);
+    if (held) await hold(person.id);
+    for (const more of ["-1 day", "1 day"]) {
+      const { rows } = await t.owner.query("select (now() - $1::interval - $2::interval)::text as at", [period, more]);
+      await t.owner.query(insert, [person.id, rows[0].at, offer.offerId]);
+    }
+    await deleteOldData(make.worker);
+    expect(await rowsOf(person)).toBe(held ? 2 : 1);
+  }
+});
+
+test("the photos and words of an ended offer go after a year, unless the property is in dispute", async () => {
+  const person = await t.signIn("Ended a year ago");
+  await make.verify(person);
+  for (const frozen of [true, false]) {
+    const offer = await make.live(person);
+    const { rows } = await t.owner.query("select id from media where offer_id = $1", [offer.offerId]);
+    expect(rows.length).toBeGreaterThan(0);
+    await save(`public/${rows[0].id}/edge`, Buffer.from("photo"));
+    await person.post(`/offers/${offer.offerId}/close`, { reason: "sold" });
+    await deleteOldData(make.worker);
+    const left = async () =>
+      (await t.owner.query("select 1 from media where offer_id = $1", [offer.offerId])).rowCount as number;
+    expect(await left()).toBe(rows.length);
+
+    await t.owner.query(`alter table offer_event disable trigger user;
+      update offer_event set recorded_at = now() - interval '13 months' where offer_id = '${offer.offerId}';
+      alter table offer_event enable trigger user`);
+    if (frozen) {
+      await t.owner.query(
+        "update property set status = 'frozen' where id = (select property_id from offer where id = $1)",
+        [offer.offerId],
+      );
+    }
+    await deleteOldData(make.worker);
+    const words = await t.owner.query("select description from offer where id = $1", [offer.offerId]);
+    expect(await left()).toBe(frozen ? rows.length : 0);
+    expect(words.rows[0].description === "").toBe(!frozen);
+    if (!frozen) await expect(load(`public/${rows[0].id}/edge`)).rejects.toThrow();
+  }
+});
+
+test("a paper nobody attached goes after a week, with its raw copy", async () => {
+  const person = await t.signIn("Forgot the paper");
+  const [old, young] = [await make.document(person), await make.document(person)];
+  await save(`incoming/${old}`, Buffer.from("raw"));
+  await t.owner.query("update document set created_at = now() - interval '8 days' where id = $1", [old]);
+  await t.owner.query("update document set created_at = now() - interval '6 days' where id = $1", [young]);
+  await deleteOldData(make.worker);
+  const { rows } = await t.owner.query("select id from document where account_id = $1", [person.id]);
+  expect(rows.map((row) => row.id)).toEqual([young]);
+  await expect(load(`incoming/${old}`)).rejects.toThrow();
+});
+
+test("100,000 old rows go in one run, and the run saves its count", { timeout: 120_000 }, async () => {
+  const person = await t.signIn("Many notices");
+  await t.owner.query(
+    `insert into notification (account_id, created_at, dedupe_key, channel, template, topic)
+     select $1, now() - interval '2 years', 'many' || n, 'site', 'legal_order', 'security' from generate_series(1, 100000) n`,
+    [person.id],
+  );
+  const counted = (await countOldData(make.worker)).find((row) => row.table === "notification");
+  expect(counted).toMatchObject({ due: 10_000, state: "on" });
+  const left = async () =>
+    Number(
+      (
+        await t.owner.query(
+          "select count(*) as n from notification where account_id = $1 and dedupe_key like 'many%'",
+          [person.id],
+        )
+      ).rows[0].n,
+    );
+  expect(await left()).toBe(100_000);
+  await deleteOldData(make.worker);
+  expect(await left()).toBe(0);
+  const { rows } = await t.owner.query("select marker, details from system_run where name = 'retention'");
+  expect(rows[0].marker).toBeNull();
+  expect(rows[0].details.deleted.notification).toBeGreaterThanOrEqual(100_000);
 });
 
 test("a file whose check was given up is queued again, once", async () => {
