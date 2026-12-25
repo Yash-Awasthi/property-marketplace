@@ -29,6 +29,7 @@ import type { Db } from "./db.ts";
 import { runImports } from "./modules/bulk-import.ts";
 import { askWaiting } from "./modules/identity-check.ts";
 import { countAnswers, remindLeads } from "./modules/leads.ts";
+import { takeRegisteredPrices } from "./registered-prices.ts";
 import { lookAtRegisters } from "./rera-register.ts";
 import type { Task } from "./schedule.ts";
 import { switches } from "./settings.ts";
@@ -97,6 +98,13 @@ export const TASKS: readonly Task[] = [
   { name: "hidden-files", every: HOUR, limit: 300, run: endHidden },
   { name: "retention", every: HOUR, limit: 900, run: deleteOldData },
   { name: "prices", every: HOUR, limit: 300, run: measurePrices, on: () => switches.jobPrices },
+  {
+    name: "registered-prices",
+    every: 24 * HOUR,
+    limit: 600,
+    run: takeRegisteredPrices,
+    on: () => switches.registeredPrices,
+  },
   { name: "signals", every: HOUR, limit: 300, run: findSignals, on: () => switches.jobSignals },
   { name: "imports", every: 15, limit: 600, run: runImports, on: () => switches.bulkImport },
   { name: "lead-reminders", every: 60, limit: 60, run: remindLeads, on: () => switches.leads },

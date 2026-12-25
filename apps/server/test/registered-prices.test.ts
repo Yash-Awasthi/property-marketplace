@@ -1,0 +1,99 @@
+import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
+import { priceSource, takeRegisteredPrices } from "../src/registered-prices.ts";
+import { switches } from "../src/settings.ts";
+import { startTest, type Test } from "./help.ts";
+import { maker } from "./make.ts";
+
+let t: Test;
+let make: ReturnType<typeof maker>;
+let localityId: string;
+let officialCode: string;
+
+const row = (more: object = {}) => ({
+  source: "Registration department",
+  sourceDate: "2026-04-10",
+  officialCode,
+  type: "plot",
+  periodFrom: "2026-01-01",
+  periodTo: "2026-03-31",
+  sales: 25,
+  medianPaisePerSqft: 2_500_00,
+  ...more,
+});
+async function take(...rows: object[]) {
+  priceSource.use({ name: "stand-in", sums: async () => ({ rows }) });
+  await takeRegisteredPrices(make.worker);
+}
+const shown = async () => (await t.client().get(`/localities/${localityId}/prices`)).body.registered;
+
+beforeAll(async () => {
+  t = await startTest();
+  make = maker(t);
+  localityId = (await make.place()).id;
+  const { rows } = await t.owner.query("select official_code from locality where id = $1", [localityId]);
+  officialCode = rows[0].official_code;
+}, 120_000);
+afterAll(async () => {
+  switches.registeredPrices = false;
+  await make.stop();
+  await t.stop();
+});
+beforeEach(async () => {
+  switches.registeredPrices = true;
+  await t.owner.query("delete from registered_price");
+});
+
+test("nine sales give no figure and are not kept", async () => {
+  await take(row({ sales: 9 }));
+  expect(await shown()).toEqual([]);
+  expect((await t.owner.query("select 1 from registered_price")).rowCount).toBe(0);
+});
+
+test("ten sales are shown with source, date and number, apart from asking prices", async () => {
+  await take(row({ sales: 10 }));
+  const [item] = await shown();
+  expect(item).toMatchObject({ sales: 10, source: "Registration department", sourceDate: "2026-04-10" });
+  const body = (await t.client().get("/prices?intent=sale&type=plot")).body;
+  expect(body.registered).toHaveLength(1);
+  expect(JSON.stringify(body.items)).not.toContain("Registration department");
+  expect((await t.client().get("/prices?intent=rent&type=plot")).body.registered).toBeUndefined();
+});
+
+test("a correction replaces the row", async () => {
+  await take(row());
+  await take(row({ medianPaisePerSqft: 2_600_00, sourceDate: "2026-05-01" }));
+  const items = await shown();
+  expect(items).toHaveLength(1);
+  expect(items[0]).toMatchObject({ medianPaisePerSqft: 2_600_00, sourceDate: "2026-05-01" });
+  expect(items[0].correctedAt).toBeTruthy();
+  // An older file does not take the newer one back.
+  await take(row());
+  expect((await shown())[0].medianPaisePerSqft).toBe(2_600_00);
+});
+
+test("a correction that would tell of a few sales ends the figure for good", async () => {
+  await take(row());
+  const corrected = row({ sales: 24, medianPaisePerSqft: 2_700_00, sourceDate: "2026-05-01" });
+  await take(corrected);
+  expect(await shown()).toEqual([]);
+  await take(corrected);
+  await take(row({ sales: 60, sourceDate: "2026-06-01" }));
+  expect(await shown()).toEqual([]);
+});
+
+test("overlapping periods, which could be subtracted, are not taken", async () => {
+  await take(row(), row({ periodTo: "2026-02-28", sales: 15 }), row({ source: "Other", sales: 27 }));
+  expect((await shown()).map((item: { sales: number }) => item.sales)).toEqual([25]);
+});
+
+test("switched off, nothing is read or shown", async () => {
+  await take(row());
+  switches.registeredPrices = false;
+  expect(await shown()).toBeUndefined();
+  await take(row({ periodFrom: "2025-01-01", periodTo: "2025-03-31" }));
+  expect((await t.owner.query("select 1 from registered_price")).rowCount).toBe(1);
+});
+
+test("production refuses the stand-in", () => {
+  expect(() => priceSource.pick({ NODE_ENV: "production", REGISTERED_PRICE_SOURCE: "stand-in" })).toThrow();
+});
