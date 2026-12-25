@@ -54,7 +54,7 @@ async function push(db: Db, accountId: string, message: { text: string; url: str
 /** May this notice use the other of SMS and email? Not if it has a row of its own or the person turned it off. */
 async function mayUse(db: Db, notice: Notice, other: "sms" | "email", first: Delivery): Promise<boolean> {
   const single = oneMessage(notice.template);
-  if (!single && !(other === "email" && first === "not_set_up")) return false;
+  if (!single && !(other === "email" && ["not_set_up", "no_room"].includes(first))) return false;
   const row = await db
     .selectFrom("notification")
     .leftJoin("notificationChoice as choice", (join) =>

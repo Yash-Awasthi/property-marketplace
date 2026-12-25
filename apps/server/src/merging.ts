@@ -490,6 +490,9 @@ async function separate(
   await trx.updateTable("offer").set({ propertyId: id, updatedAt: now }).where("id", "in", moved).execute();
   await trx.updateTable("propertySubmission").set({ propertyId: id }).where("offerId", "in", moved).execute();
   await trx.updateTable("propertySubmission").set({ usedAt: now }).where("id", "=", said.id).execute();
+  // If the public facts were this seller's, the check below takes those of a seller who stays.
+  await sql`update property_submission set facts = facts - 'compared' where property_id = ${from} and not exists (
+    select 1 from property_submission u where u.property_id = ${from} and u.used_at is not null)`.execute(trx);
   // Decided about the joined record. They are asked again.
   await trx
     .deleteFrom("offerCheck")

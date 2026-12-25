@@ -110,6 +110,30 @@ test("a seller who joined the wrong property gets their own, and both are live a
   expect(again.body.code).toBe("WRONG_STEP");
 });
 
+test("when the first seller leaves, the page takes the facts of the one who stays, and both can be corrected", async () => {
+  const [one, two] = await make.reviewers();
+  const home = await make.home();
+  const first = await make.live(await t.signIn("Leaves"), { property: home });
+  const stays = await t.signIn("Stays");
+  // About 55 metres away.
+  const latitude = home.latitude + 0.0005;
+  expect((await make.live(stays, { property: { ...home, latitude } })).propertyId).toBe(first.propertyId);
+  const asked = await one.post(`/staff/offers/${first.offerId}/own-property`, { reason: "Two houses, one number" });
+  expect((await two.post(`/staff/approvals/${asked.body.id}`, { decision: "approved" })).status).toBe(200);
+  expect((await t.client().get(`/properties/${first.propertyId}`)).body.latitude).toBeCloseTo(latitude, 6);
+
+  // The other home has the same number and is near, but staff said that it is another.
+  const change = await stays.post(`/properties/${first.propertyId}/corrections`, {
+    proposed: { latitude: latitude + 0.0002 },
+    reason: "The gate is further north",
+  });
+  const decided = await one.post(`/staff/corrections/${change.body.id}/decision`, {
+    result: "passed",
+    reason: "Matches the map",
+  });
+  expect(decided.status).toBe(200);
+});
+
 /** Every column that names a property, as the database knows them. A new one must be taught to merging. */
 const PLACES = [
   "audit_event.subject_id",

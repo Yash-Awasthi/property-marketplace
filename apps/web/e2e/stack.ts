@@ -92,6 +92,12 @@ export const bringForward = (offerPath: string) =>
     offerPath.split("/").at(-1),
   ]);
 
+/** As if the person had signed in just now, however long the run took to get here. */
+export async function startFreshCheck(page: Page) {
+  const { id } = await (await page.request.get("/v1/me")).json();
+  await query("update session set created_at = now() where account_id = $1", [id]);
+}
+
 /** Signing in counts as proof of the person for some minutes. This is the moment after them. */
 export async function endFreshCheck(page: Page) {
   const { id } = await (await page.request.get("/v1/me")).json();

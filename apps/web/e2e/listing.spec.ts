@@ -62,6 +62,7 @@ async function toDetails(page: Page) {
   await page.getByLabel("House or building number").fill("17");
   await page.getByLabel("Street or lane").fill("Canal road");
   await page.getByLabel("Area", { exact: true }).fill("1200");
+  await page.getByLabel("Bedrooms").fill("3");
 }
 
 test("the pin has to be placed, and a refused location says why", async ({ browser }) => {

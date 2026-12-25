@@ -105,9 +105,18 @@ async function rekey(
   // Its own keys are set aside, or the search would find only the property itself.
   for (const key of old) await rename(key, retired(key));
 
-  const { exact, possible } = await findMatches(trx, input, at);
-  const others = exact.filter((id) => id !== propertyId);
+  const found = await findMatches(trx, input, at);
+  // Homes with one number that a reviewer has told apart stay apart.
+  const apart = await trx
+    .selectFrom("matchDecision")
+    .where("outcome", "=", "different")
+    .where((eb) => eb.or([eb("propertyId", "=", propertyId), eb("candidateId", "=", propertyId)]))
+    .select(["propertyId", "candidateId"])
+    .execute();
+  const known = new Set([propertyId, ...apart.flatMap((row) => [row.propertyId, row.candidateId])]);
+  const others = found.exact.filter((id) => !known.has(id));
   if (others.length) throw new AppError("POSSIBLE_MATCH", { extra: { candidates: [], hidden: others.length } });
+  const { possible } = found.exact.length ? await findMatches(trx, input, at, { different: true }) : found;
 
   for (const { key, kind } of keys) {
     if (old.includes(key) && (await rename(retired(key), key))) continue;
@@ -118,8 +127,8 @@ async function rekey(
       .execute();
   }
 
-  for (const candidate of possible.filter((row) => row.id !== propertyId)) {
-    const known = await trx
+  for (const candidate of possible.filter((row) => !known.has(row.id))) {
+    const asked = await trx
       .selectFrom("matchDecision")
       .where((eb) =>
         eb.or([
@@ -130,7 +139,7 @@ async function rekey(
       .select("id")
       .limit(1)
       .executeTakeFirst();
-    if (known) continue;
+    if (asked) continue;
     const { metres, overlaps, unknown, score } = candidate;
     await trx
       .insertInto("matchDecision")

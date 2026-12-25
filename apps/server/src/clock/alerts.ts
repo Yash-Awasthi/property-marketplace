@@ -45,8 +45,10 @@ async function sendGroup(db: Db): Promise<number> {
       "savedSearch.filters",
       "savedSearch.lastSentAt",
       sql<Date>`coalesce(saved_search.seen_until, saved_search.last_sent_at, saved_search.created_at)`.as("since"),
-      // A publication that is being saved right now carries an earlier time, so the newest minute waits.
-      sql<Date>`date_trunc('milliseconds', now() - interval '1 minute')`.as("until"),
+      // A publication that is being saved right now carries an earlier time, so the newest minute waits. So does
+      // everything since the oldest change that has no row yet.
+      sql<Date>`date_trunc('milliseconds', least(now() - interval '1 minute',
+        (select min(changed_at) from search_change) - interval '1 millisecond'))`.as("until"),
     ])
     .orderBy(sql`saved_search.last_sent_at asc nulls first`)
     .limit(BATCH)

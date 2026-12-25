@@ -3,10 +3,10 @@ import { HELD, MARKER } from "../file-hold.ts";
 import { MOVED, stores } from "../files.ts";
 import { enqueue, mediaJob, sendLater } from "../jobs.ts";
 import { notify } from "../notify.ts";
-import { type Entry, STORE_DOWN, type Store } from "../object-store.ts";
-import { afterRefusal } from "../processing.ts";
+import type { Entry, Store } from "../object-store.ts";
+import { AWAY_FAULTS, afterRefusal } from "../processing.ts";
 import { KEPT_FILES } from "../settings.ts";
-import { addressesUnder } from "../take-down.ts";
+import { addressOfFile } from "../take-down.ts";
 import { BATCH } from "./shared.ts";
 
 /** After so many failed jobs a file that is missing or cannot be read is given up. */
@@ -46,7 +46,7 @@ export async function checkFilesAgain(db: Db): Promise<void> {
     ] as const) {
       const { rows } = await sql<{ id: string; kind: string; failed: number }>`
         select f.id, f.kind, (select count(*)::int from pgboss.job j where j.name like '%.process' and j.state = 'failed'
-            and j.data ->> ${key} = f.id::text and coalesce(j.output ->> 'message', '') <> ${STORE_DOWN}) as failed
+            and j.data ->> ${key} = f.id::text and coalesce(j.output ->> 'message', '') <> all(${AWAY_FAULTS}::text[])) as failed
         from ${sql.table(table)} f
         where f.state = 'checking' and to_jsonb(f) ->> 'screening' is null and f.created_at < now() - interval '30 minutes'
           and not exists (select 1 from pgboss.job j where j.name like '%.process' and j.state in ('created', 'retry', 'active') and j.data ->> ${key} = f.id::text)
@@ -156,7 +156,7 @@ export async function sweepFiles(db: Db): Promise<void> {
   if (!stopped) {
     const addresses: string[] = [];
     for (const { store, key } of unnamed) {
-      if (key.startsWith("public/")) addresses.push(...(await addressesUnder(key)));
+      if (key.startsWith("public/")) addresses.push(addressOfFile(key));
       await store.remove(key);
       removed++;
     }

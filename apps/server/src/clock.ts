@@ -41,6 +41,9 @@ import { switches } from "./settings.ts";
 import { endHidden } from "./take-down.ts";
 import { compareAddresses } from "./travel-time.ts";
 
+export { urgentText } from "./clock/complaints.ts";
+export { attentionText } from "./clock/on-call.ts";
+export { buildAllSearch } from "./clock/search-row.ts";
 export {
   applyStateRules,
   buildSearch,

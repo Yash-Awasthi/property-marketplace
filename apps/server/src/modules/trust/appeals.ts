@@ -8,8 +8,7 @@ import { change, idParam, staff } from "../../http.ts";
 import { notify } from "../../notify.ts";
 import { lift } from "../../standing.ts";
 import { ownOffer } from "../offers.ts";
-import { askSecondPerson } from "../staff/shared.ts";
-import { refuseClaimed } from "../staff.ts";
+import { askSecondPerson, refuseClaimed } from "../staff.ts";
 import { findOwn, numberParam } from "./shared.ts";
 
 export function appeals(app: FastifyInstance) {

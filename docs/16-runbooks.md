@@ -91,7 +91,7 @@ Tell: security contact if it looks like an attack.
 
 1. On the database: `select pid, now() - query_start as running, state, left(query, 80) from pg_stat_activity where datname = current_database() and state <> 'idle' order by 2 desc limit 10;`.
 2. Check [SearchRowsLate](#searchrowslate) and the load of the database server.
-3. If the prepared rows are the cause, add `SWITCHES=searchRows=off` to `site.env` (keep what `SWITCHES` already has) and restart the API processes one at a time.
+3. Keep the text of the slowest query for the programmer. There is no second search to switch to.
 
 Tell: database owner.
 
@@ -229,11 +229,11 @@ Tell: grievance officer if complaint or legal notices are among them.
 
 ## SmsStopped
 
-The day's total of text messages is used up. Sign-in by mobile number is closed until midnight.
+A total of text messages for the day is used up. Codes and notices have one each: `sms:code` closes sign-in by mobile number until midnight, `sms:notice` keeps notices back until the morning.
 
-1. `select bucket, hits from rate_limit where bucket like 'sms:%' order by bucket desc limit 3;`.
+1. `select bucket, hits from rate_limit where bucket like 'sms:%' order by right(bucket, 10) desc limit 4;`.
 2. Check the request log for one address asking for many codes, and close it at the edge.
-3. If the use is real and the owner agrees to pay, raise `SMS_PER_DAY` in `site.env` and restart the API and worker.
+3. If the use is real and the owner agrees to pay, raise `SMS_CODES_PER_DAY` or `SMS_PER_DAY` in `site.env` and restart the API and worker.
 
 Tell: owner of the company (money), security contact if it looks like abuse.
 
@@ -253,7 +253,7 @@ The search shows old answers.
 
 1. `select count(*), min(changed_at) from search_change;`.
 2. Check [TasksLate](#taskslate) for `search-rows`, then `systemctl restart marketplace-worker`.
-3. If it stays, `SWITCHES=searchRows=off` and restart the API processes: the search then reads the offers themselves.
+3. If it stays, `journalctl -u marketplace-worker --since "15 min ago" --no-pager | grep "search-rows"` names the fault. Until it is gone, changed prices and new listings are missing from the search. Sold ones leave it at once.
 
 Tell: nobody at night if the number falls.
 
@@ -262,7 +262,7 @@ Tell: nobody at night if the number falls.
 The daily build of all search rows found rows that were wrong. It has put them right.
 
 1. `select details from system_run where name = 'search-compare';` gives the count and the first ids.
-2. Keep the ids for the programmer. If a removed offer was still shown, set `SWITCHES=searchRows=off`.
+2. Keep the ids for the programmer. If a removed offer is still shown, `manage migrate` builds every row again at once.
 
 Tell: the programmer of the search, next working day.
 

@@ -6,10 +6,10 @@ import { fork } from "node:child_process";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { settings } from "./settings.ts";
 
 export const MOST_PAGES = 50;
-const LIMIT_MS = 20_000;
-const AT_ONCE = 2;
+const { drawSeconds, drawAtOnce } = settings.documents;
 
 interface Ask {
   data: Buffer;
@@ -20,9 +20,9 @@ let drawing = 0;
 const waiting: (() => void)[] = [];
 
 /** A PNG of one page, so a reviewer never opens the file itself. Nothing if there is none or it cannot be drawn. */
-export async function pagePicture(data: Buffer, number: number, limitMs = LIMIT_MS): Promise<Buffer | null> {
+export async function pagePicture(data: Buffer, number: number, limitMs = drawSeconds * 1000): Promise<Buffer | null> {
   if (number > MOST_PAGES) return null;
-  while (drawing >= AT_ONCE) await new Promise<void>((done) => waiting.push(done));
+  while (drawing >= drawAtOnce) await new Promise<void>((done) => waiting.push(done));
   drawing++;
   try {
     return await inProcess({ data, number }, limitMs);

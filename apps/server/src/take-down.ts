@@ -51,15 +51,18 @@ export function addressesOf(row: { variants: unknown; publicKey: string | null }
 
 const fullAddress = (path: string) => (path.startsWith("/") ? env.SITE_URL + path : path);
 
-/** The addresses of the files under a public folder or key. Ask before they are removed. */
-export async function addressesUnder(key: string): Promise<string[]> {
+/** The address of one public file by its key. */
+export function addressOfFile(key: string): string {
+  const [, id, name] = key.split("/");
+  return fullAddress(publicAddress(id!, name!));
+}
+
+/** The addresses of the files in a public folder. Ask before they are removed. */
+export async function addressesUnder(folder: string): Promise<string[]> {
   const found = new Set<string>();
   for (const store of [stores.remote, stores.local]) {
     if (!store) continue;
-    for await (const entry of store.list(key)) {
-      const [, id, name] = entry.key.split("/");
-      found.add(fullAddress(publicAddress(id!, name!)));
-    }
+    for await (const entry of store.list(folder)) found.add(addressOfFile(entry.key));
   }
   return [...found];
 }

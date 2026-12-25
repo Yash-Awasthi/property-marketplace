@@ -157,9 +157,16 @@ export function buildHttp(db: Db): FastifyInstance {
   return app;
 }
 
-/** A full or missing disk refuses the probe first. The file store is asked about a file that need not be there. */
+let storeAnswered = false;
+/**
+ * A full or missing disk refuses the probe first. The file store is asked about a file that need not be there, and
+ * only until it has answered once: all servers share it, and most pages open without it.
+ */
 async function filesReady(): Promise<boolean> {
-  if (stores.remote) return stores.remote.size("private/ready").then(() => true, isMissing);
+  if (stores.remote) {
+    storeAnswered ||= await stores.remote.size("private/ready").then(() => true, isMissing);
+    return storeAnswered;
+  }
   const probe = join(env.FILES_DIR, `.ready-${randomUUID()}`);
   try {
     await mkdir(env.FILES_DIR, { recursive: true });

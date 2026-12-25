@@ -175,7 +175,7 @@ export async function passkeys(app: FastifyInstance) {
   });
 
   app.post("/auth/passkey-sessions/new", async (request) => {
-    await limit(db, `passkey:${addressOf(request)}`, settings.codes.perAddress, 3600);
+    await limit(db, `passkey:${addressOf(request)}`, settings.codes.perAddress * 5, 3600);
     const options = await generateAuthenticationOptions({ rpID, userVerification: "required" });
     await keep(db, options.challenge, null);
     return options;

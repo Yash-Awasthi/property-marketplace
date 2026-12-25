@@ -1,7 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
 import { inspect } from "./inspect";
 import { stateOf } from "./people";
-import { endFreshCheck } from "./stack";
+import { endFreshCheck, startFreshCheck } from "./stack";
 
 const LANGUAGES = ["en", "hi"] as const;
 const PATHS = [
@@ -57,6 +57,7 @@ test("a nominee is saved, shown again and removed", async ({
   });
   const page = await context.newPage();
   await page.goto("/en/account/settings");
+  await startFreshCheck(page);
   await page.getByLabel("Nominee’s name").fill("Asha");
   await page.getByLabel("Relation to you").fill("Sister");
   await page.getByLabel("Their mobile number or email").fill("9222222222");

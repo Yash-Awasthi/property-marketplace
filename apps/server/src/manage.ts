@@ -2,8 +2,7 @@ import { randomBytes } from "node:crypto";
 import pg from "pg";
 import * as webpush from "web-push";
 import { backup, makeBackupKeys, restore } from "./backup.ts";
-import { buildAllSearch } from "./clock/search-row.ts";
-import { countOldData } from "./clock.ts";
+import { buildAllSearch, countOldData } from "./clock.ts";
 import { keyedHash } from "./crypto.ts";
 import { connect } from "./db.ts";
 import { env } from "./env.ts";
@@ -70,7 +69,7 @@ if (command === "keys") {
 } else if (command === "rotate") {
   const done = await rotate(ownerUrl());
   console.log(
-    `Written again: ${done.contacts} contacts and secrets, ${done.papers} papers and data copies.Missing files: ${done.missing}. Not readable with any listed key: ${done.unreadable}.`,
+    `Written again: ${done.contacts} contacts and secrets, ${done.papers} papers and data copies. Missing files: ${done.missing}. Not readable with any listed key: ${done.unreadable}.`,
   );
   console.log("Run it once more. When all four numbers are 0, DATA_KEYS_OLD can be emptied.");
   console.log("Keep HASH_KEYS_OLD while owners still have broker requests to answer.");

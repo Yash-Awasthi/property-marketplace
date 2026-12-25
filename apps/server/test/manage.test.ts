@@ -33,6 +33,8 @@ test("an empty database is prepared closed, and the server appoints two administ
 }, async () => {
   expect(await run("migrate")).toContain("001_core.sql");
   expect(await run("migrate")).toContain("none");
+  expect(await run("prepare")).toContain("are in");
+  await expect(run("prepare")).rejects.toThrow("There are places already");
 
   const client = new pg.Client({ connectionString: url(NAME) });
   await client.connect();

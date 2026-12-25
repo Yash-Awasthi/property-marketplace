@@ -56,6 +56,7 @@ async function list(page: Page, role: string): Promise<string> {
   await page.getByLabel("मकान या इमारत नंबर").fill(house);
   await page.getByLabel("सड़क या गली").fill("नहर रोड");
   await page.getByLabel("क्षेत्रफल", { exact: true }).fill(String(800 + Math.floor(Math.random() * 4000)));
+  await page.getByLabel("बेडरूम").fill("3");
   await page.getByLabel(/ठीक जगह सबको दिखाएँ/).check();
   await page.getByRole("button", { name: "आगे बढ़ें" }).click();
   await page.waitForURL(/\/hi\/account\/offers\/[0-9a-f-]{36}$/);

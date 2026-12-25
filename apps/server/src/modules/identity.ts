@@ -11,7 +11,9 @@ import { profile } from "./identity/profile.ts";
 import { sessions } from "./identity/sessions.ts";
 import { signIn } from "./identity/sign-in.ts";
 
+export { CODE_TEXT } from "./identity/codes.ts";
 export { PURPOSES } from "./identity/consents.ts";
+export { markTold, tellOld } from "./identity/contacts.ts";
 export { freshUntil } from "./identity/fresh.ts";
 export { checkName } from "./identity/profile.ts";
 export { accountOf, browserKnows, contact, ownContact, startSession } from "./identity/shared.ts";

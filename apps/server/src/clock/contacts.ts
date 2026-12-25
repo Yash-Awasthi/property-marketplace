@@ -1,6 +1,6 @@
 import { decrypt, newToken, sha256 } from "../crypto.ts";
 import { type Db, now, sql } from "../db.ts";
-import { markTold, tellOld } from "../modules/identity/contacts.ts";
+import { markTold, tellOld } from "../modules/identity.ts";
 import { notify } from "../notify.ts";
 import { REACHABLE } from "../restriction.ts";
 import { settings } from "../settings.ts";
