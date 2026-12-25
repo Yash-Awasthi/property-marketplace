@@ -1,3 +1,4 @@
+import { setTimeout as pause } from "node:timers/promises";
 import { CamelCasePlugin, Kysely, type RawBuilder, sql, type Transaction } from "kysely";
 import pg from "pg";
 import { ActingDialect, asPerson, type Copy } from "./acting.ts";
@@ -34,15 +35,32 @@ export function connect(connectionString: string, max = 10, copy: Copy | null = 
  * unless this is set, and it lasts only for the transaction.
  */
 export function asAccount<T>(db: Db, accountId: string | null, work: (trx: Trx) => Promise<T>): Promise<T> {
-  return asPerson(accountId, () => db.transaction().execute(work));
+  return asPerson(accountId, () => retried(() => db.transaction().execute(work)));
+}
+
+/** A deadlock and a failed serialization: PostgreSQL ended the transaction, and the next one may pass. */
+const ENDED = new Set(["40P01", "40001"]);
+
+/** Runs a whole transaction again, three times at most. */
+async function retried<T>(run: () => Promise<T>): Promise<T> {
+  for (let again = 0; ; again++) {
+    try {
+      return await run();
+    } catch (error) {
+      if (again === 3 || !ENDED.has((error as { code?: string }).code ?? "")) throw error;
+      await pause(10 + Math.random() * 90);
+    }
+  }
 }
 
 /** One transaction with more time than usual. For deleting old data in groups, and nothing else. */
 export function slowly<T>(db: Db, work: (trx: Trx) => Promise<T>, seconds = 60): Promise<T> {
-  return db.transaction().execute(async (trx) => {
-    await sql`select set_config('statement_timeout', ${`${seconds}s`}, true)`.execute(trx);
-    return work(trx);
-  });
+  return retried(() =>
+    db.transaction().execute(async (trx) => {
+      await sql`select set_config('statement_timeout', ${`${seconds}s`}, true)`.execute(trx);
+      return work(trx);
+    }),
+  );
 }
 
 /** Makes others with the same key wait until this transaction ends. */

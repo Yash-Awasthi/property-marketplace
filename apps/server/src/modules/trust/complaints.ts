@@ -272,7 +272,7 @@ export function complaints(app: FastifyInstance) {
         .forUpdate()
         .executeTakeFirstOrThrow();
       if (resolvedAt) throw new AppError("WRONG_STEP");
-      await limit(db, `addition:${row.id}`, 20, 86_400);
+      await limit(trx, `addition:${row.id}`, 20, 86_400);
       if (body.body) {
         await trx
           .insertInto("complaintReply")

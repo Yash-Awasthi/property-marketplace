@@ -3,7 +3,7 @@ import { z } from "zod";
 import { encrypt } from "../../crypto.ts";
 import { asAccount, now } from "../../db.ts";
 import { AppError } from "../../errors.ts";
-import { change, signedIn } from "../../http.ts";
+import { change, requireFresh, signedIn } from "../../http.ts";
 import { checkName } from "./profile.ts";
 import { contact, ownContact, readNominee } from "./shared.ts";
 
@@ -14,6 +14,7 @@ export function nominee(app: FastifyInstance) {
 
   /** The person who may use these rights after death or loss of capacity. */
   app.put("/me/nominee", async (request) => {
+    requireFresh(request);
     const body = z
       .strictObject({ name: z.string().trim().min(1).max(80), relation: z.string().trim().min(1).max(60), contact })
       .parse(request.body);
@@ -37,6 +38,7 @@ export function nominee(app: FastifyInstance) {
   });
 
   app.delete("/me/nominee", async (request, reply) => {
+    requireFresh(request);
     await change(request, (trx, person) => trx.deleteFrom("nominee").where("accountId", "=", person.id).execute());
     return reply.status(204).send();
   });
