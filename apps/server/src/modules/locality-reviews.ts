@@ -114,7 +114,6 @@ const ownOf = (db: Db | Trx, localityId: string, authorId: string) =>
   db.selectFrom("localityReview").where("localityId", "=", localityId).where("authorId", "=", authorId);
 
 async function save(trx: Trx, request: FastifyRequest, me: string, localityId: string, body: z.infer<typeof written>) {
-  const { db } = request.server;
   await placeExists(trx, localityId);
   await sql`select pg_advisory_xact_lock(hashtext(${`place-review:${localityId}`}))`.execute(trx);
   const old = await ownOf(trx, localityId, me).select(["state", "body"]).forUpdate().executeTakeFirst();
@@ -126,7 +125,7 @@ async function save(trx: Trx, request: FastifyRequest, me: string, localityId: s
     knownBy: await knownBy(trx, me, localityId),
   };
   if (old) {
-    await limit(db, `place-review-edit:${me}`, EDITS_PER_DAY, 86_400);
+    await limit(trx, `place-review-edit:${me}`, EDITS_PER_DAY, 86_400);
     const waits = old.state === "waiting" || (old.body !== body.body && namesGroup(body.body));
     await trx
       .updateTable("localityReview")
@@ -135,7 +134,7 @@ async function save(trx: Trx, request: FastifyRequest, me: string, localityId: s
       .where("authorId", "=", me)
       .execute();
   } else {
-    await limit(db, `place-review:${me}`, settings.placeReviews.perPersonMonth, MONTH);
+    await limit(trx, `place-review:${me}`, settings.placeReviews.perPersonMonth, MONTH);
     const { browser, tooMany } = await browserOf(trx, request, me, localityId);
     await trx
       .insertInto("localityReview")

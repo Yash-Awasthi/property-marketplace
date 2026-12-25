@@ -11,9 +11,11 @@ import { asAccount, type Db, now, sql, type Trx } from "./db.ts";
 import type { RoleName } from "./db-types.ts";
 import { env } from "./env.ts";
 import { AppError, type FieldProblem } from "./errors.ts";
+import { stores } from "./files.ts";
 import { limitReads } from "./limits.ts";
 import { dailyLog, serializers } from "./log-files.ts";
 import { metrics } from "./metrics.ts";
+import { isMissing } from "./object-store.ts";
 import { FROM_COPY, OWN_CHANGE } from "./read-copy.ts";
 import { type AccountState, refusal, ruleFor, stateOf } from "./restriction.ts";
 import { recordSecurity } from "./security.ts";
@@ -144,21 +146,30 @@ export function buildHttp(db: Db): FastifyInstance {
   });
 
   app.get("/health/live", async () => ({ ok: true }));
+  // Every balancer asks every few seconds, so the storage is tried less often and the answer is kept.
+  let files: { until: number; ready: Promise<boolean> } | undefined;
   app.get("/health/ready", async () => {
     await sql`select 1`.execute(db);
-    // A full or missing disk refuses this first.
-    const probe = join(env.FILES_DIR, `.ready-${randomUUID()}`);
-    try {
-      await mkdir(env.FILES_DIR, { recursive: true });
-      await writeFile(probe, "ready");
-    } catch {
-      throw new AppError("TRY_LATER");
-    } finally {
-      await rm(probe, { force: true }).catch(() => {});
-    }
+    if (!files || files.until <= Date.now()) files = { until: Date.now() + 30_000, ready: filesReady() };
+    if (!(await files.ready)) throw new AppError("TRY_LATER");
     return { ok: true };
   });
   return app;
+}
+
+/** A full or missing disk refuses the probe first. The file store is asked about a file that need not be there. */
+async function filesReady(): Promise<boolean> {
+  if (stores.remote) return stores.remote.size("private/ready").then(() => true, isMissing);
+  const probe = join(env.FILES_DIR, `.ready-${randomUUID()}`);
+  try {
+    await mkdir(env.FILES_DIR, { recursive: true });
+    await writeFile(probe, "ready");
+    return true;
+  } catch {
+    return false;
+  } finally {
+    await rm(probe, { force: true }).catch(() => {});
+  }
 }
 
 function toAppError(error: unknown): AppError {

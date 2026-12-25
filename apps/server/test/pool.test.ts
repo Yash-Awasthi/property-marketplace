@@ -11,7 +11,10 @@ import { env } from "../src/env.ts";
 import { SESSION_COOKIE } from "../src/http.ts";
 import { startJobs, stopJobs } from "../src/jobs.ts";
 import { announce } from "../src/live.ts";
+import { settings } from "../src/settings.ts";
 import { lastText } from "../src/sms.ts";
+import { startTest } from "./help.ts";
+import { maker } from "./make.ts";
 
 /** Takes whole messages of the database protocol off the front. A message starts with its type and length. */
 function messages(buffer: Buffer): { whole: Buffer[]; rest: Buffer } {
@@ -212,6 +215,40 @@ test("who is signed in ends with the transaction and does not stay on the connec
       select current_setting('app.account_id', true) as account`.execute(db);
     expect(rows[0]!.account || null).toBeNull();
   }
+});
+
+test("twelve listings of a partner at once never wait for a second connection", async () => {
+  // Set up through a program of its own with a direct connection. Only the listings go through the pool.
+  await stopJobs();
+  const t = await startTest();
+  const make = maker(t);
+  const owner = await t.signIn("Office owner");
+  await make.verify(owner);
+  expect((await owner.post("/office", { name: "Shree Homes", kind: "builder" })).status).toBe(201);
+  const made = await owner.post("/office/keys", { name: "Our software", rights: ["listings.write"], days: 1 });
+  const homes = [];
+  for (let number = 0; number < 12; number++) homes.push(await make.home());
+
+  const replies = await Promise.all(
+    homes.map((property, number) =>
+      app.inject({
+        method: "POST",
+        url: "/v1/partner/listings",
+        headers: { origin: env.SITE_URL, authorization: `Bearer ${made.body.key}` },
+        payload: {
+          reference: `P-${number}`,
+          intent: "sale",
+          sellerRole: "builder",
+          property,
+          terms: { pricePaise: 50_00_000_00 },
+          publicPlace: settings.publicPlaceText,
+        },
+      }),
+    ),
+  );
+  expect(replies.map((reply) => reply.statusCode)).toEqual(Array(12).fill(201));
+  await make.stop();
+  await t.stop();
 });
 
 test("a direct connection hears what a pooled transaction announces", async () => {

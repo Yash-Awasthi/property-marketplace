@@ -228,7 +228,9 @@ export function visits(app: FastifyInstance) {
   app.post("/visits/:id/share", async (request, reply) => {
     const { id } = idParam.parse(request.params);
     const token = newToken();
-    const saved = await change(request, async (trx, person) => {
+    const person = signedIn(request);
+    // Not `change`: the answer it keeps for a repeated request would hold the link in clear.
+    const saved = await asAccount(db, person.id, async (trx) => {
       const visit = await trx.selectFrom("visit").where("id", "=", id).selectAll().executeTakeFirst();
       if (!visit) throw new AppError("NOT_FOUND");
       await member(trx, person, visit.conversationId);

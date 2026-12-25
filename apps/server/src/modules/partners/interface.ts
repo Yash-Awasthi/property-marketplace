@@ -109,7 +109,7 @@ export function interfaceRoutes(app: FastifyInstance) {
       const known = await find().executeTakeFirst();
       if (known) return { created: false, listing: shown(known) };
       const yes = agreed(body.publicPlace);
-      await limit(db, `offer:${key.personId}`, 60, 86_400);
+      await limit(trx, `offer:${key.personId}`, 60, 86_400);
       const { id } = await saveOffer(trx, { id: key.personId } as Person, yes, body);
       await trx.updateTable("offer").set({ partnerReference: body.reference }).where("id", "=", id).execute();
       return { created: true, listing: shown(await find().executeTakeFirstOrThrow()) };
