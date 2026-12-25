@@ -213,3 +213,28 @@ test("the time to the first answer is counted and shown only when good", async (
     Object.assign(settings.answers, { leastEnquiries: least });
   }
 });
+
+test("the dates in the export are those of India", async () => {
+  await t.owner.query("update conversation set created_at = $2, last_message_at = $3 where id = $1", [
+    chatId,
+    "2026-03-04T20:30:00Z",
+    "2026-03-05T18:29:00Z",
+  ]);
+  const text = (await owner.get("/leads/export")).body.toString();
+  expect(text).toContain('"2026-03-05","2026-03-05"');
+});
+
+test("a colleague plans no visit with a buyer who blocked the seller", async () => {
+  await buyer.put(`/me/blocks/${owner.id}`);
+  const startsAt = new Date(Date.now() + 86_400_000).toISOString();
+  expect((await helper.post(`/conversations/${chatId}/visits`, { startsAt })).body.code).toBe("BLOCKED");
+  await buyer.delete(`/me/blocks/${owner.id}`);
+  const visit = await buyer.post(`/conversations/${chatId}/visits`, { startsAt });
+  expect(visit.status).toBe(201);
+  // As a block of the moment before the answer.
+  await t.owner.query("insert into account_block (blocker_id, blocked_id) values ($1, $2)", [buyer.id, owner.id]);
+  expect((await helper.post(`/visits/${visit.body.id}/confirm`)).body.code).toBe("BLOCKED");
+  expect((await helper.post(`/visits/${visit.body.id}/change`, { startsAt })).body.code).toBe("BLOCKED");
+  await buyer.delete(`/me/blocks/${owner.id}`);
+  expect((await helper.post(`/visits/${visit.body.id}/confirm`)).status).toBe(200);
+});

@@ -12,7 +12,7 @@ import { sellsAs } from "../../office.ts";
 import { settings } from "../../settings.ts";
 import { countVisit, moveLead } from "../leads.ts";
 import { needProof } from "./calls.ts";
-import { everyone, member, refuseBlocked, refuseClosed } from "./shared.ts";
+import { everyone, member, refuseBlockedChat, refuseClosed } from "./shared.ts";
 
 const SHOWN = ["id", "startsAt", "status", "proposedBy", "buyerSaid", "sellerSaid"] as const;
 
@@ -37,6 +37,34 @@ async function announceVisit(trx: Trx, conversationId: string, members: string[]
 
 const tell = (trx: Trx, accountId: string, conversationId: string, template: string, dedupe: string) =>
   notify(trx, accountId, "visits", template, dedupe, { conversationId });
+
+/** After a block. The other side reads the usual notice of a cancelled visit, or would travel for nothing. */
+export async function cancelVisitsWith(trx: Trx, blockerId: string, blockedId: string) {
+  const pair = [blockerId, blockedId];
+  const rows = await trx
+    .updateTable("visit")
+    .from("conversation")
+    .whereRef("conversation.id", "=", "visit.conversationId")
+    .where("conversation.buyerId", "in", pair)
+    .where("conversation.sellerId", "in", pair)
+    .where("visit.status", "in", ["proposed", "confirmed"])
+    .where("visit.startsAt", ">", now)
+    .set({ status: "cancelled" })
+    .returning([
+      "visit.id",
+      "visit.status",
+      "conversation.id as chatId",
+      "conversation.buyerId",
+      "conversation.sellerId",
+      "conversation.organisationId",
+    ])
+    .execute();
+  for (const visit of rows) {
+    await trx.deleteFrom("visitShare").where("visitId", "=", visit.id).execute();
+    await announceVisit(trx, visit.chatId, await everyone(trx, visit), visit);
+    await tell(trx, blockedId, visit.chatId, "visit_cancelled", `visit:${visit.id}:visit_cancelled`);
+  }
+}
 
 export function visits(app: FastifyInstance) {
   const { db } = app;
@@ -66,7 +94,7 @@ export function visits(app: FastifyInstance) {
     await countProposal(signedIn(request).id);
     const saved = await change(request, async (trx, person) => {
       const conversation = await member(trx, person, id);
-      await refuseBlocked(trx, person.id, conversation.otherId);
+      await refuseBlockedChat(trx, person, conversation);
       await refuseClosed(trx, id);
       await lock(trx, `visit|${id}`);
       const open = await trx
@@ -194,10 +222,9 @@ export function visits(app: FastifyInstance) {
       };
       const next = step();
       if (!next) throw new AppError("WRONG_STEP");
-      if (action === "confirm") {
-        await refuseBlocked(trx, person.id, conversation.otherId);
-        await needProof(trx, conversation);
-      }
+      if (action === "confirm" || action === "change") await refuseBlockedChat(trx, person, conversation);
+      if (action === "confirm") await needProof(trx, conversation);
+      if (action === "change") await refuseClosed(trx, conversation.id);
       const saved = await trx
         .updateTable("visit")
         .set(next)

@@ -24,14 +24,17 @@ import { reason, refuseOwnCase, verdict } from "./shared.ts";
 
 /** A check still to be done, on an offer that is not the reviewer's own case. */
 async function waitingCase(trx: Trx, person: Person, kind: Kind, id: string) {
-  const check = (await checksOf(trx, kind, "id", id))[0];
-  if (!check || !isWaiting(check)) throw new AppError("WRONG_STEP");
+  const found = (await checksOf(trx, kind, "id", id))[0];
+  if (!found) throw new AppError("WRONG_STEP");
+  // Everyone who changes a check holds its offer, so what is read after the lock is what counts.
   const offer = await trx
     .selectFrom("offer")
-    .where("id", "=", check.offerId)
+    .where("id", "=", found.offerId)
     .select(["sellerId", "propertyId", "status"])
     .forUpdate()
     .executeTakeFirstOrThrow();
+  const check = (await checksOf(trx, kind, "id", id))[0];
+  if (!check || !isWaiting(check)) throw new AppError("WRONG_STEP");
   await refuseOwnCase(trx, person, offer.sellerId, offer.propertyId);
   return { check, offer };
 }

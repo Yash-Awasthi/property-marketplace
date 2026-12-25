@@ -344,3 +344,26 @@ test("the list of joined properties is for reviewers", async () => {
   expect((await member.get("/staff/merges")).status).toBe(403);
   expect((await reviewer!.get("/staff/merges")).body.items).toBeInstanceOf(Array);
 });
+
+test("a reviewer with an offer on a joined property neither asks nor agrees to take it apart", async () => {
+  const [one, two] = await make.reviewers();
+  const selling = await make.staffMember("reviewer", "Selling reviewer");
+  const seller = await t.signIn("Kept property");
+  const kept = await make.live(selling);
+  const old = await make.live(seller);
+  const {
+    rows: [match],
+  } = await t.owner.query(
+    "insert into match_decision (property_id, candidate_id, score, signals, outcome) values ($1, $2, 0.9, '{}', 'waiting') returning id",
+    [old.propertyId, kept.propertyId],
+  );
+  const asked = await one.post(`/staff/matches/${match.id}/decision`, { same: true, reason: "One and the same" });
+  const merged = await two.post(`/staff/approvals/${asked.body.id}`, { decision: "approved" });
+  expect(merged.status).toBe(200);
+  const undo = `/staff/merges/${merged.body.mergeId}/undo`;
+  expect((await selling.post(undo, { reason: "I want mine back" })).body.code).toBe("NOT_ALLOWED");
+  const wanted = await one.post(undo, { reason: "They are two houses" });
+  const approve = (who: typeof one) => who.post(`/staff/approvals/${wanted.body.id}`, { decision: "approved" });
+  expect((await approve(selling)).body.code).toBe("NOT_ALLOWED");
+  expect((await approve(two)).status).toBe(200);
+});

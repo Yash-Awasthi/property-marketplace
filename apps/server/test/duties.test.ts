@@ -256,3 +256,20 @@ test("administrators hear once before each deadline, and the person on call at m
   await clock.warnOnCall(make.worker, send, undefined);
   expect(sent).toHaveLength(1);
 });
+
+test("nobody whom an order concerns ends a hold of it", async () => {
+  const concerned = await make.staffMember("reviewer", "Concerned reviewer");
+  const helper = await t.signIn("Helper of the concerned");
+  const made = await one.post("/staff/orders", order("account", concerned.id));
+  const holds = `/staff/orders/${made.body.id}/holds`;
+  await one.post(holds, { accountId: helper.id, reason: "Named in the order too" });
+  for (const id of [concerned.id, helper.id]) {
+    expect((await concerned.delete(`${holds}/${id}`)).body.code).toBe("NOT_ALLOWED");
+  }
+  // Held, though the order is about somebody else.
+  const about = await one.post("/staff/orders", order("account", helper.id));
+  await one.post(`/staff/orders/${about.body.id}/holds`, { accountId: concerned.id, reason: "Helped with it" });
+  const own = await concerned.delete(`/staff/orders/${about.body.id}/holds/${concerned.id}`);
+  expect(own.body.code).toBe("NOT_ALLOWED");
+  expect((await two.delete(`${holds}/${concerned.id}`)).status).toBe(204);
+});

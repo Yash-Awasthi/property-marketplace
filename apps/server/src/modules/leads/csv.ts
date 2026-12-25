@@ -35,10 +35,13 @@ const scrub = (text: string) => text.replace(/\S+@\S+\.\S+/g, "...").replace(/\+
 /** A cell that begins like a formula would run in a spreadsheet. */
 const cell = (value: string) => `"${(/^\s*[=+\-@\t\r]/.test(value) ? `'${value}` : value).replaceAll('"', '""')}"`;
 
+/** India has one time zone and no summer time. */
+const INDIA = 5.5 * 3_600_000;
+
 export function csv(leads: Lead[], lang: string): string {
   const at = lang === "hi" ? 1 : 0;
   const word = (key: string | null) => (key ? (WORDS[key]?.[at] ?? key) : "");
-  const date = (value: Date | null) => value?.toISOString().slice(0, 10) ?? "";
+  const date = (value: Date | null) => (value ? new Date(value.getTime() + INDIA).toISOString().slice(0, 10) : "");
   const rows = leads.map((lead) => [
     scrub(lead.buyerName),
     scrub(lead.typedAddress),

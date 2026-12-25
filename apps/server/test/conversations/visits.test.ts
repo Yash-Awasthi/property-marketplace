@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, expect, test } from "vitest";
 import * as clock from "../../src/clock.ts";
+import { settings } from "../../src/settings.ts";
 import { type Client, startTest, type Test } from "../help.ts";
 import { maker } from "../make.ts";
 
@@ -221,4 +222,65 @@ test("the seller page shows beside each offer only the badges of its role", asyn
   expect(kinds("owner")).toEqual(["identity"]);
   expect(kinds("broker")).toEqual(["identity", "rera_agent"]);
   expect(JSON.stringify(page)).not.toContain("TEST-0001");
+});
+
+test("a block cancels the visits to come, and the blocked person can move none", async () => {
+  const { buyer, chat, id } = await agreed("Blocking Buyer");
+  const { token } = (await buyer.post(`/visits/${id}/share`)).body;
+  const told = await notices(seller, "visit_cancelled");
+  expect((await buyer.put(`/me/blocks/${seller.id}`)).status).toBe(204);
+  expect(await statusOf(id)).toBe("cancelled");
+  expect(await notices(seller, "visit_cancelled")).toBe(told + 1);
+  expect((await t.client().get(`/shared-visits/${token}`)).status).toBe(404);
+  expect((await seller.post(`/conversations/${chat}/visits`, { startsAt: inHours(5) })).body.code).toBe("BLOCKED");
+
+  // As a visit that was moved at the moment of the block.
+  await t.owner.query("update visit set status = 'confirmed' where id = $1", [id]);
+  for (const who of [seller, buyer]) {
+    expect((await who.post(`/visits/${id}/change`, { startsAt: inHours(5) })).body.code).toBe("BLOCKED");
+  }
+  expect((await seller.post(`/visits/${id}/cancel`)).status).toBe(200);
+});
+
+test("a block leaves visits that have begun and those with other people", async () => {
+  const begun = await agreed("Met already");
+  const other = await agreed("Somebody else");
+  await begin(begun.id);
+  await seller.put(`/me/blocks/${begun.buyer.id}`);
+  expect(await statusOf(begun.id)).toBe("confirmed");
+  expect(await statusOf(other.id)).toBe("confirmed");
+});
+
+test("a visit cannot be moved in a chat that is over", async () => {
+  const other = await t.signIn("Closing Seller");
+  const { offerId: offer } = await make.live(other);
+  const buyer = await t.signIn("Late mover");
+  const chat = await start(buyer, "May I come?", offer);
+  const visit = (await buyer.post(`/conversations/${chat}/visits`, { startsAt: inHours(2) })).body;
+  await t.owner.query("update offer set status = 'closed', closed_reason = 'sold' where id = $1", [offer]);
+  await t.owner.query("update conversation set last_message_at = now() - interval '1 year' where id = $1", [chat]);
+  expect((await buyer.get(`/conversations/${chat}`)).body.closedAt).not.toBeNull();
+  expect((await buyer.post(`/visits/${visit.id}/change`, { startsAt: inHours(5) })).body.code).toBe("WRONG_STEP");
+});
+
+test("the flat number is hidden again a while after the visit, whether or not anybody answered", async () => {
+  const { buyer, chat, id } = await agreed("Door number");
+  await t.owner.query(
+    "update property set private_unit = 'B-204' where id = (select property_id from offer where id = $1)",
+    [offerId],
+  );
+  const door = async (status: string, days: number) => {
+    await t.owner.query("update visit set status = $2, starts_at = now() - make_interval(days => $3) where id = $1", [
+      id,
+      status,
+      days,
+    ]);
+    return (await buyer.get(`/conversations/${chat}`)).body.privateUnit;
+  };
+  for (const status of ["confirmed", "completed"]) {
+    expect(await door(status, -1)).toBe("B-204");
+    expect(await door(status, settings.visits.doorNumberDays - 1)).toBe("B-204");
+    expect(await door(status, settings.visits.doorNumberDays + 1)).toBeNull();
+  }
+  expect(await door("proposed", 0)).toBeNull();
 });
