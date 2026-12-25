@@ -76,6 +76,7 @@ const TABLE: Record<string, LimitGroup> = {
   "/professionals": "page",
   "/trust-report": "page",
   "/sitemap": "list",
+  "/sitemap/:group": "page",
 };
 
 const WINDOW = 60_000;
