@@ -3,6 +3,7 @@ import { comparison } from "./search/comparison.ts";
 import { routes } from "./search/routes.ts";
 import { saved } from "./search/saved.ts";
 import { searches } from "./search/searches.ts";
+import { similar } from "./search/similar.ts";
 import { sitemap } from "./search/sitemap.ts";
 
 export { and, conditions, type Filters, filters, seenByStaff, source, splitWords } from "./search/filters.ts";
@@ -15,5 +16,6 @@ export async function searchModule(app: FastifyInstance) {
   saved(app);
   comparison(app);
   sitemap(app);
+  similar(app);
   searches(app);
 }

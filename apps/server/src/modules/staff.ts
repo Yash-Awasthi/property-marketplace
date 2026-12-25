@@ -6,6 +6,7 @@ import { auditLog } from "./staff/audit.ts";
 import { authority } from "./staff/authority.ts";
 import { corrections } from "./staff/corrections.ts";
 import { dataRequests } from "./staff/data-requests.ts";
+import { figures } from "./staff/figures.ts";
 import { liveVideo } from "./staff/live-video.ts";
 import { matches } from "./staff/matches.ts";
 import { offers } from "./staff/offers.ts";
@@ -39,6 +40,7 @@ export async function staffModule(app: FastifyInstance) {
   access(app);
   stateRuleSets(app);
   auditLog(app);
+  figures(app);
   workspace(app);
   places(app);
 }

@@ -9,6 +9,7 @@ import { announce } from "../../live.ts";
 import { notify } from "../../notify.ts";
 import { sellsAs } from "../../office.ts";
 import { settings } from "../../settings.ts";
+import { countVisit, moveLead } from "../leads.ts";
 import { needProof } from "./calls.ts";
 import { everyone, member, refuseBlocked, refuseClosed } from "./shared.ts";
 
@@ -81,6 +82,7 @@ export function visits(app: FastifyInstance) {
         .values({ conversationId: id, startsAt, proposedBy: person.id })
         .returning(SHOWN)
         .executeTakeFirstOrThrow();
+      await moveLead(trx, id);
       await announceVisit(trx, id, await everyone(trx, conversation), visit);
       await tell(trx, conversation.otherId, id, "visit_proposed", `visit:${visit.id}:proposed`);
       return visit;
@@ -201,6 +203,10 @@ export function visits(app: FastifyInstance) {
         .where("id", "=", id)
         .returning(SHOWN)
         .executeTakeFirstOrThrow();
+      if (action === "confirm") {
+        await moveLead(trx, conversation.id);
+        await countVisit(trx, conversation.buyerId, conversation.id);
+      }
       // A safety link ends with the plan it was made for. One answer of two leaves the other side's link.
       if (action !== "confirm" && saved.status !== "confirmed") {
         await trx.deleteFrom("visitShare").where("visitId", "=", id).execute();

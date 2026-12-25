@@ -18,6 +18,7 @@ import { endUnansweredReferrals } from "./clock/referrals.ts";
 import { refundBrokenPromises } from "./clock/refunds.ts";
 import { countOldData, deleteOldData } from "./clock/retention.ts";
 import { closeUnansweredSales } from "./clock/sales.ts";
+import { tellSavedChanges } from "./clock/saved.ts";
 import { buildSearch, rebuildSearch } from "./clock/search-row.ts";
 import { findSignals } from "./clock/signals.ts";
 import { applyStateRules } from "./clock/states.ts";
@@ -26,7 +27,10 @@ import { remindVisits } from "./clock/visits.ts";
 import { makeCopies } from "./data-copy.ts";
 import type { Db } from "./db.ts";
 import { runImports } from "./modules/bulk-import.ts";
+import { askWaiting } from "./modules/identity-check.ts";
 import { countAnswers, remindLeads } from "./modules/leads.ts";
+import { countMonths } from "./reporting.ts";
+import { lookAtRegisters } from "./rera-register.ts";
 import type { Task } from "./schedule.ts";
 import { switches } from "./settings.ts";
 import { endHidden } from "./take-down.ts";
@@ -90,6 +94,7 @@ export const TASKS: readonly Task[] = [
   { name: "sales", every: 300, limit: 300, run: closeUnansweredSales },
   { name: "availability", every: 300, limit: 300, run: reviewAvailability, on: () => switches.jobAvailability },
   { name: "alerts", every: 300, limit: 300, run: sendSearchAlerts, on: () => switches.jobAlerts },
+  { name: "saved-changes", every: 300, limit: 300, run: tellSavedChanges, on: () => switches.jobPriceNotices },
   { name: "hidden-files", every: HOUR, limit: 300, run: endHidden },
   { name: "retention", every: HOUR, limit: 900, run: deleteOldData },
   { name: "prices", every: HOUR, limit: 300, run: measurePrices, on: () => switches.jobPrices },
@@ -98,6 +103,9 @@ export const TASKS: readonly Task[] = [
   { name: "lead-reminders", every: 60, limit: 60, run: remindLeads, on: () => switches.leads },
   { name: "seller-answers", every: 24 * HOUR, limit: 600, run: countAnswers, on: () => switches.leads },
   { name: "trust-report", every: HOUR, limit: 300, run: publishTrustReport, on: () => switches.jobTrustReport },
+  { name: "identity-answers", every: 300, limit: 600, run: askWaiting, on: () => switches.identitySupplier },
+  { name: "registers", every: HOUR, limit: 900, run: lookAtRegisters, on: () => switches.registers },
+  { name: "figures", every: 24 * HOUR, limit: 1800, run: countMonths, on: () => switches.figures },
   { name: "on-call", every: 60, limit: 60, run: (db) => warnOnCall(db) },
 ];
 

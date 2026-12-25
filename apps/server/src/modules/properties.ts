@@ -12,6 +12,7 @@ import { switches } from "../settings.ts";
 import { rulesFor } from "../state-rules.ts";
 import { countViews, writeViews } from "../views.ts";
 import { shownProperty, visibility } from "../visibility.ts";
+import { answerTime } from "./leads.ts";
 
 /** Approved sellers. Order: number of checks passed, then latest confirmation. Payment has no effect. */
 export const sellersOf = bySystem(async (db: Db, propertyId: string) => {
@@ -40,10 +41,13 @@ export const sellersOf = bySystem(async (db: Db, propertyId: string) => {
       "offer.brokeragePaise",
       "offer.availableFrom",
       "offer.noticePeriodDays",
+      "offer.lockInMonths",
+      "offer.yearlyIncreasePercent",
       "offer.description",
       "offer.publishedAt",
       "offer.updatedAt",
       "offer.availabilityConfirmedAt",
+      answerTime(eb.ref("offer.sellerId")).as("answerMinutes"),
       sql<Check[]>`(
         select coalesce(json_agg(json_build_object('kind', v.kind, 'provider', v.provider, 'checkedAt', v.checked_at, 'expiresAt', v.expires_at, 'reference', v.reference) order by v.kind), '[]')
         from (select distinct on (kind, case when kind = 'rera_project' then reference end) * from verification

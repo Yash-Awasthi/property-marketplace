@@ -79,7 +79,7 @@ export interface SearchReply {
 export interface MediaItem {
   id: string;
   offerId: string;
-  kind: "photo" | "video" | "photo_360" | "video_360" | "model_3d" | "floor_plan" | "hosted_tour";
+  kind: "photo" | "video" | "photo_360" | "video_360" | "model_3d" | "scan_3d" | "floor_plan" | "hosted_tour";
   variants: Variant[];
   publicKey: string | null;
   hostedUrl: string | null;
@@ -103,6 +103,8 @@ export interface Seller {
   brokeragePaise: number | null;
   availableFrom: string | null;
   noticePeriodDays: number | null;
+  lockInMonths: number | null;
+  yearlyIncreasePercent: number | null;
   description: string;
   updatedAt: string;
   availabilityConfirmedAt: string;
@@ -112,6 +114,8 @@ export interface Seller {
   siteVisit: { visitedAt: string; staff: string } | null;
   reviews: { average: number | null; count: number };
   papers: { kind: string; result: string }[];
+  /** Only while it is good. */
+  answerMinutes?: number | null;
 }
 
 type Both = { en: string[]; hi: string[] };
@@ -209,6 +213,8 @@ export interface OwnOffer {
   brokeragePaise: number | null;
   availableFrom: string | null;
   noticePeriodDays: number | null;
+  lockInMonths: number | null;
+  yearlyIncreasePercent: number | null;
   description: string;
   tribalLand: string | null;
   closedReason: string | null;

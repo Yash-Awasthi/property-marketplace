@@ -1,5 +1,6 @@
 import { Gallery } from "@/components/gallery";
 import { Scroll } from "@/components/scroll";
+import { Share } from "@/components/share";
 import ui from "@/components/ui.module.css";
 import { area, day, distance, money, priceRange } from "@/lib/format";
 import type { Language } from "@/lib/site";
@@ -63,6 +64,7 @@ export function PropertyView({ property, lang, history = null, distances = null 
     return [{ intent, low, high, text }];
   });
   const forSale = prices.find((price) => price.intent === "sale");
+  const forRent = prices.find((price) => price.intent === "rent");
   const hasHistory = !closed && history !== null && history.prices.length + history.events.length > 0;
   const only = sellers.length === 1 ? sellers[0] : undefined;
 
@@ -100,6 +102,13 @@ export function PropertyView({ property, lang, history = null, distances = null 
               <div className={ui.row}>
                 <Save lang={lang} id={property.id} saved={property.saved} />
                 <Compare lang={lang} id={property.id} />
+                <Share
+                  lang={lang}
+                  title={titleOf(property, lang)}
+                  text={[titleOf(property, lang), area(property.areaSqft, lang, isLand(property.type)), prices[0]?.text]
+                    .filter(Boolean)
+                    .join(", ")}
+                />
               </div>
             )}
           </div>
@@ -138,7 +147,7 @@ export function PropertyView({ property, lang, history = null, distances = null 
 
       <div className={prices.length && !preview ? styles.body : styles.alone}>
         <div className={styles.main}>
-          <KeyFacts property={property} lang={lang} forSale={forSale} />
+          <KeyFacts property={property} lang={lang} forSale={forSale} forRent={forRent} />
           {closed ? (
             <p>
               <a href={`/${lang}/report?type=property&id=${property.id}`}>

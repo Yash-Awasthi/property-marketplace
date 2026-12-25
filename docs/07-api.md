@@ -168,11 +168,34 @@ Status: draft 2, 24 December 2026. Matches the code in `apps/server/src/modules`
 | GET `/me` | Signed in | Profile, checks, contacts and what is restricted |
 | PATCH `/me` | Signed in | Change name, languages and quiet hours |
 
+### Identity check
+
+| Request | Who | Purpose |
+| --- | --- | --- |
+| POST `/identity-supplier/callback` | Anyone | News from the identity supplier about one check. The answer itself is then asked for |
+| POST `/me/identity-check/refresh` | Signed in | Ask the identity supplier for the answer to the own check |
+| GET `/me/identity-check` | Signed in | Whether the identity supplier can be used, how far the own check is, and the consent text |
+| POST `/me/identity-check` | Signed in | Consent and start a check at the identity supplier |
+
 ### Insights
 
 | Request | Who | Purpose |
 | --- | --- | --- |
 | GET `/prices` | Anyone | Asking price for each square foot by locality |
+
+### Leads
+
+| Request | Who | Purpose |
+| --- | --- | --- |
+| GET `/leads/{id}/notes` | Anyone | Notes and reminders on one chat, for the seller's side only |
+| POST `/leads/{id}/notes` | Signed in, also restricted | Writes a note, with a reminder if wanted |
+| PUT `/leads/{id}/state` | Signed in, also restricted | Sets the state by hand, after which events no longer move it |
+| GET `/leads/export` | Anyone | The enquiries as a CSV file, without phone numbers, emails or words of a chat |
+| POST `/leads/notes/{id}/done` | Signed in, also restricted | Marks a reminder as done |
+| DELETE `/leads/notes/{id}` | Signed in, also restricted | Removes a note |
+| GET `/leads` | Anyone | Enquiries, oldest first, by state, by who waits and by the responsible colleague |
+| GET `/me/results/{id}` | Anyone | Views, saves, contacts and visits of one offer by week for 12 weeks |
+| GET `/me/results` | Anyone | The same for all offers together |
 
 ### Live socket
 
@@ -326,6 +349,7 @@ Status: draft 2, 24 December 2026. Matches the code in `apps/server/src/modules`
 | PATCH `/me/searches/{id}` | Signed in | Rename it or change how often news come |
 | GET `/me/searches` | Signed in | Saved searches |
 | POST `/me/searches` | Signed in | Save a search |
+| GET `/properties/{id}/similar` | Anyone | Up to six public homes close in place, type, size and price, each with the reason |
 | GET `/properties` | Anyone | Cards of up to a few named properties, for comparing without an account |
 | GET `/search/facets` | Anyone | How many results each choice of the further filters would leave, up to the most a search lists |
 | GET `/search/map` | Anyone | Points and groups for the map |
@@ -352,6 +376,8 @@ Status: draft 2, 24 December 2026. Matches the code in `apps/server/src/modules`
 | POST `/staff/corrections/{id}/decision` | Reviewer | Apply or refuse a proposed correction |
 | POST `/staff/data-requests/{id}/complete` | Support | Apply or refuse a correction of personal data |
 | POST `/staff/documents/{id}/refuse` | Reviewer | Refuse a paper everywhere it is used |
+| GET `/staff/figures` | Admin | Monthly figures for decisions, each for ten people or more |
+| POST `/staff/identity-samples/{id}/decision` | Reviewer | Look again at a pass that no person saw; a wrong one is withdrawn |
 | POST `/staff/live-video/{id}/accept` | Reviewer | Take one of the offered times |
 | POST `/staff/live-video/{id}/call` | Reviewer | Call the seller at that time |
 | POST `/staff/live-video/{id}/cancel` | Reviewer | Cancel the appointment |
@@ -394,7 +420,7 @@ Status: draft 2, 24 December 2026. Matches the code in `apps/server/src/modules`
 | POST `/staff/state-rules/proposals/{id}` | Admin | Approve or refuse opening or closing a state |
 | GET `/staff/state-rules` | Admin | Rules of all states in all versions, with proposals and the number of people waiting |
 | POST `/staff/state-rules` | Admin | Add a version. Opening or closing a state needs a second administrator |
-| POST `/staff/verifications/{id}/decision` | Reviewer | Pass or refuse a check of a person |
+| POST `/staff/verifications/{id}/decision` | Reviewer | Pass or refuse a check of a person. A risky one passes only after two different reviewers |
 | POST `/staff/verifications/{id}/revoke` | Reviewer | Withdraw a passed one |
 
 ### Trust
