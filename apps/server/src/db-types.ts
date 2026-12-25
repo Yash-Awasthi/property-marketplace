@@ -786,6 +786,8 @@ export interface PartnerAddress {
   organisationId: string;
   secretEncrypted: Buffer;
   url: string;
+  failures: Generated<number>;
+  waitsUntil: Timestamp | null;
 }
 
 export interface PartnerEvent {

@@ -126,6 +126,10 @@ export const EVENTS = ["lead.created", "listing.changed"] as const;
 /** Older changes are not told any more. Shorter than the time a told event is kept. */
 const DAYS_BACK = 7;
 const BATCH = 50;
+/** So many offices are told at once. */
+const AT_ONCE = 10;
+/** After so many failures in a row an address waits an hour. */
+const FAILURES = 20;
 
 export const signature = (secret: string, time: string, body: string) =>
   createHmac("sha256", secret).update(`${time}.${body}`).digest("hex");
@@ -171,19 +175,29 @@ async function collect(db: Db): Promise<void> {
       order by e.created_at desc, e.id desc limit 1)`.execute(db);
 }
 
-/** Takes one due event, so that another run does not send it at the same time. */
-const claim = (db: Db) =>
-  sql<{ id: string; kind: string; data: unknown; createdAt: Date; tries: number; url: string; secret: Buffer }>`
+/** Takes one due event of an office, so that another run does not send it at the same time. */
+const claim = (db: Db, office: string) =>
+  sql<{
+    id: string;
+    addressId: string;
+    kind: string;
+    data: unknown;
+    createdAt: Date;
+    tries: number;
+    url: string;
+    secret: Buffer;
+  }>`
     update partner_event e set next_try_at = now() + interval '10 minutes'
     from partner_address a, organisation g
     where e.id = (
         select d.id from partner_event d
         join partner_address x on x.id = d.address_id and x.ended_at is null
         join organisation y on y.id = x.organisation_id and y.closed_at is null
-        where d.delivered_at is null and d.given_up_at is null and d.next_try_at <= now()
-        order by d.next_try_at limit 1 for update of d skip locked)
+        where y.id = ${office} and d.delivered_at is null and d.given_up_at is null and d.next_try_at <= now()
+          and (x.waits_until is null or x.waits_until <= now())
+        order by d.next_try_at, d.created_at, d.id limit 1 for update of d skip locked)
       and a.id = e.address_id and g.id = a.organisation_id
-    returning e.id, e.kind, e.data, e.created_at, e.tries, a.url, a.secret_encrypted as secret`
+    returning e.id, e.address_id, e.kind, e.data, e.created_at, e.tries, a.url, a.secret_encrypted as secret`
     .execute(db)
     .then(({ rows }) => rows[0]);
 
@@ -191,8 +205,22 @@ const claim = (db: Db) =>
 export async function sendPartnerEvents(db: Db): Promise<void> {
   if (!switches.partners) return;
   await collect(db);
+  const { rows } = await sql<{ id: string }>`
+    select distinct a.organisation_id as id from partner_event e
+    join partner_address a on a.id = e.address_id and a.ended_at is null
+    where e.delivered_at is null and e.given_up_at is null and e.next_try_at <= now()`.execute(db);
+  const waiting = rows.map((row) => row.id);
+  // Within an office one after the other, so that its events keep their order.
+  const lane = async () => {
+    for (let office = waiting.pop(); office; office = waiting.pop()) await sendTo(db, office);
+  };
+  await Promise.all(Array.from({ length: AT_ONCE }, lane));
+}
+
+/** Stops at the first failure, so that a silent server costs one wait and not one for each event. */
+async function sendTo(db: Db, office: string): Promise<void> {
   for (let sent = 0; sent < BATCH; sent++) {
-    const event = await claim(db);
+    const event = await claim(db, office);
     if (!event) return;
     const body = JSON.stringify({ id: event.id, type: event.kind, createdAt: event.createdAt, data: event.data });
     let failed: string | null;
@@ -214,5 +242,9 @@ export async function sendPartnerEvents(db: Db): Promise<void> {
       })
       .where("id", "=", event.id)
       .execute();
+    await sql`update partner_address set failures = case when ${failed === null} then 0 else failures + 1 end,
+      waits_until = case when ${failed !== null} and failures + 1 >= ${FAILURES} then now() + interval '1 hour' end
+      where id = ${event.addressId}`.execute(db);
+    if (failed) return;
   }
 }
