@@ -65,7 +65,7 @@ test("the full cost has a line for each charge and says who gets it", async ({ b
   await page.goto(await pathOf(page, HOUSE));
   const seller = page.locator("#sellers li").first();
   await seller.getByText(/With taxes and brokerage, about/).click();
-  for (const text of ["Stamp duty", "Registration fee", "Brokerage", "To the state government", "None"])
+  for (const text of ["Stamp duty", "Registration fee", "No brokerage, says the seller", "To the state government", "None"])
     await expect(seller.locator("dl")).toContainText(text);
   await page.context().close();
 });

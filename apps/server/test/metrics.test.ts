@@ -60,7 +60,7 @@ test("every figure an alarm uses is given out", async () => {
   const used = (await rules()).flatMap((rule) => rule.text.match(/\b(site_\w+|request_seconds\w*)/g) ?? []);
   expect(used.length).toBeGreaterThan(20);
   for (const figure of used) {
-    if (figure === "site_live_connections" || figure.startsWith("request_seconds"))
+    if (/^(site_live_connections|site_page_faults_total|request_seconds)/.test(figure))
       expect(reply.body).toContain(figure);
     else expect(named).toContain(figure);
   }
@@ -105,6 +105,7 @@ test("alarms go off", async () => {
 
   const text = await hear();
   expect(text).toContain("text messages of today are used up");
+  expect(text).toContain(`of the ${smsPerDay} text messages of today are used`);
   expect(text).toContain("2 search rows were wrong");
   expect(text).toContain("4 stored files have no row");
   expect(text).toContain("the last backup failed or lacks files");
@@ -112,6 +113,28 @@ test("alarms go off", async () => {
   expect(text).toMatch(/the search is \d+ seconds behind/);
   expect(text).toContain("1 programs stopped reporting");
   expect((await measureSystem(t.db)).searchLateSeconds).toBeGreaterThan(10);
+});
+
+test("cases, offers, searches and the cleaning that wait too long are told of", async () => {
+  const found = await measureSystem(t.db);
+  expect(found).toMatchObject({ urgentReportHours: 0, offersOverdue: 0, savedSearchesLate: 0, cleaningStayed: 0 });
+  expect(Object.values(found.oldestCaseHours).every((hours) => hours === 0)).toBe(true);
+  const wrong = {
+    ...found,
+    oldestCaseHours: { offers: 25, matches: 2 },
+    urgentReportHours: 1.5,
+    offersOverdue: 3,
+    savedSearchesLate: 4,
+    cleaningStayed: 3,
+  };
+  const told = ["CaseWaiting", "UrgentReportWaiting", "OffersOverdue", "SavedSearchesLate", "CleaningStuck"];
+  expect(told.map((name) => ALARMS[name]!(wrong))).toEqual([
+    "cases wait more than a day in offers",
+    "an urgent report waits more than an hour",
+    "3 offers were not asked about or paused",
+    "4 saved searches are late",
+    "the cleaning of old rows stays at one table",
+  ]);
 });
 
 test("the outside watcher hears each time, but not while our own message cannot be sent", async () => {

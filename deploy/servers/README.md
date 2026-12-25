@@ -6,6 +6,10 @@ Where each program runs and who may talk to whom. Nothing here is bought or buil
 
 Everything is in one region in India, spread over two of its zones.
 
+The smallest form, for the pilot of 200 people: the same servers with app1 and app2 at 4 cores and 8 GB, db1 and db2 at 4 cores and 16 GB, and one relay. No read copy: `READ_DATABASE_URL` stays empty. These sizes are to be measured and not believed.
+
+For growth:
+
 | Server | Zone | Size to start with | Runs |
 | --- | --- | --- | --- |
 | app1 | A | 8 cores, 16 GB, 100 GB disk | Caddy, two API processes, website, both workers, PgBouncer, ClamAV; the backup timer |
@@ -18,7 +22,7 @@ The sizes are a first guess. The load test decides them before a stage opens.
 
 Also needed, from a supplier or run by us:
 
-- One public address that moves to the other application server when one is gone, or the supplier's load balancer in front of both. With a load balancer, add its addresses to Caddy's `trusted_proxies`, or every visitor looks the same.
+- One public address that moves to the other application server when one is gone, or the supplier's load balancer in front of both. With a load balancer, add its addresses to Caddy's `trusted_proxies`, or every visitor looks the same. Also set `PROXY_HOPS=2` in `site.env`: the balancer is one more step before the API.
 - The file store (`STORE_` lines). With two application servers it is a must: files on one server's disk are not seen by the other.
 - A backup folder that is not on any of these disks, mounted on app1.
 - The TLS certificate on both edges. Caddy makes it by itself on the server that holds the public address. Give both Caddys one shared certificate storage, or the second one needs some time after it takes over.

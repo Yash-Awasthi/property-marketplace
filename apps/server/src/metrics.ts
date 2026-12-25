@@ -1,11 +1,13 @@
 import { statfs } from "node:fs/promises";
 import type { FastifyInstance } from "fastify";
 import { bySystem } from "./acting.ts";
+import { lateSearches, overdueOffers, URGENT } from "./clock.ts";
 import { same, sha256 } from "./crypto.ts";
-import { type Db, sql } from "./db.ts";
+import { type Db, sql, type Trx } from "./db.ts";
 import { env } from "./env.ts";
 import { AppError } from "./errors.ts";
-import { mapsPerMonth, settings, smsPerDay } from "./settings.ts";
+import { oldestCases } from "./modules/staff.ts";
+import { mapsPerMonth, settings, smsPerDay, switches } from "./settings.ts";
 
 const LIMITS = [0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10];
 interface Timing {
@@ -73,6 +75,9 @@ export const measureSystem = bySystem(async (db: Db) => {
     silentProcesses: number;
     databaseConnectionShare: number;
     alertUnsent: number;
+    urgentReportHours: number;
+    /** Runs of the cleaning in a row that ended at the same table. */
+    cleaningStayed: number;
   }>`
     select
       (select count(*) from pgboss.job where state in ('created', 'retry') and start_after <= now() and name <> 'failed')::int as jobs_waiting,
@@ -112,9 +117,18 @@ export const measureSystem = bySystem(async (db: Db) => {
       ${silentProcesses}::int as silent_processes,
       ((select count(*) from pg_stat_activity where datname is not null)::float
         / current_setting('max_connections')::int)::float as database_connection_share,
-      (select count(*) from system_run where name = 'alert' and details ? 'unsent')::int as alert_unsent`.execute(db);
+      (select count(*) from system_run where name = 'alert' and details ? 'unsent')::int as alert_unsent,
+      coalesce((select extract(epoch from now() - min(created_at)) / 3600 from complaint
+        where resolved_at is null and urgent_lowered_by is null and category = any(${URGENT}::text[])), 0)::float
+        as urgent_report_hours,
+      coalesce((select (details ->> 'stayed')::int from system_run where name = 'retention'), 0) as cleaning_stayed`.execute(
+    db,
+  );
   return {
     ...rows[0]!,
+    oldestCaseHours: await oldestCases(db as unknown as Trx),
+    offersOverdue: switches.jobAvailability ? await overdueOffers(db) : 0,
+    savedSearchesLate: switches.jobAlerts ? await lateSearches(db) : 0,
     diskFreeShare: await diskFreeShare(),
     smsLimit: smsPerDay,
     smsCodesLimit: settings.sms.codesPerDay,
@@ -162,10 +176,15 @@ export function metrics(app: FastifyInstance, db: Db) {
       lines.push(`request_seconds_sum{${key}} ${sum.toFixed(4)}`, `request_seconds_count{${key}} ${count}`);
     }
     // The live connections of this process only.
-    const figures = { ...(await measureSystem(db)), liveConnections: app.websocketServer?.clients.size ?? 0 };
+    const { oldestCaseHours, ...system } = await measureSystem(db);
+    const figures = { ...system, liveConnections: app.websocketServer?.clients.size ?? 0 };
     for (const [name, value] of Object.entries(figures)) {
       const label = snake(name);
       if (value !== null) lines.push(`# TYPE ${label} gauge`, `${label} ${value}`);
+    }
+    lines.push("# TYPE site_oldest_case_hours gauge");
+    for (const [queue, hours] of Object.entries(oldestCaseHours)) {
+      lines.push(`site_oldest_case_hours{queue="${queue}"} ${hours.toFixed(2)}`);
     }
     lines.push("# TYPE site_page_faults_total counter", `site_page_faults_total ${pageFaults}`);
     lines.push("# TYPE site_notices_day gauge");

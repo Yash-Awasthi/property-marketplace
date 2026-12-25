@@ -29,6 +29,10 @@ export const ALARMS: Record<string, (found: Found) => string | false> = {
   SmsStopped: (f) =>
     (f.smsCodesToday > f.smsCodesLimit && "the sign-in codes of today are used up") ||
     (f.smsToday > smsPerDay && `the ${smsPerDay} text messages of today are used up`),
+  SmsNear: (f) =>
+    (f.smsCodesToday >= f.smsCodesLimit * 0.7 &&
+      `${f.smsCodesToday} of the ${f.smsCodesLimit} sign-in codes of today are used`) ||
+    (f.smsToday >= smsPerDay * 0.7 && `${f.smsToday} of the ${smsPerDay} text messages of today are used`),
   MapsBudget: (f) =>
     f.mapsThisMonth >= mapsPerMonth * 0.7 && `${f.mapsThisMonth} of the ${mapsPerMonth} maps of this month are used`,
   BackupMissing: (f) =>
@@ -43,6 +47,14 @@ export const ALARMS: Record<string, (found: Found) => string | false> = {
   FilesWithoutRow: (f) => f.filesWithoutRow > 0 && `${f.filesWithoutRow} stored files have no row`,
   FilesStuck: (f) => f.filesStuck > 0 && `${f.filesStuck} uploaded files are not processed`,
   PicturesWaiting: (f) => f.picturesWaitingHours > 24 && "pictures wait more than a day for a person",
+  CaseWaiting: (f) => {
+    const late = Object.keys(f.oldestCaseHours).filter((queue) => f.oldestCaseHours[queue]! > 24);
+    return late.length > 0 && `cases wait more than a day in ${late.join(" and ")}`;
+  },
+  UrgentReportWaiting: (f) => f.urgentReportHours > 1 && "an urgent report waits more than an hour",
+  OffersOverdue: (f) => f.offersOverdue > 0 && `${f.offersOverdue} offers were not asked about or paused`,
+  SavedSearchesLate: (f) => f.savedSearchesLate > 0 && `${f.savedSearchesLate} saved searches are late`,
+  CleaningStuck: (f) => f.cleaningStayed >= 3 && "the cleaning of old rows stays at one table",
   DiskFull: (f) =>
     f.diskFreeShare !== null &&
     f.diskFreeShare < settings.freeDiskShare &&

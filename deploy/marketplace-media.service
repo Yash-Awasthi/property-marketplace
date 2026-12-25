@@ -29,10 +29,6 @@ TasksMax=512
 LimitFSIZE=2G
 LimitCORE=0
 Nice=5
-# No network for this worker and what it starts, except this computer: the database through PgBouncer
-# and the scanner. A database, file store or scanner elsewhere is added here by its address.
-IPAddressDeny=any
-IPAddressAllow=localhost
 RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
 NoNewPrivileges=yes
 CapabilityBoundingSet=

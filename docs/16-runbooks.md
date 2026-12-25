@@ -198,6 +198,36 @@ The oldest job has waited over 10 minutes.
 
 Tell: nobody at night unless messages are waiting.
 
+## SmsNear
+
+Seven tenths of the sign-in codes or of the other text messages of today are used. At the limit nobody new can sign in until midnight. Look at the SMS supplier's page for many messages to numbers that look made up, or from one place. If it is real use, raise the limit in the settings before it is reached.
+
+Tell: incident lead if it looks like abuse.
+
+## OffersOverdue
+
+Offers were neither asked about nor paused a day after they should have been, so buyers may see properties that are gone. Look at the task `availability` in `system_run` and in the log of the worker, and restart `marketplace-worker`.
+
+Tell: senior reviewer if it lasts into the next day.
+
+## SavedSearchesLate
+
+Saved searches have waited an hour longer than their period. Look at the task `alerts` in `system_run` and in the log of the worker. After a long stop it catches up by itself.
+
+Tell: nobody unless it lasts a day.
+
+## CleaningStuck
+
+Three runs of the cleaning in a row ended at the same table: it has more old rows than one run can end, or a lock holds it. `select marker, details from system_run where name = 'retention';` names it. Look in the log of the worker for "not deleted". If it only is large, raise `retentionMinutes` in the settings for some days.
+
+Tell: database owner.
+
+## PageFaults
+
+Browsers told of more than 20 faults in ten minutes. Open the site in the main flows, search, a property page and sign-in. The request log holds the address of each fault. If it began with a release, roll back.
+
+Tell: nobody unless a main flow is broken: then the incident lead.
+
 ## TasksLate
 
 A task of the clock has not run well for three of its intervals.
@@ -295,6 +325,18 @@ Pictures have waited over a day for a person to look.
 
 Tell: senior reviewer.
 
+## CaseWaiting
+
+The oldest case of a staff queue is more than a day old. The message and the label `queue` name it. Open the queue in the staff pages and take the oldest first. A visit or video call counts from its appointment.
+
+Tell: senior reviewer.
+
+## UrgentReportWaiting
+
+An urgent report has no answer after an hour, and it has to be done within a few hours. Open the complaints queue and take it at once.
+
+Tell: grievance officer at once.
+
 ## ComplaintsLate
 
 A complaint is past the time the law gives.
@@ -321,6 +363,12 @@ A report for a data incident is due.
 2. Follow [DataIncident](#dataincident).
 
 Tell: incident lead and security contact at once.
+
+## The standby database is gone
+
+There is no alarm of its own: requests that save hang while reading works, because the main database waits for the standby before it says that data is saved (`synchronous_standby_names`). `select application_name, state, sync_state from pg_stat_replication;` shows no standby. Bring db2 back, or let the failover tool or the database owner take it out of `synchronous_standby_names` and reload, and put it back once it has caught up. While it is out, a loss of db1 loses data.
+
+Tell: database owner at once.
 
 ## DataIncident
 

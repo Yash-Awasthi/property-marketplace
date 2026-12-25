@@ -18,6 +18,8 @@ type Queue = {
   roles: RoleName[];
   rows: (trx: Trx) => AliasableExpression<Case>;
   finish?: (trx: Trx, rows: Case[]) => Promise<object[]>;
+  /** `due` is an appointment, so a case with one waits only from then. */
+  planned?: boolean;
 };
 
 const PAGE = 50;
@@ -233,6 +235,7 @@ const QUEUES: Record<string, Queue> = {
   },
   "live-video": {
     roles: ["reviewer"],
+    planned: true,
     rows: (trx) =>
       trx
         .selectFrom("liveVideoCheck")
@@ -260,6 +263,7 @@ const QUEUES: Record<string, Queue> = {
   },
   "site-visits": {
     roles: ["reviewer"],
+    planned: true,
     rows: (trx) =>
       trx
         .selectFrom("siteVisit")
@@ -517,6 +521,26 @@ const QUEUES: Record<string, Queue> = {
         ]),
   },
 };
+
+/** How many hours the oldest case of each queue has waited, 0 for an empty one. */
+export async function oldestCases(trx: Trx): Promise<Record<string, number>> {
+  const all = Object.entries(QUEUES);
+  const found = await trx
+    .selectNoFrom(() =>
+      all.map(([, queue], index) => {
+        const since = queue.planned ? sql`case when q.due < ${NO_DATE} then q.due else q.since end` : sql`q.since`;
+        return trx
+          .selectFrom(queue.rows(trx).as("q"))
+          .select(
+            sql<number>`coalesce(greatest(extract(epoch from now() - min(${since})) / 3600, 0), 0)::float`.as("h"),
+          )
+          .as(`q${index}`);
+      }),
+    )
+    .executeTakeFirstOrThrow();
+  const values = found as Record<string, number>;
+  return Object.fromEntries(all.map(([name], index) => [name, values[`q${index}`]!]));
+}
 
 const queueOf = (name: string) => (Object.hasOwn(QUEUES, name) ? QUEUES[name] : undefined);
 

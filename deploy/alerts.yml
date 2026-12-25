@@ -103,6 +103,10 @@ groups:
         expr: max(site_sms_today) > max(site_sms_limit) or max(site_sms_codes_today) > max(site_sms_codes_limit)
         labels: { owner: on-call-engineer }
         annotations: { runbook: "docs/16-runbooks.md#smsstopped" }
+      - alert: SmsNear
+        expr: max(site_sms_today) >= 0.7 * max(site_sms_limit) or max(site_sms_codes_today) >= 0.7 * max(site_sms_codes_limit)
+        labels: { owner: on-call-engineer }
+        annotations: { runbook: "docs/16-runbooks.md#smsnear" }
       - alert: MapsBudget
         expr: max(site_maps_this_month) >= 0.7 * max(site_maps_limit)
         labels: { owner: on-call-engineer }
@@ -124,6 +128,22 @@ groups:
         expr: max(site_files_stuck) > 0
         labels: { owner: on-call-engineer }
         annotations: { runbook: "docs/16-runbooks.md#filesstuck" }
+      - alert: OffersOverdue
+        expr: max(site_offers_overdue) > 0
+        labels: { owner: on-call-engineer }
+        annotations: { runbook: "docs/16-runbooks.md#offersoverdue" }
+      - alert: SavedSearchesLate
+        expr: max(site_saved_searches_late) > 0
+        labels: { owner: on-call-engineer }
+        annotations: { runbook: "docs/16-runbooks.md#savedsearcheslate" }
+      - alert: CleaningStuck
+        expr: max(site_cleaning_stayed) >= 3
+        labels: { owner: database-owner }
+        annotations: { runbook: "docs/16-runbooks.md#cleaningstuck" }
+      - alert: PageFaults
+        expr: sum(increase(site_page_faults_total[10m])) > 20
+        labels: { owner: on-call-engineer }
+        annotations: { runbook: "docs/16-runbooks.md#pagefaults" }
 
   - name: duties
     rules:
@@ -131,6 +151,14 @@ groups:
         expr: max(site_pictures_waiting_hours) > 24
         labels: { owner: senior-reviewer }
         annotations: { runbook: "docs/16-runbooks.md#pictureswaiting" }
+      - alert: CaseWaiting
+        expr: max by (queue) (site_oldest_case_hours) > 24
+        labels: { owner: senior-reviewer }
+        annotations: { runbook: "docs/16-runbooks.md#casewaiting" }
+      - alert: UrgentReportWaiting
+        expr: max(site_urgent_report_hours) > 1
+        labels: { owner: grievance-officer }
+        annotations: { runbook: "docs/16-runbooks.md#urgentreportwaiting" }
       - alert: ComplaintsLate
         expr: max(site_complaints_late) > 0
         labels: { owner: grievance-officer }

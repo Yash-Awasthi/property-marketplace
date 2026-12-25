@@ -49,6 +49,14 @@ test.each([
   ["alter table offer alter column price set not null;", false],
   ["alter table offer add column note text not null;", false],
   ["alter table offer add column a int not null, add column b int default 0;", false],
+  ["delete from offer where price = 0;", false],
+  ["truncate offer;", false],
+  ["update offer set price = 0;", false],
+  ["create or replace function one() returns int language sql as 'select 1';", false],
+  ["do $$ begin perform 1; end $$;", false],
+  ["create trigger seen before update or delete on note for each row execute function kept();", true],
+  ["create table note (offer uuid references offer on delete cascade on update cascade);", true],
+  ["grant select, update, delete, truncate on note to marketplace_app;", true],
 ])("a release lets %j through: %s", async (text, passes) => {
   const folder = await mkdtemp(join(tmpdir(), "change-"));
   await writeFile(join(folder, "020_change.sql"), text);
