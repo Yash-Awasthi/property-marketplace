@@ -96,7 +96,7 @@ export async function search(
     ), ${ranked}
     select r.id, p.type, p.typed_address, r.latitude, r.longitude, r.exact_place, p.area_sqft, p.bedrooms,
       r.low, r.high, r.sellers, total.all_low, total.all_high, total.all_sellers,
-      r.confirmed, r.published, p.status = 'frozen' as frozen, l.name_en, l.name_hi,
+      r.confirmed, r.published, p.status = 'frozen' as frozen, l.name_en, l.name_hi, l.district,
       (select m.variants from media m join offer o on o.id = m.offer_id
         where o.property_id = r.id and o.status = 'live' and m.kind = 'photo' and m.state = 'ready'
         order by m.position, m.id limit 1) as photo
@@ -131,7 +131,7 @@ export function propertyCards(db: Db) {
     if (!ids.length) return [];
     const { rows } = await sql<Record<string, unknown> & { id: string }>`
       select p.id, p.type, p.typed_address, p.latitude, p.longitude, p.area_sqft, p.bedrooms, p.details - 'addedBy' - 'identity' as details,
-        p.status = 'frozen' as frozen, l.name_en, l.name_hi, x.sale_low, x.sale_high, x.rent_low, x.rent_high, x.sellers, x.confirmed,
+        p.status = 'frozen' as frozen, l.name_en, l.name_hi, l.district, x.sale_low, x.sale_high, x.rent_low, x.rent_high, x.sellers, x.confirmed,
         (select m.variants from media m join offer o on o.id = m.offer_id
           where o.property_id = p.id and o.status = 'live' and m.kind = 'photo' and m.state = 'ready' order by m.position, m.id limit 1) as photo
       from property p join locality l on l.id = p.locality_id

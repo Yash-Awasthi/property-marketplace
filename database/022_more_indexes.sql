@@ -31,6 +31,9 @@ create index fraud_signal_account        on fraud_signal (account_id);
 create index fraud_signal_offer          on fraud_signal (offer_id);
 create index campaign_offer              on campaign (offer_id);
 
+-- Photos that staff took on a visit.
+create index media_added_by              on media (added_by) where added_by is not null;
+
 -- Figures that are asked every minute.
 create index media_checking              on media (created_at) where state = 'checking';
 create index notification_created        on notification (created_at);

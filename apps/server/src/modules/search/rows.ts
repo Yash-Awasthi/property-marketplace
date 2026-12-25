@@ -188,7 +188,7 @@ export function rowPage(input: Filters, take: number, skip: number, extra: RawBu
     with found as (${found}), page as (select * from found ${order} limit ${take} offset ${skip})
     select r.id, r.type, p.typed_address, r.latitude, r.longitude, r.exact_place, r.area_sqft, r.bedrooms,
       r.low, r.high, r.sellers, r.all_low, r.all_high, r.all_sellers, r.confirmed, r.published, r.frozen,
-      l.name_en, l.name_hi,
+      l.name_en, l.name_hi, l.district,
       (select m.variants from media m join offer o on o.id = m.offer_id
         where o.property_id = r.id and o.status = 'live' and m.kind = 'photo' and m.state = 'ready'
         order by m.position, m.id limit 1) as photo

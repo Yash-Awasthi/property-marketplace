@@ -9,8 +9,10 @@ import { settings } from "./settings.ts";
 async function counted(db: Db | Trx, accountId: string): Promise<number> {
   const { rows } = await sql<{ bytes: number }>`
     select (
+      -- A photo that staff took counts for them. Asked apart, so that each half has its index.
       coalesce((select sum(m.bytes) from media m join offer o on o.id = m.offer_id
-        where coalesce(m.added_by, o.seller_id) = ${accountId} and m.state <> 'rejected'), 0)
+        where o.seller_id = ${accountId} and m.added_by is null and m.state <> 'rejected'), 0)
+      + coalesce((select sum(bytes) from media where added_by = ${accountId} and state <> 'rejected'), 0)
       + coalesce((select sum(bytes) from document where account_id = ${accountId} and state <> 'rejected'), 0)
     )::float8 as bytes`.execute(db);
   return rows[0]!.bytes;

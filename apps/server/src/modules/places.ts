@@ -1,6 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { sql } from "../db.ts";
+import { type Db, sql } from "../db.ts";
 import { AppError } from "../errors.ts";
 import { change, idParam } from "../http.ts";
 import { countMap } from "../limits.ts";
@@ -8,10 +8,23 @@ import { holdsProperties } from "../matching.ts";
 import { plain, soundKey } from "../names.ts";
 import { settings } from "../settings.ts";
 import { stateRules } from "../state-rules.ts";
+import { fromRows } from "./search.ts";
 
 /** A place and everything inside it: a city has its localities, a district its cities. */
 export const insideOf = (...ids: string[]) => sql<string>`(with recursive inside(id) as (
   select unnest(${ids}::uuid[]) union select l.id from locality l join inside i on l.parent_id = i.id) select id from inside)`;
+
+/** How many public properties lie in a place, for sale and to rent. */
+async function countIn(db: Db, id: string): Promise<Record<string, number>> {
+  const counts = (await fromRows(db))
+    ? sql<{ intent: string; properties: number }>`
+        select intent, count(*)::int as properties from search_row where places && ${[id]}::uuid[] group by intent`
+    : sql<{ intent: string; properties: number }>`
+        select o.intent, count(distinct p.id)::int as properties from offer o join property p on p.id = o.property_id
+        where o.status = 'live' and p.locality_id in ${insideOf(id)} group by o.intent`;
+  const { rows } = await counts.execute(db);
+  return Object.fromEntries(rows.map((row) => [row.intent, row.properties]));
+}
 
 /** Exact names first, then the start of a name, then the same sound, then what only resembles it. */
 function placeSearch(q: string) {
@@ -86,15 +99,8 @@ export async function places(app: FastifyInstance) {
       .select(["latitude", "longitude", "radiusKm"])
       .executeTakeFirst();
     if (!place) throw new AppError("NOT_FOUND");
-    const counts = await db
-      .selectFrom("offer")
-      .innerJoin("property", "property.id", "offer.propertyId")
-      .where("offer.status", "=", "live")
-      .where("property.localityId", "in", insideOf(id))
-      .groupBy("offer.intent")
-      .select(["offer.intent", sql<number>`count(distinct property.id)`.as("properties")])
-      .execute();
-    return { ...place, live: Object.fromEntries(counts.map((row) => [row.intent, row.properties])) };
+    const live = await countIn(db, id);
+    return { ...place, live };
   });
 
   /** Asking prices only. Months with too few records are left out, not guessed. */
