@@ -32,7 +32,8 @@ const MOST_IDS = 100;
 async function marks(trx: Trx, ids: string[]) {
   const { rows } = await sql<{ propertyId: string; mark: string }>`
     select property_id, md5(string_agg(row(intent, type, places, latitude, longitude, exact_place, area_sqft, bedrooms,
-      low, high, sellers, offers, confirmed, published, frozen, array(select unnest(words) order by 1))::text,
+      low, high, sellers, offers, confirmed, published, frozen, array(select unnest(words) order by 1),
+      array(select unnest(marks) order by 1), built_year, ready_by)::text,
       '' order by intent)) as mark
     from search_row where property_id = any(${ids}::uuid[]) group by property_id`.execute(trx);
   return new Map(rows.map((row) => [row.propertyId, row.mark]));
