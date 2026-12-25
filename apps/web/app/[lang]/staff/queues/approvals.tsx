@@ -8,6 +8,21 @@ import { Facts, type Row } from "./complaints";
 /** Bans and their end, roles and passkeys are decided by an administrator only. */
 const ADMIN_ONLY = /^(account|role|passkey)\./;
 
+const ACTIONS: Record<string, [en: string, hi: string]> = {
+  "account.suspend": ["Ban a person", "किसी व्यक्ति पर रोक लगाएँ"],
+  "account.restore": ["Lift a ban", "रोक हटाएँ"],
+  "account.restrict": ["Turn a ban into a restriction", "रोक को सीमा में बदलें"],
+  "role.grant.support": ["Give the support role", "सहायता की भूमिका दें"],
+  "role.grant.reviewer": ["Give the reviewer role", "जाँचकर्ता की भूमिका दें"],
+  "role.grant.admin": ["Give the administrator role", "प्रशासक की भूमिका दें"],
+  "role.revoke.support": ["Take the support role away", "सहायता की भूमिका हटाएँ"],
+  "role.revoke.reviewer": ["Take the reviewer role away", "जाँचकर्ता की भूमिका हटाएँ"],
+  "role.revoke.admin": ["Take the administrator role away", "प्रशासक की भूमिका हटाएँ"],
+  "passkey.reset": ["Reset the passkeys of a staff member", "कर्मचारी की पासकी हटाएँ"],
+  "property.merge": ["Join two properties", "दो संपत्तियाँ जोड़ें"],
+  "property.unmerge": ["Take a joined property apart", "जोड़ी गई संपत्ति अलग करें"],
+};
+
 export function ApprovalRow({
   lang,
   row,
@@ -24,7 +39,7 @@ export function ApprovalRow({
   const t = pick(lang);
   return (
     <>
-      <h2>{row.action}</h2>
+      <h2>{ACTIONS[row.action] ? t(...ACTIONS[row.action]!) : row.action}</h2>
       <Facts
         rows={[
           [t("Asked by", "किसने माँगा"), row.requester],

@@ -7,7 +7,7 @@ import { useAction, useLoad } from "@/components/use";
 import { api } from "@/lib/api";
 import { day, dayTime, money, parseMoney } from "@/lib/format";
 import type { Language } from "@/lib/site";
-import { checkName, pick, statusName } from "@/lib/text";
+import { checkName, type Pick, pick, statusName } from "@/lib/text";
 import { Decide } from "./decide";
 
 interface Merge {
@@ -62,25 +62,44 @@ interface Account {
   checks: string[];
   liveOffers: number;
   upheldReports: number;
+  restrictedReason: string | null;
+  restrictedUntil: string | null;
 }
 
-export function People({ lang, admin }: { lang: Language; admin: boolean }) {
+const staffRoles = (t: Pick) =>
+  ({
+    support: t("Support", "सहायता"),
+    reviewer: t("Reviewer", "जाँचकर्ता"),
+    admin: t("Admin", "एडमिन"),
+  }) as const;
+type StaffRole = keyof ReturnType<typeof staffRoles>;
+
+const approvalNews = (t: Pick) =>
+  t(
+    "Sent. An administrator who did not ask must approve it under Second approval.",
+    "भेज दिया। “दूसरी मंज़ूरी” में कोई ऐसा प्रशासक मंज़ूरी देगा जिसने यह नहीं माँगा।",
+  );
+
+export function People(props: { lang: Language; admin: boolean; reviewer: boolean; myId: string }) {
+  const { lang, admin, reviewer, myId } = props;
   const t = pick(lang);
   const [form, setForm] = useState({ who: "", reason: "" });
   const [found, setFound] = useState<Account | null>(null);
-  const [asked, setAsked] = useState(false);
+  const [news, setNews] = useState("");
   const { busy, error, run } = useAction();
   const find = () =>
     run(async () => {
       setFound(await api<Account>("/staff/accounts/find", { method: "POST", body: form }));
-      setAsked(false);
     });
   return (
     <>
+      {reviewer && <Restrictions lang={lang} />}
+      <h2>{t("Find a person", "व्यक्ति खोजें")}</h2>
       <form
         className={ui.stack}
         onSubmit={(event) => {
           event.preventDefault();
+          setNews("");
           find();
         }}
       >
@@ -114,59 +133,187 @@ export function People({ lang, admin }: { lang: Language; admin: boolean }) {
         </button>
       </form>
       {found && (
-        <section className={ui.section}>
+        <section key={found.id} className={ui.section}>
           <h2>{found.displayName}</h2>
           <dl className={ui.facts}>
             <Fact name={t("Status", "स्थिति")}>{statusName(lang, found.status)}</Fact>
+            {found.restrictedReason && <Fact name={t("Why", "क्यों")}>{found.restrictedReason}</Fact>}
+            {found.restrictedUntil && (
+              <Fact name={t("A second person looks by", "दूसरा व्यक्ति इस समय तक देखे")}>
+                {dayTime(found.restrictedUntil, lang)}
+              </Fact>
+            )}
             <Fact name={t("Joined", "जुड़े")}>{day(found.createdAt, lang)}</Fact>
             <Fact name={t("Checks passed", "पूरी हुई जाँचें")}>
               {found.checks.map((kind) => checkName(lang, kind)).join(", ") || t("None", "कोई नहीं")}
             </Fact>
             <Fact name={t("Live offers", "चालू प्रस्ताव")}>{found.liveOffers}</Fact>
             <Fact name={t("Reports found right", "सही पाई गई शिकायतें")}>{found.upheldReports}</Fact>
-            <Fact name={t("Roles", "भूमिकाएँ")}>{found.roles.join(", ")}</Fact>
+            <Fact name={t("Roles", "भूमिकाएँ")}>
+              {found.roles
+                .map((role) => staffRoles(t)[role as StaffRole])
+                .filter(Boolean)
+                .join(", ") || t("No staff role", "कोई कर्मचारी भूमिका नहीं")}
+            </Fact>
           </dl>
-          {asked && (
-            <p role="status">
-              {t(
-                "Saved. A ban or a new role also needs a second person.",
-                "सहेजा गया। रोक या नई भूमिका के लिए दूसरे व्यक्ति की मंज़ूरी चाहिए।",
-              )}
-            </p>
+          <p role="status">{news}</p>
+          {reviewer ? (
+            <Standing
+              lang={lang}
+              account={found}
+              done={(text) => {
+                setNews(text);
+                find();
+              }}
+            />
+          ) : (
+            <p>{t("A reviewer decides about restrictions and bans.", "सीमा और रोक का फ़ैसला जाँचकर्ता करते हैं।")}</p>
           )}
+          {admin && <Payments lang={lang} id={found.id} />}
+          {admin && found.id !== myId && <Access lang={lang} account={found} done={setNews} />}
+        </section>
+      )}
+    </>
+  );
+}
+
+/** A restriction or ban, with what may be done about it in each state. */
+function Standing({ lang, account, done }: { lang: Language; account: Account; done: (news: string) => void }) {
+  const t = pick(lang);
+  const banned = account.status === "suspended";
+  const restricted = account.status === "restricted";
+  const choice = (label: string, action: string, danger = false) => ({ label, body: { action }, danger });
+  return (
+    <>
+      <h3>{t("Restriction and ban", "सीमा और रोक")}</h3>
+      <Decide
+        lang={lang}
+        path={`/staff/accounts/${account.id}/action`}
+        reasonLabel={t("Reason for this decision", "इस फ़ैसले का कारण")}
+        done={(answer) => done(answer?.action ? approvalNews(t) : t("Saved.", "सहेजा गया।"))}
+        choices={
+          banned
+            ? [
+                choice(t("Ask to lift the ban", "रोक हटाने का अनुरोध करें"), "restore"),
+                choice(t("Ask to make it a restriction", "इसे सीमा में बदलने का अनुरोध करें"), "restrict"),
+              ]
+            : [
+                ...(!restricted ? [choice(t("Restrict", "सीमित करें"), "restrict")] : []),
+                ...(restricted && account.restrictedUntil
+                  ? [choice(t("Keep the restriction", "सीमा बनाए रखें"), "restrict")]
+                  : []),
+                ...(restricted ? [choice(t("Lift the restriction", "सीमा हटाएँ"), "restore")] : []),
+                choice(t("Ask for a ban", "रोक का अनुरोध करें"), "suspend", true),
+              ]
+        }
+      />
+    </>
+  );
+}
+
+/** Staff roles and passkeys. Each change waits for a second administrator. */
+function Access({ lang, account, done }: { lang: Language; account: Account; done: (news: string) => void }) {
+  const t = pick(lang);
+  const names = staffRoles(t);
+  const all = Object.keys(names) as StaffRole[];
+  const held = all.filter((role) => account.roles.includes(role));
+  const other = all.filter((role) => !account.roles.includes(role));
+  const sent = () => done(approvalNews(t));
+  return (
+    <>
+      {other.length > 0 && (
+        <>
+          <h3>{t("Give a staff role", "कर्मचारी की भूमिका दें")}</h3>
           <Decide
             lang={lang}
-            path={`/staff/accounts/${found.id}/action`}
-            done={() => {
-              find();
-              setAsked(true);
-            }}
+            path="/staff/roles"
+            reasonLabel={t("Reason for giving the role", "भूमिका देने का कारण")}
+            done={sent}
+            choices={other.map((role) => ({
+              label: t(`Give ${names[role]}`, `${names[role]} बनाएँ`),
+              body: { accountId: account.id, role },
+            }))}
+          />
+        </>
+      )}
+      {held.length > 0 && (
+        <>
+          <h3>{t("Take a staff role away", "कर्मचारी की भूमिका हटाएँ")}</h3>
+          <Decide
+            lang={lang}
+            path="/staff/roles/remove"
+            reasonLabel={t("Reason for taking it away", "भूमिका हटाने का कारण")}
+            done={sent}
+            choices={held.map((role) => ({
+              label: t(`Take away ${names[role]}`, `${names[role]} हटाएँ`),
+              body: { accountId: account.id, role },
+              danger: true,
+            }))}
+          />
+          <h3>{t("Lost passkey", "खोई हुई पासकी")}</h3>
+          <Decide
+            lang={lang}
+            path="/staff/passkey-resets"
+            reasonLabel={t("Reason for the reset", "पासकी हटाने का कारण")}
+            done={sent}
             choices={[
-              { label: t("Restrict", "सीमित करें"), body: { action: "restrict" } },
-              { label: t("Restore", "बहाल करें"), body: { action: "restore" } },
-              { label: t("Ask for a ban", "रोक का अनुरोध करें"), body: { action: "suspend" }, danger: true },
+              {
+                label: t("Ask to reset the passkeys", "पासकी हटाने का अनुरोध करें"),
+                body: { accountId: account.id },
+                danger: true,
+              },
             ]}
           />
-          {admin && <Payments lang={lang} id={found.id} />}
-          {admin && (
-            <>
-              <h3>{t("Give a staff role", "कर्मचारी की भूमिका दें")}</h3>
+        </>
+      )}
+    </>
+  );
+}
+
+interface Restriction {
+  id: string;
+  displayName: string;
+  reason: string | null;
+  /** When a second reviewer should have looked. */
+  until: string;
+}
+
+function Restrictions({ lang }: { lang: Language }) {
+  const t = pick(lang);
+  const { data, error, reload } = useLoad<{ items: Restriction[] }>("/staff/restrictions");
+  const [news, setNews] = useState("");
+  return (
+    <>
+      <h2>{t("Restrictions to look at", "जाँचने के लिए सीमाएँ")}</h2>
+      <p role="status">{news}</p>
+      {!data ? (
+        <Waiting error={error} lang={lang} retry={reload} />
+      ) : (
+        <ul className={ui.items}>
+          {data.items.length === 0 && <li>{t("Nothing is waiting here.", "यहाँ कुछ बाकी नहीं है।")}</li>}
+          {data.items.map((item) => (
+            <li key={item.id}>
+              <h3>{item.displayName}</h3>
+              <p>{item.reason}</p>
+              <Badge tone={new Date(item.until).getTime() < Date.now() ? "bad" : "wait"}>
+                {t("Look by", "इस समय तक देखें")} {dayTime(item.until, lang)}
+              </Badge>
               <Decide
                 lang={lang}
-                path="/staff/roles"
-                done={() => setAsked(true)}
-                choices={(["support", "reviewer", "admin"] as const).map((role) => ({
-                  label: {
-                    support: t("Support", "सहायता"),
-                    reviewer: t("Reviewer", "जाँचकर्ता"),
-                    admin: t("Admin", "एडमिन"),
-                  }[role],
-                  body: { accountId: found.id, role },
-                }))}
+                path={`/staff/accounts/${item.id}/action`}
+                reasonLabel={t("What you found", "आपने क्या पाया")}
+                done={(answer) => {
+                  setNews(answer?.action ? approvalNews(t) : t("Saved.", "सहेजा गया।"));
+                  reload();
+                }}
+                choices={[
+                  { label: t("Keep the restriction", "सीमा बनाए रखें"), body: { action: "restrict" } },
+                  { label: t("Lift the restriction", "सीमा हटाएँ"), body: { action: "restore" } },
+                ]}
               />
-            </>
-          )}
-        </section>
+            </li>
+          ))}
+        </ul>
       )}
     </>
   );
@@ -295,79 +442,160 @@ const Fact = ({ name, children }: { name: string; children: ReactNode }) => (
   </div>
 );
 
+interface Partner {
+  id: string;
+  kind: string;
+  name: string;
+  licence: string;
+  licenceEndsAt: string | null;
+  states: string[];
+  languages: string[];
+  paysUs: boolean;
+  active: boolean;
+  /** Missing on partners added before contacts were asked. */
+  contact: string | null;
+}
+
+const listed = (text: string) =>
+  text
+    .split(",")
+    .map((part) => part.trim())
+    .filter(Boolean);
+
 export function Professionals({ lang }: { lang: Language }) {
   const t = pick(lang);
-  const { data, error, reload } = useLoad<{
-    items: { id: string; kind: string; name: string; licence: string; paysUs: boolean }[];
-  }>("/professionals");
-  const empty = { kind: "lawyer", name: "", licence: "", stateCode: "CG", reason: "" };
-  const [form, setForm] = useState(empty);
-  const [paysUs, setPaysUs] = useState(false);
-  const { busy, error: fault, run } = useAction();
+  const { data, error, reload } = useLoad<{ items: Partner[] }>("/staff/professionals");
   const kinds: Record<string, string> = { lawyer: t("Lawyer", "वकील"), surveyor: t("Surveyor", "सर्वेयर") };
-  const field = (key: keyof typeof form, label: string) => (
-    <Field label={label}>
+  const today = new Date().toISOString().slice(0, 10);
+  return (
+    <>
+      {!data ? (
+        <Waiting error={error} lang={lang} retry={reload} />
+      ) : (
+        <ul className={ui.items}>
+          {data.items.map((item) => (
+            <li key={item.id}>
+              <h2>{item.name}</h2>
+              <p>
+                {kinds[item.kind]}, {item.licence}. {item.states.join(", ")}. {item.languages.join(", ")}.{" "}
+                {item.contact}
+                {item.paysUs && t(". Pays us.", "। हमें भुगतान करते हैं।")}
+              </p>
+              <div className={ui.row}>
+                {item.licenceEndsAt && (
+                  <Badge tone={item.licenceEndsAt < today ? "bad" : "good"}>
+                    {t("Licence ends", "लाइसेंस खत्म")} {day(item.licenceEndsAt, lang)}
+                  </Badge>
+                )}
+                {!item.licenceEndsAt && <Badge tone="bad">{t("No end date", "खत्म होने की तारीख नहीं")}</Badge>}
+                {!item.contact && <Badge tone="bad">{t("No contact", "कोई संपर्क नहीं")}</Badge>}
+                {!item.active && <Badge tone="wait">{t("Off the list", "सूची से हटाया")}</Badge>}
+              </div>
+              <details>
+                <summary>{t("Change", "बदलें")}</summary>
+                <PartnerForm lang={lang} partner={item} done={reload} />
+              </details>
+            </li>
+          ))}
+        </ul>
+      )}
+      <h2>{t("Add one after checking the licence", "लाइसेंस जाँचकर जोड़ें")}</h2>
+      <PartnerForm lang={lang} done={reload} />
+    </>
+  );
+}
+
+function PartnerForm({ lang, partner, done }: { lang: Language; partner?: Partner; done: () => void }) {
+  const t = pick(lang);
+  const first = () => ({
+    kind: partner?.kind ?? "lawyer",
+    name: partner?.name ?? "",
+    licence: partner?.licence ?? "",
+    licenceEndsAt: partner?.licenceEndsAt ?? "",
+    contact: partner?.contact ?? "",
+    states: partner?.states.join(", ") ?? "CG",
+    languages: partner?.languages.join(", ") ?? "hi, en",
+    reason: "",
+    paysUs: partner?.paysUs ?? false,
+    active: partner?.active ?? true,
+  });
+  const [form, setForm] = useState(first);
+  const [saved, setSaved] = useState(false);
+  const { busy, error, run } = useAction();
+  type TextKey = "name" | "licence" | "licenceEndsAt" | "contact" | "states" | "languages" | "reason";
+  const field = (key: TextKey, label: string, more: { type?: string; help?: string; required?: boolean } = {}) => (
+    <Field label={label} help={more.help}>
       {(props) => (
         <input
           {...props}
           className={ui.input}
-          required
+          type={more.type ?? "text"}
+          required={more.required ?? true}
+          minLength={key === "reason" ? 5 : undefined}
+          maxLength={key === "reason" ? 500 : undefined}
           value={form[key]}
           onChange={(event) => setForm({ ...form, [key]: event.target.value })}
         />
       )}
     </Field>
   );
+  const tick = (key: "paysUs" | "active", label: string) => (
+    <label className={ui.tick}>
+      <input
+        type="checkbox"
+        checked={form[key]}
+        onChange={(event) => setForm({ ...form, [key]: event.target.checked })}
+      />
+      <span>{label}</span>
+    </label>
+  );
   const save = async (event: FormEvent) => {
     event.preventDefault();
-    if (await run(() => api("/staff/professionals", { method: "POST", body: { ...form, paysUs } }))) {
-      setForm(empty);
-      reload();
+    setSaved(false);
+    const { active, contact, states, languages, ...rest } = form;
+    const body = {
+      ...rest,
+      states: listed(states.toUpperCase()),
+      languages: listed(languages.toLowerCase()),
+      ...(contact.trim() && { contact: contact.trim() }),
+      ...(partner && { active }),
+    };
+    const path = partner ? `/staff/professionals/${partner.id}` : "/staff/professionals";
+    if (await run(() => api(path, { method: partner ? "PATCH" : "POST", body }))) {
+      setSaved(true);
+      setForm(partner ? { ...form, reason: "" } : first());
+      done();
     }
   };
   return (
-    <>
-      {data ? (
-        <ul className={ui.items}>
-          {data.items.map((item) => (
-            <li key={item.id}>
-              <strong>{item.name}</strong>, {kinds[item.kind]}, {item.licence}
-              {item.paysUs && t(". Pays us.", "। हमें भुगतान करते हैं।")}
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <Waiting error={error} lang={lang} retry={reload} />
-      )}
-      <h2>{t("Add one after checking the licence", "लाइसेंस जाँचकर जोड़ें")}</h2>
-      <form className={ui.stack} onSubmit={save}>
-        <div className={ui.two}>
-          <Field label={t("Work", "काम")}>
-            {(props) => (
-              <select {...props} value={form.kind} onChange={(event) => setForm({ ...form, kind: event.target.value })}>
-                {Object.entries(kinds).map(([value, label]) => (
-                  <option key={value} value={value}>
-                    {label}
-                  </option>
-                ))}
-              </select>
-            )}
-          </Field>
-          {field("name", t("Name", "नाम"))}
-          {field("licence", t("Licence number", "लाइसेंस नंबर"))}
-          {field("stateCode", t("State code", "राज्य कोड"))}
-          {field("reason", t("How you checked", "कैसे जाँचा"))}
-        </div>
-        <label className={ui.tick}>
-          <input type="checkbox" checked={paysUs} onChange={(event) => setPaysUs(event.target.checked)} />
-          <span>{t("Pays us for introductions (shown to people)", "परिचय के लिए हमें भुगतान करते हैं (लोगों को दिखेगा)")}</span>
-        </label>
-        <Problem error={fault} lang={lang} />
-        <button type="submit" className={ui.button} disabled={busy}>
-          {t("Add", "जोड़ें")}
-        </button>
-      </form>
-    </>
+    <form className={ui.stack} onSubmit={save}>
+      <div className={ui.two}>
+        <Field label={t("Work", "काम")}>
+          {(props) => (
+            <select {...props} value={form.kind} onChange={(event) => setForm({ ...form, kind: event.target.value })}>
+              <option value="lawyer">{t("Lawyer", "वकील")}</option>
+              <option value="surveyor">{t("Surveyor", "सर्वेयर")}</option>
+            </select>
+          )}
+        </Field>
+        {field("name", t("Name", "नाम"))}
+        {field("licence", t("Licence number", "लाइसेंस नंबर"))}
+        {field("licenceEndsAt", t("Licence ends on", "लाइसेंस कब खत्म होगा"), { type: "date" })}
+        {field("contact", t("Mobile number or email", "मोबाइल नंबर या ईमेल"), { required: !partner })}
+        {field("states", t("State codes", "राज्य कोड"), { help: t("With commas", "कॉमा के साथ") })}
+        {field("languages", t("Language codes", "भाषा कोड"), {
+          help: t("With commas, such as hi, en", "कॉमा के साथ, जैसे hi, en"),
+        })}
+        {field("reason", t("How you checked", "कैसे जाँचा"))}
+      </div>
+      {tick("paysUs", t("Pays us for introductions (shown to people)", "परिचय के लिए हमें भुगतान करते हैं (लोगों को दिखेगा)"))}
+      {partner && tick("active", t("On the list", "सूची में है"))}
+      <Problem error={error} lang={lang} />
+      <button type="submit" className={ui.button} disabled={busy}>
+        {partner ? t("Save the changes", "बदलाव सहेजें") : t("Add", "जोड़ें")}
+      </button>
+      <p role="status">{saved && t("Saved.", "सहेजा गया।")}</p>
+    </form>
   );
 }
 

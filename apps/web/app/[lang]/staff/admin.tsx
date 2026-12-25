@@ -5,113 +5,165 @@ import { Badge, Field, Problem, Waiting } from "@/components/forms";
 import { Scroll } from "@/components/scroll";
 import ui from "@/components/ui.module.css";
 import { useAction, useLoad } from "@/components/use";
-import { ApiError, api } from "@/lib/api";
+import { api } from "@/lib/api";
 import { day, dayTime } from "@/lib/format";
 import type { Language } from "@/lib/site";
 import { pick } from "@/lib/text";
 import { Decide } from "./decide";
+import { type Draft, missing, RuleFields, type RuleSet, ruleLines, toDraft, toVersion } from "./rule-fields";
 
-interface RuleSet {
+interface Version extends RuleSet {
   id: string;
-  stateCode: string;
   version: number;
-  openToPublic: boolean;
-  rules: object;
-  sources: { title: string; url?: string }[];
-  reviewedBy: string | null;
-  effectiveFrom: string;
+}
+interface Proposal extends RuleSet {
+  id: string;
+  requestedBy: string;
+  reason: string;
+}
+interface StateRulesData {
+  items: Version[];
+  proposals: Proposal[];
+  /** How many people asked to be told when a state opens. */
+  waiting: Record<string, number>;
 }
 
-export function StateRules({ lang }: { lang: Language }) {
+export function StateRules({ lang, myId }: { lang: Language; myId: string }) {
   const t = pick(lang);
-  const { data, error, reload } = useLoad<{ items: RuleSet[] }>("/staff/state-rules");
-  const [form, setForm] = useState({
-    stateCode: "",
-    rules: "",
-    sourceTitle: "",
-    sourceUrl: "",
-    reviewedBy: "",
-    effectiveFrom: "",
-    reason: "",
-  });
-  const [openState, setOpenState] = useState(false);
+  const { data, error, reload } = useLoad<StateRulesData>("/staff/state-rules");
+  const [draft, setDraft] = useState<Draft>(() => toDraft());
+  const [reason, setReason] = useState("");
+  const [saved, setSaved] = useState("");
+  const [left, setLeft] = useState("");
+  const [right, setRight] = useState("");
   const { busy, error: fault, run } = useAction();
   if (!data) return <Waiting error={error} lang={lang} retry={reload} />;
-  const field = (key: keyof typeof form, label: string, type = "text") => (
-    <Field label={label}>
-      {(props) => (
-        <input
-          {...props}
-          className={ui.input}
-          type={type}
-          required
-          value={form[key]}
-          onChange={(event) => setForm({ ...form, [key]: event.target.value })}
-        />
-      )}
-    </Field>
-  );
+  const set = (next: Partial<Draft>) => {
+    setSaved("");
+    setDraft((old) => ({ ...old, ...next }));
+  };
+  const code = draft.stateCode.trim().toUpperCase();
+  // Newest first within a state.
+  const latest = (state: string) => data.items.find((item) => item.stateCode === state);
+  const named = (item: Version) => `${item.stateCode} ${item.version}`;
+  const versions = [left, right].map((id) => data.items.find((item) => item.id === id));
   const save = (event: FormEvent) => {
     event.preventDefault();
+    setSaved("");
     return run(async () => {
-      let rules: unknown;
-      try {
-        rules = JSON.parse(form.rules);
-      } catch {
-        throw new ApiError(400, {
-          code: "BAD_REQUEST",
-          message: t("The rules are not valid JSON.", "नियम सही JSON नहीं हैं।"),
-        });
-      }
-      const today = new Date().toISOString().slice(0, 10);
-      await api("/staff/state-rules", {
+      const answer = await api<{ proposalId?: string }>("/staff/state-rules", {
         method: "POST",
-        body: {
-          stateCode: form.stateCode.toUpperCase(),
-          openToPublic: openState,
-          rules,
-          sources: [{ title: form.sourceTitle, url: form.sourceUrl, checkedOn: today }],
-          reviewedBy: form.reviewedBy,
-          effectiveFrom: form.effectiveFrom,
-          reason: form.reason,
-        },
+        body: { ...toVersion(draft), reason: reason.trim(), baseVersion: latest(code)?.version ?? 0 },
       });
+      setSaved(
+        answer.proposalId
+          ? t("Sent. Another administrator must approve it.", "भेज दिया। दूसरे प्रशासक की मंज़ूरी चाहिए।")
+          : t("Saved.", "सहेजा गया।"),
+      );
+      setReason("");
       reload();
     });
   };
+  const empty = draft.open ? missing(draft, lang) : [];
+  const choose = (label: string, value: string, change: (id: string) => void) => (
+    <Field label={label}>
+      {(props) => (
+        <select {...props} value={value} onChange={(event) => change(event.target.value)}>
+          <option value="">{t("Choose", "चुनें")}</option>
+          {data.items.map((item) => (
+            <option key={item.id} value={item.id}>
+              {named(item)}
+            </option>
+          ))}
+        </select>
+      )}
+    </Field>
+  );
   return (
     <>
+      {data.proposals.length > 0 && (
+        <section className={ui.stack}>
+          <h2>{t("Waiting for approval", "मंज़ूरी का इंतज़ार")}</h2>
+          <ul className={ui.items}>
+            {data.proposals.map((proposal) => {
+              const own = proposal.requestedBy === myId;
+              const now = latest(proposal.stateCode);
+              return (
+                <li key={proposal.id}>
+                  <h3>
+                    {proposal.stateCode}:{" "}
+                    {proposal.openToPublic
+                      ? t("open to the public", "सबके लिए खुला")
+                      : t("close to the public", "सबके लिए बंद")}
+                  </h3>
+                  <p>{proposal.reason}</p>
+                  <details>
+                    <summary>{t("What would change", "क्या बदलेगा")}</summary>
+                    <Compare
+                      lang={lang}
+                      sides={[
+                        ...(now ? [{ name: named(now), set: now }] : []),
+                        { name: t("Proposed", "प्रस्तावित"), set: proposal },
+                      ]}
+                    />
+                  </details>
+                  {own && (
+                    <p>
+                      {t(
+                        "You asked for this, so another administrator must approve it.",
+                        "यह आपने माँगा है, इसलिए कोई और प्रशासक मंज़ूरी देगा।",
+                      )}
+                    </p>
+                  )}
+                  <Decide
+                    lang={lang}
+                    path={`/staff/state-rules/proposals/${proposal.id}`}
+                    done={reload}
+                    choices={[
+                      ...(own ? [] : [{ label: t("Approve", "मंज़ूर करें"), body: { decision: "approved" } }]),
+                      {
+                        label: own ? t("Take it back", "वापस लें") : t("Refuse", "मना करें"),
+                        body: { decision: "refused" },
+                        danger: true,
+                      },
+                    ]}
+                  />
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
       <ul className={ui.items}>
-        {data.items.map((set) => (
-          <li key={set.id}>
+        {data.items.map((item) => (
+          <li key={item.id}>
             <div className={`${ui.row} ${ui.between}`}>
               <strong>
-                {set.stateCode}, {t("version", "रूप")} {set.version}
+                {item.stateCode}, {t("version", "रूप")} {item.version}
               </strong>
-              <Badge tone={set.openToPublic ? "good" : "wait"}>
-                {set.openToPublic ? t("Open", "खुला") : t("Closed", "बंद")}
+              <Badge tone={item.openToPublic ? "good" : "wait"}>
+                {item.openToPublic ? t("Open", "खुला") : t("Closed", "बंद")}
               </Badge>
             </div>
             <p>
-              {t("From", "से")} {day(set.effectiveFrom, lang)}. {t("Reviewed by", "जाँचा")}:{" "}
-              {set.reviewedBy ?? t("nobody yet", "अभी किसी ने नहीं")}
+              {t("From", "से")} {day(item.effectiveFrom, lang)}. {t("Reviewed by", "जाँचा")}:{" "}
+              {item.reviewedBy ?? t("nobody yet", "अभी किसी ने नहीं")}
             </p>
+            {data.waiting[item.stateCode] && !latest(item.stateCode)?.openToPublic ? (
+              <p>
+                {t(
+                  `${data.waiting[item.stateCode]} people asked to be told when it opens.`,
+                  `${data.waiting[item.stateCode]} लोगों ने खुलने पर बताने को कहा है।`,
+                )}
+              </p>
+            ) : null}
             <details>
               <summary>{t("Rules and sources", "नियम और स्रोत")}</summary>
-              <Scroll label={t("Rules", "नियम")}>
-                <pre>{JSON.stringify(set.rules, null, 2)}</pre>
-              </Scroll>
-              <ul>
-                {set.sources.map((source) => (
-                  <li key={source.title}>{source.url ? <a href={source.url}>{source.title}</a> : source.title}</li>
-                ))}
-              </ul>
+              <Compare lang={lang} sides={[{ name: named(item), set: item }]} />
               <button
                 type="button"
                 className={`${ui.button} ${ui.quiet}`}
-                onClick={() =>
-                  setForm({ ...form, stateCode: set.stateCode, rules: JSON.stringify(set.rules, null, 2) })
-                }
+                onClick={() => set({ ...toDraft(item), reviewedBy: "", effectiveFrom: "" })}
               >
                 {t("Start a new version from this", "इससे नया रूप बनाएँ")}
               </button>
@@ -119,37 +171,126 @@ export function StateRules({ lang }: { lang: Language }) {
           </li>
         ))}
       </ul>
+      {data.items.length > 1 && (
+        <section className={ui.stack}>
+          <h2>{t("Compare two versions", "दो रूपों की तुलना")}</h2>
+          <div className={ui.two}>
+            {choose(t("First version", "पहला रूप"), left, setLeft)}
+            {choose(t("Second version", "दूसरा रूप"), right, setRight)}
+          </div>
+          {versions[0] && versions[1] && left !== right && (
+            <Compare lang={lang} sides={versions.map((item) => ({ name: named(item!), set: item! }))} />
+          )}
+        </section>
+      )}
       <h2>{t("New version", "नया रूप")}</h2>
       <form className={ui.stack} onSubmit={save}>
-        <div className={ui.two}>
-          {field("stateCode", t("State code", "राज्य कोड"))}
-          {field("effectiveFrom", t("Starts on", "शुरू होने की तारीख"), "date")}
-          {field("reviewedBy", t("Lawyer who reviewed it", "जाँचने वाले वकील"))}
-          {field("sourceTitle", t("Source", "स्रोत"))}
-          {field("sourceUrl", t("Source address", "स्रोत का पता"), "url")}
-          {field("reason", t("Reason", "कारण"))}
-        </div>
-        <Field label={t("Rules (JSON)", "नियम (JSON)")}>
+        <Field label={t("State code", "राज्य कोड")} help={t("Two letters, such as CG", "दो अक्षर, जैसे CG")}>
           {(props) => (
-            <textarea
+            <input
               {...props}
+              className={ui.input}
               required
-              style={{ minHeight: 260 }}
-              value={form.rules}
-              onChange={(event) => setForm({ ...form, rules: event.target.value })}
+              pattern="[A-Za-z]{2}"
+              value={draft.stateCode}
+              onChange={(event) => set({ stateCode: event.target.value })}
             />
           )}
         </Field>
-        <label className={ui.tick}>
-          <input type="checkbox" checked={openState} onChange={(event) => setOpenState(event.target.checked)} />
-          <span>{t("Open this state to the public", "यह राज्य सबके लिए खोलें")}</span>
-        </label>
+        {data.proposals.some((proposal) => proposal.stateCode === code) && (
+          <p className={ui.note}>
+            {t(
+              "A change for this state waits for approval. Decide it first.",
+              "इस राज्य का एक बदलाव मंज़ूरी के इंतज़ार में है। पहले उस पर फ़ैसला करें।",
+            )}
+          </p>
+        )}
+        <RuleFields lang={lang} draft={draft} set={set} />
+        {draft.open && (
+          <div className={ui.note}>
+            <p>
+              <strong>{t("Before this state opens", "इस राज्य के खुलने से पहले")}</strong>
+            </p>
+            <p>
+              {t(
+                "Its cities and localities must be imported under Places. The server refuses otherwise.",
+                "इसके शहर और इलाके “जगहें” में आयात होने चाहिए। वरना सर्वर मना करेगा।",
+              )}
+            </p>
+            {empty.length > 0 && (
+              <>
+                <p>{t("Still empty:", "अभी खाली है:")}</p>
+                <ul>
+                  {empty.map((name) => (
+                    <li key={name}>{name}</li>
+                  ))}
+                </ul>
+              </>
+            )}
+          </div>
+        )}
+        <Field label={t("Reason for this version", "इस रूप का कारण")}>
+          {(props) => (
+            <input
+              {...props}
+              className={ui.input}
+              required
+              minLength={5}
+              maxLength={1000}
+              value={reason}
+              onChange={(event) => setReason(event.target.value)}
+            />
+          )}
+        </Field>
         <Problem error={fault} lang={lang} />
         <button type="submit" className={ui.button} disabled={busy}>
           {t("Save the new version", "नया रूप सहेजें")}
         </button>
+        <p role="status">{saved}</p>
       </form>
     </>
+  );
+}
+
+/** The rules as named lines, in one column for each version. */
+function Compare({ lang, sides }: { lang: Language; sides: { name: string; set: RuleSet }[] }) {
+  const t = pick(lang);
+  const columns = sides.map((side) => ruleLines(side.set, lang));
+  return (
+    <Scroll label={t("Rules", "नियम")}>
+      <table className={ui.table}>
+        <thead>
+          <tr>
+            <th scope="col">{t("Rule", "नियम")}</th>
+            {sides.map((side) => (
+              <th key={side.name} scope="col">
+                {side.name}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {columns[0]!.map(([name, value], index) => (
+            <tr key={name}>
+              <th scope="row">
+                {name}
+                {columns.some((column) => column[index]![1] !== value) && (
+                  <>
+                    {" "}
+                    <Badge tone="wait">{t("Differs", "अलग है")}</Badge>
+                  </>
+                )}
+              </th>
+              {columns.map((column, at) => (
+                <td key={sides[at]!.name} style={{ whiteSpace: "pre-line", overflowWrap: "anywhere", minWidth: 140 }}>
+                  {column[index]![1]}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </Scroll>
   );
 }
 
