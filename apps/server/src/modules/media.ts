@@ -648,7 +648,7 @@ export async function media(app: FastifyInstance) {
       if (waiting) {
         await trx
           .updateTable("verification")
-          .set({ result: "expired", note: "replaced" })
+          .set({ result: "expired", note: "replaced", checkedAt: now })
           .where("id", "=", waiting.id)
           .execute();
       }
