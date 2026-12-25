@@ -18,7 +18,7 @@ Status: draft 1, 24 December 2026.
 | Accessibility   | WCAG 2.2 AA, keyboard and screen reader                                    | Automated on every change, by hand each release         |
 | Recovery        | Database failover, restore and regional recovery                           | Restore monthly, region twice a year                    |
 
-Each requirement number appears in at least one test name. A report lists any requirement without a test.
+Tests are named by what they show. They do not carry requirement numbers.
 
 ### Cases that must never fail
 
