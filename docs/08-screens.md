@@ -109,7 +109,7 @@ Settings in the account also hold the nominee and any message about an incident.
 
 ## 5. Main journeys
 
-**Buyer:** search, open property, compare sellers, sign in, contact one seller, pass identity check, book visit, share visit, attend, close or report.
+**Buyer:** search, open property, compare sellers, sign in, contact one seller, book visit, share visit, attend, close or report.
 
 **Owner:** sign in, enter place and identity, pass checks, go live, answer enquiries, approve or refuse brokers, reconfirm availability, mark sold or let.
 

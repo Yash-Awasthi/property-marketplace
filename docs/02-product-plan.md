@@ -31,7 +31,7 @@ The [real estate plan](12-real-estate-plan.md) adds to this scope. Feature numbe
 | Role                      | Can do                              | Must prove                                                    |
 | ------------------------- | ----------------------------------- | ------------------------------------------------------------- |
 | Visitor                   | Search and view listings            | Nothing                                                       |
-| Buyer                     | Save, chat, request a call or visit | Phone or email. Identity check before a call or visit         |
+| Buyer | Save, chat, request a call or visit | Phone or email. A confirmed phone before a call, and an identity check if the seller asks for one |
 | Owner                     | List own property                   | Identity and evidence of ownership                            |
 | Authorised representative | List for an owner                   | Identity and the owner's confirmation, or a power of attorney |
 | Broker                    | List with the owner's consent       | Identity and RERA agent registration where required           |

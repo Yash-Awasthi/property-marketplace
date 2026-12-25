@@ -22,7 +22,8 @@ Last updated: [date]. Version: [number].
 | Call recording                                  | Keep a record for both people                               | Your choice. Both must agree each time                 |
 | Saved searches and alerts                       | Tell you about matching properties                          | Your choice                                            |
 | Payment details held by us                      | Invoices, tax and refunds                                   | Only if you buy something. We do not hold card numbers |
-| Device and access logs                          | Security and legal duties                                   | Needed                                                 |
+| Device and access logs | Security and legal duties | Needed |
+| Cookies: one for the session, one that knows this browser again | Keep you signed in, and warn you when a new device signs in | Needed. We use no cookies for advertising |
 
 We do not ask for religion or caste for profiles or search. We do not store your Aadhaar number. We do not sell your personal data.
 
