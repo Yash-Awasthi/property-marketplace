@@ -6,6 +6,7 @@ import ui from "@/components/ui.module.css";
 import { useAction, useLoad } from "@/components/use";
 import { api } from "@/lib/api";
 import { confirmedOn } from "@/lib/compare";
+import { propertyPath } from "@/lib/paths";
 import { pick } from "@/lib/text";
 import type { CompareCard } from "@/lib/types";
 import type { SectionProps } from "../[[...path]]/page";
@@ -122,7 +123,7 @@ export function Saved({ lang }: SectionProps) {
           <div key={item.id}>
             <PropertyCard
               lang={lang}
-              href={`/${lang}/property/${item.id}`}
+              href={propertyPath(lang, item)}
               type={item.type}
               address={item.typedAddress}
               place={(lang === "hi" && item.nameHi) || item.nameEn}

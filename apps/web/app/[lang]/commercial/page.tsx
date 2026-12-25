@@ -3,6 +3,8 @@ import { notFound } from "next/navigation";
 import { Page } from "@/components/page";
 import { PropertyCard } from "@/components/property-card";
 import ui from "@/components/ui.module.css";
+import { pageData } from "@/lib/page-data";
+import { propertyPath } from "@/lib/paths";
 import { load } from "@/lib/server-api";
 import { isLanguage, type Language } from "@/lib/site";
 import { pick } from "@/lib/text";
@@ -12,7 +14,7 @@ import styles from "../projects/projects.module.css";
 export async function generateMetadata({ params }: PageProps<"/[lang]/commercial">): Promise<Metadata> {
   const { lang } = await params;
   if (!isLanguage(lang)) return {};
-  return { title: pick(lang)("Commercial property", "व्यावसायिक संपत्ति") };
+  return pageData({ lang, path: "/commercial", title: pick(lang)("Commercial property", "व्यावसायिक संपत्ति") });
 }
 
 function Listings({ lang, data, rent }: { lang: Language; data: SearchReply | null; rent: boolean }) {
@@ -26,7 +28,7 @@ function Listings({ lang, data, rent }: { lang: Language; data: SearchReply | nu
           layout="tile"
           key={item.id}
           lang={lang}
-          href={`/${lang}/property/${item.id}`}
+          href={propertyPath(lang, item)}
           type={item.type}
           address={item.typedAddress}
           place={(lang === "hi" && item.nameHi) || item.nameEn}

@@ -57,6 +57,8 @@ export const settings = {
   publicPage: { keepSeconds: 300, goneSeconds: 10 },
   /** How long the home page may show the same number of properties for each place and type. */
   homeCountsSeconds: 60,
+  /** For search engines: addresses in one list, real listings a page needs, and how long the list of places is kept. */
+  siteList: { group: 10_000, leastListings: 5, keepMinutes: 15 },
   /** The longest random wait before a browser asks for a live connection again. */
   liveBackSeconds: 60,
   screening: { firstPictures: 10, videoFrameSeconds: 5 },

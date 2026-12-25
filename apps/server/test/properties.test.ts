@@ -39,7 +39,12 @@ const locality = async (propertyId: string) =>
 test("search engines get public properties only, and never the demonstration ones", async () => {
   const seller = await checkedSeller();
   const { propertyId, offerId } = await make.live(seller);
-  const listed = async () => (await t.client().get("/sitemap")).body.items.map((item: { id: string }) => item.id);
+  const listed = async () => {
+    const { groups } = (await t.client().get("/sitemap")).body;
+    const parts = groups.filter((name: string) => name.startsWith("properties-"));
+    const replies = await Promise.all(parts.map((name: string) => t.client().get(`/sitemap/${name}`)));
+    return replies.flatMap((reply) => reply.body.items.map((item: { id: string }) => item.id));
+  };
   expect(await listed()).toContain(propertyId);
   await t.owner.query(`update property set details = details || '{"demonstration": true}' where id = $1`, [propertyId]);
   expect(await listed()).not.toContain(propertyId);
