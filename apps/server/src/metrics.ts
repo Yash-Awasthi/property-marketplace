@@ -129,6 +129,10 @@ const noticesByResult = bySystem(async (db: Db) => {
   return rows;
 });
 
+/** Faults that browsers told of since this process started. */
+let pageFaults = 0;
+export const countPageFault = () => void pageFaults++;
+
 const snake = (name: string) => `site_${name.replace(/[A-Z]/g, (letter) => `_${letter.toLowerCase()}`)}`;
 
 export function metrics(app: FastifyInstance, db: Db) {
@@ -163,6 +167,7 @@ export function metrics(app: FastifyInstance, db: Db) {
       const label = snake(name);
       if (value !== null) lines.push(`# TYPE ${label} gauge`, `${label} ${value}`);
     }
+    lines.push("# TYPE site_page_faults_total counter", `site_page_faults_total ${pageFaults}`);
     lines.push("# TYPE site_notices_day gauge");
     for (const { result, count } of await noticesByResult(db)) {
       lines.push(`site_notices_day{result="${result}"} ${count}`);

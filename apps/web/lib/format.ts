@@ -72,13 +72,18 @@ export const englishWords = (text: string): string[] =>
 /** Turns "45,00,000", "45 lakh" and "1.2 cr" into paise. */
 export function parseMoney(text: string): number | null {
   const plain = text
-    .replace(/[०-९]/g, (digit) => String(digit.charCodeAt(0) - 0x966))
+    // A Hindi letter with a dot can be typed as one sign or as two. This makes them two.
+    .normalize("NFC")
+    .replace(/[\u0966-\u096f]/g, (digit) => String(digit.charCodeAt(0) - 0x966))
     .replace(/[₹,\s]/g, "")
     .toLowerCase();
-  const found = /^(\d+(?:\.\d+)?)(lakhs?|lacs?|l|लाख|crores?|cr|करोड़|करोड़|k|हज़ार|हज़ार|हजार)?$/.exec(plain);
+  const found =
+    /^(\d+(?:\.\d+)?)(lakhs?|lacs?|l|\u0932\u093e\u0916|crores?|cr|\u0915\u0930\u094b\u0921\u093c?|k|\u0939\u091c\u093c?\u093e\u0930)?$/.exec(
+      plain,
+    );
   if (!found) return null;
   const unit = found[2] ?? "";
-  const times = /^(cr|करोड)/.test(unit) ? 1e7 : /^(l|लाख)/.test(unit) ? 1e5 : unit ? 1e3 : 1;
+  const times = /^(cr|\u0915\u0930)/.test(unit) ? 1e7 : /^(l|\u0932)/.test(unit) ? 1e5 : unit ? 1e3 : 1;
   const paise = Math.round(Number(found[1]) * times * 100);
   return Number.isSafeInteger(paise) ? paise : null;
 }

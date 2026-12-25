@@ -67,6 +67,38 @@ async function picture(both: Words[]) {
     .toBuffer();
 }
 
+const KEPT = 200;
+const AT_ONCE = 2;
+const drawn = new Map<string, Promise<Buffer>>();
+let drawing = 0;
+const waiting: (() => void)[] = [];
+
+async function inTurn<T>(work: () => Promise<T>): Promise<T> {
+  if (drawing >= AT_ONCE) await new Promise<void>((next) => waiting.push(next));
+  else drawing++;
+  try {
+    return await work();
+  } finally {
+    const next = waiting.shift();
+    // The place goes on to the one who waits.
+    if (next) next();
+    else drawing--;
+  }
+}
+
+/** One picture for the same words, whatever else the address says. The oldest goes first. */
+function kept(both: Words[]) {
+  const key = JSON.stringify(both);
+  let made = drawn.get(key);
+  if (!made) {
+    made = inTurn(() => picture(both));
+    made.catch(() => drawn.delete(key));
+    drawn.set(key, made);
+    if (drawn.size > KEPT) drawn.delete(drawn.keys().next().value!);
+  }
+  return made;
+}
+
 async function ofProperty(id: string, lang: Language): Promise<Words | null> {
   const property = await loadOrNull<PageData>(`/properties/${id}`, lang);
   if (!property || property.movedTo) return null;
@@ -114,7 +146,7 @@ export async function GET(request: Request) {
   const both = await Promise.all(LANGUAGES.map(words)).catch(() => null);
   if (!both) return new Response(null, { status: 503, headers: { "retry-after": "600" } });
   if (both.some((found) => !found)) return new Response(null, { status: 404 });
-  return new Response(new Uint8Array(await picture(both as Words[])), {
+  return new Response(new Uint8Array(await kept(both as Words[])), {
     headers: { "content-type": "image/png", "cache-control": "public, max-age=3600" },
   });
 }
