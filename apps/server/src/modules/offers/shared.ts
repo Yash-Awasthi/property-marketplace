@@ -8,7 +8,7 @@ import type { Person } from "../../http.ts";
 import { columnsOf } from "../../matching.ts";
 import { sellsAs } from "../../office.ts";
 import { loadOffer } from "../../publishing.ts";
-import { LAND, settings } from "../../settings.ts";
+import { HOMES, LAND, settings } from "../../settings.ts";
 import { rulesFor } from "../../state-rules.ts";
 import { visibility } from "../../visibility.ts";
 
@@ -93,6 +93,7 @@ export async function missing(trx: Trx, offerId: string): Promise<string[]> {
     rent && row.availableFrom === null && "available_from",
     rent && row.noticePeriodDays === null && "notice_period",
     row.tribalLand === null && "tribal_land",
+    HOMES.has(offer.type) && offer.bedrooms === null && "bedrooms",
     photos < settings.photosNeeded[LAND.has(offer.type) ? "land" : "building"] && "photos",
     !proof && "authority",
     !checked && "identity",

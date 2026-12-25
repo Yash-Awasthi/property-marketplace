@@ -7,7 +7,7 @@ import { AppError } from "../../errors.ts";
 import { change, staff } from "../../http.ts";
 import { company } from "../../payment-company.ts";
 import { phones } from "../../phone-calls.ts";
-import { switches } from "../../settings.ts";
+import { settings, switches } from "../../settings.ts";
 
 const FEATURES = ["platform_fee", "advertising"] as const;
 type Feature = (typeof FEATURES)[number];
@@ -37,6 +37,7 @@ export function features(app: FastifyInstance) {
     registeredPrices: switches.registeredPrices,
     travelTime: switches.travelTime,
     pushKey: env.PUSH_PUBLIC_KEY ?? null,
+    publicPlace: { version: settings.publicPlaceText, ...settings.publicPlaceWords[settings.publicPlaceText] },
   }));
 
   app.put("/staff/features/:name", async (request) => {

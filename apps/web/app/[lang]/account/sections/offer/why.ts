@@ -5,6 +5,7 @@ import type { OwnOffer } from "@/lib/types";
 /** The reply for one's own offer also carries these. */
 export type SellerOffer = OwnOffer & {
   publishedAt: string | null;
+  bedrooms: number | null;
   details: { identity?: { reraNumber?: string }; noReraReason?: string; area?: { value: number; unit: string } };
   boundaryGeojson: { coordinates: [number, number][][] } | null;
 };

@@ -151,6 +151,7 @@ test("a flat joins a project that is near, and moves with it when the project is
   const flat = {
     ...(await make.home({ localityId: spot.localityId, latitude: spot.latitude + 0.002, longitude: spot.longitude })),
     type: "flat",
+    bedrooms: 2,
     identity: { building: "Green Court", tower: "B", unit: "402" },
   };
   const far = await seller.post("/properties/match", { ...flat, latitude: spot.latitude + 0.05, projectId });
@@ -194,6 +195,7 @@ test("a flat joins a project that is near, and moves with it when the project is
 const flatAt = async (unit: string) => ({
   ...(await make.home({ localityId: spot.localityId, latitude: spot.latitude - 0.002, longitude: spot.longitude })),
   type: "flat",
+  bedrooms: 2,
   identity: { building: "Green Court", tower: "C", unit },
 });
 const projectOfRecord = async (id: string) =>

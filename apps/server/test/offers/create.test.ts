@@ -222,6 +222,16 @@ test("an offer needs the seller's yes to a public place, and the yes is kept wit
   expect(rows).toEqual([{ text: "1", dated: true }]);
 });
 
+test("a home without its bedrooms is a draft that cannot be sent, and a studio has none", async () => {
+  const seller = await t.signIn("Bedrooms");
+  const left = async (bedrooms: number | undefined) => {
+    const made = await seller.post("/offers", offerOf(await make.home({ bedrooms })));
+    return (await seller.get(`/offers/${made.body.id}`)).body.missing;
+  };
+  expect(await left(undefined)).toContain("bedrooms");
+  expect(await left(0)).not.toContain("bedrooms");
+});
+
 test("a hidden property cannot be joined by its id", async () => {
   const [first, second] = [await t.signIn("Hidden"), await t.signIn("Guesser")];
   const made = await first.post("/offers", offerOf(await make.home()));

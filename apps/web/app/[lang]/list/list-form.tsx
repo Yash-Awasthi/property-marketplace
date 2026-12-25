@@ -3,11 +3,11 @@
 import dynamic from "next/dynamic";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { PropertyMap } from "@/app/[lang]/property/[id]/parts";
-import { Choices, Field, Problem } from "@/components/forms";
+import { Choices, Field, Problem, Waiting } from "@/components/forms";
 import type { Spot } from "@/components/map";
 import { PlaceInput } from "@/components/place-input";
 import ui from "@/components/ui.module.css";
-import { signInPath, useAction, useKept } from "@/components/use";
+import { signInPath, useAction, useConsent, useKept } from "@/components/use";
 import { ApiError, api, looksSignedIn } from "@/lib/api";
 import { area } from "@/lib/format";
 import type { Language } from "@/lib/site";
@@ -108,9 +108,6 @@ const FACTS: Record<string, string[]> = {
   commercial_unit: [...AREAS, "floor", "totalFloors", "furnishing", "builtYear", "parking", ...BUSINESS, "electricity"],
 };
 
-/** The version of the text beside the box. The server knows it as settings.publicPlaceText. */
-const PUBLIC_PLACE = "1";
-
 /** Digits typed on a Hindi keyboard, as the server reads them. */
 const latin = (text: string) => text.replace(/[०-९]/g, (digit) => String(digit.charCodeAt(0) - 0x0966));
 
@@ -120,12 +117,15 @@ export function ListForm({ lang }: { lang: Language }) {
   const [matches, setMatches] = useState<Match | null>(null);
   const [drawing, setDrawing] = useState(false);
   const { busy, error, run, clear } = useAction();
+  const consent = useConsent();
   const heading = useRef<HTMLHeadingElement>(null);
   const moved = useRef(false);
   /** The middle of the drawing map, where the button puts a corner. */
   const aim = useRef<Spot | null>(null);
   const land = form.type === "plot" || form.type === "farmland";
   const unit = form.type === "flat" || form.type === "commercial_unit";
+  /** Its number names one place, so no seller can have another with the same one. */
+  const oneEach = land || form.type === "project";
   // The pin is not stored, so after a reload it is placed again before the last step.
   const step = form.step === 3 && !(form.place && form.placed) ? 2 : form.step;
   // A match is about the details as they were, so it goes when one changes.
@@ -181,9 +181,9 @@ export function ListForm({ lang }: { lang: Language }) {
           body: {
             intent: form.intent,
             sellerRole: form.role,
-            publicPlace: PUBLIC_PLACE,
+            publicPlace: consent.data?.publicPlace.version,
             ...(target.propertyId
-              ? { propertyId: target.propertyId }
+              ? { propertyId: target.propertyId, ...(unit && form.projectId && { projectId: form.projectId }) }
               : { property: property(), different: target.different ?? false }),
           },
         });
@@ -211,8 +211,9 @@ export function ListForm({ lang }: { lang: Language }) {
       }),
     );
     if (!reply) return;
-    // Of a listing that is not public yet the server says only that it exists.
-    if (reply.result === "new" || (reply.result === "same" && !reply.property)) await create({});
+    // Of a listing that is not public yet the server says only that it exists. Land and projects
+    // have one page for each number, so there is nothing to ask.
+    if (reply.result === "new" || (reply.result === "same" && !reply.property && oneEach)) await create({});
     else
       setMatches({
         same: reply.result === "same",
@@ -456,7 +457,11 @@ export function ListForm({ lang }: { lang: Language }) {
               )}
             </Field>
             {!land && form.type !== "project" && form.type !== "commercial_unit" && (
-              <Field label={t("Bedrooms", "बेडरूम")} fault={fault("bedrooms")}>
+              <Field
+                label={t("Bedrooms", "बेडरूम")}
+                help={t("0 for a studio", "स्टूडियो के लिए 0")}
+                fault={fault("bedrooms")}
+              >
                 {(field) => (
                   <input
                     {...field}
@@ -464,6 +469,7 @@ export function ListForm({ lang }: { lang: Language }) {
                     type="number"
                     min={0}
                     max={50}
+                    required={form.type === "flat" || form.type === "home"}
                     value={form.bedrooms}
                     onChange={(event) => change({ bedrooms: event.target.value })}
                   />
@@ -597,15 +603,14 @@ export function ListForm({ lang }: { lang: Language }) {
                 at={form.at}
                 shape={form.boundary}
               />
-              <label className={ui.tick}>
-                <input type="checkbox" required onChange={() => setMatches(null)} />
-                <span>
-                  {t(
-                    "Yes, show the exact place to everybody while this offer is public. The flat number stays private.",
-                    "हाँ, प्रस्ताव के सार्वजनिक रहने तक ठीक जगह सबको दिखाएँ। फ़्लैट नंबर निजी रहता है।",
-                  )}
-                </span>
-              </label>
+              {consent.data ? (
+                <label className={ui.tick}>
+                  <input type="checkbox" required onChange={() => setMatches(null)} />
+                  <span>{consent.data.publicPlace[lang]}</span>
+                </label>
+              ) : (
+                <Waiting error={consent.error} lang={lang} retry={consent.reload} />
+              )}
             </div>
           )}
           <Problem error={error} lang={lang} />
@@ -613,7 +618,9 @@ export function ListForm({ lang }: { lang: Language }) {
             <div className={ui.note} role="status">
               <h3>
                 {matches.same
-                  ? t("This property already has a page", "इस संपत्ति का पेज पहले से है")
+                  ? matches.items.length
+                    ? t("This property already has a page", "इस संपत्ति का पेज पहले से है")
+                    : t("Somebody already offers this home", "यह घर पहले से किसी ने सूची में डाला है")
                   : matches.items.length
                     ? t("Is it one of these?", "क्या यह इनमें से एक है?")
                     : t("Our staff will look at it", "हमारे कर्मचारी इसे देखेंगे")}
@@ -626,8 +633,8 @@ export function ListForm({ lang }: { lang: Language }) {
                     )
                   : matches.items.length
                     ? t(
-                        "These are very close to your pin and about the same size. If yours is another one, our staff will compare them before it is public.",
-                        "ये आपके निशान के बहुत पास और लगभग उतनी ही बड़ी हैं। आपकी अलग है, तो सार्वजनिक होने से पहले हमारे कर्मचारी तुलना करेंगे।",
+                        "These are near your pin or have the same number. If yours is another one, our staff will compare them before it is public.",
+                        "ये आपके निशान के पास हैं या इनका नंबर वही है। आपकी अलग है, तो सार्वजनिक होने से पहले हमारे कर्मचारी तुलना करेंगे।",
                       )
                     : t(
                         "Our staff will look at your listing before it is public.",
@@ -653,7 +660,12 @@ export function ListForm({ lang }: { lang: Language }) {
                 ))}
               </ul>
               <div className={ui.row}>
-                {!matches.same && (
+                {matches.same && !matches.items.length && (
+                  <button type="button" className={ui.button} disabled={busy} onClick={() => create({})}>
+                    {t("This is it: add my offer", "यही है: मेरा प्रस्ताव जोड़ें")}
+                  </button>
+                )}
+                {!(matches.same && oneEach) && (
                   <button
                     type="button"
                     className={`${ui.button} ${ui.quiet}`}
@@ -676,7 +688,7 @@ export function ListForm({ lang }: { lang: Language }) {
               </div>
             </div>
           )}
-          <Buttons back={() => go(2)} lang={lang} disabled={busy} />
+          <Buttons back={() => go(2)} lang={lang} disabled={busy || !consent.data} />
         </form>
       )}
     </section>

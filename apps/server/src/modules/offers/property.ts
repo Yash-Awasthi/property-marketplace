@@ -33,6 +33,7 @@ export const propertyChange = z.strictObject({
   longitude: z.number().optional(),
   locationFrom: z.enum(["map", "device"]).optional(),
   area: z.unknown().optional(),
+  bedrooms: z.unknown().optional(),
   /** Null takes the boundary away. */
   boundary: z.unknown().optional(),
   /** The seller has seen the possible matches and says this is another place. */

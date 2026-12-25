@@ -3,7 +3,7 @@ import { lock, now, type Trx } from "../../db.ts";
 import { AppError } from "../../errors.ts";
 import { keepFacts } from "../../facts.ts";
 import type { Person } from "../../http.ts";
-import { joinOrCreate, type PropertyInput } from "../../matching.ts";
+import { joinOrCreate, type PropertyInput, takeProject } from "../../matching.ts";
 import { officeFor } from "../../office.ts";
 import { settings } from "../../settings.ts";
 import { visibility } from "../../visibility.ts";
@@ -44,6 +44,7 @@ export interface Listing {
   sellerRole: (typeof SELLER_ROLES)[number];
   property?: PropertyInput;
   propertyId?: string;
+  projectId?: string;
   /** The seller has seen the possible matches and says this is another place. */
   different: boolean;
   terms: Partial<ReturnType<typeof terms.parse>>;
@@ -55,6 +56,7 @@ export async function saveOffer(trx: Trx, person: Person, yes: ReturnType<typeof
   let target = { propertyId: listing.propertyId!, joined: true };
   if (property) target = await joinOrCreate(trx, person, property, different);
   else if (!(await mayJoin(trx, person, listing.propertyId!))) throw new AppError("NOT_FOUND");
+  else if (listing.projectId) await takeProject(trx, listing.propertyId!, listing.projectId);
   await lock(trx, `offer|${target.propertyId}|${person.id}|${intent}`);
   const already = await trx
     .selectFrom("offer")

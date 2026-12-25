@@ -3,16 +3,13 @@
 import { type ChangeEvent, useEffect, useState } from "react";
 import { Badge, Field, Problem, Waiting } from "@/components/forms";
 import ui from "@/components/ui.module.css";
-import { useAction, useLoad } from "@/components/use";
+import { useAction, useConsent, useLoad } from "@/components/use";
 import { api, upload } from "@/lib/api";
 import { type FieldProblem, fieldText } from "@/lib/field-text";
 import { day } from "@/lib/format";
 import type { Language } from "@/lib/site";
 import { pick } from "@/lib/text";
 import type { SectionProps } from "../[[...path]]/page";
-
-/** The version of the text beside the box. The server knows it as settings.publicPlaceText. */
-const PUBLIC_PLACE = "1";
 
 type State = "checked" | "running" | "done" | "failed" | "undone";
 type RowState = "wrong" | "waiting" | "made" | "match" | "refused" | "undone";
@@ -196,6 +193,7 @@ export function OneImport({ lang, id }: SectionProps) {
   const t = pick(lang);
   const { data, error, reload } = useLoad<Import & { rows: Row[]; day: Day }>(`/imports/${id}`);
   const action = useAction();
+  const consent = useConsent();
   const [onlyProblems, setOnlyProblems] = useState(false);
   const [agreed, setAgreed] = useState(false);
   const [sent, setSent] = useState<number | null>(null);
@@ -278,21 +276,20 @@ export function OneImport({ lang, id }: SectionProps) {
           )}
           {sent !== null && <progress value={sent} max={1} aria-label={t("Sending", "भेजी जा रही है")} />}
           <p>{dayText(lang, data.day)}</p>
-          <label className={ui.tick}>
-            <input type="checkbox" checked={agreed} onChange={(event) => setAgreed(event.target.checked)} />
-            <span>
-              {t(
-                "Yes, show the exact places to everybody while these offers are public. Flat numbers stay private.",
-                "हाँ, इन प्रस्तावों के सार्वजनिक रहने तक ठीक जगहें सबको दिखाएँ। फ़्लैट नंबर निजी रहते हैं।",
-              )}
-            </span>
-          </label>
+          {consent.data ? (
+            <label className={ui.tick}>
+              <input type="checkbox" checked={agreed} onChange={(event) => setAgreed(event.target.checked)} />
+              <span>{consent.data.publicPlace[lang]}</span>
+            </label>
+          ) : (
+            <Waiting error={consent.error} lang={lang} retry={consent.reload} />
+          )}
           <div>
             <button
               type="button"
               className={ui.button}
               disabled={action.busy || !agreed || !counts.waiting}
-              onClick={() => post("/start", { publicPlace: PUBLIC_PLACE })}
+              onClick={() => post("/start", { publicPlace: consent.data?.publicPlace.version })}
             >
               {t(`Start with ${counts.waiting ?? 0} rows`, `${counts.waiting ?? 0} पंक्तियों से शुरू करें`)}
             </button>
