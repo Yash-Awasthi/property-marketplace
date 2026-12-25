@@ -18,7 +18,7 @@ export function CorrectionRow({ lang, row, done }: { lang: Language; row: Row; d
         rows={[
           [t("Reason", "कारण"), row.reason],
           ...Object.entries(row.proposed).map(([key, value]): [string, ReactNode] => [
-            key,
+            propertyPart(lang, key),
             <Fragment key={key}>
               {String(row[key] ?? "")} → {typeof value === "object" ? JSON.stringify(value) : String(value)}
             </Fragment>,
