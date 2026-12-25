@@ -67,13 +67,19 @@ class ActingDriver extends PostgresDriver {
   }
 
   override async commitTransaction(connection: DatabaseConnection): Promise<void> {
-    await super.commitTransaction(connection);
-    this.#inside.delete(connection);
+    try {
+      await super.commitTransaction(connection);
+    } finally {
+      this.#inside.delete(connection);
+    }
   }
 
   override async rollbackTransaction(connection: Parameters<PostgresDriver["rollbackTransaction"]>[0]): Promise<void> {
-    await super.rollbackTransaction(connection);
-    this.#inside.delete(connection);
+    try {
+      await super.rollbackTransaction(connection);
+    } finally {
+      this.#inside.delete(connection);
+    }
   }
 }
 
