@@ -62,6 +62,10 @@ function closeness(input: Filters) {
 const recent = (column: string, days: number) =>
   sql`greatest(0, 1 - (current_date - ${sql.ref(column)}::date) / ${days}::float8)`;
 
+/** How much newness would add if a listing were as new as `newest`. */
+export const newer = (newest: string, published: string) =>
+  sql`${weight("newness")} * (${recent(newest, FULL.newDays)} - ${recent(published, FULL.newDays)})`;
+
 /** The table `ranked`: every row of `found` with its place in the published order. */
 export function published(input: Filters): RawBuilder<unknown> {
   // A kind of check counts once, however many sellers have it.

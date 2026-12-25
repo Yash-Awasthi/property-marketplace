@@ -117,8 +117,7 @@ const DIRECTION = {
 
 /**
  * A partly matching row can beat the last of `take` wholly matching ones only if its column of all offers reaches
- * that far. The offers that match are never cheaper, dearer or confirmed later than all offers together, and they
- * are newer by at most the whole weight of newness.
+ * that far. The offers that match are never cheaper, dearer, confirmed later or newer than all offers together.
  */
 function reachable(input: Filters, take: number): RawBuilder<unknown> | null {
   const last = (value: RawBuilder<unknown>) => sql`(select ${value} from whole having count(*) = ${take})`;
@@ -127,9 +126,9 @@ function reachable(input: Filters, take: number): RawBuilder<unknown> | null {
   if (input.sort === "price_high") return sql`s.high >= coalesce(${last(sql`min(key)`)}, 0)`;
   if (input.sort === "area_low") return sql`s.area_sqft <= coalesce(${last(sql`max(key)`)}, ${most})`;
   if (input.sort === "area_high") return sql`s.area_sqft >= coalesce(${last(sql`min(key)`)}, 0)`;
-  if (input.sort !== "best" || input.near) return null;
-  const below = sql`min(key) - ${weight("newness")} - 0.001`;
-  return sql`s.order_value >= coalesce(${last(below)}, '-infinity')`;
+  if (input.sort === "newest") return sql`s.latest >= coalesce(${last(sql`min(key)`)}, '-infinity')`;
+  if (input.near) return null;
+  return sql`s.order_most >= coalesce(${last(sql`min(key) - 0.001`)}, '-infinity')`;
 }
 
 /** What a row is sorted by. `m` holds the values of the offers that match, `s` of all offers. */

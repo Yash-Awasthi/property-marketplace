@@ -1,6 +1,6 @@
 import { lock, sql, type Trx } from "./db.ts";
 import type { OfferIntent } from "./db-types.ts";
-import { and, conditions, published, settled, source, splitWords } from "./modules/search.ts";
+import { and, conditions, newer, published, settled, source, splitWords } from "./modules/search.ts";
 import { soundKey } from "./names.ts";
 import { publicChanged } from "./public-change.ts";
 
@@ -38,7 +38,7 @@ async function factsOf(trx: Trx, ids: string[], intent: OfferIntent) {
     with found as (
       select o.property_id as id, min(o.price_paise) as low, max(o.price_paise) as high,
         count(distinct o.seller_id)::int as sellers, max(o.availability_confirmed_at) as confirmed,
-        min(o.published_at) as published, min(p.area_sqft) as area,
+        min(o.published_at) as published, max(o.published_at) as latest, min(p.area_sqft) as area,
         min(seen.latitude) as latitude, min(seen.longitude) as longitude, bool_and(seen.exact) as exact_place,
         jsonb_agg(jsonb_build_object('price', o.price_paise, 'role', o.seller_role, 'seller', o.seller_id,
           'confirmed', o.availability_confirmed_at, 'published', o.published_at) order by o.price_paise, o.id)::text as offers
@@ -47,8 +47,9 @@ async function factsOf(trx: Trx, ids: string[], intent: OfferIntent) {
       group by o.property_id
     ), ${published(input)}
     select r.id as property_id, p.type, above.places, above.names as place_names, r.latitude, r.longitude, r.exact_place,
-      p.area_sqft, p.bedrooms, r.low, r.high, r.sellers, r.offers, r.confirmed, r.published, p.status = 'frozen' as frozen,
-      ${settled(sql`r.score`)} as order_value, p.typed_address, p.project_name,
+      p.area_sqft, p.bedrooms, r.low, r.high, r.sellers, r.offers, r.confirmed, r.published, r.latest, p.status = 'frozen' as frozen,
+      ${settled(sql`r.score`)} as order_value,
+      r.score + ${newer("r.latest", "r.published")} as order_most, p.typed_address, p.project_name,
       (select array_agg(distinct a.display_name) from offer o join account a on a.id = o.seller_id
         where o.property_id = r.id and o.status = 'live' and o.seller_role = 'builder') as builders
     from ranked r join property p on p.id = r.id
@@ -101,8 +102,10 @@ export async function buildSearchRows(trx: Trx, ids: string[]): Promise<void> {
           offers: eb.ref("excluded.offers"),
           confirmed: eb.ref("excluded.confirmed"),
           published: eb.ref("excluded.published"),
+          latest: eb.ref("excluded.latest"),
           frozen: eb.ref("excluded.frozen"),
           orderValue: eb.ref("excluded.orderValue"),
+          orderMost: eb.ref("excluded.orderMost"),
           words: eb.ref("excluded.words"),
           builtAt: eb.ref("excluded.builtAt"),
         })),
