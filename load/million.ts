@@ -17,7 +17,8 @@ const pg = createRequire(new URL("../apps/server/package.json", import.meta.url)
 const PROPERTIES = 1_000_000;
 const ACCOUNTS = 600_000;
 const PLACES = 4_000;
-const CONVERSATIONS = 1_000_000;
+// A quarter meets an offer that is closed and is left out.
+const CONVERSATIONS = 1_340_000;
 const CHUNK = 20_000;
 const WORKERS = 4;
 const BUYERS = 2_000;
