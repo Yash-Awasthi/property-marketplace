@@ -2,7 +2,7 @@
 
 import { useParams } from "next/navigation";
 import ui from "@/components/ui.module.css";
-import { pick } from "@/lib/text";
+import { pick } from "@/lib/pick";
 
 export default function NotFound() {
   const lang = useParams().lang === "hi" ? "hi" : "en";

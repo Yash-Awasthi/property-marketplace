@@ -259,7 +259,28 @@ test("a changed decision shows the photo again, and a removed one is only asked 
   expect(counted).toEqual([]);
 });
 
-test("a changed decision shows the review of a visit again", async () => {
+test.each([
+  ["its time is over", "late"],
+  ["the seller deleted it", "deleted"],
+])("an appeal about a hidden photo is still decided when %s", async (_why, how) => {
+  const [one, two] = await make.reviewers();
+  const { seller, offerId, propertyId } = await listed();
+  await make.photo(seller, offerId);
+  const [file] = (await page(propertyId)).media;
+  await one.post(`/staff/media/${file.id}/action`, { action: "hide", reason: "wrong_facts" });
+  const { number } = (await seller.post(`/decisions/${file.id}/appeal`, APPEAL)).body;
+  if (how === "late")
+    await rows("update media set hidden_until = now() - interval '1 minute' where id = $1", [file.id]);
+  else expect((await seller.delete(`/media/${file.id}`)).status).toBe(204);
+  expect((await decide(two, number)).body).toMatchObject({ outcome: "changed", undone: false });
+  expect((await seller.get(`/complaints/${number}`)).body).toMatchObject({
+    undone: false,
+    appeal: { outcome: "changed" },
+  });
+});
+
+/** A buyer who wrote a review of the seller after a visit. */
+async function reviewed() {
   const { seller, offerId } = await listed();
   const buyer = await t.signIn("Appealing buyer");
   await make.verify(buyer);
@@ -272,8 +293,43 @@ test("a changed decision shows the review of a visit again", async () => {
   await t.owner.query("update visit set starts_at = now() - interval '1 hour' where id = $1", [visit.id]);
   for (const who of [buyer, seller]) await who.post(`/visits/${visit.id}/complete`);
   const review = await buyer.post(`/visits/${visit.id}/review`, { rating: 1, body: "A text about the visit." });
-  await changed(buyer, review.body.id, `/staff/reviews/${review.body.id}/action`, "hide");
-  expect((await t.client().get(`/sellers/${seller.id}`)).body.reviews).toHaveLength(1);
+  const shown = async () => (await t.client().get(`/sellers/${seller.id}`)).body.reviews.length as number;
+  return { buyer, id: review.body.id as string, shown };
+}
+
+test("a changed decision shows the review of a visit again", async () => {
+  const { buyer, id, shown } = await reviewed();
+  expect(await changed(buyer, id, `/staff/reviews/${id}/action`, "hide")).toMatchObject({ undone: true });
+  expect(await shown()).toBe(1);
+});
+
+/** Removed as an order of a court asks. */
+async function removeByOrder(subjectType: string, subjectId: string, secret = false) {
+  const [one, two] = await make.reviewers();
+  const made = await one.post("/staff/orders", {
+    kind: "court",
+    authority: "District Court, Raipur",
+    reference: "Case 12 of 2026",
+    demand: "Remove the review and keep its records",
+    subjectType,
+    subjectId,
+    secret,
+    receivedAt: new Date(Date.now() - 360_000).toISOString(),
+  });
+  const body = { action: "removed", outcome: "Removed as the court asked" };
+  expect((await two.post(`/staff/orders/${made.body.id}/decision`, body)).status).toBe(200);
+}
+
+test("a review removed by an order is not shown again, by a reviewer or by an older appeal", async () => {
+  const [one, two] = await make.reviewers();
+  const { buyer, id, shown } = await reviewed();
+  await one.post(`/staff/reviews/${id}/action`, { action: "hide", reason: "wrong_facts" });
+  const { number } = (await buyer.post(`/decisions/${id}/appeal`, APPEAL)).body;
+  await removeByOrder("review", id);
+  const show = await one.post(`/staff/reviews/${id}/action`, { action: "show", reason: "mistake" });
+  expect(show.body.code).toBe("WRONG_STEP");
+  expect((await decide(two, number)).body).toMatchObject({ outcome: "changed", undone: false });
+  expect(await shown()).toBe(0);
 });
 
 test("a changed decision shows the review of a place again", async () => {
@@ -286,7 +342,18 @@ test("a changed decision shows the review of a place again", async () => {
     fromYear: 2020,
   });
   await changed(author, made.body.id, `/staff/place-reviews/${made.body.id}/action`, "hide");
-  expect((await t.client().get(`/localities/${place}/reviews`)).body.items).toHaveLength(1);
+  const shown = async () => (await t.client().get(`/localities/${place}/reviews`)).body.items.length as number;
+  expect(await shown()).toBe(1);
+
+  // Its author does not learn of a secret order.
+  await removeByOrder("locality_review", made.body.id, true);
+  const [one] = await make.reviewers();
+  const show = await one.post(`/staff/place-reviews/${made.body.id}/action`, { action: "show", reason: "mistake" });
+  expect(show.body.code).toBe("WRONG_STEP");
+  expect(await shown()).toBe(0);
+  expect(await rows("select state, hidden_reason from locality_review where id = $1", [made.body.id])).toEqual([
+    { state: "hidden", hidden_reason: "other" },
+  ]);
 });
 
 test("a changed decision resumes a paused offer and ends a freeze", async () => {

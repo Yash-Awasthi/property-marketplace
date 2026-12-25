@@ -2,9 +2,9 @@
 
 import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
+import { pick } from "@/lib/pick";
 import { allowPush, isApplePhone, isInstalled, pushState } from "@/lib/push";
 import type { Language } from "@/lib/site";
-import { pick } from "@/lib/text";
 import styles from "./install-hint.module.css";
 import ui from "./ui.module.css";
 

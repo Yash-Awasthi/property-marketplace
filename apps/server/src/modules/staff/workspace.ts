@@ -387,6 +387,20 @@ async function actOnFile(
   return [{ done: body.action }, files];
 }
 
+/** What an order removed stays away, whoever hid it before and whatever an appeal says. */
+async function refuseOrdered(trx: Trx, id: string) {
+  const order = await asSystem(() =>
+    trx
+      .selectFrom("legalOrder")
+      .where("subjectId", "=", id)
+      .where("action", "=", "removed")
+      .select("id")
+      .limit(1)
+      .executeTakeFirst(),
+  );
+  if (order) throw new AppError("WRONG_STEP");
+}
+
 async function actOnReview(trx: Trx, person: Person, id: string, body: Act<"hide" | "show">) {
   const review = await trx
     .selectFrom("review")
@@ -399,6 +413,7 @@ async function actOnReview(trx: Trx, person: Person, id: string, body: Act<"hide
   await refuseOwnCase(trx, person, review.subjectId);
   const hide = body.action === "hide";
   if (hide === (review.hiddenReason !== null)) throw new AppError("WRONG_STEP");
+  if (!hide) await refuseOrdered(trx, id);
   await trx
     .updateTable("review")
     .set({
@@ -434,6 +449,7 @@ async function actOnPlaceReview(trx: Trx, person: Person, id: string, body: Act<
   await refuseOwnCase(trx, person, review.authorId);
   const hide = body.action === "hide";
   if (review.state === (hide ? "hidden" : "shown")) throw new AppError("WRONG_STEP");
+  if (!hide) await refuseOrdered(trx, id);
   await trx
     .updateTable("localityReview")
     .set({
@@ -630,8 +646,8 @@ function propertyActions(app: FastifyInstance) {
 }
 
 /**
- * Takes a decision back after a second reviewer changed it, unless that was done already.
- * A removed file is gone, so there is nothing to take back.
+ * Takes a decision back after a second reviewer changed it, unless that was done already. What was deleted, closed
+ * or removed by an order since then stays as it is, and the second answer counts all the same.
  */
 export async function undoDecision(
   trx: Trx,
@@ -643,17 +659,27 @@ export async function undoDecision(
   const last = await lastDecision(trx, id);
   if (!last || UNDONE.includes(last.action)) return null;
   const body = { reason: "mistake" as const, note };
-  if (about === "media.hide") return (await actOnFile(trx, person, id, { ...body, action: "show" }))[1];
-  if (about === "review.hide") await actOnReview(trx, person, id, { ...body, action: "show" });
-  if (about === "locality_review.hide") await actOnPlaceReview(trx, person, id, { ...body, action: "show" });
-  if (about === "property.freeze") await actOnProperty(trx, person, id, { ...body, action: "release" });
-  if (about === "offer.pause") {
-    // The seller may have closed it since. Then there is nothing to resume.
-    await actOnOffer(trx, person, id, { ...body, action: "resume" }).catch((error) => {
-      if (!(error instanceof AppError && error.code === "WRONG_STEP")) throw error;
-    });
+  try {
+    if (about === "media.hide") return (await actOnFile(trx, person, id, { ...body, action: "show" }))[1];
+    if (about === "review.hide") await actOnReview(trx, person, id, { ...body, action: "show" });
+    if (about === "locality_review.hide") await actOnPlaceReview(trx, person, id, { ...body, action: "show" });
+    if (about === "property.freeze") await actOnProperty(trx, person, id, { ...body, action: "release" });
+    if (about === "offer.pause") await actOnOffer(trx, person, id, { ...body, action: "resume" });
+  } catch (error) {
+    // Both are said before anything is written.
+    if (!(error instanceof AppError && ["NOT_FOUND", "WRONG_STEP"].includes(error.code))) throw error;
   }
   return null;
+}
+
+/** Whether the decision that this appeal is about was taken back, by its answer or before it. */
+export async function wasUndone(trx: Trx, complaintId: string): Promise<boolean> {
+  const { rows } = await asSystem(() =>
+    sql`select 1 from complaint c join complaint_appeal a on a.complaint_id = c.id
+      join audit_event e on e.subject_id = c.subject_id and e.recorded_at between c.created_at and a.decided_at
+      where c.id = ${complaintId} and e.action = any(${UNDONE}::text[]) limit 1`.execute(trx),
+  );
+  return rows.length > 0;
 }
 
 const lastDecision = (trx: Trx, id: string) =>

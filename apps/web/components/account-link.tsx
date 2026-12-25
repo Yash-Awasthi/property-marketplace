@@ -1,14 +1,17 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { createContext, type ReactNode, useContext, useEffect, useState } from "react";
 import { looksSignedIn } from "@/lib/api";
-import { day } from "@/lib/format";
+import { pick } from "@/lib/pick";
 import type { Language } from "@/lib/site";
-import { pick, restrictionReason } from "@/lib/text";
 import type { Me } from "@/lib/types";
 import styles from "./chrome.module.css";
 import ui from "./ui.module.css";
 import { useLoad } from "./use";
+
+// Loaded only for a restricted account, so that others do not carry its reasons.
+const RestrictionMark = dynamic(() => import("./restriction-mark").then((m) => m.RestrictionMark), { ssr: false });
 
 interface Account {
   signedIn: boolean;
@@ -53,21 +56,5 @@ export function AccountLink({ lang }: { lang: Language }) {
 
 export function AccountMark({ lang }: { lang: Language }) {
   const { me } = useContext(Context);
-  const t = pick(lang);
-  if (me?.status !== "restricted") return null;
-  // The time by which a person looks at it, not the end of the restriction.
-  const until = me.restriction?.until;
-  const reason = me.restriction?.reason;
-  return (
-    <p className={styles.mark}>
-      <strong>{t("Your account is restricted.", "आपके खाते पर रोक है।")}</strong>
-      {reason && <span>{restrictionReason(lang, reason)}</span>}
-      {until && (
-        <span>
-          {t(`A person will review this by ${day(until, lang)}.`, `${day(until, lang)} तक हमारा कोई साथी इसे देखेगा।`)}
-        </span>
-      )}
-      <a href={`/${lang}/appeal`}>{t("Appeal this decision", "इस फ़ैसले पर अपील करें")}</a>
-    </p>
-  );
+  return me?.status === "restricted" ? <RestrictionMark lang={lang} restriction={me.restriction} /> : null;
 }

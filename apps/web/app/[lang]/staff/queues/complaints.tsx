@@ -116,6 +116,13 @@ export function AppealRow({
                   "सहेजा गया। दूसरी मंज़ूरी में प्रशासक की मंज़ूरी के बाद ही रोक हटेगी।",
                 ),
               );
+            } else if (answer?.undone === false && row.aboutDecision !== "media.remove") {
+              say(
+                t(
+                  "Saved. It could not be put back, because it was removed or closed in the meantime. The person reads this too.",
+                  "सहेजा गया। इसे वापस नहीं लाया जा सका, क्योंकि इस बीच इसे हटाया या बंद किया जा चुका है। व्यक्ति को भी यह दिखता है।",
+                ),
+              );
             }
             done();
           }}

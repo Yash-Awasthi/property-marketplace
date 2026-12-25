@@ -126,7 +126,7 @@ export const EVENTS = ["lead.created", "listing.changed"] as const;
 /** Older changes are not told any more. Shorter than the time a told event is kept. */
 const DAYS_BACK = 7;
 const BATCH = 50;
-/** So many offices are told at once. */
+/** So many addresses are told at once. */
 const AT_ONCE = 10;
 /** After so many failures in a row an address waits an hour. */
 const FAILURES = 20;
@@ -175,11 +175,10 @@ async function collect(db: Db): Promise<void> {
       order by e.created_at desc, e.id desc limit 1)`.execute(db);
 }
 
-/** Takes one due event of an office, so that another run does not send it at the same time. */
-const claim = (db: Db, office: string) =>
+/** Takes one due event of an address, so that another run does not send it at the same time. */
+const claim = (db: Db, address: string) =>
   sql<{
     id: string;
-    addressId: string;
     kind: string;
     data: unknown;
     createdAt: Date;
@@ -193,11 +192,11 @@ const claim = (db: Db, office: string) =>
         select d.id from partner_event d
         join partner_address x on x.id = d.address_id and x.ended_at is null
         join organisation y on y.id = x.organisation_id and y.closed_at is null
-        where y.id = ${office} and d.delivered_at is null and d.given_up_at is null and d.next_try_at <= now()
+        where x.id = ${address} and d.delivered_at is null and d.given_up_at is null and d.next_try_at <= now()
           and (x.waits_until is null or x.waits_until <= now())
         order by d.next_try_at, d.created_at, d.id limit 1 for update of d skip locked)
       and a.id = e.address_id and g.id = a.organisation_id
-    returning e.id, e.address_id, e.kind, e.data, e.created_at, e.tries, a.url, a.secret_encrypted as secret`
+    returning e.id, e.kind, e.data, e.created_at, e.tries, a.url, a.secret_encrypted as secret`
     .execute(db)
     .then(({ rows }) => rows[0]);
 
@@ -206,21 +205,21 @@ export async function sendPartnerEvents(db: Db): Promise<void> {
   if (!switches.partners) return;
   await collect(db);
   const { rows } = await sql<{ id: string }>`
-    select distinct a.organisation_id as id from partner_event e
+    select distinct a.id from partner_event e
     join partner_address a on a.id = e.address_id and a.ended_at is null
     where e.delivered_at is null and e.given_up_at is null and e.next_try_at <= now()`.execute(db);
   const waiting = rows.map((row) => row.id);
-  // Within an office one after the other, so that its events keep their order.
+  // To one address one after the other, so that its events keep their order.
   const lane = async () => {
-    for (let office = waiting.pop(); office; office = waiting.pop()) await sendTo(db, office);
+    for (let address = waiting.pop(); address; address = waiting.pop()) await sendTo(db, address);
   };
   await Promise.all(Array.from({ length: AT_ONCE }, lane));
 }
 
 /** Stops at the first failure, so that a silent server costs one wait and not one for each event. */
-async function sendTo(db: Db, office: string): Promise<void> {
+async function sendTo(db: Db, address: string): Promise<void> {
   for (let sent = 0; sent < BATCH; sent++) {
-    const event = await claim(db, office);
+    const event = await claim(db, address);
     if (!event) return;
     const body = JSON.stringify({ id: event.id, type: event.kind, createdAt: event.createdAt, data: event.data });
     let failed: string | null;
@@ -244,7 +243,7 @@ async function sendTo(db: Db, office: string): Promise<void> {
       .execute();
     await sql`update partner_address set failures = case when ${failed === null} then 0 else failures + 1 end,
       waits_until = case when ${failed !== null} and failures + 1 >= ${FAILURES} then now() + interval '1 hour' end
-      where id = ${event.addressId}`.execute(db);
+      where id = ${address}`.execute(db);
     if (failed) return;
   }
 }

@@ -1,4 +1,5 @@
 import * as webpush from "web-push";
+import { asSystem } from "./acting.ts";
 import { decrypt } from "./crypto.ts";
 import { type Db, sql } from "./db.ts";
 import { env } from "./env.ts";
@@ -81,7 +82,7 @@ const KINDS: Record<string, [en: string, hi: string]> = {
 
 /**
  * Tells every browser of the person at once that a call rings, or with `missed` that it went unanswered. The
- * caller has passed the rule of quiet hours. Call it after the call is saved.
+ * caller has passed the rule of quiet hours. Call it after the call is saved, as the caller, who may read the chat.
  */
 export async function ringNotice(
   db: Db,
@@ -100,8 +101,7 @@ export async function ringNotice(
     join account a on a.id = case when c.buyer_id = ${call.from} then c.seller_id else c.buyer_id end
     join account f on f.id = ${call.from}
     join offer o on o.id = c.offer_id join property p on p.id = o.property_id join locality l on l.id = p.locality_id
-    where c.id = ${call.conversationId} and not exists (select 1 from notification_choice n
-      where n.account_id = a.id and n.topic = 'messages' and n.channel = 'browser' and not n.enabled)`.execute(db);
+    where c.id = ${call.conversationId}`.execute(db);
   const [row] = rows;
   if (!row) return;
   const hindi = row.language === "hi";
@@ -112,7 +112,18 @@ export async function ringNotice(
       ? `${row.name} का कॉल आ रहा है: ${row.nameHi ?? row.nameEn} में ${kind}`
       : `${row.name} is calling about the ${kind} in ${row.nameEn}`;
   const message = { text, url: chatPath(row.language, call.conversationId), tag: callTag(call.conversationId) };
-  await push(db, row.to, message, call.missed ? undefined : RING_SECONDS);
+  // The choices and browsers of the other person are hidden from the caller.
+  await asSystem(async () => {
+    const off = await db
+      .selectFrom("notificationChoice")
+      .where("accountId", "=", row.to)
+      .where("topic", "=", "messages")
+      .where("channel", "=", "browser")
+      .where("enabled", "=", false)
+      .select("channel")
+      .executeTakeFirst();
+    if (!off) await push(db, row.to, message, call.missed ? undefined : RING_SECONDS);
+  });
 }
 
 /** May this notice use the other of SMS and email? Not if it has a row of its own or the person turned it off. */

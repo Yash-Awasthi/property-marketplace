@@ -4,7 +4,7 @@ import { useParams } from "next/navigation";
 import { useEffect } from "react";
 import ui from "@/components/ui.module.css";
 import { reportFault } from "@/lib/page-fault";
-import { pick } from "@/lib/text";
+import { pick } from "@/lib/pick";
 
 export default function Fault({ error, retry }: { error: Error; retry: () => void }) {
   useEffect(() => reportFault(error), [error]);

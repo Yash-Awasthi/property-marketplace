@@ -11,7 +11,7 @@ import { addressOf } from "../../limits.ts";
 import { notify } from "../../notify.ts";
 import { settings } from "../../settings.ts";
 import { restrictForWarnings } from "../../standing.ts";
-import { refuseClaimed } from "../staff.ts";
+import { refuseClaimed, wasUndone } from "../staff.ts";
 import { APPEALS, affectedBy, findOwn, lockSubject, numberParam, regroup } from "./shared.ts";
 
 const hours = settings.complaint;
@@ -239,6 +239,7 @@ export function complaints(app: FastifyInstance) {
           resolvedAt: row.resolvedAt,
           outcome: row.outcome,
           aboutDecision: row.aboutDecision,
+          ...(row.aboutDecision && appeal?.outcome === "changed" && { undone: await wasUndone(trx, row.id) }),
           replies,
           appeal: appeal ?? null,
           canAdd: reporter && !row.resolvedAt,

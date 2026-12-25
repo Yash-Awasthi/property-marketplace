@@ -196,7 +196,6 @@ export function OneImport({ lang, id }: SectionProps) {
   const consent = useConsent();
   const [onlyProblems, setOnlyProblems] = useState(false);
   const [agreed, setAgreed] = useState(false);
-  const [send, setSend] = useState(false);
   const [sent, setSent] = useState<number | null>(null);
   const [sure, setSure] = useState(false);
   const running = data?.state === "running";
@@ -285,21 +284,18 @@ export function OneImport({ lang, id }: SectionProps) {
           ) : (
             <Waiting error={consent.error} lang={lang} retry={consent.reload} />
           )}
-          <label className={ui.tick}>
-            <input type="checkbox" checked={send} onChange={(event) => setSend(event.target.checked)} />
-            <span>
-              {t(
-                "Send complete rows for checking at once. The others stay drafts.",
-                "पूरी पंक्तियाँ तुरंत जाँच के लिए भेजें। बाकी ड्राफ़्ट रहेंगी।",
-              )}
-            </span>
-          </label>
+          <p className={ui.help}>
+            {t(
+              "Each row becomes a draft. Add the paper that proves your right to offer it, then send the draft for checking.",
+              "हर पंक्ति ड्राफ़्ट बनती है। उसे देने का अधिकार साबित करने वाला कागज़ जोड़ें, फिर ड्राफ़्ट जाँच के लिए भेजें।",
+            )}
+          </p>
           <div>
             <button
               type="button"
               className={ui.button}
               disabled={action.busy || !agreed || !counts.waiting}
-              onClick={() => post("/start", { publicPlace: consent.data?.publicPlace.version, send })}
+              onClick={() => post("/start", { publicPlace: consent.data?.publicPlace.version })}
             >
               {t(`Start with ${counts.waiting ?? 0} rows`, `${counts.waiting ?? 0} पंक्तियों से शुरू करें`)}
             </button>

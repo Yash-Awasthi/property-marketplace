@@ -224,7 +224,7 @@ Tell: database owner.
 
 ## PageFaults
 
-Browsers told of more than 20 faults in ten minutes. Open the site in the main flows, search, a property page and sign-in. The request log holds the address of each fault. If it began with a release, roll back.
+Browsers told of more than 20 faults in ten minutes. Open the site in the main flows, search, a property page and sign-in. `journalctl -u marketplace-web --since "1 hour ago" --no-pager | grep "page fault"` shows the page, the place in the code and the build of each. If it began with a release, roll back.
 
 Tell: nobody unless a main flow is broken: then the incident lead.
 

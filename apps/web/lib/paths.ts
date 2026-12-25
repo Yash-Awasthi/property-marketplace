@@ -1,5 +1,5 @@
-import { area } from "./format";
 /** Readable addresses with the id at the end. Only the kind and the locality go into the words, never the address. */
+import { area } from "./format";
 import type { Language } from "./site";
 import { typeName } from "./text";
 

@@ -1,5 +1,5 @@
 /**
- * The only file that speaks to the map supplier. A second supplier (Google, D-15)
+ * The only file that speaks to the map supplier. A second supplier (Google)
  * is one more function with the shape of MapSupplier.
  */
 
