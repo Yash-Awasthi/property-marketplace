@@ -44,6 +44,16 @@ export const settings = {
   siteVisitMetres: { land: 200, building: 50 },
   chatCloseDays: 90,
   /** Each call costs money, so one person and all together have a limit for the day. */
+  /**
+   * How much each thing in common says that two accounts are one person. One thing alone is never enough,
+   * apart from the same identity. A family shares a phone, and an office an address.
+   */
+  linked: {
+    weights: { identity: 70, paper: 40, picture: 25, text: 20, contact: 20, device: 20 },
+    raise: 40,
+    /** An address of a mobile network has many people behind it. */
+    mostOnDevice: 10,
+  },
   phoneCalls: { mostSeconds: 900, perPerson: 10, perDay: 300 },
   calls: { signSeconds: 15, silentSeconds: 45, keepSignalsSeconds: 30, relayMinutes: 10 },
   deletionCancelDays: 7,

@@ -1,0 +1,140 @@
+import { afterAll, beforeAll, expect, test } from "vitest";
+import { findLinkedAccounts } from "../../src/clock/signals.ts";
+import { startTest, type Test } from "../help.ts";
+import { maker } from "../make.ts";
+
+let t: Test;
+let make: ReturnType<typeof maker>;
+type Person = Awaited<ReturnType<Test["signIn"]>>;
+
+const rows = async (text: string, values: unknown[] = []) => (await t.owner.query(text, values)).rows;
+const cases = (...people: Person[]) =>
+  rows(
+    "select id, account_id, score, details, decided_at from fraud_signal where kind = 'linked_accounts' and account_id = any($1) order by created_at",
+    [people.map((person) => person.id)],
+  );
+const signedInFrom = (person: Person, address: string) =>
+  t.owner.query(
+    "insert into security_event (kind, account_id, address, device) values ('sign_in', $1, $2, 'Phone of the family')",
+    [person.id, address],
+  );
+const PAPER = Buffer.from("%PDF-1.4\n1 0 obj\n<<>>\nendobj\ntrailer<<>>\n%%EOF");
+const paper = () => Buffer.concat([PAPER, Buffer.from(`\n%${crypto.randomUUID()}`)]);
+const TEXT = "A quiet flat on the second floor with morning light, a lift, covered parking and a park across the road.";
+
+beforeAll(async () => {
+  t = await startTest();
+  make = maker(t);
+});
+afterAll(async () => {
+  await make.stop();
+  await t.stop();
+});
+
+test("a family with one phone is no case", async () => {
+  const [mother, son] = [await t.signIn("Mother"), await t.signIn("Son")];
+  await signedInFrom(mother, "198.51.100.1");
+  await signedInFrom(son, "198.51.100.1");
+  await findLinkedAccounts(make.worker);
+  expect(await cases(mother, son)).toEqual([]);
+});
+
+test("colleagues of one office are no case, whatever they share", async () => {
+  const [boss, clerk] = [await t.signIn("Boss"), await t.signIn("Clerk")];
+  const { rows: made } = await t.owner.query(
+    "insert into organisation (name, kind, created_by) values ('Shree Homes', 'builder', $1) returning id",
+    [boss.id],
+  );
+  for (const [person, role] of [
+    [boss, "owner"],
+    [clerk, "member"],
+  ] as const) {
+    await signedInFrom(person, "198.51.100.2");
+    await t.owner.query("insert into organisation_member (organisation_id, account_id, role) values ($1, $2, $3)", [
+      made[0].id,
+      person.id,
+      role,
+    ]);
+  }
+  const same = paper();
+  await make.document(boss, "title", same);
+  await make.document(clerk, "title", same);
+  await findLinkedAccounts(make.worker);
+  expect(await cases(boss, clerk)).toEqual([]);
+});
+
+test("a device and a paper together are one case for both accounts, and nothing is done to them", async () => {
+  const [one, two] = [await t.signIn("First name"), await t.signIn("Second name")];
+  const same = paper();
+  await make.document(one, "title", same);
+  await make.document(two, "title", same);
+  await findLinkedAccounts(make.worker);
+  // The paper alone has a signal of its own.
+  expect(await cases(one, two)).toEqual([]);
+  await signedInFrom(one, "198.51.100.3");
+  await signedInFrom(two, "198.51.100.3");
+  await findLinkedAccounts(make.worker);
+  await findLinkedAccounts(make.worker);
+  const found = await cases(one, two);
+  expect(found).toHaveLength(1);
+  expect(found[0]).toMatchObject({ score: 60, details: { reasons: ["device", "paper"] } });
+  expect(
+    await rows("select status from account where id = any($1) and status <> 'active'", [[one.id, two.id]]),
+  ).toEqual([]);
+
+  // A further reason comes to the open case, not beside it.
+  for (const person of [one, two]) {
+    const { offerId } = await make.live(person);
+    await t.owner.query("update offer set description = $2, updated_at = now() where id = $1", [offerId, TEXT]);
+  }
+  await findLinkedAccounts(make.worker);
+  const [grown, ...more] = await cases(one, two);
+  expect(more).toEqual([]);
+  expect(grown).toMatchObject({ score: 80, details: { reasons: ["device", "paper", "text"] } });
+
+  const [reviewer] = await make.reviewers();
+  const item = (await reviewer!.get("/staff/queues/signals")).body.items.find(
+    (row: { id: string }) => row.id === grown.id,
+  );
+  expect(item.score).toBe(80);
+  const said = await reviewer!.post(`/staff/signals/${grown.id}/decision`, {
+    reason: "Two brothers, both came in",
+    wrong: true,
+  });
+  expect(said.status).toBe(200);
+  await findLinkedAccounts(make.worker);
+  expect(await cases(one, two)).toHaveLength(1);
+});
+
+test("sellers of the same property may share its text and its deed", async () => {
+  const [one, two] = [await t.signIn("Broker one"), await t.signIn("Broker two")];
+  for (const person of [one, two]) await signedInFrom(person, "198.51.100.4");
+  const made = [await make.live(one), await make.live(two)];
+  await t.owner.query("update offer set description = $2, property_id = $3, updated_at = now() where id = any($1)", [
+    made.map((offer) => offer.offerId),
+    `${TEXT} Sold by two.`,
+    made[0]!.propertyId,
+  ]);
+  // The cards of the test people are all the same file.
+  await t.owner.query(
+    "update document set content_hash = sha256(id::text::bytea) where kind = 'identity' and account_id = any($1)",
+    [[one.id, two.id]],
+  );
+  await findLinkedAccounts(make.worker);
+  expect(await cases(one, two)).toEqual([]);
+});
+
+test("the look every three months shows what was wrong, and is noted", async () => {
+  const admin = await t.signIn("Admin");
+  await t.makeStaff(admin.id, "admin");
+  const { body } = await admin.get("/staff/signals/review");
+  expect(body.due).toBe(true);
+  expect(body.kinds.find((row: { kind: string }) => row.kind === "linked_accounts")).toMatchObject({
+    raised: 1,
+    decided: 1,
+    wrong: 1,
+  });
+  expect(body.reasons).toContainEqual({ reason: "paper", decided: 1, wrong: 1 });
+  await admin.post("/staff/signals/review", { reason: "Paper counts for less from now on" });
+  expect((await admin.get("/staff/signals/review")).body.due).toBe(false);
+});
