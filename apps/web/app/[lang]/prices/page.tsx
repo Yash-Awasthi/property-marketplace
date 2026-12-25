@@ -39,6 +39,7 @@ export default async function PricesPage({ params, searchParams }: PageProps<"/[
   const t = pick(lang);
   const top = Math.max(1, ...(prices?.items.map((row) => row.high ?? 0) ?? []));
   const percent = (value: number) => `${(value / top) * 100}%`;
+  const monthly = intent === "rent" ? t(" a month", ", हर महीने") : "";
   const link = (toIntent: string, toType: string, label: string) => (
     <a
       key={label}
@@ -111,8 +112,8 @@ export default async function PricesPage({ params, searchParams }: PageProps<"/[
         {prices && (
           <p className={ui.help}>
             {t(
-              `Per square foot. Low and high are the 25th and 75th percentiles. Figures need at least ${prices.minimum} different properties.`,
-              `प्रति वर्ग फुट। कम और अधिक 25वें और 75वें प्रतिशतक हैं। आँकड़ों के लिए कम से कम ${prices.minimum} अलग संपत्तियाँ चाहिए।`,
+              `Per square foot${monthly}. Low and high are the 25th and 75th percentiles. Figures need at least ${prices.minimum} different properties.`,
+              `प्रति वर्ग फुट${monthly}। कम और अधिक 25वें और 75वें प्रतिशतक हैं। आँकड़ों के लिए कम से कम ${prices.minimum} अलग संपत्तियाँ चाहिए।`,
             )}
           </p>
         )}

@@ -90,3 +90,39 @@ test("the loan calculator answers while typing", async ({ page }) => {
   await page.getByLabel("Years").fill("20");
   await expect(page.locator("#emi").getByRole("status")).toContainText("₹21,69");
 });
+
+test("a badge opens to show its date and what it does not prove", async ({ page }) => {
+  await page.goto("/en/search?intent=buy&type=home");
+  await page.locator("article a[href*='/property/']").first().click();
+  const badge = page.locator("details", { has: page.locator("summary", { hasText: /^Identity$/ }) }).first();
+  await badge.locator("summary").click();
+  await expect(badge).toContainText(/\d{4}/);
+  await expect(badge).toContainText("Does not prove that they own the property.");
+});
+
+test("a farmland page says who may buy it before any contact", async ({ page }) => {
+  await page.goto("/en/search?intent=buy&type=farmland");
+  await page.locator("article a[href*='/property/']").first().click();
+  await expect(page.getByRole("heading", { name: "Who may buy this farmland" })).toBeVisible();
+});
+
+test("the home page marks its examples and names the RERA guide for what it is", async ({ page }) => {
+  await page.goto("/en");
+  await expect(page.getByRole("table", { name: /^Example only/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: "How to check a RERA number" })).toHaveAttribute("href", "/en/rera");
+});
+
+test("a property can be removed on the comparison page", async ({ page }) => {
+  await page.goto("/en/search?intent=buy&type=home");
+  const links = page.locator("article a[href*='/property/']");
+  const ids: string[] = [];
+  for (const at of [0, 1]) ids.push((await links.nth(at).getAttribute("href"))!.split("/").pop()!);
+  await page.goto(`/en/compare?ids=${ids.join(",")}`);
+  await expect(page.locator("main")).not.toContainText("1970");
+  await page
+    .getByRole("button", { name: /^Remove / })
+    .first()
+    .click();
+  await expect(page).toHaveURL(new RegExp(`ids=${ids[1]}$`));
+  await expect(page.getByRole("button", { name: /^Remove / })).toHaveCount(1);
+});

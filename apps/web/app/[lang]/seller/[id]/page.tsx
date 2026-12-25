@@ -21,8 +21,10 @@ interface SellerPage {
     type: string;
     typedAddress: string;
     areaSqft: number;
+    checks: { kind: string }[];
   }[];
   checks: { kind: string; checkedAt: string; expiresAt: string | null }[];
+  rating: { average: number | null; count: number };
   reviews: { id: string; rating: number; body: string; reply: string | null; createdAt: string; author: string }[];
 }
 
@@ -32,15 +34,16 @@ export default async function Seller({ params }: PageProps<"/[lang]/seller/[id]"
   const seller = await loadOrNull<SellerPage>(`/sellers/${encodeURIComponent(id)}`, lang);
   if (!seller) notFound();
   const t = pick(lang);
+  const roles = [...new Set(seller.offers.map((offer) => offer.sellerRole))];
   return (
     <Page lang={lang} path={`/seller/${id}`}>
       <h1>{seller.name}</h1>
       <p className={ui.lead}>
-        {roleName(lang, seller.offers[0]!.sellerRole)}. {t("Member since", "सदस्य")} {day(seller.since, lang)}
+        {roles.map((role) => roleName(lang, role)).join(", ")}. {t("Member since", "सदस्य")} {day(seller.since, lang)}
       </p>
 
       <section className={ui.section}>
-        <h2>{t("Checks passed", "सही रही जाँचें")}</h2>
+        <h2>{t("Checks of this person", "इस व्यक्ति की जाँचें")}</h2>
         {seller.checks.length ? (
           <ul className={ui.items}>
             {seller.checks.map((check) => (
@@ -69,6 +72,10 @@ export default async function Seller({ params }: PageProps<"/[lang]/seller/[id]"
                 {typeName(lang, offer.type)}, {area(offer.areaSqft, lang)}
               </a>
               <p className={ui.help}>{offer.typedAddress}</p>
+              <p className={ui.help}>
+                {roleName(lang, offer.sellerRole)}. {t("Checked for this offer:", "इस प्रस्ताव के लिए जाँच:")}{" "}
+                {offer.checks.map((check) => checkName(lang, check.kind)).join(", ") || t("nothing yet", "अभी कुछ नहीं")}
+              </p>
             </li>
           ))}
         </ul>
@@ -76,6 +83,14 @@ export default async function Seller({ params }: PageProps<"/[lang]/seller/[id]"
 
       <section className={ui.section}>
         <h2>{t("Reviews after confirmed visits", "पक्की विज़िट के बाद की समीक्षाएँ")}</h2>
+        {seller.rating.count > 0 && (
+          <p>
+            {t(
+              `Rated ${seller.rating.average} of 5 by ${seller.rating.count}`,
+              `${seller.rating.count} लोगों की रेटिंग 5 में से ${seller.rating.average}`,
+            )}
+          </p>
+        )}
         {seller.reviews.length ? (
           <ul className={ui.items}>
             {seller.reviews.map((review) => (

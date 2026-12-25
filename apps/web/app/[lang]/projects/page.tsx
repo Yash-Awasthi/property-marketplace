@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Page } from "@/components/page";
 import ui from "@/components/ui.module.css";
+import { projectTitle } from "@/lib/copy";
 import { day, money } from "@/lib/format";
 import { load } from "@/lib/server-api";
 import { isLanguage } from "@/lib/site";
@@ -72,7 +73,6 @@ export default async function ProjectsPage({ params, searchParams }: PageProps<"
         ) : (
           <ul className={styles.list}>
             {data.items.map((item) => {
-              const name = (lang === "hi" && item.nameHi) || item.nameEn;
               const photo = item.photo?.[0];
               const link = `/${lang}/property/${item.id}`;
               return (
@@ -92,9 +92,9 @@ export default async function ProjectsPage({ params, searchParams }: PageProps<"
                     <span className={styles.photo}>{t("No photo", "फ़ोटो नहीं")}</span>
                   )}
                   <h2>
-                    <a href={link}>{name}</a>
+                    <a href={link}>{projectTitle(item)}</a>
                   </h2>
-                  <p>{item.typedAddress}</p>
+                  <p>{item.projectName ? item.typedAddress : (lang === "hi" && item.nameHi) || item.nameEn}</p>
                   <dl className={styles.facts}>
                     <dt>{t("Price from", "शुरुआती कीमत")}</dt>
                     <dd>{item.low ? money(item.low, lang) : t("not given", "नहीं दी गई")}</dd>

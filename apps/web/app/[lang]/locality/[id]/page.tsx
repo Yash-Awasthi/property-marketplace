@@ -69,7 +69,8 @@ export default async function LocalityPage({ params }: PageProps<"/[lang]/locali
                   <tr key={`${row.month}${row.type}${row.intent}`}>
                     <td>{month(row.month, lang)}</td>
                     <td>
-                      {typeName(lang, row.type)}, {row.intent === "sale" ? t("sale", "बिक्री") : t("rent", "किराया")}
+                      {typeName(lang, row.type)},{" "}
+                      {row.intent === "sale" ? t("sale", "बिक्री") : t("rent a month", "किराया प्रति माह")}
                     </td>
                     <td>{money(row.medianPaisePerSqft, lang, true)}</td>
                     <td>{row.recordCount}</td>
@@ -80,7 +81,10 @@ export default async function LocalityPage({ params }: PageProps<"/[lang]/locali
           </Scroll>
         ) : (
           <p>
-            {t("There are too few records here to show a fair price.", "सही कीमत दिखाने के लिए यहाँ अभी बहुत कम रिकॉर्ड हैं।")}
+            {t(
+              "There are too few records here to show an asking price.",
+              "माँगी गई कीमत दिखाने के लिए यहाँ अभी बहुत कम रिकॉर्ड हैं।",
+            )}
           </p>
         )}
       </section>
