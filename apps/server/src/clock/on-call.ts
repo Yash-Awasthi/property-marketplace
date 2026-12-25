@@ -20,6 +20,7 @@ export async function warnOnCall(db: Db, send = sendText, contact = env.ALERT_CO
     found.mapsThisMonth >= mapsPerMonth * 0.7 &&
       `${found.mapsThisMonth} of the ${mapsPerMonth} maps of this month are used`,
     env.BACKUP_DIR && (found.backupHours === null || found.backupHours > 26) && "the last backup is too old",
+    found.backupFaulty > 0 && "the last backup failed or lacks files",
   ].filter(Boolean);
   if (!wrong.length) return;
   const { rows } = await sql`

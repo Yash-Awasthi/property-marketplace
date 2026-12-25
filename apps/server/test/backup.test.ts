@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { appendFile, mkdir, mkdtemp, readdir, readFile, rm, stat, utimes, writeFile } from "node:fs/promises";
+import { appendFile, mkdir, mkdtemp, readdir, readFile, rename, rm, stat, utimes, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import pg from "pg";
@@ -8,6 +8,7 @@ import { backup, listBackups, makeBackupKeys, restore } from "../src/backup.ts";
 import { listDeletions } from "../src/clock.ts";
 import { encrypt, encryptFile, keyedHash } from "../src/crypto.ts";
 import { connect } from "../src/db.ts";
+import { HELD, MARKER, removeOrHold } from "../src/file-hold.ts";
 import { prepareJobs } from "../src/jobs.ts";
 import { migrate } from "../src/migrate.ts";
 import { seed } from "../src/seed.ts";
@@ -181,6 +182,8 @@ test("an account deleted after the backup is deleted again", { timeout: 60_000 }
   await ask(source, "update account set status = 'deleted', deleted_at = now(), phone_hash = null where id = $1", [
     late.id,
   ]);
+  // The one restored is an older one.
+  await run();
   const db = connect(url(source), 1);
   await listDeletions(db, dir);
   await db.destroy();
@@ -233,6 +236,123 @@ test("a file is copied once, and old backups go with the files only they need", 
   expect(await objects()).toHaveLength(3);
   const [noted] = await ask(source, "select details from system_run where name = 'backup'");
   expect(noted.details.id).toBe(next.id);
+});
+
+const noted = async () => (await ask(source, "select ran_at, error, details from system_run where name = 'backup'"))[0];
+
+test("a file removed or moved during a backup is still in it, and is gone afterwards", {
+  timeout: 60_000,
+}, async () => {
+  const gone = join(files, "public", "a", "removed.webp");
+  const moved = join(files, "public", "a", "moved.webp");
+  await writeFile(gone, "removed meanwhile");
+  await writeFile(moved, "moved meanwhile");
+  const made = await backup({
+    ownerUrl: url(source),
+    dir,
+    publicKey: keys.publicKey,
+    filesDir: files,
+    days: 35,
+    beforeFiles: async () => {
+      // Nobody waits: the place is free at once.
+      await removeOrHold(files, gone);
+      await expect(stat(gone)).rejects.toThrow();
+      await rename(moved, join(files, "private", "moved.webp"));
+      await expect(run()).rejects.toThrow("already running");
+    },
+  });
+  await expect(stat(join(files, HELD))).rejects.toThrow();
+  await expect(stat(join(files, MARKER))).rejects.toThrow();
+  const { filesDir } = await bring({ id: made.id });
+  expect(await readFile(join(filesDir, "public", "a", "removed.webp"), "utf8")).toBe("removed meanwhile");
+  expect(await readFile(join(filesDir, "private", "moved.webp"), "utf8")).toBe("moved meanwhile");
+  await rm(join(files, "private", "moved.webp"));
+});
+
+test("a mark left by a stopped backup holds nothing back for long", async () => {
+  const path = join(files, "public", "a", "stale.webp");
+  await writeFile(path, "x");
+  await writeFile(join(files, MARKER), "");
+  const long = new Date(Date.now() - 3_600_000);
+  await utimes(join(files, MARKER), long, long);
+  await removeOrHold(files, path);
+  await expect(stat(path)).rejects.toThrow();
+  await expect(stat(join(files, HELD))).rejects.toThrow();
+  await rm(join(files, MARKER));
+});
+
+test("files the database names and nobody has are listed, and the result is noted for the monitoring", {
+  timeout: 60_000,
+}, async () => {
+  const [lost] = await ask(
+    source,
+    "insert into document (account_id, kind, storage_key, state) values ($1, 'title', 'private/lost', 'ready') returning id",
+    [accountId],
+  );
+  const made = await run();
+  expect(made.missing).toContain("private/lost");
+  expect(made.missing).not.toContain("private/deed");
+  const good = await noted();
+  expect(good.details).toMatchObject({ id: made.id, result: "files missing", missing: made.missing.length });
+  expect(good.details.bytes).toBeGreaterThan(300_000);
+  expect(good.details.seconds).toBeGreaterThanOrEqual(0);
+
+  await expect(
+    backup({
+      ownerUrl: url(source),
+      dir,
+      publicKey: keys.publicKey,
+      filesDir: files,
+      days: 35,
+      beforeFiles: () => Promise.reject(new Error("the disk is gone")),
+    }),
+  ).rejects.toThrow("the disk is gone");
+  const failed = await noted();
+  // The age still counts from the last good one.
+  expect(failed.ran_at).toEqual(good.ran_at);
+  expect(failed).toMatchObject({ error: "the disk is gone", details: { id: made.id, result: "failed" } });
+  await expect(stat(join(files, MARKER))).rejects.toThrow();
+  await ask(source, "delete from document where id = $1", [lost.id]);
+});
+
+test("a restore that stops after any step goes on from there", { timeout: 240_000 }, async () => {
+  const before = await everything(source);
+  const { id } = await run();
+  const name = await database();
+  const filesDir = join(folder, name);
+  const stopped: string[] = [];
+  const again = () =>
+    restore({
+      ownerUrl: url(name),
+      dir,
+      privateKey: keys.privateKey,
+      filesDir,
+      id,
+      after: (step) => {
+        stopped.push(step);
+        throw new Error("stopped");
+      },
+    });
+  let done: Awaited<ReturnType<typeof again>> | undefined;
+  while (!done) {
+    done = await again().catch((error) => {
+      if (error.message !== "stopped") throw error;
+      return undefined;
+    });
+  }
+  // Each step ran once.
+  expect(new Set(stopped).size).toBe(stopped.length);
+  expect(stopped).toEqual(
+    expect.arrayContaining(["begun", "schema", "emptied", "table account", "sequences", "files", "deletions"]),
+  );
+  // Accounts from the list of deletions are the one intended difference.
+  const after = await everything(name);
+  expect(after.consent).toEqual(before.consent);
+  expect(after.document).toEqual(before.document);
+  expect(after.audit_event).toEqual(before.audit_event);
+  expect(await readFile(join(filesDir, "private", "deed"))).toEqual(await readFile(join(files, "private", "deed")));
+  expect(await ask(name, "select 1 from pg_namespace where nspname = 'restore'")).toEqual([]);
+  await expect(again()).rejects.toThrow("not empty");
 });
 
 test("keys are changed in place past a damaged value, and a second run finds nothing left", {
