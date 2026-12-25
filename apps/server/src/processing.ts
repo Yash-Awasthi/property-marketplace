@@ -1,16 +1,20 @@
 import { createHash } from "node:crypto";
 import { createReadStream } from "node:fs";
+import { readFile, writeFile } from "node:fs/promises";
 import exifr from "exifr";
+import type { Selectable } from "kysely";
 import sharp, { type Sharp } from "sharp";
 import { decryptFile, encryptFile, sha256 } from "./crypto.ts";
 import { type Db, now, sql, type Trx } from "./db.ts";
+import type { DB } from "./db-types.ts";
 import { env } from "./env.ts";
-import { load, move, pathOf, remove, save } from "./files.ts";
+import { inTemp, load, move, publicAddress, remove, save, withCopy, withOutput } from "./files.ts";
 import { hasAadhaarNumber, isAadhaarCard, isMasked } from "./identity-number.ts";
 import { enqueue } from "./jobs.ts";
 import { malwareIn } from "./malware.ts";
 import { cleanGlb, cleanMovie } from "./media-formats.ts";
 import { notify } from "./notify.ts";
+import { isMissing, STORE_DOWN } from "./object-store.ts";
 import { readPdf } from "./pdf.ts";
 import { evaluateOffer } from "./publishing.ts";
 import { coverCodes } from "./qr-code.ts";
@@ -18,7 +22,7 @@ import { readAnyWay, readText, showsContact } from "./read-text.ts";
 import { screenPictures, screenVideo, type Verdict } from "./screening.ts";
 import { switches } from "./settings.ts";
 import { recountStorage } from "./storage.ts";
-import { edge } from "./take-down.ts";
+import { addressesOf, edge } from "./take-down.ts";
 
 /** A reason the seller can act on. Anything else that goes wrong is tried again. */
 class Refused extends Error {}
@@ -38,7 +42,9 @@ const fromFile = <T>(work: Promise<T>): Promise<T> =>
 async function givenUp(db: Db, key: "mediaId" | "documentId", id: string) {
   const { rows } = await sql<{ tries: number }>`
     select coalesce(sum(retry_count + 1), 0)::int as tries from pgboss.job
-    where name like '%.process' and state <> 'created' and data ->> ${key} = ${id}`.execute(db);
+    where name like '%.process' and state <> 'created' and data ->> ${key} = ${id}
+      -- A try that failed because the file store was away says nothing about the file.
+      and coalesce(output ->> 'message', '') <> ${STORE_DOWN}`.execute(db);
   return rows[0]!.tries > TRIES;
 }
 
@@ -98,7 +104,7 @@ async function processImage(id: string, kind: keyof typeof WIDTHS, original: Buf
       .webp({ quality: 78 })
       .toBuffer({ resolveWithObject: true });
     await save(`${folder}/${id}/${made.width}.webp`, data);
-    variants.push({ width: made.width, height: made.height, url: `/v1/files/${id}/${made.width}.webp` });
+    variants.push({ width: made.width, height: made.height, url: publicAddress(id, `${made.width}.webp`) });
     if (wanted >= small.info.width) break;
   }
   return {
@@ -122,74 +128,86 @@ async function fingerprintOf(path: string): Promise<Buffer> {
   return hash.digest();
 }
 
+type Media = Selectable<DB["media"]>;
+type Processed = Awaited<ReturnType<typeof processImage>>;
+
+async function record(db: Db, item: Media, result: Processed, fingerprint: Buffer): Promise<void> {
+  const mediaId = item.id;
+  await db.transaction().execute(async (trx) => {
+    const offer = (column: "propertyId" | "sellerId") =>
+      trx.selectFrom("offer").where("id", "=", item.offerId).select(column);
+    // A copy on another property, or by another seller of the same one.
+    const copyOf = result.hash
+      ? await trx
+          .selectFrom("media")
+          .innerJoin("offer", "offer.id", "media.offerId")
+          .where("media.state", "=", "ready")
+          .where(sql<boolean>`media.picture_parts && ${hashParts(result.hash)}::int[]`)
+          .where((eb) =>
+            eb.or([eb("offer.propertyId", "!=", offer("propertyId")), eb("offer.sellerId", "!=", offer("sellerId"))]),
+          )
+          .where(sql<boolean>`bit_count((media.picture_hash # ${String(result.hash)}::bigint)::bit(64)) <= 3`)
+          .select("media.id")
+          .limit(1)
+          .executeTakeFirst()
+      : undefined;
+    const saved = await trx
+      .updateTable("media")
+      .set({
+        state: result.screening === "clear" ? "ready" : "checking",
+        screening: result.screening,
+        screenedAt: now,
+        rejectedReason: result.screening === "clear" ? null : "looked_at",
+        variants: JSON.stringify(result.variants),
+        publicKey: result.publicKey,
+        sha256: fingerprint,
+        pictureHash: result.hash ? sql<number>`${String(result.hash)}::bigint` : null,
+        privateDetails: JSON.stringify({ ...result.details, ...(copyOf && { copyOf: copyOf.id }) }),
+        ...(result.edited && { altered: true, alteredFound: true }),
+      })
+      .where("id", "=", mediaId)
+      .where("state", "=", "checking")
+      .returning("id")
+      .executeTakeFirst();
+    if (!saved) return;
+    if (result.screening === "clear") await readLater(trx, mediaId, item.kind);
+    await evaluateOffer(trx, item.offerId);
+  });
+}
+
 export async function processMedia(db: Db, mediaId: string): Promise<void> {
   const item = await db.selectFrom("media").where("id", "=", mediaId).selectAll().executeTakeFirst();
   // One that already waits for a person is not looked at again.
   if (item?.state !== "checking" || item.screening) return;
   const incoming = `incoming/${mediaId}`;
   try {
-    if (await malwareIn(pathOf(incoming))) throw new Refused("malware");
-    if (await givenUp(db, "mediaId", mediaId)) throw new Refused("unreadable");
-    let result: Awaited<ReturnType<typeof processImage>>;
-    if (item.kind === "photo" || item.kind === "photo_360" || item.kind === "floor_plan") {
-      result = await processImage(mediaId, item.kind, await load(incoming));
-    } else {
-      const name = item.kind === "model_3d" ? "model.glb" : "video.mp4";
-      const clean = item.kind === "model_3d" ? cleanGlb : cleanMovie;
-      const target = `hidden/${mediaId}/${name}`;
-      const problem = await clean(pathOf(incoming), pathOf(target));
-      if (problem) throw new Refused(problem);
-      // There is no check for 3D models, so a person looks at each one.
-      const screening: Verdict = item.kind === "model_3d" ? "waiting" : await screenVideo(pathOf(target));
-      if (screening === "bad") throw new Refused("not_suitable");
-      if (screening === "clear") {
-        await move(target, `public/${mediaId}/${name}`);
-        await remove(`hidden/${mediaId}`);
+    await withCopy(incoming, async (source) => {
+      if (await malwareIn(source)) throw new Refused("malware");
+      if (await givenUp(db, "mediaId", mediaId)) throw new Refused("unreadable");
+      let result: Awaited<ReturnType<typeof processImage>>;
+      if (item.kind === "photo" || item.kind === "photo_360" || item.kind === "floor_plan") {
+        result = await processImage(mediaId, item.kind, await readFile(source));
+      } else {
+        const name = item.kind === "model_3d" ? "model.glb" : "video.mp4";
+        const clean = item.kind === "model_3d" ? cleanGlb : cleanMovie;
+        const target = `hidden/${mediaId}/${name}`;
+        // There is no check for 3D models, so a person looks at each one.
+        let screening = "waiting" as Verdict;
+        const problem = await withOutput(target, async (path) => {
+          const found = await clean(source, path);
+          if (!found && item.kind !== "model_3d") screening = await screenVideo(path);
+          return found;
+        });
+        if (problem) throw new Refused(problem);
+        if (screening === "bad") throw new Refused("not_suitable");
+        if (screening === "clear") {
+          await move(target, `public/${mediaId}/${name}`);
+          await remove(`hidden/${mediaId}`);
+        }
+        const publicKey = publicAddress(mediaId, name);
+        result = { screening, variants: [], publicKey, hash: 0n, edited: false, details: null };
       }
-      const publicKey = `/v1/files/${mediaId}/${name}`;
-      result = { screening, variants: [], publicKey, hash: 0n, edited: false, details: null };
-    }
-    const fingerprint = await fingerprintOf(pathOf(incoming));
-
-    await db.transaction().execute(async (trx) => {
-      const offer = (column: "propertyId" | "sellerId") =>
-        trx.selectFrom("offer").where("id", "=", item.offerId).select(column);
-      // A copy on another property, or by another seller of the same one.
-      const copyOf = result.hash
-        ? await trx
-            .selectFrom("media")
-            .innerJoin("offer", "offer.id", "media.offerId")
-            .where("media.state", "=", "ready")
-            .where(sql<boolean>`media.picture_parts && ${hashParts(result.hash)}::int[]`)
-            .where((eb) =>
-              eb.or([eb("offer.propertyId", "!=", offer("propertyId")), eb("offer.sellerId", "!=", offer("sellerId"))]),
-            )
-            .where(sql<boolean>`bit_count((media.picture_hash # ${String(result.hash)}::bigint)::bit(64)) <= 3`)
-            .select("media.id")
-            .limit(1)
-            .executeTakeFirst()
-        : undefined;
-      const saved = await trx
-        .updateTable("media")
-        .set({
-          state: result.screening === "clear" ? "ready" : "checking",
-          screening: result.screening,
-          screenedAt: now,
-          rejectedReason: result.screening === "clear" ? null : "looked_at",
-          variants: JSON.stringify(result.variants),
-          publicKey: result.publicKey,
-          sha256: fingerprint,
-          pictureHash: result.hash ? sql<number>`${String(result.hash)}::bigint` : null,
-          privateDetails: JSON.stringify({ ...result.details, ...(copyOf && { copyOf: copyOf.id }) }),
-          ...(result.edited && { altered: true, alteredFound: true }),
-        })
-        .where("id", "=", mediaId)
-        .where("state", "=", "checking")
-        .returning("id")
-        .executeTakeFirst();
-      if (!saved) return;
-      if (result.screening === "clear") await readLater(trx, mediaId, item.kind);
-      await evaluateOffer(trx, item.offerId);
+      await record(db, item, result, await fingerprintOf(source));
     });
   } catch (error) {
     if (!(error instanceof Refused)) throw error;
@@ -239,7 +257,7 @@ export async function readPhoto(db: Db, mediaId: string): Promise<void> {
   const copies = (item.variants ?? []) as { width: number; url: string }[];
   const hide = async () => {
     await move(`public/${mediaId}`, `hidden/${mediaId}`);
-    await edge.purge(copies.map(({ url }) => env.SITE_URL + url)).catch(console.error);
+    await edge.purge(addressesOf(item)).catch(console.error);
   };
   // The job stopped between the refusal and the move.
   if (item.state === "rejected" && READ_REFUSALS.includes(item.rejectedReason ?? "")) return hide();
@@ -350,19 +368,17 @@ async function checkIdentity(kind: string, path: string, type: string, data: Buf
   return { covered, lookFirst };
 }
 
-export async function processDocument(db: Db, documentId: string): Promise<void> {
-  const item = await db.selectFrom("document").where("id", "=", documentId).selectAll().executeTakeFirst();
-  if (item?.state !== "checking") return;
-  const incoming = `incoming/${documentId}`;
-  const infected = await malwareIn(pathOf(incoming));
-  const data = await load(incoming);
+/** Looks at an uploaded paper and, when it may be kept, stores it encrypted. */
+async function checkPaper(db: Db, item: Selectable<DB["document"]>, path: string) {
+  const infected = await malwareIn(path);
+  const data = await readFile(path);
   let contentType = documentType(data);
   let refused = infected ? "malware" : !contentType ? "wrong_type" : null;
   let lookFirst = false;
   if (!refused) {
     try {
-      if (await givenUp(db, "documentId", documentId)) throw new Refused("unreadable");
-      const checked = await checkIdentity(item.kind, pathOf(incoming), contentType!, data);
+      if (await givenUp(db, "documentId", item.id)) throw new Refused("unreadable");
+      const checked = await checkIdentity(item.kind, path, contentType!, data);
       lookFirst = checked.lookFirst;
       let kept = checked.covered ?? data;
       if (checked.covered) contentType = "image/webp";
@@ -383,6 +399,14 @@ export async function processDocument(db: Db, documentId: string): Promise<void>
       refused = error.message;
     }
   }
+  return { data, contentType, refused, lookFirst };
+}
+
+export async function processDocument(db: Db, documentId: string): Promise<void> {
+  const item = await db.selectFrom("document").where("id", "=", documentId).selectAll().executeTakeFirst();
+  if (item?.state !== "checking") return;
+  const incoming = `incoming/${documentId}`;
+  const { data, contentType, refused, lookFirst } = await withCopy(incoming, (path) => checkPaper(db, item, path));
   const state = await db.transaction().execute(async (trx) => {
     const changed = await trx
       .updateTable("document")
@@ -424,16 +448,21 @@ export async function checkStoredCard(db: Db, documentId: string, act: boolean):
         or exists (select 1 from complaint_file f where f.document_id = document.id)`.as("held"),
     ])
     .executeTakeFirstOrThrow();
-  const stored = await load(item.storageKey).catch(() => null);
+  const stored = await load(item.storageKey).catch((error) => {
+    if (isMissing(error)) return null;
+    throw error;
+  });
   if (!stored) return "missing";
-  const plain = `incoming/stored-${documentId}`;
   let covered: Buffer | null;
   try {
     const data = decryptFile(stored);
     const type = documentType(data);
     if (!type) return "unreadable";
-    await save(plain, data);
-    covered = (await checkIdentity("identity", pathOf(plain), type, data)).covered;
+    // Opened only in a folder of this server, never in the shared store.
+    covered = await inTemp(async (path) => {
+      await writeFile(path, data);
+      return (await checkIdentity("identity", path, type, data)).covered;
+    });
   } catch (error) {
     if (!(error instanceof Refused)) return "unreadable";
     // A masked card from the time when they were taken stays until its own end.
@@ -441,8 +470,6 @@ export async function checkStoredCard(db: Db, documentId: string, act: boolean):
     if (item.held) return "held";
     if (act) await refuseStored(db, documentId, item);
     return "deleted";
-  } finally {
-    await remove(plain);
   }
   if (!covered) return "clean";
   if (act) {

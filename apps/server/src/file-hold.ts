@@ -7,7 +7,7 @@ export const HELD = ".removed";
 export const MARKER = ".backup-running";
 const BEAT = 30_000;
 /** A backup that stopped without a word holds nothing back after this. */
-const STALE = 5 * 60_000;
+export const STALE = 5 * 60_000;
 
 /**
  * While a backup runs, a removed file is only set aside. Its place is free at once, nobody waits,

@@ -13,7 +13,7 @@ import {
 } from "node:crypto";
 import { createReadStream, createWriteStream } from "node:fs";
 import { mkdir, open, readdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
-import { dirname, join, relative, resolve, sep } from "node:path";
+import { dirname, join, resolve, sep } from "node:path";
 import { Readable, Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { createGunzip, createGzip } from "node:zlib";
@@ -22,9 +22,12 @@ import { from as copyFrom, to as copyTo } from "pg-copy-streams";
 import { HELD, holdFiles, MARKER } from "./file-hold.ts";
 import { mediaJob, prepareJobs, startJobs, stopJobs } from "./jobs.ts";
 import { migrate } from "./migrate.ts";
+import { folderStore, isMissing as gone, type Store } from "./object-store.ts";
 import { KEPT_FILES } from "./settings.ts";
 
 const MARK = Buffer.from("NKB1");
+/** The note of the file move, which belongs to one server and is not a file of the site. */
+const MOVED = ".moved";
 const PADDING = { padding: constants.RSA_PKCS1_OAEP_PADDING, oaepHash: "sha256" } as const;
 const WRAPPED = 512;
 const HEAD = MARK.length + WRAPPED + 12;
@@ -178,7 +181,7 @@ async function namedFiles(client: pg.Client): Promise<string[][]> {
        select distinct m.id || '/' || regexp_replace(u.url, '^.*/', '') as file
        from media m, lateral (
          select v ->> 'url' as url from jsonb_array_elements(m.variants) v union all select m.public_key) u
-       where u.url like '/v1/files/%' and (m.state = 'ready' or (m.state = 'checking' and m.screening is not null)
+       where u.url like '%/' || m.id || '/%' and (m.state = 'ready' or (m.state = 'checking' and m.screening is not null)
          or (m.hidden_until is not null and m.rejected_reason = 'hidden_by_staff') or m.rejected_reason = any($1))
      ) named
      union all select array[storage_key] from recording where storage_key is not null
@@ -188,42 +191,26 @@ async function namedFiles(client: pg.Client): Promise<string[][]> {
   return rows.map((row) => row.places);
 }
 
-const gone = (error: unknown) => (error as { code?: string }).code === "ENOENT";
-
-async function* walk(folder: string): AsyncGenerator<string> {
-  const entries = await readdir(folder, { withFileTypes: true }).catch((error) => {
-    if (gone(error)) return [];
-    throw error;
-  });
-  for (const entry of entries) {
-    const path = join(folder, entry.name);
-    if (entry.isDirectory()) yield* walk(path);
-    else yield path;
-  }
-}
-
 type Stored = Map<string, Manifest["files"][number]>;
 
 /** Adds every file not yet seen, also those set aside during this backup, under the name it had. */
-async function copyFiles(root: string, dir: string, key: KeyObject, stored: Stored) {
-  for await (const path of walk(root)) {
-    const parts = relative(root, path).split(sep);
-    const name = (parts[0] === HELD ? parts.slice(2) : parts).join("/");
-    if (name === MARKER || stored.has(name)) continue;
-    const info = await stat(path).catch(() => null);
-    if (!info) continue;
-    // Files never change after they are written, so the same path, size and time is the same file.
-    const object = createHash("sha256")
-      .update(`${name}|${info.size}|${Math.floor(info.mtimeMs)}`)
-      .digest("hex");
-    const target = join(dir, "objects", object);
-    try {
-      if (!(await exists(target))) await lockTo(target, object, key, createReadStream(path));
-      stored.set(name, { path: name, object, size: info.size });
-    } catch (error) {
-      // Moved while it was read. The next look finds it in its new place.
-      if (!gone(error)) throw error;
-      await rm(`${target}.part`, { force: true });
+async function copyFiles(sources: Store[], dir: string, key: KeyObject, stored: Stored) {
+  for (const source of sources) {
+    for await (const { key: path, size, at } of source.list()) {
+      const parts = path.split("/");
+      const name = (parts[0] === HELD ? parts.slice(2) : parts).join("/");
+      if (name === MARKER || name === MOVED || stored.has(name)) continue;
+      // Files never change after they are written, so the same path, size and time is the same file.
+      const object = createHash("sha256").update(`${name}|${size}|${at.getTime()}`).digest("hex");
+      const target = join(dir, "objects", object);
+      try {
+        if (!(await exists(target))) await lockTo(target, object, key, await source.open(path));
+        stored.set(name, { path: name, object, size });
+      } catch (error) {
+        // Moved while it was read. The next look finds it in its new place.
+        if (!gone(error)) throw error;
+        await rm(`${target}.part`, { force: true });
+      }
     }
   }
 }
@@ -231,11 +218,11 @@ async function copyFiles(root: string, dir: string, key: KeyObject, stored: Stor
 const notIn = (stored: Stored) => (places: string[]) => !places.some((place) => stored.has(place));
 
 /** Copies the files and says which of those the database names are not there. */
-async function collect(client: pg.Client, named: string[][], root: string, dir: string, key: KeyObject) {
+async function collect(client: pg.Client, named: string[][], sources: Store[], dir: string, key: KeyObject) {
   const stored: Stored = new Map();
-  await copyFiles(root, dir, key, stored);
+  await copyFiles(sources, dir, key, stored);
   // A file that moved behind the first look is found by the second.
-  await copyFiles(root, dir, key, stored);
+  await copyFiles(sources, dir, key, stored);
   let missing = named.filter(notIn(stored));
   if (missing.length) {
     // Not a fault if it was already being removed when the backup began.
@@ -256,6 +243,8 @@ export async function backup(options: {
   dir: string;
   publicKey: string;
   filesDir: string;
+  /** The shared store, when the site uses one. Its files are copied one by one, then what is still in the folder. */
+  store?: Store | null;
   days: number;
   /** For tests: between reading the database and copying the files. */
   beforeFiles?: () => Promise<void>;
@@ -274,9 +263,11 @@ export async function backup(options: {
       await mkdir(join(options.dir, "objects"), { recursive: true });
       await mkdir(run, { recursive: true });
       const release = await holdFiles(root);
+      let releaseStore: (() => Promise<void>) | undefined;
       let manifest: Manifest;
       let missing: string[];
       try {
+        releaseStore = await options.store?.hold();
         await client.query("begin isolation level repeatable read read only");
         const { rows: shared } = await client.query("select pg_export_snapshot() as id");
         const { rows: migrations } = await client.query("select name, checksum from schema_migration order by name");
@@ -293,11 +284,13 @@ export async function backup(options: {
         // The database is let go before the files, which take the longest.
         await client.query("commit");
         await options.beforeFiles?.();
-        const found = await collect(client, named, root, options.dir, key);
+        const sources = [...(options.store ? [options.store] : []), folderStore(root)];
+        const found = await collect(client, named, sources, options.dir, key);
         manifest = { id, migrations, tables, sequences, files: found.files };
         missing = found.missing;
       } finally {
         await release();
+        await releaseStore?.();
       }
       // Readable without the private key, so old files can be cleaned. The names say nothing.
       await writeFile(join(run, "objects"), manifest.files.map((file) => file.object).join("\n"), { flush: true });
@@ -458,6 +451,8 @@ export async function restore(options: {
   dir: string;
   privateKey: string;
   filesDir: string;
+  /** Where the files go when the site uses the shared store. It must be empty at the start. */
+  store?: Store | null;
   id?: string;
   /** For tests: called after each noted step. */
   after?: (step: string) => void;
@@ -480,6 +475,7 @@ export async function restore(options: {
     } else {
       if (used) throw new Error("The database is not empty");
       if ((await readdir(files).catch(() => [])).length) throw new Error("The files folder is not empty");
+      if (options.store && !(await options.store.list().next()).done) throw new Error("The file store is not empty");
     }
     const noted = done.get("begun")?.id;
     if (noted && options.id && options.id !== noted) {
@@ -569,7 +565,12 @@ export async function restore(options: {
         await mkdir(opened, { recursive: true });
         await writeFile(placed, "");
       }
-      if (await exists(opened)) {
+      if (options.store && (await exists(opened))) {
+        for await (const file of folderStore(opened).list()) {
+          await options.store.put(file.key, { path: join(opened, file.key) });
+        }
+        await rm(opened, { recursive: true, force: true });
+      } else if (await exists(opened)) {
         await rm(files, { recursive: true, force: true });
         await rename(opened, files);
       }

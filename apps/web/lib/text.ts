@@ -1,3 +1,4 @@
+import { day } from "./format";
 import type { Language } from "./site";
 
 /** Keeps both languages side by side, so neither can be forgotten. */
@@ -6,11 +7,27 @@ const PICKS: Record<Language, Pick> = { en: (en) => en, hi: (_en, hi) => hi };
 /** The same function each time, so effects that use it do not run again. */
 export const pick = (lang: Language): Pick => PICKS[lang];
 
-type Pair = readonly [en: string, hi: string];
-const label = (table: Record<string, Pair>) => (lang: Language, key: string) => {
+export type Pair = readonly [en: string, hi: string];
+export const label = (table: Record<string, Pair>) => (lang: Language, key: string) => {
   const pair = Object.hasOwn(table, key) ? table[key] : undefined;
   return pair ? pair[lang === "hi" ? 1 : 0] : key;
 };
+
+export const fileKind = label({
+  photo: ["Photo", "फ़ोटो"],
+  video: ["Video", "वीडियो"],
+  photo_360: ["360 view", "360 व्यू"],
+  video_360: ["360 video", "360 वीडियो"],
+  model_3d: ["3D model", "3D मॉडल"],
+  floor_plan: ["Floor plan", "फ़्लोर प्लान"],
+  hosted_tour: ["Virtual tour", "वर्चुअल टूर"],
+});
+
+/** The server names the photos of a site visit in English. All other names are typed by people. */
+export function photoLabel(lang: Language, text: string): string {
+  const visit = lang === "hi" && /^Staff visit, (.+), staff (\w+)$/.exec(text);
+  return visit ? `कर्मचारी की विज़िट, ${day(visit[1]!, lang)}, कर्मचारी ${visit[2]}` : text;
+}
 
 export const TYPES = {
   home: ["House", "मकान"],

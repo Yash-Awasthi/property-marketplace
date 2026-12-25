@@ -1,7 +1,7 @@
-import { rename, writeFile } from "node:fs/promises";
 import pg from "pg";
 import { decrypt, decryptFile, encrypt, encryptFile, keyedHash, needsNewKey } from "./crypto.ts";
-import { load, pathOf } from "./files.ts";
+import { load, replace } from "./files.ts";
+import { StoreDown } from "./object-store.ts";
 import { settings } from "./settings.ts";
 
 const BATCH = 500;
@@ -69,7 +69,10 @@ export async function rotate(ownerUrl: string) {
       if (!rows.length) break;
       after = rows.at(-1).id;
       for (const row of rows) {
-        const data = await load(row.storage_key).catch(() => null);
+        const data = await load(row.storage_key).catch((error) => {
+          if (error instanceof StoreDown) throw error;
+          return null;
+        });
         if (!data) {
           done.missing++;
           continue;
@@ -80,10 +83,7 @@ export async function rotate(ownerUrl: string) {
           done.unreadable++;
           continue;
         }
-        const path = pathOf(row.storage_key);
-        // Replaced in one step, so a power cut leaves the old file or the new one.
-        await writeFile(`${path}.new`, encryptFile(plain), { flush: true });
-        await rename(`${path}.new`, path);
+        await replace(row.storage_key, encryptFile(plain));
         done.papers++;
       }
     }

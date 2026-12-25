@@ -7,10 +7,7 @@ import { move, remove } from "./files.ts";
 import { notify } from "./notify.ts";
 import { evaluateSeller, setStatus } from "./publishing.ts";
 import { RULES } from "./retention.ts";
-import { type AfterCommit, removeMedia } from "./take-down.ts";
-
-/** Public files of an account that waits are moved here, where no address reaches them. */
-const AWAY = "leaving";
+import { type AfterCommit, AWAY, addressesOf, edge, orSettle, removeMedia } from "./take-down.ts";
 
 async function mediaOf(trx: Trx, accountId: string) {
   const { rows } = await sql<{ id: string }>`
@@ -32,9 +29,17 @@ export async function hideAccount(trx: Trx, accountId: string): Promise<AfterCom
   await evaluateSeller(trx, accountId);
   await closePages(trx, accountId);
   const media = await mediaOf(trx, accountId);
+  const addresses = await addressesFor(trx, media);
   return async () => {
-    for (const id of media) await move(`public/${id}`, `${AWAY}/${id}`);
+    for (const id of media) await orSettle(id, [], () => move(`public/${id}`, `${AWAY}/${id}`));
+    if (addresses.length) await edge.purge(addresses).catch(console.error);
   };
+}
+
+async function addressesFor(trx: Trx, ids: string[]) {
+  if (!ids.length) return [];
+  const rows = await trx.selectFrom("media").where("id", "in", ids).select(["variants", "publicKey"]).execute();
+  return rows.flatMap(addressesOf);
 }
 
 /** The person signed in again, which cleared delete_after. */
@@ -68,9 +73,12 @@ async function removeFiles(trx: Trx, accountId: string): Promise<AfterCommit> {
         .where("id", "=", id)
         .where((eb) => eb.or([eb("rejectedReason", "is", null), eb("rejectedReason", "=", "hidden_by_staff")]))
         .execute();
+      const addresses = await addressesFor(trx, [id]);
       work.push(async () => {
-        await move(`public/${id}`, `held/${id}`);
-        await move(`hidden/${id}`, `held/${id}`);
+        await orSettle(id, [], async () => {
+          for (const folder of ["public", "hidden"]) await move(`${folder}/${id}`, `held/${id}`);
+        });
+        if (addresses.length) await edge.purge(addresses).catch(console.error);
       });
     }
   }

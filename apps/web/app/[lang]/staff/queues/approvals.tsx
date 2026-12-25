@@ -1,6 +1,7 @@
 "use client";
 
 import type { Language } from "@/lib/site";
+import { subjectName } from "@/lib/staff-text";
 import { pick } from "@/lib/text";
 import { Decide } from "../decide";
 import { Facts, type Row } from "./complaints";
@@ -44,7 +45,7 @@ export function ApprovalRow({
         rows={[
           [t("Asked by", "किसने माँगा"), row.requester],
           [t("Reason", "कारण"), row.reason],
-          [t("About", "किस बारे में"), `${row.subjectType} ${row.subjectId}`],
+          [t("About", "किस बारे में"), `${subjectName(lang, row.subjectType)} ${row.subjectId}`],
         ]}
       />
       {row.requestedBy === myId ? (
