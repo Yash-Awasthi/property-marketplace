@@ -2,6 +2,7 @@ import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { sql } from "../../db.ts";
 import { idParam, signedIn } from "../../http.ts";
+import { sellsAs } from "../../office.ts";
 import { cursor, exactTime, page, search } from "../../pages.ts";
 import { fullOffer } from "./shared.ts";
 
@@ -14,18 +15,23 @@ export async function list(app: FastifyInstance) {
     property: z.uuid().optional(),
     state: z.enum(["draft", "checking", "live", "paused", "closed", "expired", "removed"]).optional(),
     q: search,
+    /** The own ones only, or also those of the office. */
+    whose: z.enum(["own", "office"]).default("office"),
   });
 
   app.get("/me/offers", async (request) => {
     const person = signedIn(request);
-    const { limit, after, property, state, q } = listInput.parse(request.query);
+    const { limit, after, property, state, q, whose } = listInput.parse(request.query);
     const rows = await db
       .selectFrom("offer")
       .innerJoin("property", "property.id", "offer.propertyId")
       .innerJoin("locality", "locality.id", "property.localityId")
-      .where("offer.sellerId", "=", person.id)
+      .innerJoin("account", "account.id", "offer.sellerId")
+      .where(whose === "own" ? sql<boolean>`offer.seller_id = ${person.id}` : sellsAs("offer", person.id, "list"))
       .select((eb) => [
         "offer.id",
+        "offer.sellerId",
+        "account.displayName as sellerName",
         "offer.propertyId",
         "offer.intent",
         "offer.status",

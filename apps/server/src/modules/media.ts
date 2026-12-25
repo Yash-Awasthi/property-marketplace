@@ -13,6 +13,7 @@ import { change, idParam, languageOf, limit, signedIn, staff } from "../http.ts"
 import { enqueue, mediaJob } from "../jobs.ts";
 import { notify } from "../notify.ts";
 import { StoreDown } from "../object-store.ts";
+import { leads, sellsAs } from "../office.ts";
 import { pageCount, pagePicture } from "../paper-pages.ts";
 import { readLater } from "../processing.ts";
 import { offerChanged } from "../public-change.ts";
@@ -163,7 +164,7 @@ export async function media(app: FastifyInstance) {
         ])
         .executeTakeFirstOrThrow();
       if (count >= mostFiles) throw new AppError("FILE_REFUSED", { extra: { mostFiles } });
-      if (!hostedUrl) await reserve(trx, person.id, body.bytes);
+      if (!hostedUrl) await reserve(trx, offer.sellerId, body.bytes);
       // A tour address that staff have not seen yet waits for them.
       const seen =
         hostedUrl && !switches.peopleLookFirst
@@ -338,7 +339,7 @@ export async function media(app: FastifyInstance) {
 
   const uploadParams = z.object({ table: z.enum(["media", "document"]), id: z.uuid() });
 
-  /** The upload must belong to this person. Media belongs to the seller of its offer. */
+  /** The upload must belong to this person. Media belongs to the seller of its offer and their office. */
   const findUpload = (personId: string, table: "media" | "document", id: string) =>
     asAccount(db, personId, async (trx) => {
       const row =
@@ -353,7 +354,12 @@ export async function media(app: FastifyInstance) {
               .selectFrom("media")
               .innerJoin("offer", "offer.id", "media.offerId")
               .where("media.id", "=", id)
-              .where((eb) => eb(eb.fn.coalesce("media.addedBy", "offer.sellerId"), "=", personId))
+              .where((eb) =>
+                eb.or([
+                  eb("media.addedBy", "=", personId),
+                  eb.and([eb("media.addedBy", "is", null), sellsAs("offer", personId, "list")]),
+                ]),
+              )
               .select(["media.state", "media.bytes", "media.uploadedBytes"])
               .executeTakeFirst();
       if (!row) throw new AppError("NOT_FOUND");
@@ -643,6 +649,7 @@ export async function media(app: FastifyInstance) {
       .selectFrom("verification")
       .where("accountId", "=", person.id)
       .select(["id", "kind", "provider", "result", "note", "checkedAt", "expiresAt", "createdAt"])
+      .select(sql<boolean>`organisation_id is not null`.as("forOffice"))
       .orderBy("createdAt", "desc")
       .limit(50)
       .execute();
@@ -655,6 +662,8 @@ export async function media(app: FastifyInstance) {
         kind: z.enum(["identity", "rera_agent", "rera_project", "business"]),
         documentId: z.uuid(),
         reference: z.string().trim().max(60).optional(),
+        /** A registration of the office, which stays with it. */
+        forOffice: z.boolean().default(false),
       })
       .parse(request.body);
     if (NUMBERED.has(body.kind) && !body.reference) {
@@ -665,6 +674,8 @@ export async function media(app: FastifyInstance) {
     }
     if (body.reference && NUMBERED.has(body.kind)) await knownFormat(db, body.kind, body.reference);
     const saved = await change(request, async (trx, person) => {
+      const organisationId = body.forOffice ? await leads(trx, person.id) : null;
+      if (body.forOffice && (!organisationId || body.kind === "identity")) throw new AppError("OFFICE_RIGHT");
       const document = await trx
         .selectFrom("document")
         .where("id", "=", body.documentId)
@@ -677,6 +688,7 @@ export async function media(app: FastifyInstance) {
         .selectFrom("verification")
         .where("accountId", "=", person.id)
         .where("kind", "=", body.kind)
+        .where(sql<boolean>`organisation_id is not distinct from ${organisationId}::uuid`)
         .where("result", "=", "pending")
         .select(["id", "documentId"])
         .forUpdate()
@@ -701,6 +713,7 @@ export async function media(app: FastifyInstance) {
         .insertInto("verification")
         .values({
           accountId: person.id,
+          organisationId,
           kind: body.kind,
           provider: "document_review",
           documentId: document.id,

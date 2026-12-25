@@ -137,7 +137,7 @@ export async function changeProperty(
   checkVersion(request, offer.version);
   if (!(OPEN as readonly string[]).includes(offer.status)) throw new AppError("WRONG_STEP");
   const property = await load(trx, offer.propertyId);
-  await refuseShared(trx, property, person.id);
+  await refuseShared(trx, property, offer.sellerId);
 
   const merged: Record<string, unknown> = { ...asInput(property), ...change };
   if (merged.boundary === null) delete merged.boundary;

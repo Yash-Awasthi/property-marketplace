@@ -3,6 +3,7 @@
  * the ranking policy repeats them, and a test compares the two. Payment is not a factor.
  */
 import { type RawBuilder, sql } from "../../db.ts";
+import { speaksFor } from "../../office.ts";
 import { settings } from "../../settings.ts";
 import { type Filters, reach } from "./filters.ts";
 
@@ -77,7 +78,7 @@ export function published(input: Filters): RawBuilder<unknown> {
   return sql`proof as (
       select f.id, v.kind from found f
       join offer o on o.property_id = f.id and o.status = 'live'
-      join verification v on v.account_id = o.seller_id
+      join verification v on ${speaksFor}
       where v.result = 'passed' and v.revoked_at is null and (v.expires_at is null or v.expires_at > now())
         and (v.kind = 'identity' or (o.seller_role = 'broker' and v.kind = 'rera_agent')
           or (o.seller_role = 'builder' and v.kind in ('business', 'rera_project')))
@@ -127,7 +128,7 @@ export function published(input: Filters): RawBuilder<unknown> {
 /** Kept for one release behind the switch `publishedOrder`: only the latest confirmed are ranked. */
 export const before: RawBuilder<unknown> = sql`latest as (
       select f.*,
-        (p.location_from = 'site_visit')::int + (select count(distinct v.kind) from offer o join verification v on v.account_id = o.seller_id
+        (p.location_from = 'site_visit')::int + (select count(distinct v.kind) from offer o join verification v on ${speaksFor}
           where o.property_id = f.id and o.status = 'live' and v.result = 'passed' and (v.expires_at is null or v.expires_at > now()))::int as checks,
         (select count(*) from jsonb_object_keys(p.details)) as facts
       from found f join property p on p.id = f.id

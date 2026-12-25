@@ -245,11 +245,13 @@ export async function startCheckCall(trx: Trx, person: Person, checkId: string, 
 }
 
 /** The seller's latest word on whether a buyer needs an identity check too. It stands in the chat for both to see. */
-export async function sellerAsksIdentity(trx: Trx, conversationId: string, sellerId: string): Promise<boolean> {
+export async function sellerAsksIdentity(trx: Trx, conversationId: string): Promise<boolean> {
   const row = await trx
     .selectFrom("message")
+    .innerJoin("conversation", "conversation.id", "message.conversationId")
     .where("conversationId", "=", conversationId)
-    .where("senderId", "=", sellerId)
+    // Also the word of a seller who handed the chat over.
+    .whereRef("senderId", "!=", "conversation.buyerId")
     .where(sql<boolean>`details ->> 'identityForCalls' is not null`)
     .select(sql<boolean>`(details ->> 'identityForCalls')::boolean`.as("asked"))
     .orderBy("sequence", "desc")

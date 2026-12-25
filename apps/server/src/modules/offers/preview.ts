@@ -1,4 +1,5 @@
 /** The page of a property as a buyer would see it if this offer were public now. */
+import { asSystem } from "../../acting.ts";
 import { asAccount, type Db, sql } from "../../db.ts";
 import type { Person } from "../../http.ts";
 import { numberKey } from "../../names.ts";
@@ -18,15 +19,22 @@ type Identity = {
 
 /** The passed checks a buyer sees beside this seller. */
 async function checksOf(db: Db, offer: Full, projectNumber: string | undefined) {
-  const rows = await db
-    .selectFrom("verification")
-    .where("accountId", "=", offer.sellerId)
-    .where("revokedAt", "is", null)
-    .where("result", "=", "passed")
-    .where(sql<boolean>`coalesce(expires_at > now(), true)`)
-    .select(["kind", "provider", "checkedAt", "expiresAt", "reference"])
-    .orderBy("kind")
-    .execute();
+  const rows = await asSystem(() =>
+    db
+      .selectFrom("verification")
+      .where((eb) =>
+        eb.or([
+          eb.and([eb("accountId", "=", offer.sellerId), eb("organisationId", "is", null)]),
+          ...(offer.organisationId ? [eb("organisationId", "=", offer.organisationId)] : []),
+        ]),
+      )
+      .where("revokedAt", "is", null)
+      .where("result", "=", "passed")
+      .where(sql<boolean>`coalesce(expires_at > now(), true)`)
+      .select(["kind", "provider", "checkedAt", "expiresAt", "reference"])
+      .orderBy("kind")
+      .execute(),
+  );
   const role = offer.sellerRole;
   return rows
     .filter(({ kind, reference }) => {

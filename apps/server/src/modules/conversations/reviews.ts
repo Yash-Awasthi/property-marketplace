@@ -5,7 +5,7 @@ import { AppError } from "../../errors.ts";
 import { change, idParam, signedIn } from "../../http.ts";
 import { sellerChanged } from "../../public-change.ts";
 import { textProblems } from "../../words.ts";
-import { member } from "./shared.ts";
+import { member, refuseColleague } from "./shared.ts";
 
 /** A review and a reply are public, so they pass the same word check as an offer. */
 function checkWords(field: "body" | "reply", text: string) {
@@ -31,6 +31,7 @@ export function reviews(app: FastifyInstance) {
       const visit = await trx.selectFrom("visit").where("id", "=", id).selectAll().executeTakeFirst();
       if (!visit) throw new AppError("NOT_FOUND");
       const conversation = await member(trx, person, visit.conversationId);
+      refuseColleague(conversation);
       if (visit.status !== "completed") throw new AppError("WRONG_STEP");
       const row = await trx
         .insertInto("review")

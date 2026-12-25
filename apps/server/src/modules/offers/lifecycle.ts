@@ -238,11 +238,11 @@ export async function lifecycle(app: FastifyInstance) {
     return change(request, async (trx, person) => {
       const offer = await ownOffer(trx, person, id);
       if (offer.status !== "closed" && offer.status !== "expired") throw new AppError("WRONG_STEP");
-      await lock(trx, `offer|${offer.propertyId}|${person.id}|${offer.intent}`);
+      await lock(trx, `offer|${offer.propertyId}|${offer.sellerId}|${offer.intent}`);
       const other = await trx
         .selectFrom("offer")
         .where("propertyId", "=", offer.propertyId)
-        .where("sellerId", "=", person.id)
+        .where("sellerId", "=", offer.sellerId)
         .where("intent", "=", offer.intent)
         .where("status", "in", [...OPEN])
         .select("id")

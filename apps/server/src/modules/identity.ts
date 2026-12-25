@@ -13,6 +13,7 @@ import { signIn } from "./identity/sign-in.ts";
 
 export { PURPOSES } from "./identity/consents.ts";
 export { freshUntil } from "./identity/fresh.ts";
+export { checkName } from "./identity/profile.ts";
 export { accountOf, browserKnows, contact, ownContact, startSession } from "./identity/shared.ts";
 
 export async function identity(app: FastifyInstance) {

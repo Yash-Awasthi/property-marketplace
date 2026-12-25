@@ -8,6 +8,7 @@ import { AppError } from "../../errors.ts";
 import { change, idParam, staff } from "../../http.ts";
 import { mergeProperties, undoMerge } from "../../merging.ts";
 import { notify } from "../../notify.ts";
+import { worksInOffice } from "../../office.ts";
 import { setStatus } from "../../publishing.ts";
 import { recordSecurity } from "../../security.ts";
 import { lift, restrict } from "../../standing.ts";
@@ -157,6 +158,8 @@ export function approvals(app: FastifyInstance) {
         else await restrict(trx, approval.subjectId, { ...change, review: false });
       } else if (approval.action.startsWith("role.grant.")) {
         const role = approval.action.slice("role.grant.".length) as RoleName;
+        // Staff decide about offices, so nobody is both.
+        if (await worksInOffice(trx, approval.subjectId)) throw new AppError("IN_OFFICE");
         await trx
           .insertInto("accountRole")
           .values({ accountId: approval.subjectId, role, grantedBy: approval.requestedBy })

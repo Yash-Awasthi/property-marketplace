@@ -6,15 +6,33 @@ import { AppError } from "../../errors.ts";
 import type { Person } from "../../http.ts";
 import { enqueue } from "../../jobs.ts";
 import { announce } from "../../live.ts";
+import { officeFor, sellerSide } from "../../office.ts";
 import { warningFor } from "../../words.ts";
 
 /** Loads a conversation the person belongs to. Row rules hide every other one. */
 export async function member(trx: Trx, person: Person, id: string) {
   const row = await trx.selectFrom("conversation").where("id", "=", id).selectAll().executeTakeFirst();
-  if (!row || (row.buyerId !== person.id && row.sellerId !== person.id)) throw new AppError("NOT_FOUND");
+  if (!row) throw new AppError("NOT_FOUND");
   const mine = row.buyerId === person.id;
-  return { ...row, mine, otherId: mine ? row.sellerId : row.buyerId };
+  const colleague = !mine && row.sellerId !== person.id;
+  // Staff with open access can read the row too, and they are no part of the chat.
+  if (colleague && (!row.organisationId || row.organisationId !== (await officeFor(trx, "chat")))) {
+    throw new AppError("NOT_FOUND");
+  }
+  /** `mine` is the buyer's side. A colleague writes for the office, but is not the seller who meets the buyer. */
+  return { ...row, mine, colleague, otherId: mine ? row.sellerId : row.buyerId };
 }
+
+/** What only the two people of a chat do: calls, their recording and reviews. */
+export function refuseColleague(conversation: { colleague: boolean }) {
+  if (conversation.colleague) throw new AppError("NOT_ALLOWED");
+}
+
+/** Everybody who sees the chat change. */
+export const everyone = async (
+  trx: Trx,
+  chat: { buyerId: string; sellerId: string; organisationId: string | null },
+) => [chat.buyerId, ...(await sellerSide(trx, chat))];
 
 export { chatClosedAt };
 
@@ -75,6 +93,8 @@ export interface NewMessage {
 export async function saveMessage(trx: Trx, person: Person, conversationId: string, message: NewMessage) {
   const conversation = await member(trx, person, conversationId);
   await refuseBlocked(trx, person.id, conversation.otherId);
+  // Who blocked the seller hears nothing through a colleague.
+  if (conversation.colleague) await refuseBlocked(trx, conversation.sellerId, conversation.buyerId);
   await lock(trx, `message|${message.id}`);
   const earlier = await trx
     .selectFrom("message")
@@ -118,7 +138,7 @@ export async function saveMessage(trx: Trx, person: Person, conversationId: stri
     .executeTakeFirstOrThrow();
   await announce(trx, {
     type: "message.new",
-    to: [conversation.buyerId, conversation.sellerId],
+    to: await everyone(trx, conversation),
     data: { conversationId, sequence },
   });
   await enqueue(trx, "message.notify", { conversationId, sequence });

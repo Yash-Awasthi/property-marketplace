@@ -161,6 +161,8 @@ export function Chat({ lang, id }: SectionProps) {
   if (!chat.data || !me.data) return <Waiting error={chat.error ?? me.error} lang={lang} retry={chat.reload} />;
   const data = chat.data;
   const buying = data.buyerId === myId;
+  /** Another person of the office is the seller of this chat. Calls are between the buyer and them. */
+  const helping = !buying && data.sellerId !== myId;
   const otherId = buying ? data.sellerId : data.buyerId;
   const otherName = buying ? data.sellerName : data.buyerName;
   const otherRead = Math.max(readTo, buying ? data.sellerReadTo : data.buyerReadTo);
@@ -170,7 +172,7 @@ export function Chat({ lang, id }: SectionProps) {
   const closed = Boolean(data.closedAt);
   // The chat does not say what the seller asks of callers, so the last notice about it does.
   const askedBefore = messages
-    .filter((message) => message.senderId === data.sellerId)
+    .filter((message) => message.senderId !== data.buyerId)
     .map((message) => (message.details as { identityForCalls?: boolean }).identityForCalls)
     .findLast((value) => value !== undefined);
   const asksIdentity = asked ?? askedBefore ?? false;
@@ -206,6 +208,15 @@ export function Chat({ lang, id }: SectionProps) {
       <section className={styles.main} aria-label={t("Chat", "बातचीत")}>
         <header className={styles.head}>
           <h1>{otherName}</h1>
+          {buying && data.office && <p>{data.office}</p>}
+          {helping && (
+            <p className={ui.help}>
+              {t(
+                `${data.sellerName} answers this buyer. You write as a colleague, with your own name.`,
+                `इस खरीदार को ${data.sellerName} जवाब देते हैं। आप सहकर्मी के रूप में, अपने नाम से लिखते हैं।`,
+              )}
+            </p>
+          )}
           <a href={`/${lang}/property/${data.propertyId}`}>
             {data.typedAddress}, {priceRange(data.pricePaise, data.pricePaise, lang, data.intent === "rent")}
           </a>
@@ -223,7 +234,7 @@ export function Chat({ lang, id }: SectionProps) {
           conversationId={id}
           myId={me.data.id}
           otherName={otherName}
-          canCall={theyAllow && !data.blocked && !closed}
+          canCall={theyAllow && !data.blocked && !closed && !helping}
           events={onCall}
           send={(event) => live.current?.send(event) ?? false}
         />
@@ -235,7 +246,7 @@ export function Chat({ lang, id }: SectionProps) {
           showOlder={showOlder}
           messages={messages}
           myId={myId}
-          otherName={otherName}
+          buyerId={data.buyerId}
           otherRead={otherRead}
           unsent={unsent}
           send={send}
@@ -273,7 +284,7 @@ export function Chat({ lang, id }: SectionProps) {
       <aside className={styles.side}>
         <Problem error={error} lang={lang} />
         <VisitBox lang={lang} chat={data} myId={me.data.id} reload={chat.reload} />
-        {!closed && (
+        {!closed && !helping && (
           <section className={ui.stack}>
             <h2>{t("Calls", "कॉल")}</h2>
             <label className={ui.tick}>

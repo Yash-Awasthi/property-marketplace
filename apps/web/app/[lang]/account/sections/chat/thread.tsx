@@ -14,20 +14,22 @@ export function Thread({
   lang,
   messages,
   myId,
-  otherName,
+  buyerId,
   otherRead,
 }: {
   lang: Language;
   messages: Message[];
   myId: string | undefined;
-  otherName: string;
+  buyerId: string;
   otherRead: number;
 }) {
   const t = pick(lang);
   return (
     <>
       {messages.map((message, index) => {
-        const mine = message.senderId === myId;
+        const own = message.senderId === myId;
+        // What a colleague wrote stands on the side of the office.
+        const mine = own || (myId !== buyerId && message.senderId !== buyerId);
         const newDay = day(message.sentAt, lang) !== (index ? day(messages[index - 1]!.sentAt, lang) : "");
         return (
           <li key={message.id} data-mine={mine} data-kind={message.kind}>
@@ -41,7 +43,7 @@ export function Thread({
               </div>
             )}
             <div className={styles.bubble}>
-              <span className={ui.hidden}>{mine ? t("You:", "आप:") : `${otherName}:`} </span>
+              {own ? <span className={ui.hidden}>{t("You:", "आप:")} </span> : <small>{message.senderName}: </small>}
               {message.body}
               {message.details.documentId && <SharedFile lang={lang} id={message.details.documentId} />}
               <small>

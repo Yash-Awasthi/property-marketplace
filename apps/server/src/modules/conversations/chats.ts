@@ -3,8 +3,9 @@ import { z } from "zod";
 import { asAccount, lock, sql, type Trx } from "../../db.ts";
 import { AppError } from "../../errors.ts";
 import { change, idParam, type Person, signedIn } from "../../http.ts";
+import { officeFor, sellsAs } from "../../office.ts";
 import { type Cursor, cursor, exactTime, page, search } from "../../pages.ts";
-import { settings } from "../../settings.ts";
+import { settings, switches } from "../../settings.ts";
 import { chatClosedAt, messageInput, refuseBlocked, saveMessage } from "./shared.ts";
 
 interface Filters {
@@ -17,7 +18,7 @@ interface Filters {
 /**
  * The ids of one page of chats, newest message first. Buying and selling are read
  * apart, and each step past the cursor too, so that every part is a range of
- * conversation_buyer_last or conversation_seller_last.
+ * conversation_buyer_last, conversation_seller_last or conversation_organisation.
  */
 export function chatPage(personId: string, size: number, { after, property, state, q }: Filters) {
   const last = sql`conversation.last_message_at`;
@@ -33,12 +34,21 @@ export function chatPage(personId: string, size: number, { after, property, stat
         ];
   const from = property || state ? sql`conversation join offer on offer.id = conversation.offer_id` : sql`conversation`;
   const sides = [
-    { mine: sql`conversation.buyer_id`, other: sql`conversation.seller_id` },
-    { mine: sql`conversation.seller_id`, other: sql`conversation.buyer_id` },
+    { mine: sql`conversation.buyer_id = ${personId}`, other: sql`conversation.seller_id` },
+    { mine: sql`conversation.seller_id = ${personId}`, other: sql`conversation.buyer_id` },
+    ...(switches.organisations
+      ? [
+          {
+            mine: sql`conversation.organisation_id = (select office_for('chat'))
+              and conversation.seller_id <> ${personId} and conversation.buyer_id <> ${personId}`,
+            other: sql`conversation.buyer_id`,
+          },
+        ]
+      : []),
   ];
   const parts = sides.flatMap(({ mine, other }) =>
     steps.map((step) => {
-      const where = [sql`${mine} = ${personId}`, step];
+      const where = [mine, step];
       if (property) where.push(sql`offer.property_id = ${property}`);
       if (state) where.push(state === "closed" ? sql`${chatClosedAt} is not null` : sql`${chatClosedAt} is null`);
       if (q) {
@@ -65,10 +75,12 @@ export function chats(app: FastifyInstance) {
         .innerJoin("property", "property.id", "offer.propertyId")
         .where("offer.id", "=", id)
         .where("offer.status", "=", "live")
-        .select(["offer.sellerId", "property.status as propertyStatus"])
+        .select(["offer.sellerId", "offer.organisationId", "property.status as propertyStatus"])
         .executeTakeFirst();
       if (!offer) throw new AppError("NOT_FOUND");
-      if (offer.sellerId === person.id) throw new AppError("BAD_REQUEST");
+      const office = offer.organisationId && (await officeFor(trx, "chat"));
+      if (offer.sellerId === person.id || (office && office === offer.organisationId))
+        throw new AppError("BAD_REQUEST");
       await refuseBlocked(trx, person.id, offer.sellerId);
       const existing = await trx
         .selectFrom("conversation")
@@ -140,7 +152,7 @@ export function chats(app: FastifyInstance) {
       .innerJoin("property", "property.id", "offer.propertyId")
       .innerJoin("account as buyer", "buyer.id", "conversation.buyerId")
       .innerJoin("account as seller", "seller.id", "conversation.sellerId")
-      .where((eb) => eb.or([eb("conversation.buyerId", "=", person.id), eb("conversation.sellerId", "=", person.id)]))
+      .where((eb) => eb.or([eb("conversation.buyerId", "=", person.id), sellsAs("conversation", person.id, "chat")]))
       .select((eb) => [
         "conversation.id",
         "conversation.offerId",
@@ -161,6 +173,7 @@ export function chats(app: FastifyInstance) {
         "conversation.lastMessageAt",
         "buyer.displayName as buyerName",
         "seller.displayName as sellerName",
+        sql<string | null>`office_name(conversation.organisation_id)`.as("office"),
         sql<{ body: string; senderId: string; sentAt: string; kind: string } | null>`(
           select json_build_object('body', left(m.body, 120), 'senderId', m.sender_id, 'sentAt', m.sent_at, 'kind', m.kind)
           from message m where m.conversation_id = ${eb.ref("conversation.id")} order by m.sequence desc limit 1
