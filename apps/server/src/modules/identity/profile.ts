@@ -2,6 +2,7 @@ import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { asAccount } from "../../db.ts";
 import { change, signedIn } from "../../http.ts";
+import { restrictionOf } from "../../restriction.ts";
 import { storageOf } from "../../storage.ts";
 import { language, noticeNeeded } from "./shared.ts";
 
@@ -30,6 +31,7 @@ export function profile(app: FastifyInstance) {
       roles: person.roles,
       checks,
       ...settings,
+      ...(await restrictionOf(db, person)),
       noticeNeeded: person.state !== "suspended" && (await noticeNeeded(db, person.id)),
       storage: await asAccount(db, person.id, (trx) => storageOf(trx, person.id)),
     };
