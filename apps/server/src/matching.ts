@@ -15,7 +15,7 @@ import {
   SQFT,
 } from "./geo.ts";
 import type { Person } from "./http.ts";
-import { buildingKey, floorKey, namesUnit, numberKey, plain, soundKey, towerKey } from "./names.ts";
+import { buildingKey, floorKey, namesUnit, numberKey, oneName, plain, soundKey, unitOf } from "./names.ts";
 import { publicChanged } from "./public-change.ts";
 import { LAND, settings, UNITS } from "./settings.ts";
 import { rulesFor } from "./state-rules.ts";
@@ -191,9 +191,9 @@ export function identityKeys(input: PropertyInput, place: Pick<Place, "officialC
       add("khasra", place.officialCode, numberKey(id.khasra), ...(plot ? [plot] : []));
     }
   } else if (UNITS.has(type)) {
-    const tower = id.tower ? towerKey(id.tower) : "";
+    const { tower, unit } = unitOf(id.tower ?? "", id.unit!);
     const floor = id.floor ? floorKey(id.floor) : "";
-    add("unit", place.officialCode, buildingKey(id.building!), tower, floor, numberKey(id.unit!));
+    add("unit", place.officialCode, buildingKey(id.building!), tower, floor, unit);
   } else if (type === "project") {
     if (id.reraNumber)
       add(
@@ -221,8 +221,11 @@ export function compareKeys(a: string, b: string): "same" | "different" | "unkno
   if (kind !== theirs[0]) return null;
   if (a === b) return "same";
   // Spelling can hide that two buildings or streets are one, so only numbers prove a difference.
+  if (kind === "unit") {
+    if (mine[3] && theirs[3] && mine[3] !== theirs[3]) return "different";
+    return mayBeOneNumber(mine[5]!, theirs[5]!) ? "unknown" : "different";
+  }
   const parts: Record<string, number[]> = {
-    unit: [3, 5],
     khasra: [2, 3],
     ulpin: [1],
     rera_project: [2],
@@ -235,6 +238,18 @@ export function compareKeys(a: string, b: string): "same" | "different" | "unkno
   }
   const differs = parts[kind!]!.some((at) => mine[at] && theirs[at] && mine[at] !== theirs[at]);
   return differs ? "different" : "unknown";
+}
+
+/** The same digits, with the letters in another order or some of them left out. */
+function mayBeOneNumber(a: string, b: string): boolean {
+  const digits = (text: string) => text.replace(/\D/g, "");
+  if (digits(a) !== digits(b)) return false;
+  const [few, many] = [a, b].map((text) => [...text.replace(/\d/g, "")]).sort((x, y) => x.length - y.length);
+  return few!.every((letter) => {
+    const at = many!.indexOf(letter);
+    if (at >= 0) many!.splice(at, 1);
+    return at >= 0;
+  });
 }
 
 /** Everything whose key could turn out to be this one: the same flat number or khasra, with a part left out. */
@@ -259,36 +274,104 @@ export interface Candidate {
   score: number;
   /** Only a public one may be described to the person who asks. */
   public: boolean;
+  /** Found by the number of a flat or house. */
+  byNumber?: boolean;
 }
+
+/**
+ * What the seller is asked about. A question about the number of a home that nobody can see
+ * would tell that it is offered, so that one goes to staff only.
+ */
+export const questions = (possible: Candidate[]) => possible.filter((row) => row.public || !row.byNumber);
 
 /** What a stranger may learn. Of a draft or an offer in review, only that a likely match exists. */
 export const tellCandidates = (possible: Candidate[]) => ({
-  candidates: possible.filter((row) => row.public).map(({ public: _, ...row }) => row),
+  candidates: possible.filter((row) => row.public).map(({ public: _, byNumber: __, ...row }) => row),
   hidden: possible.filter((row) => !row.public).length,
 });
 
+/** Types that can name one and the same place by a number of the state. */
+const group = (type: PropertyType) =>
+  LAND.has(type) ? "land" : UNITS.has(type) ? "unit" : type === "project" ? "project" : "house";
+
+interface Holder {
+  type: PropertyType;
+  kind: string;
+  latitude: number;
+  longitude: number;
+  building: string | null;
+  street: string | null;
+}
+
+/**
+ * What a property that holds one of our keys is to the one being entered. Numbers of land
+ * and projects name one place. A flat or house number is used again, so name and pin decide.
+ */
+function holds(input: PropertyInput, held: Holder, path: string): "same" | "question" | null {
+  const metres = metresBetween([input.longitude, input.latitude], [held.longitude, held.latitude]);
+  if (held.kind === "ulpin") {
+    if (group(held.type) !== group(input.type) || metres > settings.pinRefuseKm * 1000) {
+      throw wrong(`${path}identity.ulpin`, "ulpin_place", "This ULPIN and the place on the map do not fit together");
+    }
+    // Many flats stand on one parcel.
+    return UNITS.has(input.type) ? null : "same";
+  }
+  if (held.kind !== "unit" && held.kind !== "municipal") return "same";
+  const unit = held.kind === "unit";
+  const mine = (unit ? input.identity.building : input.identity.street) ?? "";
+  const theirs = (unit ? held.building : held.street) ?? "";
+  // A municipal number needs no street beside it.
+  const named = !unit && !(mine && theirs) ? true : oneName(mine, theirs);
+  return named && metres <= settings.sameMetres ? "same" : "question";
+}
+
 export const findMatches = bySystem(searchMatches);
-async function searchMatches(trx: Trx, input: PropertyInput, place: Place) {
+async function searchMatches(
+  trx: Trx,
+  input: PropertyInput,
+  place: Place,
+  /** `different`: the seller says that a flat or house with this number is another one. */
+  { path = "", different = false } = {},
+) {
   const keys = identityKeys(input, place);
-  const exact = keys.length
+  const held = keys.length
     ? await trx
         .selectFrom("propertyIdentity")
+        .innerJoin("property", "property.id", "propertyIdentity.propertyId")
         .where(
-          "key",
+          "propertyIdentity.key",
           "in",
           keys.map(({ key }) => key),
         )
-        .select("propertyId")
-        .distinct()
+        .where("property.status", "!=", "merged")
+        .select([
+          "property.id",
+          "property.type",
+          "property.latitude",
+          "property.longitude",
+          "propertyIdentity.kind",
+          sql<string | null>`property.details -> 'identity' ->> 'building'`.as("building"),
+          sql<string | null>`property.details -> 'identity' ->> 'street'`.as("street"),
+        ])
+        .orderBy(sql`point(property.longitude, property.latitude) <-> point(${input.longitude}, ${input.latitude})`)
         .execute()
     : [];
-  if (exact.length) return { exact: exact.map((row) => row.propertyId), possible: [] };
+  const exact = new Set<string>();
+  /** Flats and houses that the number alone puts in question. */
+  const byNumber = new Set<string>();
+  for (const row of held) {
+    const answer = holds(input, row, path);
+    const shared = row.kind === "unit" || row.kind === "municipal";
+    if (answer === "same" && !(different && shared)) exact.add(row.id);
+    else if (answer) byNumber.add(row.id);
+  }
+  if (exact.size) return { exact: [...exact], possible: [] };
 
   const land = LAND.has(input.type);
   const most = settings.matchMetres[land ? "land" : "building"];
   const reach = degreesFor(most, input.latitude);
   const outline = input.boundary ? polygonText(input.boundary, 0.03) : null;
-  const relatives = new Set<string>();
+  const relatives = new Set<string>(byNumber);
   for (const { kind, prefix } of families(keys)) {
     const rows = await trx
       .selectFrom("property")
@@ -302,13 +385,20 @@ async function searchMatches(trx: Trx, input: PropertyInput, place: Place) {
     for (const row of rows) {
       if (keys.some(({ key }) => compareKeys(key, row.key) === "unknown") && sameFamily(prefix, row.key)) {
         relatives.add(row.id);
+        if (kind === "unit") byNumber.add(row.id);
       }
     }
   }
   const near = await trx
     .selectFrom("property")
     .where("status", "!=", "merged")
-    .where("type", "in", land ? ["plot", "farmland"] : [input.type])
+    // A flat may have been entered as a shop before, a home as a building.
+    .where((eb) =>
+      eb.or([
+        eb("type", "in", land ? ["plot", "farmland"] : [input.type]),
+        sql<boolean>`id = any(${[...byNumber]}::uuid[])`,
+      ]),
+    )
     .where((eb) =>
       eb.or([
         sql<boolean>`point(longitude, latitude) <@ box(point(${input.longitude - reach}, ${input.latitude - reach}), point(${input.longitude + reach}, ${input.latitude + reach}))`,
@@ -345,14 +435,20 @@ async function searchMatches(trx: Trx, input: PropertyInput, place: Place) {
     const apart = Boolean(outline && drawn && !row.overlaps);
     const unknown = relatives.has(row.id) && !apart;
     // Units 301 and 302, or two khasra numbers, are known to be different unless their land overlaps.
-    const different = theirs.some((key) => keys.some((own) => compareKeys(own.key, key) === "different"));
+    const apartByNumber = theirs.some((key) => keys.some((own) => compareKeys(own.key, key) === "different"));
     const close = metres <= most && difference <= settings.matchArea;
-    if (!row.overlaps && (different || !(unknown || close))) continue;
+    if (!row.overlaps && (apartByNumber || !(unknown || close))) continue;
     const near = 0.5 * (1 - metres / most) + 0.5 * (1 - difference / settings.matchArea);
     const score = row.overlaps ? 1 : Math.max(near, unknown ? 0.8 : 0);
-    possible.push({ ...row, metres, unknown, score: Math.round(Math.min(1, Math.max(0, score)) * 1000) / 1000 });
+    possible.push({
+      ...row,
+      metres,
+      unknown,
+      byNumber: byNumber.has(row.id),
+      score: Math.round(Math.min(1, Math.max(0, score)) * 1000) / 1000,
+    });
   }
-  return { exact: [], possible: possible.sort((a, b) => b.score - a.score).slice(0, 5) };
+  return { exact: [] as string[], possible: possible.sort((a, b) => b.score - a.score).slice(0, 5) };
 }
 
 /** The same khasra, not one that only begins with the same digits. */
@@ -481,12 +577,13 @@ async function joinOrAdd(trx: Trx, person: Person, input: PropertyInput, differe
   const names = [...keys.map(({ key }) => key), ...families(keys).map(({ prefix }) => `family|${prefix}`)];
   for (const key of [...names, ...squares(input)].sort()) await lock(trx, key);
 
-  const { exact, possible } = await findMatches(trx, input, place);
+  const { exact, possible } = await findMatches(trx, input, place, { path: "property.", different });
   if (exact[0]) {
     if (input.projectId) await joinProject(trx, exact[0], input.projectId);
     return { propertyId: exact[0], joined: true };
   }
-  if (possible.length && !different) throw new AppError("POSSIBLE_MATCH", { extra: tellCandidates(possible) });
+  const ask = different ? [] : questions(possible);
+  if (ask.length) throw new AppError("POSSIBLE_MATCH", { extra: tellCandidates(ask) });
 
   const { id } = await trx
     .insertInto("property")
@@ -503,6 +600,8 @@ async function joinOrAdd(trx: Trx, person: Person, input: PropertyInput, differe
     await trx
       .insertInto("propertyIdentity")
       .values(keys.map((key) => ({ ...key, propertyId: id })))
+      // A flat does not take the ULPIN of its parcel from the one that has it.
+      .onConflict((conflict) => conflict.doNothing())
       .execute();
   }
   if (possible.length) {

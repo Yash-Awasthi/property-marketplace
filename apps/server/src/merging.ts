@@ -352,6 +352,8 @@ async function merge(trx: Trx, from: string, into: string, approvalId: string, a
     .updateTable("propertyIdentity")
     .set({ propertyId: into })
     .where("propertyId", "=", from)
+    // A number that both hold stays behind: a record holds it once, and a merged one is not searched.
+    .where("key", "not in", (eb) => eb.selectFrom("propertyIdentity").where("propertyId", "=", into).select("key"))
     .returning("key")
     .execute();
   const moved: Moved = {
@@ -461,7 +463,12 @@ async function unmerge(trx: Trx, mergeId: string, actor: string) {
       .execute();
   }
   if (moved.keys.length) {
-    await trx.updateTable("propertyIdentity").set({ propertyId: from }).where("key", "in", moved.keys).execute();
+    await trx
+      .updateTable("propertyIdentity")
+      .set({ propertyId: from })
+      .where("propertyId", "=", into)
+      .where("key", "in", moved.keys)
+      .execute();
   }
   await restoreLists(trx, moved, from, into);
   await restoreRefs(trx, moved.refs, from, into);

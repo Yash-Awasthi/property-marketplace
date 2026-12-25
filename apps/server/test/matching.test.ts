@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { compareKeys, identityKeys, type PropertyInput, propertyInput } from "../src/matching.ts";
-import { namesUnit } from "../src/names.ts";
+import { namesUnit, oneName } from "../src/names.ts";
 
 const place = { officialCode: "V1", stateCode: "CG" };
 type Identity = Partial<PropertyInput["identity"]>;
@@ -49,6 +49,44 @@ test.each<[string, PropertyInput["type"], Identity, Identity, ReturnType<typeof 
 ])("%s", (_name, type, one, two, result) => {
   expect(compareKeys(keyOf(type, one)!, keyOf(type, two)!)).toBe(result);
   expect(compareKeys(keyOf(type, two)!, keyOf(type, one)!)).toBe(result);
+});
+
+test.each([
+  ["Om Residency", "Maya Apartments", false],
+  ["Sai Residency", "Asia Residency", false],
+  ["Shree Residency", "Surya Residency", false],
+  ["Rana Road", "Rani Road", false],
+  ["Sun City Block A", "Sun City Block B", false],
+  ["Shankar Heights", "Shanker Heights", true],
+  ["Shankar", "शंकर", true],
+  ["Om Residency", "ओम रेसिडेंसी", true],
+  ["Sai Residency", "Sai Residency Apartments", true],
+])("%s and %s are one name: %s", (one, two, same) => {
+  expect(oneName(one, two)).toBe(same);
+  expect(oneName(two, one)).toBe(same);
+});
+
+test.each<[string, Identity]>([
+  ["A-101", { unit: "A-101" }],
+  ["A 101", { unit: "A 101" }],
+  ["A101", { unit: "a101" }],
+  ["Flat A101", { unit: "Flat A101" }],
+  ["Flat No. A-101", { unit: "Flat No. A-101" }],
+  ["tower A with 101", { tower: "Tower A", unit: "101" }],
+  ["tower A with A-101", { tower: "A", unit: "A-101" }],
+])("%s is the flat A-101", (_name, identity) => {
+  const key = keyOf("flat", { building: "Maruti", ...identity });
+  expect(key).toBe(keyOf("flat", { building: "Maruti", unit: "A101" }));
+});
+
+test.each<[string, Identity, ReturnType<typeof compareKeys>]>([
+  ["letters in another order", { unit: "101-A" }, "unknown"],
+  ["the letter left out", { unit: "101" }, "unknown"],
+  ["another letter", { unit: "B-101" }, "different"],
+  ["other digits", { unit: "A-102" }, "different"],
+])("A-101 and %s", (_name, identity, result) => {
+  const one = keyOf("flat", { building: "Maruti", unit: "A-101" })!;
+  expect(compareKeys(one, keyOf("flat", { building: "Maruti", ...identity })!)).toBe(result);
 });
 
 test("a part of a khasra without a number of its own has no key", () => {
