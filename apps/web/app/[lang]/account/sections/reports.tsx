@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { type ComplaintReply, ComplaintView } from "@/components/complaint";
+import { type ComplaintReply, ComplaintView, ReportAdditions } from "@/components/complaint";
 import { Badge, Field, Problem, toneOf, Waiting } from "@/components/forms";
 import ui from "@/components/ui.module.css";
 import { useAction, useLoad } from "@/components/use";
@@ -9,10 +9,12 @@ import { api } from "@/lib/api";
 import { dayTime } from "@/lib/format";
 import { categoryName, pick, statusName } from "@/lib/text";
 import type { SectionProps } from "../[[...path]]/page";
+import { useShown } from "./more";
 
 export function Reports({ lang }: SectionProps) {
   const t = pick(lang);
   const { data, error, reload } = useLoad<{ items: ComplaintReply[] }>("/me/complaints");
+  const { shown, more } = useShown(lang, data?.items);
   return (
     <>
       <div className={`${ui.row} ${ui.between}`}>
@@ -25,7 +27,7 @@ export function Reports({ lang }: SectionProps) {
         {!data && <Waiting error={error} lang={lang} retry={reload} />}
         {data?.items.length === 0 && <p>{t("You have not reported anything.", "आपने कोई शिकायत नहीं की।")}</p>}
         <ul className={ui.items}>
-          {data?.items.map((item) => (
+          {shown.map((item) => (
             <li key={item.number}>
               <div className={`${ui.row} ${ui.between}`}>
                 <a href={`/${lang}/account/reports/${item.number}`}>
@@ -45,6 +47,7 @@ export function Reports({ lang }: SectionProps) {
             </li>
           ))}
         </ul>
+        {more}
       </div>
     </>
   );
@@ -60,6 +63,7 @@ export function OneReport({ lang, id }: SectionProps) {
       <h1>{t("Report", "शिकायत")}</h1>
       <div className={ui.section}>
         {data ? <ComplaintView lang={lang} complaint={data} /> : <Waiting error={error} lang={lang} retry={reload} />}
+        {data?.canAdd && <ReportAdditions lang={lang} number={data.number} files onAdded={reload} />}
         {data?.canAppeal && (
           <form
             className={ui.stack}
