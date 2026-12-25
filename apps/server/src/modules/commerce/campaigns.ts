@@ -91,7 +91,8 @@ export function campaigns(app: FastifyInstance) {
         startsAt: z.iso.datetime({ offset: true }),
         endsAt: z.iso.datetime({ offset: true }),
       })
-      .refine((value) => value.endsAt > value.startsAt, "The end must be after the start")
+      .refine((value) => Date.parse(value.endsAt) > Date.parse(value.startsAt), "The end must be after the start")
+      .refine((value) => Date.parse(value.endsAt) > Date.now(), "The end must be in the future")
       .parse(request.body);
     await needOn(db, "advertising");
     const saved = await change(request, async (trx, person) => {

@@ -27,6 +27,7 @@ interface Plan {
 interface Subscription {
   id: string;
   termsCopy: Plan;
+  startsAt: string;
   endsAt: string;
   cancelledAt: string | null;
   status: string;
@@ -40,6 +41,8 @@ interface Invoice {
   createdAt: string;
   /** The same order paid again. It goes back by itself. */
   twice?: boolean;
+  /** Not paid, and not cancelled since. */
+  payable: boolean;
   refunds: { amountPaise: number; status: string; reason: string }[];
 }
 interface Campaign {
@@ -129,6 +132,10 @@ export function Payments({ lang }: SectionProps) {
               {t(
                 "A plan never changes your place in the search or the checks on your offer.",
                 "प्लान से खोज में आपकी जगह या प्रस्ताव की जाँच नहीं बदलती।",
+              )}{" "}
+              {t(
+                "If you buy a plan again before it ends, the new days begin after the ones that are left.",
+                "प्लान ख़त्म होने से पहले दोबारा लेने पर नए दिन बचे हुए दिनों के बाद शुरू होते हैं।",
               )}
             </p>
           )}
@@ -171,7 +178,7 @@ export function Payments({ lang }: SectionProps) {
                 <Badge tone={toneOf(item.status)}>{statusName(lang, item.status)}</Badge>
                 <p>
                   {item.status === "paid"
-                    ? `${t("Until", "तक")} ${day(item.endsAt, lang)}.`
+                    ? `${new Date(item.startsAt) > new Date() ? `${t("From", "से")} ${day(item.startsAt, lang)}. ` : ""}${t("Until", "तक")} ${day(item.endsAt, lang)}.`
                     : t("It begins when it is paid.", "यह भुगतान होने पर शुरू होगा।")}{" "}
                   {t("It does not renew by itself.", "यह अपने आप नहीं बढ़ता।")}
                 </p>
@@ -219,14 +226,14 @@ export function Payments({ lang }: SectionProps) {
                   </p>
                 )}
                 {item.twice && <p>{t("This order was paid twice.", "इस ऑर्डर का भुगतान दो बार हुआ।")}</p>}
-                {item.status !== "paid" && features.data?.payments && item.id !== paying && (
+                {item.payable && features.data?.payments && item.id !== paying && (
                   <p>
                     <button type="button" className={ui.button} onClick={() => setPaying(item.id)}>
                       {t("Pay", "भुगतान करें")}
                     </button>
                   </p>
                 )}
-                {item.id === paying && features.data?.payments && <PayForm lang={lang} id={item.id} />}
+                {item.payable && features.data?.payments && item.id === paying && <PayForm lang={lang} id={item.id} />}
                 {item.refunds.map((refund) => (
                   <p key={refund.reason + refund.amountPaise}>
                     {t("Refund", "वापसी")} {money(refund.amountPaise, lang, true)}: {statusName(lang, refund.status)}

@@ -36,8 +36,8 @@ test("while the service is free no payment can be started", async () => {
     offerId: plan.body.id,
     localities: [plan.body.id],
     budgetPaise: 100_00,
-    startsAt: "2027-01-01T00:00:00Z",
-    endsAt: "2027-02-01T00:00:00Z",
+    startsAt: new Date(Date.now() + 86_400_000).toISOString(),
+    endsAt: new Date(Date.now() + 9 * 86_400_000).toISOString(),
   };
   expect((await person.post("/campaigns", campaign)).body.code).toBe("SWITCHED_OFF");
 });
@@ -69,9 +69,12 @@ test("when fees are on, a payment counts once and a missed promise is refunded w
     seller.id,
   ]);
   await t.owner.query("update offer_check set updated_at = now() - interval '3 days' where offer_id = $1", [offerId]);
+  // A part that was given back before does not stand in the way of the rest.
+  await admin.post(`/staff/payments/${bought.payment.id}/refund`, { amountPaise: 78_82, reason: "Out of goodwill" });
   await clock.refundBrokenPromises(make.worker);
   await clock.refundBrokenPromises(make.worker);
-  expect((await seller.get("/me/invoices")).body.items[0].refunds).toHaveLength(1);
+  const back = (await seller.get("/me/invoices")).body.items[0].refunds;
+  expect(back.map((one: { amountPaise: number }) => one.amountPaise).sort()).toEqual([1100_00, 78_82].sort());
   const more = await admin.post(`/staff/payments/${bought.payment.id}/refund`, {
     amountPaise: 100,
     reason: "One more refund",

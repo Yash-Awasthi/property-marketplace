@@ -140,3 +140,14 @@ test("a registration that ends stops the advert at once, and a new one starts it
   expect((await seller.patch(`/campaigns/${id}`, { status: "running" })).status).toBe(200);
   expect((await search()).advert).not.toBeNull();
 });
+
+test("the dates of an advert are compared as times, and one that is over is refused", async () => {
+  const day = new Date(Date.now() + 5 * 86_400_000).toISOString().slice(0, 10);
+  const { offer_id: offerId } = await row("select offer_id from campaign where id = $1", [id]);
+  const ask = async (startsAt: string, endsAt: string) =>
+    (await seller.post("/campaigns", { offerId, localities: [localityId], budgetPaise: 100_00, startsAt, endsAt }))
+      .status;
+  // As text the second one is the later of the two.
+  expect(await ask(`${day}T10:00:00.500Z`, `${day}T10:00:00Z`)).toBe(400);
+  expect(await ask("2026-01-01T00:00:00Z", "2026-01-02T00:00:00Z")).toBe(400);
+});
