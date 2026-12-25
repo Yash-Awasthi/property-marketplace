@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Page } from "@/components/page";
 import ui from "@/components/ui.module.css";
+import { pageData } from "@/lib/page-data";
 import { isLanguage } from "@/lib/site";
 import { pick } from "@/lib/text";
 import { Area, Cost, Emi, Value } from "./tools";
@@ -9,7 +10,7 @@ import styles from "./tools.module.css";
 
 export async function generateMetadata({ params }: PageProps<"/[lang]/tools">): Promise<Metadata> {
   const { lang } = await params;
-  return isLanguage(lang) ? { title: pick(lang)("Tools", "औज़ार") } : {};
+  return isLanguage(lang) ? pageData({ lang, path: "/tools", title: pick(lang)("Tools", "औज़ार") }) : {};
 }
 
 export default async function Tools({ params }: PageProps<"/[lang]/tools">) {

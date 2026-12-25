@@ -116,7 +116,7 @@ test("a property can be removed on the comparison page", async ({ page }) => {
   await page.goto("/en/search?intent=buy&type=home");
   const links = page.locator("article a[href*='/property/']");
   const ids: string[] = [];
-  for (const at of [0, 1]) ids.push((await links.nth(at).getAttribute("href"))!.split("/").pop()!);
+  for (const at of [0, 1]) ids.push((await links.nth(at).getAttribute("href"))!.slice(-36));
   await page.goto(`/en/compare?ids=${ids.join(",")}`);
   await expect(page.locator("main")).not.toContainText("1970");
   await page

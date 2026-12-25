@@ -12,13 +12,14 @@ const REAL = sql`search_row s join property p on p.id = s.property_id
   and p.status = 'open' and p.details ->> 'demonstration' is null`;
 
 /** Private owners are not put before search engines by name. */
-const BUSINESS = sql`o.status = 'live' and o.seller_role in ('broker', 'builder')`;
+const BUSINESS = sql`o.status = 'live' and o.seller_role in ('broker', 'builder')
+  and exists (select 1 from property p where p.id = o.property_id and p.details ->> 'demonstration' is null)`;
 
 interface Listed {
   place: string;
   nameEn: string;
   nameHi: string | null;
-  above: string | null;
+  district: string;
   type: string;
   intent: "sale" | "rent";
   count: number;
@@ -29,11 +30,11 @@ interface Listed {
 const listedPlaces = async (db: Db) =>
   (
     await sql<Listed>`
-      select l.id as place, l.name_en, l.name_hi, a.name_en as above, f.type, f.intent, f.count, f.changed from (
+      select l.id as place, l.name_en, l.name_hi, l.district, f.type, f.intent, f.count, f.changed from (
         select place, s.type, s.intent, count(*)::int as count, max(s.published) as changed
         from ${REAL} cross join unnest(s.places) as place
         group by 1, 2, 3 having count(*) >= ${LEAST}
-      ) f join locality l on l.id = f.place left join locality a on a.id = l.parent_id
+      ) f join locality l on l.id = f.place
       order by l.id, f.type, f.intent`.execute(db)
   ).rows;
 

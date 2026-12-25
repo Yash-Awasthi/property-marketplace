@@ -199,7 +199,7 @@ test("no Hindi page shows English words", async ({ browser }) => {
   const visitor = await (await browser.newContext({ baseURL: process.env.E2E_URL })).newPage();
   await visit(visitor, PUBLIC);
   const property = owner.propertyPath.replace("/hi", "");
-  await visit(visitor, [property, `/report?type=property&id=${property.split("/").at(-1)}`]);
+  await visit(visitor, [property, `/report?type=property&id=${property.slice(-36)}`]);
   await go(visitor, `/hi${property}`);
   for (const part of ["/seller/", "/locality/"]) {
     const href = (await visitor.locator(`a[href*="${part}"]`).first().getAttribute("href"))!;
@@ -213,18 +213,14 @@ test("no Hindi page shows English words", async ({ browser }) => {
   await visit(owner.page, ["/list", ...ACCOUNT.map((path) => `/account${path}`)]);
   await visit(owner.page, [owner.offerPath.replace("/hi", ""), chat.replace("/hi", ""), "/appeal"]);
   await visit(page, ["/account", "/account/saved", "/account/visits", "/account/reports"]);
-  await visit(page, [
-    `/account/reports/${report}`,
-    chat.replace("/hi", ""),
-    `/compare?ids=${property.split("/").at(-1)}`,
-  ]);
+  await visit(page, [`/account/reports/${report}`, chat.replace("/hi", ""), `/compare?ids=${property.slice(-36)}`]);
 
   const staff = await (await browser.newContext({ storageState: admin, baseURL: process.env.E2E_URL })).newPage();
   await visit(
     staff,
     STAFF.map((path) => `/staff${path}`),
   );
-  await visit(staff, [`/staff/complaints/${report}`, `/staff/property/${property.split("/").at(-1)}`]);
+  await visit(staff, [`/staff/complaints/${report}`, `/staff/property/${property.slice(-36)}`]);
 
   expect(faults).toEqual([]);
   await close(owner, buyer, visitor, staff);

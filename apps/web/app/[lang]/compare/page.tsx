@@ -6,6 +6,7 @@ import { Scroll } from "@/components/scroll";
 import ui from "@/components/ui.module.css";
 import { confirmedOn } from "@/lib/compare";
 import { area, day, priceRange } from "@/lib/format";
+import { propertyPath } from "@/lib/paths";
 import { loadOrNull } from "@/lib/server-api";
 import { isLanguage } from "@/lib/site";
 import { factName, factValue, pick, typeName } from "@/lib/text";
@@ -52,7 +53,7 @@ export default async function ComparePage({ params, searchParams }: PageProps<"/
                 </th>
                 {items.map((item) => (
                   <th key={item.id} scope="col">
-                    <a href={`/${lang}/property/${item.id}`}>
+                    <a href={propertyPath(lang, item)}>
                       {typeName(lang, item.type)}, {(lang === "hi" && item.nameHi) || item.nameEn}
                     </a>
                     <Remove

@@ -8,6 +8,8 @@ import { ApiError } from "@/lib/api";
 import { COPY } from "@/lib/copy";
 import { type FieldProblem, fieldText } from "@/lib/field-text";
 import { parseMoney, priceRange } from "@/lib/format";
+import { pageData } from "@/lib/page-data";
+import { propertyPath } from "@/lib/paths";
 import { load, loadOrNull } from "@/lib/server-api";
 import { isLanguage, type Language } from "@/lib/site";
 import { pick, ROLES, roleName, TYPES, typeName } from "@/lib/text";
@@ -15,9 +17,19 @@ import type { Locality, SearchReply } from "@/lib/types";
 import { FilterToggle, KeptLink, SaveSearch, SearchMap } from "./parts";
 import styles from "./search.module.css";
 
-export async function generateMetadata({ params }: PageProps<"/[lang]/search">): Promise<Metadata> {
+/** Only the two searches without a filter are offered to search engines. */
+export async function generateMetadata({ params, searchParams }: PageProps<"/[lang]/search">): Promise<Metadata> {
   const { lang } = await params;
-  return isLanguage(lang) ? { title: COPY[lang].searchPage.title, robots: { index: false } } : {};
+  if (!isLanguage(lang)) return {};
+  const set = Object.entries(await searchParams).filter(([, value]) => value && value !== "any");
+  const intent = set.length === 1 && set[0]![0] === "intent" ? set[0]![1] : undefined;
+  const plain = !set.length || intent === "buy" || intent === "sale" || intent === "rent";
+  return pageData({
+    lang,
+    path: plain ? (intent === "rent" ? "/search?intent=rent" : "/search") : undefined,
+    title: COPY[lang].searchPage.title,
+    index: plain,
+  });
 }
 
 /** What the address may hold besides the intent, the typed place and the page. */
@@ -523,7 +535,7 @@ export default async function Search({ params, searchParams }: PageProps<"/[lang
                   <div key={item.id}>
                     <PropertyCard
                       lang={lang}
-                      href={`/${lang}/property/${item.id}`}
+                      href={propertyPath(lang, item)}
                       type={item.type}
                       address={item.typedAddress}
                       place={(lang === "hi" && item.nameHi) || item.nameEn}

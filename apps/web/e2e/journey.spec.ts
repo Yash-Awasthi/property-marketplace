@@ -124,7 +124,7 @@ test("an owner lists a house and it becomes public after the checks", async ({ b
 
 test("the same house again joins the same page", async ({ browser }) => {
   const broker = await open(browser, "broker", propertyPath);
-  const id = propertyPath.split("/").at(-1);
+  const id = propertyPath.slice(-36);
   const answer = await broker.evaluate(async (propertyId) => {
     const reply = await fetch("/v1/offers", {
       method: "POST",

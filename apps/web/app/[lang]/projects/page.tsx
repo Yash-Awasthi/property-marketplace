@@ -4,16 +4,28 @@ import { Page } from "@/components/page";
 import ui from "@/components/ui.module.css";
 import { projectTitle } from "@/lib/copy";
 import { day, money } from "@/lib/format";
+import { pageData } from "@/lib/page-data";
+import { propertyPath } from "@/lib/paths";
 import { load } from "@/lib/server-api";
 import { isLanguage } from "@/lib/site";
 import { pick } from "@/lib/text";
 import type { ProjectCard } from "@/lib/types";
 import styles from "./projects.module.css";
 
-export async function generateMetadata({ params }: PageProps<"/[lang]/projects">): Promise<Metadata> {
+export async function generateMetadata({ params, searchParams }: PageProps<"/[lang]/projects">): Promise<Metadata> {
   const { lang } = await params;
   if (!isLanguage(lang)) return {};
-  return { title: pick(lang)("New projects", "नए प्रोजेक्ट") };
+  const plain = !Object.keys(await searchParams).length;
+  return pageData({
+    lang,
+    path: plain ? "/projects" : undefined,
+    title: pick(lang)("New projects", "नए प्रोजेक्ट"),
+    description: pick(lang)(
+      "New projects with the builder, the RERA number, the ready date and the asking price.",
+      "नए प्रोजेक्ट, बिल्डर, रेरा नंबर, तैयार होने की तारीख और माँगी गई कीमत के साथ।",
+    ),
+    index: plain,
+  });
 }
 
 export default async function ProjectsPage({ params, searchParams }: PageProps<"/[lang]/projects">) {
@@ -74,7 +86,7 @@ export default async function ProjectsPage({ params, searchParams }: PageProps<"
           <ul className={styles.list}>
             {data.items.map((item) => {
               const photo = item.photo?.[0];
-              const link = `/${lang}/property/${item.id}`;
+              const link = propertyPath(lang, item);
               return (
                 <li key={item.id} className={styles.item}>
                   {photo ? (

@@ -3,11 +3,10 @@ import { notFound } from "next/navigation";
 import { Page } from "@/components/page";
 import ui from "@/components/ui.module.css";
 import { area, day, priceRange } from "@/lib/format";
+import { pageData } from "@/lib/page-data";
 import { loadOrNull } from "@/lib/server-api";
 import { isLanguage } from "@/lib/site";
 import { checkLimit, checkName, pick, roleName, typeName } from "@/lib/text";
-
-export const metadata: Metadata = { robots: { index: false } };
 
 interface SellerPage {
   name: string;
@@ -26,6 +25,21 @@ interface SellerPage {
   checks: { kind: string; checkedAt: string; expiresAt: string | null }[];
   rating: { average: number | null; count: number };
   reviews: { id: string; rating: number; body: string; reply: string | null; createdAt: string; author: string }[];
+}
+
+/** Brokers and builders are offered to search engines. A private owner is not. */
+export async function generateMetadata({ params }: PageProps<"/[lang]/seller/[id]">): Promise<Metadata> {
+  const { lang, id } = await params;
+  if (!isLanguage(lang)) return {};
+  const seller = await loadOrNull<SellerPage>(`/sellers/${encodeURIComponent(id)}`, lang);
+  if (!seller) return { robots: { index: false } };
+  return pageData({
+    lang,
+    path: `/seller/${id}`,
+    title: seller.name,
+    description: pick(lang)("Offers, checks and reviews of this seller.", "इस विक्रेता के प्रस्ताव, जाँच और समीक्षाएँ।"),
+    index: seller.offers.some((offer) => offer.sellerRole === "broker" || offer.sellerRole === "builder"),
+  });
 }
 
 export default async function Seller({ params }: PageProps<"/[lang]/seller/[id]">) {

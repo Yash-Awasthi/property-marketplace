@@ -50,7 +50,7 @@ async function signIn(page: Page, phone: string, name?: string) {
 async function propertyId(page: Page) {
   await page.goto("/en/search?intent=buy");
   const href = await page.locator("article a[href*='/property/']").first().getAttribute("href");
-  return /\/property\/([0-9a-f-]{36})/.exec(href!)![1]!;
+  return /\/property\/(?:[^/?]*-)?([0-9a-f]{8}-[0-9a-f-]{27})/.exec(href!)![1]!;
 }
 
 async function report(page: Page, words: string) {

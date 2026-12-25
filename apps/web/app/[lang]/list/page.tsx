@@ -3,12 +3,13 @@ import { notFound } from "next/navigation";
 import { Page } from "@/components/page";
 import ui from "@/components/ui.module.css";
 import { COPY } from "@/lib/copy";
+import { pageData } from "@/lib/page-data";
 import { isLanguage } from "@/lib/site";
 import { ListForm } from "./list-form";
 
 export async function generateMetadata({ params }: PageProps<"/[lang]/list">): Promise<Metadata> {
   const { lang } = await params;
-  return isLanguage(lang) ? { title: COPY[lang].listPage.title } : {};
+  return isLanguage(lang) ? pageData({ lang, path: "/list", title: COPY[lang].listPage.title }) : {};
 }
 
 export default async function List({ params }: PageProps<"/[lang]/list">) {
