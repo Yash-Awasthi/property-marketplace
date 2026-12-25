@@ -36,6 +36,21 @@ The best of four, first page. Most kinds take 5 to 85 ms.
 | Map of a city, a state, the country | 15, 82 and 344 ms |
 | By kind of seller, best first | 464 ms, and 1,133 ms for page 50 |
 
+Measured again after the new filters (025) with all 899,958 rows prepared anew, the best of four, on the laptop alone:
+
+| Search | First page | Page 50 |
+| --- | --- | --- |
+| No filter, newest, cheapest | 5 to 7 ms | 6 to 7 ms |
+| In a place | 6 ms | 30 ms |
+| By kind of seller, best first | 7 ms | 19 ms |
+| By kind of seller, newest | 60 ms | 490 ms |
+| Lowest and highest price | 89 ms | 277 ms |
+| Two common words | 232 ms | 316 ms |
+| A city, a state on the map as a list | 66 and 194 ms | 70 and 204 ms |
+| Map of a city, a state, the country | 18, 100 and 453 ms | |
+
+The very first search of a kind reads from the disk and took up to 2.8 s; counting the matches between two prices took 0.3 s, and 5 s the first time.
+
 ## What the full database showed
 
 | Found | Before | After |
@@ -49,8 +64,8 @@ The best of four, first page. Most kinds take 5 to 85 ms.
 
 ## First limits, still open
 
-1. Search by two or more common words: counting the matches reads many rows (up to 3.9 s once). The matches were counted twice for each search and are now counted once: 91 ms instead of 251 ms for one search at a time. The mixed run was not repeated since.
-2. Far pages of a search by seller. They need an order of their own for each kind of seller in the prepared rows.
+1. Search by two or more common words, before the last change of the prepared rows: counting the matches reads many rows (up to 3.9 s once). The matches were counted twice for each search and are now counted once: 91 ms instead of 251 ms for one search at a time. The mixed run was not repeated since.
+2. Far pages of a search by seller, newest first: 490 ms for page 50. The best-first order is prepared now.
 3. Building all search rows took 16 minutes, about 900 a second. It runs once a day in the background.
 4. Live connections: 2,000 on one process, 95% of events within 2.2 ms. 20,000 were not tried.
 

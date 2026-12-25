@@ -12,6 +12,9 @@ import styles from "./property.module.css";
 import { SellerRow } from "./seller-row";
 import type { PageData } from "./shown";
 
+/** What seed.ts writes at places that nobody has checked yet. */
+const ROUGH = "approximate position, to be checked";
+
 export interface History {
   prices: { intent: string; sellerRole: string; pricePaise: number; recordedAt: string }[];
   events: { intent: string; sellerRole: string; status: string; recordedAt: string }[];
@@ -271,7 +274,8 @@ export function PropertyView({ property, lang, history = null, distances = null 
                               <div key={travel.way}>{byRoad(lang, travel)}</div>
                             ))}
                             <div className={ui.help}>
-                              {t("Place from:", "जगह का स्रोत:")} {item.source}
+                              {t("Place from:", "जगह का स्रोत:")}{" "}
+                              {item.source === ROUGH ? t(ROUGH, "अनुमानित जगह, जाँच बाकी") : item.source}
                               {item.seenOn && `, ${day(item.seenOn, lang)}`}
                             </div>
                           </dd>

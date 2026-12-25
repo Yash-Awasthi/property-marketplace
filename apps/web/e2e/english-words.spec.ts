@@ -16,7 +16,7 @@ const NAMES = new Set([
   ...["OTP", "BHK", "EMI", "QR", "TDS", "GPS"],
   // File formats and sizes.
   ...["PDF", "JPEG", "PNG", "WebP", "GLB", "CSV", "MB", "GB"],
-  ...["MP4", "MOV"],
+  ...["MP4", "MOV", "WebM", "PLY", "SPZ", "SPLAT"],
   // Browsers and systems a person signed in with, and the number of the paper P-II.
   ...["Chrome", "Linux", "II"],
   // Keys of a keyboard, the program a browser runs, the authority that issues Aadhaar.

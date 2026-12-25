@@ -28,12 +28,20 @@ async function home(price: number, areaSqft: number, more: object = {}) {
   return { ...made, seller };
 }
 
+let homes: Record<"mine" | "close" | "dearer" | "far" | "hidden", Awaited<ReturnType<typeof home>>>;
+beforeAll(async () => {
+  const [mine, close, dearer, far, hidden] = await Promise.all([
+    home(50 * LAKH, 1000),
+    home(51 * LAKH, 1010),
+    home(62 * LAKH, 1250),
+    home(90 * LAKH, 1000),
+    home(50 * LAKH, 1000),
+  ]);
+  homes = { mine: mine!, close: close!, dearer: dearer!, far: far!, hidden: hidden! };
+});
+
 test("similar homes are close in place, size and price, with the reason, and never a hidden one", async () => {
-  const mine = await home(50 * LAKH, 1000);
-  const close = await home(51 * LAKH, 1010);
-  const dearer = await home(62 * LAKH, 1250);
-  const far = await home(90 * LAKH, 1000);
-  const hidden = await home(50 * LAKH, 1000);
+  const { mine, close, dearer, far, hidden } = homes;
   await hidden.seller.post(`/offers/${hidden.offerId}/close`, { reason: "withdrawn" });
 
   const ask = async () => (await t.client().get(`/properties/${mine.propertyId}/similar`)).body;
