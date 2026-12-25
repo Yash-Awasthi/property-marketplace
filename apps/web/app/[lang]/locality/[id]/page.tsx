@@ -4,10 +4,13 @@ import { Page } from "@/components/page";
 import { Scroll } from "@/components/scroll";
 import ui from "@/components/ui.module.css";
 import { money, month } from "@/lib/format";
+import { pageData } from "@/lib/page-data";
+import { PLACE_KINDS, placeName, placePath } from "@/lib/paths";
 import { load, loadOrNull } from "@/lib/server-api";
 import { isLanguage } from "@/lib/site";
 import { pick, typeName } from "@/lib/text";
 import type { Locality } from "@/lib/types";
+import type { Listings } from "../../in/[...place]/listings";
 
 interface Prices {
   minimumRecords: number;
@@ -17,8 +20,23 @@ interface Prices {
 export async function generateMetadata({ params }: PageProps<"/[lang]/locality/[id]">): Promise<Metadata> {
   const { lang, id } = await params;
   if (!isLanguage(lang)) return {};
-  const place = await loadOrNull<Locality>(`/localities/${encodeURIComponent(id)}`, lang);
-  return place ? { title: `${(lang === "hi" && place.nameHi) || place.nameEn}, ${place.district}` } : {};
+  const place = await loadOrNull<Locality & { live: { sale?: number; rent?: number } }>(
+    `/localities/${encodeURIComponent(id)}`,
+    lang,
+  );
+  if (!place) return {};
+  const title = placeName(lang, place);
+  const { sale = 0, rent = 0 } = place.live;
+  return pageData({
+    lang,
+    path: `/locality/${place.id}`,
+    title,
+    description: pick(lang)(
+      `Property in ${title}: ${sale} for sale, ${rent} for rent, and asking prices.`,
+      `${title} में संपत्ति: बिक्री के लिए ${sale}, किराए के लिए ${rent}, और माँगी गई कीमतें।`,
+    ),
+    index: sale + rent > 0,
+  });
 }
 
 export default async function LocalityPage({ params }: PageProps<"/[lang]/locality/[id]">) {
@@ -29,7 +47,11 @@ export default async function LocalityPage({ params }: PageProps<"/[lang]/locali
     lang,
   );
   if (!place) notFound();
-  const prices = await load<Prices>(`/localities/${place.id}/prices`, lang);
+  const [prices, pages] = await Promise.all([
+    load<Prices>(`/localities/${place.id}/prices`, lang),
+    // Any one type and intent gives the list of all of them that have a page.
+    load<Listings>(`/localities/${place.id}/listings?type=flat&intent=sale`, lang).catch(() => null),
+  ]);
   const t = pick(lang);
   const name = (lang === "hi" && place.nameHi) || place.nameEn;
   return (
@@ -45,6 +67,19 @@ export default async function LocalityPage({ params }: PageProps<"/[lang]/locali
           {t(`${place.live.rent ?? 0} for rent`, `किराए के लिए ${place.live.rent ?? 0}`)}
         </a>
       </div>
+      {pages && pages.others.length > 0 && (
+        <p className={`${ui.row} ${ui.section}`}>
+          {pages.others.map(({ type, intent, count }) => (
+            <a key={`${type}-${intent}`} href={placePath(lang, type, intent, place)}>
+              {t(
+                `${PLACE_KINDS[type].en} for ${intent}`,
+                `${intent === "sale" ? "बिक्री" : "किराए"} के लिए ${PLACE_KINDS[type].hi}`,
+              )}{" "}
+              ({count})
+            </a>
+          ))}
+        </p>
+      )}
       <section className={ui.section}>
         <h2>{t("Asking prices", "माँगी जा रही कीमतें")}</h2>
         <p className={ui.lead}>

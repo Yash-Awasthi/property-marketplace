@@ -926,10 +926,18 @@ export interface SearchRow {
   frozen: boolean;
   high: number;
   intent: OfferIntent;
+  /**
+   * When its newest offer was published
+   */
+  latest: Timestamp;
   latitude: number;
   longitude: number;
   low: number;
   offers: Json;
+  /**
+   * Its order value if only the newest offer counted
+   */
+  orderMost: number;
   orderValue: number;
   places: string[];
   propertyId: string;

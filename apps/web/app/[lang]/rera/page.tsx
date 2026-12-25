@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Page } from "@/components/page";
 import ui from "@/components/ui.module.css";
+import { pageData } from "@/lib/page-data";
 import { isLanguage } from "@/lib/site";
 import { pick } from "@/lib/text";
 import styles from "../projects/projects.module.css";
@@ -9,7 +10,7 @@ import styles from "../projects/projects.module.css";
 export async function generateMetadata({ params }: PageProps<"/[lang]/rera">): Promise<Metadata> {
   const { lang } = await params;
   if (!isLanguage(lang)) return {};
-  return { title: pick(lang)("How to check RERA", "RERA कैसे जाँचें") };
+  return pageData({ lang, path: "/rera", title: pick(lang)("How to check RERA", "RERA कैसे जाँचें") });
 }
 
 export default async function ReraPage({ params }: PageProps<"/[lang]/rera">) {
