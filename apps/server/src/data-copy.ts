@@ -249,6 +249,11 @@ export const DOWNLOAD: Record<keyof DB, Part> = {
   savedProperty: give("savedProperties", "r.property_id, r.saved_at", account),
   savedSearch: give("savedSearches", "r.id, r.name, r.filters, r.frequency, r.consent_at, r.created_at", account),
   schemaMigration: NOTHING,
+  searchChange: NOTHING,
+  searchRow: left(
+    "A prepared copy of public offers for the search. Your offers are given.",
+    "खोज के लिए सार्वजनिक प्रस्तावों की तैयार प्रति। आपके प्रस्ताव दिए गए हैं।",
+  ),
   securityEvent: give("securityEvents", "r.kind, r.address, r.device, r.recorded_at", account, { job: true }),
   session: give("sessions", "r.device, r.created_at, r.expires_at, r.revoked_at", account),
   signInCode: SHORT,
