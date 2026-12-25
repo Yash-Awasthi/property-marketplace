@@ -831,6 +831,7 @@ export interface PasskeyChallenge {
 export interface Payment {
   accountId: string;
   amountPaise: number;
+  billTo: Json | null;
   campaignId: string | null;
   createdAt: Generated<Timestamp>;
   failedReason: string | null;
@@ -839,6 +840,7 @@ export interface Payment {
   orderReference: string | null;
   paidAt: Timestamp | null;
   providerReference: string | null;
+  secondOf: string | null;
   status: Generated<string>;
   subscriptionId: string | null;
   supplier: string | null;
@@ -1111,10 +1113,12 @@ export interface Referral {
 export interface Refund {
   amountPaise: number;
   automatic: boolean;
+  completedAt: Timestamp | null;
   createdAt: Generated<Timestamp>;
   dueAt: Timestamp;
   id: Generated<string>;
   lastError: string | null;
+  nextTryAt: Generated<Timestamp>;
   paymentId: string;
   providerReference: string | null;
   reason: string;
