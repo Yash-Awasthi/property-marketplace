@@ -251,6 +251,8 @@ const QUEUES: Record<string, Queue> = {
     rows: (trx) =>
       trx
         .selectFrom("complaint")
+        // Reports about one thing are one case: the first one due.
+        .where("groupId", "is", null)
         .where("resolvedAt", "is", null)
         .select([
           "number",

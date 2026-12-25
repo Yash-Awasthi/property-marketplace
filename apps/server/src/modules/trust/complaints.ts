@@ -3,6 +3,7 @@ import { z } from "zod";
 import { audit } from "../../audit.ts";
 import { newToken, sha256 } from "../../crypto.ts";
 import { now, sql, type Trx } from "../../db.ts";
+import { env } from "../../env.ts";
 import { AppError } from "../../errors.ts";
 import { change, limit, type Person, signedIn, staff } from "../../http.ts";
 import { notify } from "../../notify.ts";
@@ -37,7 +38,7 @@ type Category = keyof typeof CATEGORIES;
 const isUrgent = (category: string) => CATEGORIES[category as Category] === hours.urgentHours;
 
 /** The grievance officer is named to the public by law. Other staff stay unnamed. */
-const officer = process.env.GRIEVANCE_OFFICER?.trim() || null;
+const officer = env.GRIEVANCE_OFFICER || null;
 
 function inCharge(row: { category: string; urgentLoweredBy?: string | null }) {
   const appeal = row.category === "account" || row.category === "removal";
