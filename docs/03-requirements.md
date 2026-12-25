@@ -1,6 +1,6 @@
 # Requirements: property, offers, location, media and rent
 
-Status: draft 1, 24 December 2026. Covers the parts changed by the scope decisions in [02-product-plan.md](02-product-plan.md). Accounts, search, chat, trust and staff are in [05-platform-requirements.md](05-platform-requirements.md).
+Status: draft 1, 24 December 2026. Covers the parts changed by the decisions on scope. Accounts, search, chat, trust and staff are in [05-platform-requirements.md](05-platform-requirements.md).
 
 Numbers marked (start) are first guesses to tune during the pilot. They must be settings, not fixed in code.
 

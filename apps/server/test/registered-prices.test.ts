@@ -71,14 +71,20 @@ test("a correction replaces the row", async () => {
   expect((await shown())[0].medianPaisePerSqft).toBe(2_600_00);
 });
 
-test("a correction that would tell of a few sales ends the figure for good", async () => {
+test("a small correction shows the corrected figure", async () => {
   await take(row());
-  const corrected = row({ sales: 24, medianPaisePerSqft: 2_700_00, sourceDate: "2026-05-01" });
-  await take(corrected);
+  await take(row({ sales: 24, medianPaisePerSqft: 2_700_00, sourceDate: "2026-05-01" }));
+  expect(await shown()).toMatchObject([{ sales: 24, medianPaisePerSqft: 2_700_00, sourceDate: "2026-05-01" }]);
+});
+
+test("a correction to nine sales hides the figure until there are enough again", async () => {
+  await take(row());
+  await take(row({ sales: 9, medianPaisePerSqft: 2_700_00, sourceDate: "2026-05-01" }));
   expect(await shown()).toEqual([]);
-  await take(corrected);
-  await take(row({ sales: 60, sourceDate: "2026-06-01" }));
-  expect(await shown()).toEqual([]);
+  const kept = await t.owner.query("select median_paise_per_sqft::int as median from registered_price");
+  expect(kept.rows).toEqual([{ median: 1 }]);
+  await take(row({ sales: 30, medianPaisePerSqft: 2_800_00, sourceDate: "2026-06-01" }));
+  expect(await shown()).toMatchObject([{ sales: 30, medianPaisePerSqft: 2_800_00 }]);
 });
 
 test("overlapping periods, which could be subtracted, are not taken", async () => {

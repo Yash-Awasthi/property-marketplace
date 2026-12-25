@@ -71,7 +71,7 @@ Status: draft 2, 24 December 2026. Matches the code in `apps/server/src/modules`
 | GET `/me/referrals` | Signed in | Own requests to lawyers and surveyors, with their answers |
 | GET `/me/subscriptions` | Signed in | Own plans and their payments |
 | POST `/payments/{id}/page` | Signed in | Address of the payment page. Takes the name, state and tax number for the invoice |
-| POST `/payments/{id}/refresh` | Signed in | Asks the payment company again and gives the state |
+| POST `/payments/{id}/refresh` | Signed in, also restricted | Asks the payment company again and gives the state |
 | POST `/payments/notices` | The payment company | Signed notice of the payment company, each used once |
 | GET `/plans` | Anyone | Plans that can be bought |
 | GET `/professionals` | Anyone | Lawyers and surveyors of a state, those who pay us marked |

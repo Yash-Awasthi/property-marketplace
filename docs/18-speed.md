@@ -1,6 +1,6 @@
 # Speed
 
-What was measured on a full database, and what was not. The targets are in section 3.8 of the [master plan](../master-plan.md). The scripts and how to run them are in [load](../load/README.md).
+What was measured on a full database, and what was not. The scripts and how to run them are in [load](../load/README.md).
 
 **The proof is not complete.** Everything below ran on one laptop on 25 December 2026: database, one API process, one worker and the visitors together, with nothing between them. A server like the real one, the hour at twice the peak, the sudden jump and 20,000 live connections are still to be done on staging.
 

@@ -1,6 +1,6 @@
 # Technical architecture
 
-Describes the whole product as it runs in production. Section 17 says what is built today and what waits for hosting, a supplier or a lawyer. The same programs run on one machine for development. Implements [02-product-plan.md](02-product-plan.md) and [03-requirements.md](03-requirements.md). Prices are estimates of December 2026.
+Describes the whole product as it runs in production. Section 17 says what is built today and what waits for hosting, a supplier or a lawyer. The same programs run on one machine for development. Implements [03-requirements.md](03-requirements.md). Prices are estimates of December 2026.
 
 ## 1. Goals, in order
 
@@ -202,7 +202,7 @@ This proves the transaction design, not production speed or a failure of the sto
 
 **Submitting a listing.** The browser saves a draft as the seller types. On submit, one transaction locks the identity key, finds or creates the property, saves the offer and price, and queues the checks. Either everything is saved or nothing is.
 
-**Uploading media.** Files go from the browser to storage in parts, so a dropped connection resumes. Nothing is public until type, size, malware, location data, copied photos and unsuitable content are checked. A file that cannot be judged waits for a person. The work is done in its own process, apart from messages. That process uses the same database login and file keys as the other worker.
+**Uploading media.** Files go from the browser to storage in parts, so a dropped connection resumes. Nothing is public until type, size, malware, location data and copied photos are checked. Unsuitable content is not looked for: a picture or video is public after the other checks, and a report takes it back. With `pictureCheck` on, a model looks first, and a file that cannot be judged waits for a person. 3D files and new tour addresses always wait for a person. The work is done in its own process, apart from messages. That process uses the same database login and file keys as the other worker.
 
 **Sending a message.** The browser gives each message its own identifier. The server saves it before showing "sent". After a disconnection the browser asks for everything since the last message it received. Repeats are ignored.
 
@@ -325,6 +325,8 @@ Starting periods, to be confirmed by the lawyer:
 | Ownership documents      | One year after the check or offer closing, whichever is later. Staff open them only for a named case                                   |
 | Call recordings          | One year                                                                                                                              |
 | Chat                     | One year after the last message                                                                                                       |
+| Reports and land records | One year after the decision, or after the record was looked up                                                                        |
+| Saved things             | One year, if the account was not used in that time                                                                                    |
 | Access and security logs | One year                                                                                                                              |
 | Records named in an order | Until the hold is released by a second person                                                                                         |
 | Closed price history     | Kept without personal details                                                                                                         |
@@ -425,10 +427,10 @@ The crash test in `apps/server/test/crash.test.ts` runs the real programs. While
 | Codes by SMS and email | Senders for any SMTP server and any SMS web address, tried against stand-ins | A registered SMS sender with templates, and an email service |
 | Identity checks | Staff review of an encrypted paper. Full Aadhaar numbers are refused, codes on masked cards are covered | A licensed identity provider |
 | Calls | Voice and video directly between two browsers, recording by agreement | A server for the relay. Its passwords and settings are ready. Without it some networks fail, and each browser can learn the other's internet address |
-| Masked calls | Nothing | A licensed telephony provider |
+| Masked calls | Built and switched off, tried against a stand-in | A licensed telephony provider |
 | Payments | Plans, campaigns, invoices, refunds and signed notices, switched off | A payment company and a decision to charge |
 | Files | A folder or an S3-compatible store, direct uploads that resume, encrypted papers | A store in India. The real service of a supplier was not tried yet |
-| Pictures and videos | Checks of type, size, malware, place data and text. Without a model for unsuitable content every file waits for a person | A chosen model, and a decoder to look into videos |
+| Pictures and videos | Checks of type, size, malware, place data and text. Unsuitable content is taken back on a report | Nothing. A model can be added if the owner asks |
 | Video | MP4 and MOV as uploaded | FFmpeg for smaller copies |
 | 3D scans and HEIC | GLB models, 360 photos and video, and hosted tours. Scans and HEIC photos are refused with a reason | A viewer chosen by test, and a licensed HEIC reader |
 | Malware scan | Every upload is scanned first, tried against a stand-in scanner | A server with ClamAV |

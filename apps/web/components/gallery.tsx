@@ -223,6 +223,10 @@ export function Gallery({ media, title, lang }: { media: MediaItem[]; title: str
                     : t(`${open.index + 1} of ${list.length}`, `${list.length} में से ${open.index + 1}`))}
               </strong>
               <div className={styles.actions}>
+                {/* A 360 view changes rooms by itself, so with several of them it is not known which one is on screen. */}
+                {!open.grid && (list.length === 1 || (open.kind !== "photo_360" && open.kind !== "video_360")) && (
+                  <a href={`/${lang}/report?type=media&id=${current.id}`}>{t("Report", "शिकायत")}</a>
+                )}
                 {open.kind === "photo" && list.length > 1 && !open.grid && (
                   <button ref={gridToggle} type="button" onClick={() => setOpen({ ...open, grid: true })}>
                     {t("All photos", "सभी फ़ोटो")}

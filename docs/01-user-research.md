@@ -132,7 +132,7 @@ On duplicates: Idealista in Spain reportedly groups adverts for one home, while 
 - Square Yards: projects and developers, a rate heatmap, asking against registered prices, valuation and rent documents. It sells its own brokerage, loans and interiors next to the results.
 - UP RERA portal: the official register of promoters, projects and agents, complaint status, judgments and collection accounts. Search needs a captcha, progress reports are declared by the promoter and there is no download.
 
-Sources, and how far each was read, are in [section 1 of the real estate plan](12-real-estate-plan.md).
+The list of sources, and how far each was read, is kept with the plans outside the repository.
 
 ## 11. Still unknown
 

@@ -53,7 +53,7 @@ const yearAfterDeletion = (id: Condition): Condition => sql`exists (
   select 1 from account a where a.id = ${id} and a.status = 'deleted' and a.deleted_at < now() - interval '1 year')`;
 
 const unused = (id: Condition): Condition =>
-  sql`not exists (select 1 from session s where s.account_id = ${id} and s.created_at > now() - interval '2 years')`;
+  sql`not exists (select 1 from session s where s.account_id = ${id} and s.created_at > now() - interval '1 year')`;
 
 const chatHeld = (id: Condition): Condition => sql`(
   exists (select 1 from conversation c where c.id = ${id} and (is_held(c.buyer_id) or is_held(c.seller_id)))
@@ -62,9 +62,9 @@ const chatHeld = (id: Condition): Condition => sql`(
       or (a.complaint_id is not null and a.decided_at is null))))`;
 
 const complaintOver = (id: Condition): Condition => sql`exists (
-  select 1 from complaint c where c.id = ${id} and c.resolved_at < now() - interval '3 years' and not exists (
+  select 1 from complaint c where c.id = ${id} and c.resolved_at < now() - interval '1 year' and not exists (
     select 1 from complaint_appeal a where a.complaint_id = c.id
-      and (a.decided_at is null or a.decided_at > now() - interval '3 years')))`;
+      and (a.decided_at is null or a.decided_at > now() - interval '1 year')))`;
 
 const complaintHeld = (id: Condition): Condition =>
   sql`exists (select 1 from complaint c where c.id = ${id} and (is_held(c.raised_by) or is_held(c.subject_id)))`;
@@ -200,7 +200,7 @@ export const RULES: Record<keyof DB, Rule> = {
     sql`(is_held(r.account_id) or ${offerHeld(sql`r.offer_id`)})`,
   ),
   referral: simple(sql`coalesce(r.answered_at, r.created_at) < now() - interval '1 year'`, accountHeld),
-  landRecord: simple(sql`r.fetched_at < now() - interval '2 years'`, propertyHeld(sql`r.property_id`)),
+  landRecord: simple(sql`r.fetched_at < now() - interval '1 year'`, propertyHeld(sql`r.property_id`)),
   dataRequest: {
     parts: [
       {
@@ -220,15 +220,15 @@ export const RULES: Record<keyof DB, Rule> = {
   passkey: simple(deleted(sql`r.account_id`), accountHeld),
   comparisonItem: simple(sql`(${deleted(sql`r.account_id`)} or ${unused(sql`r.account_id`)})`),
   savedProperty: simple(
-    sql`(${deleted(sql`r.account_id`)} or (r.saved_at < now() - interval '2 years' and ${unused(sql`r.account_id`)}))`,
+    sql`(${deleted(sql`r.account_id`)} or (r.saved_at < now() - interval '1 year' and ${unused(sql`r.account_id`)}))`,
     accountHeld,
   ),
   savedSearch: simple(
-    sql`(${deleted(sql`r.account_id`)} or (r.created_at < now() - interval '2 years' and ${unused(sql`r.account_id`)}))`,
+    sql`(${deleted(sql`r.account_id`)} or (r.created_at < now() - interval '1 year' and ${unused(sql`r.account_id`)}))`,
     accountHeld,
   ),
   stateInterest: simple(
-    sql`(${deleted(sql`r.account_id`)} or (r.created_at < now() - interval '2 years' and ${unused(sql`r.account_id`)}))`,
+    sql`(${deleted(sql`r.account_id`)} or (r.created_at < now() - interval '1 year' and ${unused(sql`r.account_id`)}))`,
   ),
   nominee: simple(yearAfterDeletion(sql`r.account_id`), accountHeld),
   consent: simple(yearAfterDeletion(sql`r.account_id`), accountHeld),
@@ -413,7 +413,7 @@ export const RULES: Record<keyof DB, Rule> = {
   paymentDifference: { keep: TAX },
   campaignDay: { keep: TAX },
   organisation: { keep: "An office, not a person. Old listings and registrations name it." },
-  registerLook: simple(sql`r.looked_at < now() - interval '2 years'`),
+  registerLook: simple(sql`r.looked_at < now() - interval '1 year'`),
   registeredPrice: { keep: NOBODY },
   reportFigure: { keep: NOBODY },
   propertyIdentity: { keep: "Finds the same property again. Without it, duplicates come back." },

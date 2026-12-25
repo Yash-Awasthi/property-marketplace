@@ -1,6 +1,6 @@
 // Usage: node scripts/check-plan-files.mjs [--task <id or branch name>] [--base <ref>]
 import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
@@ -20,6 +20,11 @@ if (!id) {
   process.exit(0);
 }
 
+// The plan is not in the repository, so only a computer that has it can check.
+if (!existsSync(join(root, "master-plan.md"))) {
+  console.log("No master-plan.md here, so the file lists were not checked.");
+  process.exit(0);
+}
 const cards = readCards(readFileSync(join(root, "master-plan.md"), "utf8"));
 const own = cards.get(id);
 if (!own) fail(`${id} has no card in master-plan.md.`);

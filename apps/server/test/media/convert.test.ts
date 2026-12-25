@@ -33,6 +33,7 @@ afterEach(() => {
   Object.assign(converter.video, usual.video);
   screener.picture = usual.picture;
   switches.convertMedia = true;
+  switches.pictureCheck = false;
 });
 afterAll(async () => {
   await make.stop();
@@ -275,6 +276,7 @@ test("a HEIC photo becomes the usual pictures, and its position stays with us", 
 
 test("a video is kept in two sizes with a still picture, and looked at", { timeout: 60_000 }, async () => {
   let looked = 0;
+  switches.pictureCheck = true;
   screener.picture = async () => {
     looked++;
     return 0;
@@ -388,6 +390,7 @@ test("switched off, the old rules hold", { timeout: 30_000 }, async () => {
   const still = await heic();
   const mp4 = await readFile(await good());
   switches.convertMedia = false;
+  switches.pictureCheck = true;
   expect(await sent("video", webm)).toMatchObject({ state: "rejected", rejected_reason: "not_a_video" });
   expect(await sent("photo", still)).toMatchObject({ state: "rejected", rejected_reason: "not_a_picture" });
   expect(await sent("video", mp4)).toMatchObject({ state: "checking", source_type: null, variants: [] });

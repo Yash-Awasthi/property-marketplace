@@ -13,6 +13,7 @@ Working document for the privacy assessment, incident plan and lawyer review. Th
 | Property location and media | The listing itself | Public. The exact place only with the seller's yes | While listed. History is kept without personal details |
 | Device location | Placing the pin, if allowed | Nobody. Only the chosen pin is saved | Not kept separately |
 | Messages                    | Communication and complaints        | The two people. Staff only after a report or legal order | One year after the last message                                                                          |
+| Reports and appeals         | Complaints and safety               | The reporter and staff                                   | One year after the decision                                             |
 | Call details                | Safety and faults                   | The two people and limited staff                         | One year                                                                                                 |
 | Recordings                  | Only if both agree                  | The two people. Staff in a dispute                       | One year                                                                                                 |
 | Visits and shared links     | Safety                              | The two people and the chosen trusted person             | One year. The link ends after the visit                                                                  |
