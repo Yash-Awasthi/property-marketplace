@@ -328,6 +328,7 @@ const QUEUES: Record<string, Queue> = {
           "offerPaper.kind",
           "offerPaper.documentId",
           "offerPaper.createdAt as since",
+          "offer.propertyId",
           "property.typedAddress",
           "property.details",
           "account.displayName as seller",

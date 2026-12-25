@@ -10,6 +10,7 @@ import type { Language } from "@/lib/site";
 import { categoryName, pick, statusName } from "@/lib/text";
 import { Around, Decide } from "../decide";
 import { propertyPath } from "../workspace";
+import { Paper } from "./papers";
 
 // biome-ignore lint/suspicious/noExplicitAny: every queue has its own columns, read only in its own row
 export type Row = any;
@@ -90,7 +91,7 @@ export function AppealRow({ lang, row, done, myId }: { lang: Language; row: Row;
   );
 }
 
-/** Private chats open only for a named report, for one hour. */
+/** Private chats open only for a named report, for a short time. */
 function ReportedChat({ lang, id, number }: { lang: Language; id: string; number: number }) {
   const t = pick(lang);
   const [messages, setMessages] = useState<Row[] | null>(null);
@@ -118,7 +119,7 @@ function ReportedChat({ lang, id, number }: { lang: Language; id: string; number
         done={async () => setMessages((await api<{ items: Row[] }>(`/staff/conversations/${id}/messages`)).items)}
         choices={[
           {
-            label: t("Open for one hour", "एक घंटे के लिए खोलें"),
+            label: t("Open for 30 minutes", "30 मिनट के लिए खोलें"),
             body: { subjectType: "conversation", subjectId: id, complaint: number },
           },
         ]}
@@ -141,6 +142,7 @@ export function Complaint({
 }) {
   const t = pick(lang);
   const { data, error, reload } = useLoad<Row>(`/staff/complaints/${encodeURIComponent(number)}`);
+  const [withGroup, setWithGroup] = useState(false);
   if (!data) return <Waiting error={error} lang={lang} retry={reload} />;
   const publicPath: Record<string, string> = { property: "property", account: "seller" };
   const onProperty = !inside && propertyPath(lang, data);
@@ -180,6 +182,37 @@ export function Complaint({
           </li>
         ))}
       </ul>
+      {data.files.length > 0 && (
+        <>
+          <h3>{t("Files with the report", "शिकायत के साथ फ़ाइलें")}</h3>
+          {data.files.map((file: Row) => (
+            <Paper key={file.documentId} lang={lang} id={file.documentId} report={data.number} />
+          ))}
+        </>
+      )}
+      {data.group.length > 0 && (
+        <details>
+          <summary>
+            {t(
+              `${data.group.length} more open ${data.group.length === 1 ? "report" : "reports"} about the same thing`,
+              `इसी चीज़ के बारे में ${data.group.length} और खुली शिकायतें`,
+            )}
+          </summary>
+          <ul className={ui.items}>
+            {data.group.map((other: Row) => (
+              <li key={other.number}>
+                <a href={`/${lang}/staff/complaints/${other.number}`}>
+                  {other.number}, {categoryName(lang, other.category)}
+                </a>
+                <p>{other.description}</p>
+                <p className={ui.help}>
+                  {t("Decide by", "फ़ैसला करें")} {dayTime(other.resolveBy, lang)}
+                </p>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
       {onProperty && (
         <p>
           <a href={onProperty}>{t("Act on the property", "संपत्ति पर कार्रवाई करें")}</a>
@@ -208,15 +241,38 @@ export function Complaint({
                   "शिकायत करने वाले को सूचना जाती है “आपकी शिकायत पर फ़ैसला हो गया।” और वे आपका कारण पढ़ते हैं।",
                 )}
               </p>
+              {data.group.some((other: Row) => other.category === data.category) && (
+                <label className={ui.tick}>
+                  <input type="checkbox" checked={withGroup} onChange={(event) => setWithGroup(event.target.checked)} />
+                  <span>
+                    {t(
+                      "Decide the other open reports of this kind about the same thing too",
+                      "इसी चीज़ के बारे में इसी तरह की बाकी खुली शिकायतों पर भी यही फ़ैसला करें",
+                    )}
+                  </span>
+                </label>
+              )}
               <Decide
                 lang={lang}
                 path={`/staff/complaints/${data.number}/decision`}
                 done={changed}
                 choices={[
-                  { label: t("The report is right", "शिकायत सही है"), body: { outcome: "upheld" } },
-                  { label: t("The report is not right", "शिकायत सही नहीं"), body: { outcome: "not_upheld" } },
+                  { label: t("The report is right", "शिकायत सही है"), body: { outcome: "upheld", withGroup } },
+                  { label: t("The report is not right", "शिकायत सही नहीं"), body: { outcome: "not_upheld", withGroup } },
                 ]}
               />
+              {data.desk === "urgent" && (
+                <details>
+                  <summary>{t("This is not urgent", "यह ज़रूरी नहीं है")}</summary>
+                  <Decide
+                    lang={lang}
+                    path={`/staff/complaints/${data.number}/lower`}
+                    done={changed}
+                    reasonLabel={t("Why the usual time is enough", "सामान्य समय क्यों काफ़ी है")}
+                    choices={[{ label: t("Give it the usual time", "सामान्य समय दें"), body: { withGroup } }]}
+                  />
+                </details>
+              )}
             </>
           )}
         </>

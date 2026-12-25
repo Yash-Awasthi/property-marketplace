@@ -24,7 +24,7 @@ import { Complaint, Facts, type Row } from "./queues/complaints";
 
 /** The staff page of the property a case is about, when the case names one. */
 export function propertyPath(lang: Language, row: Row): string | null {
-  const about = ["property", "offer", "media"].includes(row.subjectType) ? row.subjectId : null;
+  const about = ["property", "offer", "media", "review"].includes(row.subjectType) ? row.subjectId : null;
   const id = row.propertyId ?? row.offerId ?? about;
   return id ? `/${lang}/staff/property/${id}` : null;
 }
