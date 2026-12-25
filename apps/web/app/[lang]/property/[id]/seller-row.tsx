@@ -1,4 +1,5 @@
 import ui from "@/components/ui.module.css";
+import { answerTime } from "@/lib/answer-time";
 import { day } from "@/lib/format";
 import type { Language } from "@/lib/site";
 import { checkLimit, checkName, pick, roleName } from "@/lib/text";
@@ -52,6 +53,7 @@ export function SellerRow({ seller, lang, property }: { seller: ShownSeller; lan
               `। ${seller.reviews.count} लोगों की रेटिंग ${seller.reviews.average}/5`,
             )}
         </p>
+        {typeof seller.answerMinutes === "number" && <p>{answerTime(seller.answerMinutes, lang)}</p>}
       </div>
       <Costs seller={seller} lang={lang} property={property} />
       <div className={styles.badges}>

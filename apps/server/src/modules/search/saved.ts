@@ -2,6 +2,7 @@ import type { FastifyInstance } from "fastify";
 import { AppError } from "../../errors.ts";
 import { change, idParam, signedIn } from "../../http.ts";
 import { shownCards, visibility } from "../../visibility.ts";
+import { countSave } from "../leads.ts";
 import { propertyCards } from "./query.ts";
 
 export function saved(app: FastifyInstance) {
@@ -24,6 +25,7 @@ export function saved(app: FastifyInstance) {
         .values({ accountId: person.id, propertyId: id })
         .onConflict((conflict) => conflict.doNothing())
         .execute();
+      await countSave(trx, person.id, id);
     });
     return reply.status(204).send();
   });

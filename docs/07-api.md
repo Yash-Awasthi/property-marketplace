@@ -158,6 +158,20 @@ Status: draft 2, 24 December 2026. Matches the code in `apps/server/src/modules`
 | --- | --- | --- |
 | GET `/prices` | Anyone | Asking price for each square foot by locality |
 
+### Leads
+
+| Request | Who | Purpose |
+| --- | --- | --- |
+| GET `/leads/{id}/notes` | Anyone | Notes and reminders on one chat, for the seller's side only |
+| POST `/leads/{id}/notes` | Signed in, also restricted | Writes a note, with a reminder if wanted |
+| PUT `/leads/{id}/state` | Signed in, also restricted | Sets the state by hand, after which events no longer move it |
+| GET `/leads/export` | Anyone | The enquiries as a CSV file, without phone numbers, emails or words of a chat |
+| POST `/leads/notes/{id}/done` | Signed in, also restricted | Marks a reminder as done |
+| DELETE `/leads/notes/{id}` | Signed in, also restricted | Removes a note |
+| GET `/leads` | Anyone | Enquiries, oldest first, by state, by who waits and by the responsible colleague |
+| GET `/me/results/{id}` | Anyone | Views, saves, contacts and visits of one offer by week for 12 weeks |
+| GET `/me/results` | Anyone | The same for all offers together |
+
 ### Live socket
 
 | Request | Who | Purpose |

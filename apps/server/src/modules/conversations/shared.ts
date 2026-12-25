@@ -8,6 +8,7 @@ import { enqueue } from "../../jobs.ts";
 import { announce } from "../../live.ts";
 import { officeFor, sellerSide } from "../../office.ts";
 import { warningFor } from "../../words.ts";
+import { moveLead } from "../leads.ts";
 
 /** Loads a conversation the person belongs to. Row rules hide every other one. */
 export async function member(trx: Trx, person: Person, id: string) {
@@ -142,6 +143,7 @@ export async function saveMessage(trx: Trx, person: Person, conversationId: stri
     data: { conversationId, sequence },
   });
   await enqueue(trx, "message.notify", { conversationId, sequence });
+  if (sequence === 1 || !conversation.mine) await moveLead(trx, conversationId);
   return saved;
 }
 

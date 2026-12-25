@@ -31,6 +31,7 @@ export function Messages({ lang }: SectionProps) {
   const [q, setQ] = useState("");
   const [state, setState] = useState("");
   const [news, setNews] = useState(0);
+  const features = useLoad<{ leads: boolean }>("/features");
   useEffect(() => {
     const more = () => setNews((value) => value + 1);
     const live = connect({ onOpen: (_, again) => again && more(), onEvent: (e) => e.type === "message.new" && more() });
@@ -45,6 +46,13 @@ export function Messages({ lang }: SectionProps) {
     <>
       <h1>{t("Messages", "संदेश")}</h1>
       <div className={ui.section}>
+        {features.data?.leads && (
+          <p>
+            <a href={`/${lang}/account/leads`}>
+              {t("Selling? See who waits for your answer", "बेच रहे हैं? देखें कौन आपके जवाब का इंतज़ार कर रहा है")}
+            </a>
+          </p>
+        )}
         <search>
           <form className={styles.filters} onSubmit={submit}>
             <input
