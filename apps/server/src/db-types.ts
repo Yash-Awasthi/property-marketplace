@@ -183,6 +183,7 @@ export interface ComparisonItem {
 }
 
 export interface Complaint {
+  aboutDecision: string | null;
   acknowledgeBy: Timestamp;
   acknowledgedAt: Timestamp | null;
   assignedTo: string | null;
@@ -262,6 +263,8 @@ export interface ContactChange {
   newHash: Buffer;
   stopHash: Buffer | null;
   stoppedAt: Timestamp | null;
+  tellTries: Generated<number>;
+  toldAt: Timestamp | null;
   waitingUntil: Timestamp | null;
 }
 
@@ -343,6 +346,7 @@ export interface Document {
    * The reader was not sure about an identity number. A person looks before anything else.
    */
   lookFirst: Generated<boolean>;
+  pageCount: number | null;
   rejectedReason: string | null;
   state: Generated<MediaState>;
   storageKey: string;
@@ -1353,6 +1357,7 @@ export interface StaffApproval {
   createdAt: Generated<Timestamp>;
   decidedAt: Timestamp | null;
   decision: string | null;
+  endsAt: Generated<Timestamp>;
   id: Generated<string>;
   reason: string;
   requestedBy: string;
