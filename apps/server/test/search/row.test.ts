@@ -105,8 +105,10 @@ test("the daily build of all rows names what was wrong and removes what should n
   await rebuildSearch(make.worker);
   await buildSearch(make.worker);
   await t.owner.query("update search_row set low = low - 1 where property_id = $1", [wrong.propertyId]);
-  await t.owner.query("update offer set status = 'paused' where id = $1", [gone.offerId]);
   // As if the change had been lost.
+  await t.owner.query("alter table offer disable trigger offer_search");
+  await t.owner.query("update offer set status = 'paused' where id = $1", [gone.offerId]);
+  await t.owner.query("alter table offer enable trigger offer_search");
   await t.owner.query("delete from search_change");
   await t.owner.query(
     `update system_run set details = details || '{"day": "2000-01-01"}' where name = 'search-compare'`,
