@@ -83,7 +83,7 @@ API and workers are built from one codebase with strict modules. They share one 
 | Masked calls and recording     | Licensed Indian telephony provider                                                                      | Needed to reach ordinary phones. Recording needs agreement from both sides                                                                           |
 | Payments                       | Licensed payment company, hosted page                                                                   | Card details never touch our servers                                                                                                                 |
 | Files | One small file module. A folder now, any S3-compatible storage later | Moves by copying files |
-| Map | MapLibre 6 with OpenFreeMap tiles made from OpenStreetMap | Free and without a key. `MAP_STYLE` replaces the supplier |
+| Map | Mappls Web Maps, behind `apps/web/lib/map-supplier.ts` | Shows the official border. On with `MAP_SUPPLIER` and `MAP_KEY`; without them the pages show lists only |
 | Address search                 | Our own locality list first, then a paid provider when funded                                           | The public Nominatim service reportedly forbids search-as-you-type                                                                                   |
 | 360, 3D models and 3D scans | Our own small WebGL 360 viewer, and model-viewer 4 for GLB models | Loaded only when opened |
 | Media processing | sharp for images and tesseract.js to find phone numbers in pictures, in the worker | Free, and separate from the site |

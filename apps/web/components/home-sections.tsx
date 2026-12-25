@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { PropertyCard } from "@/components/property-card";
+import { projectTitle } from "@/lib/copy";
 import { money, month } from "@/lib/format";
 import { load } from "@/lib/server-api";
 import type { Language } from "@/lib/site";
@@ -45,7 +46,7 @@ export async function HomeSections({ lang }: { lang: Language }) {
     { href: "tools#area", name: t("Area converter", "क्षेत्रफल बदलें") },
     { href: "tools#value", name: t("Asking price estimate", "माँगी गई कीमत का अंदाज़ा") },
     { href: "prices", name: t("Prices by locality", "इलाके के हिसाब से कीमत") },
-    { href: "rera", name: t("Check a RERA number", "रेरा नंबर जाँचें") },
+    { href: "rera", name: t("How to check a RERA number", "रेरा नंबर कैसे जाँचें") },
   ];
 
   return (
@@ -83,7 +84,8 @@ export async function HomeSections({ lang }: { lang: Language }) {
                     />
                   )}
                   <strong>
-                    {project.typedAddress}
+                    {projectTitle(project)}
+                    {project.projectName && <span>{project.typedAddress}</span>}
                     <span>{t(`From ${money(project.low, lang)}`, `${money(project.low, lang)} से शुरू`)}</span>
                   </strong>
                   <dl>

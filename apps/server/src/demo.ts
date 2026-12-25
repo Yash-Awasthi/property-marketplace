@@ -399,6 +399,11 @@ export async function addDemo(ownerUrl: string, filesDir: string): Promise<void>
         ],
       );
       const propertyId = rows[0].id;
+      if (sample.type === "project") {
+        await client.query("update property set project_name = split_part(typed_address, ',', 1) where id = $1", [
+          propertyId,
+        ]);
+      }
       await client.query("insert into property_identity values ($1, 'municipal', $2)", [`demo|${index}`, propertyId]);
 
       for (const offer of sample.offers) {
@@ -465,6 +470,10 @@ export async function addDemo(ownerUrl: string, filesDir: string): Promise<void>
         }
       }
     }
+    // One under dispute, to show what buyers then see.
+    await client.query(
+      "update property set status = 'frozen' where typed_address = 'Demonstration house, Garden Road, Civil Lines, Raipur'",
+    );
     await client.query("commit");
     console.log(`Demonstration data added. Sign in with ${DEMO_PEOPLE.owner[0]} to ${DEMO_PEOPLE.admin[0]}.`);
   } catch (error) {

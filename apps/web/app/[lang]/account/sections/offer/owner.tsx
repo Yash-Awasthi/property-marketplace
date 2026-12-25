@@ -7,18 +7,25 @@ import ui from "@/components/ui.module.css";
 import { useAction } from "@/components/use";
 import { api } from "@/lib/api";
 import type { Language } from "@/lib/site";
-import { checkName, pick, reasonText, statusName } from "@/lib/text";
-import type { OwnOffer } from "@/lib/types";
+import { checkName, pick, statusName } from "@/lib/text";
+import { type SellerOffer, why } from "./why";
 
-export function Authority({ lang, offer, reload }: { lang: Language; offer: OwnOffer; reload: () => void }) {
+/** The papers each seller sends for this property. The server refuses any other. */
+export const papersFor = (role: string, type: string): string[] =>
+  ({
+    owner: ["title"],
+    representative: ["power_of_attorney", "title"],
+    broker: ["owner_consent"],
+    builder: [type === "project" ? "rera_project" : "title"],
+  })[role] ?? [];
+
+export function Authority({ lang, offer, reload }: { lang: Language; offer: SellerOffer; reload: () => void }) {
   const t = pick(lang);
-  const [contact, setContact] = useState("");
   const [notTold, setNotTold] = useState(false);
-  const { busy, error, run } = useAction();
-  const kind = { owner: "title", builder: "rera_project", representative: "power_of_attorney" }[offer.sellerRole];
-  const valid = offer.authority.filter((row) => !row.revokedAt);
-  const add = (documentId: string) =>
-    api(`/offers/${offer.id}/authority`, { method: "POST", body: { kind, documentId } }).then(reload);
+  const rows = offer.authority.filter((row) => !row.revokedAt);
+  const open = papersFor(offer.sellerRole, offer.type).filter(
+    (kind) => !rows.some((row) => row.kind === kind && (row.result === "passed" || row.result === "pending")),
+  );
   return (
     <div className={ui.stack}>
       <h3>{t("Right to offer", "बेचने या देने का अधिकार")}</h3>
@@ -30,74 +37,144 @@ export function Authority({ lang, offer, reload }: { lang: Language; offer: OwnO
           )}
         </p>
       )}
-      {valid.length > 0 && (
+      {rows.length > 0 && (
         <ul className={ui.items}>
-          {valid.map((row) => (
+          {rows.map((row) => (
             <li key={row.id}>
               <div className={ui.row}>
-                {checkName(lang, row.kind)} <Badge tone={toneOf(row.result)}>{statusName(lang, row.result)}</Badge>
+                {checkName(lang, row.kind)}{" "}
+                <Badge tone={toneOf(row.result)}>
+                  {row.result === "expired" ? statusName(lang, "ended") : statusName(lang, row.result)}
+                </Badge>
               </div>
-              {row.note && <p>{reasonText(lang, row.note)}</p>}
+              {row.note && <p>{why(lang, row.note)}</p>}
             </li>
           ))}
         </ul>
       )}
-      {!valid.some((row) => row.result !== "failed") &&
-        (kind ? (
-          <DocumentUpload
-            lang={lang}
-            kind={kind === "rera_project" ? "rera_certificate" : kind}
-            label={checkName(lang, kind)}
-            help={
-              kind === "title"
-                ? t(
-                    "Registered deed, B-1 or a municipal tax receipt in your name.",
-                    "आपके नाम की रजिस्ट्री, बी-1 या नगर निगम की कर रसीद।",
-                  )
-                : t("A clear copy of every page.", "हर पन्ने की साफ़ प्रति।")
-            }
-            onUploaded={add}
-          />
+      {open.map((kind) =>
+        kind === "owner_consent" ? (
+          <AskOwner key={kind} lang={lang} id={offer.id} reload={reload} notTold={setNotTold} />
         ) : (
-          <form
-            className={ui.stack}
-            onSubmit={async (event) => {
-              event.preventDefault();
-              const made = await run(() =>
-                api<{ ownerTold: boolean }>(`/offers/${offer.id}/authority`, {
-                  method: "POST",
-                  body: { kind: "owner_consent", ownerContact: contact },
-                }),
-              );
-              if (!made) return;
-              setNotTold(!made.ownerTold);
-              reload();
-            }}
-          >
-            <Field
-              label={t("Owner’s mobile number or email", "मालिक का मोबाइल नंबर या ईमेल")}
-              help={t(
-                "We ask the owner directly. They can say no, or withdraw later.",
-                "हम सीधे मालिक से पूछते हैं। वे मना कर सकते हैं या बाद में वापस ले सकते हैं।",
-              )}
-              fault={error?.fields.ownerContact}
-            >
-              {(field) => (
-                <input
-                  {...field}
-                  className={ui.input}
-                  required
-                  value={contact}
-                  onChange={(event) => setContact(event.target.value)}
-                />
-              )}
-            </Field>
-            {!error?.fields.ownerContact && <Problem error={error} lang={lang} />}
-            <button type="submit" className={`${ui.button} ${ui.quiet}`} disabled={busy}>
-              {t("Ask the owner", "मालिक से पूछें")}
-            </button>
-          </form>
-        ))}
+          <Paper key={kind} lang={lang} offer={offer} kind={kind} reload={reload} />
+        ),
+      )}
     </div>
+  );
+}
+
+function Paper({
+  lang,
+  offer,
+  kind,
+  reload,
+}: {
+  lang: Language;
+  offer: SellerOffer;
+  kind: string;
+  reload: () => void;
+}) {
+  const t = pick(lang);
+  const project = kind === "rera_project";
+  const [reference, setReference] = useState(offer.details.identity?.reraNumber ?? "");
+  const needed = project && !offer.details.noReraReason;
+  return (
+    <>
+      {project && (
+        <Field
+          label={t("Registration number of the project", "प्रोजेक्ट का पंजीकरण नंबर")}
+          help={t("Write the number first, then choose the file.", "पहले नंबर लिखें, फिर फ़ाइल चुनें।")}
+        >
+          {(field) => (
+            <input
+              {...field}
+              className={ui.input}
+              maxLength={60}
+              autoComplete="off"
+              value={reference}
+              onChange={(event) => setReference(event.target.value)}
+            />
+          )}
+        </Field>
+      )}
+      {(!needed || reference.trim()) && (
+        <DocumentUpload
+          lang={lang}
+          kind={project ? "rera_certificate" : kind}
+          label={checkName(lang, kind)}
+          help={
+            kind === "title"
+              ? t(
+                  "Registered deed, B-1 or a municipal tax receipt, in the owner’s name.",
+                  "मालिक के नाम की रजिस्ट्री, बी-1 या नगर निगम की कर रसीद।",
+                )
+              : t("A clear copy of every page.", "हर पन्ने की साफ़ प्रति।")
+          }
+          onUploaded={async (documentId) => {
+            await api(`/offers/${offer.id}/authority`, {
+              method: "POST",
+              body: { kind, documentId, ...(project && reference.trim() && { reference: reference.trim() }) },
+            });
+            reload();
+          }}
+        />
+      )}
+    </>
+  );
+}
+
+function AskOwner({
+  lang,
+  id,
+  reload,
+  notTold,
+}: {
+  lang: Language;
+  id: string;
+  reload: () => void;
+  notTold: (value: boolean) => void;
+}) {
+  const t = pick(lang);
+  const [contact, setContact] = useState("");
+  const { busy, error, run } = useAction();
+  return (
+    <form
+      className={ui.stack}
+      onSubmit={async (event) => {
+        event.preventDefault();
+        const made = await run(() =>
+          api<{ ownerTold: boolean }>(`/offers/${id}/authority`, {
+            method: "POST",
+            body: { kind: "owner_consent", ownerContact: contact },
+          }),
+        );
+        if (!made) return;
+        notTold(!made.ownerTold);
+        reload();
+      }}
+    >
+      <Field
+        label={t("Owner’s mobile number or email", "मालिक का मोबाइल नंबर या ईमेल")}
+        help={t(
+          "We ask the owner directly. They can say no, or withdraw later. Their own ownership paper must also pass.",
+          "हम सीधे मालिक से पूछते हैं। वे मना कर सकते हैं या बाद में वापस ले सकते हैं। उनका अपना मालिकाना कागज़ भी सही होना चाहिए।",
+        )}
+        fault={error?.fields.ownerContact}
+      >
+        {(field) => (
+          <input
+            {...field}
+            className={ui.input}
+            required
+            value={contact}
+            onChange={(event) => setContact(event.target.value)}
+          />
+        )}
+      </Field>
+      {!error?.fields.ownerContact && <Problem error={error} lang={lang} />}
+      <button type="submit" className={`${ui.button} ${ui.quiet}`} disabled={busy}>
+        {t("Ask the owner", "मालिक से पूछें")}
+      </button>
+    </form>
   );
 }

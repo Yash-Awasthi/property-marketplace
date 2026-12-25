@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, expect, test } from "vitest";
 import * as clock from "../../src/clock.ts";
 import { findSignals } from "../../src/clock.ts";
+import { env } from "../../src/env.ts";
 import { type Client, startTest, type Test } from "../help.ts";
 import { maker, PDF } from "../make.ts";
 
@@ -393,7 +394,7 @@ test("the trust report counts appeals, removals and bans on their own", async ()
   const before = await running();
   for (const figure of ["fakeListingRate", "medianHoursToFirstAnswer", "medianHoursToRefund"])
     expect(before).toHaveProperty(figure);
-  const [first, second] = await make.reviewers();
+  const [first] = await make.reviewers();
 
   const removed = await t.signIn("Removed seller");
   const one = await make.live(removed);
@@ -403,7 +404,9 @@ test("the trust report counts appeals, removals and bans on their own", async ()
   const banned = await t.signIn("Banned seller");
   await make.live(banned);
   const asked = await first!.post(`/staff/accounts/${banned.id}/action`, { action: "suspend", reason: "Many fakes" });
-  await second!.post(`/staff/approvals/${asked.body.id}`, { decision: "approved" });
+  const second = await make.staffMember("admin");
+  if (env.STAFF_PASSKEY === "on") await make.passkeySession(second);
+  await second.post(`/staff/approvals/${asked.body.id}`, { decision: "approved" });
 
   const after = await running();
   const more = (figure: string) => Number(after[figure]) - Number(before[figure]);
