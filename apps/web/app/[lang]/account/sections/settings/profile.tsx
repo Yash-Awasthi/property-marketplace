@@ -14,20 +14,21 @@ export function Profile({ lang, me }: { lang: Language; me: Me }) {
   const [name, setName] = useState(me.name);
   const [from, setFrom] = useState(String(me.quietFrom));
   const [to, setTo] = useState(String(me.quietTo));
+  const [notices, setNotices] = useState(me.noticeLanguage ?? me.language);
   const [saved, setSaved] = useState(false);
   const { busy, error, run } = useAction();
   const hours = Array.from({ length: 24 }, (_, hour) => hour);
   const hourName = (hour: number) => `${String(hour).padStart(2, "0")}:00`;
   const save = async (event: FormEvent) => {
     event.preventDefault();
-    const body = { name, language: lang, quietFrom: Number(from), quietTo: Number(to) };
+    const body = { name, language: lang, noticeLanguage: notices, quietFrom: Number(from), quietTo: Number(to) };
     if (await run(() => api("/me", { method: "PATCH", body }))) setSaved(true);
   };
   return (
     <section className={ui.section}>
       <h2>{t("Profile", "प्रोफ़ाइल")}</h2>
       <form className={ui.stack} onSubmit={save} onChange={() => setSaved(false)}>
-        <Field label={t("Name", "नाम")}>
+        <Field label={t("Name", "नाम")} fault={error?.fields.name}>
           {(field) => (
             <input
               {...field}
@@ -63,9 +64,18 @@ export function Profile({ lang, me }: { lang: Language; me: Me }) {
             )}
           </Field>
         </div>
-        <p className={ui.help}>
-          {t("Saving also sets the language of notices to English.", "सहेजने पर सूचनाओं की भाषा भी हिंदी हो जाएगी।")}
-        </p>
+        <Field label={t("Language of notices", "सूचनाओं की भाषा")}>
+          {(field) => (
+            <select {...field} value={notices} onChange={(event) => setNotices(event.target.value)}>
+              <option value="en" lang="en">
+                English
+              </option>
+              <option value="hi" lang="hi">
+                हिन्दी
+              </option>
+            </select>
+          )}
+        </Field>
         <Problem error={error} lang={lang} />
         <div className={ui.row}>
           <button type="submit" className={ui.button} disabled={busy}>
