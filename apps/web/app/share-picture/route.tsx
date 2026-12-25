@@ -6,10 +6,10 @@ import { join } from "node:path";
 import sharp from "sharp";
 import { COPY } from "@/lib/copy";
 import { priceRange } from "@/lib/format";
-import { type Intent, idAtEnd, type Kind, PLACE_KINDS, placeHeading, placeName } from "@/lib/paths";
+import { homeName, type Intent, idAtEnd, type Kind, PLACE_KINDS, placeHeading, placeName } from "@/lib/paths";
 import { loadOrNull } from "@/lib/server-api";
 import { LANGUAGES, type Language, SITE_NAME } from "@/lib/site";
-import { pick, typeName } from "@/lib/text";
+import { pick } from "@/lib/text";
 import type { PageData } from "../[lang]/property/[id]/shown";
 
 const FONTS = ["anek-latin.ttf", "anek-devanagari-650.ttf"].map((file) => join(process.cwd(), "fonts", file));
@@ -104,7 +104,6 @@ async function ofProperty(id: string, lang: Language): Promise<Words | null> {
   if (!property || property.movedTo) return null;
   const t = pick(lang);
   const place = placeName(lang, property);
-  const rooms = property.bedrooms ? t(`, ${property.bedrooms} BHK`, `, ${property.bedrooms} बीएचके`) : "";
   const prices = (["sale", "rent"] as const).flatMap((intent) => {
     const all = property.sellers
       .filter((seller) => seller.intent === intent)
@@ -113,7 +112,8 @@ async function ofProperty(id: string, lang: Language): Promise<Words | null> {
     const range = priceRange(Math.min(...all), Math.max(...all), lang, intent === "rent");
     return [`${range} ${intent === "sale" ? t("for sale", "बिक्री के लिए") : t("for rent", "किराए के लिए")}`];
   });
-  return { heading: `${typeName(lang, property.type)}${rooms}, ${place}`, price: prices.join(" · ") };
+  const intents = property.sellers.map((seller) => seller.intent as Intent);
+  return { heading: homeName(lang, property, place, intents), price: prices.join(" · ") };
 }
 
 async function ofPlace(id: string, type: Kind, intent: Intent, lang: Language): Promise<Words | null> {

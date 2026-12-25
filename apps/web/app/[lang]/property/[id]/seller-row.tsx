@@ -105,7 +105,9 @@ export function SellerRow({ seller, lang, property }: { seller: ShownSeller; lan
           <p className={ui.help}>{t("Buyers can contact you here.", "खरीदार यहाँ से आपसे संपर्क कर सकते हैं।")}</p>
         ) : (
           <>
-            {!property.frozen && <Contact lang={lang} offerId={seller.offerId} name={seller.name} />}
+            {!property.frozen && (
+              <Contact lang={lang} offerId={seller.offerId} sellerId={seller.sellerId} name={seller.name} />
+            )}
             <a href={`/${lang}/report?type=offer&id=${seller.offerId}`}>{t("Report", "शिकायत")}</a>
           </>
         )}

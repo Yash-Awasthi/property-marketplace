@@ -1,9 +1,19 @@
 import type { FastifyInstance } from "fastify";
 import { sql } from "../../db.ts";
 import { AppError } from "../../errors.ts";
-import { change, idParam } from "../../http.ts";
+import { change, idParam, signedIn } from "../../http.ts";
 
 export function blocks(app: FastifyInstance) {
+  app.get("/me/blocks", async (request) => {
+    const person = signedIn(request);
+    const rows = await request.server.db
+      .selectFrom("accountBlock")
+      .where("blockerId", "=", person.id)
+      .select("blockedId")
+      .execute();
+    return { items: rows.map((row) => row.blockedId) };
+  });
+
   app.put("/me/blocks/:id", async (request, reply) => {
     const { id } = idParam.parse(request.params);
     await change(request, async (trx, person) => {

@@ -3,8 +3,9 @@ import { Scroll } from "@/components/scroll";
 import { Share } from "@/components/share";
 import ui from "@/components/ui.module.css";
 import { area, day, distance, money, priceRange } from "@/lib/format";
+import { homeName, type Intent, placeName } from "@/lib/paths";
 import type { Language } from "@/lib/site";
-import { pick, roleName, statusName, typeName } from "@/lib/text";
+import { pick, roleName, statusName } from "@/lib/text";
 import { Facts, isLand, KeyFacts } from "./facts";
 import { Land } from "./land";
 import { Compare, LiveNote, MyPlace, PropertyMap, Save } from "./parts";
@@ -50,7 +51,12 @@ export const isClosed = (property: PageData) => property.page === "closed" || !p
 export const placeOf = (property: PageData, lang: Language) => (lang === "hi" && property.nameHi) || property.nameEn;
 
 export const titleOf = (property: PageData, lang: Language) =>
-  `${typeName(lang, property.type)}${property.bedrooms ? pick(lang)(`, ${property.bedrooms} ${property.bedrooms === 1 ? "bedroom" : "bedrooms"}`, `, ${property.bedrooms} बेडरूम`) : ""}, ${placeOf(property, lang)}`;
+  homeName(
+    lang,
+    property,
+    placeName(lang, property),
+    isClosed(property) ? [] : property.sellers.map((seller) => seller.intent as Intent),
+  );
 
 interface Props {
   property: PageData;
@@ -235,6 +241,7 @@ export function PropertyView({ property, lang, history = null, distances = null 
                   </p>
                 )}
                 <PropertyMap
+                  place={placeName(lang, property)}
                   lang={lang}
                   exact={exact}
                   at={[property.longitude, property.latitude]}
