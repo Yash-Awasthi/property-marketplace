@@ -105,9 +105,7 @@ export function Problem({ error, lang, retry }: { error: ApiError | null; lang: 
         </ul>
       )}
       {error.code === "SIGN_IN" && <a href={signInPath(lang)}>{t("Sign in", "साइन इन करें")}</a>}
-      {error.code === "RESTRICTED" && (
-        <a href={`/${lang}/account`}>{t("See why and appeal in your account", "अपने खाते में कारण देखें और अपील करें")}</a>
-      )}
+      {error.code === "RESTRICTED" && <a href={`/${lang}/appeal`}>{t("See why and appeal", "कारण देखें और अपील करें")}</a>}
       {error.code === "APPEAL_ONLY" && <a href={`/${lang}/appeal`}>{t("Appeal", "अपील करें")}</a>}
       {(error.code === "CHANGED" || error.code === "VERSION_NEEDED") && (
         <>

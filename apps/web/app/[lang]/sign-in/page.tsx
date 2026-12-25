@@ -19,11 +19,14 @@ export default async function SignInPage({ params, searchParams }: PageProps<"/[
     typeof next === "string" && /^\/(?:en|hi)(?:\/[\w\-/]*)?(?:\?[\w\-=&%.,;+]*)?$/.test(next)
       ? next
       : `/${lang}/account`;
+  // The settings the server reads. The page is made for each visit, so they are those of now.
+  const ways = { phone: process.env.SMS_PROVIDER !== "off", email: process.env.EMAIL_PROVIDER !== "off" };
   return (
     <Page lang={lang} path="/sign-in" narrow>
       <SignIn
         lang={lang}
         next={safe}
+        ways={ways}
         development={process.env.API_DEVELOPMENT === "1" || process.env.NODE_ENV === "development"}
       />
     </Page>
