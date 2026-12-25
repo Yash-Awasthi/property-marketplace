@@ -1,15 +1,18 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import type { ReactNode } from "react";
 import { Page } from "@/components/page";
 import { PropertyCard } from "@/components/property-card";
 import ui from "@/components/ui.module.css";
+import { ApiError } from "@/lib/api";
 import { COPY } from "@/lib/copy";
+import { type FieldProblem, fieldText } from "@/lib/field-text";
 import { parseMoney, priceRange } from "@/lib/format";
 import { load, loadOrNull } from "@/lib/server-api";
 import { isLanguage, type Language } from "@/lib/site";
 import { pick, ROLES, roleName, TYPES, typeName } from "@/lib/text";
 import type { Locality, SearchReply } from "@/lib/types";
-import { SaveSearch, SearchMap } from "./parts";
+import { FilterToggle, KeptLink, SaveSearch, SearchMap } from "./parts";
 import styles from "./search.module.css";
 
 export async function generateMetadata({ params }: PageProps<"/[lang]/search">): Promise<Metadata> {
@@ -17,45 +20,142 @@ export async function generateMetadata({ params }: PageProps<"/[lang]/search">):
   return isLanguage(lang) ? { title: COPY[lang].searchPage.title, robots: { index: false } } : {};
 }
 
-const PASS = [
+/** What the address may hold besides the intent, the typed place and the page. */
+const HELD = [
+  "type",
+  "locality",
+  "minPrice",
+  "maxPrice",
+  "minArea",
+  "maxArea",
+  "bedrooms",
+  "seller",
   "box",
   "shape",
   "near",
   "within",
-  "bedrooms",
-  "minArea",
-  "maxArea",
-  "seller",
   "sort",
-  "locality",
+  "view",
+  "at",
+  "saved",
 ] as const;
+/** These say how the page looks or which saved search it came from. The search itself does not know them. */
+const PAGE_ONLY = ["view", "at", "saved"];
 type Query = Record<string, string>;
+type Faults = Record<string, string>;
+type Raw = Record<string, string | string[] | undefined>;
 
-/** Turns what a person typed into exact filters. Whatever cannot be read is left out. */
-async function read(raw: Record<string, string | string[] | undefined>, lang: Language) {
+/** `chosen` is what the address says, as typed. `asked` is what the search is asked. */
+async function read(raw: Raw, lang: Language) {
+  const t = pick(lang);
   const one = (key: string) => {
     const value = raw[key];
     return (typeof value === "string" ? value : value?.[0])?.trim() ?? "";
   };
-  const query: Query = { intent: one("intent") === "rent" ? "rent" : "sale" };
-  if (Object.hasOwn(TYPES, one("type"))) query.type = one("type");
-  for (const key of PASS) if (one(key)) query[key] = one(key).slice(0, 4000);
-  for (const key of ["minArea", "maxArea"]) if (!(Number(query[key]) > 0)) delete query[key];
-  for (const key of ["minPrice", "maxPrice"] as const) {
-    const paise = one(key) ? parseMoney(one(key)) : null;
-    if (paise !== null && paise > 0) query[key] = String(paise);
+  const faults: Faults = {};
+  const intent = one("intent");
+  if (intent && !["buy", "sale", "rent"].includes(intent)) {
+    faults.intent = fieldText(lang, { code: "wrong_choice" });
   }
+  const chosen: Query = { intent: intent === "rent" ? "rent" : "sale" };
+  for (const key of HELD) if (one(key)) chosen[key] = one(key).slice(0, 4000);
+  if (chosen.type === "any") delete chosen.type;
+
   const typed = one("place").slice(0, 80);
-  let place: Locality | undefined;
-  if (typed) {
+  const had = chosen.locality
+    ? await loadOrNull<Locality>(`/localities/${encodeURIComponent(chosen.locality)}`, lang)
+    : null;
+  const named = [had?.nameEn, had?.nameHi].some((name) => name?.toLowerCase() === typed.toLowerCase());
+  let place = had ?? undefined;
+  if (typed && !named) {
     const found = await loadOrNull<{ items: Locality[] }>(`/localities?q=${encodeURIComponent(typed)}`, lang);
     place = found?.items[0];
-    if (place) query.locality = place.id;
-  } else if (query.locality) {
-    place = (await loadOrNull<Locality>(`/localities/${query.locality}`, lang)) ?? undefined;
+    if (place) chosen.locality = place.id;
+    else delete chosen.locality;
+  } else if (!typed && raw.place !== undefined && had) {
+    // The field held the name of the place and was emptied.
+    delete chosen.locality;
+    place = undefined;
   }
-  return { query, typed, place, text: one };
+
+  const asked: Query = { ...chosen };
+  for (const key of PAGE_ONLY) delete asked[key];
+  for (const key of ["minPrice", "maxPrice"] as const) {
+    if (!asked[key]) continue;
+    const paise = parseMoney(asked[key]);
+    if (paise === null) {
+      faults[key] = t("Write an amount, like 20 lakh or 25,000", "राशि लिखें, जैसे 20 लाख या 25,000");
+      delete asked[key];
+    } else asked[key] = String(paise);
+  }
+  if (one("after") && one("after") !== "0") asked.after = one("after");
+  return { chosen, asked, faults, typed, place, text: one };
 }
+
+/** A value the server refuses is left out and named, and the search runs with the rest. */
+async function ask(asked: Query, faults: Faults, lang: Language) {
+  const sent = { ...asked };
+  for (let turn = 0; turn < 3; turn++) {
+    try {
+      const reply = await load<SearchReply>(`/search?${new URLSearchParams(sent)}`, lang);
+      return { reply, sent };
+    } catch (error) {
+      if (!(error instanceof ApiError) || error.status !== 400) break;
+      const problems = (error.extra.problems ?? {}) as Record<string, FieldProblem>;
+      let left = false;
+      for (const [field, problem] of Object.entries(problems)) {
+        // A part of a list is named like "type.0".
+        const name = field.split(".")[0]!;
+        if (!(name in sent) && !faults[name]) continue;
+        faults[name] = fieldText(lang, problem);
+        delete sent[name];
+        left = true;
+      }
+      if (!left) break;
+    }
+  }
+  return { reply: undefined, sent };
+}
+
+function Filter({
+  name,
+  label,
+  fault,
+  wide,
+  children,
+}: {
+  name: string;
+  label: string;
+  fault: string | undefined;
+  wide?: boolean;
+  children: (props: { id: string; name: string; "aria-invalid"?: true; "aria-describedby"?: string }) => ReactNode;
+}) {
+  const id = `search-${name}`;
+  const about = `${id}-fault`;
+  return (
+    <div className={wide ? styles.wide : styles.field}>
+      <label htmlFor={id}>
+        <span>{label}</span>
+        {children({ id, name, ...(fault && { "aria-invalid": true, "aria-describedby": about }) })}
+      </label>
+      {fault && (
+        <p id={about} className={ui.fault}>
+          {fault}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** A value from the address that is not among the options stays chosen, so that it is not lost. */
+const options = (list: [string, string][], current: string | undefined) =>
+  (current && !list.some(([value]) => value === current) ? [...list, [current, current]] : list).map(
+    ([value, name]) => (
+      <option key={value} value={value}>
+        {name}
+      </option>
+    ),
+  );
 
 export default async function Search({ params, searchParams }: PageProps<"/[lang]/search">) {
   const { lang } = await params;
@@ -63,27 +163,23 @@ export default async function Search({ params, searchParams }: PageProps<"/[lang
   const t = pick(lang);
   const { search } = COPY[lang];
   const raw = await searchParams;
-  const { query, typed, place, text } = await read(raw, lang);
+  const { chosen, asked, faults, typed, place, text } = await read(raw, lang);
   const unknownPlace = typed !== "" && !place;
-  const after = Number(text("after")) || 0;
 
   const address = (change: Query) => {
-    // Links are read like typed text, so prices go back as typed, not as paise.
-    const kept = { ...query };
-    for (const key of ["minPrice", "maxPrice"] as const) if (kept[key]) kept[key] = text(key);
-    const next = new URLSearchParams({ ...kept, ...change });
+    const next = new URLSearchParams({ ...chosen, ...change });
     for (const [key, value] of [...next]) if (!value) next.delete(key);
     return `/${lang}/search?${next}`;
   };
-  const reply = unknownPlace
-    ? null
-    : await load<SearchReply>(
-        `/search?${new URLSearchParams({ ...query, ...(after && { after: String(after) }) })}`,
-        lang,
-      ).catch(() => undefined);
-  const rent = query.intent === "rent";
+  const answer = unknownPlace ? null : await ask(asked, faults, lang);
+  const reply = answer === null ? null : answer.reply;
+  const sent = answer?.sent ?? asked;
+  const { after: page, ...filters } = sent;
+  const after = Number(page) || 0;
+
+  const rent = chosen.intent === "rent";
   const placeName = place ? (lang === "hi" && place.nameHi) || place.nameEn : typed;
-  const kind = query.type ? typeName(lang, query.type) : t("Property", "संपत्ति");
+  const kind = sent.type && Object.hasOwn(TYPES, sent.type) ? typeName(lang, sent.type) : t("Property", "संपत्ति");
   const summary = t(
     `${kind} for ${rent ? "rent" : "sale"}${placeName && ` in ${placeName}`}`,
     `${placeName && `${placeName} में `}${rent ? "किराए" : "बिक्री"} के लिए ${kind}`,
@@ -101,106 +197,143 @@ export default async function Search({ params, searchParams }: PageProps<"/[lang
     shape: t("Drawn area", "बनाया हुआ हिस्सा"),
     near: t("Distance", "दूरी"),
   };
+  /** Refused values that have no field of their own on this page. */
+  const unfielded: Record<string, string> = {
+    box: filterNames.box!,
+    shape: filterNames.shape!,
+    near: filterNames.near!,
+    within: filterNames.near!,
+    locality: filterNames.locality!,
+    after: t("Page number", "पेज संख्या"),
+  };
 
-  const sorts = [
+  const sorts: [string, string][] = [
     ["best", t("Best checked first", "सबसे अच्छी जाँच पहले")],
     ["newest", t("Newest first", "सबसे नई पहले")],
     ["price_low", t("Lowest price first", "सबसे कम कीमत पहले")],
     ["price_high", t("Highest price first", "सबसे ज़्यादा कीमत पहले")],
+    ["area_low", t("Smallest area first", "सबसे छोटा क्षेत्रफल पहले")],
+    ["area_high", t("Largest area first", "सबसे बड़ा क्षेत्रफल पहले")],
   ];
   const chips = Object.keys(filterNames)
-    .filter((key) => query[key])
+    .filter((key) => chosen[key])
     .map((key) => {
-      let value = query[key]!;
-      if (key === "type") value = typeName(lang, value);
+      let value = chosen[key]!;
+      if (key === "type" && Object.hasOwn(TYPES, value)) value = typeName(lang, value);
       else if (key === "locality") value = placeName;
-      else if (key === "seller") value = Object.hasOwn(ROLES, value) ? roleName(lang, value) : value;
-      else if (key === "minPrice" || key === "maxPrice") value = text(key);
+      else if (key === "seller" && Object.hasOwn(ROLES, value)) value = roleName(lang, value);
       else if (key === "box" || key === "shape" || key === "near") value = "";
       return { key, label: value ? `${filterNames[key]}: ${value}` : filterNames[key]! };
     });
+  const without = (key: string) => address({ [key]: "", ...((key === "near" || key === "within") && { within: "" }) });
+  const panelFault = ["intent", "type", "minPrice", "maxPrice", "bedrooms", "seller", "minArea", "maxArea"].some(
+    (key) => faults[key],
+  );
+  const held = (names: string[]) =>
+    names.map((name) => chosen[name] && <input key={name} type="hidden" name={name} value={chosen[name]} />);
 
   return (
     <Page lang={lang} path="/search">
       <div className={styles.bar}>
-        <label className={styles.toggle}>
-          <input type="checkbox" />
-          {t("Filters", "फ़िल्टर")}
-        </label>
+        <FilterToggle label={t("Filters", "फ़िल्टर")} open={panelFault} />
         <form id="search-filters" className={styles.filters} action={`/${lang}/search`}>
-          <label>
-            <span>{search.intent}</span>
-            <select name="intent" defaultValue={rent ? "rent" : "buy"}>
-              <option value="buy">{search.buy}</option>
-              <option value="rent">{search.rent}</option>
-            </select>
-          </label>
-          <label className={styles.wide}>
-            <span>{search.place}</span>
-            <input name="place" type="search" defaultValue={placeName} placeholder={search.example} maxLength={80} />
-          </label>
-          <label>
-            <span>{search.type}</span>
-            <select name="type" defaultValue={query.type ?? "any"}>
-              <option value="any">{search.types.any}</option>
-              {Object.keys(TYPES).map((type) => (
-                <option key={type} value={type}>
-                  {typeName(lang, type)}
-                </option>
-              ))}
-            </select>
-          </label>
+          <Filter name="intent" label={search.intent} fault={faults.intent}>
+            {(field) => (
+              <select {...field} defaultValue={rent ? "rent" : "buy"}>
+                <option value="buy">{search.buy}</option>
+                <option value="rent">{search.rent}</option>
+              </select>
+            )}
+          </Filter>
+          <Filter
+            name="place"
+            label={search.place}
+            wide
+            fault={unknownPlace ? t("We do not know this place", "यह जगह हमें नहीं मिली") : undefined}
+          >
+            {(field) => (
+              <input {...field} type="search" defaultValue={placeName} placeholder={search.example} maxLength={80} />
+            )}
+          </Filter>
+          <Filter name="type" label={search.type} fault={faults.type}>
+            {(field) => (
+              <select {...field} defaultValue={chosen.type ?? "any"}>
+                {options(
+                  [["any", search.types.any], ...Object.keys(TYPES).map((type) => [type, typeName(lang, type)])] as [
+                    string,
+                    string,
+                  ][],
+                  chosen.type,
+                )}
+              </select>
+            )}
+          </Filter>
           {(["minPrice", "maxPrice"] as const).map((key, index) => (
-            <label key={key}>
-              <span>{filterNames[key]}</span>
-              <input
-                name={key}
-                defaultValue={text(key)}
-                placeholder={
-                  index ? (rent ? "25,000" : t("60 lakh", "60 लाख")) : rent ? "10,000" : t("20 lakh", "20 लाख")
-                }
-              />
-            </label>
+            <Filter key={key} name={key} label={filterNames[key]!} fault={faults[key]}>
+              {(field) => (
+                <input
+                  {...field}
+                  defaultValue={text(key)}
+                  placeholder={
+                    index ? (rent ? "25,000" : t("60 lakh", "60 लाख")) : rent ? "10,000" : t("20 lakh", "20 लाख")
+                  }
+                />
+              )}
+            </Filter>
           ))}
-          <label>
-            <span>{filterNames.bedrooms}</span>
-            <select name="bedrooms" defaultValue={query.bedrooms ?? ""}>
-              <option value="">{t("Any", "कोई भी")}</option>
-              {[1, 2, 3, 4, 5].map((count) => (
-                <option key={count} value={count}>
-                  {t(`${count} or more`, `${count} या अधिक`)}
-                </option>
-              ))}
-            </select>
-          </label>
+          <Filter name="bedrooms" label={filterNames.bedrooms!} fault={faults.bedrooms}>
+            {(field) => (
+              <select {...field} defaultValue={chosen.bedrooms ?? ""}>
+                {options(
+                  [
+                    ["", t("Any", "कोई भी")],
+                    ...[1, 2, 3, 4, 5].map((count): [string, string] => [
+                      String(count),
+                      t(`${count} or more`, `${count} या अधिक`),
+                    ]),
+                  ],
+                  chosen.bedrooms,
+                )}
+              </select>
+            )}
+          </Filter>
           <button type="submit" className={ui.button}>
             {search.submit}
           </button>
-          <details className={styles.more} open={Boolean(query.seller || query.minArea || query.maxArea)}>
+          <details
+            className={styles.more}
+            open={Boolean(chosen.seller || chosen.minArea || chosen.maxArea || faults.seller)}
+          >
             <summary>{t("More filters", "और फ़िल्टर")}</summary>
             <div>
-              <label>
-                <span>{filterNames.seller}</span>
-                <select name="seller" defaultValue={query.seller ?? ""}>
-                  <option value="">{t("Anyone", "कोई भी")}</option>
-                  {Object.keys(ROLES).map((role) => (
-                    <option key={role} value={role}>
-                      {roleName(lang, role)}
-                    </option>
-                  ))}
-                </select>
-              </label>
+              <Filter name="seller" label={filterNames.seller!} fault={faults.seller}>
+                {(field) => (
+                  <select {...field} defaultValue={chosen.seller ?? ""}>
+                    {options(
+                      [
+                        ["", t("Anyone", "कोई भी")],
+                        ...Object.keys(ROLES).map((role): [string, string] => [role, roleName(lang, role)]),
+                      ],
+                      chosen.seller,
+                    )}
+                  </select>
+                )}
+              </Filter>
               {(["minArea", "maxArea"] as const).map((key) => (
-                <label key={key}>
-                  <span>
-                    {filterNames[key]} ({t("sq ft", "वर्ग फुट")})
-                  </span>
-                  <input name={key} type="number" min="1" step="any" defaultValue={query[key]} />
-                </label>
+                <Filter
+                  key={key}
+                  name={key}
+                  label={`${filterNames[key]} (${t("sq ft", "वर्ग फुट")})`}
+                  fault={faults[key]}
+                >
+                  {(field) => <input {...field} inputMode="decimal" defaultValue={chosen[key]} />}
+                </Filter>
               ))}
             </div>
           </details>
-          {!reply && query.sort && <input type="hidden" name="sort" value={query.sort} />}
+          {held(["locality", "box", "shape", "near", "within", "saved"])}
+          {/* With results, the order and the map give these themselves. */}
+          {!reply && held(["sort", "view", "at"])}
         </form>
       </div>
 
@@ -209,14 +342,28 @@ export default async function Search({ params, searchParams }: PageProps<"/[lang
         <ul className={styles.chips} aria-label={t("Active filters", "लगे हुए फ़िल्टर")}>
           {chips.map(({ key, label }) => (
             <li key={key}>
-              <a href={address({ [key]: "", ...(key === "near" && { within: "" }) })}>
+              <KeptLink href={without(key)}>
                 <span className={ui.hidden}>{t("Remove filter", "फ़िल्टर हटाएँ")} </span>
                 {label} <span aria-hidden="true">×</span>
-              </a>
+              </KeptLink>
             </li>
           ))}
         </ul>
       )}
+
+      {Object.keys(unfielded)
+        .filter((key) => faults[key])
+        .map((key) => (
+          <div key={key} className={`${ui.note} ${ui.alarm}`} role="alert">
+            <p>
+              <strong>{unfielded[key]}:</strong> {faults[key]}
+            </p>
+            <KeptLink href={without(key)}>
+              {t("Search without it", "इसके बिना खोजें")}
+              <span className={ui.hidden}>: {unfielded[key]}</span>
+            </KeptLink>
+          </div>
+        ))}
 
       {unknownPlace && (
         <div className={ui.note}>
@@ -229,7 +376,7 @@ export default async function Search({ params, searchParams }: PageProps<"/[lang
               "वर्तनी जाँचें, या सब देखने के लिए जगह खाली छोड़ें।",
             )}
           </p>
-          <a href={address({ place: "" })}>{t("Search everywhere", "हर जगह खोजें")}</a>
+          <a href={address({})}>{t("Search everywhere", "हर जगह खोजें")}</a>
         </div>
       )}
       {reply === undefined && (
@@ -237,7 +384,7 @@ export default async function Search({ params, searchParams }: PageProps<"/[lang
           <p>
             <strong>{t("The search is not answering just now.", "खोज अभी जवाब नहीं दे रही है।")}</strong>
           </p>
-          <a href={address({})}>{t("Try again", "फिर कोशिश करें")}</a>
+          <a href={address(page ? { after: page } : {})}>{t("Try again", "फिर कोशिश करें")}</a>
         </div>
       )}
 
@@ -254,20 +401,17 @@ export default async function Search({ params, searchParams }: PageProps<"/[lang
               <a href={`/${lang}/legal/ranking`}>{t("How the order works", "क्रम कैसे तय होता है")}</a>
             </p>
             <div className={styles.sort}>
-              <label>
-                <span>{t("Order", "क्रम")}</span>
-                <select name="sort" form="search-filters" defaultValue={query.sort ?? "best"}>
-                  {sorts.map(([value, name]) => (
-                    <option key={value} value={value}>
-                      {name}
-                    </option>
-                  ))}
-                </select>
-              </label>
+              <Filter name="sort" label={t("Order", "क्रम")} fault={faults.sort}>
+                {(field) => (
+                  <select {...field} form="search-filters" defaultValue={chosen.sort ?? "best"}>
+                    {options(sorts, chosen.sort)}
+                  </select>
+                )}
+              </Filter>
               <button type="submit" form="search-filters" className={`${ui.button} ${ui.quiet}`}>
                 {t("Sort", "क्रम लगाएँ")}
               </button>
-              <SaveSearch lang={lang} name={summary} filters={query} />
+              <SaveSearch lang={lang} name={summary} filters={filters} saved={chosen.saved} />
             </div>
           </div>
 
@@ -279,7 +423,7 @@ export default async function Search({ params, searchParams }: PageProps<"/[lang
                   `“${filterNames[reply.relax.filter] ?? reply.relax.filter}” के बिना ${reply.relax.results} संपत्ति मिल सकती है।`,
                 )}
               </p>
-              <a href={address({ [reply.relax.filter]: "" })}>{t("Remove that filter", "यह शर्त हटाएँ")}</a>
+              <KeptLink href={without(reply.relax.filter)}>{t("Remove that filter", "यह शर्त हटाएँ")}</KeptLink>
             </div>
           )}
 
@@ -287,9 +431,12 @@ export default async function Search({ params, searchParams }: PageProps<"/[lang
             <div className={styles.side}>
               <SearchMap
                 lang={lang}
-                query={query}
+                query={filters}
+                view={chosen.view}
+                at={chosen.at}
                 center={place ? [place.longitude, place.latitude] : [81.6296, 21.2514]}
-                base={address({ box: "", shape: "" })}
+                here={address({ box: "", view: "", at: "" })}
+                base={address({ box: "", shape: "", view: "", at: "" })}
               />
             </div>
             <div>
@@ -302,36 +449,69 @@ export default async function Search({ params, searchParams }: PageProps<"/[lang
 
               <div className={styles.results}>
                 {reply.items.map((item, index) => (
-                  <PropertyCard
-                    key={item.id}
-                    lang={lang}
-                    href={`/${lang}/property/${item.id}`}
-                    type={item.type}
-                    address={item.typedAddress}
-                    place={(lang === "hi" && item.nameHi) || item.nameEn}
-                    areaSqft={item.areaSqft}
-                    bedrooms={item.bedrooms}
-                    prices={[{ low: item.low, high: item.high, rent }]}
-                    sellers={item.sellers}
-                    confirmed={item.confirmed}
-                    frozen={item.frozen}
-                    photo={item.photo}
-                    photos={item.photos}
-                    photoCount={item.photoCount}
-                    first={index === 0}
-                  />
+                  <div key={item.id}>
+                    <PropertyCard
+                      lang={lang}
+                      href={`/${lang}/property/${item.id}`}
+                      type={item.type}
+                      address={item.typedAddress}
+                      place={(lang === "hi" && item.nameHi) || item.nameEn}
+                      areaSqft={item.areaSqft}
+                      bedrooms={item.bedrooms}
+                      prices={[{ low: item.low, high: item.high, rent }]}
+                      sellers={item.sellers}
+                      confirmed={item.confirmed}
+                      frozen={item.frozen}
+                      photo={item.photo}
+                      photos={item.photos}
+                      photoCount={item.photoCount}
+                      first={index === 0}
+                    />
+                    {(item.allSellers > item.sellers || item.allLow !== item.low || item.allHigh !== item.high) && (
+                      <p className={styles.note}>
+                        {t(
+                          `All ${item.allSellers} ${item.allSellers === 1 ? "seller" : "sellers"}: `,
+                          `सभी ${item.allSellers} विक्रेता: `,
+                        )}
+                        {priceRange(item.allLow, item.allHigh, lang, rent)}
+                      </p>
+                    )}
+                    {!item.exactPlace && (
+                      <p className={styles.note}>{t("The map shows only the locality", "नक्शे पर सिर्फ़ इलाका दिखता है")}</p>
+                    )}
+                  </div>
                 ))}
               </div>
               <nav className={`${ui.row} ${ui.between}`} aria-label={t("More results", "और नतीजे")}>
                 {after > 0 ? (
-                  <a href={address({ after: String(Math.max(0, after - 20)) })}>{t("Previous page", "पिछला पेज")}</a>
+                  <KeptLink href={address({ after: String(Math.max(0, after - 20)) })}>
+                    {t("Previous page", "पिछला पेज")}
+                  </KeptLink>
                 ) : (
                   <span />
                 )}
                 {reply.next !== null && (
-                  <a href={address({ after: String(reply.next) })}>{t("Next page", "अगला पेज")}</a>
+                  <KeptLink href={address({ after: String(reply.next) })}>{t("Next page", "अगला पेज")}</KeptLink>
                 )}
               </nav>
+              {reply.next === null && reply.items.length > 0 && (reply.more || chips.length > 0) && (
+                <p className={ui.note}>
+                  {!reply.more
+                    ? t(
+                        "That is everything that matches. To see more, remove a filter or choose a larger area.",
+                        "मेल खाने वाली सब संपत्तियाँ यही हैं। और देखने के लिए कोई शर्त हटाएँ या बड़ा इलाका चुनें।",
+                      )
+                    : reply.suggest
+                      ? t(
+                          `Only the first ${reply.most} are listed. To see the rest, set “${filterNames[reply.suggest]}”.`,
+                          `सिर्फ़ पहली ${reply.most} दिखाई जाती हैं। बाकी देखने के लिए “${filterNames[reply.suggest]}” चुनें।`,
+                        )
+                      : t(
+                          `Only the first ${reply.most} are listed. To see the rest, narrow the price or the map area.`,
+                          `सिर्फ़ पहली ${reply.most} दिखाई जाती हैं। बाकी देखने के लिए कीमत या नक्शे का हिस्सा छोटा करें।`,
+                        )}
+                </p>
+              )}
             </div>
           </div>
         </>
