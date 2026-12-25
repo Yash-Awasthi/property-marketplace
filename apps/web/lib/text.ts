@@ -193,6 +193,10 @@ export const reasonText = label({
   caste_preference: ["Remove any preference by caste", "जाति की कोई भी शर्त हटाएँ"],
   religion_preference: ["Remove any preference by religion", "धर्म की कोई भी शर्त हटाएँ"],
   region_preference: ["Remove any preference by region or language", "क्षेत्र या भाषा की कोई भी शर्त हटाएँ"],
+  title_promise: [
+    "Leave this out. Buyers see our checks and their dates on the page.",
+    "इसे हटा दें। खरीदार पेज पर हमारी जाँच और उनकी तारीखें देखते हैं।",
+  ],
   food_preference: ["Remove any condition about food", "खान-पान की कोई भी शर्त हटाएँ"],
   marital_preference: ["Remove any condition about marriage", "शादी से जुड़ी कोई भी शर्त हटाएँ"],
   identity_number: [

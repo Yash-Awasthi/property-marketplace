@@ -226,6 +226,10 @@ test.each([
   ["Call nine eight seven six five four three two one zero", "contact_details"],
   ["Call 9-8-7-6-5-4-3-2-1-0", "contact_details"],
   ["raj at gmail dot com", "contact_details"],
+  ["This plot is 100% verified", "title_promise"],
+  ["Clear title guaranteed", "title_promise"],
+  ["कोई विवाद नहीं", "title_promise"],
+  ["Government approved layout", "title_promise"],
 ])("%s has the reason %s", (text, reason) => {
   expect(textProblems(text)[0]).toBe(reason);
 });

@@ -90,7 +90,9 @@ const GROUPS = [
   group("marital", "wordsMarital", lists.MARITAL, lists.MARITAL_PHRASES),
 ];
 
-export type TextProblem = "contact_details" | "group_preference" | (typeof GROUPS)[number]["code"];
+const PROMISE = new RegExp(words(lists.TITLE_PROMISES), "u");
+
+export type TextProblem = "contact_details" | "title_promise" | "group_preference" | (typeof GROUPS)[number]["code"];
 
 /** What must be fixed or reviewed before a text is public. The most exact reason comes first. */
 export function textProblems(text: string): TextProblem[] {
@@ -109,6 +111,7 @@ export function textProblems(text: string): TextProblem[] {
       found.push(code);
     }
   }
+  if (parts.some((part) => PROMISE.test(part))) found.push("title_promise");
   // The older, wider code for the three that it named.
   if (found.some((code) => /^(caste|religion|region)_/.test(code))) found.push("group_preference");
   return found;
