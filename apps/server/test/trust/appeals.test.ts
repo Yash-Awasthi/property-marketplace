@@ -383,3 +383,56 @@ test("whoever reported without an account asks for the second review with the co
   expect((await visitor.post(`/complaints/${number}/appeal`, { ...APPEAL, code })).status).toBe(201);
   expect((await decide(two, number)).status).toBe(200);
 });
+
+test("an offer removed by an order stays removed when its seller appeals", async () => {
+  const [one] = await make.reviewers();
+  for (const [subject, secret] of [
+    ["offer", false],
+    ["property", true],
+  ] as const) {
+    const { seller, offerId, propertyId } = await listed();
+    await removeByOrder(subject, subject === "offer" ? offerId : propertyId, secret);
+    const appeal = await seller.post(`/offers/${offerId}/appeal`, APPEAL);
+    expect(appeal.status).toBe(201);
+    // The offer can have moved to another property since, so the order no longer names its property.
+    if (subject === "property") {
+      const other = await listed();
+      await t.owner.query("update offer set property_id = $2 where id = $1", [offerId, other.propertyId]);
+    }
+    expect((await decide(one, appeal.body.number)).body.code).toBe("WRONG_STEP");
+    expect(await make.statusOf(offerId)).toBe("removed");
+    expect((await decide(one, appeal.body.number, "kept")).status).toBe(200);
+  }
+});
+
+test("an order about an offer that staff removed before holds against the appeal", async () => {
+  const [, two] = await make.reviewers();
+  const { seller, offerId } = await make.removedOffer();
+  await removeByOrder("offer", offerId);
+  const appeal = await seller.post(`/offers/${offerId}/appeal`, APPEAL);
+  expect((await decide(two, appeal.body.number)).body.code).toBe("WRONG_STEP");
+});
+
+test("only the writer of an appeal reads its words", async () => {
+  const [one] = await make.reviewers();
+  const accused = await t.signIn("Accused person");
+  const report = { category: "harassment", subjectType: "account", subjectId: accused.id, description: "Rude to me" };
+  const reason = "I was alone at home when this happened";
+  const refused = { outcome: "not_upheld", reason: "Nothing was found" };
+
+  const reporter = await t.signIn("Reporting person");
+  const { number } = (await reporter.post("/complaints", report)).body;
+  await one.post(`/staff/complaints/${number}/decision`, refused);
+  expect((await reporter.post(`/complaints/${number}/appeal`, { reason })).status).toBe(201);
+  expect((await reporter.get(`/complaints/${number}`)).body.appeal).toMatchObject({ reason, outcome: null });
+  const seen = (await accused.get(`/complaints/${number}`)).body;
+  expect(seen.appeal).toEqual({ outcome: null, createdAt: expect.any(String), decidedAt: null });
+
+  // A visitor is known by the code of the report.
+  const visitor = t.client();
+  const made = (await visitor.post("/complaints", report)).body;
+  await one.post(`/staff/complaints/${made.number}/decision`, refused);
+  await visitor.post(`/complaints/${made.number}/appeal`, { reason, code: made.code });
+  expect((await visitor.get(`/complaints/${made.number}?code=${made.code}`)).body.appeal.reason).toBe(reason);
+  expect((await accused.get(`/complaints/${made.number}`)).body.appeal).not.toHaveProperty("reason");
+});

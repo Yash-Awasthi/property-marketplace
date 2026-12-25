@@ -214,6 +214,30 @@ async function openAppeal(
   return { number: complaint.number };
 }
 
+const orderIn = (details: unknown) => (details as { orderId?: string } | null)?.orderId;
+
+/**
+ * What an order removed stays away, whatever an appeal says. The records of the removal are asked too, because
+ * an offer can have moved to another property since.
+ */
+async function refuseOrdered(trx: Trx, offerId: string, propertyId: string) {
+  const removals = await trx
+    .selectFrom("auditEvent")
+    .where("subjectType", "=", "offer")
+    .where("subjectId", "=", offerId)
+    .where("action", "=", "offer.remove")
+    .select("details")
+    .execute();
+  const order = await trx
+    .selectFrom("legalOrder")
+    .where("subjectId", "in", [offerId, propertyId])
+    .where("action", "=", "removed")
+    .select("id")
+    .limit(1)
+    .executeTakeFirst();
+  if (order || removals.some(({ details }) => orderIn(details))) throw new AppError("WRONG_STEP");
+}
+
 /** A removed offer goes back to a draft, so every check runs again before it is public. */
 async function bringBack(trx: Trx, offerId: string) {
   const offer = await trx
@@ -224,6 +248,7 @@ async function bringBack(trx: Trx, offerId: string) {
     .forUpdate()
     .executeTakeFirst();
   if (!offer) return;
+  await asSystem(() => refuseOrdered(trx, offerId, offer.propertyId));
   const other = await trx
     .selectFrom("offer")
     .where("propertyId", "=", offer.propertyId)
