@@ -6,9 +6,10 @@ import { type Db, now, sql } from "../../db.ts";
 import { env } from "../../env.ts";
 import { AppError } from "../../errors.ts";
 import { languageOf } from "../../http.ts";
-import { count, countSms, limit } from "../../limits.ts";
+import { addressOf, codesRunLow, count, countSms, limit, today, untilMidnight } from "../../limits.ts";
 import { settings } from "../../settings.ts";
 import { canReach, sendText } from "../../sms.ts";
+import { accountOf, browserKnows } from "./shared.ts";
 
 const HOUR = 3600;
 const MINUTES = 5;
@@ -61,23 +62,38 @@ async function solved(db: Db, request: FastifyRequest, about: string): Promise<b
  */
 export async function weigh(db: Db, request: FastifyRequest, to: string, isNew: () => Promise<boolean>): Promise<void> {
   const hash = keyedHash(to).toString("hex");
-  const about = `${hash}:${request.ip}`;
+  const address = addressOf(request);
+  const about = `${hash}:${address}`;
   const { codes, smallTask: task } = settings;
-  await limit(db, `code:from:${request.ip}`, codes.perAddress, HOUR);
+  await limit(db, `code:from:${address}`, codes.perAddress, HOUR);
   if (await solved(db, request, about)) return;
 
   const byThis = (await count(db, `code:pair:${about}`, HOUR)).hits - codes.perRequester;
   const byAll = (await count(db, `code:to:${hash}`, HOUR)).hits - codes.perRequester;
   // Whether a number is new shows in the count only, and from then on in the same way for every number.
-  const { hits: strangers } = await count(db, `code:new:${request.ip}`, HOUR, (await isNew()) ? 1 : 0);
+  const { hits: strangers } = await count(db, `code:new:${address}`, HOUR, (await isNew()) ? 1 : 0);
+  // Then everybody works first, so that what is left of the day's messages lasts.
+  const low = !to.includes("@") && (await codesRunLow(db));
   if (byThis > 0) throw smallTask(Math.min(task.bits + byThis, task.mostBits), about);
-  if (byAll > 0 || strangers > codes.newPerAddress) throw smallTask(task.bits, about);
+  if (byAll > 0 || strangers > codes.newPerAddress || low) throw smallTask(task.bits, about);
+}
+
+/** The account of this contact, and whether this browser has signed in to it. */
+export async function knownTo(db: Db, request: FastifyRequest, to: string) {
+  const account = await db.transaction().execute((trx) => accountOf(trx, to));
+  return { account, ours: !!account && browserKnows(request, account) };
 }
 
 /** Refuses before anything is saved, when no message could leave. */
 export async function mayText(db: Db, request: FastifyRequest, { kind, value }: Contact): Promise<void> {
   if (!canReach(value)) throw new AppError(kind === "phone" ? "NO_SMS" : "NO_EMAIL");
-  if (kind === "phone" && !(await countSms(db))) {
+  // A browser that signed in here before is not counted, so nobody can lock out another person.
+  if (!(await knownTo(db, request, value)).ours) {
+    const bucket = `code:day:${keyedHash(value).toString("hex")}:${today()}`;
+    const { hits, wait } = await count(db, bucket, untilMidnight());
+    if (hits > settings.codes.perNumberDay) throw new AppError("TOO_MANY", { extra: { retryAfter: wait } });
+  }
+  if (kind === "phone" && !(await countSms(db, "code"))) {
     request.log.error("the total of text messages for today is used up");
     throw new AppError("NO_SMS");
   }
@@ -120,7 +136,15 @@ async function makeCode(
 
 /** The id of the code if it is right. Counted outside of any transaction, so a wrong try is never forgotten. */
 export const tryCode = bySystem(checkCode);
-async function checkCode(db: Db, request: FastifyRequest, use: Use, to: string, code: string): Promise<string | null> {
+async function checkCode(
+  db: Db,
+  request: FastifyRequest,
+  use: Use,
+  to: string,
+  code: string,
+  /** Called when a real code was guessed at and missed. */
+  missed?: () => Promise<void>,
+): Promise<string | null> {
   const asked = request.cookies[ASKED];
   if (!asked || !/^[0-9a-f-]{36}$/.test(asked)) return null;
   const attempt = await db
@@ -133,7 +157,10 @@ async function checkCode(db: Db, request: FastifyRequest, use: Use, to: string, 
     .where("attempts", "<", 5)
     .returning(["id", "codeHash"])
     .executeTakeFirst();
-  return attempt && same(attempt.codeHash, secret(use, to, code)) ? attempt.id : null;
+  if (!attempt) return null;
+  if (same(attempt.codeHash, secret(use, to, code))) return attempt.id;
+  await missed?.();
+  return null;
 }
 
 /** Each code is good once. */

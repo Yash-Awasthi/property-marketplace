@@ -9,6 +9,7 @@ import { asAccount, type Db, now, type Trx } from "../../db.ts";
 import { env } from "../../env.ts";
 import { AppError } from "../../errors.ts";
 import { languageOf, limit, requireFresh, signedIn } from "../../http.ts";
+import { addressOf } from "../../limits.ts";
 import { callOutside, outside, outsideUrl } from "../../partner-events.ts";
 import { accountOf, contact, startSession } from "../identity.ts";
 import { leaderOf } from "./keys.ts";
@@ -331,7 +332,7 @@ export function signInRoutes(app: FastifyInstance) {
 
   app.get("/auth/office/start", async (request, reply) => {
     const { domain } = z.object({ domain: z.string().toLowerCase().max(200) }).parse(request.query);
-    await limit(db, `office-signin:${request.ip}`, 30, 3600);
+    await limit(db, `office-signin:${addressOf(request)}`, 30, 3600);
     const row = await asSystem(() => proved(db).where("domain", "=", domain).executeTakeFirst());
     if (!row) throw new AppError("NOT_FOUND");
     const found = await discover(row.issuer).catch((error) => {
@@ -360,7 +361,7 @@ export function signInRoutes(app: FastifyInstance) {
   });
 
   app.get("/auth/office/callback", async (request, reply) => {
-    await limit(db, `office-signin:${request.ip}`, 30, 3600);
+    await limit(db, `office-signin:${addressOf(request)}`, 30, 3600);
     reply.clearCookie(COOKIE, COOKIE_OPTIONS);
     const language = languageOf(request) === "hi" ? "hi" : "en";
     try {

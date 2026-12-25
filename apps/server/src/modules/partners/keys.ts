@@ -6,6 +6,7 @@ import { keyedHash, keyedHashes, newToken } from "../../crypto.ts";
 import { asAccount, type Db, lock, now, sql, type Trx } from "../../db.ts";
 import { AppError } from "../../errors.ts";
 import { idParam, limit, type Person, requireFresh, signedIn } from "../../http.ts";
+import { addressOf } from "../../limits.ts";
 import { leads, officeFor } from "../../office.ts";
 import { stateOf } from "../../restriction.ts";
 
@@ -53,7 +54,7 @@ async function useKey(db: Db, request: FastifyRequest, right: KeyRight): Promise
       )
     : undefined;
   if (!found) {
-    await limit(db, `partner-wrong:${request.ip}`, 60, 3600);
+    await limit(db, `partner-wrong:${addressOf(request)}`, 60, 3600);
     throw new AppError("KEY_ENDED");
   }
   await limit(db, `partner:${found.id}`, REQUESTS_PER_HOUR, 3600);

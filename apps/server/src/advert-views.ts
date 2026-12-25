@@ -3,6 +3,7 @@ import type { FastifyRequest } from "fastify";
 import { asSystem, bySystem } from "./acting.ts";
 import { keyedHash, same } from "./crypto.ts";
 import { type Db, type RawBuilder, sql } from "./db.ts";
+import { addressOf } from "./limits.ts";
 import { notify } from "./notify.ts";
 import { settings } from "./settings.ts";
 import { isRobot } from "./views.ts";
@@ -49,21 +50,12 @@ async function chooseAdvert(
   return { ...found, label: "advert", why: localities ? "place" : "search", token: tokenOf(found.id).toString("hex") };
 }
 
-/** Four groups of an IPv6 address are one household, as one IPv4 address is. */
-function household(ip: string): string {
-  if (!ip.includes(":") || ip.includes(".")) return ip;
-  const [head = "", tail] = ip.split("::");
-  const left = head.split(":").filter(Boolean);
-  const right = tail?.split(":").filter(Boolean) ?? [];
-  return [...left, ...Array(Math.max(0, 8 - left.length - right.length)).fill("0"), ...right].slice(0, 4).join(":");
-}
-
 /** True when it was counted and charged. */
 export async function countAdvert(db: Db, request: FastifyRequest, id: string, token: string): Promise<boolean> {
   if (isRobot(request.headers["user-agent"]) || !same(tokenOf(id), Buffer.from(token, "hex"))) return false;
   const person = request.person?.id ?? null;
   // Without the browser's name: a robot can change it for each load.
-  const visitor = keyedHash(`advert-view|${dayName()}|${person ?? household(request.ip)}`);
+  const visitor = keyedHash(`advert-view|${dayName()}|${person ?? addressOf(request)}`);
   return asSystem(() =>
     db.transaction().execute(async (trx) => {
       const { rows } = await sql<{ cost: number }>`

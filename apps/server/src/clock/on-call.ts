@@ -24,7 +24,9 @@ export const ALARMS: Record<string, (found: Found) => string | false> = {
   ComplaintsLate: (f) => f.complaintsLate > 0 && `${f.complaintsLate} complaints are late`,
   OrdersNear: (f) => f.ordersNear > 0 && `${f.ordersNear} orders are near or past their time`,
   IncidentsNear: (f) => f.incidentsNear > 0 && `${f.incidentsNear} incident reports are near or past their time`,
-  SmsStopped: (f) => f.smsToday > smsPerDay && `the ${smsPerDay} text messages of today are used up`,
+  SmsStopped: (f) =>
+    (f.smsCodesToday > f.smsCodesLimit && "the sign-in codes of today are used up") ||
+    (f.smsToday > smsPerDay && `the ${smsPerDay} text messages of today are used up`),
   MapsBudget: (f) =>
     f.mapsThisMonth >= mapsPerMonth * 0.7 && `${f.mapsThisMonth} of the ${mapsPerMonth} maps of this month are used`,
   BackupMissing: (f) =>

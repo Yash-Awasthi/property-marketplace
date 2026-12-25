@@ -7,6 +7,7 @@ const NOTICES = [
   "confirm_available",
   "new_sign_in",
   "passkey_added",
+  "code_guessing",
   "data_incident",
   "account_restricted",
   "appeal_open",

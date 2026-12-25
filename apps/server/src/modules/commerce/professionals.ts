@@ -8,6 +8,7 @@ import { districtHi } from "../../districts.ts";
 import { env } from "../../env.ts";
 import { AppError } from "../../errors.ts";
 import { change, idParam, languageOf, limit, signedIn, staff } from "../../http.ts";
+import { addressOf } from "../../limits.ts";
 import { notify } from "../../notify.ts";
 import { REACHABLE } from "../../restriction.ts";
 import { settings } from "../../settings.ts";
@@ -161,13 +162,13 @@ export function professionals(app: FastifyInstance) {
 
   app.post("/referrals/link", { config: { who: "anyone" } }, async (request) => {
     const { token } = z.object({ token: z.string().max(60) }).parse(request.body);
-    await limit(db, `referral-answer:${request.ip}`, 60, 3600);
+    await limit(db, `referral-answer:${addressOf(request)}`, 60, 3600);
     return shown(db, await byToken(db, token));
   });
 
   app.post("/referrals/answer", { config: { who: "anyone" } }, async (request) => {
     const { token, accept } = z.object({ token: z.string().max(60), accept: z.boolean() }).parse(request.body);
-    await limit(db, `referral-answer:${request.ip}`, 60, 3600);
+    await limit(db, `referral-answer:${addressOf(request)}`, 60, 3600);
     const status = accept ? "accepted" : "declined";
     const found = await db.transaction().execute(async (trx) => {
       const referral = await byToken(trx, token);

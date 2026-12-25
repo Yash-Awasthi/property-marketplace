@@ -85,7 +85,7 @@ const row = (name: string, details: object, error: string | null = null) =>
 test("alarms go off", async () => {
   await t.owner.query(
     `insert into rate_limit (bucket, hits, resets_at)
-     values ('sms:' || to_char(now() at time zone 'Asia/Kolkata', 'YYYY-MM-DD'), $1, now() + interval '2 days')
+     values ('sms:notice:' || to_char(now() at time zone 'Asia/Kolkata', 'YYYY-MM-DD'), $1, now() + interval '2 days')
      on conflict (bucket) do update set hits = excluded.hits`,
     [smsPerDay + 1],
   );

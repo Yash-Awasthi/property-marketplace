@@ -103,7 +103,7 @@ export async function deliver(db: Db, notice: Notice): Promise<Delivery> {
     const address = channel === "sms" ? account.phoneEncrypted : account.emailEncrypted;
     if (!address) return "no_address";
     const costs = channel === "sms" && env.SMS_PROVIDER !== "off" && !env.SMS_BY_EMAIL.includes(kind);
-    if (costs && !(await countSms(db))) return "not_set_up";
+    if (costs && !(await countSms(db, "notice"))) return "no_room";
     return deliverText(decrypt(address), text, kind, language);
   };
   const channel = notice.channel === "sms" ? "sms" : "email";
@@ -111,5 +111,7 @@ export async function deliver(db: Db, notice: Notice): Promise<Delivery> {
   const result = await by(channel);
   if (result === "sent" || result === "failed" || !(await mayUse(db, notice, other, result))) return result;
   const second = await by(other);
-  return second === "no_address" ? result : second;
+  // A message that only waits is not given up for a way that leads nowhere.
+  if (second === "no_address" || (result === "no_room" && second === "not_set_up")) return result;
+  return second;
 }

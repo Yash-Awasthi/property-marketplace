@@ -6,7 +6,7 @@ import { asAccount, now, sql, type Trx } from "../../db.ts";
 import { env } from "../../env.ts";
 import { AppError } from "../../errors.ts";
 import { idParam, limit, requireFresh, signedIn } from "../../http.ts";
-import { countSms } from "../../limits.ts";
+import { addressOf, countSms } from "../../limits.ts";
 import { recordSecurity } from "../../security.ts";
 import { settings } from "../../settings.ts";
 import { deliverText } from "../../sms.ts";
@@ -111,7 +111,7 @@ export function contacts(app: FastifyInstance) {
     const text = `${noticeText("contact_changing", language)} ${env.SITE_URL}/${language}/stop-change/${token}`;
     let told = false;
     for (const to of [old.phone, old.email]) {
-      if (!to || (to === old.phone && !(await countSms(db)))) continue;
+      if (!to || (to === old.phone && !(await countSms(db, "notice")))) continue;
       told = (await deliverText(to, text, "contact_changing", language)) === "sent" || told;
     }
     if (told) return;
@@ -269,7 +269,7 @@ export function contacts(app: FastifyInstance) {
   /** By the link in the message, without a session. Whoever asked for the change is signed out too. */
   app.post("/contact-changes/stop", { config: { who: "anyone" } }, async (request, reply) => {
     const { token } = z.object({ token: z.string().min(20).max(100) }).parse(request.body);
-    await limit(db, `stop:from:${request.ip}`, 30, 3600);
+    await limit(db, `stop:from:${addressOf(request)}`, 30, 3600);
     await db.transaction().execute(async (trx) => {
       const { rows } = await sql<{ id: string | null }>`select stop_contact_change(${sha256(token)}) as id`.execute(
         trx,

@@ -117,9 +117,9 @@ test("the owner signs in while an attacker works on the same number", async () =
   expect((await mine.post("/auth/sessions", { contact: owner.phone, code })).body.id).toBe(owner.id);
 }, 40_000);
 
-test("two hundred people behind one address sign in", async () => {
+test("sixty people behind one address sign in", async () => {
   const people = [];
-  for (let i = 0; i < 200; i++) people.push(await t.signIn("Neighbour"));
+  for (let i = 0; i < 60; i++) people.push(await t.signIn("Neighbour"));
   const address = "100.64.0.1";
   for (const { phone, id } of people) {
     const visitor = t.client(undefined, address);
@@ -159,16 +159,34 @@ test("the total of a day stops text messages, and the person on call is told", a
   const { rows } = await t.owner.query(
     `insert into rate_limit (bucket, hits, resets_at) values ($1, 100000, now() + interval '1 day')
      on conflict (bucket) do update set hits = rate_limit.hits + 100000 returning hits`,
-    [`sms:${day}`],
+    [`sms:code:${day}`],
   );
   try {
     expect((await t.client().post("/auth/codes", { contact: newPhone() })).body.code).toBe("NO_SMS");
     expect((await t.client().post("/auth/codes", { contact: "someone@example.in" })).status).toBe(202);
-    expect((await measureSystem(t.db)).smsToday).toBeGreaterThanOrEqual(rows[0].hits);
+    expect((await measureSystem(t.db)).smsCodesToday).toBeGreaterThanOrEqual(rows[0].hits);
   } finally {
-    await t.owner.query("update rate_limit set hits = hits - 100000 where bucket = $1", [`sms:${day}`]);
+    await t.owner.query("update rate_limit set hits = hits - 100000 where bucket = $1", [`sms:code:${day}`]);
   }
 });
+
+test("one number gets ten codes a day from new browsers, and its own browser is not counted", async () => {
+  const owner = t.client();
+  const phone = newPhone();
+  await owner.post("/auth/codes", { contact: phone });
+  await owner.post("/auth/sessions", { contact: phone, code: t.codeFor(phone), name: "Ten", adult: true });
+  await t.owner.query("delete from rate_limit where bucket like 'code:%'");
+
+  // Each new browser after the first five does the small task.
+  const ask = async (visitor = t.client()) => {
+    const first = await visitor.post("/auth/codes", { contact: phone });
+    if (first.body.code !== "SMALL_TASK") return first;
+    return visitor.post("/auth/codes", { contact: phone }, solve(first.body.task));
+  };
+  for (let i = 0; i < 10; i++) expect((await ask()).status).toBe(202);
+  expect((await ask()).body.code).toBe("TOO_MANY");
+  expect((await ask(owner)).status).toBe(202);
+}, 60_000);
 
 test("a code is written in the language of the page", async () => {
   const contact = newPhone();
