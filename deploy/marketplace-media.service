@@ -1,0 +1,32 @@
+[Unit]
+# Photos, videos and papers. Heavy work that must never hold up messages.
+Description=Marketplace worker for media
+After=network-online.target pgbouncer.service
+Wants=network-online.target
+StartLimitIntervalSec=0
+
+[Service]
+User=marketplace
+WorkingDirectory=/srv/marketplace/apps/server
+EnvironmentFile=/etc/marketplace/site.env
+Environment=WORKER_PART=media
+ImportCredential=marketplace.secrets
+ExecStart=/usr/bin/node src/worker.ts
+Restart=always
+RestartSec=2
+TimeoutStopSec=30
+# When a helper program runs out of memory, the worker itself stays.
+OOMPolicy=continue
+MemoryHigh=3G
+MemoryMax=4G
+LimitNOFILE=65535
+TasksMax=512
+Nice=5
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ReadWritePaths=/var/lib/marketplace /var/log/marketplace
+
+[Install]
+WantedBy=multi-user.target

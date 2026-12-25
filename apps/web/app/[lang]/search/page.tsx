@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import type { ReactNode } from "react";
 import { Page } from "@/components/page";
 import { PropertyCard } from "@/components/property-card";
@@ -30,6 +30,7 @@ const HELD = [
   "maxArea",
   "bedrooms",
   "seller",
+  "words",
   "box",
   "shape",
   "near",
@@ -61,21 +62,26 @@ async function read(raw: Raw, lang: Language) {
   for (const key of HELD) if (one(key)) chosen[key] = one(key).slice(0, 4000);
   if (chosen.type === "any") delete chosen.type;
 
-  const typed = one("place").slice(0, 80);
-  const had = chosen.locality
-    ? await loadOrNull<Locality>(`/localities/${encodeURIComponent(chosen.locality)}`, lang)
-    : null;
-  const named = [had?.nameEn, had?.nameHi].some((name) => name?.toLowerCase() === typed.toLowerCase());
-  let place = had ?? undefined;
+  const typed = one("place").slice(0, 200);
+  const ids = chosen.locality?.split(",").slice(0, 5) ?? [];
+  const had = (
+    await Promise.all(ids.map((id) => loadOrNull<Locality>(`/localities/${encodeURIComponent(id)}`, lang)))
+  ).filter((found) => found !== null);
+  const joined = (hindi: boolean) => had.map((place) => (hindi && place.nameHi) || place.nameEn).join(", ");
+  const named = [joined(false), joined(true)].some((name) => name && name.toLowerCase() === typed.toLowerCase());
+  let places: Locality[] = had;
   if (typed && !named) {
-    const found = await loadOrNull<{ items: Locality[] }>(`/localities?q=${encodeURIComponent(typed)}`, lang);
-    place = found?.items[0];
-    if (place) chosen.locality = place.id;
+    const found = await loadOrNull<{ items: Locality[] }>(
+      `/localities?q=${encodeURIComponent(typed.slice(0, 80))}`,
+      lang,
+    );
+    places = found?.items.slice(0, 1) ?? [];
+    if (places[0]) chosen.locality = places[0].id;
     else delete chosen.locality;
-  } else if (!typed && raw.place !== undefined && had) {
+  } else if (!typed && raw.place !== undefined && had.length) {
     // The field held the name of the place and was emptied.
     delete chosen.locality;
-    place = undefined;
+    places = [];
   }
 
   const asked: Query = { ...chosen };
@@ -89,7 +95,30 @@ async function read(raw: Raw, lang: Language) {
     } else asked[key] = String(paise);
   }
   if (one("after") && one("after") !== "0") asked.after = one("after");
-  return { chosen, asked, faults, typed, place, text: one };
+  return { chosen, asked, faults, typed, places, text: one };
+}
+
+/** Paise as a person writes an amount, which the address and the price fields hold. */
+function written(paise: string, lang: Language) {
+  const t = pick(lang);
+  const rupees = Number(paise) / 100;
+  if (rupees >= 1e7 && rupees % 1e5 === 0) return `${rupees / 1e7} ${t("crore", "करोड़")}`;
+  if (rupees >= 1e5 && rupees % 1e3 === 0) return `${rupees / 1e5} ${t("lakh", "लाख")}`;
+  return String(rupees);
+}
+
+/** The filters that a search written in words stands for, as changes to the address. */
+async function fromWords(said: string, lang: Language): Promise<Query> {
+  const found = await loadOrNull<{ filters: Query }>(`/search/words?q=${encodeURIComponent(said)}`, lang);
+  // Without an answer all of it is looked for among the names.
+  if (!found) return { words: said };
+  const { minPrice, maxPrice, ...rest } = found.filters;
+  return {
+    words: "",
+    ...rest,
+    ...(minPrice && { minPrice: written(minPrice, lang) }),
+    ...(maxPrice && { maxPrice: written(maxPrice, lang) }),
+  };
 }
 
 /** A value the server refuses is left out and named, and the search runs with the rest. */
@@ -163,7 +192,8 @@ export default async function Search({ params, searchParams }: PageProps<"/[lang
   const t = pick(lang);
   const { search } = COPY[lang];
   const raw = await searchParams;
-  const { chosen, asked, faults, typed, place, text } = await read(raw, lang);
+  const { chosen, asked, faults, typed, places, text } = await read(raw, lang);
+  const place = places[0];
   const unknownPlace = typed !== "" && !place;
 
   const address = (change: Query) => {
@@ -171,6 +201,12 @@ export default async function Search({ params, searchParams }: PageProps<"/[lang
     for (const [key, value] of [...next]) if (!value) next.delete(key);
     return `/${lang}/search?${next}`;
   };
+  // What was written in words becomes filters in the address, each of which can then be changed or removed.
+  const said = text("q").slice(0, 200);
+  if (said) {
+    const change = await fromWords(said, lang);
+    redirect(address({ ...(unknownPlace && !change.locality && { place: typed }), ...change }));
+  }
   const answer = unknownPlace ? null : await ask(asked, faults, lang);
   const reply = answer === null ? null : answer.reply;
   const sent = answer?.sent ?? asked;
@@ -178,7 +214,12 @@ export default async function Search({ params, searchParams }: PageProps<"/[lang
   const after = Number(page) || 0;
 
   const rent = chosen.intent === "rent";
-  const placeName = place ? (lang === "hi" && place.nameHi) || place.nameEn : typed;
+  const placeName = places.length ? places.map((one) => (lang === "hi" && one.nameHi) || one.nameEn).join(", ") : typed;
+  const types = (value: string) =>
+    value
+      .split(",")
+      .map((type) => (Object.hasOwn(TYPES, type) ? typeName(lang, type) : type))
+      .join(", ");
   const kind = sent.type && Object.hasOwn(TYPES, sent.type) ? typeName(lang, sent.type) : t("Property", "संपत्ति");
   const summary = t(
     `${kind} for ${rent ? "rent" : "sale"}${placeName && ` in ${placeName}`}`,
@@ -193,6 +234,7 @@ export default async function Search({ params, searchParams }: PageProps<"/[lang
     maxArea: t("Largest area", "अधिकतम क्षेत्रफल"),
     bedrooms: t("Bedrooms", "बेडरूम"),
     seller: t("Seller", "विक्रेता"),
+    words: t("Words", "शब्द"),
     box: t("Map area", "नक्शे का हिस्सा"),
     shape: t("Drawn area", "बनाया हुआ हिस्सा"),
     near: t("Distance", "दूरी"),
@@ -219,10 +261,11 @@ export default async function Search({ params, searchParams }: PageProps<"/[lang
     .filter((key) => chosen[key])
     .map((key) => {
       let value = chosen[key]!;
-      if (key === "type" && Object.hasOwn(TYPES, value)) value = typeName(lang, value);
+      if (key === "type") value = types(value);
       else if (key === "locality") value = placeName;
       else if (key === "seller" && Object.hasOwn(ROLES, value)) value = roleName(lang, value);
-      else if (key === "box" || key === "shape" || key === "near") value = "";
+      else if (key === "near") value = t(`within ${chosen.within ?? 5} km`, `${chosen.within ?? 5} किमी के अंदर`);
+      else if (key === "box" || key === "shape") value = "";
       return { key, label: value ? `${filterNames[key]}: ${value}` : filterNames[key]! };
     });
   const without = (key: string) => address({ [key]: "", ...((key === "near" || key === "within") && { within: "" }) });
@@ -235,6 +278,32 @@ export default async function Search({ params, searchParams }: PageProps<"/[lang
   return (
     <Page lang={lang} path="/search">
       <div className={styles.bar}>
+        {/* Outside the panel, so that a small screen shows it without opening the filters. */}
+        <div className={ui.field}>
+          <label htmlFor="search-q">{t("Search in words", "शब्दों में खोजें")}</label>
+          <div className={ui.row}>
+            <input
+              id="search-q"
+              name="q"
+              type="search"
+              form="search-filters"
+              className={ui.input}
+              defaultValue={chosen.words}
+              key={chosen.words}
+              placeholder={t("2 bhk Shankar Nagar under 40 lakh", "शंकर नगर में 40 लाख तक 2 बीएचके")}
+              maxLength={200}
+              {...(faults.words && { "aria-invalid": true, "aria-describedby": "search-q-fault" })}
+            />
+            <button type="submit" form="search-filters" className={ui.button}>
+              {t("Find", "ढूँढें")}
+            </button>
+          </div>
+          {faults.words && (
+            <p id="search-q-fault" className={ui.fault}>
+              {faults.words}
+            </p>
+          )}
+        </div>
         <FilterToggle label={t("Filters", "फ़िल्टर")} open={panelFault} />
         <form id="search-filters" className={styles.filters} action={`/${lang}/search`}>
           <Filter name="intent" label={search.intent} fault={faults.intent}>
@@ -252,17 +321,19 @@ export default async function Search({ params, searchParams }: PageProps<"/[lang
             fault={unknownPlace ? t("We do not know this place", "यह जगह हमें नहीं मिली") : undefined}
           >
             {(field) => (
-              <input {...field} type="search" defaultValue={placeName} placeholder={search.example} maxLength={80} />
+              <input {...field} type="search" defaultValue={placeName} placeholder={search.example} maxLength={200} />
             )}
           </Filter>
           <Filter name="type" label={search.type} fault={faults.type}>
             {(field) => (
               <select {...field} defaultValue={chosen.type ?? "any"}>
                 {options(
-                  [["any", search.types.any], ...Object.keys(TYPES).map((type) => [type, typeName(lang, type)])] as [
-                    string,
-                    string,
-                  ][],
+                  [
+                    ["any", search.types.any],
+                    ...Object.keys(TYPES).map((type) => [type, typeName(lang, type)]),
+                    // Words may name two kinds, such as "flat or house".
+                    ...(chosen.type?.includes(",") ? [[chosen.type, types(chosen.type)]] : []),
+                  ] as [string, string][],
                   chosen.type,
                 )}
               </select>

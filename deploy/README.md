@@ -1,26 +1,63 @@
 # Server files
 
-Examples for one Linux server with Debian or Ubuntu. They have not been run anywhere yet. Try them on a test server first and replace every `example.in`.
+For Linux servers with Debian 13 or Ubuntu 24.04 (systemd 254 or newer). They have not been run anywhere yet. Try them on a test server first and replace every `example.in`. How many servers, where they stand and which ports they use is in [servers/README.md](servers/README.md).
 
 | File | Goes to |
 | --- | --- |
 | `site.env.example` | `/etc/marketplace/site.env`, readable only by root |
-| `marketplace-api.service`, `marketplace-worker.service`, `marketplace-web.service` | `/etc/systemd/system/` |
-| `marketplace-backup.service`, `marketplace-backup.timer` | `/etc/systemd/system/` |
+| `marketplace-api@.service`, `marketplace-worker.service`, `marketplace-media.service`, `marketplace-web.service` | `/etc/systemd/system/` |
+| `marketplace-backup.service`, `marketplace-backup.timer` | `/etc/systemd/system/` (timer on the first server only) |
 | `Caddyfile` | `/etc/caddy/Caddyfile` |
+| `servers/limits.caddy` | `/etc/caddy/limits.caddy`, only with the module below |
+| `pgbouncer.ini` | `/etc/pgbouncer/pgbouncer.ini` |
 | `clamd.conf` | added to `/etc/clamav/clamd.conf` |
 | `turnserver.conf` | `/etc/turnserver.conf` |
 
-## Order
+## Order for a new server
 
-1. Install Node.js 26, pnpm, PostgreSQL 18, Caddy, ClamAV and coturn. Create the user `marketplace` and put the code in `/srv/marketplace`.
-2. Create the database with a UTF-8 locale and an owner. Create the logins `api` and `worker` in the roles `marketplace_app` and `marketplace_worker` after the first migration.
-3. Fill `site.env`. `manage keys` prints the secret keys. Run `manage backup-keys` on another computer and bring only the public key to the server.
-4. Run `manage migrate`, then build the website with `API_URL`, `SITE_URL` and `SITE_NAME` set. With an https address the build stops while a legal text is a draft.
-5. Start the services and the backup timer. Take one backup by hand and restore it on another machine before real people use the site.
-6. Sign in once and make the first administrator with `manage admin`.
+1. Install Node.js 26, pnpm, the PostgreSQL 18 client, PgBouncer, Caddy, ClamAV, coturn and curl. Create the user `marketplace` and the folders `/var/lib/marketplace`, `/var/log/marketplace`, `/srv/releases`, `/srv/static` and `/srv/drain`. Unpack the release package into `/srv/marketplace`.
+2. On the database: a UTF-8 locale and an owner. After the first migration, the logins `api` and `worker` in the roles `marketplace_app` and `marketplace_worker`, each with the two limits in servers/README.md.
+3. Fill `site.env`, `/etc/marketplace/web.env` (root only, mode 600) and `/etc/marketplace/owner.env`. `web.env` has `SITE_URL`, `SITE_NAME`, `SMS_PROVIDER`, `EMAIL_PROVIDER`, `MAP_SUPPLIER`, `MAP_KEY`, the two `STORE_` addresses and `REFRESH_SECRET`, with quotes around a value that has spaces. `manage keys` prints the secret keys. Run `manage backup-keys` on another computer and bring only the public key to the server.
+4. `pnpm install --frozen-lockfile`, `manage migrate`, then build the website with `web.env` set. With an https address the build stops while a legal text is a draft. Copy `apps/web/.next/static/.` to `/srv/static/`.
+5. Write `/etc/caddy/site.env` with `PRIVATE_ADDRESS` and `GATES`, and load it with `systemctl edit caddy`: `[Service]` and `EnvironmentFile=/etc/caddy/site.env`.
+6. `systemctl enable --now marketplace-api@4320 marketplace-api@4321 marketplace-worker marketplace-media marketplace-web`, and the backup timer on the first server. Take one backup by hand and restore it on another machine before real people use the site.
+7. Sign in once and make the first administrator with `manage admin`.
 
-The database owner's address is only in the backup service and in a person's own shell. The API, worker and website never get it.
+The database owner's address is only in `owner.env`, in the backup service and in a person's own shell. The API, workers and website never get it.
+
+## Secrets
+
+Secret lines of `site.env` (database addresses, keys, passwords, tokens) can lie encrypted in systemd's own store instead. Write them into a file that stays in memory, then:
+
+```sh
+sudo systemd-creds encrypt --name=marketplace.secrets /run/secrets.tmp /etc/credstore.encrypted/marketplace.secrets
+sudo shred -u /run/secrets.tmp
+```
+
+The API, both workers and the backup get them at their start, and they win over `site.env`. The encrypted file opens on this server only, so keep the keys in the company's own safe place too.
+
+## Limits at the edge
+
+The API limits reading by itself, for each address and account, on all servers together. The edge can also limit each address and known robots, with more for search engines. That needs Caddy built with one extra module:
+
+```sh
+xcaddy build --with github.com/mholt/caddy-ratelimit@v0.1.0
+```
+
+Then copy `servers/limits.caddy` to `/etc/caddy/limits.caddy`. Without the module leave that file out; the rest of the `Caddyfile` works with the plain Caddy.
+
+## Release and way back
+
+From a computer with SSH to every server as root:
+
+```sh
+deploy/release.sh pack                                    # in a clean checkout: all checks, one package
+export SERVERS="root@10.0.1.11 root@10.0.1.12"            # the first one builds, migrates and backs up
+deploy/release.sh release-<id>.tar.gz
+deploy/roll-back.sh                                       # back to the release before
+```
+
+It checks each server, asks for a backup younger than a day, builds once, refuses a migration that drops, renames, changes a type or demands a value from the running program (`ALLOW_CHANGE="021_name.sql"` lets a named file through), then takes one server after the other out of turn, swaps, tries it and puts it back. At the first problem it stops and leaves that server out of turn. The database is never taken back. Try `roll-back.sh` with every release on the test servers. After a release, watch the figures for 30 minutes.
 
 ## Restore on another machine
 

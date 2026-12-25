@@ -4,18 +4,61 @@ import { type Db, type RawBuilder, sql } from "../db.ts";
 import { PROPERTY_TYPES } from "../matching.ts";
 import { askingRates, MINIMUM, QUARTILES, RATED } from "./insights.ts";
 import { insideOf } from "./places.ts";
-import { filters, type Result, search } from "./search.ts";
+import { filters, fromRows, type Result, search } from "./search.ts";
 
 // Nothing frozen or merged is featured. Type counts match the search they link to, which labels frozen ones.
 const OPEN = sql`p.status = 'open'`;
+
+/** One condition, as the live search asks it and as the prepared rows do. */
+interface Extra {
+  live: RawBuilder<unknown>;
+  rows: RawBuilder<unknown>;
+}
 
 const newest = (
   db: Db,
   query: { intent?: "sale" | "rent"; type?: string; locality?: string },
   take: number,
   skip = 0,
-  extra: RawBuilder<unknown>[] = [],
-) => search(db, filters.parse({ ...query, sort: "newest" }), take, skip, [OPEN, ...extra]);
+  extra: Extra[] = [],
+) =>
+  search(
+    db,
+    filters.parse({ ...query, sort: "newest" }),
+    take,
+    skip,
+    [OPEN, ...extra.map((one) => one.live)],
+    [sql`not s.frozen`, ...extra.map((one) => one.rows)],
+  );
+
+const readyBy = (now: boolean): Extra => {
+  const compare = sql.raw(now ? "<=" : ">");
+  const live = sql`p.details ->> 'readyBy' ${compare} current_date::text`;
+  return { live, rows: sql`exists (select 1 from property p where p.id = s.property_id and ${live})` };
+};
+
+async function featured(db: Db) {
+  const rows = await fromRows(db);
+  const found = rows
+    ? sql`select places[1] as locality_id, count(distinct property_id)::int as count,
+          min(low) filter (where intent = 'sale') as low
+        from search_row where not frozen group by 1`
+    : sql`select p.locality_id, count(distinct p.id)::int as count,
+          min(o.price_paise) filter (where o.intent = 'sale') as low
+        from offer o join property p on p.id = o.property_id where o.status = 'live' and ${OPEN} group by 1`;
+  const types = rows
+    ? sql<{ type: string; count: number }>`
+        select type, count(*)::int as count from search_row where intent = 'sale' group by type`
+    : sql<{ type: string; count: number }>`
+        select p.type, count(distinct p.id)::int as count from offer o join property p on p.id = o.property_id
+        where o.status = 'live' and o.intent = 'sale' and p.status <> 'merged' group by p.type`;
+  return Promise.all([
+    sql<{ id: string; nameEn: string; nameHi: string | null; count: number; low: number | null }>`
+      select l.id, l.name_en, l.name_hi, f.count, f.low from (${found}) f join locality l on l.id = f.locality_id
+      order by f.count desc, l.name_en limit 12`.execute(db),
+    types.execute(db),
+  ]);
+}
 
 async function asProjects(db: Db, cards: Result[]) {
   if (!cards.length) return [];
@@ -48,21 +91,13 @@ export async function market(app: FastifyInstance) {
   const { db } = app;
 
   app.get("/home", async () => {
-    const [recent, rentals, projects, forSale, toRent, localities, counts] = await Promise.all([
+    const [recent, rentals, projects, forSale, toRent, [localities, counts]] = await Promise.all([
       newest(db, { type: PROPERTY_TYPES.filter((type) => type !== "project").join(",") }, 8),
       newest(db, { intent: "rent", type: "home,flat" }, 4),
       newest(db, { type: "project" }, 4).then((cards) => asProjects(db, cards)),
       newest(db, { type: "commercial_unit,building" }, 2),
       newest(db, { intent: "rent", type: "commercial_unit,building" }, 2),
-      sql<{ id: string; nameEn: string; nameHi: string | null; count: number; low: number | null }>`
-        select l.id, l.name_en, l.name_hi, count(distinct p.id)::int as count,
-          min(o.price_paise) filter (where o.intent = 'sale') as low
-        from offer o join property p on p.id = o.property_id join locality l on l.id = p.locality_id
-        where o.status = 'live' and ${OPEN}
-        group by l.id order by count desc, l.name_en limit 12`.execute(db),
-      sql<{ type: string; count: number }>`
-        select p.type, count(distinct p.id)::int as count from offer o join property p on p.id = o.property_id
-        where o.status = 'live' and o.intent = 'sale' and p.status <> 'merged' group by p.type`.execute(db),
+      featured(db),
     ]);
     const types = PROPERTY_TYPES.map((type) => ({
       type,
@@ -83,11 +118,7 @@ export async function market(app: FastifyInstance) {
         after: z.coerce.number<string>().int().min(0).max(1000).default(0),
       })
       .parse(request.query);
-    const extra = !ready
-      ? []
-      : ready === "now"
-        ? [sql`p.details ->> 'readyBy' <= current_date::text`]
-        : [sql`p.details ->> 'readyBy' > current_date::text`];
+    const extra = ready ? [readyBy(ready === "now")] : [];
     const cards = await newest(db, { type: "project", ...(locality && { locality }) }, 21, after, extra);
     return { items: await asProjects(db, cards.slice(0, 20)), more: cards.length > 20 };
   });

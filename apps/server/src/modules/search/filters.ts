@@ -2,6 +2,7 @@ import { z } from "zod";
 import { type RawBuilder, sql } from "../../db.ts";
 import { areaSqft, isSimple, type Point, polygonText, SQFT } from "../../geo.ts";
 import { PROPERTY_TYPES } from "../../matching.ts";
+import { plain, soundKey } from "../../names.ts";
 import { switches } from "../../settings.ts";
 import { insideOf } from "../places.ts";
 
@@ -82,6 +83,8 @@ export const filters = z.strictObject({
   maxArea: number.positive().optional(),
   bedrooms: number.int().min(0).max(50).optional(),
   seller: z.enum(["owner", "representative", "broker", "builder"]).optional(),
+  /** Every word must be among the names of the property: address, project, places and builders. */
+  words: z.string().trim().max(200).optional(),
   box: box.optional(),
   shape: shape.optional(),
   /** Within this many kilometres of a chosen place such as an office. */
@@ -92,6 +95,21 @@ export const filters = z.strictObject({
 export type Filters = z.infer<typeof filters>;
 
 export const and = (parts: RawBuilder<unknown>[]) => sql.join(parts, sql` and `);
+
+export const splitWords = (text: string) =>
+  plain(text)
+    .toLowerCase()
+    .split(/[^\p{L}\p{M}\p{N}]+/u)
+    .filter(Boolean);
+
+/** Each typed word as `search_row.words` may hold it: as written, or by its sound. */
+export const spellings = (text: string): string[][] =>
+  splitWords(text)
+    .slice(0, 12)
+    .map((word) => {
+      const sound = soundKey(word);
+      return sound.length > 1 ? [word, `~${sound}`] : [word];
+    });
 
 /**
  * Offers `o` of properties `p`, with `seen`: the place the public may see. It is the rule of
@@ -131,6 +149,12 @@ export function conditions(input: Partial<Filters> & { intent: Filters["intent"]
   if (input.maxArea !== undefined) parts.push(sql`p.area_sqft <= ${input.maxArea}`);
   if (input.bedrooms !== undefined) parts.push(sql`p.bedrooms >= ${input.bedrooms}`);
   if (input.seller) parts.push(sql`o.seller_role = ${input.seller}::seller_role`);
+  const words = spellings(input.words ?? "");
+  // The words of a property are only in its prepared row, also when everything else is read live.
+  if (words.length) {
+    parts.push(sql`exists (select 1 from search_row w where w.property_id = p.id and w.intent = o.intent
+      and ${and(words.map((any) => sql`w.words && ${any}::text[]`))})`);
+  }
   if (input.box) {
     const [west, south, east, north] = input.box;
     parts.push(sql`${shown} <@ box(point(${west}, ${south}), point(${east}, ${north}))`);

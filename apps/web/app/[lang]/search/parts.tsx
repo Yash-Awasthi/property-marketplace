@@ -157,7 +157,12 @@ interface Group {
   count: number;
   low: number;
   exact: boolean;
+  /** The area that holds what the group counts. */
+  box?: string;
 }
+
+/** The closest the map goes, where a group no longer comes apart. */
+const CLOSEST = 18;
 
 /** `lng,lat,zoom,place`. A position kept for another place is not used. */
 function position(at: string | undefined, locality = "") {
@@ -261,9 +266,9 @@ export function SearchMap({
                 // A group known only by its locality never comes apart, so it opens as a list.
                 const href = item.id
                   ? `/${lang}/property/${item.id}`
-                  : item.exact
+                  : item.exact && zoom < CLOSEST
                     ? undefined
-                    : `${list}&box=${boxAround(spot)}`;
+                    : `${list}&box=${item.box ?? boxAround(spot)}`;
                 return {
                   id: item.id,
                   at: spot,
