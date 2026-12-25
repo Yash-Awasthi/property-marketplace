@@ -1,3 +1,4 @@
+import { bySystem } from "./acting.ts";
 import { type Db, now, sql, type Trx } from "./db.ts";
 import { type AccountState, stateOf } from "./restriction.ts";
 
@@ -20,7 +21,8 @@ const GROUP = 1000;
  * Which of these sessions still hold, and the state of the account now. One query
  * takes at most 65,535 values, so they are asked in groups.
  */
-export async function checkSessions(db: Db, sessions: string[]) {
+export const checkSessions = bySystem(whichHold);
+async function whichHold(db: Db, sessions: string[]) {
   const valid = new Map<string, AccountState>();
   const failed = new Set<string>();
   for (let start = 0; start < sessions.length; start += GROUP) {
