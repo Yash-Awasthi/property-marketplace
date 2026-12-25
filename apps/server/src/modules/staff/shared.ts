@@ -22,26 +22,38 @@ export async function refuseOwnCase(trx: Trx, person: Person, accountId: string 
   if (own) throw new AppError("NOT_ALLOWED");
 }
 
-/** One request waits for each action and thing. Asked again, the newer one takes its place. */
-export const askSecondPerson = (
+/** One request waits for each action and thing. Asked again it is given back, unless its time has ended. */
+export async function askSecondPerson(
   trx: Trx,
   person: { id: string },
   action: string,
   type: string,
   id: string,
   why: string,
-) =>
-  trx
+) {
+  const made = await trx
     .insertInto("staffApproval")
     .values({ action, subjectType: type, subjectId: id, requestedBy: person.id, reason: why })
     .onConflict((conflict) =>
       conflict
         .columns(["action", "subjectId"])
         .where("decision", "is", null)
-        .doUpdateSet({ requestedBy: person.id, reason: why, createdAt: sql`default`, endsAt: sql`default` }),
+        .doUpdateSet({ requestedBy: person.id, reason: why, createdAt: sql`default`, endsAt: sql`default` })
+        .where("staffApproval.endsAt", "<=", now),
     )
     .returning(["id", "action", "createdAt"])
-    .executeTakeFirstOrThrow();
+    .executeTakeFirst();
+  return (
+    made ??
+    trx
+      .selectFrom("staffApproval")
+      .where("action", "=", action)
+      .where("subjectId", "=", id)
+      .where("decision", "is", null)
+      .select(["id", "action", "createdAt"])
+      .executeTakeFirstOrThrow()
+  );
+}
 
 /** A claim counts only until its time ends. */
 export const activeClaim = (trx: Trx, queue: string, caseId: string) =>

@@ -127,7 +127,7 @@ test("a changed pin ends the visit and the call that saw the old one", async () 
   ]);
 });
 
-test("staff photos from a visit carry a date and staff number, and the seller cannot change them", async () => {
+test("staff photos from a visit carry a date, and the seller cannot change them", async () => {
   const [reviewer] = await make.reviewers();
   const visitId = await make.book(seller, offerId, "site-visits");
   const data = await picture();
@@ -137,7 +137,7 @@ test("staff photos from a visit carry a date and staff number, and the seller ca
   await processMedia(make.worker, made.body.id);
   const { media } = (await t.client().get(`/properties/${propertyId}`)).body;
   const photo = media.find((item: { id: string }) => item.id === made.body.id);
-  expect(photo.label).toMatch(/^Staff visit, .+ 20\d\d, staff [0-9a-f]{6}$/);
+  expect(photo.label).toMatch(/^Staff visit, .+ 20\d\d$/);
   expect((await seller.patch(`/media/${made.body.id}`, { label: "Mine" })).status).toBe(404);
   expect((await seller.delete(`/media/${made.body.id}`)).status).toBe(404);
 });

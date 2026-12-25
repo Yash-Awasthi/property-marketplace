@@ -208,7 +208,7 @@ export function visits(app: FastifyInstance) {
           bytes,
           addedBy: person.id,
           position: 50,
-          label: `Staff visit, ${day}, staff ${person.id.slice(-6)}`,
+          label: `Staff visit, ${day}`,
         })
         .returning("id")
         .executeTakeFirstOrThrow();

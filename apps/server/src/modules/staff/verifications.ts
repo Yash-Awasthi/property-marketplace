@@ -55,6 +55,8 @@ async function revoke(trx: Trx, staffId: string, id: string, why: string) {
     // Every pass of this check goes, or an earlier one would keep it valid. Each registration number is its own.
     .where("accountId", "=", row.accountId)
     .where("kind", "=", row.kind)
+    // A check of an office and one of the person stand apart.
+    .where("organisationId", row.organisationId ? "=" : "is", row.organisationId)
     .where("result", "=", "passed")
     .where("revokedAt", "is", null)
     .$if(row.kind.startsWith("rera_"), (query) => query.where("reference", "=", row.reference))

@@ -173,6 +173,8 @@ export function Orders({ lang }: { lang: Language }) {
     ["property", t("Property, with every offer", "संपत्ति, सभी प्रस्तावों सहित")],
     ["account", t("Account", "खाता")],
     ["conversation", t("Chat", "बातचीत")],
+    ["review", t("Review of a seller", "विक्रेता की समीक्षा")],
+    ["locality_review", t("Review of a place", "इलाके की समीक्षा")],
     ["other", t("Something else", "कुछ और")],
   ];
   const actions: Record<string, string> = {
@@ -254,7 +256,7 @@ export function Orders({ lang }: { lang: Language }) {
                   reasonKey="outcome"
                   reasonLabel={t("What was done (recorded)", "क्या किया गया (दर्ज होगा)")}
                   choices={[
-                    ...(["offer", "media", "property"].includes(order.subjectType)
+                    ...(["offer", "media", "property", "review", "locality_review"].includes(order.subjectType)
                       ? [{ label: t("Remove it", "इसे हटाएँ"), body: { action: "removed" }, danger: true }]
                       : []),
                     { label: t("Information was given", "जानकारी दे दी"), body: { action: "information_given" } },

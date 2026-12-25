@@ -95,6 +95,7 @@ export function approvals(app: FastifyInstance) {
         .forUpdate()
         .executeTakeFirst();
       if (!approval) throw new AppError("WRONG_STEP");
+      if (body.decision === "approved" && new Date(approval.endsAt) <= new Date()) throw new AppError("WRONG_STEP");
       if (approval.requestedBy === person.id) throw new AppError("SECOND_PERSON");
       // A reviewer proposes a ban or its end, and an administrator decides.
       if (approval.action.startsWith("account.") && !person.roles.includes("admin")) throw new AppError("NOT_ALLOWED");

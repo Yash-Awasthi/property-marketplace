@@ -7,6 +7,7 @@ import { asAccount, now, sql, type Trx } from "../db.ts";
 import { AppError } from "../errors.ts";
 import { change, idParam, type Person, signedIn, staff } from "../http.ts";
 import { notify } from "../notify.ts";
+import { sellerChanged } from "../public-change.ts";
 import { setStatus } from "../publishing.ts";
 import { recordSecurity } from "../security.ts";
 import { settings } from "../settings.ts";
@@ -19,12 +20,33 @@ const past = z.iso.datetime({ offset: true }).transform((text, ctx) => {
   return date;
 });
 
-const SUBJECTS = ["offer", "media", "property", "account", "conversation", "other"] as const;
+const SUBJECTS = [
+  "offer",
+  "media",
+  "property",
+  "account",
+  "conversation",
+  "review",
+  "locality_review",
+  "other",
+] as const;
 
 /** Everyone whose records an order touches. */
 async function peopleIn(trx: Trx, type: (typeof SUBJECTS)[number], id: string | null): Promise<string[]> {
   if (!id || type === "other") return [];
   if (type === "account") return [id];
+  if (type === "review") {
+    const row = await trx
+      .selectFrom("review")
+      .where("id", "=", id)
+      .select(["authorId", "subjectId"])
+      .executeTakeFirst();
+    return row ? [row.authorId, row.subjectId] : [];
+  }
+  if (type === "locality_review") {
+    const row = await trx.selectFrom("localityReview").where("id", "=", id).select("authorId").executeTakeFirst();
+    return row ? [row.authorId] : [];
+  }
   if (type === "conversation") {
     // Row rules hide the chat itself from the reviewer. Only its two members are needed.
     const { rows } = await sql<{ id: string }>`select member as id from members_of(${id}::uuid) member`.execute(trx);
@@ -156,6 +178,31 @@ export async function duties(app: FastifyInstance) {
         const subject = order.subjectId;
         if (order.subjectType === "media") {
           moveFiles = await keepForOrder(trx, subject!, { secret: order.secret });
+        } else if (order.subjectType === "review") {
+          const review = await trx
+            .updateTable("review")
+            .set({ hiddenReason: "legal_order", hiddenAt: now, hiddenBy: person.id })
+            .where("id", "=", subject!)
+            .returning("subjectId")
+            .executeTakeFirstOrThrow();
+          await sellerChanged(trx, review.subjectId);
+          await audit(trx, person.id, "review.remove", { type: "review", id: subject! }, body.outcome, { orderId: id });
+        } else if (order.subjectType === "locality_review") {
+          await trx
+            .updateTable("localityReview")
+            .set({ state: "hidden", hiddenReason: "legal_order", decidedBy: person.id, decidedAt: now })
+            .where("id", "=", subject!)
+            .execute();
+          await audit(
+            trx,
+            person.id,
+            "locality_review.remove",
+            { type: "locality_review", id: subject! },
+            body.outcome,
+            {
+              orderId: id,
+            },
+          );
         } else if (order.subjectType === "offer" || order.subjectType === "property") {
           const offers = await trx
             .selectFrom("offer")
