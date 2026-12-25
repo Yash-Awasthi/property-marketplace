@@ -4,7 +4,7 @@ import { useParams } from "next/navigation";
 import ui from "@/components/ui.module.css";
 import { pick } from "@/lib/text";
 
-export default function Fault() {
+export default function Fault({ retry }: { error: Error; retry: () => void }) {
   const lang = useParams().lang === "hi" ? "hi" : "en";
   const t = pick(lang);
   return (
@@ -17,7 +17,7 @@ export default function Fault() {
         )}
       </p>
       <p className={ui.row}>
-        <button type="button" className={ui.button} onClick={() => location.reload()}>
+        <button type="button" className={ui.button} onClick={() => retry()}>
           {t("Try again", "फिर कोशिश करें")}
         </button>
         <a href={`/${lang}`}>{t("Go to the first page", "पहले पेज पर जाएँ")}</a>
