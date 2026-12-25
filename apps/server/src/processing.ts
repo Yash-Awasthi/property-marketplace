@@ -401,6 +401,7 @@ async function checkPaper(db: Db, item: Selectable<DB["document"]>, path: string
   }
   return { data, contentType, refused, lookFirst };
 }
+
 export async function processDocument(db: Db, documentId: string): Promise<void> {
   const item = await db.selectFrom("document").where("id", "=", documentId).selectAll().executeTakeFirst();
   if (item?.state !== "checking") return;

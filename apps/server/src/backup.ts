@@ -214,6 +214,7 @@ async function copyFiles(sources: Store[], dir: string, key: KeyObject, stored: 
     }
   }
 }
+
 const notIn = (stored: Stored) => (places: string[]) => !places.some((place) => stored.has(place));
 
 /** Copies the files and says which of those the database names are not there. */

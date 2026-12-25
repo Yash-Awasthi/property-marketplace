@@ -17,6 +17,8 @@ import { addStored } from "./storage.ts";
 export type AfterCommit = () => Promise<void>;
 
 export const HIDDEN = "hidden_by_staff";
+/** Public files of an account that waits for its end lie here, where no address reaches them. */
+export const AWAY = "leaving";
 
 /** One call to the edge. Without its settings there is no edge to tell. */
 export async function callEdge(addresses: string[]): Promise<void> {
@@ -64,21 +66,27 @@ export async function settleFiles(db: Db, { mediaId, addresses }: Jobs["files.se
   const row = await db
     .selectFrom("media")
     .where("id", "=", mediaId)
-    .select(["state", "rejectedReason", "hiddenUntil"])
+    .select([
+      "state",
+      "rejectedReason",
+      sql<boolean>`exists (select 1 from offer o join account a on a.id in (o.seller_id, media.added_by)
+        where o.id = media.offer_id and a.delete_after is not null)`.as("leaving"),
+    ])
     .executeTakeFirst();
   if (!row) {
     for (const folder of FOLDERS) await remove(`${folder}/${mediaId}`);
   } else if (row.state === "ready") {
-    await move(`hidden/${mediaId}`, `public/${mediaId}`);
+    const from = row.leaving ? ["public"] : ["hidden", AWAY];
+    for (const folder of from) await move(`${folder}/${mediaId}`, `${row.leaving ? AWAY : "public"}/${mediaId}`);
   } else if (row.state === "rejected") {
     const to = KEPT_FILES.includes(row.rejectedReason ?? "") ? "held" : "hidden";
     await move(`public/${mediaId}`, `${to}/${mediaId}`);
-    if (to === "held") await move(`hidden/${mediaId}`, `held/${mediaId}`);
+    if (to === "held") for (const folder of ["hidden", AWAY]) await move(`${folder}/${mediaId}`, `held/${mediaId}`);
   }
   await callEdge(addresses);
 }
 
-const FOLDERS = ["public", "hidden", "held", "incoming"];
+const FOLDERS = ["public", "hidden", "held", AWAY, "incoming"];
 
 async function find(trx: Trx, mediaId: string) {
   const row = await trx
