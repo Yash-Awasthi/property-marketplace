@@ -12,6 +12,7 @@ import {
   refuseWrongPlace,
   tellCandidates,
 } from "../../matching.ts";
+import { officeFor } from "../../office.ts";
 import { settings } from "../../settings.ts";
 import { visibility } from "../../visibility.ts";
 import { fullOffer, OPEN, ownOffer, terms } from "./shared.ts";
@@ -105,6 +106,8 @@ export async function create(app: FastifyInstance) {
           propertyId: target.propertyId,
           sellerId: person.id,
           sellerRole: body.sellerRole,
+          // An owner sells for themself, a broker or builder for the office they work in.
+          organisationId: ["broker", "builder"].includes(body.sellerRole) ? await officeFor(trx, "list") : null,
           intent: body.intent,
         })
         .returning("id")

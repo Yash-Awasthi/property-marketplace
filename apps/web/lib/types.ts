@@ -93,6 +93,8 @@ export interface Seller {
   offerId: string;
   sellerId: string;
   name: string;
+  /** Its name, once the registration of the office was checked. */
+  office?: string | null;
   role: string;
   intent: Intent;
   pricePaise: number;
@@ -190,6 +192,9 @@ export interface Locality {
 export interface OwnOffer {
   id: string;
   propertyId: string;
+  sellerId: string;
+  sellerName: string;
+  organisationId?: string | null;
   intent: Intent;
   sellerRole: string;
   status: string;
@@ -312,6 +317,8 @@ export interface Conversation {
   sellerId: string;
   buyerName: string;
   sellerName: string;
+  /** The office of the seller, once its registration was checked. */
+  office?: string | null;
   lastSequence: number;
   buyerReadTo: number;
   sellerReadTo: number;
@@ -332,6 +339,7 @@ export interface Message {
   id: string;
   sequence: number;
   senderId: string;
+  senderName: string;
   kind: string;
   body: string;
   warning: string | null;

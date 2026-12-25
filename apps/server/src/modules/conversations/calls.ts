@@ -19,7 +19,7 @@ import {
   sellerAsksIdentity,
   stopOutcome,
 } from "../calls.ts";
-import { member, needIdentity, saveMessage } from "./shared.ts";
+import { everyone, member, needIdentity, refuseColleague, saveMessage } from "./shared.ts";
 
 const IDENTITY_TEXT = {
   true: {
@@ -33,7 +33,7 @@ const IDENTITY_TEXT = {
 };
 
 async function askIdentity(trx: Trx, person: Person, conversationId: string, asked: boolean) {
-  if ((await sellerAsksIdentity(trx, conversationId, person.id)) === asked) return;
+  if ((await sellerAsksIdentity(trx, conversationId)) === asked) return;
   const body = IDENTITY_TEXT[`${asked}`][person.language === "hi" ? "hi" : "en"];
   const details = { identityForCalls: asked };
   await saveMessage(trx, person, conversationId, { id: crypto.randomUUID(), kind: "system", body, details });
@@ -44,7 +44,7 @@ export async function needProof(trx: Trx, chat: { id: string; buyerId: string; s
   await needIdentity(trx, chat.sellerId);
   const { rows } = await sql<{ phone: boolean }>`select account_has_phone(${chat.buyerId}::uuid) as phone`.execute(trx);
   if (!rows[0]?.phone) throw new AppError("PHONE_NEEDED");
-  if (await sellerAsksIdentity(trx, chat.id, chat.sellerId)) await needIdentity(trx, chat.buyerId);
+  if (await sellerAsksIdentity(trx, chat.id)) await needIdentity(trx, chat.buyerId);
 }
 
 export function calls(app: FastifyInstance) {
@@ -57,6 +57,7 @@ export function calls(app: FastifyInstance) {
       .parse(request.body);
     await change(request, async (trx, person) => {
       const conversation = await member(trx, person, id);
+      refuseColleague(conversation);
       if (identityNeeded !== undefined) {
         if (conversation.mine) throw new AppError("NOT_ALLOWED");
         await askIdentity(trx, person, id, identityNeeded);
@@ -69,7 +70,7 @@ export function calls(app: FastifyInstance) {
       if (!allow) await endChatCalls(trx, person.id, id);
       await announce(trx, {
         type: "call.changed",
-        to: [conversation.buyerId, conversation.sellerId],
+        to: await everyone(trx, conversation),
         data: { conversationId: id, permission: allow, by: person.id },
       });
     });
@@ -86,6 +87,7 @@ export function calls(app: FastifyInstance) {
     await limit(db, `call:${signedIn(request).id}`, 30, 3600);
     const saved = await change(request, async (trx, person) => {
       const conversation = await member(trx, person, id);
+      refuseColleague(conversation);
       const subject = {
         conversationId: id,
         liveVideoCheckId: null,

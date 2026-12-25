@@ -11,6 +11,7 @@ import type { Me } from "@/lib/types";
 import type { SectionProps } from "../[[...path]]/page";
 import { MediaManager } from "./media-manager";
 import { Checks } from "./offer/checklist";
+import { HandOver } from "./offer/hand-over";
 import { Authority } from "./offer/owner";
 import { Preview } from "./offer/preview";
 import { Proofs } from "./offer/proof";
@@ -94,6 +95,7 @@ export function Offer({ lang, id }: SectionProps) {
             <Appointments lang={lang} offer={offer} changed={reload} />
           </section>
           <Checklist lang={lang} offer={offer} reload={reload} />
+          {offer.organisationId && <HandOver lang={lang} offer={offer} reload={reload} />}
           {!offer.publishedAt && (
             <EditProperty lang={lang} offer={offer} onSaved={(next) => setData(next as SellerOffer)} />
           )}

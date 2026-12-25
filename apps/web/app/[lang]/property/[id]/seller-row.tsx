@@ -41,6 +41,7 @@ export function SellerRow({ seller, lang, property }: { seller: ShownSeller; lan
       <div className={styles.who}>
         <h3>
           <a href={`/${lang}/seller/${seller.sellerId}`}>{seller.name}</a>
+          {seller.office && `, ${seller.office}`}
         </h3>
         <p>
           {roleName(lang, seller.role)}, {rent ? t("for rent", "किराए के लिए") : t("for sale", "बिक्री के लिए")}

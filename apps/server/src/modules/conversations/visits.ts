@@ -7,9 +7,10 @@ import { AppError } from "../../errors.ts";
 import { change, idParam, limit, signedIn, staff } from "../../http.ts";
 import { announce } from "../../live.ts";
 import { notify } from "../../notify.ts";
+import { sellsAs } from "../../office.ts";
 import { settings } from "../../settings.ts";
 import { needProof } from "./calls.ts";
-import { member, refuseBlocked, refuseClosed } from "./shared.ts";
+import { everyone, member, refuseBlocked, refuseClosed } from "./shared.ts";
 
 const SHOWN = ["id", "startsAt", "status", "proposedBy", "buyerSaid", "sellerSaid"] as const;
 
@@ -80,7 +81,7 @@ export function visits(app: FastifyInstance) {
         .values({ conversationId: id, startsAt, proposedBy: person.id })
         .returning(SHOWN)
         .executeTakeFirstOrThrow();
-      await announceVisit(trx, id, [conversation.buyerId, conversation.sellerId], visit);
+      await announceVisit(trx, id, await everyone(trx, conversation), visit);
       await tell(trx, conversation.otherId, id, "visit_proposed", `visit:${visit.id}:proposed`);
       return visit;
     });
@@ -102,6 +103,7 @@ export function visits(app: FastifyInstance) {
             sql`case when conversation.buyer_id = ${person.id} then conversation.seller_id else conversation.buyer_id end`,
           ),
         )
+        .where((eb) => eb.or([eb("conversation.buyerId", "=", person.id), sellsAs("conversation", person.id, "chat")]))
         .select((eb) => [
           "visit.id",
           "visit.startsAt",
@@ -111,6 +113,7 @@ export function visits(app: FastifyInstance) {
           "visit.sellerSaid",
           "visit.saidAt",
           "conversation.buyerId",
+          "conversation.sellerId",
           "conversation.id as conversationId",
           "property.id as propertyId",
           "property.typedAddress",
@@ -131,9 +134,11 @@ export function visits(app: FastifyInstance) {
         .limit(100)
         .execute(),
     );
-    const items = rows.map(({ buyerId, saidAt, ...visit }) => ({
+    const items = rows.map(({ buyerId, sellerId, saidAt, ...visit }) => ({
       ...visit,
       side: buyerId === person.id ? "buyer" : "seller",
+      askedByUs: (visit.proposedBy === buyerId) === (buyerId === person.id),
+      colleague: buyerId !== person.id && sellerId !== person.id,
       /** Until then the other side can still answer. Afterwards the first answer counts. */
       answerBy:
         visit.status === "confirmed" && saidAt
@@ -155,13 +160,15 @@ export function visits(app: FastifyInstance) {
       const conversation = await member(trx, person, visit.conversationId);
       const begun = visit.startsAt.getTime() <= Date.now();
       const open = visit.status === "proposed" || visit.status === "confirmed";
+      // Whoever of an office asked, it was the seller's side.
+      const askedByUs = (visit.proposedBy === conversation.buyerId) === conversation.mine;
       const mine = conversation.mine ? "buyerSaid" : "sellerSaid";
       const theirs = conversation.mine ? "sellerSaid" : "buyerSaid";
       const answer = action === "complete" ? "yes" : "no";
       const step = () => {
         if (action === "confirm") {
           // A proposal is one side's wish. Only the other side can turn it into a visit.
-          if (visit.status !== "proposed" || visit.proposedBy === person.id) return null;
+          if (visit.status !== "proposed" || askedByUs) return null;
           if (begun) throw new AppError("VISIT_STARTED");
           return { status: "confirmed" };
         }
@@ -198,9 +205,9 @@ export function visits(app: FastifyInstance) {
       if (action !== "confirm" && saved.status !== "confirmed") {
         await trx.deleteFrom("visitShare").where("visitId", "=", id).execute();
       }
-      await announceVisit(trx, conversation.id, [conversation.buyerId, conversation.sellerId], saved);
+      await announceVisit(trx, conversation.id, await everyone(trx, conversation), saved);
       // Several changes of one unanswered proposal by the same side are one notice.
-      const sameGroup = action === "change" && visit.status === "proposed" && visit.proposedBy === person.id;
+      const sameGroup = action === "change" && visit.status === "proposed" && askedByUs;
       if (!sameGroup) {
         const template = saved.status === "confirmed" && action !== "confirm" ? "visit_say" : `visit_${saved.status}`;
         // A time can be moved and accepted more than once, and each time is news.

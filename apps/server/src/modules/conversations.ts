@@ -8,7 +8,7 @@ import { sellers } from "./conversations/sellers.ts";
 import { visits } from "./conversations/visits.ts";
 
 export { markRead, readMessages } from "./conversations/messages.ts";
-export { messageInput, type NewMessage, saveMessage } from "./conversations/shared.ts";
+export { messageInput, type NewMessage, needIdentity, saveMessage } from "./conversations/shared.ts";
 
 export async function conversations(app: FastifyInstance) {
   chats(app);

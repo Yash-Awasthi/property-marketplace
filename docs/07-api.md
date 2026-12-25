@@ -225,6 +225,21 @@ Status: draft 2, 24 December 2026. Matches the code in `apps/server/src/modules`
 | DELETE `/properties/{id}/broker-consents/{offerId}` | Signed in | Take back one's yes to a broker |
 | POST `/properties/match` | Signed in | Look whether the property is known already |
 
+### Organisations
+
+| Request | Who | Purpose |
+| --- | --- | --- |
+| POST `/me/office-invites/{id}` | Signed in | Join the office that invites, or refuse |
+| GET `/me/office-invites` | Signed in | Open invitations to the person's own number or email |
+| POST `/offers/{id}/hand-over` | Signed in | A listing of the office and its chats go to a colleague |
+| DELETE `/office/invites/{id}` | Signed in | Withdraw an invitation |
+| POST `/office/invites` | Signed in | Invite a person by number or email. Whether they have an account is not told |
+| DELETE `/office/members/{id}` | Signed in, also restricted | Leave, or remove a colleague. `to` takes over their listings and chats, else an owner. The last person closes the office |
+| PATCH `/office/members/{id}` | Signed in | Role and rights of a colleague |
+| GET `/office` | Signed in | The own office with its people, invitations and registrations, or null |
+| PATCH `/office` | Signed in | Rename the office, until a registration of it is sent |
+| POST `/office` | Signed in | Open an office. Needs an identity check |
+
 ### Passkeys
 
 | Request | Who | Purpose |

@@ -26,6 +26,8 @@ interface Row {
   nameEn: string;
   nameHi: string | null;
   checksLeft: number;
+  sellerId: string;
+  sellerName: string;
 }
 
 const STATES = ["draft", "checking", "live", "paused", "closed", "expired", "removed"];
@@ -43,7 +45,14 @@ export function Offers({ lang }: SectionProps) {
   const [typed, setTyped] = useState("");
   const [q, setQ] = useState("");
   const [state, setState] = useState("");
-  const query = new URLSearchParams({ limit: "20", ...(state && { state }), ...(q && { q }) }).toString();
+  const [whose, setWhose] = useState("");
+  const office = useLoad<{ office: object | null }>("/office");
+  const query = new URLSearchParams({
+    limit: "20",
+    ...(whose && { whose }),
+    ...(state && { state }),
+    ...(q && { q }),
+  }).toString();
   const submit = (event: FormEvent) => {
     event.preventDefault();
     setQ(typed.trim());
@@ -87,6 +96,17 @@ export function Offers({ lang }: SectionProps) {
                 </option>
               ))}
             </select>
+            {office.data?.office && (
+              <select
+                className={ui.input}
+                aria-label={t("Whose offers", "किसके प्रस्ताव")}
+                value={whose}
+                onChange={(event) => setWhose(event.target.value)}
+              >
+                <option value="">{t("Of the office", "दफ़्तर के")}</option>
+                <option value="own">{t("Only mine", "केवल मेरे")}</option>
+              </select>
+            )}
           </form>
         </search>
         <OfferList key={query} lang={lang} query={query} filtered={Boolean(q || state)} />

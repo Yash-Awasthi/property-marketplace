@@ -131,10 +131,13 @@ function ChatList({ lang, query, filtered, news }: { lang: Language; query: stri
                   <strong>{buying ? chat.sellerName : chat.buyerName}</strong>
                 </a>
                 {chat.closedAt && <Badge>{t("Closed", "बंद")}</Badge>}
-                {unread > 0 && chat.last?.senderId !== myId && (
+                {unread > 0 && (chat.last?.senderId === chat.buyerId) !== buying && (
                   <Badge tone="wait">{t(`${unread} new`, `${unread} नए`)}</Badge>
                 )}
               </div>
+              {!buying && chat.sellerId !== myId && (
+                <p className={ui.help}>{t(`Answered by ${chat.sellerName}`, `जवाब देते हैं: ${chat.sellerName}`)}</p>
+              )}
               {chat.last && <p>{chat.last.body}</p>}
               <p className={ui.help}>
                 {chat.typedAddress}, {priceRange(chat.pricePaise, chat.pricePaise, lang, chat.intent === "rent")}

@@ -3,6 +3,7 @@ import { z } from "zod";
 import { asAccount, sql, type Trx } from "../../db.ts";
 import { idParam, limit, type Person, signedIn } from "../../http.ts";
 import { announce } from "../../live.ts";
+import { sellerSide } from "../../office.ts";
 import { settings } from "../../settings.ts";
 import { member, messageInput, saveMessage } from "./shared.ts";
 
@@ -10,10 +11,21 @@ export async function readMessages(trx: Trx, person: Person, conversationId: str
   await member(trx, person, conversationId);
   const rows = await trx
     .selectFrom("message")
+    .innerJoin("account as sender", "sender.id", "message.senderId")
     .where("conversationId", "=", conversationId)
     .where("sequence", ">", after)
     .$if(before !== undefined, (query) => query.where("sequence", "<", before!))
-    .select(["id", "sequence", "senderId", "kind", "body", "warning", "details", "sentAt"])
+    .select([
+      "message.id",
+      "sequence",
+      "senderId",
+      "sender.displayName as senderName",
+      "kind",
+      "body",
+      "warning",
+      "details",
+      "sentAt",
+    ])
     .orderBy("sequence", after > 0 ? "asc" : "desc")
     .limit(50)
     .execute();
@@ -34,7 +46,7 @@ export async function markRead(trx: Trx, person: Person, conversationId: string,
     .execute();
   await announce(trx, {
     type: "conversation.read",
-    to: [conversation.otherId],
+    to: conversation.mine ? await sellerSide(trx, conversation) : [conversation.buyerId],
     data: { conversationId, readTo: to },
   });
 }

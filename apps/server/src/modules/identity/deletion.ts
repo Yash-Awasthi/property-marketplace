@@ -8,6 +8,7 @@ import { notify } from "../../notify.ts";
 import { recordSecurity } from "../../security.ts";
 import { settings } from "../../settings.ts";
 import type { AfterCommit } from "../../take-down.ts";
+import { leaveAnyOffice } from "../organisations/hand-over.ts";
 import { checkName } from "./profile.ts";
 import { forget } from "./shared.ts";
 
@@ -91,6 +92,8 @@ export function deletion(app: FastifyInstance) {
         .returning("deleteAfter")
         .executeTakeFirstOrThrow();
       await trx.updateTable("session").set({ revokedAt: sql`now()` }).where("accountId", "=", person.id).execute();
+      // The office goes on with its listings, whoever leaves.
+      await leaveAnyOffice(trx, person.id);
       files = await hideAccount(trx, person.id);
       await notify(trx, person.id, "security", "deletion_started", `leaving:${row.id}:${Date.now()}`, {});
       await recordSecurity(trx, request, "account_deleted", person.id);
