@@ -3,6 +3,7 @@ import { attentionText } from "./clock/on-call.ts";
 import { MESSAGE as REFERRAL_TEXT } from "./modules/commerce/professionals.ts";
 import { CODE_TEXT } from "./modules/identity/codes.ts";
 import { ownerText } from "./modules/offers/authority.ts";
+import { inviteText } from "./modules/organisations/invites.ts";
 import { smsNeeded } from "./sms-kinds.ts";
 import { noticeText } from "./templates.ts";
 
@@ -13,6 +14,7 @@ function textsOf(kind: string, language: "en" | "hi"): string[] {
   if (kind === "sign_in_code") return [CODE_TEXT[language](VAR)];
   // A broker whose name has no letters gets the second.
   if (kind === "broker_request") return [VAR, ""].map((name) => ownerText(language, name, VAR, false));
+  if (kind === "office_invited") return [inviteText(VAR, false, language === "hi")];
   if (kind === "referral_request") return [REFERRAL_TEXT[language](VAR)];
   if (kind === "contact_changing") return [`${noticeText(kind, language)} ${VAR}`];
   if (kind === "alert") return [urgentText(VAR), attentionText(VAR)];

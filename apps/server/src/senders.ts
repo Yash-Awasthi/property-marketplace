@@ -97,8 +97,9 @@ export async function deliver(db: Db, notice: Notice): Promise<Delivery> {
     (account.status === "suspended" && ["security", "complaints"].includes(notice.topic));
   if (!reached) return "no_address";
 
-  // The notice to a broker's owner has the same name as the SMS to a number, but other words.
-  const kind = notice.template === "broker_request" ? "broker_request_notice" : notice.template;
+  // These notices have the same name as an SMS to a number, but other words.
+  const apart = ["broker_request", "office_invited"].includes(notice.template);
+  const kind = apart ? `${notice.template}_notice` : notice.template;
   const by = async (channel: "sms" | "email"): Promise<Delivery> => {
     const address = channel === "sms" ? account.phoneEncrypted : account.emailEncrypted;
     if (!address) return "no_address";
