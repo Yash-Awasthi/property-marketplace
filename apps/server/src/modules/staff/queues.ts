@@ -390,6 +390,38 @@ const QUEUES: Record<string, Queue> = {
           keyOf("campaign.id").as("key"),
         ]),
   },
+  "place-reviews": {
+    roles: ["reviewer"],
+    rows: (trx) =>
+      trx
+        .selectFrom("localityReview")
+        .innerJoin("account", "account.id", "localityReview.authorId")
+        .innerJoin("locality", "locality.id", "localityReview.localityId")
+        .where("localityReview.state", "=", "waiting")
+        .select([
+          "localityReview.id",
+          "localityReview.localityId",
+          "localityReview.water",
+          "localityReview.power",
+          "localityReview.noise",
+          "localityReview.roads",
+          "localityReview.safety",
+          "localityReview.transport",
+          "localityReview.body",
+          "localityReview.lives",
+          "localityReview.fromYear",
+          "localityReview.toYear",
+          "localityReview.knownBy",
+          "localityReview.createdAt as since",
+          "locality.nameEn",
+          "locality.nameHi",
+          "account.displayName as author",
+          "localityReview.id as caseId",
+          first.as("rank"),
+          dueAt("locality_review.created_at").as("due"),
+          keyOf("locality_review.id").as("key"),
+        ]),
+  },
   approvals: {
     roles: ["reviewer"],
     rows: (trx) =>
