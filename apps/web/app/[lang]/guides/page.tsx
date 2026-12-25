@@ -2,12 +2,13 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Page } from "@/components/page";
 import ui from "@/components/ui.module.css";
+import { pageData } from "@/lib/page-data";
 import { isLanguage } from "@/lib/site";
 import { pick } from "@/lib/text";
 
 export async function generateMetadata({ params }: PageProps<"/[lang]/guides">): Promise<Metadata> {
   const { lang } = await params;
-  return isLanguage(lang) ? { title: pick(lang)("Guides", "मार्गदर्शन") } : {};
+  return isLanguage(lang) ? pageData({ lang, path: "/guides", title: pick(lang)("Guides", "मार्गदर्शन") }) : {};
 }
 
 export default async function Guides({ params }: PageProps<"/[lang]/guides">) {

@@ -1,26 +1,50 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { cache } from "react";
+import { JsonLd } from "@/components/json-ld";
 import { Page } from "@/components/page";
+import { area, priceRange } from "@/lib/format";
+import { pageData, pageUrl } from "@/lib/page-data";
+import { idAtEnd, propertyPath } from "@/lib/paths";
 import { load, loadOrNull } from "@/lib/server-api";
 import { isLanguage, type Language } from "@/lib/site";
+import { pick, typeName } from "@/lib/text";
 import type { PageData } from "./shown";
-import { type Distances, type History, isClosed, PropertyView, titleOf } from "./view";
+import { structured } from "./structured";
+import { type Distances, type History, isClosed, PropertyView, placeOf, titleOf } from "./view";
 
-const find = cache((id: string, lang: Language) => loadOrNull<PageData>(`/properties/${encodeURIComponent(id)}`, lang));
+/** The last part of the address: words for people, then the id. */
+const find = cache((slug: string, lang: Language) => {
+  const id = idAtEnd(slug);
+  return id ? loadOrNull<PageData>(`/properties/${id}`, lang) : Promise.resolve(null);
+});
+
+/** Only facts of the page, never the typed address or a seller's name. */
+function described(property: PageData, lang: Language) {
+  const t = pick(lang);
+  const place = placeOf(property, lang);
+  const size = area(property.areaSqft, lang, property.type === "farmland");
+  const prices = property.sellers.flatMap((seller) => (seller.intent === "sale" ? (seller.pricePaise ?? []) : []));
+  const price = !isClosed(property) && prices.length;
+  const asked = price ? priceRange(Math.min(...prices), Math.max(...prices), lang) : "";
+  return `${typeName(lang, property.type)}, ${place}, ${property.district}. ${size}.${
+    asked && t(` ${asked} for sale.`, ` बिक्री के लिए ${asked}।`)
+  }`;
+}
 
 export async function generateMetadata({ params }: PageProps<"/[lang]/property/[id]">): Promise<Metadata> {
   const { lang, id } = await params;
   if (!isLanguage(lang)) return {};
   const property = await find(id, lang);
   if (!property || property.movedTo) return { robots: { index: false } };
-  const demonstration = property.details.demonstration === true;
-  return {
+  return pageData({
+    lang,
+    path: (to) => propertyPath(to, property),
     title: titleOf(property, lang),
-    description: property.typedAddress || undefined,
-    robots: { index: !isClosed(property) && !demonstration },
-    alternates: { languages: { en: `/en/property/${id}`, hi: `/hi/property/${id}` } },
-  };
+    description: described(property, lang),
+    index: !isClosed(property) && property.details.demonstration !== true,
+    picture: { property: property.id },
+  });
 }
 
 export default async function PropertyPage({ params }: PageProps<"/[lang]/property/[id]">) {
@@ -38,9 +62,15 @@ export default async function PropertyPage({ params }: PageProps<"/[lang]/proper
           ? null
           : load<Distances>(`/properties/${property.id}/distances`, lang).catch(() => null),
       ]);
+  const path = propertyPath(lang, property);
   return (
-    <Page lang={lang} path={`/property/${property.id}`}>
+    <Page lang={lang} path={path.slice(lang.length + 1)}>
       <PropertyView property={property} lang={lang} history={history} distances={distances} />
+      {!isClosed(property) && property.details.demonstration !== true && (
+        <JsonLd
+          data={structured(property, lang, titleOf(property, lang), pageUrl(lang, path.slice(lang.length + 1)))}
+        />
+      )}
     </Page>
   );
 }

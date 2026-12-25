@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { Page } from "@/components/page";
 import ui from "@/components/ui.module.css";
 import { checkLegalTexts, DOCS, type Doc, legalText } from "@/lib/legal-texts";
+import { pageData } from "@/lib/page-data";
 import { isLanguage, LANGUAGES } from "@/lib/site";
 import { pick } from "@/lib/text";
 
@@ -17,7 +18,7 @@ export const generateStaticParams = () => {
 export async function generateMetadata({ params }: PageProps<"/[lang]/legal/[doc]">): Promise<Metadata> {
   const { lang, doc } = await params;
   if (!isLanguage(lang) || !Object.hasOwn(DOCS, doc)) return {};
-  return { title: DOCS[doc as Doc].name[lang === "hi" ? 1 : 0] };
+  return pageData({ lang, path: `/legal/${doc}`, title: DOCS[doc as Doc].name[lang === "hi" ? 1 : 0] });
 }
 
 export default async function Legal({ params }: PageProps<"/[lang]/legal/[doc]">) {

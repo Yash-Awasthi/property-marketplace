@@ -147,7 +147,9 @@ test("a closed page shows the kind, size and locality only", async ({ browser })
 
   const page = await open(browser);
   const path = `/en/property/${offer.propertyId}`;
-  expect(await inspect(page, path)).toEqual([]);
+  expect((await page.request.get(path)).status()).toBe(410);
+  // The browser names the status of the page itself as a failed request.
+  expect((await inspect(page, path)).filter((fault) => !fault.includes("status of 410"))).toEqual([]);
   await expect(page.getByText("This property is no longer available.")).toBeVisible();
   const main = page.locator("main");
   await expect(main).not.toContainText("Main road");

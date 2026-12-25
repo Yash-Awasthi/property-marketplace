@@ -55,6 +55,8 @@ export const settings = {
   searchRows: { group: 500, lateSeconds: 10 },
   /** How long a public page may be kept, and how soon a removed one must be gone. */
   publicPage: { keepSeconds: 300, goneSeconds: 10 },
+  /** For search engines: addresses in one list, real listings a page needs, and how long the list of places is kept. */
+  siteList: { group: 10_000, leastListings: 5, keepMinutes: 15 },
   /** The longest random wait before a browser asks for a live connection again. */
   liveBackSeconds: 60,
   screening: { firstPictures: 10, videoFrameSeconds: 5 },
