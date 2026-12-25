@@ -1,6 +1,6 @@
 # Testing and operations
 
-Status: draft 1, 24 December 2026.
+How the product is tested, released and run. What was never tried on a real server is said where it stands.
 
 ## 1. Tests
 
@@ -12,13 +12,13 @@ Status: draft 1, 24 December 2026.
 | Supplier tests  | Success, delay, failure, repeat and wrong replies                          | Every change                                            |
 | Browser tests   | Main journeys in Hindi and English, phone and desktop                      | Every change                                            |
 | Failure tests   | Lost connection, closed browser, stopped server or worker                  | Every change for main journeys. Full set every release  |
-| Speed tests     | Page size and page speed                                                   | Every change                                            |
-| Load tests      | Expected traffic, ten times that, and a sudden surge                       | Before launch and after major changes                   |
-| Security tests  | Code, packages, containers, common attacks                                 | Every change. Independent test before launch and yearly |
+| Speed tests | Times of the server on a filled database (`load/`) | Before each stage opens |
+| Load tests | Expected traffic, twice that for an hour, and a jump to ten times | Before launch and after major changes |
+| Security tests | Packages with known flaws, secrets in the history | Each run of the workflow. Independent test before launch and yearly |
 | Accessibility   | WCAG 2.2 AA, keyboard and screen reader                                    | Automated on every change, by hand each release         |
 | Recovery        | Database failover, restore and regional recovery                           | Restore monthly, region twice a year                    |
 
-Each requirement number appears in at least one test name. A report lists any requirement without a test.
+Tests are named by what they show. They do not carry requirement numbers.
 
 ### Cases that must never fail
 
@@ -35,31 +35,23 @@ Each requirement number appears in at least one test name. A report lists any re
 
 ## 2. Release steps
 
-1. All checks pass and another person reviews the change.
+1. All checks pass and another person reviews the change. `deploy/release.sh pack` runs them again and packs only when they pass.
 2. Database change is tested on a recent-size copy with invented data.
 3. Release to staging and run the main journeys.
-4. Release to 5%, 25%, then all traffic. Watch errors, speed and failed actions at each step.
-5. Return automatically to the previous version if limits are crossed.
+4. `deploy/release.sh release-<id>.tar.gz` changes one server after the other. Each leaves its turn, is tried, and comes back. A migration that takes something away is refused unless named.
+5. If errors rise, run `deploy/roll-back.sh`. The database stays as it is, so the release before must work with it.
 6. Record the version, person, time and result.
 
 No release happens during an open serious incident, except its fix.
 
 ## 3. Alerts
 
-| Alert                  | Limit to start with                                      | First action                         |
-| ---------------------- | -------------------------------------------------------- | ------------------------------------ |
-| Failed requests        | Over 1% for 5 minutes                                    | Stop release or roll back            |
-| Slow search            | 95th percentile over 500 ms for 10 minutes               | Check database load and slow queries |
-| Messages not delivered | Any waiting over 1 minute | Check the API's live connections and the database listener |
-| Sign-in codes failing  | Under 90% delivered in 10 minutes                        | Switch SMS provider                  |
-| Jobs waiting           | Oldest over 10 minutes                                   | Add workers, inspect failed jobs     |
-| Standby behind         | Over 30 seconds on a read copy, or synchronous copy lost | Move reads. Page the database owner  |
-| Backup missing         | Any                                                      | Take one now, then find the cause    |
-| Legal deadline         | 75% of time used                                         | Alert senior reviewer                |
-| Disk or connection use | Over 80%                                                 | Increase capacity                    |
-| Spending               | 50%, 80% and 100% of limit                               | Slow media work, review              |
+Two ways lead to a person:
 
-The worker already sends one message an hour at most to `ALERT_CONTACT` for failed or stuck jobs, notices that could not be sent, late complaints, orders or incident reports near their time, and a backup older than 26 hours. The other limits need a monitoring program that reads `/metrics`.
+- The worker sends one message an hour at most to `ALERT_CONTACT`, with everything that is wrong: late tasks, waiting or failed jobs, silent programs, notices that could not be sent, late complaints, orders and reports near their time, backups, disk space, search rows and files.
+- `deploy/alerts.yml` has the same limits, and those for failed requests, slow answers and live connections, for a monitoring program that reads `/metrics`. No such program is set up yet.
+
+An outside watcher (`WATCHER_URL`) is asked each minute, and calls when the asking stops. Each alarm has a page in [16-runbooks.md](16-runbooks.md) with its owner.
 
 ## 4. Runbooks
 
@@ -104,29 +96,9 @@ Follow the times in section 4 of [privacy and security](09-privacy-security.md).
 
 Uploads wait and nothing is let through. Restart ClamAV. Waiting files are checked again by themselves.
 
-### Database primary fails
+### Loss of data, a server or a region
 
-1. Confirm the standby has taken over. The host does this automatically.
-2. Check that the API and workers reconnected, and that saving works.
-3. Compare the last confirmed actions with the database.
-4. Rebuild the missing standby before closing the incident.
-
-### Restore after deletion or corruption
-
-1. Pause the damaging program or feature, not the whole site if avoidable.
-2. Restore to a new database at the minute before the damage. Never restore over the live one.
-3. Compare and copy back only the affected rows.
-4. Apply the deletion list again.
-5. Check rule tests and counts, then reopen.
-
-### Recovery region
-
-1. Incident lead decides. Block saving in the old region if it is still reachable.
-2. Restore the database and confirm file copies.
-3. Start programs from infrastructure code, with the same versions.
-4. Run main journeys, then change the web address.
-5. Tell users the time range that may be missing.
-6. Return only after a planned copy back.
+Follow [17-recovery.md](17-recovery.md).
 
 ### Moving to another provider
 

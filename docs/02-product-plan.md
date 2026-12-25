@@ -22,7 +22,7 @@ Working assumptions:
 - Hindi and English from the start, because the launch city is Raipur.
 - The platform does not hold deposits, tokens, rent or sale money.
 
-Outside the agreed scope: mobile apps, home loans, interiors, packers and movers, auctions, token or rent payments, automatic price estimates, AI search.
+Outside the agreed scope: mobile apps, home loans, interiors, packers and movers, auctions, token or rent payments, AI search. The site shows the range of asking prices for an area, with the number of records behind it. It gives no value for a single property.
 
 The [real estate plan](12-real-estate-plan.md) adds to this scope. Feature numbers below are unchanged.
 
@@ -31,7 +31,7 @@ The [real estate plan](12-real-estate-plan.md) adds to this scope. Feature numbe
 | Role                      | Can do                              | Must prove                                                    |
 | ------------------------- | ----------------------------------- | ------------------------------------------------------------- |
 | Visitor                   | Search and view listings            | Nothing                                                       |
-| Buyer                     | Save, chat, request a call or visit | Phone or email. Identity check before a call or visit         |
+| Buyer | Save, chat, request a call or visit | Phone or email. A confirmed phone before a call, and an identity check if the seller asks for one |
 | Owner                     | List own property                   | Identity and evidence of ownership                            |
 | Authorised representative | List for an owner                   | Identity and the owner's confirmation, or a power of attorney |
 | Broker                    | List with the owner's consent       | Identity and RERA agent registration where required           |
@@ -43,6 +43,8 @@ The [real estate plan](12-real-estate-plan.md) adds to this scope. Feature numbe
 ## 3. Features
 
 All 54 features are part of the finished product. The phase shows only the order of building, because some features depend on others. Public launch happens after phase 3.
+
+Not built: 3D scans (B15) and masked calls (F8), which wait for a tested viewer and a licensed provider. Done by staff until a supplier is chosen: identity checks (A2), registration checks (A4) and land records (D6). Built and switched off: fees and adverts (G1, G9). Everything else is in the code. [Section 17 of the architecture](04-architecture.md) has the details.
 
 ### Accounts and verification
 

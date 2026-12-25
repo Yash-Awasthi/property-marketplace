@@ -38,151 +38,329 @@ Status: draft 2, 24 December 2026. Matches the code in `apps/server/src/modules`
 
 ## 2. Requests
 
-### Accounts
+<!-- list: requests. Written by scripts/check-docs.mjs, only the last column by hand -->
 
-| Method and path                     | Purpose                                 | Who    |
-| ----------------------------------- | --------------------------------------- | ------ |
-| POST `/auth/codes`                  | Send a one-time code                    | Anyone |
-| POST `/auth/sessions`               | Sign in with a code                     | Anyone |
-| POST `/auth/passkey-sessions/new`, `/auth/passkey-sessions` | Sign in with a passkey | Anyone |
-| GET `/auth/sessions`                | List sessions                           | Self   |
-| DELETE `/auth/sessions/{id}`        | End a session                           | Self   |
-| GET, POST, DELETE `/auth/passkeys`  | Manage passkeys                         | Self   |
-| GET, PUT `/me/notification-choices` | Choose alerts, channels and quiet hours | Self   |
-| GET, PATCH `/me`                    | Profile and language                    | Self   |
-| GET, POST `/me/consents`            | See or change consent                   | Self   |
-| GET `/me/data`                      | Download own data                       | Self   |
-| POST `/me/data-requests`            | Correct or delete data                  | Self   |
-| GET `/me/notifications`, POST `/me/notifications/read` | Notices | Self   |
-| GET, POST `/me/verifications`       | See or start checks                     | Self   |
-| GET, PUT, DELETE `/me/nominee`      | Who may act for this person             | Self   |
-| GET `/me/incidents`                 | Incidents that touched this person's data | Self |
+### Commerce
 
-### Properties and offers
-
-| Method and path                                     | Purpose                                              | Who                     |
-| --------------------------------------------------- | ---------------------------------------------------- | ----------------------- |
-| POST `/properties/match`                            | Check identity and location for an existing property | Signed in               |
-| POST `/offers`                                      | Create a draft. Joins or creates the property        | Signed in               |
-| GET, PATCH `/offers/{id}`                           | View or edit own offer                               | Seller                  |
-| POST `/offers/{id}/submit`                          | Send for checks                                      | Seller                  |
-| POST `/offers/{id}/confirm-availability`            | Confirm it is still available                        | Seller                  |
-| POST `/offers/{id}/close`                           | Mark sold, let or withdrawn                          | Seller                  |
-| POST `/offers/{id}/authority`                       | Add ownership evidence or request owner consent      | Seller                  |
-| POST `/offers/{id}/papers`                          | Add one paper of the state's checklist               | Seller                  |
-| DELETE `/properties/{id}/broker-consents/{offerId}` | Withdraw a broker's consent                          | Verified owner          |
-| POST `/properties/{id}/corrections`                 | Ask to correct the pin, address, area or boundary    | Seller on that property |
-| GET `/properties/{id}`                              | Public property page data                            | Anyone                  |
-| GET `/properties/{id}/sellers`                      | Approved sellers in published order                  | Anyone                  |
-| GET `/properties/{id}/history`                      | Public price and status history                      | Anyone                  |
-
-### Media
-
-| Method and path             | Purpose                                         | Who                                    |
-| --------------------------- | ----------------------------------------------- | -------------------------------------- |
-| POST `/offers/{id}/media`   | Start a resumable upload     | Seller                                 |
-| GET, PATCH `/uploads/{media or document}/{id}` | Ask for the saved position, or send the next part | Uploader |
-| POST `/uploads/{media or document}/{id}/complete` | Finish and send for checks | Uploader |
-| POST `/documents`           | Start the upload of a private paper             | Self                                   |
-| PATCH, DELETE `/media/{id}` | Order, label or remove                          | Seller                                 |
-| GET `/documents/{id}/link`  | A link that lasts 5 minutes. The view is logged | Owner of the file or assigned reviewer |
-
-### Search
-
-| Method and path                         | Purpose                                     | Who       |
-| --------------------------------------- | ------------------------------------------- | --------- |
-| GET `/search`                           | Results by text, filters, map area or shape | Anyone    |
-| GET `/search/map`                       | Grouped map points                          | Anyone    |
-| GET `/localities`                       | Place suggestions in Hindi and English      | Anyone    |
-| PUT, DELETE `/me/saved/{propertyId}`    | Save or remove a property                   | Signed in |
-| GET, POST, PATCH, DELETE `/me/searches` | Saved searches and alerts                   | Self      |
-
-### Home, projects and prices
-
-| Method and path  | Purpose                        | Who    |
-| ---------------- | ------------------------------ | ------ |
-| GET `/home`      | Home page lists and counts     | Anyone |
-| GET `/projects`  | New projects, newest first     | Anyone |
-| GET `/estimate`  | Asking price range for an area | Anyone |
-| GET `/prices`    | Asking price per square foot by locality | Anyone |
-
-- `/home` replies with `recent` (8, projects excluded), `rentals` (4 houses and flats), `projects` (4), `commercial` (up to 4, each with `rent` true or false), `localities` (up to 12, each with `id`, `nameEn`, `nameHi`, `count` and `low`, the lowest sale price in paise) and `types` (`type` and `count` for every property type).
-- `/projects` takes optional `locality` (id), `ready` (`now` or `later`) and `after` (0 to 1000, the number to skip). It replies with `items`, at most 20, and `more`. Each item is a card with `reraNumber`, `readyBy`, `totalUnits` and `builder` (`id` and `name`, or null).
-- `/estimate` needs `locality`, `type`, `intent` (`sale` or `rent`) and `area` in square feet. It replies with `records`, `low`, `middle` and `high` in paise, the quartiles of live asking rates times the area. A property with several sellers counts once, and a project is not accepted as a type. Below 10 records the three figures are null.
-- `/prices` needs `intent` and `type`, which cannot be a project. It replies with `minimum` (10) and `items`, at most 100, each with `id`, `nameEn`, `nameHi`, `records`, `low`, `middle` and `high` in paise per square foot. Below the minimum the figures are null.
-
-Merged properties are left out of all four. Frozen ones are left out too, except in the counts by type, which match the search they link to. Every property card, here and in search, has `photos` (the first five from all live sellers) and `photoCount`. A file that two sellers sent counts once.
+| Request | Who | Purpose |
+| --- | --- | --- |
+| PATCH `/campaigns/{id}` | Signed in | Pause, resume or end an own advert |
+| GET `/campaigns` | Signed in | Own adverts with their figures |
+| POST `/campaigns` | Signed in | Book an advert. Off until an administrator allows adverts |
+| GET `/features` | Anyone | Which optional parts are on, and the public key for browser notices |
+| GET `/me/invoices` | Signed in | Own payments, invoices and refunds |
+| POST `/me/push-subscriptions` | Signed in | Allow notices in this browser |
+| GET `/me/referrals` | Signed in | Own requests to lawyers and surveyors, with their answers |
+| GET `/me/subscriptions` | Signed in | Own plans and their payments |
+| POST `/payments/notices` | The payment company | Signed notice of the payment company, each used once |
+| GET `/plans` | Anyone | Plans that can be bought |
+| GET `/professionals` | Anyone | Lawyers and surveyors of a state, those who pay us marked |
+| POST `/referrals/answer` | Anyone | A lawyer or surveyor accepts or declines, by the link in the message |
+| POST `/referrals/link` | Anyone | What the request behind that link is about |
+| POST `/referrals` | Signed in | Ask a lawyer or surveyor, with consent to send the named details |
+| POST `/staff/campaigns/{id}/decision` | Reviewer | Allow or refuse an advert |
+| PUT `/staff/features/{name}` | Admin | Switch fees or adverts on or off |
+| POST `/staff/payments/{id}/refund` | Admin | Refund a payment |
+| POST `/staff/plans` | Admin | Add a plan |
+| PATCH `/staff/professionals/{id}` | Admin | Change a lawyer or surveyor, or take one off the list |
+| GET `/staff/professionals` | Admin | All lawyers and surveyors, with licence and contact |
+| POST `/staff/professionals` | Admin | Add one after checking the licence |
+| POST `/staff/properties/{id}/land-record` | Reviewer | Save an official land record with its source |
+| DELETE `/subscriptions/{id}` | Signed in | Cancel a plan, as easily as it was bought |
+| POST `/subscriptions` | Signed in | Buy a plan |
+| GET `/trust-report` | Anyone | Published trust figures |
 
 ### Conversations
 
-| Method and path                           | Purpose                                       | Who                     |
-| ----------------------------------------- | --------------------------------------------- | ----------------------- |
-| POST `/offers/{id}/conversations`         | Contact one chosen seller                     | Signed in               |
-| GET `/conversations`                      | Own conversations                             | Self                    |
-| GET, POST `/conversations/{id}/messages`  | Read or send. Reading accepts `afterSequence` and `beforeSequence`. A message may name an uploaded file | Members                 |
-| PUT `/conversations/{id}/call-permission` | Allow or stop calls                           | Members                 |
-| POST `/conversations/{id}/calls`          | Ring the other person                         | Members with permission |
-| POST `/calls/{id}/{action}`               | Answer, decline or end                        | Members                 |
-| GET `/me/relay`                           | Relay addresses with a password for a few hours | Signed in             |
-| POST `/conversations/{id}/visits`         | Propose a visit                               | Members                 |
-| POST `/visits/{id}/{action}`              | Accept, change, cancel or complete            | Members                 |
-| POST `/visits/{id}/share`                 | Create a private safety link                  | Members                 |
-| PUT, DELETE `/me/blocks/{accountId}`      | Block or unblock                              | Self                    |
+| Request | Who | Purpose |
+| --- | --- | --- |
+| POST `/calls/{id}/{action}` | Signed in | Answer, decline or end a call, or say that it failed |
+| PUT `/calls/{id}/recording-consent` | Signed in | Agree to a recording or take the yes back |
+| PUT `/conversations/{id}/call-permission` | Signed in | Allow or stop calls in this chat |
+| POST `/conversations/{id}/calls` | Signed in | Ring the other person |
+| GET `/conversations/{id}/messages` | Signed in | Messages, after or before an order number |
+| POST `/conversations/{id}/messages` | Signed in | Send a message, also with an uploaded file. The same id is saved once |
+| PUT `/conversations/{id}/read` | Signed in | Read up to this message |
+| POST `/conversations/{id}/visits` | Signed in | Propose a visit |
+| GET `/conversations/{id}` | Signed in | One chat with its offer and visits |
+| GET `/conversations` | Signed in | Own chats, by state and words |
+| GET `/me/relay` | Signed in | Relay addresses with a password for a few hours, for someone with an open call |
+| GET `/me/reviews` | Signed in | Reviews about oneself, and visits that can be reviewed |
+| GET `/me/visits` | Signed in | Own visits |
+| POST `/offers/{id}/conversations` | Signed in | Contact one chosen seller |
+| POST `/reviews/{id}/reply` | Signed in | One reply to a review about oneself |
+| GET `/sellers/{id}` | Anyone | Public page of a seller: checks, offers and reviews |
+| GET `/shared-visits/{token}` | Anyone | A planned visit, by its safety link |
+| POST `/staff/visits/{id}/decision` | Reviewer | Say whether a disputed visit took place |
+| GET `/staff/visits` | Reviewer | Visits where buyer and seller say different things |
+| POST `/visits/{id}/{action}` | Signed in | Accept, change or cancel a visit, or say whether it took place |
+| POST `/visits/{id}/review` | Signed in | Review a seller after a visit |
+| POST `/visits/{id}/share` | Signed in | Make a safety link for a trusted person |
 
-### Advanced features
+### Duties
 
-| Method and path                                                   | Purpose                                        | Who                     |
-| ----------------------------------------------------------------- | ---------------------------------------------- | ----------------------- |
-| POST `/offers/{id}/live-video`                                    | Book a live video check                        | Seller                  |
-| POST `/offers/{id}/site-visits`                                   | Request a staff visit                          | Seller                  |
-| GET `/properties/{id}/land-record`                                | Saved land record with source and date         | Signed in               |
-| GET `/professionals`, POST `/referrals`                           | Find and request a lawyer or surveyor          | Anyone, signed in       |
-| GET `/properties/{id}/distances`                                  | Distance to chosen places                      | Anyone                  |
-| PUT `/me/comparison`                                              | Set up to four properties to compare           | Signed in               |
-| GET `/localities/{id}/prices`                                     | Asking price trend with record count           | Anyone                  |
-| PUT `/calls/{id}/recording-consent`                               | Agree to or stop recording                     | Members                 |
-| POST `/visits/{id}/review`                                        | Review after a confirmed visit                 | Visit members           |
-| GET `/me/reviews`, POST `/reviews/{id}/reply`                     | Reviews about oneself, and one reply           | Reviewed person         |
-| GET `/plans`, POST `/subscriptions`, DELETE `/subscriptions/{id}` | See, buy or cancel a plan                      | Signed in               |
-| GET `/me/invoices`, POST `/staff/payments/{id}/refund`                  | Invoices and refunds                           | Self, administrator     |
-| POST `/payments/notices`                                          | Signed notice from the payment company         | Payment company         |
-| GET, POST, PATCH `/campaigns`                                     | Manage advertising                             | Broker or builder       |
-| GET `/trust-report`                                       | Published trust figures                        | Anyone                  |
+| Request | Who | Purpose |
+| --- | --- | --- |
+| GET `/me/incidents` | Signed in | Incidents that touched one's own data |
+| POST `/staff/accounts/{id}/nominee` | Support | Read a nominee, with a recorded reason |
+| POST `/staff/incidents/{id}/close` | Admin | Close an incident with its lessons |
+| POST `/staff/incidents/{id}/people` | Admin | Add affected people, by id or by the time they were signed in |
+| POST `/staff/incidents/{id}/tell` | Admin | Tell everyone on the list, once |
+| PATCH `/staff/incidents/{id}` | Admin | Complete an incident |
+| GET `/staff/incidents` | Admin | Incidents with their report times |
+| POST `/staff/incidents` | Admin | Open an incident |
+| POST `/staff/orders/{id}/decision` | Reviewer | Remove, give information, keep safe or refuse |
+| DELETE `/staff/orders/{id}/holds/{accountId}` | Reviewer | End a hold. Not by the one who recorded the order |
+| POST `/staff/orders/{id}/holds` | Reviewer | Keep one more person's records |
+| GET `/staff/orders` | Reviewer | Legal orders. With all=true also finished ones |
+| POST `/staff/orders` | Reviewer | Record a legal order |
+| POST `/staff/security-events` | Admin | Security events of one person, with a recorded reason |
 
-### Trust and staff
+### Identity
 
-| Method and path                            | Purpose                                                    | Who                            |
-| ------------------------------------------ | ---------------------------------------------------------- | ------------------------------ |
-| POST `/complaints`                         | Report something                                           | Anyone                         |
-| GET `/complaints/{number}`                 | Follow progress                                            | Reporter                       |
-| POST `/complaints/{number}/appeal`         | Ask for a second decision                                  | Affected person                |
-| GET `/staff/queues/{name}`                 | Work queue by deadline                                     | Staff by role                  |
-| POST `/staff/matches/{id}/decision`        | Same or different property                                 | Reviewer                       |
-| POST `/staff/offers/{id}/decision`         | Approve, refuse or remove with a reason                    | Reviewer                       |
-| POST `/staff/papers/{id}/decision`         | Review a checklist paper                                   | Reviewer                       |
-| POST `/staff/signals/{id}/decision`        | Close a report of unusual behaviour                        | Reviewer                       |
-| POST `/staff/site-visits/{id}/photos`      | Add a photo taken on a staff visit                         | Reviewer                       |
-| POST `/staff/properties/{id}/land-record`  | Save a land record with its source                         | Reviewer                       |
-| POST `/staff/approvals/{id}`               | Second approval                                            | Second reviewer                |
-| POST `/staff/merges/{id}/undo`             | Undo a property merge                                      | Reviewer, with second approval |
-| POST `/staff/complaints/{number}/decision` | Decide a complaint. Appeals use `appeal-decision`          | Reviewer, another for appeals  |
-| POST `/staff/complaints/{number}/reply`    | Answer the reporter                                        | Reviewer or support            |
-| POST `/staff/accounts/find`                | Find one person by exact contact, with a recorded reason   | Reviewer or support            |
-| POST `/staff/accounts/{id}/action`         | Restrict, restore or ask for a ban                         | Reviewer                       |
-| POST `/staff/roles`                        | Ask to give a staff role                                   | Administrator                  |
-| PUT `/staff/features/{name}`               | Switch fees or advertising on or off                       | Administrator                  |
-| POST `/staff/access`                       | Open one private item for a named case, for a limited time | Reviewer                       |
-| GET, POST `/staff/state-rules`             | View or add rule versions                                  | Administrator                  |
-| GET `/staff/audit`                         | Search the audit log                                       | Administrator                  |
-| GET, POST `/staff/orders`                  | List or record a legal order. `all=true` adds finished ones | Reviewer                      |
-| POST `/staff/orders/{id}/decision`         | Remove, give information, keep safe or refuse              | Reviewer                       |
-| POST `/staff/orders/{id}/holds`            | Keep one more account's records                            | Reviewer                       |
-| DELETE `/staff/orders/{id}/holds/{accountId}` | End a hold                                              | Reviewer who did not record the order |
-| GET, POST `/staff/incidents`, PATCH `/staff/incidents/{id}` | List, open or complete an incident        | Administrator                  |
-| POST `/staff/incidents/{id}/people`        | Add affected accounts, by id or by sign-in period          | Administrator                  |
-| POST `/staff/incidents/{id}/tell`, `/close` | Tell everyone once, then close with the lessons           | Administrator                  |
-| POST `/staff/security-events`              | One account's security events, with a recorded reason      | Administrator                  |
-| POST `/staff/accounts/{id}/nominee`        | Read a nominee, with a recorded reason                     | Support                        |
+| Request | Who | Purpose |
+| --- | --- | --- |
+| POST `/auth/codes` | Anyone | Send a one-time code. After several tries the browser first solves a small task |
+| POST `/auth/fresh/codes` | Signed in | Send a code to confirm it is still the same person |
+| POST `/auth/fresh` | Signed in | Confirm with that code. Needed for sensitive changes |
+| DELETE `/auth/sessions/{id}` | Signed in | End a session |
+| GET `/auth/sessions` | Signed in | Where one is signed in |
+| POST `/auth/sessions` | Anyone | Sign in or join with a code |
+| POST `/contact-changes/stop` | Anyone | Stop a change of contact, by the link sent to the old one |
+| GET `/dev/last-text` | Anyone | The last message to a number. Exists only in development |
+| DELETE `/me/blocks/{id}` | Signed in | Unblock a person |
+| PUT `/me/blocks/{id}` | Signed in | Block a person. Open calls with them end |
+| GET `/me/consents` | Signed in | Each purpose with yes, no or not asked |
+| POST `/me/consents` | Signed in | Say yes or no to a purpose |
+| POST `/me/contacts/changes/{id}/close-empty` | Signed in, with a fresh code | When the contact belongs to another account and one of the two is empty, close that one |
+| DELETE `/me/contacts/changes/{id}` | Signed in, also leaving | Take back a change of contact that waits |
+| POST `/me/contacts/changes/{id}` | Signed in, also restricted | Confirm the new contact with its code. It counts after 72 hours |
+| POST `/me/contacts` | Signed in, with a fresh code | Ask for a new number or email |
+| GET `/me/data-requests/{id}/file` | Signed in | The copy of one's data, by its short link |
+| GET `/me/data-requests/{id}/link` | Signed in | A link to that copy, for a few minutes |
+| GET `/me/data-requests` | Signed in | Own requests with their state |
+| POST `/me/data-requests` | Signed in, with a fresh code | Ask for a copy, a correction or the end of the account |
+| GET `/me/data` | Signed in | The earlier way to the copy of one's data |
+| DELETE `/me/nominee` | Signed in | Take the nominee back |
+| GET `/me/nominee` | Signed in | Who may act for this person |
+| PUT `/me/nominee` | Signed in | Name who may act for this person |
+| GET `/me/notification-choices` | Signed in | Which notices come how |
+| PUT `/me/notification-choices` | Signed in | Change one of those choices |
+| POST `/me/notifications/{id}/read` | Signed in, also leaving | One notice is read |
+| POST `/me/notifications/read` | Signed in | All notices are read |
+| GET `/me/notifications` | Signed in | Notices, newest first |
+| GET `/me` | Signed in | Profile, checks, contacts and what is restricted |
+| PATCH `/me` | Signed in | Change name, languages and quiet hours |
+
+### Insights
+
+| Request | Who | Purpose |
+| --- | --- | --- |
+| GET `/prices` | Anyone | Asking price for each square foot by locality |
+
+### Live socket
+
+| Request | Who | Purpose |
+| --- | --- | --- |
+| GET `/live` | Anyone | The live connection, see section 3 |
+
+### Market
+
+| Request | Who | Purpose |
+| --- | --- | --- |
+| GET `/estimate` | Anyone | Range of asking prices for an area |
+| GET `/home` | Anyone | Lists and counts of the home page |
+| GET `/projects` | Anyone | Projects, newest first |
+
+### Media
+
+| Request | Who | Purpose |
+| --- | --- | --- |
+| GET `/documents/{id}/file` | Anyone with the link | A paper, by its short link. The view is recorded |
+| GET `/documents/{id}/link` | Signed in | A link that lasts five minutes, for the owner or a reviewer with a case |
+| GET `/documents/{id}/pages/{page}` | Anyone with the link | One page of a paper as a picture with the reader's name, by the same link |
+| POST `/documents` | Signed in | Start the upload of a private paper |
+| GET `/me/documents` | Signed in | Own papers and their state |
+| GET `/me/verifications` | Signed in | Own checks |
+| POST `/me/verifications` | Signed in | Ask for a check of identity or registration, with a paper |
+| DELETE `/media/{id}` | Signed in | Remove a photo or file |
+| PATCH `/media/{id}` | Signed in | Change its label, or say that it was edited |
+| PUT `/offers/{id}/media/order` | Signed in | Put the photos in order |
+| POST `/offers/{id}/media` | Signed in | Start the upload of a photo, video, tour or model |
+| GET `/staff/media/{id}/file` | Reviewer | A photo that waits or is hidden |
+| POST `/staff/media/{id}/look` | Reviewer | Say whether a waiting photo is suitable |
+| GET `/staff/pictures` | Reviewer | Photos and videos that wait for a person |
+| POST `/uploads/{table}/{id}/complete` | Signed in | Finish an upload and send it for checks |
+| GET `/uploads/{table}/{id}` | Signed in | How far an upload came, and where its next part goes |
+| PATCH `/uploads/{table}/{id}` | Signed in | Send the next part, or say that the file store has it |
+
+### Offers
+
+| Request | Who | Purpose |
+| --- | --- | --- |
+| POST `/me/consent-requests/{id}/title` | Signed in | Send one's own ownership paper with the yes |
+| POST `/me/consent-requests/{id}` | Signed in | Say yes or no to a broker |
+| GET `/me/consent-requests` | Signed in | Brokers who name this person as the owner |
+| GET `/me/offers` | Signed in | Own offers with what is missing |
+| POST `/me/sale-reports/{id}` | Signed in, also restricted | Say whether the property is sold, as the broker reported |
+| GET `/me/sale-reports` | Signed in | Those questions |
+| POST `/offers/{id}/authority` | Signed in | Send an ownership paper, or ask the owner for a yes |
+| POST `/offers/{id}/close` | Signed in | Sold, let or withdrawn |
+| POST `/offers/{id}/confirm-availability` | Signed in | Still available |
+| GET `/offers/{id}/live-checks` | Signed in | The video check and site visit of an offer for land |
+| POST `/offers/{id}/live-video/call` | Signed in | Call the reviewer at the agreed time |
+| POST `/offers/{id}/live-video/cancel` | Signed in, also restricted | Cancel the video check |
+| POST `/offers/{id}/live-video` | Signed in | Offer times for the video check |
+| POST `/offers/{id}/papers` | Signed in | Add a paper of the state's checklist |
+| GET `/offers/{id}/preview` | Signed in | The page as buyers will see it |
+| PATCH `/offers/{id}/property` | Signed in | Correct the property while no one else shares it, or propose the change |
+| POST `/offers/{id}/public-place` | Signed in | Say whether the exact place may be shown |
+| POST `/offers/{id}/reopen` | Signed in | Back to a draft after closing |
+| POST `/offers/{id}/site-visits/cancel` | Signed in, also restricted | Cancel the visit of staff |
+| POST `/offers/{id}/site-visits` | Signed in | Offer times for the visit of staff |
+| POST `/offers/{id}/submit` | Signed in | Send for checks |
+| GET `/offers/{id}` | Signed in | An own offer with checks, papers and photos |
+| PATCH `/offers/{id}` | Signed in | Change price, terms or description |
+| POST `/offers` | Signed in | Create a draft. It joins the property if that is known |
+| DELETE `/properties/{id}/broker-consents/{offerId}` | Signed in | Take back one's yes to a broker |
+| POST `/properties/match` | Signed in | Look whether the property is known already |
+
+### Passkeys
+
+| Request | Who | Purpose |
+| --- | --- | --- |
+| POST `/auth/fresh/passkey/new` | Signed in | A question to the passkey, to confirm it is the same person |
+| POST `/auth/fresh/passkey` | Signed in | The answer to it |
+| POST `/auth/passkey-sessions/new` | Anyone | A question to a passkey, for sign-in |
+| POST `/auth/passkey-sessions` | Anyone | Sign in with the answer |
+| DELETE `/auth/passkeys/{id}` | Signed in, with a fresh code | Remove a passkey |
+| POST `/auth/passkeys/new` | Signed in, with a fresh code | Begin a new passkey |
+| GET `/auth/passkeys` | Signed in | Own passkeys |
+| POST `/auth/passkeys` | Signed in, with a fresh code | Save the new passkey |
+
+### Places
+
+| Request | Who | Purpose |
+| --- | --- | --- |
+| GET `/localities/{id}/prices` | Anyone | Asking prices by month, with the number of records |
+| GET `/localities/{id}` | Anyone | A place with its counts and neighbours |
+| GET `/localities` | Anyone | Suggestions of places, in Hindi, English and mixed spelling |
+| POST `/map-loads` | Anyone | Ask whether the map may be opened. Counts towards the month's limit |
+| POST `/states/{code}/interest` | Signed in | Tell me when this state opens |
+| GET `/states` | Anyone | Which states are open, with their rules for the listing form |
+
+### Properties
+
+| Request | Who | Purpose |
+| --- | --- | --- |
+| POST `/properties/{id}/corrections` | Signed in | Propose a correction of a property that several sellers share |
+| GET `/properties/{id}/distances` | Anyone | Distance to chosen places |
+| GET `/properties/{id}/history` | Anyone | Public history of price and state |
+| GET `/properties/{id}/land-record` | Signed in | The saved land record, with source and date |
+| GET `/properties/{id}/mine` | Anyone | Whether the reader has saved it. Counts the view, because the page itself is kept |
+| GET `/properties/{id}/sellers` | Anyone | Sellers in the published order |
+| GET `/properties/{id}` | Anyone | The public page of a property |
+
+### Search
+
+| Request | Who | Purpose |
+| --- | --- | --- |
+| GET `/localities/{id}/listings` | Anyone | What a page such as flats for sale in a place says: count, prices, near places and landmarks |
+| GET `/me/comparison` | Signed in | Properties one compares |
+| PUT `/me/comparison` | Signed in | Set up to four properties to compare |
+| DELETE `/me/saved/{id}` | Signed in | Remove a saved property |
+| PUT `/me/saved/{id}` | Signed in | Save a property |
+| GET `/me/saved` | Signed in | Saved properties |
+| DELETE `/me/searches/{id}` | Signed in | Delete a saved search |
+| PATCH `/me/searches/{id}` | Signed in | Rename it or change how often news come |
+| GET `/me/searches` | Signed in | Saved searches |
+| POST `/me/searches` | Signed in | Save a search |
+| GET `/properties` | Anyone | Cards of up to a few named properties, for comparing without an account |
+| GET `/search/map` | Anyone | Points and groups for the map |
+| GET `/search/words` | Anyone | How a search written in words is understood, as filters to send |
+| GET `/search` | Anyone | Results by words, filters and map area, in the published order |
+| GET `/sitemap/{group}` | Anyone | One list of at most 10,000 addresses, with the date of the last change |
+| GET `/sitemap` | Anyone | The names of those lists. Without demonstration properties and private owners |
+
+### Staff
+
+| Request | Who | Purpose |
+| --- | --- | --- |
+| POST `/decisions/{id}/appeal` | Signed in, also banned | Ask for a second look at a decision about one's own photo, review or property |
+| POST `/staff/access` | Reviewer | Open one private item for a named case, for a limited time |
+| POST `/staff/accounts/{id}/action` | Reviewer | Restrict a person, lift it, or ask for a ban or its end |
+| GET `/staff/accounts/{id}/payments` | Admin | Payments of a person, for a refund |
+| POST `/staff/accounts/find` | Reviewer, Support | Find one person by exact contact, with a recorded reason |
+| POST `/staff/approvals/{id}` | Reviewer | Approve or refuse what a colleague asked for |
+| GET `/staff/audit` | Admin | Search the record of decisions |
+| POST `/staff/authority/{id}/decision` | Reviewer | Pass or refuse a right to sell |
+| POST `/staff/authority/{id}/revoke` | Reviewer | Withdraw a passed one |
+| GET `/staff/authority/{id}` | Reviewer | One right to sell with its papers |
+| GET `/staff/conversations/{id}/messages` | Reviewer | The part of a chat that a report is about, while the case is open |
+| POST `/staff/corrections/{id}/decision` | Reviewer | Apply or refuse a proposed correction |
+| POST `/staff/data-requests/{id}/complete` | Support | Apply or refuse a correction of personal data |
+| POST `/staff/documents/{id}/refuse` | Reviewer | Refuse a paper everywhere it is used |
+| POST `/staff/live-video/{id}/accept` | Reviewer | Take one of the offered times |
+| POST `/staff/live-video/{id}/call` | Reviewer | Call the seller at that time |
+| POST `/staff/live-video/{id}/cancel` | Reviewer | Cancel the appointment |
+| POST `/staff/live-video/{id}/complete` | Reviewer | Pass or refuse, with what was seen |
+| GET `/staff/live-video/{id}` | Reviewer | One video check |
+| POST `/staff/matches/{id}/decision` | Reviewer | Say whether two properties are the same. Joining needs a second person |
+| POST `/staff/media/{id}/action` | Reviewer | Hide, show or remove a photo |
+| POST `/staff/merges/{id}/undo` | Reviewer | Take joined properties apart, with a second person |
+| GET `/staff/merges` | Reviewer | Joined properties |
+| POST `/staff/offers/{id}/action` | Reviewer | Pause, resume or remove an offer |
+| POST `/staff/offers/{id}/decision` | Reviewer | Decide one check of an offer, or remove it |
+| POST `/staff/papers/{id}/decision` | Reviewer | Pass or refuse a paper of the checklist |
+| POST `/staff/papers/{id}/revoke` | Reviewer | Withdraw a passed one |
+| POST `/staff/passkey-resets` | Admin | Ask to remove the passkeys of a colleague who lost them |
+| POST `/staff/place-imports/{id}/undo` | Admin | Take the places of a file back |
+| GET `/staff/place-imports/{id}` | Admin | What a file of places would change |
+| POST `/staff/place-imports/{id}` | Admin | Approve or refuse it. Not by the one who sent it |
+| GET `/staff/place-imports` | Admin | Files of places |
+| POST `/staff/place-imports` | Admin | Send a file of places and see what it would change |
+| POST `/staff/properties/{id}/action` | Reviewer | Freeze a disputed property or release it |
+| GET `/staff/properties/{id}` | Reviewer, Support | All about a property: offers, checks, photos, reports and history |
+| DELETE `/staff/queues/{name}/{id}/claim` | Staff | Give a case back |
+| POST `/staff/queues/{name}/{id}/claim` | Staff | Take a case, for an hour |
+| GET `/staff/queues/{name}` | Staff | One work list, the most urgent first |
+| GET `/staff/queues` | Reviewer, Support | How much waits in each list |
+| GET `/staff/restrictions` | Reviewer | Restrictions that a second reviewer should look at |
+| POST `/staff/reviews/{id}/action` | Reviewer | Hide or show a review or its reply |
+| POST `/staff/roles/remove` | Admin | Ask to take a staff role away |
+| POST `/staff/roles` | Admin | Ask to give a staff role |
+| POST `/staff/signals/{id}/decision` | Reviewer | Close a sign of unusual behaviour |
+| POST `/staff/site-visits/{id}/accept` | Reviewer | Take one of the offered times |
+| POST `/staff/site-visits/{id}/cancel` | Reviewer | Cancel the visit |
+| POST `/staff/site-visits/{id}/complete` | Reviewer | Pass or refuse, with position and photos from the place |
+| POST `/staff/site-visits/{id}/confirm` | Reviewer | Confirm a position that was typed by hand, by a second reviewer |
+| POST `/staff/site-visits/{id}/photos` | Reviewer | Add a photo taken on the visit |
+| GET `/staff/site-visits/{id}/waiting` | Reviewer | What waits for that confirmation |
+| GET `/staff/site-visits/{id}` | Reviewer | One site visit |
+| POST `/staff/state-rules/proposals/{id}` | Admin | Approve or refuse opening or closing a state |
+| GET `/staff/state-rules` | Admin | Rules of all states in all versions, with proposals and the number of people waiting |
+| POST `/staff/state-rules` | Admin | Add a version. Opening or closing a state needs a second administrator |
+| POST `/staff/verifications/{id}/decision` | Reviewer | Pass or refuse a check of a person |
+| POST `/staff/verifications/{id}/revoke` | Reviewer | Withdraw a passed one |
+
+### Trust
+
+| Request | Who | Purpose |
+| --- | --- | --- |
+| POST `/complaints/{number}/additions` | Anyone | Add words or files to a report until the decision |
+| POST `/complaints/{number}/appeal` | Signed in | Ask for a second look at the decision |
+| GET `/complaints/{number}` | Anyone | Follow a report, with its number and code or signed in |
+| POST `/complaints` | Anyone. About a message: signed in | Report something |
+| POST `/me/appeal` | Signed in, also banned | Ask for a second look at a ban or restriction |
+| GET `/me/complaints` | Signed in | Own reports |
+| POST `/offers/{id}/appeal` | Signed in | Ask for a second look at the removal of an own offer |
+| POST `/staff/complaints/{number}/appeal-decision` | Reviewer | Decide an appeal. Not by the first reviewer |
+| POST `/staff/complaints/{number}/decision` | Reviewer | Decide a report, also for others that say the same |
+| POST `/staff/complaints/{number}/lower` | Reviewer | Say that a report was marked as too urgent |
+| POST `/staff/complaints/{number}/reply` | Reviewer, Support | Answer the reporter |
+| GET `/staff/complaints/{number}` | Reviewer, Support | A report with its history and similar ones |
+
+<!-- end of list -->
 
 ### Search engines
 

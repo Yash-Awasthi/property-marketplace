@@ -1,6 +1,6 @@
 # Technical architecture
 
-Status: draft 4, 24 December 2026. Describes the full enterprise product. Section 17 lists what the code does today and what waits for hosting or a supplier. The same programs also run on one machine for development. Implements [02-product-plan.md](02-product-plan.md) and [03-requirements.md](03-requirements.md). Versions were checked on this date. Prices are estimates.
+Describes the whole product as it runs in production. Section 17 says what is built today and what waits for hosting, a supplier or a lawyer. The same programs run on one machine for development. Implements [02-product-plan.md](02-product-plan.md) and [03-requirements.md](03-requirements.md). Prices are estimates of December 2026.
 
 ## 1. Goals, in order
 
@@ -26,7 +26,7 @@ No system never crashes. This design assumes every part will fail, keeps confirm
 | Response to a tap, 75th percentile                        | Under 200 ms                                        |
 | Server response, 95th percentile                          | 300 ms for normal requests, 500 ms for search       |
 
-These are targets for production until load and recovery tests on real hosting prove them.
+These are targets until load and recovery tests on real hosting prove them. [18-speed.md](18-speed.md) has what was measured so far.
 
 ## 2. Overview
 
@@ -40,7 +40,7 @@ flowchart TB
   W --> A
   A --> B[Connection pool]
   K[Workers: matching, alerts, deadlines] --> B
-  M[Media workers: isolated] --> B
+  M[Media worker: own process and limits] --> B
   B --> P[(PostgreSQL primary)]
   P -->|Synchronous copy| S[(Standby in another zone)]
   P -->|Copy| N[(Read copies: search and reports)]
@@ -59,7 +59,7 @@ flowchart TB
 | Website       | At least 2, in different zones | Faces the public and holds no secrets              |
 | API           | At least 2                     | Main business rules, and the live connections      |
 | Workers       | At least 2                     | Slow work never delays a visitor                   |
-| Media workers | At least 1, grows with uploads | A harmful or huge file is contained                |
+| Media worker | At least 1, grows with uploads | A huge file cannot hold up messages. It has its own process and limits on memory |
 | Call relay    | At least 2                     | Calls continue if one server fails                 |
 
 API and workers are built from one codebase with strict modules. They share one database, which keeps rules such as "one property, many sellers" exact. Tables are not partitioned until size makes it useful.
@@ -82,20 +82,20 @@ API and workers are built from one codebase with strict modules. They share one 
 | Voice and video calls | WebRTC between the two browsers, introduced by the API | Nothing to run for one-to-one calls except a relay. LiveKit fits if group calls are wanted |
 | Masked calls and recording     | Licensed Indian telephony provider                                                                      | Needed to reach ordinary phones. Recording needs agreement from both sides                                                                           |
 | Payments                       | Licensed payment company, hosted page                                                                   | Card details never touch our servers                                                                                                                 |
-| Files | One small file module. A folder now, any S3-compatible storage later | Moves by copying files |
+| Files | One small file module. A folder on one machine, or any S3-compatible store with a public and a private bucket | Moves by copying files (`manage move-files`) |
 | Map | Mappls Web Maps, behind `apps/web/lib/map-supplier.ts` | Shows the official border. On with `MAP_SUPPLIER` and `MAP_KEY`; without them the pages show lists only |
 | Address search                 | Our own locality list first, then a paid provider when funded                                           | The public Nominatim service reportedly forbids search-as-you-type                                                                                   |
 | 360, 3D models and 3D scans | Our own small WebGL 360 viewer, and model-viewer 4 for GLB models | Loaded only when opened |
 | Media processing | sharp for images and tesseract.js to find phone numbers in pictures, in the worker | Free, and separate from the site |
 | Malware scan | The worker asks our own ClamAV service. A file waits when it does not answer | Free |
-| Packaging | Standard containers when hosting exists. Development uses an embedded PostgreSQL and needs no container | The same programs and settings everywhere |
-| Production hosting             | Managed containers and PostgreSQL in AWS Mumbai, recovery in Hyderabad                                  | Both regions are in India. [Fargate is available in Hyderabad](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/AWS_Fargate-Regions.html) |
-| Infrastructure                 | OpenTofu                                                                                                | The whole environment is rebuilt from code                                                                                                           |
+| Packaging | Node.js runs the source under systemd. No image to build. Development uses an embedded PostgreSQL | The same programs and settings everywhere |
+| Production hosting | Two application servers and two database servers in two zones of one Indian region, a copy in a second one. [deploy/servers](../deploy/servers/README.md) describes them. The supplier is not chosen | No feature depends on one supplier |
+| Infrastructure | Plain files in `deploy/` and one release script | Can be read and tried by one person |
 | Tests | Vitest 5 and Playwright 1.66 with accessibility checks | Unit, API, crash and browser tests |
 
 ### India's border on maps
 
-Ordinary OpenStreetMap tiles do not show India's border as the government does. [A guide from a map vendor](https://maps.guru/blog/india-map-boundary-compliance) says a wrong border can be an offence under the Criminal Law (Amendment) Act 1961. The map must hide the disputed lines and labels in the tiles and draw the Survey of India border instead. An image test checks this at the zoom levels where borders appear, and the lawyer confirms it before launch.
+Ordinary OpenStreetMap tiles do not show India's border as the government does. [A guide from a map vendor](https://maps.guru/blog/india-map-boundary-compliance) says a wrong border can be an offence under the Criminal Law (Amendment) Act 1961. So the map comes from an Indian supplier that shows the official border, and without its key the pages show lists only. The pictures of the border at each zoom level are still missing, because they need that key. The lawyer confirms them before launch.
 
 ### Replaceable suppliers
 
@@ -105,15 +105,15 @@ Each outside service sits behind one small interface, with a free version for de
 | ------------------- | ------------------------------------------- | --------------------------------------------- |
 | SMS and email codes | Shown in a local inbox, never in production | Registered SMS sender and email service       |
 | Identity check      | Manual staff review of a test document      | Licensed identity provider                    |
-| Address lookup      | Locality list and map pin                   | Mappls, Ola Maps or Google                    |
+| Address lookup | Locality list and map pin | The same list with official codes |
 | Calls | Direct connection between browsers, or our relay with passwords that last a few hours | A server to run the relay |
-| Video | The uploaded file | FFmpeg in the worker, or a managed video service |
-| File storage | A folder | Cloud storage in India |
+| Video | MP4 and MOV as uploaded | The same, or smaller copies by FFmpeg or a video service |
+| File storage | A folder | An S3-compatible store in India |
 | Payments            | The payment company's test mode             | Licensed payment company                      |
-| Masked calls        | Local simulator with recorded cases         | Licensed telephony provider                   |
-| Land records        | Saved sample records, clearly marked        | Commercial provider, after checking its terms |
+| Masked calls | None | Licensed telephony provider |
+| Land records | Staff enter a record with its source and date | A provider, after checking its terms |
 
-Development versions exercise the full path through database, server and screen. The production build refuses to start if one is selected.
+Production refuses to start with a development key, password or inbox, or without a sender, scanner or backup folder (`env.ts`).
 
 ### Choices we rejected
 
@@ -136,10 +136,10 @@ The database must be created with a UTF-8 locale. With the plain C locale Postgr
 | ----------------- | -------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
 | PostgreSQL        | Accounts, properties, offers, chat, visits, consent, payments, audit | Synchronous standby in another zone, recovery to any minute in the last 35 days, encrypted backups in the recovery region                            |
 | Read copies       | Same data, slightly behind                                           | May be used for search and reports only. Permissions, blocks, frozen properties, prices on a property page and page rebuilds always read the primary |
-| Files: quarantine | New uploads, not public                                              | Deleted after checks or 24 hours                                                                                                                     |
-| Files: media      | Approved photos, tours and models                                    | Versioned, and copied to a second place                                                                                                              |
-| Files: documents  | Ownership papers                                                     | Encrypted with a separate key, no public route, links that last 5 minutes, every view logged                                                         |
-| Files: audit      | Copies of security and audit logs                                    | Kept for one year in storage that refuses changes                                                                                                    |
+| Files: incoming | New uploads, not public | Moved or removed after their check. A daily sweep removes what no row names |
+| Files: media | Approved photos, tours and models | In the public bucket, and in every backup |
+| Files: documents | Ownership papers and files of chats | Encrypted with a key of their own, no public route, links that last 5 minutes, shown page by page with the reader's name, every view recorded |
+| Log files | Daily copies of security and audit records | Kept for one year in a separate folder. Storage that refuses changes is the host's part |
 
 The schema is in [001_core.sql](../database/001_core.sql), [002_full_product.sql](../database/002_full_product.sql), [003_access.sql](../database/003_access.sql) and the numbered files after them, and is explained in [06-data-model.md](06-data-model.md).
 
@@ -176,7 +176,7 @@ Application bugs cannot break these:
 | No live offer without price and checked authority    | Check constraint                                                                                                   |
 | No property without coordinates and address          | Required columns and range checks                                                                                  |
 | Price, status, address and pin history is complete   | Written by the database itself. The application cannot change or delete it                                         |
-| Private chats and ownership papers                   | Row rules. The API sees only what the signed-in person may see, or what a staff member has opened for a named case |
+| Private rows | Row rules on every table that is not public. The server says with each query for whom it asks, and gets only what that person may see. Program work names itself |
 
 The server handles two more cases with help from the database: a version number refuses a save based on old data, and a request key makes a repeated request return its first result.
 
@@ -202,34 +202,34 @@ This proves the transaction design, not production speed or a failure of the sto
 
 **Submitting a listing.** The browser saves a draft as the seller types. On submit, one transaction locks the identity key, finds or creates the property, saves the offer and price, and queues the checks. Either everything is saved or nothing is.
 
-**Uploading media.** Files go straight from the browser to storage in parts, so a dropped connection resumes. Nothing is public until type, size, malware, location data and copied-photo checks finish. Each file is processed in a worker with no access to the private documents.
+**Uploading media.** Files go from the browser to storage in parts, so a dropped connection resumes. Nothing is public until type, size, malware, location data, copied photos and unsuitable content are checked. A file that cannot be judged waits for a person. The work is done in its own process, apart from messages. That process uses the same database login and file keys as the other worker.
 
 **Sending a message.** The browser gives each message its own identifier. The server saves it before showing "sent". After a disconnection the browser asks for everything since the last message it received. Repeats are ignored.
 
 **Calling.** The API issues a short-lived pass for one call after checking consent and blocks. Phone numbers never reach either browser. If calls fail, chat and scheduling still work.
 
-**Outside services.** Every call has a time limit, limited retries with growing delays, and a cut-off that stops calling a failing supplier. The work waits in the queue.
+**Outside services.** Every call has a time limit and limited retries with growing delays. The work waits in the queue.
 
 ## 6. What happens when something fails
 
 | Failure                                     | User sees                                                  | System does                                                                            |
 | ------------------------------------------- | ---------------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| One website or API server crashes            | Nothing, or a brief chat reconnection                      | At least two run in different zones. Traffic moves and a replacement starts            |
+| One website or API server crashes | Nothing, or a brief chat reconnection | The edge sends requests to the other server, and systemd starts the program again |
 | Database main server fails                  | Saving pauses for up to 2 minutes. Cached pages still open | Switches to the copy in the second zone. The browser retries with the same request key |
 | Live notifications are cut | Brief chat reconnection | Browsers connect again and ask for everything they missed |
 | Read copy fails or falls behind             | Nothing                                                    | Reads move to another copy or the primary                                              |
 | Payment company fails                       | Payment shows as pending                                   | Never marks a payment as made without confirmation. Checks again and reconciles daily  |
 | Worker crashes                              | Processing takes longer                                    | Unfinished job returns to the queue                                                    |
 | One job fails repeatedly                    | A clear status on that item                                | Moves to a failed list and alerts staff                                                |
-| SMS provider fails                          | Offered email or a second provider                         | Switches provider                                                                      |
-| Identity provider fails                     | "Checking is delayed"                                      | Queues the check. Never marks anyone verified                                          |
-| Map provider fails                          | Address and saved coordinates still show                   | Falls back to a plain base map                                                         |
+| SMS provider fails | Email is offered for signing in, if it is set up | A notice is tried up to five times. The person on call is told |
+| No reviewer is there | "Checking" stays | The case waits with its deadline. Nobody is marked as checked |
+| Map provider fails | List, address and centre still show | Nothing to do |
 | Video service fails                         | Photos show instead                                        | Retries later. The original is safe                                                    |
-| Traffic surge                               | Search and property pages stay first                       | Adds servers, serves cached pages, delays heavy media work                             |
-| Bad release                                 | Few users affected                                         | Gradual release, with automatic return to the old version when errors rise             |
+| Traffic surge | Search and property pages stay first | Limits for each address, cached pages, and the media worker with low priority. More servers are added by hand |
+| Bad release | Nothing | One server is released after the other, each tried before it gets visitors. `roll-back.sh` returns to the release before |
 | Mistaken deletion or corrupted data         | Affected items restored                                    | Point-in-time recovery to a separate database, then selective repair                   |
 | Main hosting region lost                    | Outage, then restored service                              | Rebuild in a second Indian region from code and backups                                |
-| Cloud account compromised                   | Outage                                                     | Restore from write-once backups held in a separate account                             |
+| Hosting account compromised | Outage | Restore from the copy held by another supplier or in another account |
 
 Backups count only when restored. A restore is tested every month, and the regional recovery twice a year.
 
@@ -237,11 +237,11 @@ Backups count only when restored. A restore is tested every month, and the regio
 
 - Property pages are rendered on the server and cached near the user. A price or status change clears that page at once.
 - Private pages and exact unit numbers are never cached publicly.
-- The first page load on a property carries at most 170 KB of compressed script. Maps, 360 views and 3D load only when needed.
+- Maps, 360 views and 3D models load only when they are needed.
 - Images are resized and served as AVIF or WebP, with space reserved so the page does not jump.
-- Search uses map, text and price indexes, and loads results in pages by position rather than by page number.
-- The build fails if the page size or speed limits are exceeded.
-- Load tests run at 10 times the expected pilot traffic.
+- Search reads one prepared row for each public property (`search_row`), with indexes for place, map, price and words.
+- `load/run.ts` compares the times of a filled database with the targets. Page size is not checked by the build.
+- The load test ends with a sudden jump to ten times the usual visits.
 
 Next.js image optimisation is not used on the server. Images are prepared by the workers, which removes work and one source of recent security flaws.
 
@@ -253,22 +253,23 @@ Next.js image optimisation is not used on the server. Images are prepared by the
 - Sessions are random values in secure cookies, stored as hashes and revocable from the account page.
 - Staff need a passkey: staff requests are refused in any session that was started with a code. Access follows the role, is granted for a limited time for private documents, and is logged.
 - Every request checks ownership on the server. Tests cover each role against each action.
-- The database applies row rules to conversations, messages and documents, so a missed check in the API still shows nothing. Each transaction sets the signed-in person, which works safely with a shared connection pool.
+- The database applies row rules to every table that is not public, so a missed check in the API still shows nothing. The person is named inside each transaction, which works with a shared connection pool.
 
 ### Data
 
-- TLS 1.3 where supported, 1.2 at minimum. All stored data is encrypted.
-- Phone numbers and identity results are also encrypted field by field, with keys held outside the database.
+- TLS 1.3 where supported, 1.2 at minimum. Private papers and backups are encrypted by our programs. The disks of the database and of the file store must be encrypted by the host.
+- Phone numbers, email addresses and nominees are also encrypted field by field, with keys held outside the database.
 - Aadhaar numbers are never stored. We keep the provider's result, reference, method and date.
-- Secrets live in a managed vault and rotate. None are in code. Each encrypted value names its key, so old keys open old values until `manage rotate` has written them again.
+- Secrets can lie in the protected store of systemd, or in a file only root can read. None are in code. Each encrypted value names its key, so old keys open old values until `manage rotate` has written them again.
 - The API's database role cannot read contacts or their hashes. Database functions return only a match for a known hash, or the signed-in person's own contact.
 
 ### Code and suppliers
 
+- A page runs only our own scripts, and those written into it only with a number that is new for each visit (`apps/web/proxy.ts`). Browsers report what they refused, without personal data.
 - The website program has no database password, storage keys or supplier secrets. This matters: [CVE-2026-126187](https://github.com/advisories/GHSA-xqc2-xf4c-x3h3), a critical flaw in React server packages, let strangers run code on affected servers. Fixed React packages start at 19.3.1 on the current line.
 - Critical security updates are applied within 48 hours, others within 14 days.
 - New package versions wait 7 days before use, except security fixes. Install scripts are blocked, versions are locked, and builds hold no production secrets.
-- Code, packages, containers and infrastructure are scanned on every change.
+- Packages are checked for known flaws and the history for secrets by the workflow (`.github/workflows/check.yml`). It runs once somebody switches it on.
 - An independent penetration test happens before launch and yearly after it.
 
 ### Main threats
@@ -287,10 +288,10 @@ Next.js image optimisation is not used on the server. Images are prepared by the
 ## 9. User safety
 
 - Block, report and leave are available in every chat and call.
-- Both sides see which checks the other has passed before agreeing to a visit.
+- A buyer sees the seller's checks before asking for a visit. A seller can ask for an identity check before taking calls.
 - A visitor can share visit time, place and the other person's name with a trusted contact.
 - Visit pages show the emergency number 112 and basic safety advice.
-- Payment requests before a visit trigger a warning, and repeated attempts restrict the account.
+- Payment requests in a chat show a warning. Three upheld reports about messages restrict the account.
 - Chat checks for scams run on our own servers. Staff read a conversation only after a report or a legal order, and each access is logged.
 - Users are told about the automated checks and can appeal decisions.
 - Accounts are for adults aged 18 or over.
@@ -335,13 +336,13 @@ Personal data is stored in India. SMS, email, identity, video and call suppliers
 
 ## 11. Build, release and monitoring
 
-- **Environments:** local, automated test, staging and production, in separate cloud accounts. Staging matches production in shape. Local and automated test work now, and the others need hosting. Production data is never copied to the others.
-- **Checks on every change:** types, lint, unit tests, database tests against real PostgreSQL, browser tests, module boundary rules, security scans and page size.
-- **Release:** 5% of traffic, then 25%, then all, with automatic rollback.
-- **Database changes:** add first, move data, remove in a later release. Old and new versions of the program must both work throughout.
-- **Feature switches:** any risky feature can be turned off without a release.
-- **Monitoring:** traces, metrics and logs through OpenTelemetry, stored in India. Logs hold no message text, phone numbers or documents.
-- **Alerts:** on what users feel, such as failed sign-ins, slow search, undelivered messages, stuck jobs and complaint deadlines.
+- **Environments:** local, automated test, staging and production. Local and automated test work now, and the others need hosting. Production data is never copied to the others.
+- **Checks on every change:** types, lint, tests of the server and database against a real PostgreSQL, browser tests, module borders, and that documents and code agree.
+- **Release:** one server after the other, each out of turn while it changes and tried before it returns (`deploy/release.sh`).
+- **Database changes:** add first, move data, remove in a later release. Old and new versions of the program must both work throughout. The release script refuses a migration that takes something away unless it is named.
+- **Feature switches:** risky changes can be turned off with `SWITCHES`, and fees and adverts by an administrator.
+- **Monitoring:** figures at `/metrics`, warnings to the person on call, and logs without message text, numbers or documents. [16-runbooks.md](16-runbooks.md) has a page for each alarm.
+- **Alerts:** on late tasks, waiting jobs, messages that cannot be sent, backups, disk space and cases near their deadline.
 - **Failure drills:** crash a server, kill the database, block each supplier and fill a queue in staging before launch, then every quarter.
 
 ## 12. Code layout
@@ -353,13 +354,13 @@ apps/
   server/              one codebase, two programs
     src/api.ts         requests and live connections
     src/worker.ts      checks, media, notices and deadlines
-    src/modules/       identity, passkeys, places, offers, properties, media,
-                       search, conversations, live-socket, trust, staff, duties,
-                       commerce
+    src/modules/       identity, passkeys, places, offers, properties, media, search,
+                       conversations, live-socket, trust, staff, duties, commerce
     src/manage.ts      migrations, keys, backups and the first administrator
     test/              tests against a real PostgreSQL, including a crash test
 database/              SQL migrations and rule tests
-deploy/                example files for one Linux server
+load/                  scripts that fill a database and measure the speed
+deploy/                files for the servers, release and way back
 docs/
 ```
 
@@ -369,19 +370,19 @@ Each module file holds the requests of one area. Rules used by several areas, su
 
 | Part            | Launch setup                                              | How it grows                                                        |
 | --------------- | --------------------------------------------------------- | ------------------------------------------------------------------- |
-| Programs        | Copies in at least two zones, added automatically by load | More copies                                                         |
+| Programs | Two servers in two zones | More servers in the list of the edge |
 | Database        | Primary, synchronous standby and one read copy            | Larger machine, more read copies, then partition the biggest tables |
-| Files           | Cloud storage behind a CDN                                | No change needed                                                    |
+| Files | S3-compatible store behind a CDN | No change needed |
 | Calls           | Two servers                                               | More servers by region                                              |
 | Recovery region | Backups, file copies and infrastructure code              | Running database copy, if the 4-hour target must be shorter         |
 
 ### While there is no hosting
 
-All programs run on a developer's machine with one copy each, using the same images and settings. This builds and tests every feature. It cannot prove automatic failover between zones, internet speed or full load, so those tests stay open until real hosting exists.
+All programs run on a developer's machine with one copy each. This builds and tests every feature. It cannot prove failover between zones, internet speed or full load, so those tests stay open until real hosting exists.
 
 ### Moving between providers
 
-1. Start the same container version in the new place.
+1. Install the same release in the new place.
 2. Copy files in advance, then keep copying the changes.
 3. Replicate the database. Small moves can use a backup and restore instead.
 4. Pause saving for a few minutes, confirm that counts and checksums match, then change the web address.
@@ -415,41 +416,31 @@ Before real users join, money is also needed for legal review, SMS registration 
 
 The crash test in `apps/server/test/crash.test.ts` runs the real programs. While four writers send messages and one lists houses without a pause, it kills the API three times without warning, cuts every database connection three times, kills the worker and restarts the database. Every confirmed message exists once and in order, every house has one page, and every job finishes.
 
-Load was measured on one laptop with one API process and 50,000 properties:
-
-| Request                         | One person, 95% within | 50 people without a pause, 95% within |
-| ------------------------------- | ---------------------- | ------------------------------------- |
-| Search in one locality          | 32 ms                  | 203 ms at 312 requests a second       |
-| Search everywhere, no filter    | 134 ms                 | 762 ms at 86 requests a second        |
-| Map groups                      | 43 ms                  | 201 ms at 300 requests a second       |
-| Property page data              | 6 ms                   | 60 ms at 914 requests a second        |
-| Place suggestions               | 2 ms                   | 21 ms at 2,888 requests a second      |
-
-A search without any filter misses the 500 ms target under that load. More API processes or a read copy solve it, or a prepared first page if it becomes common.
+[18-speed.md](18-speed.md) has the load measurements.
 
 ## 17. Built now and waiting
 
-| Part                    | Built now                                                             | Waits for                                                           |
-| ----------------------- | --------------------------------------------------------------------- | ------------------------------------------------------------------- |
-| Codes by SMS and email  | Senders for any SMTP server and any SMS web address, tried against stand-ins | A registered SMS sender with templates, and an email service |
-| Identity checks         | Staff review of an encrypted paper                                    | A licensed identity provider                                        |
-| Calls                   | Voice and video directly between two browsers, recording by agreement | A server for the relay. Its passwords and settings are ready. Without it some networks fail and each browser can learn the other's internet address |
-| Masked calls            | Nothing                                                               | A licensed telephony provider                                       |
-| Payments                | Plans, campaigns, invoices, refunds and signed notices, switched off  | A payment company and a decision to charge                          |
-| Files                   | A folder on the server, resumable uploads, encrypted papers           | Cloud storage in India. Only `files.ts` changes                     |
-| Video                   | MP4 and MOV as uploaded                                               | FFmpeg in the worker for smaller copies                             |
-| 3D scans and HEIC       | GLB models, 360 photos and video, and hosted tours. Scans (splats) and HEIC photos are refused with a reason | A viewer chosen by test, and a licensed HEIC reader |
-| Malware scan            | Every upload is scanned first, tried against a stand-in scanner       | A server with ClamAV                                                |
-| Backup and restore      | Encrypted nightly backup, and a restore that checks every row and file | A second disk or remote folder, and continuous copying of changes  |
-| Server files            | Examples in `deploy/`, not run yet                                    | A server                                                            |
-| Land records            | Staff enter a record with its source and date                         | A provider whose terms allow it                                     |
-| Village and ward codes  | Raipur places with provisional codes and approximate positions        | The official list. Replace it before opening                        |
-| State rules             | Chhattisgarh rules, marked as not reviewed                            | A lawyer. A new state stays closed until an administrator opens it  |
-| Map border              | Border lines and labels are removed from the tiles. Our own map server is a setting | A supplier or layer with the official border |
-| Distances               | Straight line, and labelled so                                        | A routing service for travel distance                               |
-| Hindi legal pages       | English drafts only, with a note                                      | A lawyer's text in both languages                                   |
-| Checks on every change  | `pnpm check` and the browser tests by hand. A workflow is ready and starts only by hand | A decision to spend build minutes        |
-| Containers, two zones   | Nothing                                                               | Hosting                                                             |
+| Part | Built now | Waits for |
+| --- | --- | --- |
+| Codes by SMS and email | Senders for any SMTP server and any SMS web address, tried against stand-ins | A registered SMS sender with templates, and an email service |
+| Identity checks | Staff review of an encrypted paper. Full Aadhaar numbers are refused, codes on masked cards are covered | A licensed identity provider |
+| Calls | Voice and video directly between two browsers, recording by agreement | A server for the relay. Its passwords and settings are ready. Without it some networks fail, and each browser can learn the other's internet address |
+| Masked calls | Nothing | A licensed telephony provider |
+| Payments | Plans, campaigns, invoices, refunds and signed notices, switched off | A payment company and a decision to charge |
+| Files | A folder or an S3-compatible store, direct uploads that resume, encrypted papers | A store in India. The real service of a supplier was not tried yet |
+| Pictures and videos | Checks of type, size, malware, place data and text. Without a model for unsuitable content every file waits for a person | A chosen model, and a decoder to look into videos |
+| Video | MP4 and MOV as uploaded | FFmpeg for smaller copies |
+| 3D scans and HEIC | GLB models, 360 photos and video, and hosted tours. Scans and HEIC photos are refused with a reason | A viewer chosen by test, and a licensed HEIC reader |
+| Malware scan | Every upload is scanned first, tried against a stand-in scanner | A server with ClamAV |
+| Backup and restore | Encrypted nightly backup, and a restore that checks every row and file ([17-recovery.md](17-recovery.md)) | A place in a second region |
+| Servers | Files and scripts in `deploy/`, never run on a server | Hosting |
+| Land records | Staff enter a record with its source and date | A provider whose terms allow it |
+| Village and ward codes | Import with a trial run, approval and way back. Raipur places have provisional codes | The official list |
+| State rules | Chhattisgarh rules, marked as not reviewed | A lawyer. A state opens only when two administrators agree |
+| Map | Mappls behind one file, tried with a plain grid only | A key, and pictures of the border |
+| Distances | Straight line, and labelled so | A routing service for travel distance |
+| Legal pages | English drafts, which production does not show | A lawyer's text in both languages |
+| Checks on every change | `pnpm check` and a workflow that starts only by hand | A decision to spend build minutes |
 
 ## 18. Decisions left until funding
 
