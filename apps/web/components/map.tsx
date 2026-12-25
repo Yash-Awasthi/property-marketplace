@@ -1,6 +1,7 @@
 "use client";
 
 import { type KeyboardEvent, useEffect, useRef, useState } from "react";
+import { api } from "@/lib/api";
 import { mapSupplier, type Spot, type SupplierMap } from "@/lib/map-supplier";
 import type { Language } from "@/lib/site";
 import { pick } from "@/lib/text";
@@ -85,9 +86,15 @@ export function PlaceMap(props: Props) {
       const round = (value: number) => Math.round(value * 1e5) / 1e5;
       latest.current.onView?.(view.bounds.map(round) as [number, number, number, number], view.zoom);
     };
-    supplier()
-      .then((create) => {
+    // Counted for the budget. If the count does not answer, the map opens.
+    const counted = api<{ open: boolean }>("/map-loads", { method: "POST" }).catch(() => ({ open: true }));
+    Promise.all([supplier(), counted])
+      .then(([create, { open }]) => {
         if (gone) return;
+        if (!open) {
+          clearTimeout(timer);
+          return setState("none");
+        }
         made = create(holder, {
           center,
           zoom,

@@ -2,7 +2,7 @@ import type { FastifyRequest } from "fastify";
 import { type Db, sql } from "./db.ts";
 import { env } from "./env.ts";
 import { AppError } from "./errors.ts";
-import { smsPerDay } from "./settings.ts";
+import { mapsPerMonth, smsPerDay } from "./settings.ts";
 
 /** Counts a try and says how many there are. The count is kept even if the request then fails. */
 export const count = (db: Db, bucket: string, seconds: number, by = 1) =>
@@ -23,10 +23,17 @@ export async function limit(db: Db, bucket: string, most: number, seconds: numbe
   if (hits > most) throw new AppError("TOO_MANY", { extra: { retryAfter: wait } });
 }
 
+const today = () => new Date(Date.now() + 5.5 * 3_600_000).toISOString().slice(0, 10);
+
 /** One row for each day in India. metrics.ts reads it too, and tells the person on call. */
 export async function countSms(db: Db): Promise<boolean> {
-  const day = new Date(Date.now() + 5.5 * 3_600_000).toISOString().slice(0, 10);
-  return (await count(db, `sms:${day}`, 2 * 86_400)).hits <= smsPerDay;
+  return (await count(db, `sms:${today()}`, 2 * 86_400)).hits <= smsPerDay;
+}
+
+/** One row for each month in India. One address alone cannot use up the budget. */
+export async function countMap(db: Db, address: string): Promise<boolean> {
+  if ((await count(db, `map-of:${address}`, 86_400)).hits > Math.max(100, mapsPerMonth / 50)) return false;
+  return (await count(db, `map:${today().slice(0, 7)}`, 40 * 86_400)).hits <= mapsPerMonth;
 }
 
 /** Reads in one minute. Many people share one address in a mobile network, so an address may do more than a person. */

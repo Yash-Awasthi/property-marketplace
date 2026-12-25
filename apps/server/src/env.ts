@@ -66,11 +66,6 @@ const schema = z.object({
   /** One request log file a day, next to the screen. */
   LOG_DIR: z.string().optional(),
   LOG_DAYS: z.coerce.number().int().min(365).default(366),
-  /**
-   * The tables whose old rows are deleted, or "all". `pnpm manage retention` first shows what would go.
-   * Without it production deletes only what lives for days and what was deleted before; elsewhere all.
-   */
-  DELETE_FROM: list.optional(),
   /** "inbox" keeps codes in memory and in the log, for development only. "off" closes sign-in by mobile number. */
   SMS_PROVIDER: z.enum(["inbox", "http", "off"]).default("inbox"),
   SMS_URL: z.url().optional(),
