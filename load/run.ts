@@ -185,8 +185,12 @@ function asker(): Ask {
 
 const shares = mix.reduce((sum, part) => sum + part.share, 0);
 const pick = () => {
-  let at = Math.random() * shares;
-  return KINDS[(mix.find((part) => (at -= part.share) < 0) ?? mix[0]!).kind];
+  let left = Math.random() * shares;
+  for (const { kind, share } of mix) {
+    left -= share;
+    if (left < 0) return KINDS[kind];
+  }
+  return KINDS.public;
 };
 
 /** Prints the times and says whether every target was met. */
