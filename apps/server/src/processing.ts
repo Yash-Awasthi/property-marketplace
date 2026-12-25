@@ -1,18 +1,20 @@
 import { createHash } from "node:crypto";
 import { createReadStream } from "node:fs";
 import { readFile, writeFile } from "node:fs/promises";
+import { join } from "node:path";
 import exifr from "exifr";
 import type { Selectable } from "kysely";
 import sharp, { type Sharp } from "sharp";
+import { converter, convertVideo, decodeHeic, Unconvertible } from "./convert.ts";
 import { decryptFile, encryptFile, sha256 } from "./crypto.ts";
 import { type Db, now, sql, type Trx } from "./db.ts";
 import type { DB } from "./db-types.ts";
 import { env } from "./env.ts";
-import { inTemp, load, move, publicAddress, remove, save, withCopy, withOutput } from "./files.ts";
+import { inTemp, load, move, publicAddress, remove, save, stores, withCopy, withOutput } from "./files.ts";
 import { hasAadhaarNumber, isAadhaarCard, isMasked } from "./identity-number.ts";
 import { enqueue } from "./jobs.ts";
 import { malwareIn } from "./malware.ts";
-import { cleanGlb, cleanMovie } from "./media-formats.ts";
+import { cleanGlb, cleanMovie, sourceOf } from "./media-formats.ts";
 import { notify } from "./notify.ts";
 import { isMissing, STORE_DOWN } from "./object-store.ts";
 import { readPdf } from "./pdf.ts";
@@ -70,11 +72,23 @@ async function editingMarks(original: Buffer): Promise<boolean> {
   return EDITORS.test(`${tags?.Software} ${tags?.CreatorTool} ${tags?.ProcessingSoftware}`);
 }
 
-async function processImage(id: string, kind: keyof typeof WIDTHS, original: Buffer) {
+/** The picture ready to be read, its size and what was sent. */
+async function openPicture(original: Buffer, path: string) {
+  if (switches.convertMedia && sourceOf(original.subarray(0, 64)) === "image/heic") {
+    // Already turned the right way up.
+    const { data, width, height } = await decodeHeic(path);
+    const source = sharp(data, { raw: { width, height, channels: 4 }, limitInputPixels: PIXELS }).removeAlpha();
+    return { source, width, height, sourceType: "image/heic" };
+  }
   const source = sharp(original, { limitInputPixels: PIXELS, failOn: "error" }).rotate();
   const info = await source.metadata().catch(() => null);
   if (!info || !["jpeg", "png", "webp"].includes(info.format)) throw new Refused("not_a_picture");
-  const [width, height] = [info.autoOrient.width, info.autoOrient.height];
+  const { width, height } = info.autoOrient;
+  return { source, width, height, sourceType: `image/${info.format}` };
+}
+
+async function processImage(id: string, kind: keyof typeof WIDTHS, original: Buffer, path: string) {
+  const { source, width, height, sourceType } = await openPicture(original, path);
   if (Math.min(width, height) < 300) throw new Refused("too_small");
   if (kind === "photo_360" && Math.abs(width / height - 2) > 0.1) throw new Refused("not_a_panorama");
   // Read once, already smaller, so a very large picture does not fill the memory.
@@ -118,7 +132,36 @@ async function processImage(id: string, kind: keyof typeof WIDTHS, original: Buf
       longitude: taken.longitude as number | undefined,
       takenAt: taken.DateTimeOriginal as Date | undefined,
     },
+    sourceType: switches.convertMedia ? sourceType : null,
+    seconds: null as number | null,
   };
+}
+
+/** Two sizes and a still picture, made by the converter from whatever the phone recorded. */
+function processVideo(id: string, path: string): Promise<Processed> {
+  return convertVideo(path, async (folder, movie) => {
+    const screening = await screenVideo(join(folder, "video.mp4"));
+    if (screening === "bad") throw new Refused("not_suitable");
+    const place = screening === "clear" ? "public" : "hidden";
+    const store = stores.remote ?? stores.local;
+    const still = await sharp(join(folder, "poster.png")).webp({ quality: 78 }).toBuffer();
+    await save(`${place}/${id}/poster.webp`, still);
+    for (const name of ["small.mp4", "video.mp4"])
+      await store.put(`${place}/${id}/${name}`, { path: join(folder, name) });
+    return {
+      screening,
+      variants: [
+        { width: movie.width, height: movie.height, url: publicAddress(id, "poster.webp") },
+        { ...movie.small, url: publicAddress(id, "small.mp4") },
+      ],
+      publicKey: publicAddress(id, "video.mp4"),
+      hash: 0n,
+      edited: false,
+      details: null,
+      sourceType: `${movie.type}; codecs=${movie.codec}`.slice(0, 60),
+      seconds: movie.seconds,
+    };
+  });
 }
 
 /** Over every byte, without holding a video in memory. */
@@ -160,6 +203,8 @@ async function record(db: Db, item: Media, result: Processed, fingerprint: Buffe
         rejectedReason: result.screening === "clear" ? null : "looked_at",
         variants: JSON.stringify(result.variants),
         publicKey: result.publicKey,
+        sourceType: result.sourceType,
+        seconds: result.seconds,
         sha256: fingerprint,
         pictureHash: result.hash ? sql<number>`${String(result.hash)}::bigint` : null,
         privateDetails: JSON.stringify({ ...result.details, ...(copyOf && { copyOf: copyOf.id }) }),
@@ -184,9 +229,11 @@ export async function processMedia(db: Db, mediaId: string): Promise<void> {
     await withCopy(incoming, async (source) => {
       if (await malwareIn(source)) throw new Refused("malware");
       if (await givenUp(db, "mediaId", mediaId)) throw new Refused("unreadable");
-      let result: Awaited<ReturnType<typeof processImage>>;
+      let result: Processed;
       if (item.kind === "photo" || item.kind === "photo_360" || item.kind === "floor_plan") {
-        result = await processImage(mediaId, item.kind, await readFile(source));
+        result = await processImage(mediaId, item.kind, await readFile(source), source);
+      } else if (item.kind !== "model_3d" && switches.convertMedia && converter.program()) {
+        result = await processVideo(mediaId, source);
       } else {
         const name = item.kind === "model_3d" ? "model.glb" : "video.mp4";
         const clean = item.kind === "model_3d" ? cleanGlb : cleanMovie;
@@ -205,12 +252,13 @@ export async function processMedia(db: Db, mediaId: string): Promise<void> {
           await remove(`hidden/${mediaId}`);
         }
         const publicKey = publicAddress(mediaId, name);
-        result = { screening, variants: [], publicKey, hash: 0n, edited: false, details: null };
+        const unknown = { sourceType: null, seconds: null };
+        result = { screening, variants: [], publicKey, hash: 0n, edited: false, details: null, ...unknown };
       }
       await record(db, item, result, await fingerprintOf(source));
     });
   } catch (error) {
-    if (!(error instanceof Refused)) throw error;
+    if (!(error instanceof Refused || error instanceof Unconvertible)) throw error;
     await remove(`public/${mediaId}`);
     await remove(`hidden/${mediaId}`);
     await db.transaction().execute(async (trx) => {
