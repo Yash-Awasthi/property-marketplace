@@ -49,6 +49,8 @@ export const stateRules = z.strictObject({
   officialLinks: z
     .array(z.object({ for: z.enum(["land", "rera"]), en: z.string(), hi: z.string(), url: z.url() }))
     .default([]),
+  /** The register of this state may be asked by the program. Only with the leave of its owner. */
+  registerLook: z.boolean().default(false),
 });
 /** Rules as they are written down. Fields with a first value may be left out. */
 export type StateRules = z.input<typeof stateRules>;

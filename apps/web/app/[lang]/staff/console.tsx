@@ -18,7 +18,7 @@ import { ApprovalRow } from "./queues/approvals";
 import { AuthorityRow } from "./queues/authority";
 import { AppealRow, Complaint, ComplaintRow, Facts, type Row } from "./queues/complaints";
 import { CorrectionRow } from "./queues/corrections";
-import { IdentityRow } from "./queues/identity";
+import { IdentityRow, SampleRow } from "./queues/identity";
 import { LiveVideoRow } from "./queues/live-video";
 import { MatchRow } from "./queues/matches";
 import { OfferRow } from "./queues/offers";
@@ -56,6 +56,7 @@ export function Console({ lang, name, id }: { lang: Language; name: string; id: 
     offers: t("Offers", "प्रस्ताव"),
     matches: t("Same property?", "एक ही संपत्ति?"),
     verifications: t("Identity and registration", "पहचान और पंजीकरण"),
+    "identity-samples": t("Look again at passes", "पास की दोबारा जाँच"),
     authority: t("Right to offer", "बेचने का अधिकार"),
     papers: t("Checklist papers", "सूची के कागज़"),
     signals: t("Unusual behaviour", "असामान्य व्यवहार"),
@@ -92,7 +93,9 @@ export function Console({ lang, name, id }: { lang: Language; name: string; id: 
     }),
   };
   const open: [string, string][] = [
-    ...Object.entries(names).filter(([key]) => waiting.has(key) && (key !== "campaigns" || waiting.get(key))),
+    ...Object.entries(names).filter(
+      ([key]) => waiting.has(key) && (!["campaigns", "identity-samples"].includes(key) || waiting.get(key)),
+    ),
     ...Object.entries(tools).map(([key, [label]]): [string, string] => [key, label]),
   ];
   const onProperty = name === "property" && id !== "";
@@ -305,7 +308,8 @@ function QueueRow({
   const t = pick(lang);
   if (name === "offers") return <OfferRow lang={lang} row={row} done={done} />;
   if (name === "matches") return <MatchRow lang={lang} row={row} done={done} />;
-  if (name === "verifications") return <IdentityRow lang={lang} row={row} done={done} />;
+  if (name === "verifications") return <IdentityRow lang={lang} row={row} myId={myId} done={done} />;
+  if (name === "identity-samples") return <SampleRow lang={lang} row={row} done={done} />;
   if (name === "authority") return <AuthorityRow lang={lang} row={row} done={done} />;
   if (name === "papers") return <PaperRow lang={lang} row={row} done={done} />;
   if (name === "signals") return <SignalRow lang={lang} row={row} done={done} />;

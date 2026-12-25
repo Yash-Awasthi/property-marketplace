@@ -23,6 +23,7 @@ import { recordSecurity } from "../security.ts";
 import { KEPT_FILES, settings, switches } from "../settings.ts";
 import { addStored, ensureRoom, reserve } from "../storage.ts";
 import { type AfterCommit, addressesOf, orSettle, removeMedia } from "../take-down.ts";
+import { cardCase, identityCheck } from "./identity-check.ts";
 import { ownOffer } from "./offers.ts";
 
 const KINDS = ["photo", "video", "photo_360", "video_360", "model_3d", "floor_plan", "hosted_tour"] as const;
@@ -643,12 +644,16 @@ export async function media(app: FastifyInstance) {
     return inline(reply, "image/png").send(picture);
   });
 
+  identityCheck(app);
+
   app.get("/me/verifications", async (request) => {
     const person = signedIn(request);
     const items = await db
       .selectFrom("verification")
       .where("accountId", "=", person.id)
-      .select(["id", "kind", "provider", "result", "note", "checkedAt", "expiresAt", "createdAt"])
+      .select(["id", "kind", "provider", "result", "checkedAt", "expiresAt", "createdAt"])
+      // While a case waits, its note says what the reviewers are to look for.
+      .select(sql<string | null>`case when result <> 'pending' then note end`.as("note"))
       .select(sql<boolean>`organisation_id is not null`.as("forOffice"))
       .orderBy("createdAt", "desc")
       .limit(50)
@@ -690,7 +695,7 @@ export async function media(app: FastifyInstance) {
         .where("kind", "=", body.kind)
         .where(sql<boolean>`organisation_id is not distinct from ${organisationId}::uuid`)
         .where("result", "=", "pending")
-        .select(["id", "documentId"])
+        .select(["id", "documentId", "level", "note", "supplierReference"])
         .forUpdate()
         .executeTakeFirst();
       if (waiting?.documentId === document.id) {
@@ -718,6 +723,7 @@ export async function media(app: FastifyInstance) {
           provider: "document_review",
           documentId: document.id,
           reference: body.reference ?? null,
+          ...(body.kind === "identity" && (await cardCase(trx, person.id, waiting))),
         })
         .returning(["id", "kind", "result"])
         .executeTakeFirstOrThrow();

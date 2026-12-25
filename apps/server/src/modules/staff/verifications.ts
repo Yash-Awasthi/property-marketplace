@@ -43,6 +43,27 @@ async function endOf(trx: Trx, kind: string, asked: string | undefined): Promise
   return new Date(Math.min(end.getTime(), most.getTime()));
 }
 
+/** A passed check is withdrawn, and the offers of the seller are looked at again. */
+async function revoke(trx: Trx, staffId: string, id: string, why: string) {
+  const row = await trx.selectFrom("verification").where("id", "=", id).selectAll().forUpdate().executeTakeFirst();
+  if (!row) throw new AppError("NOT_FOUND");
+  if (row.result !== "passed" || row.revokedAt) throw new AppError("WRONG_STEP");
+  // Failed as well as revoked: pages that only ask for a passed check must stop showing it.
+  await trx
+    .updateTable("verification")
+    .set({ result: "failed", note: why, revokedAt: now, revokedBy: staffId, revokeReason: why })
+    // Every pass of this check goes, or an earlier one would keep it valid. Each registration number is its own.
+    .where("accountId", "=", row.accountId)
+    .where("kind", "=", row.kind)
+    .where("result", "=", "passed")
+    .where("revokedAt", "is", null)
+    .$if(row.kind.startsWith("rera_"), (query) => query.where("reference", "=", row.reference))
+    .execute();
+  await audit(trx, staffId, "verification.revoke", { type: "account", id: row.accountId }, why, { kind: row.kind });
+  await notify(trx, row.accountId, "offers", "check_revoked", `revoked:${id}`, { kind: row.kind, reason: why });
+  await evaluateSeller(trx, row.accountId);
+}
+
 export function verifications(app: FastifyInstance) {
   app.post("/staff/verifications/:id/decision", async (request) => {
     staff(request, "reviewer");
@@ -57,14 +78,33 @@ export function verifications(app: FastifyInstance) {
       // Another paper from the person closes this case and opens a new one.
       if (row.result === "expired" && row.note === "replaced") throw new AppError("PAPER_CHANGED");
       if (row.result !== "pending") throw new AppError("WRONG_STEP");
+      // What the supplier was not sure of is decided on the card, which the person still has to send.
+      if (row.supplierReference && !row.documentId) throw new AppError("WRONG_STEP");
       sameFile(row.documentId, body.documentId);
-      const expiresAt = body.result === "passed" ? await endOf(trx, row.kind, body.expiresOn) : null;
+      const passing = body.result === "passed";
+      const expiresAt = passing ? await endOf(trx, row.kind, body.expiresOn) : null;
+      const twice = row.level === "risky";
+      // A risky case passes only when two people say so. One refusal is enough.
+      if (twice && passing && !row.checkedBy) {
+        await trx
+          .updateTable("verification")
+          .set({ checkedBy: person.id, checkedAt: now })
+          .where("id", "=", id)
+          .execute();
+        await trx.deleteFrom("queueClaim").where("queue", "=", "verifications").where("caseId", "=", id).execute();
+        await audit(trx, person.id, "verification.first_look", { type: "account", id: row.accountId }, body.reason, {
+          kind: row.kind,
+        });
+        return { result: "pending" as const, expiresAt: null, needsSecond: true };
+      }
+      if (twice && passing && row.checkedBy === person.id) throw new AppError("SECOND_PERSON");
+      const second = twice && !!row.checkedBy && row.checkedBy !== person.id;
       await trx
         .updateTable("verification")
         .set({
           result: body.result,
           note: body.reason,
-          checkedBy: person.id,
+          ...(second ? { secondBy: person.id } : { checkedBy: person.id }),
           checkedAt: now,
           expiresAt,
           reviewedDocumentId: row.documentId,
@@ -89,30 +129,30 @@ export function verifications(app: FastifyInstance) {
     const { id } = idParam.parse(request.params);
     const body = z.object({ reason }).parse(request.body);
     return change(request, async (trx, person) => {
+      const row = await trx.selectFrom("verification").where("id", "=", id).select("accountId").executeTakeFirst();
+      if (!row) throw new AppError("NOT_FOUND");
+      await refuseOwnCase(trx, person, row.accountId);
+      await revoke(trx, person.id, id, body.reason);
+      return { result: "revoked" };
+    });
+  });
+
+  /** The look afterwards at a pass that no person saw. "failed" says it was wrong. */
+  app.post("/staff/identity-samples/:id/decision", async (request) => {
+    staff(request, "reviewer");
+    const { id } = idParam.parse(request.params);
+    const body = verdict.parse(request.body);
+    return change(request, async (trx, person) => {
       const row = await trx.selectFrom("verification").where("id", "=", id).selectAll().forUpdate().executeTakeFirst();
       if (!row) throw new AppError("NOT_FOUND");
       await refuseOwnCase(trx, person, row.accountId);
-      if (row.result !== "passed" || row.revokedAt) throw new AppError("WRONG_STEP");
-      // Failed as well as revoked: pages that only ask for a passed check must stop showing it.
-      await trx
-        .updateTable("verification")
-        .set({ result: "failed", note: body.reason, revokedAt: now, revokedBy: person.id, revokeReason: body.reason })
-        // Every pass of this check goes, or an earlier one would keep it valid. Each registration number is its own.
-        .where("accountId", "=", row.accountId)
-        .where("kind", "=", row.kind)
-        .where("result", "=", "passed")
-        .where("revokedAt", "is", null)
-        .$if(row.kind.startsWith("rera_"), (query) => query.where("reference", "=", row.reference))
-        .execute();
-      await audit(trx, person.id, "verification.revoke", { type: "account", id: row.accountId }, body.reason, {
-        kind: row.kind,
-      });
-      await notify(trx, row.accountId, "offers", "check_revoked", `revoked:${id}`, {
-        kind: row.kind,
-        reason: body.reason,
-      });
-      await evaluateSeller(trx, row.accountId);
-      return { result: "revoked" };
+      if (!row.sampled || row.checkedBy || row.result !== "passed" || row.revokedAt) throw new AppError("WRONG_STEP");
+      await trx.updateTable("verification").set({ checkedBy: person.id }).where("id", "=", id).execute();
+      if (body.result === "failed") await revoke(trx, person.id, id, body.reason);
+      else {
+        await audit(trx, person.id, "verification.sample", { type: "account", id: row.accountId }, body.reason);
+      }
+      return { result: body.result === "failed" ? "revoked" : "passed" };
     });
   });
 }

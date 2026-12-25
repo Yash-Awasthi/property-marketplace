@@ -27,7 +27,9 @@ import { remindVisits } from "./clock/visits.ts";
 import { makeCopies } from "./data-copy.ts";
 import type { Db } from "./db.ts";
 import { runImports } from "./modules/bulk-import.ts";
+import { askWaiting } from "./modules/identity-check.ts";
 import { countAnswers, remindLeads } from "./modules/leads.ts";
+import { lookAtRegisters } from "./rera-register.ts";
 import type { Task } from "./schedule.ts";
 import { switches } from "./settings.ts";
 import { endHidden } from "./take-down.ts";
@@ -100,6 +102,8 @@ export const TASKS: readonly Task[] = [
   { name: "lead-reminders", every: 60, limit: 60, run: remindLeads, on: () => switches.leads },
   { name: "seller-answers", every: 24 * HOUR, limit: 600, run: countAnswers, on: () => switches.leads },
   { name: "trust-report", every: HOUR, limit: 300, run: publishTrustReport, on: () => switches.jobTrustReport },
+  { name: "identity-answers", every: 300, limit: 600, run: askWaiting, on: () => switches.identitySupplier },
+  { name: "registers", every: HOUR, limit: 900, run: lookAtRegisters, on: () => switches.registers },
   { name: "on-call", every: 60, limit: 60, run: (db) => warnOnCall(db) },
 ];
 

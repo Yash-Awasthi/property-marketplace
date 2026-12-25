@@ -123,7 +123,19 @@ const QUEUES: Record<string, Queue> = {
         .selectFrom("verification")
         .innerJoin("account", "account.id", "verification.accountId")
         .where("verification.result", "=", "pending")
+        // Still at the supplier, or waiting for the card.
+        .where((eb) =>
+          eb.or([eb("verification.supplierReference", "is", null), eb("verification.documentId", "is not", null)]),
+        )
         .select([
+          "verification.level",
+          "verification.note as why",
+          "verification.checkedBy as firstBy",
+          sql<object | null>`(select jsonb_build_object('found', l.found, 'holder', l.holder, 'validTo', l.valid_to,
+              'lookedAt', l.looked_at) from register_look l
+            where l.number = verification.reference and l.kind = case verification.kind
+              when 'rera_agent' then 'agent' when 'rera_project' then 'project' end
+            order by l.looked_at desc limit 1)`.as("register"),
           "verification.id",
           "verification.kind",
           "verification.reference",
@@ -137,6 +149,29 @@ const QUEUES: Record<string, Queue> = {
           "verification.id as caseId",
           lookFirst("verification.document_id").as("rank"),
           dueAt("verification.created_at").as("due"),
+          keyOf("verification.id").as("key"),
+        ]),
+  },
+  "identity-samples": {
+    roles: ["reviewer"],
+    rows: (trx) =>
+      trx
+        .selectFrom("verification")
+        .innerJoin("account", "account.id", "verification.accountId")
+        .where("verification.sampled", "=", true)
+        .where("verification.result", "=", "passed")
+        .where("verification.revokedAt", "is", null)
+        .where("verification.checkedBy", "is", null)
+        .select([
+          "verification.id",
+          "verification.provider",
+          "verification.supplierReference",
+          "verification.checkedAt as since",
+          "account.id as accountId",
+          "account.displayName as name",
+          "verification.id as caseId",
+          first.as("rank"),
+          dueAt("verification.checked_at").as("due"),
           keyOf("verification.id").as("key"),
         ]),
   },
