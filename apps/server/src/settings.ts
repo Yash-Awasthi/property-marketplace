@@ -92,6 +92,7 @@ export const settings = {
     video: { count: 5, bytes: 2 ** 30 },
     video_360: { count: 5, bytes: 2 ** 30 },
     model_3d: { count: 3, bytes: 200 * 2 ** 20 },
+    scan_3d: { count: 3, bytes: 100 * 2 ** 20 },
     hosted_tour: { count: 5, bytes: 0 },
     document: { count: 30, bytes: 20 * 2 ** 20 },
   },

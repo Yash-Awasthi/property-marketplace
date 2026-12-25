@@ -1,5 +1,7 @@
 "use client";
 
+import dynamic from "next/dynamic";
+import { useCallback, useState } from "react";
 import { Waiting } from "@/components/forms";
 import ui from "@/components/ui.module.css";
 import { useLoad } from "@/components/use";
@@ -17,6 +19,26 @@ interface Waits {
   label: string | null;
   createdAt: string;
   files: string[];
+}
+
+const ScanViewer = dynamic(() => import("@/components/scan-viewer").then((module) => module.ScanViewer), {
+  ssr: false,
+});
+const nothing = () => {};
+
+function Scan({ src, lang }: { src: string; lang: Language }) {
+  const t = pick(lang);
+  const [state, setState] = useState<"closed" | "open" | "failed">("closed");
+  const fail = useCallback(() => setState("failed"), []);
+  if (state === "failed")
+    return <p role="alert">{t("This device cannot show the scan.", "यह डिवाइस स्कैन नहीं दिखा सकता।")}</p>;
+  if (state === "open")
+    return <ScanViewer src={src} lang={lang} label={t("3D scan", "3D स्कैन")} done={nothing} fail={fail} />;
+  return (
+    <button type="button" onClick={() => setState("open")}>
+      {t("Open the scan", "स्कैन खोलें")}
+    </button>
+  );
 }
 
 /** Files that a person must look at before they are public. */
@@ -39,6 +61,8 @@ export function Pictures({ lang }: { lang: Language }) {
                 file.endsWith(".mp4") ? (
                   // biome-ignore lint/a11y/useMediaCaption: a seller's clip of a property has no captions
                   <video key={file} src={file} controls preload="metadata" width={280} />
+                ) : file.endsWith(".splat") ? (
+                  <Scan key={file} src={file} lang={lang} />
                 ) : file.endsWith(".glb") ? (
                   <a key={file} href={file} download>
                     {t("Download the model", "मॉडल डाउनलोड करें")}

@@ -1,13 +1,15 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { createElement, type ReactNode, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { createElement, type ReactNode, useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import type { Language } from "@/lib/site";
 import { photoLabel, pick } from "@/lib/text";
 import type { MediaItem } from "@/lib/types";
 import styles from "./viewer.module.css";
 
 const Panorama = dynamic(() => import("./panorama").then((module) => module.Panorama), { ssr: false });
+
+const ScanViewer = dynamic(() => import("./scan-viewer").then((module) => module.ScanViewer), { ssr: false });
 
 const sizes = (item: MediaItem) => item.variants.map((variant) => `${variant.url} ${variant.width}w`).join(", ");
 const biggest = (item: MediaItem) => item.variants.at(-1)!;
@@ -16,6 +18,8 @@ const biggest = (item: MediaItem) => item.variants.at(-1)!;
 function Waiting({ lang, children }: { lang: Language; children: (done: () => void, fail: () => void) => ReactNode }) {
   const t = pick(lang);
   const [state, setState] = useState<"loading" | "ready" | "failed">("loading");
+  const ready = useCallback(() => setState("ready"), []);
+  const fail = useCallback(() => setState("failed"), []);
   if (state === "failed") {
     return (
       <p role="alert" className={styles.missing}>
@@ -25,10 +29,7 @@ function Waiting({ lang, children }: { lang: Language; children: (done: () => vo
   }
   return (
     <>
-      {children(
-        () => setState("ready"),
-        () => setState("failed"),
-      )}
+      {children(ready, fail)}
       {state === "loading" && (
         <p role="status" className={styles.wait}>
           {t("Loading…", "लोड हो रहा है…")}
@@ -81,6 +82,27 @@ function Video({ item, done, fail }: { item: MediaItem; done: () => void; fail: 
   );
 }
 
+/** A photo and a button first: a scan can be 30 MB, and not everybody has a free line. */
+function Scan({ lang, item, still, label }: { lang: Language; item: MediaItem; still?: MediaItem; label: string }) {
+  const t = pick(lang);
+  const [on, setOn] = useState(false);
+  if (on) {
+    return (
+      <Waiting lang={lang}>
+        {(done, fail) => <ScanViewer lang={lang} src={item.publicKey!} label={label} done={done} fail={fail} />}
+      </Waiting>
+    );
+  }
+  return (
+    <div className={styles.scan}>
+      {still && <img src={still.variants[0]!.url} alt="" />}
+      <button type="button" onClick={() => setOn(true)}>
+        {t("Open the 3D scan (10 to 30 MB)", "3D स्कैन खोलें (10 से 30 MB)")}
+      </button>
+    </div>
+  );
+}
+
 /** Photos first. Heavy views load only when somebody opens them. */
 export function Gallery({ media, title, lang }: { media: MediaItem[]; title: string; lang: Language }) {
   const t = pick(lang);
@@ -91,15 +113,16 @@ export function Gallery({ media, title, lang }: { media: MediaItem[]; title: str
   const [slide, setSlide] = useState(0);
   const heading = useId();
   const photos = media.filter((item) => item.kind === "photo");
-  const extras = (["video", "photo_360", "video_360", "model_3d", "hosted_tour", "floor_plan"] as const).filter(
-    (kind) => media.some((item) => item.kind === kind),
-  );
+  const extras = (
+    ["video", "photo_360", "video_360", "scan_3d", "model_3d", "hosted_tour", "floor_plan"] as const
+  ).filter((kind) => media.some((item) => item.kind === kind));
   const names = {
     photo: t("Photos", "फ़ोटो"),
     photo_360: t("360 view", "360 व्यू"),
     video: t("Video", "वीडियो"),
     video_360: t("360 video", "360 वीडियो"),
     model_3d: t("3D model", "3D मॉडल"),
+    scan_3d: t("3D scan", "3D स्कैन"),
     hosted_tour: t("Virtual tour", "वर्चुअल टूर"),
     floor_plan: t("Floor plan", "फ़्लोर प्लान"),
   };
@@ -182,7 +205,7 @@ export function Gallery({ media, title, lang }: { media: MediaItem[]; title: str
         onKeyDown={(event) => {
           if (open?.grid || list.length < 2 || open?.kind === "photo_360" || open?.kind === "video_360") return;
           // Arrows seek a video and turn a model while either has focus.
-          if ((event.target as Element).closest("video, model-viewer")) return;
+          if ((event.target as Element).closest("video, model-viewer, canvas")) return;
           if (event.key === "ArrowRight") move(1);
           if (event.key === "ArrowLeft") move(-1);
         }}
@@ -265,6 +288,15 @@ export function Gallery({ media, title, lang }: { media: MediaItem[]; title: str
                       src: item.publicKey ?? biggest(item).url,
                       hotspots: item.hotspots,
                     }))}
+                  />
+                )}
+                {open.kind === "scan_3d" && (
+                  <Scan
+                    key={current.id}
+                    lang={lang}
+                    item={current}
+                    still={photos[0]}
+                    label={describe(current, open.index)}
                   />
                 )}
                 {open.kind === "model_3d" && (

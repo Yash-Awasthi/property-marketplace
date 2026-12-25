@@ -79,7 +79,7 @@ export interface SearchReply {
 export interface MediaItem {
   id: string;
   offerId: string;
-  kind: "photo" | "video" | "photo_360" | "video_360" | "model_3d" | "floor_plan" | "hosted_tour";
+  kind: "photo" | "video" | "photo_360" | "video_360" | "model_3d" | "scan_3d" | "floor_plan" | "hosted_tour";
   variants: Variant[];
   publicKey: string | null;
   hostedUrl: string | null;

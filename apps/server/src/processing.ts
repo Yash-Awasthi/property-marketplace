@@ -21,6 +21,7 @@ import { readPdf } from "./pdf.ts";
 import { evaluateOffer } from "./publishing.ts";
 import { coverCodes } from "./qr-code.ts";
 import { readAnyWay, readText, showsContact } from "./read-text.ts";
+import { cleanScan } from "./scan-file.ts";
 import { screenPictures, screenVideo, type Verdict } from "./screening.ts";
 import { switches } from "./settings.ts";
 import { recountStorage } from "./storage.ts";
@@ -230,19 +231,24 @@ export async function processMedia(db: Db, mediaId: string): Promise<void> {
       if (await malwareIn(source)) throw new Refused("malware");
       if (await givenUp(db, "mediaId", mediaId)) throw new Refused("unreadable");
       let result: Processed;
+      const isModel = item.kind === "model_3d" || item.kind === "scan_3d";
       if (item.kind === "photo" || item.kind === "photo_360" || item.kind === "floor_plan") {
         result = await processImage(mediaId, item.kind, await readFile(source), source);
-      } else if (item.kind !== "model_3d" && switches.convertMedia && converter.program()) {
+      } else if (!isModel && switches.convertMedia && converter.program()) {
         result = await processVideo(mediaId, source);
       } else {
-        const name = item.kind === "model_3d" ? "model.glb" : "video.mp4";
-        const clean = item.kind === "model_3d" ? cleanGlb : cleanMovie;
+        const [name, clean] =
+          item.kind === "scan_3d"
+            ? (["scan.splat", cleanScan] as const)
+            : isModel
+              ? (["model.glb", cleanGlb] as const)
+              : (["video.mp4", cleanMovie] as const);
         const target = `hidden/${mediaId}/${name}`;
         // There is no check for 3D models, so a person looks at each one.
         let screening = "waiting" as Verdict;
         const problem = await withOutput(target, async (path) => {
           const found = await clean(source, path);
-          if (!found && item.kind !== "model_3d") screening = await screenVideo(path);
+          if (!found && !isModel) screening = await screenVideo(path);
           return found;
         });
         if (problem) throw new Refused(problem);
