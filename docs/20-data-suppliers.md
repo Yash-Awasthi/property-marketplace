@@ -4,11 +4,11 @@ Each is off in `settings.ts`, and there is no contract with any supplier. An ada
 
 ## Land records
 
-`landRecords`, `LAND_RECORD_SUPPLIER`, `land-record-supplier.ts`. Needed: permission or a licence for the records of each state (X-13), a contract with the place of processing (X-06), and an adapter for `LandRecordSupplier`. Names of owners are dropped on reading and are not kept. A reviewer asks from the land record form; a record that differs from the listing, is one of several, or is dated more than a year ago becomes a case. The way back is `landRecords=off`: only records typed by staff are shown.
+`landRecords`, `LAND_RECORD_SUPPLIER`, `land-record-supplier.ts`. Needed: permission or a licence for the records of each state, a contract with the place of processing, and an adapter for `LandRecordSupplier`. Names of owners are dropped on reading and are not kept. A reviewer asks from the land record form; a record that differs from the listing, is one of several, or is dated more than a year ago becomes a case. The way back is `landRecords=off`: only records typed by staff are shown.
 
 ## Registered prices
 
-`registeredPrices`, `REGISTERED_PRICE_SOURCE`, `registered-prices.ts`. Needed: a licence for sums of registered sales (X-13) and an adapter for `PriceSource`, which gives sums by village or locality code, never single sales. They are read once a day. Fewer than ten sales give no figure; a period that overlaps one already kept is not taken; a correction replaces the figure of its period, and hides it while fewer than ten sales are left. The way back is `registeredPrices=off`.
+`registeredPrices`, `REGISTERED_PRICE_SOURCE`, `registered-prices.ts`. Needed: a licence for sums of registered sales and an adapter for `PriceSource`, which gives sums by village or locality code, never single sales. They are read once a day. Fewer than ten sales give no figure; a period that overlaps one already kept is not taken; a correction replaces the figure of its period, and hides it while fewer than ten sales are left. The way back is `registeredPrices=off`.
 
 ## Travel time and address hint
 

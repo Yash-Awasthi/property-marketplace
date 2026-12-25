@@ -38,7 +38,7 @@ export interface Ask {
 export const any = <T>(list: T[]): T => list[Math.floor(Math.random() * list.length)] as T;
 
 const KINDS = { public: read, search, chat, upload };
-/** Highest 95th percentile in milliseconds, from section 3.8 of the plan. */
+/** Highest 95th percentile in milliseconds. */
 const TARGET = { other: 300, search: 500, "photo ready": 120_000 };
 const MOST_OPEN = 5000;
 

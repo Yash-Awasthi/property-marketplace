@@ -1,11 +1,8 @@
 import { day } from "./format";
 import type { Language } from "./site";
 
-/** Keeps both languages side by side, so neither can be forgotten. */
-export type Pick = (en: string, hi: string) => string;
-const PICKS: Record<Language, Pick> = { en: (en) => en, hi: (_en, hi) => hi };
-/** The same function each time, so effects that use it do not run again. */
-export const pick = (lang: Language): Pick => PICKS[lang];
+// What every page loads takes these from there, and not all the names below with them.
+export { type Pick, pick } from "./pick";
 
 export type Pair = readonly [en: string, hi: string];
 export const label = (table: Record<string, Pair>) => (lang: Language, key: string) => {
@@ -26,8 +23,8 @@ export const fileKind = label({
 
 /** The server names the photos of a site visit in English. All other names are typed by people. */
 export function photoLabel(lang: Language, text: string): string {
-  const visit = lang === "hi" && /^Staff visit, (.+), staff (\w+)$/.exec(text);
-  return visit ? `कर्मचारी की विज़िट, ${day(visit[1]!, lang)}, कर्मचारी ${visit[2]}` : text;
+  const visit = lang === "hi" && /^Staff visit, (.+)$/.exec(text);
+  return visit ? `कर्मचारी की विज़िट, ${day(visit[1]!, lang)}` : text;
 }
 
 export const TYPES = {

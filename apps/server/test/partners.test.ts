@@ -264,6 +264,30 @@ test("events are signed, tried for more than a day and then shown as failed", as
   expect((await other.get("/office/addresses")).body.failed).toEqual([]);
 });
 
+test("an address that fails does not hold up another one of the same office", async () => {
+  answer = echo;
+  const url = "https://second.example.com/hook";
+  expect((await owner.post("/office/addresses", { url, events: ["listing.changed"] })).status).toBe(201);
+  answer = (_path, body) => (body.includes("to second") ? { status: 200 } : { status: 500 });
+  await t.owner.query(
+    `insert into partner_event (address_id, kind, data)
+     select a.id, 'listing.changed', jsonb_build_object('note', case when a.url = $1 then 'to second' else 'to first' end)
+     from partner_address a where a.ended_at is null`,
+    [url],
+  );
+  await t.owner.query(
+    "update partner_event set next_try_at = now() - interval '1 hour' where data ->> 'note' = 'to first'",
+  );
+  await sendPartnerEvents(worker);
+  const told = await t.owner.query(
+    "select data ->> 'note' as note, delivered_at is not null as told from partner_event where data ? 'note' order by 1",
+  );
+  expect(told.rows).toEqual([
+    { note: "to first", told: false },
+    { note: "to second", told: true },
+  ]);
+});
+
 test("the sign-in of an office lets in only its own people with a proved domain", async () => {
   const domain = "shree.example.com";
   const email = `asha@${domain}`;

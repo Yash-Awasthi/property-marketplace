@@ -8,12 +8,3 @@ next-env.d.ts
 test-results/
 playwright-report/
 .data/
-# Plans and decisions stay on the owner's computer.
-/master-plan.md
-/docs/02-product-plan.md
-/docs/11-build-plan.md
-/docs/12-real-estate-plan.md
-/docs/13-launch-readiness-plan.md
-/docs/14-baseline.md
-/docs/15-decisions.md
-/docs/21-next-plan.md

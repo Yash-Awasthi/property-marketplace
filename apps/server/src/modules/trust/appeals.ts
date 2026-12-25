@@ -10,7 +10,7 @@ import { notify } from "../../notify.ts";
 import { lift } from "../../standing.ts";
 import type { AfterCommit } from "../../take-down.ts";
 import { ownOffer } from "../offers.ts";
-import { askSecondPerson, refuseClaimed, undoDecision } from "../staff.ts";
+import { askSecondPerson, refuseClaimed, undoDecision, wasUndone } from "../staff.ts";
 import { APPEALS, findOwn, numberParam } from "./shared.ts";
 
 export function appeals(app: FastifyInstance) {
@@ -137,16 +137,18 @@ export function appeals(app: FastifyInstance) {
         .values({ complaintId: row.id, authorId: person.id, body: body.reason })
         .execute();
       let approvalId: string | undefined;
+      let undone: boolean | undefined;
       if (body.outcome === "changed" && row.category === "removal" && row.subjectId) {
         await bringBack(trx, row.subjectId);
       } else if (body.outcome === "changed" && row.category === "account") {
         approvalId = await undoStanding(trx, person.id, row.raisedBy!, body.reason);
       } else if (body.outcome === "changed" && row.aboutDecision && row.subjectId) {
         files = await undoDecision(trx, person, row.aboutDecision, row.subjectId, body.reason);
+        undone = await wasUndone(trx, row.id);
       }
       await audit(trx, person.id, `appeal.${body.outcome}`, { type: "complaint", id: row.id }, body.reason, { number });
       if (row.raisedBy) await notify(trx, row.raisedBy, "complaints", "appeal_decided", `appeal:${row.id}`, { number });
-      return { outcome: body.outcome, ...(approvalId && { approvalId }) };
+      return { outcome: body.outcome, undone, ...(approvalId && { approvalId }) };
     });
     await (files as AfterCommit | null)?.();
     return answer;

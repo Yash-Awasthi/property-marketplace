@@ -176,12 +176,14 @@ export async function duties(app: FastifyInstance) {
 
       if (body.action === "removed") {
         const subject = order.subjectId;
+        // The author reads the reason of a hidden review, and may not learn of a secret order.
+        const why = order.secret ? "other" : "legal_order";
         if (order.subjectType === "media") {
           moveFiles = await keepForOrder(trx, subject!, { secret: order.secret });
         } else if (order.subjectType === "review") {
           const review = await trx
             .updateTable("review")
-            .set({ hiddenReason: "legal_order", hiddenAt: now, hiddenBy: person.id })
+            .set({ hiddenReason: why, hiddenAt: now, hiddenBy: person.id })
             .where("id", "=", subject!)
             .returning("subjectId")
             .executeTakeFirstOrThrow();
@@ -190,7 +192,7 @@ export async function duties(app: FastifyInstance) {
         } else if (order.subjectType === "locality_review") {
           await trx
             .updateTable("localityReview")
-            .set({ state: "hidden", hiddenReason: "legal_order", decidedBy: person.id, decidedAt: now })
+            .set({ state: "hidden", hiddenReason: why, decidedBy: person.id, decidedAt: now })
             .where("id", "=", subject!)
             .execute();
           await audit(

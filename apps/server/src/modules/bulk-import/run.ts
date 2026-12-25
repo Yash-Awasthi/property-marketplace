@@ -15,7 +15,7 @@ import { stateOf } from "../../restriction.ts";
 import { settings } from "../../settings.ts";
 import { ensureRoom } from "../../storage.ts";
 import { addFile } from "../media.ts";
-import { agreed, forOffice, type Listing, saveOffer, submitOffer } from "../offers.ts";
+import { agreed, forOffice, type Listing, saveOffer } from "../offers.ts";
 import { listing, type Problem, problemsOf } from "./check.ts";
 import { BadArchive, FAULTS, withArchive } from "./zip.ts";
 
@@ -88,8 +88,6 @@ interface Facts {
   /** The seller's answer to the possible matches. */
   different?: boolean;
   propertyId?: string;
-  /** The seller asked for complete rows to be checked at once. */
-  send?: boolean;
 }
 
 async function make(trx: Trx, run: Run, line: number, pictures: Picture[]): Promise<boolean> {
@@ -134,12 +132,6 @@ async function make(trx: Trx, run: Run, line: number, pictures: Picture[]): Prom
       state: "checking",
     });
     await enqueue(trx, mediaJob("photo"), { mediaId: file.id });
-  }
-  if (facts.send) {
-    // A row that lacks something stays a draft. It is refused before anything is written.
-    await submitOffer(trx, person, offerId).catch((error) => {
-      if (!(error instanceof AppError)) throw error;
-    });
   }
   await trx
     .updateTable("listingImportRow")

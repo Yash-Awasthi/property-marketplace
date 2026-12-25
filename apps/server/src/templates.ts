@@ -261,7 +261,7 @@ export function noticeText(template: string, language: string): string {
 }
 export const TEMPLATES = Object.keys(TEXTS);
 
-/** Notices that also go out by SMS or email without asking, by the owner's decision D-08. */
+/** Notices that also go out by SMS or email without asking. */
 export const DIRECT: ReadonlySet<string> = new Set([
   "enquiry_first",
   "availability_ask",

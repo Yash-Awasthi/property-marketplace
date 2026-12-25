@@ -127,7 +127,7 @@ build() {
   set -a
   . /etc/marketplace/web.env
   set +a
-  API_URL=http://127.0.0.1:4300 pnpm --filter web build
+  API_URL=http://127.0.0.1:4300 BUILD_ID="$id" pnpm --filter web build
   chown -R marketplace: apps/web/.next
   rm "/root/release-$id.tar.gz"
 }

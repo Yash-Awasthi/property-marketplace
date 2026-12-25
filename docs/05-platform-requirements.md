@@ -95,7 +95,7 @@ Default order (start): match to the search, checks passed, how recently availabi
 
 ## 8. Advanced features
 
-These complete the 54 features in the product plan.
+These complete the features above.
 
 | ID       | Feature | Requirement                                         | Acceptance test                                                                                                                               |
 | -------- | ------- | --------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |

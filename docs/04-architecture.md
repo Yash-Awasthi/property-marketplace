@@ -298,7 +298,7 @@ Next.js image optimisation is not used on the server. Images are prepared by the
 
 ## 10. Law built into the system
 
-This maps the plan's compliance list to controls. A lawyer must confirm it.
+This maps the legal duties to controls. A lawyer must confirm it.
 
 | Duty                                                     | Control                                                                                            | Evidence kept                          |
 | -------------------------------------------------------- | -------------------------------------------------------------------------------------------------- | -------------------------------------- |

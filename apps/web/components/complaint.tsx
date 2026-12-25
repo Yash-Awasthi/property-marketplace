@@ -26,6 +26,8 @@ export interface ComplaintReply {
   resolvedAt: string | null;
   outcome: string | null;
   aboutDecision?: string | null;
+  /** False when a changed decision could not be taken back any more. */
+  undone?: boolean;
   replies: { body: string; createdAt: string; fromStaff: boolean }[];
   appeal: { reason: string; outcome: string | null; createdAt: string; decidedAt: string | null } | null;
   canAdd?: boolean;
@@ -44,6 +46,14 @@ const UNDONE: Record<string, [en: string, hi: string]> = {
   ],
   "property.freeze": ["The freeze has ended.", "संपत्ति पर लगी रोक हट गई है।"],
 };
+const TOO_LATE: [en: string, hi: string] = [
+  "It could not be put back, because it was removed or closed in the meantime. A photo can be sent again.",
+  "इसे वापस नहीं लाया जा सका, क्योंकि इस बीच इसे हटाया या बंद किया जा चुका है। फ़ोटो दोबारा भेजी जा सकती है।",
+];
+
+/** What came of a changed decision. A removed file is always asked for again. */
+const afterChange = ({ aboutDecision, undone }: ComplaintReply) =>
+  undone || aboutDecision === "media.remove" ? UNDONE[aboutDecision ?? ""] : aboutDecision ? TOO_LATE : undefined;
 
 const DESKS: Record<"urgent" | "complaints" | "appeals", [en: string, hi: string]> = {
   urgent: ["Urgent desk", "तुरंत कार्रवाई वाली टीम"],
@@ -73,6 +83,7 @@ export function InCharge({
 export function ComplaintView({ lang, complaint }: { lang: Language; complaint: ComplaintReply }) {
   const t = pick(lang);
   const answered = complaint.replies.some((reply) => reply.fromStaff);
+  const after = complaint.appeal?.outcome === "changed" && afterChange(complaint);
   return (
     <div className={ui.stack}>
       <dl className={ui.facts}>
@@ -133,9 +144,7 @@ export function ComplaintView({ lang, complaint }: { lang: Language; complaint: 
           {complaint.appeal.outcome
             ? statusName(lang, complaint.appeal.outcome)
             : t("a different reviewer is deciding", "दूसरा जाँचकर्ता फ़ैसला करेगा")}
-          {complaint.appeal.outcome === "changed" && UNDONE[complaint.aboutDecision ?? ""] && (
-            <> {t(...UNDONE[complaint.aboutDecision ?? ""]!)}</>
-          )}
+          {after && <> {t(...after)}</>}
         </p>
       )}
     </div>

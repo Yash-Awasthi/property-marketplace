@@ -1,9 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { pick } from "@/lib/pick";
 import { forgetRecent, recent, remember, type Seen } from "@/lib/recent";
 import type { Language } from "@/lib/site";
-import { pick } from "@/lib/text";
 import styles from "./similar.module.css";
 import ui from "./ui.module.css";
 

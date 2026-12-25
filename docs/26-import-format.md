@@ -24,7 +24,7 @@ One CSV file in UTF-8, with or without the byte order mark, separated by commas 
 
 ## What happens
 
-The test run stores the file and names every problem of every row. Rows without problems run after the seller agrees to the public exact place. Each becomes a draft through the same steps as a listing typed in. If the seller chose it at the start, a row that has everything a listing needs is sent for checks at once. The others are sent by the seller, after what is missing is added, such as the paper that proves the right to offer it. No listing skips a check. Two files run at a time, one of each office. A possible match waits for the seller's answer.
+The test run stores the file and names every problem of every row. Rows without problems run after the seller agrees to the public exact place. Each becomes a draft through the same steps as a listing typed in. It is sent for checks by the seller, after the paper that proves the right to offer it is added, so no listing skips a check. Two files run at a time, one of each office. A possible match waits for the seller's answer.
 
 The archive holds pictures only, up to 1 GB, 5,000 files and 25 MB each, without folders that lead outside, links, passwords or other archives. Pictures count for the storage of the account like any other.
 

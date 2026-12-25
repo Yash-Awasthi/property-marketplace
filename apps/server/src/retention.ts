@@ -97,7 +97,7 @@ const RECORD = "Proof of what staff decided and who approved it.";
 const NOBODY = "Nothing about a person.";
 
 /**
- * How long every table keeps its rows (master plan, section 3.7). A row goes before the rows it refers to,
+ * How long every table keeps its rows. A row goes before the rows it refers to,
  * so the order matters. A new table must be added here, or a test fails.
  */
 export const RULES: Record<keyof DB, Rule> = {
