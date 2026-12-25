@@ -79,7 +79,7 @@ The commands are in the [deploy folder](../deploy/README.md#restore-on-another-m
 1. Move the present `DATA_KEY` to `DATA_KEYS_OLD` and set a new one. Do the same with `HASH_KEY` and `HASH_KEYS_OLD`. Restart the API and worker.
 2. Take a backup, then run `manage rotate`. Run it again until all four numbers are 0.
 3. Empty `DATA_KEYS_OLD`. Keep the old key offline for `BACKUP_DAYS`, because older backups still need it.
-4. Keep `HASH_KEYS_OLD` while owners still have broker requests to answer.
+4. Keep `HASH_KEYS_OLD` while owners still have broker requests to answer, for 14 days because of open invitations, and until each partner program has used its key once since the change. A key that was not used by then stops working and must be made again. Those still waiting have a `shown` of 9 letters in `partner_key`, the others 10.
 
 ### Legal order
 

@@ -106,7 +106,7 @@ Each outside service sits behind one small interface, with a free version for de
 | SMS and email codes | Shown in a local inbox, never in production | Registered SMS sender and email service       |
 | Identity check      | Manual staff review of a test document      | Licensed identity provider                    |
 | Address lookup | Locality list and map pin | The same list with official codes |
-| Calls | Direct connection between browsers, or our relay with passwords that last a few hours | A server to run the relay |
+| Calls | Direct connection between browsers, or our relay with passwords that last 10 minutes and are renewed during a call | A server to run the relay |
 | Video | MP4 and MOV as uploaded | The same, or smaller copies by FFmpeg or a video service |
 | File storage | A folder | An S3-compatible store in India |
 | Payments            | The payment company's test mode             | Licensed payment company                      |

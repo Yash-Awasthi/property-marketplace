@@ -112,7 +112,7 @@ Status: draft 2, 24 December 2026. Matches the code in `apps/server/src/modules`
 | POST `/conversations/{id}/visits` | Signed in | Propose a visit |
 | GET `/conversations/{id}` | Signed in | One chat with its offer and visits |
 | GET `/conversations` | Signed in | Own chats, by state and words |
-| GET `/me/relay` | Signed in | Relay addresses with a password for a few hours, for someone with an open call |
+| GET `/me/relay` | Signed in | Relay addresses with a password for 10 minutes, for someone with an open call. A longer call asks again before it ends |
 | GET `/me/reviews` | Signed in | Reviews about oneself, and visits that can be reviewed |
 | GET `/me/visits` | Signed in | Own visits |
 | POST `/offers/{id}/conversations` | Signed in | Contact one chosen seller |
@@ -139,11 +139,11 @@ Status: draft 2, 24 December 2026. Matches the code in `apps/server/src/modules`
 | GET `/staff/incidents` | Admin | Incidents with their report times |
 | POST `/staff/incidents` | Admin | Open an incident |
 | POST `/staff/orders/{id}/decision` | Reviewer | Remove, give information, keep safe or refuse |
-| DELETE `/staff/orders/{id}/holds/{accountId}` | Reviewer | End a hold. Not by the one who recorded the order |
+| DELETE `/staff/orders/{id}/holds/{accountId}` | Reviewer | End a hold. Not by the one who recorded the order, nor by a person the order concerns |
 | POST `/staff/orders/{id}/holds` | Reviewer | Keep one more person's records |
 | GET `/staff/orders` | Reviewer | Legal orders. With all=true also finished ones |
 | POST `/staff/orders` | Reviewer | Record a legal order |
-| POST `/staff/security-events` | Admin | Security events of one person, with a recorded reason |
+| POST `/staff/security-events` | Admin | Security events of one person, with a recorded reason. 200 at a time, newest first. `before` takes `next` of the page before |
 
 ### Identity
 
@@ -195,7 +195,7 @@ Status: draft 2, 24 December 2026. Matches the code in `apps/server/src/modules`
 
 | Request | Who | Purpose |
 | --- | --- | --- |
-| GET `/prices` | Anyone | Asking price for each square foot by locality |
+| GET `/prices` | Anyone | Asking price for each square foot by locality, and registered prices by place, 100 at a time with `page` |
 
 ### Leads
 
@@ -408,7 +408,7 @@ Status: draft 2, 24 December 2026. Matches the code in `apps/server/src/modules`
 | --- | --- | --- |
 | POST `/decisions/{id}/appeal` | Signed in, also banned | Ask for a second look at a decision about one's own photo, review or property. If the second reviewer changes it, the decision is undone |
 | POST `/staff/access` | Reviewer | Open one private item for a named case, for a limited time |
-| POST `/staff/accounts/{id}/action` | Reviewer | Restrict a person, lift it, or ask for a ban or its end |
+| POST `/staff/accounts/{id}/action` | Reviewer | Restrict a person, lift it, or ask for a ban or its end. To restrict someone of the staff, an administrator asks and a second one approves |
 | GET `/staff/accounts/{id}/payments` | Admin | Payments of a person, for a refund |
 | POST `/staff/accounts/find` | Reviewer, Support | Find one person by exact contact, with a recorded reason |
 | POST `/staff/approvals/{id}` | Reviewer | Approve or refuse what a colleague asked for |
@@ -447,7 +447,7 @@ Status: draft 2, 24 December 2026. Matches the code in `apps/server/src/modules`
 | POST `/staff/properties/{id}/action` | Reviewer | Freeze a disputed property or release it |
 | GET `/staff/properties/{id}` | Reviewer, Support | All about a property: offers, checks, photos, reports and history |
 | DELETE `/staff/queues/{name}/{id}/claim` | Staff | Give a case back |
-| POST `/staff/queues/{name}/{id}/claim` | Staff | Take a case, for an hour |
+| POST `/staff/queues/{name}/{id}/claim` | Staff | Take a case, for 20 minutes |
 | GET `/staff/queues/{name}` | Staff | One work list, the most urgent first |
 | GET `/staff/queues` | Reviewer, Support | How much waits in each list |
 | GET `/staff/restrictions` | Reviewer | Restrictions that a second reviewer should look at |
@@ -475,13 +475,13 @@ Status: draft 2, 24 December 2026. Matches the code in `apps/server/src/modules`
 | Request | Who | Purpose |
 | --- | --- | --- |
 | POST `/complaints/{number}/additions` | Anyone | Add words or files to a report until the decision |
-| POST `/complaints/{number}/appeal` | Signed in | Ask for a second look at the decision. A reporter without an account sends the report code |
+| POST `/complaints/{number}/appeal` | Signed in | Ask for a second look at the decision. Only for the side the decision went against. A reporter without an account sends the report code |
 | GET `/complaints/{number}` | Anyone | Follow a report, with its number and code or signed in |
 | POST `/complaints` | Anyone. About a message: signed in | Report something |
 | POST `/me/appeal` | Signed in, also banned | Ask for a second look at a ban or restriction |
 | GET `/me/complaints` | Signed in | Own reports |
 | POST `/offers/{id}/appeal` | Signed in | Ask for a second look at the removal of an own offer |
-| POST `/staff/complaints/{number}/appeal-decision` | Reviewer | Decide an appeal. Not by the first reviewer |
+| POST `/staff/complaints/{number}/appeal-decision` | Reviewer | Decide an appeal. Not by the first reviewer, nor by a person the report concerns. What an order removed stays removed |
 | POST `/staff/complaints/{number}/decision` | Reviewer | Decide a report, also for others that say the same |
 | POST `/staff/complaints/{number}/lower` | Reviewer | Say that a report was marked as too urgent |
 | POST `/staff/complaints/{number}/reply` | Reviewer, Support | Answer the reporter |
