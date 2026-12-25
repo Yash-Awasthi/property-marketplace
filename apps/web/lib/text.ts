@@ -223,6 +223,7 @@ export const missingText = label({
   available_from: ["Available from", "कब से उपलब्ध"],
   notice_period: ["Notice period", "नोटिस की अवधि"],
   tribal_land: ["Answer about tribal ownership", "आदिवासी मालिकाना का जवाब"],
+  bedrooms: ["Number of bedrooms", "बेडरूम की संख्या"],
   photos: ["Photos", "फ़ोटो"],
   authority: ["Right to offer", "बेचने या देने का अधिकार"],
   identity: ["Identity check", "पहचान की जाँच"],

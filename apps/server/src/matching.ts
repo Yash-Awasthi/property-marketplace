@@ -477,7 +477,12 @@ export async function refuseWrongPlace(trx: Trx, place: Place, input: PropertyIn
 }
 
 /** Only an open project with a public page, close enough to the pin. */
-async function refuseFarProject(trx: Trx, input: PropertyInput, projectId: string, path: string) {
+async function refuseFarProject(
+  trx: Trx,
+  input: { longitude: number; latitude: number },
+  projectId: string,
+  path: string,
+) {
   const project = await trx
     .selectFrom("property")
     .where("id", "=", projectId)
@@ -624,6 +629,17 @@ async function joinOrAdd(trx: Trx, person: Person, input: PropertyInput, differe
   }
   return { propertyId: id, joined: false };
 }
+
+/** For an offer added to a known property, where the facts with the project are not sent. */
+export const takeProject = bySystem(async (trx: Trx, propertyId: string, projectId: string) => {
+  const at = await trx
+    .selectFrom("property")
+    .where("id", "=", propertyId)
+    .select(["latitude", "longitude"])
+    .executeTakeFirstOrThrow();
+  await refuseFarProject(trx, at, projectId, "");
+  await joinProject(trx, propertyId, projectId);
+});
 
 /** A record from before its project was named takes it now. One that is set stays. */
 async function joinProject(trx: Trx, propertyId: string, projectId: string) {

@@ -47,6 +47,8 @@ export async function create(app: FastifyInstance) {
         sellerRole: z.enum(SELLER_ROLES),
         property: propertyInput.optional(),
         propertyId: z.uuid().optional(),
+        /** Beside a property id: the project the seller says it belongs to. */
+        projectId: z.uuid().optional(),
         /** The seller has seen the possible matches and says this is another place. */
         different: z.boolean().default(false),
         terms: terms.partial().default({}),

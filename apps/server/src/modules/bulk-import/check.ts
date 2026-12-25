@@ -11,6 +11,8 @@ import {
   propertyInput,
   refuseWrongPlace,
 } from "../../matching.ts";
+import { fullName } from "../../names.ts";
+import { HOMES, UNITS } from "../../settings.ts";
 import { INTENTS, OPEN, SELLER_ROLES, terms } from "../offers.ts";
 import { columnOf, type Line } from "./columns.ts";
 import type { Archive } from "./zip.ts";
@@ -84,6 +86,9 @@ export async function checkLine(trx: Trx, accountId: string, line: Line, seen: S
   if (id) property.localityId = id;
   const parsed = listing.safeParse(line.facts);
   const problems = parsed.success ? [] : shapeProblems(parsed.error);
+  if (HOMES.has(String(property.type)) && property.bedrooms === undefined) {
+    problems.push(problem("property.bedrooms", { code: "needed" }));
+  }
   if (!id) {
     const rest = problems.filter((found) => found.field !== "property.localityId");
     return [problem("property.localityId", { code: line.place ? "place" : "needed" }), ...rest];
@@ -94,7 +99,10 @@ export async function checkLine(trx: Trx, accountId: string, line: Line, seen: S
     const place = await findListingPlace(trx, id);
     await refuseWrongPlace(trx, place, input.data, "property.");
     const intent = String(line.facts.intent);
-    const keys = identityKeys(input.data, place).map(({ key }) => `${intent}|${key}`);
+    const { identity } = input.data;
+    // Homes with one number in buildings or streets of other names are not twice in the file.
+    const name = fullName((UNITS.has(input.data.type) ? identity.building : identity.street) ?? "");
+    const keys = identityKeys(input.data, place).map(({ key }) => `${intent}|${key}|${name}`);
     const twice = keys.some((key) => seen.has(key));
     for (const key of keys) seen.add(key);
     const { exact } = await findMatches(trx, input.data, place, { path: "property." });

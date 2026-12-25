@@ -4,8 +4,15 @@ export const settings = {
   adverts: { viewPaise: 10 },
   /** Our own state decides between one tax and two halves. The percent for adverts needs the word of an accountant. */
   tax: { homeState: "CG", advertPercent: 18 },
-  /** The text a seller agrees to before the exact place is public (PUBLIC_PLACE in the website). */
+  /** The version of the text a seller agrees to before the exact place is public. */
   publicPlaceText: "1",
+  /** Its words. A version that anyone agreed to stays here, so that it can be shown later. */
+  publicPlaceWords: {
+    "1": {
+      en: "Yes, show the exact place to everybody while the offer is public. Flat numbers stay private.",
+      hi: "हाँ, प्रस्ताव के सार्वजनिक रहने तक ठीक जगह सबको दिखाएँ। फ़्लैट नंबर निजी रहते हैं।",
+    },
+  },
   pinReviewKm: 1,
   pinRefuseKm: 10,
   matchMetres: { land: 200, building: 50 },
@@ -123,6 +130,8 @@ export const settings = {
 
 export const LAND = new Set(["plot", "farmland"]);
 export const UNITS = new Set(["flat", "commercial_unit"]);
+/** Types that must name their bedrooms. A studio has 0. */
+export const HOMES = new Set(["flat", "home"]);
 /** Photos that left the site but may be evidence. Their files wait in the held folder. */
 export const KEPT_FILES = ["removed_by_order", "kept_aside"];
 

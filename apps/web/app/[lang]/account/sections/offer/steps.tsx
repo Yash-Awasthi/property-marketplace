@@ -1,9 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { Problem } from "@/components/forms";
+import { Problem, Waiting } from "@/components/forms";
 import ui from "@/components/ui.module.css";
-import { useAction } from "@/components/use";
+import { useAction, useConsent } from "@/components/use";
 import { api } from "@/lib/api";
 import { day } from "@/lib/format";
 import type { Language } from "@/lib/site";
@@ -73,6 +73,7 @@ const PLACE: Record<string, string> = {
   photos: "media",
   authority: "proof",
   identity: "proof",
+  bedrooms: "property",
 };
 
 export function Submit({
@@ -124,24 +125,19 @@ export function Submit({
   );
 }
 
-/** The version of the text beside the box. The server knows it as settings.publicPlaceText. */
-const PUBLIC_PLACE = "1";
-
 /** For drafts made before this question was asked while listing. */
 function PublicPlace({ lang, id, reload }: { lang: Language; id: string; reload: () => void }) {
   const t = pick(lang);
   const [agreed, setAgreed] = useState(false);
   const { busy, error, run } = useAction();
+  const consent = useConsent();
+  if (!consent.data) return <Waiting error={consent.error} lang={lang} retry={consent.reload} />;
+  const { version, [lang]: words } = consent.data.publicPlace;
   return (
     <div className={ui.stack}>
       <label className={ui.tick}>
         <input type="checkbox" checked={agreed} onChange={(event) => setAgreed(event.target.checked)} />
-        <span>
-          {t(
-            "Yes, show the exact place to everybody while this offer is public. The flat number stays private.",
-            "हाँ, प्रस्ताव के सार्वजनिक रहने तक ठीक जगह सबको दिखाएँ। फ़्लैट नंबर निजी रहता है।",
-          )}
-        </span>
+        <span>{words}</span>
       </label>
       <Problem error={error} lang={lang} />
       <button
@@ -150,7 +146,7 @@ function PublicPlace({ lang, id, reload }: { lang: Language; id: string; reload:
         disabled={busy || !agreed}
         onClick={() =>
           run(async () => {
-            await api(`/offers/${id}/public-place`, { method: "POST", body: { publicPlace: PUBLIC_PLACE } });
+            await api(`/offers/${id}/public-place`, { method: "POST", body: { publicPlace: version } });
             reload();
           })
         }

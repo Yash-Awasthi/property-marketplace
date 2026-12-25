@@ -43,7 +43,7 @@ export function EditProperty({
   const t = pick(lang);
   const [shown, setShown] = useState(false);
   return (
-    <section className={ui.section}>
+    <section className={ui.section} id="property">
       <h2>{t("Address, pin and area", "पता, निशान और क्षेत्रफल")}</h2>
       <p className={ui.lead}>
         {t(
@@ -81,6 +81,7 @@ function Form({ lang, offer, onSaved }: { lang: Language; offer: SellerOffer; on
   const [pinCode, setPinCode] = useState(offer.pinCode);
   const [size, setSize] = useState(String(stored.value));
   const [unit, setUnit] = useState(stored.unit);
+  const [bedrooms, setBedrooms] = useState(String(offer.bedrooms ?? ""));
   const [pin, setPin] = useState<{ at: Spot; from: "map" | "device"; placed: boolean }>({
     at: centre,
     from: "map",
@@ -100,6 +101,7 @@ function Form({ lang, offer, onSaved }: { lang: Language; offer: SellerOffer; on
     ...(address.trim() !== offer.typedAddress && { typedAddress: address.trim() }),
     ...(pinCode.trim() !== offer.pinCode && { pinCode: pinCode.trim() }),
     ...((sizeNumber !== stored.value || unit !== stored.unit) && { area: { value: sizeNumber, unit } }),
+    ...(bedrooms && Number(bedrooms) !== offer.bedrooms && { bedrooms: Number(bedrooms) }),
     ...(pinMoved && { longitude: pin.at[0], latitude: pin.at[1], locationFrom: pin.from }),
     ...(JSON.stringify(boundary) !== JSON.stringify(cornersOf(offer)) && {
       boundary: boundary.length ? boundary : null,
@@ -188,6 +190,25 @@ function Form({ lang, offer, onSaved }: { lang: Language; offer: SellerOffer; on
           )}
         </Field>
       </div>
+      {(offer.type === "flat" || offer.type === "home") && (
+        <Field
+          label={t("Bedrooms", "बेडरूम")}
+          help={t("0 for a studio", "स्टूडियो के लिए 0")}
+          fault={error?.fields.bedrooms}
+        >
+          {(field) => (
+            <input
+              {...field}
+              className={ui.input}
+              type="number"
+              min={0}
+              max={50}
+              value={bedrooms}
+              onChange={(event) => setBedrooms(event.target.value)}
+            />
+          )}
+        </Field>
+      )}
       <PinStep
         lang={lang}
         centre={centre}
