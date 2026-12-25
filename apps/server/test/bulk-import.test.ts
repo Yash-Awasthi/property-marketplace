@@ -503,3 +503,15 @@ test("listings of an office need the right for them, also while the file waits",
   await t.owner.query("update offer set seller_id = $2 where seller_id = $1", [allowed.id, boss.id]);
   expect((await allowed.post(`/imports/${shared}/undo`)).body.code).toBe("OFFICE_RIGHT");
 });
+
+test("a place of a common name is found by its district", async () => {
+  await t.owner.query(
+    `insert into locality (official_code, kind, state_code, district, name_en, latitude, longitude, search_keys)
+     select 'test-rampur-' || n, 'locality', state_code, 'District ' || n, 'Rampur', latitude, longitude, 'rmpr'
+     from locality, generate_series(1, 25) n where name_en = 'Shankar Nagar' and district = 'Raipur'`,
+  );
+  const who = await t.signIn("Common name");
+  const sent = await send(who, csv([await home({ place: "Rampur", district: "District 25" })]));
+  const [row] = (await seen(who, sent.body.id)).rows;
+  expect(row.problems.map((problem: { field: string }) => problem.field)).not.toContain("property.localityId");
+});

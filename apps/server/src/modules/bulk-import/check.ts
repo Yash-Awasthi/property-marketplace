@@ -1,5 +1,6 @@
 /** The test run: every problem of every row, and nothing else changes. */
 import { z } from "zod";
+import { asSystem } from "../../acting.ts";
 import { sql, type Trx } from "../../db.ts";
 import { AppError } from "../../errors.ts";
 import { problemOf } from "../../http.ts";
@@ -11,7 +12,7 @@ import {
   propertyInput,
   refuseWrongPlace,
 } from "../../matching.ts";
-import { fullName } from "../../names.ts";
+import { fullName, numberKey } from "../../names.ts";
 import { HOMES, UNITS } from "../../settings.ts";
 import { INTENTS, OPEN, SELLER_ROLES, terms } from "../offers.ts";
 import { columnOf, type Line } from "./columns.ts";
@@ -71,6 +72,9 @@ export async function placeId(trx: Trx, name: string, district?: string): Promis
     .where(holdsProperties)
     .where(sql<boolean>`(official_code = ${name} or lower(name_en) = lower(${name}) or name_hi = ${name})`)
     .select(["id", "district"])
+    // Many places share a name, so those of the named district come first.
+    .orderBy(sql`lower(district) = lower(${district ?? ""})`, "desc")
+    .orderBy("id")
     .limit(20)
     .execute();
   // A place of another district is still found when it is the only one, so that the district is named as wrong.
@@ -79,13 +83,36 @@ export async function placeId(trx: Trx, name: string, district?: string): Promis
   return fitting.length === 1 ? fitting[0]!.id : null;
 }
 
+/** The open project of this RERA number or name, when only one fits. */
+async function projectId(trx: Trx, value: string): Promise<string | null> {
+  const rows = await asSystem(() =>
+    trx
+      .selectFrom("property")
+      .where("type", "=", "project")
+      .where("status", "=", "open")
+      .where(
+        sql<boolean>`(lower(project_name) = lower(${value}) or exists (select 1 from property_identity i
+          where i.property_id = property.id and i.kind = 'rera_project' and split_part(i.key, '|', 3) = ${numberKey(value)}))`,
+      )
+      .select("id")
+      .limit(2)
+      .execute(),
+  );
+  return rows.length === 1 ? rows[0]!.id : null;
+}
+
 /** `seen` holds the places of the earlier rows of the file, which the listing would be refused for. */
 export async function checkLine(trx: Trx, accountId: string, line: Line, seen: Set<string>): Promise<Problem[]> {
   const property = line.facts.property as Record<string, unknown>;
   const id = await placeId(trx, line.place, property.district as string | undefined);
   if (id) property.localityId = id;
+  const project = property.projectId as string | undefined;
+  const found = project ? await projectId(trx, project) : null;
+  if (found) property.projectId = found;
+  else delete property.projectId;
   const parsed = listing.safeParse(line.facts);
   const problems = parsed.success ? [] : shapeProblems(parsed.error);
+  if (project && !found) problems.push(problem("property.projectId", { code: "wrong_choice" }));
   if (HOMES.has(String(property.type)) && property.bedrooms === undefined) {
     problems.push(problem("property.bedrooms", { code: "needed" }));
   }
