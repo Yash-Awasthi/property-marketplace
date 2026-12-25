@@ -34,3 +34,8 @@ create index campaign_offer              on campaign (offer_id);
 -- Figures that are asked every minute.
 create index media_checking              on media (created_at) where state = 'checking';
 create index notification_created        on notification (created_at);
+
+-- All that a map of a wide area needs, so that the rows themselves are not read.
+create index search_row_map on search_row (intent, square)
+  include (latitude, longitude, exact_place, low, high, sellers, type, bedrooms, area_sqft, property_id);
+drop index search_row_square;
