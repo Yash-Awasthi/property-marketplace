@@ -7,12 +7,14 @@ import { asAccount, now, sql, type Trx } from "../db.ts";
 import { AppError } from "../errors.ts";
 import { change, idParam, type Person, signedIn, staff } from "../http.ts";
 import { notify } from "../notify.ts";
+import { exactTime, page } from "../pages.ts";
 import { sellerChanged } from "../public-change.ts";
 import { setStatus } from "../publishing.ts";
 import { recordSecurity } from "../security.ts";
 import { settings } from "../settings.ts";
 import { type AfterCommit, keepForOrder } from "../take-down.ts";
 
+const SECURITY_PAGE = 200;
 const reason = z.string().trim().min(5).max(2000);
 const past = z.iso.datetime({ offset: true }).transform((text, ctx) => {
   const date = new Date(text);
@@ -448,17 +450,33 @@ export async function duties(app: FastifyInstance) {
 
   app.post("/staff/security-events", async (request) => {
     staff(request, "admin");
-    const body = z.strictObject({ accountId: z.uuid(), reason }).parse(request.body);
+    const body = z
+      .strictObject({
+        accountId: z.uuid(),
+        reason,
+        /** `next` of the page before: the time and number of its last event. */
+        before: z
+          .string()
+          .regex(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{6}Z_\d{1,18}$/)
+          .optional(),
+      })
+      .parse(request.body);
+    const [at, number] = body.before?.split("_") ?? [];
     return change(request, async (trx, person) => {
       await audit(trx, person.id, "security.read", { type: "account", id: body.accountId }, body.reason);
-      const items = await trx
+      const rows = await trx
         .selectFrom("securityEvent")
         .where("accountId", "=", body.accountId)
+        .$if(at !== undefined, (query) =>
+          query.where(sql<boolean>`(recorded_at, id) < (${at}::timestamptz, ${number}::bigint)`),
+        )
         .select(["kind", "address", "device", "details", "recordedAt"])
+        .select([sql<string>`id::text`.as("id"), exactTime("recordedAt").as("cursorAt")])
         .orderBy("recordedAt", "desc")
-        .limit(200)
+        .orderBy("id", "desc")
+        .limit(SECURITY_PAGE + 1)
         .execute();
-      return { items };
+      return page(rows, SECURITY_PAGE);
     });
   });
 

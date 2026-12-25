@@ -44,6 +44,11 @@ export const time = (value: string | Date, lang: Language) => date(value, lang, 
 export const dayTime = (value: string | Date, lang: Language) =>
   date(value, lang, { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
 
+/** What a date and time field shows for this moment. Such fields are in India time on every device. */
+export const fieldTime = (value: Date) => new Date(value.getTime() + 330 * 60_000).toISOString().slice(0, 16);
+/** The moment that was typed into such a field. */
+export const typedTime = (text: string) => new Date(`${text}+05:30`).toISOString();
+
 export function distance(metres: number, lang: Language): string {
   if (metres < 950) return `${Math.round(metres / 10) * 10} ${lang === "hi" ? "मी." : "m"}`;
   return `${(metres / 1000).toLocaleString("en-IN", { maximumFractionDigits: 1 })} ${lang === "hi" ? "कि.मी." : "km"}`;

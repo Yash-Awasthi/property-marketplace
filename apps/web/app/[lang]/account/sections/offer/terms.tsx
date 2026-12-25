@@ -6,6 +6,7 @@ import ui from "@/components/ui.module.css";
 import { useAction, useKept } from "@/components/use";
 import { api } from "@/lib/api";
 import { isBusiness } from "@/lib/commercial";
+import { type Edits, withEdits } from "@/lib/edits";
 import { money, parseMoney } from "@/lib/format";
 import type { Language } from "@/lib/site";
 import { pick } from "@/lib/text";
@@ -27,7 +28,7 @@ export function Terms({
   const t = pick(lang);
   const rent = offer.intent === "rent";
   const business = rent && isBusiness(offer.type);
-  const [form, setForm, forget] = useKept(`terms:${offer.id}:${offer.version}`, {
+  const stored = {
     price: typed(offer.pricePaise),
     deposit: typed(offer.depositPaise),
     maintenance: typed(offer.maintenancePaise),
@@ -38,12 +39,15 @@ export function Terms({
     increase: offer.yearlyIncreasePercent === null ? "" : String(offer.yearlyIncreasePercent),
     description: offer.description,
     tribalLand: offer.tribalLand,
-  });
+  };
+  // A new version of the offer takes away only what was typed over a term that it changed.
+  const [edits, setEdits] = useKept<Edits>(`terms:${offer.id}`, {});
+  const form = withEdits(stored, edits);
   const [saved, setSaved] = useState(false);
   const { busy, error, run } = useAction();
   const set = (key: keyof typeof form, value: string) => {
     setSaved(false);
-    setForm((old) => ({ ...old, [key]: value }));
+    setEdits((old) => ({ ...old, [key]: { from: stored[key], to: value } }));
   };
   const names: Record<Amount, string> = {
     price: rent ? t("Rent a month", "किराया प्रति माह") : t("Price", "कीमत"),
@@ -135,7 +139,7 @@ export function Terms({
       }),
     );
     if (next) {
-      forget();
+      setEdits({});
       setSaved(true);
       onSaved(next);
     }

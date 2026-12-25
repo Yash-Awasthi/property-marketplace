@@ -273,3 +273,39 @@ test("nobody whom an order concerns ends a hold of it", async () => {
   expect(own.body.code).toBe("NOT_ALLOWED");
   expect((await two.delete(`${holds}/${concerned.id}`)).status).toBe(204);
 });
+
+test("security events are read page by page to the first, without a gap or a repeat", async () => {
+  const admin = await t.signIn("Reads long logs");
+  await t.makeStaff(admin.id, "admin");
+  const person = await t.signIn("Attacked");
+  // Many share one moment, so the time alone would not tell where a page ended.
+  await t.owner.query(
+    `insert into security_event (kind, account_id, details, recorded_at)
+     select 'code_wrong', $1, jsonb_build_object('n', n), now() - make_interval(hours => 1 + n / 150) from generate_series(1, 450) as n`,
+    [person.id],
+  );
+  const read = (before?: string) =>
+    admin.post("/staff/security-events", {
+      accountId: person.id,
+      reason: "When did it begin",
+      ...(before && { before }),
+    });
+  const seen: string[] = [];
+  const sizes: number[] = [];
+  let next: string | null = "";
+  while (next !== null) {
+    const { status, body }: { status: number; body: { items: { id: string }[]; next: string | null } } =
+      await read(next);
+    expect(status).toBe(200);
+    seen.push(...body.items.map((item) => item.id));
+    sizes.push(body.items.length);
+    next = body.next;
+  }
+  const { rows } = await t.owner.query(
+    "select id::text from security_event where account_id = $1 order by recorded_at desc, id desc",
+    [person.id],
+  );
+  expect(seen).toEqual(rows.map((row) => row.id));
+  expect(sizes).toEqual([200, 200, rows.length - 400]);
+  expect((await read("yesterday")).status).toBe(400);
+});

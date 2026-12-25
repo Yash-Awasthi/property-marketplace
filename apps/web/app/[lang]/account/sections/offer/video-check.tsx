@@ -5,7 +5,7 @@ import { Badge, Field, Problem, toneOf } from "@/components/forms";
 import ui from "@/components/ui.module.css";
 import { useAction, useLoad } from "@/components/use";
 import { api } from "@/lib/api";
-import { day, dayTime } from "@/lib/format";
+import { day, dayTime, typedTime } from "@/lib/format";
 import type { Language } from "@/lib/site";
 import { checkName, pick, statusName } from "@/lib/text";
 import type { LiveCheck, OwnOffer } from "@/lib/types";
@@ -213,7 +213,7 @@ function Times({ lang, path, done }: { lang: Language; path: string; done: () =>
   const send = async (event: FormEvent) => {
     event.preventDefault();
     const sent = await run(async () => {
-      await api(path, { method: "POST", body: { times: chosen.map((time) => new Date(time).toISOString()) } });
+      await api(path, { method: "POST", body: { times: chosen.map(typedTime) } });
       return true;
     });
     if (sent) done();
@@ -230,6 +230,7 @@ function Times({ lang, path, done }: { lang: Language; path: string; done: () =>
               ? t(`Another time (${index + 1}), if you like`, `चाहें तो एक और समय (${index + 1})`)
               : t("A time that suits you", "आपके लिए ठीक समय")
           }
+          help={index ? undefined : t("In India time", "भारतीय समय में")}
           fault={index ? undefined : fault}
         >
           {(field) => (

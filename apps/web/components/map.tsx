@@ -96,7 +96,7 @@ export function PlaceMap(props: Props) {
           return setState("none");
         }
         made = create(holder, {
-          center,
+          center: latest.current.center,
           zoom,
           minZoom: MIN_ZOOM,
           maxZoom: MAX_ZOOM,
@@ -130,11 +130,13 @@ export function PlaceMap(props: Props) {
   }, []);
 
   const [lng, lat] = center;
+  // Also once the map is ready, for a place that changed while it loaded.
   useEffect(() => {
+    if (!ready) return;
     const view = map.current?.view();
     if (view && (Math.abs(view.center[0] - lng) > 1e-6 || Math.abs(view.center[1] - lat) > 1e-6))
       map.current?.move([lng, lat], view.zoom);
-  }, [lng, lat]);
+  }, [ready, lng, lat]);
 
   useEffect(() => {
     if (ready) map.current?.shape(shape ?? []);

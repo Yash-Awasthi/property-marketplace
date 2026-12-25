@@ -124,6 +124,7 @@ export function ListForm({ lang }: { lang: Language }) {
   const aim = useRef<Spot | null>(null);
   const land = form.type === "plot" || form.type === "farmland";
   const unit = form.type === "flat" || form.type === "commercial_unit";
+  const bedrooms = !land && form.type !== "project" && form.type !== "commercial_unit";
   /** Its number names one place, so no seller can have another with the same one. */
   const oneEach = land || form.type === "project";
   // The pin is not stored, so after a reload it is placed again before the last step.
@@ -166,7 +167,7 @@ export function ListForm({ lang }: { lang: Language }) {
       area: { value: Number(form.areaValue.replace(/,/g, "")), unit: form.areaUnit },
       ...(form.type === "project" && form.projectName.trim() && { projectName: form.projectName }),
       ...(unit && form.projectId && { projectId: form.projectId }),
-      ...(form.bedrooms && { bedrooms: Number(form.bedrooms) }),
+      ...(bedrooms && form.bedrooms && { bedrooms: Number(form.bedrooms) }),
       ...(land && form.boundary.length > 2 && { boundary: form.boundary }),
       details,
       identity,
@@ -271,7 +272,9 @@ export function ListForm({ lang }: { lang: Language }) {
             label={t("Type", "प्रकार")}
             value={form.type}
             options={Object.keys(TYPES).map((key) => [key, typeName(lang, key)] as const)}
-            onChange={(type) => change({ type, details: {}, identity: {}, boundary: [], projectName: "" })}
+            onChange={(type) =>
+              change({ type, details: {}, identity: {}, boundary: [], projectName: "", bedrooms: "" })
+            }
           />
           <Choices
             label={t("You are the", "आप हैं")}
@@ -456,7 +459,7 @@ export function ListForm({ lang }: { lang: Language }) {
                 </select>
               )}
             </Field>
-            {!land && form.type !== "project" && form.type !== "commercial_unit" && (
+            {bedrooms && (
               <Field
                 label={t("Bedrooms", "बेडरूम")}
                 help={t("0 for a studio", "स्टूडियो के लिए 0")}

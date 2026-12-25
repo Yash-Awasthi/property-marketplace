@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError, api, looksSignedIn } from "@/lib/api";
+import { forgetChosen } from "@/lib/compare";
 import { forgetRecent } from "@/lib/recent";
 import type { Language } from "@/lib/site";
 
@@ -92,6 +93,7 @@ function draftOwner() {
 export function forgetDrafts() {
   owner = undefined;
   forgetRecent();
+  forgetChosen();
   try {
     for (const store of [localStorage, sessionStorage]) {
       for (const name of Object.keys(store)) if (name.startsWith(PREFIX)) store.removeItem(name);
