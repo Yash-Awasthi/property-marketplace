@@ -1,5 +1,6 @@
 import { Gallery } from "@/components/gallery";
 import { Scroll } from "@/components/scroll";
+import { Share } from "@/components/share";
 import ui from "@/components/ui.module.css";
 import { area, day, distance, money, priceRange } from "@/lib/format";
 import type { Language } from "@/lib/site";
@@ -101,6 +102,13 @@ export function PropertyView({ property, lang, history = null, distances = null 
               <div className={ui.row}>
                 <Save lang={lang} id={property.id} saved={property.saved} />
                 <Compare lang={lang} id={property.id} />
+                <Share
+                  lang={lang}
+                  title={titleOf(property, lang)}
+                  text={[titleOf(property, lang), area(property.areaSqft, lang, isLand(property.type)), prices[0]?.text]
+                    .filter(Boolean)
+                    .join(", ")}
+                />
               </div>
             )}
           </div>

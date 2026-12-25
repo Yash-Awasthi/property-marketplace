@@ -3,6 +3,8 @@ import { notFound, redirect } from "next/navigation";
 import { cache } from "react";
 import { JsonLd } from "@/components/json-ld";
 import { Page } from "@/components/page";
+import { RememberSeen } from "@/components/recent";
+import { Similar, type SimilarReply } from "@/components/similar";
 import { area, priceRange } from "@/lib/format";
 import { pageData, pageUrl } from "@/lib/page-data";
 import { districtName, idAtEnd, propertyPath } from "@/lib/paths";
@@ -55,6 +57,7 @@ export default async function PropertyPage({ params }: PageProps<"/[lang]/proper
   if (!property) notFound();
   // Temporary: staff can separate a merge again.
   if (property.movedTo) redirect(`/${lang}/property/${property.movedTo}`);
+  const alike = load<SimilarReply>(`/properties/${property.id}/similar`, lang).catch(() => null);
   const [history, distances] = isClosed(property)
     ? [null, null]
     : await Promise.all([
@@ -63,10 +66,15 @@ export default async function PropertyPage({ params }: PageProps<"/[lang]/proper
           ? null
           : load<Distances>(`/properties/${property.id}/distances`, lang).catch(() => null),
       ]);
+  const similar = await alike;
   const path = propertyPath(lang, property);
   return (
     <Page lang={lang} path={path.slice(lang.length + 1)}>
       <PropertyView property={property} lang={lang} history={history} distances={distances} />
+      <Similar lang={lang} data={similar} />
+      {!isClosed(property) && (
+        <RememberSeen id={property.id} path={path.slice(lang.length + 1)} name={titleOf(property, lang)} />
+      )}
       {!isClosed(property) && property.details.demonstration !== true && (
         <JsonLd
           data={structured(property, lang, titleOf(property, lang), pageUrl(lang, path.slice(lang.length + 1)))}
