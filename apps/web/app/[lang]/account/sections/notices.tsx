@@ -8,9 +8,9 @@ import { api } from "@/lib/api";
 import { dayTime } from "@/lib/format";
 import type { Language } from "@/lib/site";
 import { pick } from "@/lib/text";
-import type { Me } from "@/lib/types";
+import type { Me, Page } from "@/lib/types";
 import type { SectionProps } from "../[[...path]]/page";
-import { useShown } from "./more";
+import { MoreButton } from "./more";
 
 interface Notice {
   id: string;
@@ -39,14 +39,28 @@ const asksAvailability = ({ template, data }: Notice) =>
 export function Notices({ lang }: SectionProps) {
   const t = pick(lang);
   const me = useLoad<Me>("/me");
-  const { data, error, reload } = useLoad<{ items: Notice[]; unread: number }>("/me/notifications");
-  const { shown, more } = useShown(lang, data?.items);
+  const { data, error, reload } = useLoad<Page<Notice> & { unread: number }>("/me/notifications");
+  const [added, setAdded] = useState<Notice[]>([]);
+  // Undefined until a further page was asked for.
+  const [next, setNext] = useState<string | null>();
   const { busy, error: fault, run } = useAction();
   const staff = me.data?.roles.some((role) => ["reviewer", "support", "admin"].includes(role));
   const readAll = () =>
     run(async () => {
       await api("/me/notifications/read", { method: "POST", body: {} });
-      reload();
+      fresh();
+    });
+  const fresh = () => {
+    setAdded([]);
+    setNext(undefined);
+    reload();
+  };
+  const after = next === undefined ? data?.next : next;
+  const more = () =>
+    run(async () => {
+      const page = await api<Page<Notice>>(`/me/notifications?after=${after}`);
+      setAdded((old) => [...old, ...page.items]);
+      setNext(page.next);
     });
   return (
     <>
@@ -84,11 +98,11 @@ export function Notices({ lang }: SectionProps) {
           </p>
         )}
         <ul className={ui.items}>
-          {shown.map((item) => (
-            <NoticeRow key={item.id} lang={lang} item={item} changed={reload} />
+          {[...(data?.items ?? []), ...added].map((item) => (
+            <NoticeRow key={item.id} lang={lang} item={item} changed={fresh} />
           ))}
         </ul>
-        {more}
+        {after && <MoreButton lang={lang} busy={busy} onClick={more} />}
       </section>
     </>
   );

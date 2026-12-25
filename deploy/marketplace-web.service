@@ -6,7 +6,8 @@ After=network-online.target marketplace-api.service
 User=marketplace
 WorkingDirectory=/srv/marketplace/apps/web
 # The website gets no secret and no database address.
-Environment=NODE_ENV=production SITE_URL=https://example.in API_URL=http://127.0.0.1:4320
+# The two providers are named as in site.env, so that the sign-in page offers only what works.
+Environment=NODE_ENV=production SITE_URL=https://example.in SITE_NAME=Naksha API_URL=http://127.0.0.1:4320 SMS_PROVIDER=http EMAIL_PROVIDER=smtp
 ExecStart=/usr/bin/node node_modules/next/dist/bin/next start --port 4311 --hostname 127.0.0.1
 Restart=always
 RestartSec=2

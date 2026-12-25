@@ -33,8 +33,8 @@ export default async function Report({ params, searchParams }: PageProps<"/[lang
       </p>
       <p>
         {t(
-          "A message can be reported only from the chat. Sign in and open the chat: a message with a warning has its own report link. For any other, report the person and say which message.",
-          "संदेश की शिकायत केवल चैट से होती है। साइन इन करके चैट खोलें: चेतावनी वाले संदेश के साथ शिकायत का लिंक होता है। बाकी के लिए उस व्यक्ति की शिकायत करें और बताएँ कौन सा संदेश।",
+          "A message can be reported only from the chat. Sign in, open the chat and press Report under the message.",
+          "संदेश की शिकायत केवल चैट से होती है। साइन इन करके चैट खोलें और संदेश के नीचे “शिकायत करें” दबाएँ।",
         )}{" "}
         <a href={`/${lang}/legal/grievance`}>{t("Complaints policy", "शिकायत नीति")}</a>
       </p>

@@ -8,7 +8,7 @@ import { signInPath, useAction, useKept, useLoad } from "@/components/use";
 import { api, looksSignedIn } from "@/lib/api";
 import { day, dayTime } from "@/lib/format";
 import { type Language, SITE_NAME } from "@/lib/site";
-import { CATEGORIES, categoryName, pick, staffReason, statusName } from "@/lib/text";
+import { CATEGORIES, categoryName, pick, restrictionReason, statusName } from "@/lib/text";
 import type { Me } from "@/lib/types";
 
 interface Made {
@@ -253,19 +253,6 @@ export function FollowForm({ lang }: { lang: Language }) {
   );
 }
 
-const REASONS: Record<string, readonly [en: string, hi: string]> = {
-  payment_requests: [
-    "Several of your messages asked for money in a way we warn about.",
-    "आपके कई संदेशों में उस तरह पैसे माँगे गए, जिससे हम सावधान करते हैं।",
-  ],
-  under_age: ["We were told that you are under 18.", "हमें बताया गया कि आपकी उम्र 18 साल से कम है।"],
-  other: ["Our team made this decision.", "यह फ़ैसला हमारी टीम ने लिया।"],
-};
-
-/** A reason is a code, or the words staff wrote. */
-const reasonOf = (lang: Language, reason: string) =>
-  REASONS[reason] ? pick(lang)(...REASONS[reason]) : staffReason(lang, reason);
-
 function AppealForm({ lang, path, label, done }: { lang: Language; path: string; label: string; done: () => void }) {
   const t = pick(lang);
   const [reason, setReason] = useState("");
@@ -395,7 +382,7 @@ export function AppealPanel({ lang }: { lang: Language }) {
                 : t("Your account is restricted.", "आपके खाते पर रोक है।")}
             </strong>
           </p>
-          <p>{reasonOf(lang, restriction.reason)}</p>
+          <p>{restrictionReason(lang, restriction.reason)}</p>
           {restriction.until && (
             <p>
               {t(
