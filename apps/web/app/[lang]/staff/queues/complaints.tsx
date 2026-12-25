@@ -12,6 +12,7 @@ import { categoryName, pick, statusName } from "@/lib/text";
 import { Around, Decide } from "../decide";
 import { propertyPath } from "../workspace";
 import { Paper } from "./papers";
+import { PlaceReviewCase } from "./place-reviews";
 
 // biome-ignore lint/suspicious/noExplicitAny: every queue has its own columns, read only in its own row
 export type Row = any;
@@ -218,6 +219,9 @@ export function Complaint({
         <p>
           <a href={onProperty}>{t("Act on the property", "संपत्ति पर कार्रवाई करें")}</a>
         </p>
+      )}
+      {data.subjectType === "locality_review" && (
+        <PlaceReviewCase lang={lang} id={data.subjectId} reviewer={reviewer} />
       )}
       {reviewer && data.conversationId && <ReportedChat lang={lang} id={data.conversationId} number={data.number} />}
       {data.resolvedAt ? (

@@ -114,6 +114,15 @@ export function textProblems(text: string): TextProblem[] {
   return found;
 }
 
+/** A word of a group anywhere outside the name of a place, with or without a condition. */
+export function namesGroup(text: string): boolean {
+  const value = fold(text)
+    .replace(/[-_]+/g, " ")
+    .replace(/[^\S\n]+/g, " ")
+    .replace(PLACE_NAME, " | ");
+  return GROUPS.some(({ on, word }) => switches[on] && word.test(value));
+}
+
 /** The same check for several public texts at once, such as a name, a label and a reply. */
 export const publicTextProblems = <Name extends string>(texts: Record<Name, string | null | undefined>) =>
   Object.fromEntries(

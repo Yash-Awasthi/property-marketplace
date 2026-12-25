@@ -71,6 +71,12 @@ function rememberBrowser(request: FastifyRequest, reply: FastifyReply, accountId
   return others.length < marks.length;
 }
 
+/** Whether this account has signed in with this browser. */
+export function browserKnows(request: FastifyRequest, accountId: string): boolean {
+  const marks = (request.cookies[KNOWN] ?? "").split(".");
+  return keyedHashes(`known:${accountId}`).some((hash) => marks.includes(hash.toString("base64url")));
+}
+
 /**
  * Opens a session and gives the browser its cookie. The database keeps only a hash of it.
  * A banned person gets a short session that opens only the appeal and their own data.

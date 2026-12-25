@@ -114,7 +114,16 @@ export function complaints(app: FastifyInstance) {
     const body = z
       .strictObject({
         category: z.enum(Object.keys(CATEGORIES) as [Category, ...Category[]]),
-        subjectType: z.enum(["property", "offer", "account", "message", "media", "review", "service"]),
+        subjectType: z.enum([
+          "property",
+          "offer",
+          "account",
+          "message",
+          "media",
+          "review",
+          "locality_review",
+          "service",
+        ]),
         subjectId: z.uuid().optional(),
         description: z.string().trim().min(5).max(5000),
       })
