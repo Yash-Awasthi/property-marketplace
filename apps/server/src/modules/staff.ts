@@ -20,6 +20,7 @@ import { verifications } from "./staff/verifications.ts";
 import { visits } from "./staff/visits.ts";
 import { workspace } from "./staff/workspace.ts";
 
+export { oldestCases } from "./staff/queues.ts";
 export { askSecondPerson, refuseClaimed } from "./staff/shared.ts";
 export { undoDecision } from "./staff/workspace.ts";
 

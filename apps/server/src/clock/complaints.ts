@@ -5,7 +5,7 @@ import { notify } from "../notify.ts";
 import { settings } from "../settings.ts";
 import { sendText } from "../sms.ts";
 
-const URGENT = Object.entries(CATEGORIES)
+export const URGENT = Object.entries(CATEGORIES)
   .filter(([, hours]) => hours === settings.complaint.urgentHours)
   .map(([category]) => category);
 

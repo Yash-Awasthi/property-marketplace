@@ -56,8 +56,8 @@ export async function deleteOldData(db: Db): Promise<void> {
   const wrong = deleteFrom.filter((name) => !known.has(name));
   if (wrong.length) throw new Error(`DELETE_FROM names no table: ${wrong.join(", ")}`);
 
-  const { rows } = await sql<{ marker: string | null }>`
-    select marker from system_run where name = 'retention'`.execute(db);
+  const { rows } = await sql<{ marker: string | null; stayed: number | null }>`
+    select marker, (details ->> 'stayed')::int as stayed from system_run where name = 'retention'`.execute(db);
   const first = Math.max(0, TABLES.indexOf(rows[0]?.marker as keyof DB));
   const ends = Date.now() + settings.retentionMinutes * 60_000;
   const counts: Record<string, number> = {};
@@ -89,7 +89,9 @@ export async function deleteOldData(db: Db): Promise<void> {
     }
   }
 
-  const result = JSON.stringify({ deleted: counts });
+  // Runs in a row that ended at the same table.
+  const stayed = !next ? 0 : next === rows[0]?.marker ? (rows[0].stayed ?? 1) + 1 : 1;
+  const result = JSON.stringify({ deleted: counts, stayed });
   await sql`
     insert into system_run (name, ran_at, marker, details) values ('retention', now(), ${next}, ${result}::jsonb)
     on conflict (name) do update set marker = excluded.marker, details = system_run.details || excluded.details`.execute(

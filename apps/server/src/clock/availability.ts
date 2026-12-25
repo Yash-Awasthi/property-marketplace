@@ -38,6 +38,26 @@ export async function reviewAvailability(db: Db): Promise<void> {
   await all(() => move(db, "paused", "expired", days, waited, "offer_expired"));
 }
 
+/** Offers that the last day of runs should have asked about or paused, and did not. */
+export async function overdueOffers(db: Db): Promise<number> {
+  const unanswered = reminder(sql`n.created_at <= now() - make_interval(hours => ${settings.pauseAfterAskHours + 24})`);
+  const found = await db
+    .selectFrom("offer")
+    .where("status", "=", "live")
+    .where((eb) =>
+      eb.or([
+        eb.and([
+          eb("availabilityConfirmedAt", "<", olderThan(settings.reconfirmDays - 1)),
+          sql<boolean>`not ${reminder()}`,
+        ]),
+        eb.and([eb("availabilityConfirmedAt", "<", olderThan(settings.reconfirmDays + 1)), unanswered]),
+      ]),
+    )
+    .select((eb) => eb.fn.countAll<string>().as("n"))
+    .executeTakeFirstOrThrow();
+  return Number(found.n);
+}
+
 async function askGroup(db: Db): Promise<number> {
   const toAsk = await db
     .selectFrom("offer")
