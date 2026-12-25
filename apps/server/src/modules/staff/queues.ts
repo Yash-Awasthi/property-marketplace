@@ -396,6 +396,7 @@ const QUEUES: Record<string, Queue> = {
           "fraudSignal.accountId",
           "fraudSignal.offerId",
           "fraudSignal.details",
+          "fraudSignal.score",
           "fraudSignal.createdAt as since",
           "account.displayName as name",
           "fraudSignal.id as caseId",

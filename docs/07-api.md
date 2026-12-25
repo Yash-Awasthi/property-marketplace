@@ -443,6 +443,8 @@ Status: draft 2, 24 December 2026. Matches the code in `apps/server/src/modules`
 | POST `/staff/roles/remove` | Admin | Ask to take a staff role away |
 | POST `/staff/roles` | Admin | Ask to give a staff role |
 | POST `/staff/signals/{id}/decision` | Reviewer | Close a sign of unusual behaviour |
+| GET `/staff/signals/review` | Admin | How often signals were wrong in three months, and who is hit more often |
+| POST `/staff/signals/review` | Admin | Notes that the look was done |
 | POST `/staff/site-visits/{id}/accept` | Reviewer | Take one of the offered times |
 | POST `/staff/site-visits/{id}/cancel` | Reviewer | Cancel the visit |
 | POST `/staff/site-visits/{id}/complete` | Reviewer | Pass or refuse, with position and photos from the place |

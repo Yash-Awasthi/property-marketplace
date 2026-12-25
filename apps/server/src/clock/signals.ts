@@ -5,6 +5,8 @@ import { BATCH } from "./shared.ts";
 /** The last run that went well, so that what happened while the worker was away is looked at too. */
 const SINCE = sql`coalesce((select ran_at from system_run where name = 'signals'), now())`;
 
+const LINKED_SINCE = sql`coalesce((select ran_at from system_run where name = 'linked-accounts'), now())`;
+
 /** Known cases are left out before the limit, or they would fill it for ever. */
 const raise = (db: Db, found: RawBuilder<unknown>) =>
   sql`
@@ -67,4 +69,98 @@ export async function findSignals(db: Db): Promise<void> {
     where d.kind <> 'chat' and d.state = 'ready' and d.created_at > ${SINCE} - interval '2 days'
     group by d.account_id, d.content_hash`,
   );
+}
+
+/**
+ * What two accounts have in common, one row for each pair and reason. Papers, pictures, texts and owners'
+ * contacts count only between different properties, because several sellers of one property share them rightly.
+ */
+const common = (fresh: (made: string, account: string) => RawBuilder<unknown>) => sql`
+  select v.account_id as a, w.account_id as b, 'identity' as why
+  from verification v join verification w on w.supplier_reference = v.supplier_reference and w.account_id <> v.account_id
+  where v.kind = 'identity' and w.kind = 'identity' and v.level is not null and w.level is not null
+    and v.supplier_reference is not null and ${fresh("v.created_at", "v.account_id")}
+  union
+  select d.account_id, e.account_id, 'paper'
+  from document d join document e on e.content_hash = d.content_hash and e.account_id <> d.account_id and e.kind <> 'chat'
+  where d.kind <> 'chat' and d.content_hash is not null and ${fresh("d.created_at", "d.account_id")}
+    -- Two brokers of one owner both hold the deed of that property.
+    and not exists (select 1 from authority x join offer o on o.id = x.offer_id
+      join offer q on q.property_id = o.property_id join authority y on y.offer_id = q.id
+      where x.document_id = d.id and y.document_id = e.id)
+  union
+  select o.seller_id, q.seller_id, 'picture'
+  from media m join offer o on o.id = m.offer_id
+    join media n on n.sha256 = m.sha256 and n.offer_id <> m.offer_id
+    join offer q on q.id = n.offer_id and q.seller_id <> o.seller_id and q.property_id <> o.property_id
+  where m.sha256 is not null and ${fresh("m.created_at", "o.seller_id")}
+  union
+  select o.seller_id, q.seller_id, 'text'
+  from offer o join offer q on md5(q.description) = md5(o.description) and q.seller_id <> o.seller_id and q.property_id <> o.property_id
+  where length(o.description) >= 80 and length(q.description) >= 80 and ${fresh("o.updated_at", "o.seller_id")}
+  union
+  select o.seller_id, q.seller_id, 'contact'
+  from authority x join offer o on o.id = x.offer_id
+    join authority y on y.owner_contact_hash = x.owner_contact_hash
+    join offer q on q.id = y.offer_id and q.seller_id <> o.seller_id and q.property_id <> o.property_id
+  where x.owner_contact_hash is not null and ${fresh("x.created_at", "o.seller_id")}
+  union
+  select x.account_id, y.account_id, 'device'
+  from (select address, device, array_agg(distinct account_id) as people from security_event
+    where kind = 'sign_in' and address is not null and device is not null and recorded_at > now() - interval '30 days'
+    group by address, device having count(distinct account_id) between 2 and ${settings.linked.mostOnDevice}) shared
+    cross join unnest(shared.people) as x(account_id) cross join unnest(shared.people) as y(account_id)
+  where x.account_id <> y.account_id and ${fresh("now()", "x.account_id")}`;
+
+/**
+ * Accounts that may be one person, with a score and its reasons. Colleagues of one office are left out.
+ * It only asks a reviewer to look: nothing is hidden, slowed or blocked by it.
+ */
+export async function findLinkedAccounts(db: Db): Promise<void> {
+  const { weights, raise: least } = settings.linked;
+  const { rows: recent } = await sql<{ account: string }>`
+    select distinct a as account from (${common((made) => sql`${sql.raw(made)} > ${LINKED_SINCE} - interval '2 days'`)}) seen
+    limit 2000`.execute(db);
+  if (!recent.length) return;
+  const accounts = recent.map(({ account }) => account);
+  // Everything the new ones have in common with anybody, also what is older.
+  const found = sql`
+    select greatest(a, b) as newer, least(a, b) as older, array_agg(distinct why order by why) as reasons
+    from (${common((_made, account) => sql`${sql.raw(account)} = any(${accounts}::uuid[])`)}) seen
+    where not exists (select 1 from organisation_member m join organisation_member n on n.organisation_id = m.organisation_id
+      where m.account_id = a and n.account_id = b)
+    group by 1, 2`;
+  const { rows } = await sql<{ newer: string; older: string; reasons: (keyof typeof weights)[] }>`${found}`.execute(db);
+  const cases = rows
+    .map((row) => ({
+      ...row,
+      score: Math.min(
+        100,
+        row.reasons.reduce((sum, why) => sum + weights[why], 0),
+      ),
+    }))
+    .filter(({ score, reasons }) => score >= least && (reasons.length > 1 || reasons[0] === "identity"))
+    .map(({ newer, older, reasons, score }) => ({
+      newer,
+      pair: `linked|${older}|${newer}|`,
+      fingerprint: `linked|${older}|${newer}|${reasons.join(",")}`,
+      score,
+      details: JSON.stringify({ others: [older], reasons }),
+    }));
+  if (!cases.length) return;
+  const given = sql`jsonb_to_recordset(${JSON.stringify(cases)}::jsonb)
+    as g(newer uuid, pair text, fingerprint text, score int, details text)`;
+  // A pair that still waits gets the new reason instead of a second case.
+  await sql`
+    update fraud_signal s set fingerprint = g.fingerprint, score = g.score, details = g.details::jsonb
+    from ${given} where s.kind = 'linked_accounts' and s.decided_at is null and starts_with(s.fingerprint, g.pair)
+      and s.fingerprint <> g.fingerprint and not exists (select 1 from fraud_signal o where o.fingerprint = g.fingerprint)`.execute(
+    db,
+  );
+  await sql`
+    insert into fraud_signal (kind, account_id, details, fingerprint, score)
+    select 'linked_accounts', g.newer, g.details::jsonb, g.fingerprint, g.score from ${given}
+    where not exists (select 1 from fraud_signal s where s.kind = 'linked_accounts' and s.decided_at is null
+      and starts_with(s.fingerprint, g.pair))
+    order by g.score desc limit ${BATCH} on conflict (fingerprint) do nothing`.execute(db);
 }
