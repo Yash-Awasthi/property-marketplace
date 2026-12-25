@@ -41,8 +41,12 @@ function differences(offer: Offer, input: PropertyInput) {
   const { areaSqft, pinCode, latitude, longitude, bedrooms } = columnsOf(input, "");
   const metres = metresBetween([offer.longitude, offer.latitude], [longitude, latitude]);
   const area = Math.abs(areaSqft - offer.areaSqft) / Math.max(areaSqft, offer.areaSqft);
+  // So far away that it may be another place. Then the pin of the first owner must not move.
+  const apart = metres > settings.sameMetres;
   return {
-    ...(metres > settings.matchMetres[LAND.has(offer.type) ? "land" : "building"] / 2 && { latitude, longitude }),
+    ...(apart && { apart: { offerId: offer.id, metres: Math.round(metres) } }),
+    ...(!apart &&
+      metres > settings.matchMetres[LAND.has(offer.type) ? "land" : "building"] / 2 && { latitude, longitude }),
     ...(area > settings.matchArea && { areaSqft }),
     ...(pinCode !== offer.pinCode && { pinCode }),
     ...(bedrooms !== null && offer.bedrooms !== null && bedrooms !== offer.bedrooms && { bedrooms }),
@@ -88,7 +92,10 @@ async function settle(trx: Trx, offer: Offer): Promise<boolean> {
           propertyId: offer.propertyId,
           requestedBy: offer.sellerId,
           proposed: JSON.stringify(proposed),
-          reason: "Another seller with proof gave these facts for the same property.",
+          reason:
+            "apart" in proposed
+              ? "Perhaps two properties: another seller with proof put the pin far from this one."
+              : "Another seller with proof gave these facts for the same property.",
         })
         .execute();
     }

@@ -4,9 +4,14 @@ import { now, sql, type Trx } from "./db.ts";
 import type { PropertyStatus } from "./db-types.ts";
 import { AppError } from "./errors.ts";
 import { announce } from "./live.ts";
+import { columnsOf, findPlace, identityKeys, type PropertyInput } from "./matching.ts";
+import { notify } from "./notify.ts";
 import { publicChanged } from "./public-change.ts";
-import { evaluateOffer } from "./publishing.ts";
+import { evaluateOffer, provenOwners } from "./publishing.ts";
 import { UNITS } from "./settings.ts";
+
+const open = (status: string): status is Moved["closed"][number]["status"] =>
+  ["draft", "checking", "live", "paused"].includes(status);
 
 /** Rows that only name the property. History (audit, property_change, property_merge) stays where it was written. */
 const REFS = [
@@ -322,8 +327,6 @@ async function merge(trx: Trx, from: string, into: string, approvalId: string, a
     .select(["id", "propertyId", "sellerId", "intent", "status"])
     .orderBy("id")
     .execute();
-  const open = (status: string): status is Moved["closed"][number]["status"] =>
-    ["draft", "checking", "live", "paused"].includes(status);
   const closed: Moved["closed"] = [];
   const movedOffers: string[] = [];
   for (const offer of offers.filter((row) => row.propertyId === from)) {
@@ -390,6 +393,145 @@ async function merge(trx: Trx, from: string, into: string, approvalId: string, a
   await audit(trx, actor, "property.merge", { type: "property", id: from }, null, { into, mergeId: id });
   await evaluateAll(trx, [...new Set([from, into, ...others])]);
   await announceBoth(trx, [from, into]);
+  return id;
+}
+
+/**
+ * An offer can have a page of its own when its seller said what the place is and another
+ * seller stays behind.
+ */
+export async function separableOffer(trx: Trx, offerId: string) {
+  const offer = await trx
+    .selectFrom("offer")
+    .innerJoin("property", "property.id", "offer.propertyId")
+    .where("offer.id", "=", offerId)
+    .select(["offer.propertyId", "offer.sellerId", "property.status"])
+    .executeTakeFirst();
+  if (!offer) throw new AppError("NOT_FOUND");
+  const offers = await trx
+    .selectFrom("offer")
+    .where("propertyId", "=", offer.propertyId)
+    .select(["id", "sellerId", "status"])
+    .orderBy("id")
+    .execute();
+  // Every offer of this seller here is about the same home.
+  const moved = offers.filter((row) => row.sellerId === offer.sellerId).map((row) => row.id);
+  const stay = offers.filter((row) => row.sellerId !== offer.sellerId && open(row.status));
+  const said = await trx
+    .selectFrom("propertySubmission")
+    .where("offerId", "in", moved)
+    .select(["id", "facts"])
+    .orderBy("createdAt")
+    .limit(1)
+    .executeTakeFirst();
+  if (offer.status === "merged" || !stay.length || !said) throw new AppError("WRONG_STEP");
+  return { ...offer, moved, staying: [...new Set(stay.map((row) => row.sellerId))], said };
+}
+
+/** A freeze that two proofs of ownership set by themselves, with no staff member behind it. */
+async function frozenByProof(trx: Trx, propertyId: string) {
+  const last = await trx
+    .selectFrom("auditEvent")
+    .where("subjectType", "=", "property")
+    .where("subjectId", "=", propertyId)
+    .where("action", "in", ["property.freeze", "property.release"])
+    .select(["action", "actorId"])
+    .orderBy("recordedAt", "desc")
+    .limit(1)
+    .executeTakeFirst();
+  return last?.action === "property.freeze" && last.actorId === null;
+}
+
+/** Makes a property from what this seller wrote and moves their offers, with papers and pictures, to it. */
+export const separateOffer = bySystem(separate);
+async function separate(
+  trx: Trx,
+  offerId: string,
+  asked: { requestedBy: string; reason: string },
+  actor: string,
+): Promise<string> {
+  const { propertyId: from } = await separableOffer(trx, offerId);
+  await lockAll(trx, [from]);
+  const { status, sellerId, moved, staying, said } = await separableOffer(trx, offerId);
+  const input = said.facts as unknown as PropertyInput;
+  const place = await findPlace(trx, input.localityId);
+  const byProof = status === "frozen" && (await frozenByProof(trx, from));
+  const project =
+    input.projectId &&
+    (await trx
+      .selectFrom("property")
+      .where("id", "=", input.projectId)
+      .where("status", "=", "open")
+      .select("id")
+      .executeTakeFirst());
+  const { id } = await trx
+    .insertInto("property")
+    .values({
+      type: input.type,
+      stateCode: place.stateCode,
+      localityId: place.id,
+      ...columnsOf(input, sellerId),
+      projectId: project ? project.id : null,
+      // Separating must not lift a freeze that staff set.
+      ...(status === "frozen" && !byProof && { status: "frozen" }),
+    })
+    .returning("id")
+    .executeTakeFirstOrThrow();
+  const keys = identityKeys(input, place);
+  if (keys.length) {
+    await trx
+      .insertInto("propertyIdentity")
+      .values(keys.map((key) => ({ ...key, propertyId: id })))
+      // A number of land stays with the record that holds it.
+      .onConflict((conflict) => conflict.doNothing())
+      .execute();
+  }
+
+  await trx.updateTable("offer").set({ propertyId: id, updatedAt: now }).where("id", "in", moved).execute();
+  await trx.updateTable("propertySubmission").set({ propertyId: id }).where("offerId", "in", moved).execute();
+  await trx.updateTable("propertySubmission").set({ usedAt: now }).where("id", "=", said.id).execute();
+  // Decided about the joined record. They are asked again.
+  await trx
+    .deleteFrom("offerCheck")
+    .where("offerId", "in", moved)
+    .where("kind", "in", ["location", "duplicate", "dispute"])
+    .execute();
+  await trx
+    .updateTable("propertyCorrection")
+    .set({ result: "failed", note: "The offer has its own property", decidedBy: asked.requestedBy, decidedAt: now })
+    .where("propertyId", "=", from)
+    .where("requestedBy", "=", sellerId)
+    .where("result", "=", "pending")
+    .execute();
+  await trx
+    .insertInto("matchDecision")
+    .values({
+      propertyId: id,
+      candidateId: from,
+      score: 0,
+      signals: JSON.stringify({ separated: true }),
+      outcome: "different",
+      decidedBy: asked.requestedBy,
+      decidedAt: now,
+      reason: asked.reason,
+    })
+    .execute();
+  if (byProof && (await provenOwners(trx, from)).length < 2) {
+    await trx.updateTable("property").set({ status: "open", updatedAt: now }).where("id", "=", from).execute();
+  }
+
+  await audit(trx, actor, "property.separate", { type: "property", id: from }, asked.reason, {
+    to: id,
+    offers: moved,
+    requestedBy: asked.requestedBy,
+  });
+  await evaluateAll(trx, [from, id]);
+  await announceBoth(trx, [from, id]);
+  for (const seller of new Set([sellerId, ...staying])) {
+    await notify(trx, seller, "offers", "property_separated", `separated:${id}:${seller}`, {
+      propertyId: seller === sellerId ? id : from,
+    });
+  }
   return id;
 }
 

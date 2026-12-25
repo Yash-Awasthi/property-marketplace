@@ -127,6 +127,10 @@ const TEXTS: Record<string, [english: string, hindi: string]> = {
     "Our staff corrected the facts of a property you offer. Open it and see if they are right.",
     "हमारे कर्मचारियों ने आपकी एक संपत्ति की जानकारी ठीक की है। खोलकर देखें कि सही है या नहीं।",
   ],
+  property_separated: [
+    "Your offer and another one described two different properties, so each has its own page now. Open yours and see if it is right.",
+    "आपका और एक दूसरा प्रस्ताव दो अलग संपत्तियों के थे, इसलिए अब दोनों के अलग पेज हैं। अपना खोलकर देखें कि सही है या नहीं।",
+  ],
   site_visit_passed: ["Our visit to your property went well.", "आपकी संपत्ति पर हमारा दौरा सही रहा।"],
   correction_failed: ["Your correction was not accepted.", "आपका सुधार स्वीकार नहीं हुआ।"],
   live_video_passed: ["Your live video check passed.", "आपकी लाइव वीडियो जाँच सही रही।"],

@@ -24,6 +24,7 @@ import {
 import type { Workspace as Data } from "@/lib/types";
 import { Around, Decide } from "./decide";
 import { Complaint, Facts, type Row } from "./queues/complaints";
+import { Separate } from "./separate";
 
 /** The staff page of the property a case is about, when the case names one. */
 export function propertyPath(lang: Language, row: Row): string | null {
@@ -271,7 +272,17 @@ export function Workspace({
       <ul className={ui.items}>
         {data.offers.map((offer) => (
           <li key={offer.id}>
-            <OfferPart lang={lang} offer={offer} act={act} done={reload} />
+            <OfferPart
+              lang={lang}
+              offer={offer}
+              act={act}
+              done={reload}
+              // Only beside another seller can an offer be given a page of its own.
+              shared={data.offers.some(
+                (other) =>
+                  other.sellerId !== offer.sellerId && ["draft", "checking", "live", "paused"].includes(other.status),
+              )}
+            />
           </li>
         ))}
       </ul>
@@ -375,7 +386,19 @@ function Reports({ lang, data, reviewer, done }: { lang: Language; data: Full; r
   );
 }
 
-function OfferPart({ lang, offer, act, done }: { lang: Language; offer: Offer; act: boolean; done: () => void }) {
+function OfferPart({
+  lang,
+  offer,
+  act,
+  done,
+  shared,
+}: {
+  lang: Language;
+  offer: Offer;
+  act: boolean;
+  done: () => void;
+  shared: boolean;
+}) {
   const t = pick(lang);
   const staffPause = offer.status === "paused" && offer.closedReason?.startsWith("staff:");
   const open = ["checking", "live", "paused"].includes(offer.status);
@@ -439,6 +462,7 @@ function OfferPart({ lang, offer, act, done }: { lang: Language; offer: Offer; a
           done={done}
         />
       )}
+      {act && shared && <Separate lang={lang} offerId={offer.id} done={done} />}
       <Files lang={lang} media={offer.media} act={act} done={done} />
     </>
   );

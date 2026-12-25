@@ -81,6 +81,35 @@ test("a likely match asks first, then waits for a reviewer and can be merged and
   expect(back.rows[0].property_id).toBe(made.body.propertyId);
 });
 
+test("a seller who joined the wrong property gets their own, and both are live again", async () => {
+  const [one, two] = await make.reviewers();
+  const home = await make.home();
+  const right = await t.signIn("Right home");
+  const first = await make.live(right, { property: home });
+  // A second owner with proof: the joined property is frozen until the two are told apart.
+  const second = await t.signIn("Wrong home");
+  const joined = await make.live(second, { property: home });
+  expect(joined.propertyId).toBe(first.propertyId);
+  expect((await t.client().get(`/properties/${first.propertyId}`)).body.frozen).toBe(true);
+
+  const asked = await one.post(`/staff/offers/${joined.offerId}/own-property`, { reason: "Two houses, one gate" });
+  const separated = await two.post(`/staff/approvals/${asked.body.id}`, { decision: "approved" });
+  expect(separated.status).toBe(200);
+  const own = separated.body.propertyId;
+  expect(own).not.toBe(first.propertyId);
+  for (const id of [first.propertyId, own]) {
+    expect((await t.client().get(`/properties/${id}`)).body).toMatchObject({ frozen: false });
+    expect((await t.client().get(`/properties/${id}`)).body.sellers).toHaveLength(1);
+  }
+  expect((await right.get(`/offers/${first.offerId}`)).body.status).toBe("live");
+  expect((await second.get(`/offers/${joined.offerId}`)).body.status).toBe("live");
+  const { rows } = await t.owner.query("select outcome from match_decision where property_id = $1", [own]);
+  expect(rows).toEqual([{ outcome: "different" }]);
+  // Alone on its property, there is nothing to take it apart from.
+  const again = await one.post(`/staff/offers/${joined.offerId}/own-property`, { reason: "Once more" });
+  expect(again.body.code).toBe("WRONG_STEP");
+});
+
 /** Every column that names a property, as the database knows them. A new one must be taught to merging. */
 const PLACES = [
   "audit_event.subject_id",
