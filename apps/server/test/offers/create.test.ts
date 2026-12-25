@@ -133,12 +133,7 @@ test("a pin far from its place is refused, and one a little outside goes to revi
   const outside = await make.live(seller, { property: await make.home({ latitude: at.latitude + 0.05 }) });
   expect(outside.status).toBe("checking");
   expect(checkOf((await seller.get(`/offers/${outside.offerId}`)).body, "location").reason).toBe("far_from_place");
-  const [reviewer] = await make.reviewers();
-  const done = await reviewer.post(`/staff/offers/${outside.offerId}/decision`, {
-    check: "location",
-    result: "passed",
-    reason: "New colony beyond the old limit",
-  });
+  const done = await make.decideCheck(outside.offerId, "location");
   expect(done.body.status).toBe("live");
 });
 
@@ -290,4 +285,86 @@ test("the facts of the first proven seller win, and what a second one says goes 
     [proven.propertyId],
   );
   expect(rows).toEqual([{ proposed: { areaSqft: 4000 }, by: second.id }]);
+});
+
+/** A flat with a building of its own, so that it matches no other. */
+const flatOf = async (more: object = {}) => ({
+  type: "flat",
+  ...(await make.spot()),
+  typedAddress: "Behind the market, Shankar Nagar, Raipur",
+  pinCode: "492007",
+  locationFrom: "map",
+  area: { value: 1100, unit: "sqft" },
+  bedrooms: 2,
+  identity: { building: `Private ${crypto.randomUUID()}`, tower: "C", floor: "7", unit: "7031" },
+  ...more,
+});
+const centreOf = async () => {
+  const { latitude, longitude } = await make.place();
+  return { latitude, longitude };
+};
+
+test("who joins a public page by its id sees what the page shows, and no door number", async () => {
+  const [owner, stranger] = [await t.signIn("Private owner"), await t.signIn("Joins to look")];
+  const property = await flatOf();
+  const live = await make.live(owner, { property });
+  const joined = await stranger.post("/offers", {
+    publicPlace: "1",
+    intent: "sale",
+    sellerRole: "representative",
+    propertyId: live.propertyId,
+  });
+  const see = async (who: typeof stranger, id: string) => (await who.get(`/offers/${id}`)).body;
+  const seen = await see(stranger, joined.body.id);
+  expect(seen).toMatchObject({ privateUnit: null, latitude: property.latitude, typedAddress: property.typedAddress });
+  expect(seen.details.identity).toEqual({ building: property.identity.building, tower: "C" });
+  expect(seen.details).toHaveProperty("area");
+  expect(JSON.stringify(seen)).not.toMatch(new RegExp(`7031|${owner.id}|centreL`));
+  expect((await see(owner, live.offerId)).details.identity.unit).toBe("7031");
+  expect((await see(owner, live.offerId)).privateUnit).toBe("7031");
+
+  // The yes to the exact place was never given, so the pin is that of the locality.
+  await t.owner.query("update offer set public_place_agreed_at = null, public_place_text = null where id = $1", [
+    live.offerId,
+  ]);
+  expect(await see(stranger, joined.body.id)).toMatchObject({ ...(await centreOf()), boundaryGeojson: null });
+
+  await owner.post(`/offers/${live.offerId}/close`, { reason: "withdrawn" });
+  const closed = await see(stranger, joined.body.id);
+  expect(closed).toMatchObject({ typedAddress: "", pinCode: "", details: { identity: {} }, ...(await centreOf()) });
+});
+
+test("who said the facts themselves sees their own number beside those of the page", async () => {
+  const [owner, second] = [await t.signIn("Said first"), await t.signIn("Said the same")];
+  const property = await flatOf();
+  await make.live(owner, { property });
+  const joined = await second.post("/offers", offerOf(property, { sellerRole: "representative" }));
+  expect(joined.body.joined).toBe(true);
+  const seen = (await second.get(`/offers/${joined.body.id}`)).body;
+  expect(seen).toMatchObject({ privateUnit: "7031", details: { identity: { unit: "7031", floor: "7" } } });
+  expect(JSON.stringify(seen)).not.toContain(owner.id);
+});
+
+test("a match with a page that hides its pin tells neither the pin nor the distance", async () => {
+  const [owner, asking] = [await t.signIn("Hides the pin"), await t.signIn("Asks for the pin")];
+  const plot = await make.plot("9071/3");
+  await make.live(owner, { property: plot, publicPlace: false });
+  const same = (await asking.post("/properties/match", { ...plot, latitude: plot.latitude + 0.0003 })).body;
+  expect(same).toMatchObject({ result: "same", property: await centreOf() });
+
+  const at = await make.spot();
+  const home = await make.live(owner, { property: await make.home(at), publicPlace: false });
+  const near = await make.home({ ...at, identity: { municipalNumber: `H-${home.offerId.slice(-6)}` } });
+  const { candidates } = (await asking.post("/properties/match", near)).body;
+  expect(candidates).toHaveLength(1);
+  expect(candidates[0].id).toBe(home.propertyId);
+  for (const field of ["latitude", "longitude", "metres", "score"]) expect(candidates[0]).not.toHaveProperty(field);
+
+  await t.owner.query("update offer set public_place_agreed_at = now(), public_place_text = 'I agree' where id = $1", [
+    home.offerId,
+  ]);
+  expect((await asking.post("/properties/match", near)).body.candidates[0]).toMatchObject({
+    metres: 0,
+    latitude: at.latitude,
+  });
 });

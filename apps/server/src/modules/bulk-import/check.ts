@@ -11,8 +11,9 @@ import {
   identityKeys,
   propertyInput,
   refuseWrongPlace,
+  registrationKey,
 } from "../../matching.ts";
-import { fullName, numberKey } from "../../names.ts";
+import { fullName } from "../../names.ts";
 import { HOMES, UNITS } from "../../settings.ts";
 import { INTENTS, OPEN, SELLER_ROLES, terms } from "../offers.ts";
 import { columnOf, type Line } from "./columns.ts";
@@ -92,7 +93,7 @@ async function projectId(trx: Trx, value: string): Promise<string | null> {
       .where("status", "=", "open")
       .where(
         sql<boolean>`(lower(project_name) = lower(${value}) or exists (select 1 from property_identity i
-          where i.property_id = property.id and i.kind = 'rera_project' and split_part(i.key, '|', 3) = ${numberKey(value)}))`,
+          where i.property_id = property.id and i.kind = 'rera_project' and split_part(i.key, '|', 3) = ${registrationKey(value)}))`,
       )
       .select("id")
       .limit(2)

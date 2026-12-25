@@ -51,9 +51,18 @@ export async function askOwner(trx: Trx, offerId: string, reportedBy: string, ow
   });
 }
 
-/** Closes every other public or waiting offer of the same kind and tells sellers and savers. */
+/**
+ * Closes every other public or waiting offer of the same kind and tells sellers and savers. While the property is
+ * frozen a reviewer decides whose it is, so the word of one side ends nothing of the others.
+ */
 export const closeOthers = bySystem(closeOffers);
 async function closeOffers(trx: Trx, sold: Sold, reason: SaleReason, answeredBy?: string): Promise<string[]> {
+  const property = await trx
+    .selectFrom("property")
+    .where("id", "=", sold.propertyId)
+    .select("status")
+    .executeTakeFirstOrThrow();
+  if (property.status === "frozen") return [];
   const others = await trx
     .selectFrom("offer")
     .where("propertyId", "=", sold.propertyId)

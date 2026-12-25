@@ -1,7 +1,7 @@
 import { bySystem } from "./acting.ts";
 import { type Db, now, sql, type Trx } from "./db.ts";
 import { metresBetween } from "./geo.ts";
-import { columnsOf, findPlace, identityKeys, type PropertyInput } from "./matching.ts";
+import { columnsOf, findPlace, identityKeys, joinProject, type PropertyInput, registrationKey } from "./matching.ts";
 import type { loadOffer } from "./publishing.ts";
 import { LAND, settings } from "./settings.ts";
 
@@ -14,13 +14,19 @@ export const keepFacts = (trx: Trx, propertyId: string, offerId: string, account
     .values({ propertyId, offerId, accountId, facts: JSON.stringify(input) })
     .execute();
 
-/** What the seller of this offer said, or nothing if they joined a page that was already public. */
+/** What the seller said with this offer or another one here, or nothing if they joined a page that was already public. */
 export async function ownFacts(db: Db, offerId: string): Promise<PropertyInput | null> {
   const row = await db
-    .selectFrom("propertySubmission")
-    .where("offerId", "=", offerId)
-    .select("facts")
-    .orderBy("createdAt")
+    .selectFrom("propertySubmission as s")
+    .innerJoin("offer as o", (join) =>
+      join
+        .onRef("o.propertyId", "=", "s.propertyId")
+        .on((eb) => eb.or([eb("s.offerId", "=", eb.ref("o.id")), eb("s.accountId", "=", eb.ref("o.sellerId"))])),
+    )
+    .where("o.id", "=", offerId)
+    .select("s.facts")
+    .orderBy(sql`s.offer_id is not distinct from o.id`, "desc")
+    .orderBy("s.createdAt")
     .limit(1)
     .executeTakeFirst();
   return (row?.facts as unknown as PropertyInput | undefined) ?? null;
@@ -57,7 +63,53 @@ function differences(offer: Offer, input: PropertyInput) {
  * Call it when the right of this seller has been proved. The first one's facts become the
  * public facts. Later ones are compared, and what differs goes to a reviewer. True if the property changed.
  */
-export const settleFacts = bySystem(settle);
+export const settleFacts = bySystem(async (trx: Trx, offer: Offer) => {
+  const replaced = await settle(trx, offer);
+  if (offer.claimedProjectId) await joinProject(trx, offer.propertyId, offer.claimedProjectId);
+  const numbered = await takeNumber(trx, offer);
+  return replaced || numbered;
+});
+
+/** Gives a project that has no registration number this one, with its key. */
+export async function writeNumber(trx: Trx, propertyId: string, stateCode: string, number: string): Promise<boolean> {
+  const written = await trx
+    .updateTable("property")
+    .set({
+      details: sql`jsonb_set(details, '{identity}', coalesce(details -> 'identity', '{}') || jsonb_build_object('reraNumber', ${number}::text))`,
+      updatedAt: now,
+    })
+    .where("id", "=", propertyId)
+    .where("type", "=", "project")
+    .where(sql<boolean>`details #>> '{identity,reraNumber}' is null`)
+    .returning("id")
+    .executeTakeFirst();
+  if (!written) return false;
+  await trx
+    .insertInto("propertyIdentity")
+    .values({ propertyId, kind: "rera_project", key: `rera_project|${stateCode}|${registrationKey(number)}` })
+    .onConflict((conflict) => conflict.doNothing())
+    .execute();
+  return true;
+}
+
+/** A shared project without a number takes the one on a paper that a reviewer passed. */
+async function takeNumber(trx: Trx, offer: Offer): Promise<boolean> {
+  if (offer.type !== "project") return false;
+  const paper = await trx
+    .selectFrom("authority")
+    .where("offerId", "=", offer.id)
+    .where("kind", "=", "rera_project")
+    .where("result", "=", "passed")
+    .where("revokedAt", "is", null)
+    .where(sql<boolean>`coalesce(expires_at > now(), true)`)
+    .where("reference", "is not", null)
+    .orderBy("createdAt", "desc")
+    .select("reference")
+    .limit(1)
+    .executeTakeFirst();
+  return paper ? writeNumber(trx, offer.propertyId, offer.stateCode, paper.reference!) : false;
+}
+
 async function settle(trx: Trx, offer: Offer): Promise<boolean> {
   if (!(await seesAll(trx))) return false;
   const mine = await trx

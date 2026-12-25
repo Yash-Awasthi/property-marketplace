@@ -5,12 +5,12 @@ import { sql, type Trx } from "../../db.ts";
 import { AppError } from "../../errors.ts";
 import { ownFacts } from "../../facts.ts";
 import type { Person } from "../../http.ts";
-import { columnsOf } from "../../matching.ts";
+import { columnsOf, type PropertyInput } from "../../matching.ts";
 import { sellsAs } from "../../office.ts";
 import { loadOffer } from "../../publishing.ts";
 import { HOMES, LAND, settings } from "../../settings.ts";
 import { rulesFor } from "../../state-rules.ts";
-import { visibility } from "../../visibility.ts";
+import { type Visibility, visibility } from "../../visibility.ts";
 
 const paise = z.int().min(0).max(1e15);
 export const terms = z.strictObject({
@@ -104,6 +104,40 @@ export async function missing(trx: Trx, offerId: string): Promise<string[]> {
   ].filter((item): item is string => Boolean(item));
 }
 
+interface Facts {
+  identity?: PropertyInput["identity"];
+  addedBy?: string;
+  [more: string]: unknown;
+}
+
+/**
+ * The shared record for a seller whose facts it does not hold: what its page shows to everyone, beside what they
+ * said themselves. A flat number, or a pin that the page hides, was given by somebody else.
+ */
+function asOnPage(
+  details: Facts,
+  shown: Visibility,
+  own: PropertyInput | null,
+  centre: { latitude: number | null; longitude: number | null },
+) {
+  const { identity = {}, addedBy: _, ...facts } = details;
+  const { khasra, plot, building, tower, ulpin, reraNumber } = identity;
+  const open = shown.page === "public";
+  const exact = open && shown.exactPlace;
+  return {
+    privateUnit: own?.identity.unit ?? null,
+    details: open
+      ? { ...facts, identity: own?.identity ?? { khasra, plot, building, tower, ulpin, reraNumber } }
+      : { identity: {} },
+    ...(!open && { typedAddress: "", pinCode: "" }),
+    ...(!exact && {
+      latitude: own?.latitude ?? centre.latitude,
+      longitude: own?.longitude ?? centre.longitude,
+      boundaryGeojson: null,
+    }),
+  };
+}
+
 export async function fullOffer(trx: Trx, person: Person, id: string) {
   const offer = await trx
     .selectFrom("offer")
@@ -131,15 +165,28 @@ export async function fullOffer(trx: Trx, person: Person, id: string) {
       "locality.nameEn",
       "locality.nameHi",
       "locality.district",
+      "locality.latitude as centreLatitude",
+      "locality.longitude as centreLongitude",
     ])
     .executeTakeFirst();
   if (!offer) throw new AppError("NOT_FOUND");
+  const page = await visibility(trx, offer.propertyId);
+  const own = await asSystem(() => ownFacts(trx, id));
+  const { addedBy, ...details } = offer.details as Facts;
   // While the page is not public, this seller sees their own words and not those of another.
-  const own =
-    (await visibility(trx, offer.propertyId)).page === "public" ? null : await asSystem(() => ownFacts(trx, id));
-  if (own)
+  if (own && page.page !== "public") {
     Object.assign(offer, columnsOf(own, offer.sellerId), { details: { ...own.details, identity: own.identity } });
-  const { boundary: _, ...shown } = offer as typeof offer & { boundary?: unknown };
+  } else if (addedBy === offer.sellerId) Object.assign(offer, { details });
+  else {
+    const centre = { latitude: offer.centreLatitude, longitude: offer.centreLongitude };
+    Object.assign(offer, asOnPage(details, page, own, centre));
+  }
+  const {
+    boundary: _,
+    centreLatitude: _latitude,
+    centreLongitude: _longitude,
+    ...shown
+  } = offer as typeof offer & { boundary?: unknown };
   const checks = await trx
     .selectFrom("offerCheck")
     .where("offerId", "=", id)

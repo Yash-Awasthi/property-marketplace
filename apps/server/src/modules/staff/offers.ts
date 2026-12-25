@@ -1,7 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { audit } from "../../audit.ts";
-import { now } from "../../db.ts";
+import { now, sql } from "../../db.ts";
 import { AppError } from "../../errors.ts";
 import { change, idParam, staff } from "../../http.ts";
 import { notify } from "../../notify.ts";
@@ -15,7 +15,11 @@ export function offers(app: FastifyInstance) {
     staff(request, "reviewer");
     const { id } = idParam.parse(request.params);
     const body = z
-      .union([verdict.extend({ check: z.enum(DECIDABLE) }), z.object({ action: z.literal("remove"), reason })])
+      .union([
+        /** `mark` is that of the case as the queue showed it. */
+        verdict.extend({ check: z.enum(DECIDABLE), mark: z.string().max(100).nullable() }),
+        z.object({ action: z.literal("remove"), reason }),
+      ])
       .parse(request.body);
     return change(request, async (trx, person) => {
       const offer = await trx
@@ -38,6 +42,15 @@ export function offers(app: FastifyInstance) {
         });
         return { status: "removed" };
       }
+
+      // The seller may have changed the text, a photo or the pin since the reviewer opened the case.
+      const seen = await trx
+        .selectFrom("offerCheck")
+        .where("offerId", "=", id)
+        .where("kind", "=", body.check)
+        .select(sql<string | null>`encode(evidence, 'hex')`.as("mark"))
+        .executeTakeFirst();
+      if ((seen?.mark ?? null) !== body.mark) throw new AppError("CHANGED");
 
       let targets = [id];
       if (body.check === "dispute") {

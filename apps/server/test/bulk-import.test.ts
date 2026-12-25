@@ -515,3 +515,85 @@ test("a place of a common name is found by its district", async () => {
   const [row] = (await seen(who, sent.body.id)).rows;
   expect(row.problems.map((problem: { field: string }) => problem.field)).not.toContain("property.localityId");
 });
+
+test("a second word that the archive is complete changes nothing once the file runs", async () => {
+  const who = await t.signIn("Sends it twice");
+  const { id } = (await send(who, csv([await home({ pictures: "front.jpg" }), await home()]))).body;
+  await sendArchive(who, id, zip([{ name: "front.jpg", data: await picture() }]));
+  const states = async () => (await seen(who, id)).rows.map((row: { state: string }) => row.state);
+  const other = await t.owner.connect();
+  try {
+    // The start of the file is under way while the second call still reads the archive.
+    await other.query("begin");
+    await other.query("update listing_import set state = 'running', started_at = now() where id = $1", [id]);
+    await other.query("update listing_import_row set state = 'refused' where import_id = $1 and line = 3", [id]);
+    const second = who.post(`/uploads/import/${id}/complete`);
+    await expect.poll(() => count("pg_locks where not granted")).toBeGreaterThan(0);
+    await other.query("commit");
+    expect((await second).body.code).toBe("WRONG_STEP");
+  } finally {
+    other.release();
+  }
+  expect(await states()).toEqual(["waiting", "refused"]);
+  await t.owner.query("update listing_import set state = 'failed' where id = $1", [id]);
+});
+
+test("in a file with semicolons a comma is a decimal mark, groups are read, and what can be both is refused", async () => {
+  const who = await t.signIn("Decimal commas");
+  const rows = [
+    await home({ area: "1200,5", price: "4500,50" }),
+    await home({ area: "1400.25", price: "45,00,000" }),
+    await home({ area: "1,200", price: "4500000" }),
+    await home({ area: "1.200,50", price: "4500000" }),
+  ];
+  const file = [
+    HEADINGS.join(";"),
+    ...rows.map((row) => HEADINGS.map((name) => `"${row[name] ?? ""}"`).join(";")),
+  ].join("\n");
+  const sent = await send(who, file);
+  expect(sent.body).toMatchObject({ rowsTotal: 4, rowsWrong: 2 });
+  const stored = (await seen(who, sent.body.id)).rows;
+  for (const row of stored.slice(2)) {
+    expect(row.problems).toEqual([expect.objectContaining({ field: "property.area.value", code: "not_a_number" })]);
+  }
+  const facts = await t.owner.query(
+    `select (facts #>> '{property,area,value}')::float as area, (facts #>> '{terms,pricePaise}')::float as price
+     from listing_import_row where import_id = $1 and state = 'waiting' order by line`,
+    [sent.body.id],
+  );
+  expect(facts.rows).toEqual([
+    { area: 1200.5, price: 4500_50 },
+    { area: 1400.25, price: 45_00_000_00 },
+  ]);
+});
+
+test("a flat names its project by the RERA number, however that is written", async () => {
+  const builder = await t.signIn("Builder with a number");
+  const at = await m.spot();
+  const { propertyId } = await m.live(builder, {
+    role: "builder",
+    property: {
+      ...(await m.home(at)),
+      type: "project",
+      projectName: "Numbered Court",
+      bedrooms: undefined,
+      identity: { reraNumber: "P-BPL-17-001" },
+    },
+  });
+  const who = await t.signIn("Flats of the project");
+  const flat = (project: string, unit: string) =>
+    home({ ...at, type: "flat", house: "", street: "", building: "Numbered Court", unit, project });
+  const sent = await send(
+    who,
+    csv(
+      [await flat("P-BPL-17-001", "11"), await flat("p bpl 17 001", "12"), await flat("P-BPL-17-002", "13")],
+      [...HEADINGS, "project"],
+    ),
+  );
+  expect(sent.body).toMatchObject({ rowsTotal: 3, rowsWrong: 1 });
+  const facts = await t.owner.query(
+    "select facts #>> '{property,projectId}' as project from listing_import_row where import_id = $1 order by line",
+    [sent.body.id],
+  );
+  expect(facts.rows.map((row) => row.project)).toEqual([propertyId, propertyId, null]);
+});

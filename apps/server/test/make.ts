@@ -178,6 +178,16 @@ export function maker(t: Test) {
     return must(await reviewer.post(`/staff/authority/${id}/decision`, { result, reason: "Deed read" }));
   }
 
+  /** A decision on one check, about the case as it stands now. */
+  async function decideCheck(offerId: string, check: string, result = "passed", reason = "Looked at it") {
+    const [reviewer] = await reviewers();
+    const { rows } = await t.owner.query(
+      "select encode(evidence, 'hex') as mark from offer_check where offer_id = $1 and kind = $2",
+      [offerId, check],
+    );
+    return reviewer.post(`/staff/offers/${offerId}/decision`, { check, result, reason, mark: rows[0]?.mark ?? null });
+  }
+
   /** The yes of an owner whose title a reviewer has seen. */
   async function ownerSaysYes(offerId: string) {
     const owner = await t.signIn("Owner of a broker");
@@ -370,6 +380,7 @@ export function maker(t: Test) {
     passLand,
     paper,
     decidePaper,
+    decideCheck,
     ownerSaysYes,
     evaluate,
     statusOf,

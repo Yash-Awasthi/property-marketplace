@@ -7,7 +7,7 @@ import { AppError } from "../../errors.ts";
 import { change, idParam, type Person, staff } from "../../http.ts";
 import { notify } from "../../notify.ts";
 import { sellerChanged } from "../../public-change.ts";
-import { evaluateOffer, setStatus } from "../../publishing.ts";
+import { BY_STAFF, evaluateOffer, setStatus } from "../../publishing.ts";
 import { rulesFor } from "../../state-rules.ts";
 import { type AfterCommit, bringBackMedia, hideMedia, removeMedia } from "../../take-down.ts";
 import { refuseOwnCase } from "./shared.ts";
@@ -33,8 +33,6 @@ const CODES = [
 const act = <const A extends readonly [string, ...string[]]>(actions: A) =>
   z.object({ action: z.enum(actions), reason: z.enum(CODES), note: z.string().trim().max(1000).optional() });
 
-/** Starts the closed reason of an offer that staff paused, so it is told apart from the other pauses. */
-const BY_STAFF = "staff:";
 const OPEN = ["checking", "live", "paused"] as const;
 /** The decisions that can be appealed, and the ones that take them back. */
 const APPEALABLE = [
@@ -536,12 +534,13 @@ async function actOnOffer(trx: Trx, person: Person, id: string, body: Act<"pause
   const offer = await trx
     .selectFrom("offer")
     .where("id", "=", id)
-    .select(["sellerId", "propertyId", "status", "closedReason"])
+    .select(["sellerId", "propertyId", "status", "staffHold"])
     .forUpdate()
     .executeTakeFirst();
   if (!offer) throw new AppError("NOT_FOUND");
   await refuseOwnCase(trx, person, offer.sellerId, offer.propertyId);
-  const paused = offer.status === "paused" && Boolean(offer.closedReason?.startsWith(BY_STAFF));
+  // The hold stays when the seller closes the offer, and can be lifted there too.
+  const paused = offer.staffHold !== null;
   const open = (OPEN as readonly string[]).includes(offer.status);
   if (body.action === "resume" ? !paused : !open || (body.action === "pause" && paused)) {
     throw new AppError("WRONG_STEP");
@@ -558,8 +557,11 @@ async function actOnOffer(trx: Trx, person: Person, id: string, body: Act<"pause
       check: "paused_by_staff",
     });
   } else {
-    await setStatus(trx, id, "checking");
-    await evaluateOffer(trx, id);
+    await trx.updateTable("offer").set({ staffHold: null }).where("id", "=", id).execute();
+    if (offer.status === "paused") {
+      await setStatus(trx, id, "checking");
+      await evaluateOffer(trx, id);
+    }
   }
   // The appeal of a removed offer looks for this action by its name.
   await record(trx, person, {

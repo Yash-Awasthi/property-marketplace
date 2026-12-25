@@ -27,16 +27,17 @@ export async function create(app: FastifyInstance) {
       const { exact, possible } = await findMatches(trx, input, place);
       if (exact[0]) {
         // Of a draft or an offer in review, only that it exists.
-        if ((await visibility(trx, exact[0])).page !== "public") return { result: "same" };
+        const shown = await visibility(trx, exact[0]);
+        if (shown.page !== "public") return { result: "same" };
         const property = await trx
           .selectFrom("property")
           .where("id", "=", exact[0])
           .select(["id", "typedAddress", "areaSqft", "type", "latitude", "longitude"])
           .executeTakeFirstOrThrow();
-        return { result: "same", property };
+        return { result: "same", property: { ...property, ...(!shown.exactPlace && shown.centre) } };
       }
       const ask = questions(possible);
-      return ask.length ? { result: "possible", ...tellCandidates(ask) } : { result: "new" };
+      return ask.length ? { result: "possible", ...(await tellCandidates(trx, ask)) } : { result: "new" };
     });
   });
 

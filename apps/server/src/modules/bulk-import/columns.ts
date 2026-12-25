@@ -107,9 +107,23 @@ const CHOICES = new Set([
 
 const word = (text: string) => WORDS[text] ?? text.toLowerCase();
 
+/** Digits in groups, as in India (12,34,567) or in thousands. */
+const GROUPS = /^-?\d{1,3}(,\d{2,3})*,\d{3}(\.\d+)?$/;
+
+/**
+ * A number of a file with semicolons, whose commas may be decimal marks. "1200,5" can only be a decimal and
+ * "45,00,000" only groups. "1,200" can be both, so it stays as it is and is refused.
+ */
+function withoutCommas(text: string): string {
+  const commas = text.split(",").length - 1;
+  if (!commas) return text;
+  if (GROUPS.test(text) && (commas > 1 || text.includes("."))) return text.replace(/,/g, "");
+  return /^-?\d+,(\d{1,2}|\d{4,})$/.test(text) || /^-?\d{4,},\d+$/.test(text) ? text.replace(",", ".") : text;
+}
+
 /** A value that cannot be read is passed on as it is, so that the same rule as for the form refuses it. */
-function value(column: Column, text: string): unknown {
-  const plain = text.replace(/,/g, "").trim();
+function value(column: Column, text: string, mark: string): unknown {
+  const plain = mark === ";" ? withoutCommas(text.trim()) : text.replace(/,/g, "").trim();
   const amount = plain && Number.isFinite(Number(plain)) ? Number(plain) : text;
   switch (column.kind) {
     case "number":
@@ -164,7 +178,7 @@ export function readFile(text: string): { lines: Line[] } | { fault: FileFault; 
           .split(/[|;]/)
           .map((name) => name.trim())
           .filter(Boolean);
-      } else set(facts, column.field, value(column, cell));
+      } else set(facts, column.field, value(column, cell, mark));
     });
     return [{ line: at + 2, facts: completed(facts), place, pictures }];
   });

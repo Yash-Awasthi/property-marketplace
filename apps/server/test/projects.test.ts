@@ -213,6 +213,21 @@ test("a record listed before its project was named takes it, and keeps it", asyn
       property: { ...flat, projectId },
     });
   expect((await listAgain("Later seller")).body).toMatchObject({ propertyId: first.propertyId, joined: true });
+  const byId = await (await t.signIn("Names it by its id")).post("/offers", {
+    publicPlace: "1",
+    intent: "sale",
+    sellerRole: "owner",
+    propertyId: first.propertyId,
+    projectId,
+  });
+  expect(byId.status).toBe(201);
+  // The word of somebody without proof changes nothing for the others.
+  expect(await projectOfRecord(first.propertyId)).toBeNull();
+  const proven = await make.live(await t.signIn("Proven seller"), {
+    role: "representative",
+    property: { ...flat, projectId },
+  });
+  expect(proven).toMatchObject({ propertyId: first.propertyId, status: "live" });
   expect(await projectOfRecord(first.propertyId)).toBe(projectId);
 
   const { rows } = await t.owner.query(
@@ -222,7 +237,15 @@ test("a record listed before its project was named takes it, and keeps it", asyn
   );
   await t.owner.query("update property set project_id = $2 where id = $1", [first.propertyId, rows[0].id]);
   expect((await listAgain("Third seller")).status).toBe(201);
+  await make.evaluate(proven.offerId);
   expect(await projectOfRecord(first.propertyId)).toBe(rows[0].id);
+
+  // A project that was merged since is followed to the one that stays.
+  await t.owner.query("update property set project_id = null where id = $1", [first.propertyId]);
+  await t.owner.query("update property set status = 'merged', merged_into = $2 where id = $1", [projectId, rows[0].id]);
+  await make.evaluate(proven.offerId);
+  expect(await projectOfRecord(first.propertyId)).toBe(rows[0].id);
+  await t.owner.query("update property set status = 'open', merged_into = null where id = $1", [projectId]);
 });
 
 test("the kept record takes the project of the merged one, and undoing takes it back", async () => {

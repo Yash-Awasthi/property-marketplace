@@ -283,3 +283,92 @@ test("checklist papers are reviewed, and buyers see only their state", async () 
   const own = await seller.get(`/offers/${offerId}`);
   expect(own.body.checklist.find((row: { kind: string }) => row.kind === "tax_receipt").result).toBe("passed");
 });
+
+/** A project whose builder gave a reason for having no number. */
+async function project(who: Client, propertyId?: string) {
+  const name = `Court ${crypto.randomUUID().slice(0, 8)}`;
+  const made = await who.post("/offers", {
+    publicPlace: "1",
+    intent: "sale",
+    sellerRole: "builder",
+    ...(propertyId
+      ? { propertyId }
+      : {
+          property: {
+            ...(await make.home()),
+            type: "project",
+            projectName: name,
+            bedrooms: undefined,
+            details: { noReraReason: "Fewer than eight flats on a small plot" },
+            identity: {},
+          },
+        }),
+    terms: make.SALE,
+  });
+  expect(made.status).toBe(201);
+  await make.verify(who);
+  await make.verify(who, "business");
+  for (let i = 0; i < 3; i++) await make.photo(who, made.body.id);
+  return made.body as { id: string; propertyId: string };
+}
+async function projectPaper(who: Client, id: string, reference?: string) {
+  const documentId = await make.document(who, "rera_certificate");
+  const sent = await who.post(`/offers/${id}/authority`, { kind: "rera_project", documentId, reference });
+  expect(sent.status).toBe(201);
+  return sent.body.id as string;
+}
+const numberOf = async (id: string) =>
+  (
+    await sql(
+      `select details #>> '{identity,reraNumber}' as number,
+         (select key from property_identity where property_id = property.id and kind = 'rera_project') as key
+       from property where id = $1`,
+      [id],
+    )
+  ).rows[0];
+
+test("another builder's number reaches a public project only when a reviewer passes the paper", async () => {
+  const [builder, other] = [await t.signIn("First builder"), await t.signIn("Other builder")];
+  const first = await project(builder);
+  await make.verify(builder, "rera_project", "CG/2026/00111");
+  const paper = await projectPaper(builder, first.id);
+  expect((await builder.post(`/offers/${first.id}/submit`)).status).toBe(200);
+  await make.decidePaper(paper);
+  expect((await make.decideCheck(first.id, "rera")).body.status).toBe("live");
+
+  const second = await project(other, first.propertyId);
+  const sent = await projectPaper(other, second.id, "CG-2026/00777");
+  expect(await numberOf(first.propertyId)).toEqual({ number: null, key: null });
+  expect(await make.evaluate(first.id)).toBe("live");
+  const [reviewer] = await make.reviewers();
+  await other.post(`/offers/${second.id}/submit`);
+  const { items } = (await reviewer.get("/staff/queues/authority")).body;
+  expect(items.find((item: { id: string }) => item.id === sent).reference).toBe("CG-2026/00777");
+
+  await make.decidePaper(sent);
+  expect(await numberOf(first.propertyId)).toEqual({ number: "CG-2026/00777", key: "rera_project|CG|CG202600777" });
+});
+
+test("a number sent with the paper stays when the builder is approved, and finds the project again", async () => {
+  const builder = await t.signIn("Number with the paper");
+  const made = await project(builder);
+  await make.verify(builder, "rera_project", "CG/2026/00888");
+  const paper = await projectPaper(builder, made.id, "CG/2026/00888");
+  const expected = { number: "CG/2026/00888", key: "rera_project|CG|CG202600888" };
+  expect(await numberOf(made.propertyId)).toEqual(expected);
+  await builder.post(`/offers/${made.id}/submit`);
+  await make.decidePaper(paper);
+  expect(await make.statusOf(made.id)).toBe("live");
+  expect(await numberOf(made.propertyId)).toEqual(expected);
+
+  const twin = await t.signIn("Lists it once more");
+  const match = await twin.post("/properties/match", {
+    ...(await make.home()),
+    type: "project",
+    projectName: "Another name",
+    bedrooms: undefined,
+    details: {},
+    identity: { reraNumber: "cg 2026 00888" },
+  });
+  expect(match.body).toMatchObject({ result: "same", property: { id: made.propertyId } });
+});

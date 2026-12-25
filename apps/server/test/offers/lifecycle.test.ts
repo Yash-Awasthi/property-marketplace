@@ -120,6 +120,72 @@ test("the only seller of an unpublished property may correct its address, pin an
   expect(far.body.code).toBe("PIN_FAR");
 });
 
+test("a place that staff saw can still be corrected, and keeps that word while the pin stays", async () => {
+  const seller = await t.signIn("Seen by staff");
+  const home = await make.home();
+  const { id, propertyId } = await draft(seller, home);
+  await make.passLand(id);
+  await t.owner.query("update property set location_from = 'site_visit' where id = $1", [propertyId]);
+  const from = async () => {
+    const { rows } = await t.owner.query(
+      `select p.location_from as place, s.facts ->> 'locationFrom' as said from property p
+       join property_submission s on s.property_id = p.id where p.id = $1`,
+      [propertyId],
+    );
+    return rows[0];
+  };
+  const address = await edit(seller, id, { typedAddress: "Lane 12, Shankar Nagar, Raipur" }, "/property");
+  expect(address.status).toBe(200);
+  expect(await from()).toEqual({ place: "site_visit", said: "site_visit" });
+  const checks = async () =>
+    (
+      await t.owner.query(
+        `select count(*)::int as n from (
+           select expires_at from site_visit where offer_id = $1 and result = 'passed'
+           union all select expires_at from live_video_check where offer_id = $1 and result = 'passed') c
+         where expires_at > now()`,
+        [id],
+      )
+    ).rows[0].n;
+  expect(await checks()).toBe(2);
+
+  // What was seen at the old pin counts nowhere any more.
+  const moved = await edit(seller, id, { latitude: home.latitude + 0.0002, different: true }, "/property");
+  expect(moved.status).toBe(200);
+  expect(await from()).toEqual({ place: "map", said: "map" });
+  expect(await checks()).toBe(0);
+});
+
+test("a correction by a colleague is still there when the seller's papers pass", async () => {
+  const [boss, seller] = await Promise.all([t.signIn("Boss"), t.signIn("Seller in an office")]);
+  await make.verify(boss);
+  await make.verify(seller);
+  await boss.post("/office", { name: "Correct Homes", kind: "broker" });
+  const invited = await boss.post("/office/invites", { contact: seller.phone, mayList: true });
+  expect((await seller.post(`/me/office-invites/${invited.body.id}`, { answer: "yes" })).status).toBeLessThan(300);
+  const made = await seller.post("/offers", {
+    publicPlace: "1",
+    intent: "sale",
+    sellerRole: "broker",
+    property: await make.home(),
+    terms: make.SALE,
+  });
+  const { id, propertyId } = made.body;
+  const changed = await edit(boss, id, { typedAddress: "Lane 21, Shankar Nagar, Raipur" }, "/property");
+  expect(changed.body.typedAddress).toBe("Lane 21, Shankar Nagar, Raipur");
+  await make.verify(seller, "rera_agent");
+  for (let i = 0; i < 3; i++) await make.photo(seller, id);
+  await make.ownerSaysYes(id);
+  await seller.post(`/offers/${id}/submit`);
+  await make.evaluate(id);
+  expect(await make.statusOf(id)).toBe("live");
+  const { rows } = await t.owner.query(
+    "select typed_address, details ->> 'addedBy' as by from property where id = $1",
+    [propertyId],
+  );
+  expect(rows).toEqual([{ typed_address: "Lane 21, Shankar Nagar, Raipur", by: seller.id }]);
+});
+
 test("the boundary of a new listing is checked in the same way on a change", async () => {
   const seller = await t.signIn("Draws");
   const plot = await make.plot("77/1");
@@ -247,4 +313,66 @@ test("an owner's sale closes every sale offer, and a broker's word does not", as
   await owner.post(`/offers/${offerId}/close`, { reason: "sold" });
   expect((await t.client().get(`/properties/${propertyId}`)).body).toMatchObject({ available: false });
   expect((await saver.get("/me/notifications")).body.items[0].template).toBe("saved_closed");
+});
+
+test("closing and reopening does not lift a pause by staff", async () => {
+  const seller = await t.signIn("Paused by staff");
+  const { offerId } = await make.live(seller);
+  const [reviewer] = await make.reviewers();
+  const act = (action: string) => reviewer.post(`/staff/offers/${offerId}/action`, { action, reason: "wrong_facts" });
+  const own = (step: string, body: object = {}) => seller.post(`/offers/${offerId}/${step}`, body);
+  expect((await act("pause")).status).toBe(200);
+  expect((await own("confirm-availability")).body.code).toBe("WRONG_STEP");
+  expect((await own("close", { reason: "withdrawn" })).status).toBe(200);
+  expect((await own("reopen")).body.code).toBe("WRONG_STEP");
+  // An offer that was reopened before the hold was kept.
+  await setStatus(offerId, "draft");
+  expect((await own("submit")).body.code).toBe("WRONG_STEP");
+  await setStatus(offerId, "closed");
+  expect((await act("pause")).body.code).toBe("WRONG_STEP");
+
+  expect((await act("resume")).body).toEqual({ status: "closed" });
+  expect((await act("resume")).body.code).toBe("WRONG_STEP");
+  expect((await own("reopen")).body.status).toBe("draft");
+  expect((await own("submit")).body.status).toBe("live");
+});
+
+test("one side of a dispute closes only its own offer", async () => {
+  const { owner, offerId, rivalOfferId, propertyId } = await make.frozenProperty();
+  const saver = await t.signIn("Watches the dispute");
+  await t.owner.query("insert into saved_property values ($1, $2)", [saver.id, propertyId]);
+  const before = await make.statusOf(rivalOfferId);
+  expect((await owner.post(`/offers/${offerId}/close`, { reason: "sold" })).body).toEqual({ closed: [offerId] });
+  expect(await make.statusOf(rivalOfferId)).toBe(before);
+  const told = await t.owner.query("select 1 from notification where account_id = $1 and template = 'saved_closed'", [
+    saver.id,
+  ]);
+  expect(told.rowCount).toBe(0);
+});
+
+test("an owner whose title has ended does not close the offers of others", async () => {
+  const owner = await t.signIn("Title ended");
+  const { offerId, propertyId } = await make.live(owner);
+  const other = await make.live(await t.signIn("Still sells"), { propertyId, role: "representative" });
+  await t.owner.query("update authority set expires_at = now() - interval '1 day' where offer_id = $1", [offerId]);
+  const closed = await owner.post(`/offers/${offerId}/close`, { reason: "sold" });
+  expect(closed.body).toEqual({ closed: [offerId], ownerMustConfirm: true });
+  expect(await make.statusOf(other.offerId)).toBe("live");
+});
+
+test("the price history has the prices that were public and none that was tried in a draft", async () => {
+  const seller = await t.signIn("Tries prices");
+  const { offerId, propertyId } = await make.live(seller);
+  await edit(seller, offerId, { pricePaise: 44_00_000_00 });
+  await seller.post(`/offers/${offerId}/close`, { reason: "withdrawn" });
+  await seller.post(`/offers/${offerId}/reopen`);
+  for (const pricePaise of [31_00_000_00, 32_00_000_00]) await edit(seller, offerId, { pricePaise });
+  const prices = async () =>
+    (await t.client().get(`/properties/${propertyId}/history`)).body.prices.map(
+      (row: { pricePaise: number }) => row.pricePaise,
+    );
+  expect(await prices()).toEqual([make.SALE.pricePaise, 44_00_000_00]);
+  // Shown again with the last price, which counts from now.
+  expect((await seller.post(`/offers/${offerId}/submit`)).body.status).toBe("live");
+  expect(await prices()).toEqual([make.SALE.pricePaise, 44_00_000_00, 32_00_000_00]);
 });

@@ -3,7 +3,7 @@ import { lock, now, type Trx } from "../../db.ts";
 import { AppError } from "../../errors.ts";
 import { keepFacts } from "../../facts.ts";
 import type { Person } from "../../http.ts";
-import { joinOrCreate, type PropertyInput, takeProject } from "../../matching.ts";
+import { checkProject, joinOrCreate, type PropertyInput } from "../../matching.ts";
 import { officeFor } from "../../office.ts";
 import { settings } from "../../settings.ts";
 import { visibility } from "../../visibility.ts";
@@ -56,7 +56,7 @@ export async function saveOffer(trx: Trx, person: Person, yes: ReturnType<typeof
   let target = { propertyId: listing.propertyId!, joined: true };
   if (property) target = await joinOrCreate(trx, person, property, different);
   else if (!(await mayJoin(trx, person, listing.propertyId!))) throw new AppError("NOT_FOUND");
-  else if (listing.projectId) await takeProject(trx, listing.propertyId!, listing.projectId);
+  else if (listing.projectId) await checkProject(trx, listing.propertyId!, listing.projectId);
   await lock(trx, `offer|${target.propertyId}|${person.id}|${intent}`);
   const already = await trx
     .selectFrom("offer")
@@ -77,6 +77,8 @@ export async function saveOffer(trx: Trx, person: Person, yes: ReturnType<typeof
       sellerRole,
       organisationId: forOffice(sellerRole) ? await officeFor(trx, "list") : null,
       intent,
+      // Others share this record, so the project they name waits until their right is proved.
+      claimedProjectId: target.joined ? (property ?? listing).projectId : null,
     })
     .returning("id")
     .executeTakeFirstOrThrow();
