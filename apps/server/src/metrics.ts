@@ -1,4 +1,5 @@
 import type { FastifyInstance } from "fastify";
+import { bySystem } from "./acting.ts";
 import { same, sha256 } from "./crypto.ts";
 import { type Db, sql } from "./db.ts";
 import { env } from "./env.ts";
@@ -12,7 +13,7 @@ interface Timing {
 }
 
 /** What a person on call needs to know, counted from the database. Shared with the alert. */
-export async function measureSystem(db: Db) {
+export const measureSystem = bySystem(async (db: Db) => {
   const { rows } = await sql<{
     jobsWaiting: number;
     oldestJobSeconds: number;
@@ -51,7 +52,7 @@ export async function measureSystem(db: Db) {
     db,
   );
   return rows[0]!;
-}
+});
 
 export function metrics(app: FastifyInstance, db: Db) {
   const timings = new Map<string, Timing>();
