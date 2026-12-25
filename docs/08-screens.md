@@ -77,15 +77,13 @@ If the property is frozen, a neutral notice replaces the contact buttons.
 
 ### Listing form
 
-| Step              | Asks for                                                       | Notes                                                      |
-| ----------------- | -------------------------------------------------------------- | ---------------------------------------------------------- |
-| 1. What           | Sale or rent, type, role                                       | Later steps change with the type                           |
-| 2. Where          | Pin and typed address                                          | A mismatch is shown at once with the distance              |
-| 3. Which one      | Khasra, unit or house number                                   | Shows an existing property if found, and offers to join it |
-| 4. Details        | Area, facts and total price. For rent: deposit and maintenance | State rules are checked here                               |
-| 5. Media | Photos and other media, added once the draft is saved | Uploads continue while the person moves on |
-| 6. Proof          | Identity and right to offer                                    | Explains who can see the documents                         |
-| 7. Check and send | Full preview                                                   | Lists anything missing with links                          |
+| Step         | Asks for                                       | Notes                                                      |
+| ------------ | ---------------------------------------------- | ---------------------------------------------------------- |
+| 1. What      | Sale or rent, type, role                       | Later steps change with the type                           |
+| 2. Where     | Pin and typed address                          | A mismatch is shown at once with the distance              |
+| 3. Which one | Khasra, unit or house number, area, bedrooms   | Shows an existing property if found, and offers to join it |
+
+The draft is then saved. The rest is on the page of the offer: price and other facts, photos, proof of identity and of the right to offer, preview and sending.
 
 ## 4. Staff screens
 

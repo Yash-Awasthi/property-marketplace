@@ -13,3 +13,19 @@ Each is off in `settings.ts`, and there is no contract with any supplier. An ada
 ## Travel time and address hint
 
 `travelTime`, `TRAVEL_TIME_SUPPLIER`, `travel-time.ts`. Needed: a contract with the map supplier whose terms allow road travel and keeping answers, and an adapter for `TravelSupplier` with `keepDays` as those terms say (30 at most). It gets a point rounded to about a hundred metres and the places near it, or a typed address, never who is asking. Answers are asked for again when they end. Landmarks come in the usual place file, with `source`, `licence` and `seen_on`. The way back is `travelTime=off`: straight lines only.
+
+## Payments
+
+Payments, invoices and refunds, switched off. payment-company.ts is the one place that talks to a payment company: payment page, state of a payment, refund, list of a day, and the message signed on the bytes as they came. There is no company yet, only a stand-in that production refuses. To switch on: an adapter there, PAYMENT_COMPANY, PAYMENT_SECRET, TAX_NUMBER, TAX_ADDRESS and SWITCHES=payments=on, then the switch for the platform fee or adverts.
+
+A plan begins when it is paid. A payment whose message is lost is asked for, a second payment of the same order goes back, and an order cancelled before the money came is paid back. A refused advert is paid back, an ended one what it did not use. Refunds are sent every five minutes, also with the switch off; after five refusals an admin decides under Money. Each day the list of the company is laid beside ours.
+
+Invoices and credit notes have numbers without gaps, one row for the tax year (invoice_series), and are never changed. The first payment of a new year gets number 1. The tax percent for adverts (18) in settings.ts needs the word of an accountant, as does whether an advert's budget may count as a price with tax.
+
+## Calls to ordinary phones
+
+Calls to ordinary phones, switched off. In a chat where calls are allowed, a button rings the phone of the caller and then that of the other. The supplier shows both a number of its own, lent for this call. Our answers and logs hold no number, and nothing is recorded. The worker gives the call to the supplier within five seconds, because the web server may not read a number.
+
+The rules are those of the other calls: permission, block, identity, quiet hours. The clock looks at each call every five seconds, so a block ends it within that time, and asks for the lent number back until the supplier confirms. A call ends after 15 minutes. One person may make 10 calls a day, all together 300 (settings.ts), because each one costs money.
+
+To switch on: an adapter in phone-calls.ts, PHONE_CALL_SUPPLIER and SWITCHES=phoneCalls=on. The contract has to say that the supplier does not record and how long it keeps both numbers.

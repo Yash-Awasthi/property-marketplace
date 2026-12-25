@@ -235,7 +235,7 @@ Backups count only when restored. A restore is tested every month, and the regio
 
 ## 7. Speed
 
-- Property pages are rendered on the server and cached near the user. A price or status change clears that page at once.
+- Property pages are rendered on the server and made for each visit. The website keeps the answers it asks the API for five minutes, and a price or status change clears them at once.
 - Private pages and exact unit numbers are never cached publicly.
 - Maps, 360 views and 3D models load only when they are needed.
 - Images are resized and served as AVIF or WebP, with space reserved so the page does not jump.
@@ -268,8 +268,8 @@ Next.js image optimisation is not used on the server. Images are prepared by the
 - A page runs only our own scripts, and those written into it only with a number that is new for each visit (`apps/web/proxy.ts`). Browsers report what they refused, without personal data.
 - The website program has no database password, storage keys or supplier secrets. This matters: [CVE-2026-126187](https://github.com/advisories/GHSA-xqc2-xf4c-x3h3), a critical flaw in React server packages, let strangers run code on affected servers. Fixed React packages start at 19.3.1 on the current line.
 - Critical security updates are applied within 48 hours, others within 14 days.
-- New package versions wait 7 days before use, except security fixes. Install scripts are blocked, versions are locked, and builds hold no production secrets.
-- Packages are checked for known flaws and the history for secrets by the workflow (`.github/workflows/check.yml`). It runs once somebody switches it on.
+- New package versions wait 7 days before use, except security fixes. Install scripts are blocked but for two, both for Linux, versions are locked, and builds hold no production secrets.
+- Packages are checked for known flaws and the history for secrets by the workflow (`.github/workflows/check.yml`). It runs for each pull request and on `main`.
 - An independent penetration test happens before launch and yearly after it.
 
 ### Main threats
@@ -323,7 +323,7 @@ Starting periods, to be confirmed by the lawyer:
 | Account                  | Hidden at once on deletion. Erased or made anonymous once the one-year minimum has passed                                             |
 | Identity result          | While the account is active, plus one year                                                                                            |
 | Ownership documents      | One year after the check or offer closing, whichever is later. Staff open them only for a named case                                   |
-| Call recordings          | One year                                                                                                                              |
+| Call recordings          | Not on the server, which keeps only the agreement. The recording lies on the device of the person                                                                                                                              |
 | Chat                     | One year after the last message                                                                                                       |
 | Reports and land records | One year after the decision, or after the record was looked up                                                                        |
 | Saved things             | One year, if the account was not used in that time                                                                                    |
@@ -425,24 +425,26 @@ The crash test in `apps/server/test/crash.test.ts` runs the real programs. While
 | Part | Built now | Waits for |
 | --- | --- | --- |
 | Codes by SMS and email | Senders for any SMTP server and any SMS web address, tried against stand-ins | A registered SMS sender with templates, and an email service |
-| Identity checks | Staff review of an encrypted paper. Full Aadhaar numbers are refused, codes on masked cards are covered | A licensed identity provider |
+| Identity checks | Staff review of an encrypted paper. Full Aadhaar numbers are refused, masked cards are refused until the lawyer has answered | A licensed identity provider |
 | Calls | Voice and video directly between two browsers, recording by agreement | A server for the relay. Its passwords and settings are ready. Without it some networks fail, and each browser can learn the other's internet address |
-| Masked calls | Built and switched off, tried against a stand-in | A licensed telephony provider |
-| Payments | Plans, campaigns, invoices, refunds and signed notices, switched off | A payment company and a decision to charge |
+| Masked calls | The work around them is built and switched off. The adapter for a real supplier is not | A licensed telephony provider |
+| Payments | Plans, campaigns, invoices, refunds and signed notices, switched off. The adapter for a real payment company is not built | A payment company and a decision to charge |
 | Files | A folder or an S3-compatible store, direct uploads that resume, encrypted papers | A store in India. The real service of a supplier was not tried yet |
 | Pictures and videos | Checks of type, size, malware, place data and text. Unsuitable content is taken back on a report | Nothing. A model can be added if the owner asks |
 | Video | MP4 and MOV as uploaded | FFmpeg for smaller copies |
-| 3D scans and HEIC | GLB models, 360 photos and video, and hosted tours. Scans and HEIC photos are refused with a reason | A viewer chosen by test, and a licensed HEIC reader |
+| 3D scans and HEIC | GLB models, 360 photos and video, and hosted tours. Scans and HEIC photos are taken | A viewer chosen by test, and a licensed HEIC reader |
 | Malware scan | Every upload is scanned first, tried against a stand-in scanner | A server with ClamAV |
 | Backup and restore | Encrypted nightly backup, and a restore that checks every row and file ([17-recovery.md](17-recovery.md)) | A place in a second region |
 | Servers | Files and scripts in `deploy/`, never run on a server | Hosting |
+| Registered prices | Built and switched off, tried against a stand-in | A licence for sums of registered sales |
+| RERA registers | Numbers are compared with a register when one is added. None is | A way in that the owner of a register allows |
 | Land records | Staff enter a record with its source and date | A provider whose terms allow it |
 | Village and ward codes | Import with a trial run, approval and way back. Raipur places have provisional codes | The official list |
 | State rules | Chhattisgarh rules, marked as not reviewed | A lawyer. A state opens only when two administrators agree |
 | Map | Mappls behind one file, tried with a plain grid only | A key, and pictures of the border |
 | Distances | Straight line, and labelled so | A routing service for travel distance |
 | Legal pages | English drafts, which production does not show | A lawyer's text in both languages |
-| Checks on every change | `pnpm check` and a workflow that starts only by hand | A decision to spend build minutes |
+| Checks on every change | `pnpm check` and a workflow for each pull request and `main` | A decision to spend build minutes |
 
 ## 18. Decisions left until funding
 
