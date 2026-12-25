@@ -1,7 +1,9 @@
 import type { FastifyInstance } from "fastify";
+import { asSystem } from "../../acting.ts";
 import { sql } from "../../db.ts";
 import { AppError } from "../../errors.ts";
 import { change, idParam, signedIn } from "../../http.ts";
+import { cancelVisitsWith } from "../conversations.ts";
 
 export function blocks(app: FastifyInstance) {
   app.get("/me/blocks", async (request) => {
@@ -30,6 +32,7 @@ export function blocks(app: FastifyInstance) {
       if (added) {
         const event = JSON.stringify({ blockerId: person.id, blockedId: id });
         await sql`select pg_notify('account_blocked', ${event})`.execute(trx);
+        await asSystem(() => cancelVisitsWith(trx, person.id, id));
       }
     });
     return reply.status(204).send();

@@ -6,14 +6,14 @@ import { now, type Trx } from "../../db.ts";
 import type { RoleName } from "../../db-types.ts";
 import { AppError } from "../../errors.ts";
 import { change, idParam, staff } from "../../http.ts";
-import { mergeProperties, separableOffer, separateOffer, undoMerge } from "../../merging.ts";
+import { mergeProperties, separable, separableOffer, separateOffer, undoMerge } from "../../merging.ts";
 import { notify } from "../../notify.ts";
 import { worksInOffice } from "../../office.ts";
 import { setStatus } from "../../publishing.ts";
 import { recordSecurity } from "../../security.ts";
 import { lift, restrict } from "../../standing.ts";
-import { endSessions, type StaffRole, takeRole } from "./roles.ts";
-import { askSecondPerson, reason, refuseOwnCase } from "./shared.ts";
+import { endSessions, keepEnoughAdmins, type StaffRole, takeRole } from "./roles.ts";
+import { askSecondPerson, reason, refuseOwnCase, staffRoles } from "./shared.ts";
 
 /** Changes to who is staff and how they sign in. */
 const ADMIN_ONLY = /^(role|passkey)\./;
@@ -58,6 +58,19 @@ async function ban(trx: Trx, approval: { subjectId: string; requestedBy: string;
       reason: why,
     });
   }
+}
+
+/** Only the account of a colleague waits for this step. Both people are administrators. */
+async function restrictStaff(
+  trx: Trx,
+  approval: { subjectId: string; requestedBy: string; reason: string },
+  approvedBy: string,
+) {
+  const { subjectId: id, requestedBy, reason: why } = approval;
+  const roles = await staffRoles(trx, id);
+  if (!roles.length || !(await isAdmin(trx, requestedBy))) throw new AppError("WRONG_STEP");
+  if (roles.includes("admin")) await keepEnoughAdmins(trx, id);
+  await restrict(trx, id, { actor: requestedBy, reason: why, details: { approvedBy }, review: false });
 }
 
 export function approvals(app: FastifyInstance) {
@@ -138,6 +151,8 @@ export function approvals(app: FastifyInstance) {
         return { mergeId: await mergeProperties(trx, match.propertyId, match.candidateId, id, person.id) };
       }
       if (approval.action === "property.unmerge") {
+        const { fromProperty, intoProperty } = await separable(trx, approval.subjectId);
+        for (const propertyId of [fromProperty, intoProperty]) await refuseOwnCase(trx, person, null, propertyId);
         await undoMerge(trx, approval.subjectId, person.id);
       } else if (approval.action === "offer.separate") {
         const { propertyId } = await separableOffer(trx, approval.subjectId);
@@ -148,14 +163,17 @@ export function approvals(app: FastifyInstance) {
         await ban(trx, approval, person.id);
       } else if (approval.action === "account.restore" || approval.action === "account.restrict") {
         await refuseOwnCase(trx, person, approval.subjectId);
-        const banned = await trx
+        const account = await trx
           .selectFrom("account")
           .where("id", "=", approval.subjectId)
-          .where("status", "=", "suspended")
-          .select("id")
+          .select("status")
           .forUpdate()
           .executeTakeFirst();
-        if (!banned) throw new AppError("WRONG_STEP");
+        if (account?.status === "active" && approval.action === "account.restrict") {
+          await restrictStaff(trx, approval, person.id);
+          return { decision: body.decision };
+        }
+        if (account?.status !== "suspended") throw new AppError("WRONG_STEP");
         // The sessions for the appeal end here. The person signs in as before.
         await endSessions(trx, approval.subjectId);
         const change = { actor: approval.requestedBy, reason: approval.reason, details: { approvedBy: person.id } };

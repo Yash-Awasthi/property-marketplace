@@ -86,7 +86,8 @@ export function matches(app: FastifyInstance) {
     const body = z.object({ reason }).parse(request.body);
     return change(request, async (trx, person) => {
       // Refused now, not when the second person agrees.
-      await separable(trx, id);
+      const { fromProperty, intoProperty } = await separable(trx, id);
+      for (const propertyId of [fromProperty, intoProperty]) await refuseOwnCase(trx, person, null, propertyId);
       return askSecondPerson(trx, person, "property.unmerge", "merge", id, body.reason);
     });
   });

@@ -138,3 +138,37 @@ test("the look every three months shows what was wrong, and is noted", async () 
   await admin.post("/staff/signals/review", { reason: "Paper counts for less from now on" });
   expect((await admin.get("/staff/signals/review")).body.due).toBe(false);
 });
+
+test("of two reviewers who decide one signal at once only the first is kept", async () => {
+  const pair = await make.reviewers();
+  const person = await t.signIn("Decided twice");
+  const {
+    rows: [signal],
+  } = await t.owner.query(
+    "insert into fraud_signal (kind, account_id, fingerprint) values ('same_message', $1, 'twice') returning id",
+    [person.id],
+  );
+  const holder = await t.owner.connect();
+  try {
+    await holder.query("begin");
+    await holder.query("select 1 from fraud_signal where id = $1 for update", [signal.id]);
+    const replies = pair.map((who, at) =>
+      who.post(`/staff/signals/${signal.id}/decision`, { reason: `Decided by ${at}`, wrong: at === 1 }),
+    );
+    const waiting = async () =>
+      // Not asked by the holder: inside its transaction the answer never changes.
+      (
+        await t.owner.query(
+          "select count(*)::int as n from pg_stat_activity where wait_event_type = 'Lock' and datname = current_database()",
+        )
+      ).rows[0].n;
+    await expect.poll(waiting, { timeout: 10_000 }).toBeGreaterThanOrEqual(2);
+    await holder.query("commit");
+    const statuses = (await Promise.all(replies)).map(({ status }) => status);
+    expect([...statuses].sort()).toEqual([200, 409]);
+    const { rows } = await t.owner.query("select note from fraud_signal where id = $1", [signal.id]);
+    expect(rows[0].note).toBe(`Decided by ${statuses.indexOf(200)}`);
+  } finally {
+    holder.release();
+  }
+});

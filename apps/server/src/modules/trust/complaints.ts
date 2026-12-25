@@ -208,7 +208,7 @@ export function complaints(app: FastifyInstance) {
     // The number alone proves nothing: findOwn refuses whoever is neither the reporter nor affected.
     return asSystem(() =>
       db.transaction().execute(async (trx) => {
-        const { row, reporter } = await findOwn(trx, request, number, code);
+        const { row, reporter, against } = await findOwn(trx, request, number, code);
         const replies = reporter
           ? await trx
               .selectFrom("complaintReply")
@@ -254,7 +254,7 @@ export function complaints(app: FastifyInstance) {
               }
             : null,
           canAdd: reporter && !row.resolvedAt,
-          canAppeal: Boolean(row.resolvedAt && !appeal && !APPEALS.includes(row.category)),
+          canAppeal: Boolean(against && row.resolvedAt && !appeal && !APPEALS.includes(row.category)),
         };
       }),
     );
@@ -277,27 +277,38 @@ export function complaints(app: FastifyInstance) {
     const save = async (trx: Trx) => {
       const { row, reporter } = await findOwn(trx, request, number, body.code);
       if (!reporter) throw new AppError("NOT_FOUND");
-      await lockSubject(trx, row.subjectId);
-      const { resolvedAt } = await trx
-        .selectFrom("complaint")
-        .where("id", "=", row.id)
-        .select("resolvedAt")
-        .forUpdate()
-        .executeTakeFirstOrThrow();
-      if (resolvedAt) throw new AppError("WRONG_STEP");
-      await limit(trx, `addition:${row.id}`, 20, 86_400);
-      if (body.body) {
-        await trx
-          .insertInto("complaintReply")
-          .values({ complaintId: row.id, authorId: row.raisedBy, body: body.body })
-          .execute();
-      }
-      if (body.documentIds) await addFiles(trx, request.person!, row, [...new Set(body.documentIds)]);
-      return { number };
+      // The code proves a report made signed out. The row rules know only the account that made one.
+      const own = request.person && row.raisedBy === request.person.id;
+      return own ? add(trx, request, row, body) : asSystem(() => add(trx, request, row, body));
     };
-    const saved = request.person ? await change(request, save) : await asSystem(() => db.transaction().execute(save));
+    const saved = request.person ? await change(request, save) : await db.transaction().execute(save);
     return reply.status(201).send(saved);
   });
+
+  async function add(
+    trx: Trx,
+    request: FastifyRequest,
+    row: Awaited<ReturnType<typeof findOwn>>["row"],
+    body: { body?: string | undefined; documentIds?: string[] | undefined },
+  ) {
+    await lockSubject(trx, row.subjectId);
+    const { resolvedAt } = await trx
+      .selectFrom("complaint")
+      .where("id", "=", row.id)
+      .select("resolvedAt")
+      .forUpdate()
+      .executeTakeFirstOrThrow();
+    if (resolvedAt) throw new AppError("WRONG_STEP");
+    await limit(trx, `addition:${row.id}`, 20, 86_400);
+    if (body.body) {
+      await trx
+        .insertInto("complaintReply")
+        .values({ complaintId: row.id, authorId: row.raisedBy, body: body.body })
+        .execute();
+    }
+    if (body.documentIds) await addFiles(trx, request.person!, row, [...new Set(body.documentIds)]);
+    return { number: row.number };
+  }
 
   async function addFiles(trx: Trx, person: Person, row: { id: string; raisedBy: string | null }, ids: string[]) {
     if (row.raisedBy !== person.id) throw new AppError("NOT_ALLOWED");

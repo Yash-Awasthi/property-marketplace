@@ -229,3 +229,42 @@ test("when both are asked, one is not enough", async () => {
   await make.passVideo(seller, offerId);
   expect(await make.statusOf(offerId)).toBe("checking");
 });
+
+test("of two reviewers who act at once on one check only one is heard", async () => {
+  const [one, two] = await make.reviewers();
+  const { seller, offerId } = await plot("Two at once");
+  const at = hours(2);
+  const { id } = (await seller.post(`/offers/${offerId}/live-video`, { times: [at] })).body;
+  // Holds the offer, so that both requests have begun before either goes on.
+  const together = async (requests: (() => ReturnType<Client["post"]>)[]) => {
+    const holder = await t.owner.connect();
+    try {
+      await holder.query("begin");
+      await holder.query("select 1 from offer where id = $1 for update", [offerId]);
+      const replies = requests.map((send) => send());
+      const waiting = async () =>
+        (
+          await sql(
+            "select count(*)::int as n from pg_stat_activity where wait_event_type = 'Lock' and datname = current_database()",
+          )
+        ).rows[0].n;
+      await expect.poll(waiting, { timeout: 10_000 }).toBeGreaterThanOrEqual(requests.length);
+      await holder.query("commit");
+      return (await Promise.all(replies)).map(({ status }) => status).sort();
+    } finally {
+      holder.release();
+    }
+  };
+  const accept = (who: Client) => () => who.post(`/staff/live-video/${id}/accept`, { at });
+  expect(await together([accept(one), accept(two)])).toEqual([200, 409]);
+  expect((await notices(seller)).filter((template) => template === "visit_confirmed")).toHaveLength(1);
+
+  const failed = await make.videoResult(offerId, { result: "failed" });
+  const ended = await together([
+    () => one.post(`/staff/live-video/${id}/complete`, failed),
+    () => two.post(`/staff/live-video/${id}/cancel`, { reason: "Nobody came" }),
+  ]);
+  expect(ended.filter((status) => status === 409)).toHaveLength(1);
+  const { rows } = await sql("select result, cancelled_at from live_video_check where id = $1", [id]);
+  expect(rows[0].result === "failed").toBe(rows[0].cancelled_at === null);
+});

@@ -50,3 +50,45 @@ test("a ban needs two people, ends sessions and hides offers", async () => {
   expect((await back.get("/me")).status).toBe(200);
   expect((await back.get("/conversations")).body.code).toBe("APPEAL_ONLY");
 });
+
+test("a colleague is restricted only by two administrators, and enough administrators stay", async () => {
+  const [one] = await make.reviewers();
+  const admins = [];
+  for (const name of ["Admin A", "Admin B", "Admin C"]) admins.push(await make.staffMember("admin", name));
+  const [a, b, c] = admins as [(typeof admins)[0], (typeof admins)[0], (typeof admins)[0]];
+  if (env.STAFF_PASSKEY === "on") for (const admin of admins) await make.passkeySession(admin);
+  // Those of other tests do not count.
+  await t.owner.query("delete from account_role where role = 'admin' and account_id <> all($1)", [
+    admins.map(({ id }) => id),
+  ]);
+  const helper = await make.staffMember("support");
+  const restrict = (who: typeof one, id: string) =>
+    who.post(`/staff/accounts/${id}/action`, { action: "restrict", reason: "Shared their session" });
+  const approve = (who: typeof one, id: string) => who.post(`/staff/approvals/${id}`, { decision: "approved" });
+  const statusOf = async (id: string) =>
+    (await t.owner.query("select status::text from account where id = $1", [id])).rows[0].status;
+
+  for (const target of [helper, c]) expect((await restrict(one, target.id)).body.code).toBe("NOT_ALLOWED");
+  const asked = await restrict(a, helper.id);
+  expect(asked.body.action).toBe("account.restrict");
+  expect(await statusOf(helper.id)).toBe("active");
+  expect((await approve(a, asked.body.id)).body.code).toBe("SECOND_PERSON");
+  expect((await approve(one, asked.body.id)).body.code).toBe("NOT_ALLOWED");
+  expect((await approve(b, asked.body.id)).status).toBe(200);
+  expect(await statusOf(helper.id)).toBe("restricted");
+  expect((await helper.get("/staff/access")).status).not.toBe(200);
+
+  // Two requests at once must not leave fewer than two administrators.
+  const first = await restrict(a, c.id);
+  const second = await restrict(a, b.id);
+  expect((await approve(b, first.body.id)).status).toBe(200);
+  expect((await approve(b, second.body.id)).body.code).toBe("NOT_ALLOWED");
+  expect((await restrict(a, b.id)).body.code).toBe("LAST_ADMIN");
+
+  // Somebody who is no longer staff is an ordinary case again.
+  const left = await make.staffMember("support", "Left us");
+  const late = await restrict(a, left.id);
+  await t.owner.query("delete from account_role where account_id = $1 and role = 'support'", [left.id]);
+  expect((await approve(b, late.body.id)).body.code).toBe("WRONG_STEP");
+  expect((await restrict(one, left.id)).body.status).toBe("restricted");
+});

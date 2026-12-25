@@ -69,5 +69,7 @@ async function findWithProof(trx: Trx, request: FastifyRequest, number: number, 
   const affected =
     row && person && row.resolvedAt && (await affectedBy(trx, row.subjectType, row.subjectId)).includes(person.id);
   if (!row || !(reporter || affected)) throw new AppError("NOT_FOUND");
-  return { row, reporter: Boolean(reporter) };
+  // Only the side that the outcome went against may appeal, so the other cannot use up the one appeal.
+  const against = Boolean(row.outcome === "upheld" ? affected : reporter);
+  return { row, reporter: Boolean(reporter), against };
 }

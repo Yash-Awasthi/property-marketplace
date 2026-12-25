@@ -9,6 +9,7 @@ import { visits } from "./conversations/visits.ts";
 
 export { markRead, readMessages } from "./conversations/messages.ts";
 export { messageInput, type NewMessage, needIdentity, saveMessage } from "./conversations/shared.ts";
+export { cancelVisitsWith } from "./conversations/visits.ts";
 
 export async function conversations(app: FastifyInstance) {
   chats(app);

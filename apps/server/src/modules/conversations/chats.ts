@@ -215,19 +215,12 @@ export function chats(app: FastifyInstance) {
         .orderBy("startsAt", "desc")
         .limit(10)
         .execute();
-      // The door number is shared only once both sides have agreed to meet, and for a while after they did.
+      // The door number is shared only once both sides have agreed to meet, and for a while after the time of the visit.
       const met = await trx
         .selectFrom("visit")
         .where("conversationId", "=", id)
-        .where((eb) =>
-          eb.or([
-            eb("status", "=", "confirmed"),
-            eb.and([
-              eb("status", "=", "completed"),
-              eb("startsAt", ">", sql<Date>`now() - make_interval(days => ${settings.visits.doorNumberDays})`),
-            ]),
-          ]),
-        )
+        .where("status", "in", ["confirmed", "completed"])
+        .where("startsAt", ">", sql<Date>`now() - make_interval(days => ${settings.visits.doorNumberDays})`)
         .select("id")
         .limit(1)
         .executeTakeFirst();

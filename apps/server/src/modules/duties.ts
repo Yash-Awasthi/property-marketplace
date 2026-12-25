@@ -176,7 +176,7 @@ export async function duties(app: FastifyInstance) {
 
       if (body.action === "removed") {
         const subject = order.subjectId;
-        // The author reads the reason of a hidden review, and may not learn of a secret order.
+        // The author or the seller reads this reason, and may not learn of a secret order.
         const why = order.secret ? "other" : "legal_order";
         if (order.subjectType === "media") {
           moveFiles = await keepForOrder(trx, subject!, { secret: order.secret });
@@ -214,7 +214,7 @@ export async function duties(app: FastifyInstance) {
             .orderBy("id")
             .execute();
           for (const offer of offers) {
-            await setStatus(trx, offer.id, "removed", "Removed by order");
+            await setStatus(trx, offer.id, "removed", order.secret ? "other" : "legal_order");
             await audit(trx, person.id, "offer.remove", { type: "offer", id: offer.id }, body.outcome, { orderId: id });
           }
         } else {
@@ -258,6 +258,8 @@ export async function duties(app: FastifyInstance) {
     await change(request, async (trx, person) => {
       const order = await openOrder(trx, id);
       if (order.recordedBy === person.id) throw new AppError("SECOND_PERSON");
+      const people = await peopleIn(trx, order.subjectType as (typeof SUBJECTS)[number], order.subjectId);
+      if ([accountId, ...people].includes(person.id)) throw new AppError("NOT_ALLOWED");
       const ended = await trx
         .updateTable("legalHold")
         .set({ releasedAt: now, releasedBy: person.id })

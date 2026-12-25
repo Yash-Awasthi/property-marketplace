@@ -7,7 +7,8 @@ import { AppError } from "../../errors.ts";
 import { change, idParam, staff } from "../../http.ts";
 import { lift, restrict } from "../../standing.ts";
 import { accountOf, contact } from "../identity.ts";
-import { askSecondPerson, reason, refuseOwnCase } from "./shared.ts";
+import { keepEnoughAdmins } from "./roles.ts";
+import { askSecondPerson, reason, refuseOwnCase, staffRoles } from "./shared.ts";
 
 /** A second person has looked at a restriction and leaves it in place. */
 async function keepRestriction(trx: Trx, by: string, id: string, until: Date | string | null, why: string) {
@@ -97,8 +98,16 @@ export function accounts(app: FastifyInstance) {
         if (!(await lift(trx, id, change))) throw new AppError("WRONG_STEP");
         return { status: "active" };
       }
-      if (account.status === "active") await restrict(trx, id, { ...change, review: true });
-      else await keepRestriction(trx, person.id, id, account.restrictedUntil, body.reason);
+      if (account.status === "active") {
+        const roles = await staffRoles(trx, id);
+        if (roles.length) {
+          // A restriction takes staff access away at once, so no reviewer decides alone that a colleague loses it.
+          if (!person.roles.includes("admin")) throw new AppError("NOT_ALLOWED");
+          if (roles.includes("admin")) await keepEnoughAdmins(trx, id);
+          return askSecondPerson(trx, person, "account.restrict", "account", id, body.reason);
+        }
+        await restrict(trx, id, { ...change, review: true });
+      } else await keepRestriction(trx, person.id, id, account.restrictedUntil, body.reason);
       return { status: "restricted" };
     });
   });

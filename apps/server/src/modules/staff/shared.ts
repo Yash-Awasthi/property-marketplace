@@ -22,6 +22,17 @@ export async function refuseOwnCase(trx: Trx, person: Person, accountId: string 
   if (own) throw new AppError("NOT_ALLOWED");
 }
 
+/** Nobody works for us with the role that every account has. */
+export const staffRoles = async (trx: Trx, accountId: string) =>
+  (
+    await trx
+      .selectFrom("accountRole")
+      .where("accountId", "=", accountId)
+      .where("role", "in", ["reviewer", "support", "admin"])
+      .select("role")
+      .execute()
+  ).map(({ role }) => role);
+
 /** One request waits for each action and thing. Asked again it is given back, unless its time has ended. */
 export async function askSecondPerson(
   trx: Trx,

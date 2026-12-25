@@ -145,7 +145,6 @@ export function calls(app: FastifyInstance) {
     const person = signedIn(request);
     const { perPerson, perDay, mostSeconds } = settings.phoneCalls;
     await limit(db, `phone-call:${person.id}`, perPerson, 86_400);
-    await limit(db, "phone-calls", perDay, 86_400);
     const saved = await change(request, async (trx) => {
       const conversation = await member(trx, person, id);
       refuseColleague(conversation);
@@ -158,6 +157,8 @@ export function calls(app: FastifyInstance) {
       }>`select account_has_phone(${conversation.otherId}::uuid) as phone`.execute(trx);
       if (!rows[0]?.phone) throw new AppError("CALLS_OFF");
       await refuseSecond(trx, id);
+      // Each call costs money, so all count together, but not a request that is refused.
+      await limit(trx, "phone-calls", perDay, 86_400);
       const call = await trx
         .insertInto("callRecord")
         .values({ conversationId: id, startedBy: person.id, outcome: "ringing", medium: "phone", lastSignAt: now })
