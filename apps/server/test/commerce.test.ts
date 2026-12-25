@@ -80,6 +80,8 @@ test("when fees are on, a payment counts once and a missed promise is refunded w
   expect((await seller.delete(`/subscriptions/${bought.id}`)).body.cancelledAt).toBeTruthy();
 });
 
+const BROWSER = { "user-agent": "Mozilla/5.0 (Linux; Android 14)" };
+
 test("an advert is labelled, kept apart from results and never spends more than its budget", async () => {
   await admin.put("/staff/features/advertising", { enabled: true, reason: "Testing adverts" });
   const [reviewer] = await make.reviewers();
@@ -96,12 +98,16 @@ test("an advert is labelled, kept apart from results and never spends more than 
   await t.owner.query("update campaign set status = 'checking', budget_paise = 30 where id = $1", [made.body.id]);
   await reviewer.post(`/staff/campaigns/${made.body.id}/decision`, { approve: true, reason: "Advert is honest" });
   const look = async () => (await t.client().get(`/search?locality=${localityId}`)).body;
-  const seen = await Promise.all(Array.from({ length: 8 }, look));
-  const adverts = seen.filter((page) => page.advert);
-  expect(adverts.length).toBeLessThanOrEqual(3);
-  expect(adverts[0].advert).toMatchObject({ propertyId, label: "advert" });
-  expect(seen.every((page) => page.total === 1)).toBe(true);
-  for (let i = 0; i < 4; i++) await look();
+  const [page] = await Promise.all(Array.from({ length: 8 }, look));
+  expect(page.advert).toMatchObject({ propertyId, label: "advert", advertiser: "Advertiser", why: "place" });
+  expect(page.total).toBe(1);
+  // Eight people at once, and money for three.
+  const people = await Promise.all(Array.from({ length: 8 }, (_, i) => t.signIn(`Onlooker ${i}`)));
+  const told = await Promise.all(
+    people.map((who) => who.post(`/adverts/${made.body.id}/seen`, { token: page.advert.token }, BROWSER)),
+  );
+  expect(told.every((reply) => reply.status === 204)).toBe(true);
+  expect((await look()).advert).toBeNull();
   const { rows } = await t.owner.query("select spent_paise::int as spent from campaign where id = $1", [made.body.id]);
   expect(rows[0].spent).toBe(30);
 });
