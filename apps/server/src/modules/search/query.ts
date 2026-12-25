@@ -3,6 +3,7 @@ import { metresBetween, type Point } from "../../geo.ts";
 import { settings, switches } from "../../settings.ts";
 import { and, conditions, type Filters, source } from "./filters.ts";
 import { before, published, SORTS } from "./order.ts";
+import { fromRows, rowCount, rowPage, type Wanted } from "./rows.ts";
 
 export interface Result {
   id: string;
@@ -53,21 +54,34 @@ export async function withPhotos<T extends { id: string }>(db: Db, cards: T[]) {
   }));
 }
 
-/** One row per property, with its lowest and highest price and number of sellers. */
+type Found = Omit<Result, "photos" | "photoCount">;
+
+/**
+ * One row per property, with its lowest and highest price and number of sellers. `extra` are further conditions on
+ * offers `o` and properties `p`; without `rowExtra`, the same ones on prepared rows `s`, they are asked live.
+ */
 export async function search(
   db: Db,
   input: Filters,
   take: number,
   skip: number,
   extra: RawBuilder<unknown>[] = [],
+  rowExtra?: RawBuilder<unknown>[],
 ): Promise<Result[]> {
+  if ((rowExtra || !extra.length) && (await fromRows(db, input.sort))) {
+    // Words are the one filter that can match next to nothing while the database expects plenty.
+    const few = input.words ? (await rowCount(input).execute(db)).rows[0]!.total <= settings.searchMost : false;
+    const page = rowPage(input, take, skip, rowExtra ?? [], few) as RawBuilder<Found>;
+    const { rows } = await page.execute(db);
+    return withPhotos(db, rows);
+  }
   const ranked =
     input.sort !== "best"
       ? sql`ranked as (select *, row_number() over (order by ${SORTS[input.sort]}) as rank from found)`
       : switches.publishedOrder
         ? published(input)
         : before;
-  const { rows } = await sql<Omit<Result, "photos" | "photoCount">>`
+  const { rows } = await sql<Found>`
     with found as (
       select o.property_id as id, min(o.price_paise) as low, max(o.price_paise) as high,
         count(distinct o.seller_id)::int as sellers, max(o.availability_confirmed_at) as confirmed,
@@ -93,11 +107,17 @@ export async function search(
   return withPhotos(db, rows);
 }
 
-export async function count(db: Db, input: Partial<Filters> & { intent: Filters["intent"] }): Promise<number> {
-  const { rows } = await sql<{ total: number }>`
-    select count(*)::int as total from (
-      select 1 from ${source()} where ${and(conditions(input))} group by o.property_id limit ${settings.searchMost + 1}
-    ) t`.execute(db);
+/** Stops counting at one more than can be listed. */
+export const countOf = (input: Wanted, rows: boolean) =>
+  rows
+    ? rowCount(input)
+    : sql<{ total: number }>`
+        select count(*)::int as total from (
+          select 1 from ${source()} where ${and(conditions(input))} group by o.property_id limit ${settings.searchMost + 1}
+        ) t`;
+
+export async function count(db: Db, input: Wanted): Promise<number> {
+  const { rows } = await countOf(input, await fromRows(db)).execute(db);
   return rows[0]!.total;
 }
 

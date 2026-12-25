@@ -18,6 +18,7 @@ import { endUnansweredReferrals } from "./clock/referrals.ts";
 import { refundBrokenPromises } from "./clock/refunds.ts";
 import { countOldData, deleteOldData } from "./clock/retention.ts";
 import { closeUnansweredSales } from "./clock/sales.ts";
+import { buildSearch, rebuildSearch } from "./clock/search-row.ts";
 import { findSignals } from "./clock/signals.ts";
 import { applyStateRules } from "./clock/states.ts";
 import { publishTrustReport } from "./clock/trust-report.ts";
@@ -30,6 +31,7 @@ import { endHidden } from "./take-down.ts";
 
 export {
   applyStateRules,
+  buildSearch,
   checkFilesAgain,
   closeUnansweredSales,
   countOldData,
@@ -47,6 +49,7 @@ export {
   publishTrustReport,
   raiseDuties,
   raiseLateComplaints,
+  rebuildSearch,
   refundBrokenPromises,
   remindVisits,
   reviewAvailability,
@@ -61,6 +64,9 @@ const HOUR = 3600;
 /** Every task that runs by the clock. The first ones get a free place first. */
 export const TASKS: readonly Task[] = [
   { name: "notices", every: 5, limit: 60, run: sendNotices },
+  { name: "search-rows", every: 5, limit: 60, run: (db) => buildSearch(db) },
+  // Does work once a day, in parts.
+  { name: "search-rebuild", every: 60, limit: 300, run: (db) => rebuildSearch(db) },
   { name: "calls", every: 15, limit: 60, run: endUnansweredCalls },
   { name: "account-ends", every: 15, limit: 600, run: endAccounts },
   { name: "data-copies", every: 15, limit: 600, run: makeCopies },

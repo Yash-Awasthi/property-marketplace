@@ -1,21 +1,41 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { type Db, sql } from "../../db.ts";
+import { type Db, type RawBuilder, sql } from "../../db.ts";
 import { AppError } from "../../errors.ts";
 import { settings } from "../../settings.ts";
 import { pickAdvert } from "../commerce.ts";
 import { and, conditions, type Filters, filters, number, source } from "./filters.ts";
-import { count, search } from "./query.ts";
+import { count, countOf, search } from "./query.ts";
+import { fromRows, rowMap } from "./rows.ts";
+import { findNamed, understand } from "./words.ts";
 
 const EMPTY = { sort: undefined, within: undefined, intent: undefined };
+
+interface Group {
+  latitude: number;
+  longitude: number;
+  count: number;
+  low: number;
+  id: string | null;
+  exact: boolean;
+  west: number;
+  south: number;
+  east: number;
+  north: number;
+}
 
 /** When nothing fits, names the one filter that removes the most. */
 async function whatToRelax(db: Db, input: Filters) {
   const set = Object.keys(input).filter((key) => !(key in EMPTY) && input[key as keyof Filters] !== undefined);
-  const tries = await Promise.all(
-    set.map(async (key) => ({ filter: key, results: await count(db, { ...input, [key]: undefined }) })),
+  if (!set.length) return null;
+  const rows = await fromRows(db);
+  // One statement, in which every count stops early and can use the indexes of the filters that are left.
+  const counts = set.map(
+    (key, at) => sql`(${countOf({ ...input, [key]: undefined }, rows)}) as ${sql.raw(`without${at}`)}`,
   );
-  return tries.sort((a, b) => b.results - a.results)[0] ?? null;
+  const found = (await sql<Record<string, number>>`select ${sql.join(counts)}`.execute(db)).rows[0]!;
+  const tries = set.map((filter, at) => ({ filter, results: found[`without${at}`]! }));
+  return tries.sort((a, b) => b.results - a.results)[0]!;
 }
 
 /** In the order in which they narrow a long list most. */
@@ -71,6 +91,12 @@ export function routes(app: FastifyInstance) {
     };
   });
 
+  /** How a search written in words is understood, as filters that the caller then sends. */
+  app.get("/search/words", { config: { reads: "search" } }, async (request) => {
+    const { q } = z.strictObject({ q: z.string().trim().max(200) }).parse(request.query);
+    return { filters: await understand(q, findNamed(db)) };
+  });
+
   app.get("/search/map", async (request) => {
     const { zoom, ...rest } = z.looseObject({ zoom: number.min(3).max(22) }).parse(request.query);
     const input = filters.parse(rest);
@@ -81,16 +107,10 @@ export function routes(app: FastifyInstance) {
       });
     }
     const size = squareSize(zoom, input);
-    const { rows } = await sql<{
-      latitude: number;
-      longitude: number;
-      count: number;
-      low: number;
-      id: string | null;
-      exact: boolean;
-    }>`
+    const live = sql`
       select avg(latitude) as latitude, avg(longitude) as longitude, count(*)::int as count, min(low) as low,
-        case when count(*) = 1 then min(id::text) end as id, bool_and(exact) as exact
+        case when count(*) = 1 then min(id::text) end as id, bool_and(exact) as exact,
+        min(longitude) as west, min(latitude) as south, max(longitude) as east, max(latitude) as north
       from (
         select p.id, min(seen.latitude) as latitude, min(seen.longitude) as longitude, bool_and(seen.exact) as exact,
           min(o.price_paise) as low
@@ -98,7 +118,14 @@ export function routes(app: FastifyInstance) {
         where ${and(conditions(input))}
         group by p.id
       ) found
-      group by floor(longitude / ${size}), floor(latitude / ${size})`.execute(db);
-    return { items: rows };
+      group by floor(longitude / ${size}), floor(latitude / ${size})`;
+    const query = (await fromRows(db)) ? rowMap(input, Math.round(Math.log2(360 / size))) : live;
+    const { rows } = await (query as RawBuilder<Group>).execute(db);
+    // The area that holds what was counted, which a link to the list can ask for. These points are public.
+    const items = rows.map(({ west, south, east, north, ...group }) => ({
+      ...group,
+      box: [west - 1e-5, south - 1e-5, east + 1e-5, north + 1e-5].map((side) => side.toFixed(5)).join(","),
+    }));
+    return { items };
   });
 }
