@@ -265,6 +265,7 @@ Next.js image optimisation is not used on the server. Images are prepared by the
 
 ### Code and suppliers
 
+- A page runs only our own scripts, and those written into it only with a number that is new for each visit (`apps/web/proxy.ts`). Browsers report what they refused, without personal data.
 - The website program has no database password, storage keys or supplier secrets. This matters: [CVE-2026-126187](https://github.com/advisories/GHSA-xqc2-xf4c-x3h3), a critical flaw in React server packages, let strangers run code on affected servers. Fixed React packages start at 19.3.1 on the current line.
 - Critical security updates are applied within 48 hours, others within 14 days.
 - New package versions wait 7 days before use, except security fixes. Install scripts are blocked, versions are locked, and builds hold no production secrets.

@@ -36,6 +36,7 @@ What the pages hold and how they behave. The usability test of section 7 has not
 | `/`           | Search by intent, type and place, land map, then sections of properties, places and types | Search               |
 | `/search`     | Filters, map, property cards with photos, saved search                                    | Open property        |
 | `/property/<id>` | Photo gallery, sellers, facts, place, distances, land record | Contact a seller |
+| `/in/<kind>-for-<sale or rent>/<place>` | Real listings of one kind in one place, prices, near places. For search engines from five listings on | Open property |
 | `/projects`   | New projects, filtered by ready now or being built                                        | Open project         |
 | `/commercial` | Shops, offices and buildings for sale and rent, questions to ask before leasing           | Open property        |
 | `/prices`     | Asking prices by locality, for sale or rent and by type                                   | Choose a locality    |

@@ -265,6 +265,7 @@ Status: draft 2, 24 December 2026. Matches the code in `apps/server/src/modules`
 
 | Request | Who | Purpose |
 | --- | --- | --- |
+| GET `/localities/{id}/listings` | Anyone | What a page such as flats for sale in a place says: count, prices, near places and landmarks |
 | GET `/me/comparison` | Signed in | Properties one compares |
 | PUT `/me/comparison` | Signed in | Set up to four properties to compare |
 | DELETE `/me/saved/{id}` | Signed in | Remove a saved property |
@@ -278,7 +279,8 @@ Status: draft 2, 24 December 2026. Matches the code in `apps/server/src/modules`
 | GET `/search/map` | Anyone | Points and groups for the map |
 | GET `/search/words` | Anyone | How a search written in words is understood, as filters to send |
 | GET `/search` | Anyone | Results by words, filters and map area, in the published order |
-| GET `/sitemap` | Anyone | Public pages for search engines, without demonstration properties |
+| GET `/sitemap/{group}` | Anyone | One list of at most 10,000 addresses, with the date of the last change |
+| GET `/sitemap` | Anyone | The names of those lists. Without demonstration properties and private owners |
 
 ### Staff
 
