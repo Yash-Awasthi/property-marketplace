@@ -11,7 +11,7 @@ import type { RoleName } from "./db-types.ts";
 import { env } from "./env.ts";
 import { AppError, type FieldProblem } from "./errors.ts";
 import { limitReads } from "./limits.ts";
-import { dailyLog } from "./log-files.ts";
+import { dailyLog, serializers } from "./log-files.ts";
 import { metrics } from "./metrics.ts";
 import { type AccountState, refusal, ruleFor, stateOf } from "./restriction.ts";
 import { recordSecurity } from "./security.ts";
@@ -61,14 +61,8 @@ const file = env.LOG_DIR ? dailyLog(env.LOG_DIR, "api") : undefined;
 const logger: FastifyServerOptions["logger"] = env.NODE_ENV !== "test" && {
   level: "info",
   ...(file && { stream: file }),
-  serializers: {
-    // Signed links, report codes, visit tokens and searched places never reach the log.
-    req: ({ method, url, ip }) => ({
-      method,
-      url: url?.split("?")[0]?.replace(/(\/shared-visits\/).+/, "$1[token]"),
-      ip,
-    }),
-  },
+  // Signed links, report codes, visit tokens, searched places and the values inside errors stay out.
+  serializers,
 };
 
 export function buildHttp(db: Db): FastifyInstance {
