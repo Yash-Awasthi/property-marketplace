@@ -3,6 +3,7 @@ import { z } from "zod";
 import { sql } from "../../db.ts";
 import { AppError } from "../../errors.ts";
 import { change, idParam, signedIn } from "../../http.ts";
+import { sellerChanged } from "../../public-change.ts";
 import { textProblems } from "../../words.ts";
 import { member } from "./shared.ts";
 
@@ -44,6 +45,7 @@ export function reviews(app: FastifyInstance) {
         .returning(["id", "rating", "body", "createdAt"])
         .executeTakeFirst();
       if (!row) throw new AppError("WRONG_STEP");
+      await sellerChanged(trx, conversation.otherId);
       return row;
     });
     return reply.status(201).send(saved);

@@ -10,8 +10,8 @@ example.in {
 		max_size 1100MB
 	}
 	route {
-		# Health and figures are only for our own network.
-		@inside path /health/* /metrics /metrics/*
+		# Health, figures and the call that renews pages are only for our own network.
+		@inside path /health/* /metrics /metrics/* /refresh
 		respond @inside 404
 
 		# Limits for each address. The file is there only when Caddy has the module (README).
