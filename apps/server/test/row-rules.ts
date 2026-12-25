@@ -5,7 +5,7 @@ export const VICTIM = randomUUID();
 export const STRANGER = randomUUID();
 export const STAFF = randomUUID();
 
-export async function tablesByKind(owner: pg.Client) {
+export async function tablesByKind(owner: pg.ClientBase | pg.Pool) {
   const { rows } = await owner.query<{ name: string; kind: string; rules: boolean }>(
     `select relname as name, coalesce(obj_description(oid, 'pg_class'), 'none') as kind, relrowsecurity as rules
      from pg_class where relnamespace = 'public'::regnamespace and relkind = 'r' order by relname`,
@@ -31,7 +31,7 @@ const OWN: Record<string, Record<string, unknown>> = {
   complaint_file: { complaint_id: COMPLAINT },
   complaint_reply: { complaint_id: COMPLAINT },
   conversation: { id: CHAT, buyer_id: VICTIM, seller_id: OTHER },
-  legal_order: { received_at: new Date() },
+  legal_order: { received_at: new Date(), subject_id: OFFER },
   live_video_check: { offer_id: OFFER },
   media: { offer_id: OFFER, state: "checking" },
   message: { conversation_id: CHAT, sender_id: VICTIM },
@@ -45,7 +45,7 @@ const OWN: Record<string, Record<string, unknown>> = {
   review: { subject_id: VICTIM, hidden_at: new Date() },
   sale_report: { owner_id: VICTIM },
   site_visit: { offer_id: OFFER },
-  staff_access: { complaint_id: COMPLAINT },
+  staff_access: { staff_id: STAFF, complaint_id: COMPLAINT },
   subscription: { starts_at: new Date() },
   visit: { id: VISIT, conversation_id: CHAT },
   visit_share: { visit_id: VISIT },
@@ -73,7 +73,7 @@ function made({ type, first }: Column): unknown {
 }
 
 /** One row in each table that is not public: that of the victim, where the table is about people. */
-export async function fillTables(owner: pg.Client) {
+export async function fillTables(owner: pg.ClientBase) {
   // Triggers and references rest. The conditions of each table still hold.
   await owner.query("set local session_replication_role = replica");
   await owner.query("insert into account_role (account_id, role) values ($1, 'reviewer'), ($1, 'admin')", [STAFF]);

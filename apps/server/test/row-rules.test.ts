@@ -21,7 +21,7 @@ test("every table is public, private or for staff, and nothing else is accepted"
 const PROGRAM = ["payment_notice", "rate_limit", "search_change", "sign_in_code"];
 
 test("a stranger cannot read, change or delete a row of any private table", { timeout: 60_000 }, async () => {
-  const { owner } = t;
+  const owner = await t.owner.connect();
   await owner.query("begin");
   try {
     const rows = await fillTables(owner);
@@ -58,6 +58,7 @@ test("a stranger cannot read, change or delete a row of any private table", { ti
     expect(wrong).toEqual([]);
   } finally {
     await owner.query("rollback");
+    owner.release();
   }
 });
 
