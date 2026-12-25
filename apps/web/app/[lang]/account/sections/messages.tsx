@@ -32,7 +32,8 @@ export function Messages({ lang }: SectionProps) {
   const [state, setState] = useState("");
   const [news, setNews] = useState(0);
   useEffect(() => {
-    const live = connect({ onEvent: (event) => event.type === "message.new" && setNews((value) => value + 1) });
+    const more = () => setNews((value) => value + 1);
+    const live = connect({ onOpen: (_, again) => again && more(), onEvent: (e) => e.type === "message.new" && more() });
     return () => live.close();
   }, []);
   const query = new URLSearchParams({ limit: "50", ...(state && { state }), ...(q && { q }) }).toString();
