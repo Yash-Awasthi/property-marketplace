@@ -16,7 +16,8 @@ export const passFailChoices = (t: ReturnType<typeof pick>) => [
 ];
 
 /** Opens one paper for one stated reason. The server writes both down. */
-export function Paper({ lang, id }: { lang: Language; id: string | null }) {
+/** `report`: the number of the report that the paper belongs to. */
+export function Paper({ lang, id, report }: { lang: Language; id: string | null; report?: number }) {
   const t = pick(lang);
   const { busy, error, run } = useAction();
   const [url, setUrl] = useState<string | null>(null);
@@ -36,7 +37,12 @@ export function Paper({ lang, id }: { lang: Language; id: string | null }) {
             run(async () => {
               await api("/staff/access", {
                 method: "POST",
-                body: { subjectType: "document", subjectId: id, reason: "Review of this waiting check" },
+                body: {
+                  subjectType: "document",
+                  subjectId: id,
+                  reason: report ? `Report ${report}` : "Review of this waiting check",
+                  ...(report && { complaint: report }),
+                },
               });
               setUrl((await api<{ url: string }>(`/documents/${id}/link`)).url);
             })
@@ -45,7 +51,7 @@ export function Paper({ lang, id }: { lang: Language; id: string | null }) {
           {t("Ask to see the paper", "कागज़ देखने की अनुमति लें")}
         </button>
       )}
-      {url && <RefuseFile lang={lang} id={id} />}
+      {url && !report && <RefuseFile lang={lang} id={id} />}
       {error?.code === "NOT_FOUND" ? (
         <p role="status">
           {t(
