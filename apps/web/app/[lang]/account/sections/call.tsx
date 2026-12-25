@@ -443,6 +443,7 @@ export function CallWindow({ lang }: { lang: Language }) {
 
   useEffect(() => {
     const connection = connect({
+      stays: true,
       onEvent: (event) => latest.current.onEvent(event),
       onOpen: () => latest.current.reopened(),
     });
