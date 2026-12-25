@@ -25,6 +25,8 @@ import { publishTrustReport } from "./clock/trust-report.ts";
 import { remindVisits } from "./clock/visits.ts";
 import { makeCopies } from "./data-copy.ts";
 import type { Db } from "./db.ts";
+import { runImports } from "./modules/bulk-import.ts";
+import { countAnswers, remindLeads } from "./modules/leads.ts";
 import type { Task } from "./schedule.ts";
 import { switches } from "./settings.ts";
 import { endHidden } from "./take-down.ts";
@@ -92,6 +94,9 @@ export const TASKS: readonly Task[] = [
   { name: "retention", every: HOUR, limit: 900, run: deleteOldData },
   { name: "prices", every: HOUR, limit: 300, run: measurePrices, on: () => switches.jobPrices },
   { name: "signals", every: HOUR, limit: 300, run: findSignals, on: () => switches.jobSignals },
+  { name: "imports", every: 15, limit: 600, run: runImports, on: () => switches.bulkImport },
+  { name: "lead-reminders", every: 60, limit: 60, run: remindLeads, on: () => switches.leads },
+  { name: "seller-answers", every: 24 * HOUR, limit: 600, run: countAnswers, on: () => switches.leads },
   { name: "trust-report", every: HOUR, limit: 300, run: publishTrustReport, on: () => switches.jobTrustReport },
   { name: "on-call", every: 60, limit: 60, run: (db) => warnOnCall(db) },
 ];

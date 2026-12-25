@@ -46,7 +46,8 @@ async function namedKeysOfAll(db: Db, keys: string[]): Promise<Set<string>> {
   const { rows: stored } = await sql<{ name: string }>`
     select storage_key as name from document where storage_key = any(${keys}::text[])
     union all select storage_key from recording where storage_key = any(${keys}::text[])
-    union all select file_key from data_request where file_key = any(${keys}::text[])`.execute(db);
+    union all select file_key from data_request where file_key = any(${keys}::text[])
+    union all select archive_key from listing_import where archive_key = any(${keys}::text[])`.execute(db);
   // A refused or removed picture keeps its files only while something still needs them.
   const { rows: pictures } = await sql<{ id: string }>`
     select m.id from media m join offer o on o.id = m.offer_id

@@ -28,7 +28,8 @@ export type JsonPrimitive = boolean | number | string | null;
 
 export type JsonValue = JsonArray | JsonObject | JsonPrimitive;
 
-export type MediaKind = "floor_plan" | "hosted_tour" | "model_3d" | "photo" | "photo_360" | "video" | "video_360";
+export type MediaKind =
+  "floor_plan" | "hosted_tour" | "model_3d" | "photo" | "photo_360" | "scan_3d" | "video" | "video_360";
 
 export type MediaState = "checking" | "ready" | "rejected" | "uploading";
 
@@ -148,14 +149,31 @@ export interface Campaign {
   accountId: string;
   area: Json;
   budgetPaise: number;
+  dailyPaise: number | null;
   endsAt: Timestamp | null;
   id: Generated<string>;
   isProject: boolean;
   offerId: string | null;
+  pausedReason: string | null;
   reraVerificationId: string | null;
   spentPaise: Generated<number>;
   startsAt: Timestamp | null;
   status: Generated<string>;
+  viewPaise: number | null;
+}
+
+export interface CampaignDay {
+  campaignId: string;
+  contacts: Generated<number>;
+  day: Generated<string>;
+  spentPaise: Generated<number>;
+  views: Generated<number>;
+}
+
+export interface CampaignView {
+  campaignId: string;
+  day: Generated<string>;
+  visitor: Buffer;
 }
 
 export interface ComparisonItem {
@@ -257,6 +275,7 @@ export interface Conversation {
   lastMessageAt: Timestamp | null;
   lastSequence: Generated<number>;
   offerId: string;
+  organisationId: string | null;
   sellerAllowsCalls: Generated<boolean>;
   sellerId: string;
   sellerReadTo: Generated<number>;
@@ -341,15 +360,47 @@ export interface FraudSignal {
   kind: string;
   note: string | null;
   offerId: string | null;
+  score: number | null;
+  wasWrong: Generated<boolean>;
+}
+
+export interface InvoiceSeries {
+  last: Generated<number>;
+  name: string;
 }
 
 export interface LandRecord {
+  askedWith: string | null;
+  differences: Json | null;
   fetchedAt: Generated<Timestamp>;
   id: Generated<string>;
   isCertified: Generated<boolean>;
+  lookedAt: Timestamp | null;
+  lookedBy: string | null;
   propertyId: string;
   record: Json;
+  recordedOn: string | null;
   source: string;
+  supplier: string | null;
+}
+
+export interface Lead {
+  byHand: Generated<boolean>;
+  changedAt: Generated<Timestamp>;
+  changedBy: string | null;
+  closedReason: string | null;
+  conversationId: string;
+  state: Generated<string>;
+}
+
+export interface LeadNote {
+  authorId: string;
+  body: string;
+  conversationId: string;
+  createdAt: Generated<Timestamp>;
+  doneAt: Timestamp | null;
+  id: Generated<string>;
+  remindAt: Timestamp | null;
 }
 
 export interface LegalHold {
@@ -379,6 +430,32 @@ export interface LegalOrder {
   secret: Generated<boolean>;
   subjectId: string | null;
   subjectType: string;
+}
+
+export interface ListingImport {
+  accountId: string;
+  archiveKey: string | null;
+  createdAt: Generated<Timestamp>;
+  fileHash: Buffer;
+  fileName: string;
+  finishedAt: Timestamp | null;
+  id: Generated<string>;
+  organisationId: string | null;
+  rowsTotal: number;
+  rowsWrong: Generated<number>;
+  startedAt: Timestamp | null;
+  state: Generated<string>;
+  undoneAt: Timestamp | null;
+}
+
+export interface ListingImportRow {
+  facts: Json;
+  importId: string;
+  line: number;
+  offerId: string | null;
+  pictures: Generated<string[]>;
+  problems: Generated<Json>;
+  state: Generated<string>;
 }
 
 export interface LiveVideoCheck {
@@ -431,6 +508,30 @@ export interface LocalityPrice {
   type: PropertyType;
 }
 
+export interface LocalityReview {
+  authorId: string;
+  body: string;
+  browser: Buffer | null;
+  createdAt: Generated<Timestamp>;
+  decidedAt: Timestamp | null;
+  decidedBy: string | null;
+  fromYear: number | null;
+  hiddenReason: string | null;
+  id: Generated<string>;
+  knownBy: string;
+  lives: string;
+  localityId: string;
+  noise: number | null;
+  power: number | null;
+  roads: number | null;
+  safety: number | null;
+  state: Generated<string>;
+  toYear: number | null;
+  transport: number | null;
+  updatedAt: Generated<Timestamp>;
+  water: number | null;
+}
+
 export interface MatchDecision {
   candidateId: string;
   createdAt: Generated<Timestamp>;
@@ -473,12 +574,15 @@ export interface Media {
    * Original position and time from the file. Used for checks and never shown.
    */
   privateDetails: Json | null;
+  progressId: string | null;
   publicKey: string | null;
   rejectedReason: string | null;
   screenedAt: Timestamp | null;
   screenedBy: string | null;
   screening: string | null;
+  seconds: Numeric | null;
   sha256: Buffer | null;
+  sourceType: string | null;
   state: Generated<MediaState>;
   uploadedBytes: Generated<number>;
   variants: Generated<Json>;
@@ -540,8 +644,11 @@ export interface Offer {
   description: Generated<string>;
   id: Generated<string>;
   intent: OfferIntent;
+  lockInMonths: number | null;
   maintenancePaise: number | null;
   noticePeriodDays: number | null;
+  organisationId: string | null;
+  partnerReference: string | null;
   pricePaise: number | null;
   propertyId: string;
   publicPlaceAgreedAt: Timestamp | null;
@@ -557,6 +664,7 @@ export interface Offer {
   tribalLand: string | null;
   updatedAt: Generated<Timestamp>;
   version: Generated<number>;
+  yearlyIncreasePercent: Numeric | null;
 }
 
 export interface OfferCheck {
@@ -567,6 +675,7 @@ export interface OfferCheck {
    */
   evidence: Buffer | null;
   expiresAt: Timestamp | null;
+  hint: Json | null;
   kind: string;
   offerId: string;
   reason: string | null;
@@ -578,7 +687,9 @@ export interface OfferDay {
   contacts: Generated<number>;
   day: Generated<string>;
   offerId: string;
+  saves: Generated<number>;
   views: Generated<number>;
+  visits: Generated<number>;
 }
 
 export interface OfferEvent {
@@ -611,6 +722,92 @@ export interface OfferView {
   visitor: Buffer;
 }
 
+export interface Organisation {
+  closedAt: Timestamp | null;
+  createdAt: Generated<Timestamp>;
+  createdBy: string;
+  id: Generated<string>;
+  kind: string;
+  name: string;
+}
+
+export interface OrganisationInvite {
+  acceptedBy: string | null;
+  answeredAt: Timestamp | null;
+  contactHash: Buffer;
+  createdAt: Generated<Timestamp>;
+  endsAt: Timestamp;
+  id: Generated<string>;
+  invitedBy: string;
+  mayChat: Generated<boolean>;
+  mayList: Generated<boolean>;
+  mayNumbers: Generated<boolean>;
+  organisationId: string;
+  role: string;
+}
+
+export interface OrganisationMember {
+  accountId: string;
+  addedBy: string | null;
+  joinedAt: Generated<Timestamp>;
+  leftAt: Timestamp | null;
+  mayChat: Generated<boolean>;
+  mayList: Generated<boolean>;
+  mayNumbers: Generated<boolean>;
+  organisationId: string;
+  role: string;
+}
+
+export interface OrganisationSignIn {
+  clientId: string;
+  createdAt: Generated<Timestamp>;
+  createdBy: string;
+  domain: string;
+  issuer: string;
+  organisationId: string;
+  provedAt: Timestamp | null;
+  secretEncrypted: Buffer;
+}
+
+export interface PartnerAddress {
+  createdAt: Generated<Timestamp>;
+  createdBy: string;
+  endedAt: Timestamp | null;
+  events: string[];
+  id: Generated<string>;
+  organisationId: string;
+  secretEncrypted: Buffer;
+  url: string;
+}
+
+export interface PartnerEvent {
+  addressId: string;
+  createdAt: Generated<Timestamp>;
+  data: Json;
+  deliveredAt: Timestamp | null;
+  givenUpAt: Timestamp | null;
+  id: Generated<string>;
+  kind: string;
+  lastAnswer: string | null;
+  nextTryAt: Generated<Timestamp | null>;
+  tries: Generated<number>;
+}
+
+export interface PartnerKey {
+  createdAt: Generated<Timestamp>;
+  createdBy: string;
+  endedAt: Timestamp | null;
+  endedBy: string | null;
+  endsAt: Timestamp;
+  id: Generated<string>;
+  keyHash: Buffer;
+  lastUsedAt: Timestamp | null;
+  name: string;
+  organisationId: string;
+  rights: string[];
+  shown: string;
+}
+
 export interface Passkey {
   accountId: string;
   createdAt: Generated<Timestamp>;
@@ -632,12 +829,28 @@ export interface Payment {
   amountPaise: number;
   campaignId: string | null;
   createdAt: Generated<Timestamp>;
+  failedReason: string | null;
   id: Generated<string>;
   invoiceNumber: string | null;
+  orderReference: string | null;
   paidAt: Timestamp | null;
   providerReference: string | null;
   status: Generated<string>;
   subscriptionId: string | null;
+  supplier: string | null;
+}
+
+export interface PaymentDifference {
+  day: string;
+  explainedAt: Timestamp | null;
+  explainedBy: string | null;
+  explanation: string | null;
+  foundAt: Generated<Timestamp>;
+  id: Generated<string>;
+  kind: string;
+  oursPaise: number | null;
+  reference: string;
+  theirsPaise: number | null;
 }
 
 export interface PaymentNotice {
@@ -647,15 +860,29 @@ export interface PaymentNotice {
   receivedAt: Generated<Timestamp>;
 }
 
+export interface PhoneCall {
+  callId: string;
+  createdAt: Generated<Timestamp>;
+  numberEndsAt: Timestamp;
+  numberReturnedAt: Timestamp | null;
+  seconds: number | null;
+  state: Generated<string>;
+  supplier: string;
+  supplierId: string | null;
+}
+
 export interface Place {
   id: Generated<string>;
   importId: number | null;
   kind: string;
   latitude: number;
+  licence: string | null;
   longitude: number;
   nameEn: string;
   nameHi: string | null;
+  seenOn: string | null;
   source: string;
+  sourceReference: string | null;
 }
 
 export interface PlaceImport {
@@ -713,6 +940,43 @@ export interface Professional {
   states: Generated<string[]>;
 }
 
+export interface ProjectProgress {
+  createdAt: Generated<Timestamp>;
+  happenedOn: string;
+  id: Generated<string>;
+  note: string | null;
+  offerId: string;
+  percent: number | null;
+  stage: string;
+}
+
+export interface ProjectRegistration {
+  covers: string | null;
+  createdAt: Generated<Timestamp>;
+  endsOn: string | null;
+  id: Generated<string>;
+  number: string;
+  offerId: string;
+}
+
+export interface ProjectUnitType {
+  bedrooms: number | null;
+  builtUpSqft: Numeric | null;
+  carpetSqft: Numeric;
+  createdAt: Generated<Timestamp>;
+  id: Generated<string>;
+  leftOn: Timestamp | null;
+  name: string;
+  offerId: string;
+  planMediaId: string | null;
+  position: Generated<number>;
+  priceOn: Timestamp | null;
+  pricePaise: number | null;
+  unitsLeft: number | null;
+  unitsTotal: number | null;
+  updatedAt: Generated<Timestamp>;
+}
+
 export interface Property {
   areaSqft: Numeric;
   bedrooms: number | null;
@@ -731,6 +995,7 @@ export interface Property {
    * Flat or door number. Shown only after a confirmed visit.
    */
   privateUnit: string | null;
+  projectId: string | null;
   projectName: string | null;
   /**
    * After the last approved offer a page without address, pin and photos stays until then.
@@ -845,10 +1110,47 @@ export interface Refund {
   createdAt: Generated<Timestamp>;
   dueAt: Timestamp;
   id: Generated<string>;
+  lastError: string | null;
   paymentId: string;
   providerReference: string | null;
   reason: string;
   status: Generated<string>;
+  tries: Generated<number>;
+}
+
+export interface RegisteredPrice {
+  correctedAt: Timestamp | null;
+  localityId: string;
+  medianPaisePerSqft: number;
+  periodFrom: string;
+  periodTo: string;
+  receivedAt: Generated<Timestamp>;
+  sales: number;
+  source: string;
+  sourceDate: string;
+  type: PropertyType;
+}
+
+export interface RegisterLook {
+  copy: Generated<Json>;
+  found: boolean;
+  holder: string | null;
+  id: Generated<string>;
+  kind: string;
+  lookedAt: Generated<Timestamp>;
+  number: string;
+  stateCode: string;
+  validTo: string | null;
+}
+
+export interface ReportFigure {
+  city: Generated<string>;
+  countedAt: Generated<Timestamp>;
+  figure: string;
+  month: string;
+  people: number;
+  type: Generated<string>;
+  value: Numeric;
 }
 
 export interface RequestKey {
@@ -889,6 +1191,8 @@ export interface SaleReport {
 
 export interface SavedProperty {
   accountId: string;
+  knownLowPaise: number | null;
+  knownState: string | null;
   propertyId: string;
   savedAt: Generated<Timestamp>;
 }
@@ -957,6 +1261,14 @@ export interface SecurityEvent {
   id: Generated<number>;
   kind: string;
   recordedAt: Generated<Timestamp>;
+}
+
+export interface SellerAnswer {
+  accountId: string;
+  answered: number;
+  countedAt: Generated<Timestamp>;
+  firstMessages: number;
+  middleMinutes: number | null;
 }
 
 export interface Session {
@@ -1088,6 +1400,37 @@ export interface SystemRun {
   startedAt: Timestamp | null;
 }
 
+export interface TaxInvoice {
+  buyerName: string;
+  buyerTaxNumber: string | null;
+  centralPaise: Generated<number>;
+  id: Generated<string>;
+  issuedAt: Generated<Timestamp>;
+  jointPaise: Generated<number>;
+  kind: string;
+  netPaise: number;
+  number: string;
+  paymentId: string;
+  placeOfSupply: string;
+  refundId: string | null;
+  serial: number;
+  series: string;
+  statePaise: Generated<number>;
+  taxPercent: Numeric;
+  totalPaise: number;
+}
+
+export interface TravelTime {
+  askedAt: Generated<Timestamp>;
+  endsAt: Timestamp;
+  metres: number;
+  minutes: number;
+  placeId: string;
+  spot: string;
+  supplier: string;
+  way: string;
+}
+
 export interface TrustReport {
   figures: Json;
   method: string;
@@ -1104,7 +1447,9 @@ export interface Verification {
   expiresAt: Timestamp | null;
   id: Generated<string>;
   kind: string;
+  level: string | null;
   note: string | null;
+  organisationId: string | null;
   provider: string;
   reference: string | null;
   result: Generated<CheckResult>;
@@ -1112,6 +1457,9 @@ export interface Verification {
   revokedAt: Timestamp | null;
   revokedBy: string | null;
   revokeReason: string | null;
+  sampled: Generated<boolean>;
+  secondBy: string | null;
+  supplierReference: string | null;
 }
 
 export interface Visit {
@@ -1143,6 +1491,8 @@ export interface DB {
   authority: Authority;
   callRecord: CallRecord;
   campaign: Campaign;
+  campaignDay: CampaignDay;
+  campaignView: CampaignView;
   comparisonItem: ComparisonItem;
   complaint: Complaint;
   complaintAppeal: ComplaintAppeal;
@@ -1156,12 +1506,18 @@ export interface DB {
   dataRequest: DataRequest;
   document: Document;
   fraudSignal: FraudSignal;
+  invoiceSeries: InvoiceSeries;
   landRecord: LandRecord;
+  lead: Lead;
+  leadNote: LeadNote;
   legalHold: LegalHold;
   legalOrder: LegalOrder;
+  listingImport: ListingImport;
+  listingImportRow: ListingImportRow;
   liveVideoCheck: LiveVideoCheck;
   locality: Locality;
   localityPrice: LocalityPrice;
+  localityReview: LocalityReview;
   matchDecision: MatchDecision;
   media: Media;
   message: Message;
@@ -1174,16 +1530,28 @@ export interface DB {
   offerEvent: OfferEvent;
   offerPaper: OfferPaper;
   offerView: OfferView;
+  organisation: Organisation;
+  organisationInvite: OrganisationInvite;
+  organisationMember: OrganisationMember;
+  organisationSignIn: OrganisationSignIn;
+  partnerAddress: PartnerAddress;
+  partnerEvent: PartnerEvent;
+  partnerKey: PartnerKey;
   passkey: Passkey;
   passkeyChallenge: PasskeyChallenge;
   payment: Payment;
+  paymentDifference: PaymentDifference;
   paymentNotice: PaymentNotice;
+  phoneCall: PhoneCall;
   place: Place;
   placeImport: PlaceImport;
   plan: Plan;
   priceHistory: PriceHistory;
   productSetting: ProductSetting;
   professional: Professional;
+  projectProgress: ProjectProgress;
+  projectRegistration: ProjectRegistration;
+  projectUnitType: ProjectUnitType;
   property: Property;
   propertyChange: PropertyChange;
   propertyCorrection: PropertyCorrection;
@@ -1196,6 +1564,9 @@ export interface DB {
   recording: Recording;
   referral: Referral;
   refund: Refund;
+  registeredPrice: RegisteredPrice;
+  registerLook: RegisterLook;
+  reportFigure: ReportFigure;
   requestKey: RequestKey;
   review: Review;
   saleReport: SaleReport;
@@ -1205,6 +1576,7 @@ export interface DB {
   searchChange: SearchChange;
   searchRow: SearchRow;
   securityEvent: SecurityEvent;
+  sellerAnswer: SellerAnswer;
   session: Session;
   signInCode: SignInCode;
   siteVisit: SiteVisit;
@@ -1215,6 +1587,8 @@ export interface DB {
   stateRuleSet: StateRuleSet;
   subscription: Subscription;
   systemRun: SystemRun;
+  taxInvoice: TaxInvoice;
+  travelTime: TravelTime;
   trustReport: TrustReport;
   verification: Verification;
   visit: Visit;

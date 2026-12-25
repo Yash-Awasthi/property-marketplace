@@ -16,6 +16,8 @@ Status: draft 2, 24 December 2026. The schema is in [001_core.sql](../database/0
 | `authority` | private | The right to offer: title paper, owner's yes, power of attorney or project registration, with its check |
 | `call_record` | private | Calls between two people and those of a video check: when, how long, how they ended |
 | `campaign` | private | Adverts, off until fees are switched on |
+| `campaign_day` |  | Views, contacts and cost of an advert for each day |
+| `campaign_view` |  | Coded marks that count a visitor of an advert once a day. Deleted after two days |
 | `comparison_item` | private | Properties a person compares |
 | `complaint` | private | Reports about anything, with their time limits, the group they belong to and the decision |
 | `complaint_appeal` | private | The second look at a decision, by another reviewer |
@@ -29,12 +31,18 @@ Status: draft 2, 24 December 2026. The schema is in [001_core.sql](../database/0
 | `data_request` | private | Copy, correction, deletion or nomination, with its time limit and result |
 | `document` | private | Private papers and files of chats. The file itself is encrypted |
 | `fraud_signal` | staff | Unusual behaviour for a reviewer to look at. It never hides or blocks by itself |
+| `invoice_series` |  | The last number of each series of invoices, so that none is left out |
 | `land_record` | staff | A saved official land record with its source and date |
+| `lead` |  | Where the seller's side stands with an enquiry. The buyer never sees it |
+| `lead_note` |  | Notes and reminders of the seller's side about an enquiry |
 | `legal_hold` | staff | Accounts whose records may not be deleted, and for which order |
 | `legal_order` | staff | An order, its time limit and what was done |
+| `listing_import` |  | A file with many listings and what became of it |
+| `listing_import_row` |  | One line of such a file, its faults and the offer made from it |
 | `live_video_check` | private | The video call for land: offered times, the one agreed on, what was seen |
 | `locality` | public | States' cities and localities with official code, both names, other names, centre and PIN codes |
 | `locality_price` | public | Asking prices for each locality, type and month |
+| `locality_review` |  | What a resident says about a place, how that was checked and whether it is shown |
 | `match_decision` | staff | Pairs that may be the same property, and what was decided |
 | `media` | private | Photos, videos, tours and models, with their check. Files that wait or are hidden show only to their seller and staff |
 | `message` | private | Messages of a chat, in order |
@@ -47,16 +55,28 @@ Status: draft 2, 24 December 2026. The schema is in [001_core.sql](../database/0
 | `offer_event` | public | Each change of state of an offer. Added to only |
 | `offer_paper` | private | Papers of the state's checklist, with their review |
 | `offer_view` | public | Who has seen an offer today, as a hash, so that a person counts once |
+| `organisation` |  | An office of a broker, builder or company |
+| `organisation_invite` |  | Open invitations to an office, with a coded contact |
+| `organisation_member` |  | Who works in an office, the role and the rights |
+| `organisation_sign_in` |  | The office's own account system, if its people sign in through it |
+| `partner_address` |  | Where an office's own program receives events |
+| `partner_event` |  | Events for that program, with the tries to deliver them |
+| `partner_key` |  | Keys of an office's own programs: rights, end and a hash, never the key |
 | `passkey` | private | Public keys for sign-in without a code |
 | `passkey_challenge` | private | Questions to a passkey that wait for their answer, for five minutes |
 | `payment` | private | Payments with their invoice number |
+| `payment_difference` |  | Differences between our payments and those of the payment company, and who explained them |
 | `payment_notice` | staff | Signed notices of the payment company, each used once |
+| `phone_call` |  | Calls to ordinary phones through a lent number. No phone number is in it |
 | `place` | public | Schools, stations and other landmarks, with their source |
 | `place_import` | staff | Files of places that an administrator sent and another approved, and what they changed |
 | `plan` | public | Plans with price and limits |
 | `price_history` | public | Each change of a price. Added to only |
 | `product_setting` | public | What an administrator switched on or off |
 | `professional` | public | Lawyers and surveyors, with their licence and its end |
+| `project_progress` |  | How far a project is built, with a date |
+| `project_registration` |  | All registration numbers of a project and their end |
+| `project_unit_type` |  | Kinds of flats in a project: size, plan, price and number left, each with its date |
 | `property` | public | The real place, once: address, pin, area, boundary. The exact place leaves the server only with the seller's yes |
 | `property_change` | staff | Each change of the pin, address, area or state. Added to only |
 | `property_correction` | private | Changes that sellers propose for a property they share |
@@ -69,6 +89,9 @@ Status: draft 2, 24 December 2026. The schema is in [001_core.sql](../database/0
 | `recording` | private | The recording of a call, with the yes of both sides |
 | `referral` | private | Requests to a lawyer or surveyor and their answer |
 | `refund` | private | Refunds of payments |
+| `register_look` |  | What the public register of a state said about an agent or project on a day |
+| `registered_price` | public | Middle prices of registered sales for a place, type and period, with source and number of sales |
+| `report_figure` |  | Monthly figures for decisions. Never about fewer than ten people |
 | `request_key` | private | Answers to changes, so that a repeated request gets the first one |
 | `review` | private | Reviews after a visit, with one reply |
 | `sale_report` | private | The question to an owner whether the property is sold, as the broker says |
@@ -77,6 +100,7 @@ Status: draft 2, 24 December 2026. The schema is in [001_core.sql](../database/0
 | `search_change` | staff | Properties whose search row is out of date |
 | `search_row` | public | One row for each public property and intent, for fast search |
 | `security_event` | staff | Sign-ins, wrong codes, opened papers and similar. Added to only, deleted after a year |
+| `seller_answer` | public | How long buyers wait for a first answer of a seller |
 | `session` | private | Signed-in browsers. Only a hash of the cookie is kept |
 | `sign_in_code` | staff | One-time codes, as hashes, for five minutes |
 | `site_visit` | private | The visit of staff to the place, with position and photos |
@@ -87,6 +111,8 @@ Status: draft 2, 24 December 2026. The schema is in [001_core.sql](../database/0
 | `state_rule_set` | public | The rules of a state in versions, with sources and the lawyer who reviewed them |
 | `subscription` | private | Plans that people bought |
 | `system_run` | public | When each task last ran, how it ended and how far it came. Nothing about people |
+| `tax_invoice` |  | Invoices and credit notes. A row is never changed |
+| `travel_time` |  | Travel times from the map supplier for a rounded point, kept only as long as its terms allow |
 | `trust_report` | public | The published figures of each month |
 | `verification` | private | Checks of a person: identity, broker, project or business registration, with their end |
 | `visit` | private | Visits between buyer and seller, and what both said afterwards |
