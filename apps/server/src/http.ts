@@ -101,7 +101,7 @@ export function buildHttp(db: Db): FastifyInstance {
     const person = await findPerson(db, request.cookies[SESSION_COOKIE]);
     actFor(person?.id);
     const refused = person && refusal(person.state, ruleFor(request.method, url, config.who));
-    if (refused === "APPEAL_ONLY") request.appealOnly = true;
+    if (refused === "APPEAL_ONLY" && !CHANGES.has(request.method)) request.appealOnly = true;
     else if (refused) throw new AppError(refused, { extra: { state: person.state } });
     else request.person = person;
     await limitReads(db, request);

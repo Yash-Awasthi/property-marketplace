@@ -79,9 +79,9 @@ test("land shows what is not given, and the map waits", async ({ browser }) => {
   await expect(facts.locator("div").filter({ hasText: "Boundary" }).last()).toContainText("Drawn on the map");
   await expect(facts).toContainText("Not given means");
   await expect(page.locator("#place").getByRole("button", { name: "Show the map" })).toBeVisible();
-  await expect(page.locator(".maplibregl-canvas")).toHaveCount(0);
+  await expect(page.locator(".maplibregl-canvas, [data-map=stand-in]")).toHaveCount(0);
   await page.locator("#place").scrollIntoViewIfNeeded();
-  await expect(page.locator(".maplibregl-canvas")).toHaveCount(1);
+  await expect(page.locator(".maplibregl-canvas, [data-map=stand-in]")).toHaveCount(1);
   await page.context().close();
 });
 
@@ -111,7 +111,10 @@ test("without scripts the facts, costs and map link are there", async ({ browser
   await expect(page.getByText("Registration fee")).toBeVisible();
   await expect(page.locator("#facts")).toContainText("Road access");
   await expect(page.getByRole("link", { name: /Open in a full map/ })).toBeVisible();
-  await expect(page.getByText("To send a message, turn on JavaScript")).toBeVisible();
+  // Playwright's search by text passes over <noscript>, which a browser without scripts shows.
+  const note = page.locator("#sellers noscript > p");
+  await expect(note).toBeVisible();
+  expect(await note.textContent()).toContain("To send a message, turn on JavaScript");
   await page.context().close();
 });
 

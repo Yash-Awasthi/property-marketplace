@@ -171,6 +171,9 @@ test("the seller of a plot, with the video check and the visit", async ({ browse
     await video.row.getByLabel(point).check();
   }
   await video.row.getByLabel("Corners of the land seen (3 or more)").fill("4");
+  await video.row.getByLabel("Seller’s latitude during the call").fill("21.2514");
+  await video.row.getByLabel("Seller’s longitude during the call").fill("81.6296");
+  await video.row.getByLabel("Papers shown, one on each line").fill("Sale deed");
   await video.row.getByLabel("Reason", { exact: true }).last().fill("The seller walked along the whole boundary.");
   await video.row.getByRole("button", { name: "Pass", exact: true }).click();
   await see(video.row).toHaveCount(0);

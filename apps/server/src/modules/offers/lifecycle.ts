@@ -1,5 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
+import { asSystem } from "../../acting.ts";
 import { lock, now, sql, type Trx } from "../../db.ts";
 import { AppError } from "../../errors.ts";
 import { change, idParam, signedIn } from "../../http.ts";
@@ -72,7 +73,9 @@ export async function lifecycle(app: FastifyInstance) {
         ].filter((kind): kind is string => Boolean(kind));
         // A reviewer approved the old text, not the new one.
         if (changed.length) {
-          await trx.deleteFrom("offerCheck").where("offerId", "=", id).where("kind", "in", changed).execute();
+          await asSystem(() =>
+            trx.deleteFrom("offerCheck").where("offerId", "=", id).where("kind", "in", changed).execute(),
+          );
         }
         await evaluateOffer(trx, id);
         if (body.pricePaise !== undefined && body.pricePaise !== offer.pricePaise) {

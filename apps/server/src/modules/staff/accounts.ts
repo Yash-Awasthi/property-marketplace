@@ -47,7 +47,9 @@ export function accounts(app: FastifyInstance) {
           "restrictedUntil",
           sql<
             RoleName[]
-          >`array(select role from account_role where account_id = ${eb.ref("account.id")} order by role)`.as("roles"),
+          >`array(select role::text from account_role where account_id = ${eb.ref("account.id")} order by role)`.as(
+            "roles",
+          ),
           sql<string[]>`array(
             select distinct kind from verification where account_id = ${eb.ref("account.id")} and result = 'passed'
               and (expires_at is null or expires_at > now())

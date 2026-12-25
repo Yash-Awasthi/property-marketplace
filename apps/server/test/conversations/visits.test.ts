@@ -54,8 +54,14 @@ test("a visit exists only after the other side accepts, and can be shared safely
   const id = await start(buyer);
   const visit = (await buyer.post(`/conversations/${id}/visits`, { startsAt: inHours(2) })).body;
   expect((await buyer.post(`/visits/${visit.id}/confirm`)).body.code).toBe("WRONG_STEP");
+  const identity = (interval: string) =>
+    t.owner.query(
+      "update verification set expires_at = now() + $2::interval where account_id = $1 and kind = 'identity'",
+      [seller.id, interval],
+    );
+  await identity("-1 day");
   expect((await seller.post(`/visits/${visit.id}/confirm`)).body.code).toBe("IDENTITY_NEEDED");
-  await make.verify(buyer);
+  await identity("1 year");
   expect((await buyer.post(`/visits/${visit.id}/share`)).body.code).toBe("WRONG_STEP");
   expect((await seller.post(`/visits/${visit.id}/confirm`)).body.status).toBe("confirmed");
 

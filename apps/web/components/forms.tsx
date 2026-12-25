@@ -11,7 +11,7 @@ import { signInPath, useAction } from "./use";
 
 interface FieldProps {
   label: string;
-  help?: string;
+  help?: ReactNode;
   fault?: string;
   children: (props: { id: string; "aria-describedby"?: string; "aria-invalid"?: true }) => ReactNode;
 }

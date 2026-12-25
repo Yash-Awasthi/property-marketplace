@@ -77,7 +77,7 @@ test("one photo is hidden, brought back and removed", async () => {
   await make.photo(seller, offerId);
   const [file] = (await page(propertyId)).media;
   const url = `/staff/media/${file.id}/action`;
-  const address = file.variants[0].url as string;
+  const address = (file.variants[0].url as string).replace("/v1", "");
   const shown = async () => (await page(propertyId)).media.some((item: { id: string }) => item.id === file.id);
 
   await onlyReviewers(url, { action: "hide", ...WHY });
@@ -128,7 +128,7 @@ test("one review is hidden from the seller page and shown again", async () => {
   const visit = (await buyer.post(`/conversations/${chat.body.id}/visits`, { startsAt })).body;
   await seller.post(`/visits/${visit.id}/confirm`);
   await t.owner.query("update visit set starts_at = now() - interval '1 hour' where id = $1", [visit.id]);
-  await buyer.post(`/visits/${visit.id}/complete`);
+  for (const who of [buyer, seller]) await who.post(`/visits/${visit.id}/complete`);
   const review = await buyer.post(`/visits/${visit.id}/review`, { rating: 1, body: "A text about somebody else." });
   expect(review.status).toBe(201);
   const url = `/staff/reviews/${review.body.id}/action`;

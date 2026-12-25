@@ -71,9 +71,10 @@ export function routes(app: FastifyInstance) {
       .looseObject({ limit: number.int().min(1).max(50).default(20), after: number.int().min(0).max(most).default(0) })
       .parse(request.query);
     const input = filters.parse(rest);
+    const counted = count(db, input);
     const [items, total, advert] = await Promise.all([
-      search(db, input, Math.min(take, most - after), after),
-      count(db, input),
+      search(db, input, Math.min(take, most - after), after, [], undefined, counted),
+      counted,
       after === 0 ? pickAdvert(db, input.intent, input.locality) : null,
     ]);
     const more = total > most;

@@ -79,7 +79,7 @@ test("two administrators open a test state together", async ({ browser, isMobile
   await expect(first.getByText("Still empty:")).toBeVisible();
   await first.getByLabel("Reason for this version").fill("Open the test state");
   await first.getByRole("button", { name: "Save the new version" }).click();
-  await expect(first.getByText("Another administrator must approve it.")).toBeVisible();
+  await expect(first.getByText("Sent. Another administrator must approve it.")).toBeVisible();
   const own = first.getByRole("listitem").filter({ has: first.getByRole("heading", { name: `${code}: open` }) });
   await expect(own.getByRole("button", { name: "Approve" })).toHaveCount(0);
 
@@ -112,7 +112,7 @@ test("two administrators open a test state together", async ({ browser, isMobile
   await first.getByLabel("Open this state to the public").uncheck();
   await first.getByLabel("Reason for this version").fill("Close the test state");
   await first.getByRole("button", { name: "Save the new version" }).click();
-  await expect(first.getByText("Another administrator must approve it.")).toBeVisible();
+  await expect(first.getByText("Sent. Another administrator must approve it.")).toBeVisible();
   await approve("close to the public");
 
   for (const page of [first, second]) await page.context().close();

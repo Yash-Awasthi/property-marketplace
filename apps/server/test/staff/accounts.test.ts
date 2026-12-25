@@ -24,6 +24,7 @@ test("a person is found only by an exact number, by staff, with a reason that is
 
   const found = await reviewer!.post("/staff/accounts/find", look);
   expect(found.body).toMatchObject({ id: person.id, displayName: "Findable Person", status: "active", liveOffers: 0 });
+  expect(found.body.roles).toEqual(["member"]);
   expect(JSON.stringify(found.body)).not.toContain(person.phone.slice(3));
   const { rows } = await t.owner.query(
     "select reason from audit_event where action = 'account.find' and subject_id = $1",

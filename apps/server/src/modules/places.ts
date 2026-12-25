@@ -1,6 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { type Db, sql } from "../db.ts";
+import { districtHi } from "../districts.ts";
 import { AppError } from "../errors.ts";
 import { change, idParam } from "../http.ts";
 import { countMap } from "../limits.ts";
@@ -87,7 +88,11 @@ export async function places(app: FastifyInstance) {
       .execute();
     // The same for everybody, and asked again with each letter that is typed and taken back.
     reply.header("cache-control", "public, max-age=60");
-    return { items };
+    const named = items.map(async (item) => ({
+      ...item,
+      districtHi: await districtHi(db, item.stateCode, item.district),
+    }));
+    return { items: await Promise.all(named) };
   });
 
   app.get("/localities/:id", async (request) => {
@@ -100,7 +105,7 @@ export async function places(app: FastifyInstance) {
       .executeTakeFirst();
     if (!place) throw new AppError("NOT_FOUND");
     const live = await countIn(db, id);
-    return { ...place, live };
+    return { ...place, districtHi: await districtHi(db, place.stateCode, place.district), live };
   });
 
   /** Asking prices only. Months with too few records are left out, not guessed. */

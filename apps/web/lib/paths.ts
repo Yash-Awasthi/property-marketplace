@@ -49,11 +49,27 @@ export function placeKind(part: string): { type: Kind; intent: Intent } | undefi
   return type && { type, intent: intent as Intent };
 }
 
+interface Place {
+  nameEn: string;
+  nameHi: string | null;
+  district: string;
+  districtHi?: string | null;
+}
+
+export const districtName = (lang: Language, place: Pick<Place, "district" | "districtHi">) =>
+  (lang === "hi" && place.districtHi) || place.district;
+
 /** "Shankar Nagar, Raipur", and a city named like its district only once. */
-export const placeName = (lang: Language, place: { nameEn: string; nameHi: string | null; district: string }) => {
+export const placeName = (lang: Language, place: Place) => {
   const name = (lang === "hi" && place.nameHi) || place.nameEn;
-  return place.district === place.nameEn ? name : `${name}, ${place.district}`;
+  return place.district === place.nameEn ? name : `${name}, ${districtName(lang, place)}`;
 };
+
+/** "Flats for sale" */
+export const kindFor = (lang: Language, type: Kind, intent: Intent) =>
+  lang === "hi"
+    ? `${intent === "sale" ? "बिक्री" : "किराए"} के लिए ${PLACE_KINDS[type].hi}`
+    : `${PLACE_KINDS[type].en} for ${intent}`;
 
 export const placeHeading = (
   lang: Language,

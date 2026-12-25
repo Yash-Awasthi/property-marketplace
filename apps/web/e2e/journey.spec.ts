@@ -129,7 +129,7 @@ test("the same house again joins the same page", async ({ browser }) => {
     const reply = await fetch("/v1/offers", {
       method: "POST",
       headers: { "content-type": "application/json", "idempotency-key": crypto.randomUUID() },
-      body: JSON.stringify({ intent: "sale", sellerRole: "broker", propertyId }),
+      body: JSON.stringify({ intent: "sale", sellerRole: "broker", publicPlace: "1", propertyId }),
     });
     return { status: reply.status, body: await reply.json() };
   }, id);
@@ -228,7 +228,7 @@ test("a warned message is reported, read by a reviewer with a reason, and decide
   await expect(reviewer.locator("main")).toContainText("They want money before");
   await expect(reviewer.locator("main")).not.toContainText("Pay Rs 5000");
   await reviewer.getByLabel(/Why you need to read it/).fill("The report is about this chat.");
-  await reviewer.getByRole("button", { name: "Open for one hour" }).click();
+  await reviewer.getByRole("button", { name: "Open for 30 minutes" }).click();
   await expect(reviewer.locator("main")).toContainText("Pay Rs 5000");
   await reviewer.getByLabel("The reporter reads this").fill("Thank you. We are looking at the chat now.");
   await reviewer.getByRole("button", { name: "Send the answer" }).click();

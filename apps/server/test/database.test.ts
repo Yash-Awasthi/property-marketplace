@@ -42,7 +42,7 @@ test.each(files)("%s: every rule is enforced", async (name) => {
   const text = await readFile(fileURLToPath(new URL(name, TESTS)), "utf8");
   for (const statement of statements(text)) await client.query(statement);
   client.off("notice", listen);
-  const rules = text.match(/^select expect(_error|_refused)?\(/gm) ?? [];
+  const rules = text.match(/^\s*(select|perform) expect(_error|_refused)?\(/gm) ?? [];
   expect(rules.length).toBeGreaterThan(0);
   expect(notices.filter((line) => line.startsWith("ok:"))).toHaveLength(rules.length);
 });

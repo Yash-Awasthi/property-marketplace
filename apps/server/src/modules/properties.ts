@@ -2,6 +2,7 @@ import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { asSystem, bySystem } from "../acting.ts";
 import { type Db, sql } from "../db.ts";
+import { districtHi } from "../districts.ts";
 import { AppError } from "../errors.ts";
 import { metresBetween } from "../geo.ts";
 import { change, idParam, limit, signedIn } from "../http.ts";
@@ -227,6 +228,7 @@ export async function properties(app: FastifyInstance) {
             ulpin: keys.find((key) => key.kind === "ulpin")?.key.split("|")[1],
             reraNumber: keys.find((key) => key.kind === "rera_project")?.key.split("|")[2],
           },
+      districtHi: await districtHi(db, property.stateCode, property.district),
       available: sellers.length > 0,
       frozen: property.status === "frozen",
       sellers,
