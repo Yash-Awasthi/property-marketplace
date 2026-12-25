@@ -134,6 +134,8 @@ export const UNITS = new Set(["flat", "commercial_unit"]);
 export const HOMES = new Set(["flat", "home"]);
 /** Photos that left the site but may be evidence. Their files wait in the held folder. */
 export const KEPT_FILES = ["removed_by_order", "kept_aside"];
+/** Every reason for which the files of a rejected picture lie in `held/`, also what a case keeps of a deleted account. */
+export const HELD_FILES = [...KEPT_FILES, "account_deleted"];
 
 /** Text messages with notices for the whole site in one day. The owner sets the sum they can pay. */
 export const smsPerDay = Number(process.env.SMS_PER_DAY || 1000);

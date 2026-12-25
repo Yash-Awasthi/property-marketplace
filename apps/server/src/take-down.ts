@@ -10,7 +10,7 @@ import { move, publicAddress, remove, stores } from "./files.ts";
 import { enqueue, type Jobs, sendLater } from "./jobs.ts";
 import { notify } from "./notify.ts";
 import { evaluateOffer } from "./publishing.ts";
-import { KEPT_FILES, settings } from "./settings.ts";
+import { HELD_FILES, KEPT_FILES, settings } from "./settings.ts";
 import { addStored } from "./storage.ts";
 
 export type AfterCommit = () => Promise<void>;
@@ -98,7 +98,7 @@ export async function settleFiles(db: Db, { mediaId, addresses }: Jobs["files.se
     const from = row.leaving ? ["public"] : ["hidden", AWAY];
     for (const folder of from) await move(`${folder}/${mediaId}`, `${row.leaving ? AWAY : "public"}/${mediaId}`);
   } else if (row.state === "rejected") {
-    const kept = [...KEPT_FILES, "account_deleted"].includes(row.rejectedReason ?? "");
+    const kept = HELD_FILES.includes(row.rejectedReason ?? "");
     const to = kept ? "held" : "hidden";
     await move(`public/${mediaId}`, `${to}/${mediaId}`);
     if (kept) {

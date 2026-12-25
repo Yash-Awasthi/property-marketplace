@@ -1,6 +1,9 @@
+import { readdir, utimes } from "node:fs/promises";
+import { join } from "node:path";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import * as clock from "../../src/clock.ts";
 import { DOWNLOAD } from "../../src/data-copy.ts";
+import { env } from "../../src/env.ts";
 import { tableName } from "../../src/retention.ts";
 import { type Client, startTest, type Test } from "../help.ts";
 import { maker } from "../make.ts";
@@ -105,6 +108,41 @@ test("after the days to cancel, words, names, files and pages are gone", async (
   expect(await left("select 1 from nominee where account_id = $1")).toBe(1);
   expect((await buyer.get(`/conversations/${conversationId}/messages`)).status).toBe(200);
 });
+
+test.each(["complaint", "order", "frozen"])(
+  "the sweep leaves what a case (%s) keeps of a deleted account",
+  async (kind) => {
+    const seller = await t.signIn(`Goes during a case of kind ${kind}`);
+    const { offerId, propertyId } = await make.live(seller);
+    const { rows: media } = await t.owner.query("select id from media where offer_id = $1", [offerId]);
+    const cases: Record<string, [string, unknown[]]> = {
+      complaint: [
+        `insert into complaint (category, subject_type, subject_id, description, acknowledge_by, resolve_by)
+       values ('fraud', 'offer', $1, 'Still open', now(), now())`,
+        [offerId],
+      ],
+      order: [
+        `insert into legal_order (kind, authority, reference, demand, subject_type, subject_id, received_at, due_at, recorded_by)
+       values ('court', 'Court of Raipur', 'R/2', 'Take it down', 'offer', $1, now(), now() + interval '1 day', $2)`,
+        [offerId, seller.id],
+      ],
+      frozen: ["update property set status = 'frozen' where id = $1", [propertyId]],
+    };
+    await t.owner.query(...cases[kind]!);
+    await seller.post("/me/data-requests", { kind: "delete" });
+    await make.finishDeletion(seller.id);
+
+    const folders = media.map(({ id }) => join(env.FILES_DIR, "held", id));
+    const old = new Date(Date.now() - 3 * 86_400_000);
+    const before = await Promise.all(folders.map((folder) => readdir(folder)));
+    expect(before.flat().length).toBeGreaterThan(0);
+    for (const [at, names] of before.entries()) {
+      for (const name of names) await utimes(join(folders[at]!, name), old, old);
+    }
+    await clock.sweepFiles(make.worker);
+    expect(await Promise.all(folders.map((folder) => readdir(folder)))).toEqual(before);
+  },
+);
 
 test("deleting needs a fresh check", async () => {
   const person = await t.signIn("Old session");
