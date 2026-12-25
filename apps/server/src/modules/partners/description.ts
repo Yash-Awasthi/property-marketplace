@@ -1,6 +1,7 @@
 /** The part of docs/28-partner-interface.md that is made from the shapes of the code. */
 import { z } from "zod";
 import { EVENTS, PAUSES } from "../../partner-events.ts";
+import { settings } from "../../settings.ts";
 import { SHAPES } from "./interface.ts";
 
 interface Schema {
@@ -48,6 +49,12 @@ export function description(): string {
     "",
     `The key needs the right \`${shape.right}\`.`,
     "",
+    ...(shape.request === "POST /v1/partner/listings"
+      ? [
+          `\`publicPlace\` is \`"${settings.publicPlaceText}"\`. By sending it the seller agrees to these words: "${settings.publicPlaceWords[settings.publicPlaceText].en}"`,
+          "",
+        ]
+      : []),
     ...("sends" in shape ? ["Send:", "", ...read(shape.sends, "input"), ""] : []),
     "Answer:",
     "",

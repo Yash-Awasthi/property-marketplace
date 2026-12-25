@@ -129,13 +129,14 @@ async function stopIfShared(trx: Trx, property: Property, personId: string) {
 
 export async function changeProperty(
   trx: Trx,
-  request: FastifyRequest,
+  /** Given where the caller says which version it has seen. */
+  request: FastifyRequest | null,
   person: Person,
   offerId: string,
   { different, ...change }: z.infer<typeof propertyChange>,
 ) {
   const offer = await ownOffer(trx, person, offerId);
-  checkVersion(request, offer.version);
+  if (request) checkVersion(request, offer.version);
   if (!(OPEN as readonly string[]).includes(offer.status)) throw new AppError("WRONG_STEP");
   const property = await load(trx, offer.propertyId);
   await refuseShared(trx, property, offer.sellerId);

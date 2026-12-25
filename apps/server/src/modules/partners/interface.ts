@@ -1,13 +1,26 @@
 /** What the programs of an office call with a key. The shapes here are also the written description. */
-import type { FastifyInstance } from "fastify";
+import type { FastifyInstance, FastifyRequest } from "fastify";
 import { z } from "zod";
 import { lock, sql, type Trx } from "../../db.ts";
 import { AppError } from "../../errors.ts";
-import { limit, type Person } from "../../http.ts";
+import { idParam, limit, type Person } from "../../http.ts";
 import { propertyInput } from "../../matching.ts";
 import { sellsAs } from "../../office.ts";
 import { cursor, exactTime, page } from "../../pages.ts";
-import { agreed, INTENTS, saveOffer, terms } from "../offers.ts";
+import { ensureRoom } from "../../storage.ts";
+import { newFile, startFile, uploadRoutes } from "../media.ts";
+import {
+  agreed,
+  changeProperty,
+  closeOffer,
+  confirmAvailability,
+  INTENTS,
+  propertyChange,
+  saveOffer,
+  submitOffer,
+  terms,
+  updateTerms,
+} from "../offers.ts";
 import { asKey, type Key } from "./keys.ts";
 
 const reference = z.string().trim().min(1).max(100);
@@ -20,8 +33,11 @@ const listingIn = z.strictObject({
   propertyId: z.uuid().optional(),
   different: z.boolean().default(false),
   terms: terms.partial().default({}),
-  publicPlace: z.string().max(20).optional(),
+  publicPlace: z.string().max(20),
 });
+
+const changes = z.strictObject({ terms: terms.partial().default({}), property: propertyChange.optional() });
+const closing = z.object({ reason: z.enum(["sold", "let", "withdrawn"]) });
 
 const listing = z.object({
   id: z.uuid(),
@@ -60,7 +76,22 @@ export const SHAPES = [
     request: "POST /v1/partner/listings",
     right: "listings.write",
     sends: listingIn,
-    answers: z.object({ created: z.boolean(), listing }),
+    answers: z.object({
+      created: z.boolean(),
+      listing,
+      /** For a known reference: what was sent and is not so in the listing. Nothing was changed. */
+      differs: z.array(z.string()).optional(),
+    }),
+  },
+  { request: "PATCH /v1/partner/listings/{id}", right: "listings.write", sends: changes, answers: listing },
+  { request: "POST /v1/partner/listings/{id}/submit", right: "listings.write", answers: listing },
+  { request: "POST /v1/partner/listings/{id}/confirm", right: "listings.write", answers: listing },
+  { request: "POST /v1/partner/listings/{id}/close", right: "listings.write", sends: closing, answers: listing },
+  {
+    request: "POST /v1/partner/listings/{id}/photos",
+    right: "listings.write",
+    sends: newFile,
+    answers: z.object({ id: z.uuid(), state: z.string(), offset: z.int(), upload: z.string() }),
   },
   { request: "GET /v1/partner/listings", right: "listings.read", sends: pageQuery, answers: pageOf(listing) },
   { request: "GET /v1/partner/listings/{reference}", right: "listings.read", answers: listing },
@@ -91,6 +122,36 @@ const officeListings = (trx: Trx, key: Key) =>
 type Row = Awaited<ReturnType<ReturnType<typeof officeListings>["executeTakeFirstOrThrow"]>>;
 const shown = (row: Row) => listing.parse({ ...row, updatedAt: iso(row.updatedAt as unknown as Date) });
 
+/** The names of the sent fields that the listing holds otherwise. */
+async function differences(trx: Trx, offerId: string, sent: z.infer<typeof listingIn>) {
+  const offer = await trx.selectFrom("offer").where("id", "=", offerId).selectAll().executeTakeFirstOrThrow();
+  const property = await trx
+    .selectFrom("property")
+    .where("id", "=", offer.propertyId)
+    .selectAll()
+    .executeTakeFirstOrThrow();
+  const { area, details, identity, ...facts }: Partial<NonNullable<typeof sent.property>> = sent.property ?? {};
+  const kept = property.details as Record<string, unknown> & { area?: unknown; identity?: Record<string, unknown> };
+  const plain = (value: unknown) =>
+    value instanceof Date
+      ? value.toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" })
+      : typeof value === "object"
+        ? JSON.stringify(value)
+        : String(value);
+  const differs = (given: object, held: Record<string, unknown>, prefix = "") =>
+    Object.entries(given)
+      .filter(([name, value]) => value !== undefined && name in held && plain(held[name] ?? null) !== plain(value))
+      .map(([name]) => prefix + name);
+  return [
+    ...differs({ intent: sent.intent, sellerRole: sent.sellerRole, ...sent.terms }, offer),
+    ...(sent.propertyId && sent.propertyId !== offer.propertyId ? ["propertyId"] : []),
+    ...differs(facts, property, "property."),
+    ...differs(area ?? {}, (kept.area ?? {}) as Record<string, unknown>, "property.area."),
+    ...differs(details ?? {}, kept, "property.details."),
+    ...differs(identity ?? {}, kept.identity ?? {}, "property.identity."),
+  ];
+}
+
 export function interfaceRoutes(app: FastifyInstance) {
   const { db } = app;
 
@@ -107,7 +168,7 @@ export function interfaceRoutes(app: FastifyInstance) {
       await lock(trx, `partner|${key.officeId}|${body.reference}`);
       const find = () => officeListings(trx, key).where("offer.partnerReference", "=", body.reference);
       const known = await find().executeTakeFirst();
-      if (known) return { created: false, listing: shown(known) };
+      if (known) return { created: false, listing: shown(known), differs: await differences(trx, known.id, body) };
       const yes = agreed(body.publicPlace);
       await limit(trx, `offer:${key.personId}`, 60, 86_400);
       const { id } = await saveOffer(trx, { id: key.personId } as Person, yes, body);
@@ -115,6 +176,63 @@ export function interfaceRoutes(app: FastifyInstance) {
       return { created: true, listing: shown(await find().executeTakeFirstOrThrow()) };
     });
     return reply.status(saved.created ? 201 : 200).send(saved);
+  });
+
+  /** A change of one listing of the office by its id, answered with the listing as it then is. */
+  const onListing =
+    (work: (trx: Trx, person: Person, id: string, body: unknown) => Promise<unknown>) =>
+    async (request: FastifyRequest) =>
+      asKey(db, request, "listings.write", async (trx, key) => {
+        const { id } = idParam.parse(request.params);
+        const find = () => officeListings(trx, key).where("offer.id", "=", id);
+        if (!(await find().executeTakeFirst())) throw new AppError("NOT_FOUND");
+        await work(trx, { id: key.personId } as Person, id, request.body);
+        return shown(await find().executeTakeFirstOrThrow());
+      });
+  const open = { config: { who: "anyone" as const } };
+
+  app.patch(
+    "/partner/listings/:id",
+    open,
+    onListing(async (trx, person, id, sent) => {
+      const body = changes.parse(sent);
+      if (body.property) await changeProperty(trx, null, person, id, body.property);
+      if (Object.keys(body.terms).length) await updateTerms(trx, person, id, body.terms);
+    }),
+  );
+  app.post("/partner/listings/:id/submit", open, onListing(submitOffer));
+  app.post("/partner/listings/:id/confirm", open, onListing(confirmAvailability));
+  app.post(
+    "/partner/listings/:id/close",
+    open,
+    onListing((trx, person, id, sent) => closeOffer(trx, person, id, closing.parse(sent).reason)),
+  );
+
+  app.post("/partner/listings/:id/photos", open, async (request, reply) => {
+    await ensureRoom(db);
+    const saved = await asKey(db, request, "listings.write", async (trx, key) => {
+      const { id } = idParam.parse(request.params);
+      const body = newFile.parse(request.body);
+      if (!(await officeListings(trx, key).where("offer.id", "=", id).executeTakeFirst())) {
+        throw new AppError("NOT_FOUND");
+      }
+      const made = await startFile(trx, { id: key.personId } as Person, id, body);
+      return { ...made, upload: `/v1/partner/uploads/media/${made.id}` };
+    });
+    return reply.status(201).send(saved);
+  });
+
+  // The bytes of a photo, with the same key.
+  uploadRoutes(app, "/partner/uploads", {
+    ...open,
+    preHandler: async (request) => {
+      request.person = await asKey(
+        db,
+        request,
+        "listings.write",
+        async (_trx, key) => ({ id: key.personId }) as Person,
+      );
+    },
   });
 
   app.get("/partner/listings", async (request) =>

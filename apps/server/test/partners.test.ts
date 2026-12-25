@@ -111,13 +111,17 @@ test("a listing comes in once for each reference, with the consent of the site",
     terms: { pricePaise: 50_00_000_00 },
   };
   const send = (more: object) => program().post("/partner/listings", { ...body, ...more }, bearer(key));
-  expect((await send({})).body.problems.publicPlace.code).toBe("public_place");
+  expect((await send({})).status).toBe(400);
+  expect((await send({ publicPlace: "0" })).body.problems.publicPlace.code).toBe("public_place");
   const first = await send({ publicPlace: settings.publicPlaceText });
   expect(first.status).toBe(201);
   expect(first.body).toMatchObject({ created: true, listing: { reference: "A-1", status: "draft" } });
   const again = await send({ publicPlace: settings.publicPlaceText });
   expect(again.status).toBe(200);
   expect(again.body).toMatchObject({ created: false, listing: { id: first.body.listing.id } });
+  expect(again.body.differs).toEqual([]);
+  const dearer = await send({ publicPlace: settings.publicPlaceText, terms: { pricePaise: 60_00_000_00 } });
+  expect(dearer.body.differs).toEqual(["pricePaise"]);
   const same = await send({ reference: "A-2", publicPlace: settings.publicPlaceText });
   expect(same.body.code).toBe("ALREADY_LISTED");
   const listed = await program().get("/partner/listings", bearer(key));
@@ -125,6 +129,42 @@ test("a listing comes in once for each reference, with the consent of the site",
     [offerId, first.body.listing.id].sort(),
   );
   expect((await program().get("/partner/listings/A-1", bearer(key))).body.id).toBe(first.body.listing.id);
+});
+
+test("a program takes a listing from the first call to closed", async () => {
+  const body = {
+    reference: "B-1",
+    intent: "sale",
+    sellerRole: "builder",
+    property: await make.home(),
+    terms: { pricePaise: 40_00_000_00 },
+    publicPlace: settings.publicPlaceText,
+  };
+  const { listing } = (await program().post("/partner/listings", body, bearer(key))).body;
+  const path = `/partner/listings/${listing.id}`;
+  const changed = await program().patch(path, { terms: { pricePaise: 42_00_000_00 } }, bearer(key));
+  expect(changed.body).toMatchObject({ pricePaise: 42_00_000_00, status: "draft" });
+
+  const bytes = Buffer.alloc(8, 1);
+  const photo = await program().post(`${path}/photos`, { kind: "photo", bytes: bytes.length }, bearer(key));
+  expect(photo.status).toBe(201);
+  const upload = photo.body.upload.replace("/v1", "");
+  const sent = await t.app.inject({
+    method: "PATCH",
+    url: photo.body.upload,
+    headers: { ...bearer(key), "upload-offset": "0", "content-type": "application/octet-stream" },
+    payload: bytes,
+  });
+  expect(sent.statusCode).toBe(200);
+  expect((await program().post(`${upload}/complete`, {}, bearer(key))).status).toBe(202);
+
+  // The office's own listing that is live can be confirmed. A draft cannot.
+  expect((await program().post(`/partner/listings/${offerId}/confirm`, {}, bearer(key))).status).toBe(200);
+  expect((await program().post(`${path}/confirm`, {}, bearer(key))).body.code).toBe("WRONG_STEP");
+  const submitted = await program().post(`${path}/submit`, {}, bearer(key));
+  expect([200, 409, 422, 400]).toContain(submitted.status);
+  const closed = await program().post(`${path}/close`, { reason: "withdrawn" }, bearer(key));
+  expect(closed.body.status).toBe("closed");
 });
 
 test("leads carry no number and no message, and another office sees nothing", async () => {
