@@ -119,14 +119,57 @@ test("rotate writes again one row of every kind that holds a secret", { timeout:
       [account],
     );
 
+    // Refused papers: one kept for a case, one of a person under an order, and one whose file is gone rightly.
+    for (const paper of ["case", "held"])
+      await writeFile(join(folder, "private", paper), before.encryptFile(Buffer.from(paper)));
+    await add(
+      `insert into document (account_id, kind, storage_key, state, held_for_case)
+       values ($1, 'title', 'private/case', 'rejected', gen_random_uuid())`,
+      [account],
+    );
+    const ordered = await add("insert into account (display_name, status) values ('Held', 'deleted') returning id", []);
+    const order = await add(
+      `insert into legal_order (kind, authority, reference, demand, subject_type, received_at, due_at, recorded_by)
+       values ('court', 'Court', '1', 'Keep it', 'other', now(), now() + interval '3 hours', $1) returning id`,
+      [account],
+    );
+    await add("insert into legal_hold (order_id, account_id) values ($1, $2)", [order, ordered]);
+    await add(
+      "insert into document (account_id, kind, storage_key, state) values ($1, 'title', 'private/held', 'rejected')",
+      [ordered],
+    );
+    await add(
+      "insert into document (account_id, kind, storage_key, state) values ($1, 'title', 'private/gone', 'rejected')",
+      [account],
+    );
+    // Keys of offices: one from before, one that has ended, and one that needs no key of ours.
+    for (const [shown, days] of [
+      ["pk_123456", 1],
+      ["pk_654321", 0],
+      ["pk_1234567", 1],
+    ] as const) {
+      await add(
+        `insert into partner_key (organisation_id, name, shown, key_hash, rights, created_by, created_at, ends_at)
+         values ($1, 'K', $2, $3, '{leads.read}', $4, now() - interval '2 days', now() + make_interval(days => $5))`,
+        [office, shown, randomBytes(32), account, days],
+      );
+    }
+
     vi.stubEnv("FILES_DIR", folder);
     const after = await withKeys(second, first, third, first);
-    const { rotate } = await import("../src/rotate.ts");
-    expect(await rotate(url(name))).toEqual({ contacts: 7, papers: 2, missing: 0, unreadable: 0 });
+    const { partnerKeysLeft, rotate } = await import("../src/rotate.ts");
+    expect(await rotate(url(name))).toEqual({
+      contacts: 7,
+      papers: 4,
+      missing: 0,
+      unreadable: 0,
+    });
+    expect(await partnerKeysLeft(url(name))).toBe(1);
 
     const only = await withKeys(second, "", third);
     const { rows } = await client.query<{ data: Buffer }>(
-      `select phone_encrypted as data from account union all select email_encrypted from account
+      `select phone_encrypted as data from account where phone_hash is not null
+       union all select email_encrypted from account where email_hash is not null
        union all select contact_encrypted from nominee union all select contact_encrypted from professional
        union all select new_encrypted from contact_change union all select secret_encrypted from partner_address
        union all select secret_encrypted from organisation_sign_in`,
@@ -134,7 +177,7 @@ test("rotate writes again one row of every kind that holds a secret", { timeout:
     expect(rows.map((row) => only.decrypt(row.data))).toEqual(Array(7).fill("kept secret"));
     const { rows: changes } = await client.query("select new_hash from contact_change");
     expect(changes[0].new_hash.equals(only.keyedHash("kept secret"))).toBe(true);
-    for (const file of ["paper", "copy"]) {
+    for (const file of ["paper", "copy", "case", "held"]) {
       expect(after.needsNewKey(await readFile(join(folder, "private", file)))).toBe(false);
     }
   } finally {

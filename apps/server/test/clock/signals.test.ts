@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, expect, test } from "vitest";
-import { findLinkedAccounts } from "../../src/clock/signals.ts";
+import { findLinkedAccounts, findSignals } from "../../src/clock/signals.ts";
 import { startTest, type Test } from "../help.ts";
 import { maker } from "../make.ts";
 
@@ -171,4 +171,43 @@ test("of two reviewers who decide one signal at once only the first is kept", as
   } finally {
     holder.release();
   }
+});
+
+test("the same words of one day are one case, also when a run comes after midnight", async () => {
+  const seller = await t.signIn("Writes to all");
+  const { offerId } = await make.live(seller);
+  const body = "Please come and see this house before Sunday.";
+  const ids: string[] = [];
+  for (let i = 0; i < 8; i++) {
+    const buyer = await t.signIn(`Reader ${i}`);
+    const chat = await buyer.post(`/offers/${offerId}/conversations`, {
+      message: { id: crypto.randomUUID(), body: "Hi" },
+    });
+    const id = crypto.randomUUID();
+    expect((await seller.post(`/conversations/${chat.body.id}/messages`, { id, body })).status).toBe(201);
+    ids.push(id);
+  }
+  const sent = (from: number, to: number, when: string) =>
+    t.owner.query(
+      `update message set sent_at = (date_trunc('day', now() at time zone 'Asia/Kolkata') + $2::interval) at time zone 'Asia/Kolkata'
+       where id = any($1::uuid[])`,
+      [ids.slice(from, to), when],
+    );
+  const names = async () =>
+    (
+      await rows("select fingerprint from fraud_signal where kind = 'same_message' and account_id = $1", [seller.id])
+    ).map((row) => row.fingerprint as string);
+  // Four late one evening and four early the next morning are not eight on one day.
+  await sent(0, 4, "-1 minute");
+  await sent(4, 8, "0 minutes");
+  await findSignals(make.worker);
+  expect(await names()).toEqual([]);
+  // Whatever the hour of the run, the case is named by the day of the messages.
+  await sent(0, 8, "-10 hours");
+  await findSignals(make.worker);
+  await findSignals(make.worker);
+  const [{ day }] = await rows("select ((now() at time zone 'Asia/Kolkata')::date - 1)::text as day");
+  const found = await names();
+  expect(found).toHaveLength(1);
+  expect(found[0]!.endsWith(`|${day}`)).toBe(true);
 });

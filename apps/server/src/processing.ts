@@ -10,7 +10,7 @@ import { decryptFile, encryptFile, sha256 } from "./crypto.ts";
 import { type Db, now, sql, type Trx } from "./db.ts";
 import type { DB } from "./db-types.ts";
 import { env } from "./env.ts";
-import { inTemp, load, move, publicAddress, remove, save, stores, withCopy, withOutput } from "./files.ts";
+import { inTemp, load, move, publicAddress, remove, save, stores, withOutput, withOwnCopy } from "./files.ts";
 import { hasAadhaarNumber, isAadhaarCard, isMasked } from "./identity-number.ts";
 import { malwareIn, SCANNER_DOWN } from "./malware.ts";
 import { cleanGlb, cleanMovie, sourceOf } from "./media-formats.ts";
@@ -235,7 +235,7 @@ export async function processMedia(db: Db, mediaId: string): Promise<void> {
   if (item?.state !== "checking" || item.screening) return;
   const incoming = `incoming/${mediaId}`;
   try {
-    await withCopy(incoming, async (source) => {
+    await withOwnCopy(incoming, async (source) => {
       if (await malwareIn(source)) throw new Refused("malware");
       if (await givenUp(db, "mediaId", mediaId)) throw new Refused("unreadable");
       let result: Processed;
@@ -424,7 +424,7 @@ export async function processDocument(db: Db, documentId: string): Promise<void>
   const item = await db.selectFrom("document").where("id", "=", documentId).selectAll().executeTakeFirst();
   if (item?.state !== "checking") return;
   const incoming = `incoming/${documentId}`;
-  const checked = await withCopy(incoming, (path) => checkPaper(db, item, path));
+  const checked = await withOwnCopy(incoming, (path) => checkPaper(db, item, path));
   const { data, contentType, refused, lookFirst, pageCount } = checked;
   const state = await db.transaction().execute(async (trx) => {
     const changed = await trx

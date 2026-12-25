@@ -19,7 +19,7 @@ export function nominee(app: FastifyInstance) {
       .strictObject({ name: z.string().trim().min(1).max(80), relation: z.string().trim().min(1).max(60), contact })
       .parse(request.body);
     checkName("name", body.name);
-    return change(request, async (trx, person) => {
+    await change(request, async (trx, person) => {
       const own = await ownContact(trx);
       if ([own.phone, own.email].includes(body.contact.value)) {
         throw new AppError("BAD_REQUEST", {
@@ -33,8 +33,9 @@ export function nominee(app: FastifyInstance) {
         .values({ accountId: person.id, ...row })
         .onConflict((conflict) => conflict.column("accountId").doUpdateSet({ ...row, updatedAt: now }))
         .execute();
-      return { name: body.name, relation: body.relation, contact: body.contact.value };
     });
+    // Not from `change`, which keeps its answer for a repeated request, and would keep the contact in clear with it.
+    return { name: body.name, relation: body.relation, contact: body.contact.value };
   });
 
   app.delete("/me/nominee", async (request, reply) => {

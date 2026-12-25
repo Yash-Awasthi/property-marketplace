@@ -92,6 +92,38 @@ test("overlapping periods, which could be subtracted, are not taken", async () =
   expect((await shown()).map((item: { sales: number }) => item.sales)).toEqual([25]);
 });
 
+test("every place with a price is reached, by name and in pages, each with its newest period", async () => {
+  await t.owner.query(
+    `insert into locality (official_code, state_code, district, name_en, latitude, longitude, radius_km, search_keys)
+     select 'paged-' || n, 'CG', 'Raipur', 'Paged ' || lpad((150 - n)::text, 3, '0'), 21, 81, 5, 'pgd'
+     from generate_series(1, 120) n on conflict do nothing`,
+  );
+  await t.owner.query(
+    `insert into registered_price (locality_id, type, period_from, period_to, source, sales, median_paise_per_sqft, source_date)
+     select l.id, 'plot', p.starts::date, (p.starts::date + 89), 'Registration department', p.sales, 250000, '2026-07-01'
+     from locality l cross join (values ('2026-01-01', 20), ('2026-04-01', 30)) p(starts, sales)
+     where l.official_code like 'paged-%'`,
+  );
+  const page = async (number: number) =>
+    (await t.client().get(`/prices?intent=sale&type=plot&page=${number}`)).body as {
+      registered: { nameEn: string; sales: number }[];
+      moreRegistered: boolean;
+    };
+  const [one, two] = [await page(1), await page(2)];
+  expect([one.registered.length, one.moreRegistered, two.registered.length, two.moreRegistered]).toEqual([
+    100,
+    true,
+    20,
+    false,
+  ]);
+  const names = [...one.registered, ...two.registered].map((item) => item.nameEn);
+  expect(new Set(names).size).toBe(120);
+  expect(names).toEqual([...names].sort());
+  expect([...one.registered, ...two.registered].every((item) => item.sales === 30)).toBe(true);
+  expect((await page(3)).registered).toEqual([]);
+  expect((await t.client().get("/prices?intent=sale&type=plot&page=0")).status).toBe(400);
+});
+
 test("switched off, nothing is read or shown", async () => {
   await take(row());
   switches.registeredPrices = false;
