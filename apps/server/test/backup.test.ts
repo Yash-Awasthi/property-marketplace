@@ -11,6 +11,7 @@ import { connect } from "../src/db.ts";
 import { HELD, MARKER, removeOrHold } from "../src/file-hold.ts";
 import { prepareJobs } from "../src/jobs.ts";
 import { migrate } from "../src/migrate.ts";
+import { folderStore } from "../src/object-store.ts";
 import { seed } from "../src/seed.ts";
 import { PORT } from "./setup.ts";
 
@@ -279,6 +280,36 @@ test("a mark left by a stopped backup holds nothing back for long", async () => 
   await expect(stat(path)).rejects.toThrow();
   await expect(stat(join(files, HELD))).rejects.toThrow();
   await rm(join(files, MARKER));
+});
+
+test("a file that grows during the backup comes back, and uploads are left out", { timeout: 60_000 }, async () => {
+  const shared = join(folder, "shared");
+  await mkdir(join(shared, "public", "a"), { recursive: true });
+  await writeFile(join(shared, "public", "a", "grows.webp"), "first");
+  await mkdir(join(files, "incoming"), { recursive: true });
+  await writeFile(join(files, "incoming", "half"), "on its way");
+  const store = folderStore(shared);
+  const made = await backup({
+    ownerUrl: url(source),
+    dir,
+    publicKey: keys.publicKey,
+    filesDir: files,
+    days: 35,
+    store: {
+      ...store,
+      // The file grows after its size was listed and before it is read.
+      async *list() {
+        for await (const entry of store.list()) {
+          if (entry.key.endsWith("grows.webp")) await appendFile(join(shared, entry.key), " and more");
+          yield entry;
+        }
+      },
+    },
+  });
+  const { filesDir } = await bring({ id: made.id });
+  expect(await readFile(join(filesDir, "public", "a", "grows.webp"), "utf8")).toContain("first and more");
+  await expect(stat(join(filesDir, "incoming", "half"))).rejects.toThrow();
+  await rm(join(files, "incoming"), { recursive: true });
 });
 
 test("files the database names and nobody has are listed, and the result is noted for the monitoring", {

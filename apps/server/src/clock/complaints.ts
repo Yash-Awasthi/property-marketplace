@@ -9,6 +9,9 @@ const URGENT = Object.entries(CATEGORIES)
   .filter(([, hours]) => hours === settings.complaint.urgentHours)
   .map(([category]) => category);
 
+export const urgentText = (numbers: string) =>
+  `${env.SITE_NAME}: urgent report ${numbers}. Due within ${settings.complaint.urgentHours} hours.`;
+
 /**
  * Tells the person on call about new reports of the two-hour kinds. Many reports of one kind about
  * one thing are one message, and later ones add none while the first is open.
@@ -28,7 +31,7 @@ async function pageUrgent(db: Db, send: typeof sendText, contact: string): Promi
   if (!fresh.size) return;
   const numbers = [...fresh.values()].map(Number).sort((a, b) => a - b);
   const more = numbers.length > 5 ? ` and ${numbers.length - 5} more` : "";
-  const text = `${env.SITE_NAME}: urgent report ${numbers.slice(0, 5).join(", ")}${more}. Due within ${settings.complaint.urgentHours} hours.`;
+  const text = urgentText(`${numbers.slice(0, 5).join(", ")}${more}`);
   try {
     await send(contact, text, "alert");
   } catch (error) {

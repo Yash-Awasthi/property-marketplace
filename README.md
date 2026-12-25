@@ -36,6 +36,7 @@ The settings are in `apps/server/src/env.ts`, and `deploy/site.env.example` show
 ```text
 pnpm --filter server manage keys           print new secret keys
 pnpm --filter server manage migrate        create or update the database
+pnpm --filter server manage prepare        starting places and rules, on an empty database
 pnpm --filter server api                   requests and live connections
 pnpm --filter server worker                checks, media, notices and deadlines
 pnpm --filter server manage admin <number> make the first administrator, once

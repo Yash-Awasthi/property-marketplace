@@ -18,7 +18,7 @@ import { contact, ownContact } from "../identity.ts";
 /** The partner's page of the website. The token stands after "#", so it reaches no server log. */
 const ANSWER_PAGE = "expert-request";
 
-const MESSAGE = {
+export const MESSAGE = {
   en: (link: string) =>
     `Someone on ${env.SITE_NAME} asks for your help. See the request and answer within ${settings.partnerAnswerDays} days: ${link}`,
   hi: (link: string) =>
