@@ -6,6 +6,11 @@
 # when its gate stops answering the health check. HTTPS certificates are made by themselves.
 example.in {
 	encode zstd gzip
+	# On every answer, also of the API and of errors. It takes the place of what a program set.
+	header {
+		Strict-Transport-Security "max-age=63072000; includeSubDomains"
+		defer
+	}
 	request_body {
 		max_size 1100MB
 	}

@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { notFound } from "next/navigation";
+import { connection } from "next/server";
 import { preload } from "react-dom";
 import { Ringer } from "@/components/ringer";
 import { COPY } from "@/lib/copy";
@@ -28,6 +29,8 @@ export async function generateMetadata({ params }: LayoutProps<"/[lang]">): Prom
 export default async function Layout({ children, params }: LayoutProps<"/[lang]">) {
   const { lang } = await params;
   if (!isLanguage(lang)) notFound();
+  // The page policy gives every visit its own number, so no page can be made ahead.
+  await connection();
   for (const font of FONTS[lang]) {
     preload(`/fonts/${font}.woff2`, { as: "font", type: "font/woff2", crossOrigin: "anonymous" });
   }
