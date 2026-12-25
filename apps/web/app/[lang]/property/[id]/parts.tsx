@@ -3,6 +3,7 @@
 import dynamic from "next/dynamic";
 import { useEffect, useRef, useState } from "react";
 import { Field, Problem } from "@/components/forms";
+import { usefulAct } from "@/components/install-hint";
 import type { Spot } from "@/components/map";
 import { PlaceInput } from "@/components/place-input";
 import ui from "@/components/ui.module.css";
@@ -109,7 +110,9 @@ export function Save({ lang, id, saved }: { lang: Language; id: string; saved: b
             await api(`/me/saved/${id}`, { method: on ? "DELETE" : "PUT" });
             return true;
           });
-          if (done) setOn(!on);
+          if (!done) return;
+          setOn(!on);
+          if (!on) usefulAct();
         }}
       >
         {on ? t("Saved", "सहेजी हुई") : t("Save", "सहेजें")}

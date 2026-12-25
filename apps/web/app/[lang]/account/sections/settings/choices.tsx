@@ -5,7 +5,8 @@ import { Choices, Problem, Waiting } from "@/components/forms";
 import { Scroll } from "@/components/scroll";
 import ui from "@/components/ui.module.css";
 import { useAction, useLoad } from "@/components/use";
-import { ApiError, api } from "@/lib/api";
+import { api } from "@/lib/api";
+import { allowPush, type PushState, pushState } from "@/lib/push";
 import type { Language } from "@/lib/site";
 import { pick } from "@/lib/text";
 
@@ -13,20 +14,10 @@ export function Alerts({ lang }: { lang: Language }) {
   const t = pick(lang);
   const { data, error, reload, setData } = useLoad<{ topics: Record<string, string[]> }>("/me/notification-choices");
   const features = useLoad<{ pushKey: string | null }>("/features");
-  const [push, setPush] = useState<"unknown" | "off" | "on" | "refused" | "unsupported" | "failed">("unknown");
+  const [push, setPush] = useState<PushState | "unknown">("unknown");
   const action = useAction();
   useEffect(() => {
-    if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) {
-      setPush("unsupported");
-      return;
-    }
-    if (Notification.permission === "denied") {
-      setPush("refused");
-      return;
-    }
-    navigator.serviceWorker.getRegistration().then(async (registration) => {
-      setPush((await registration?.pushManager.getSubscription()) ? "on" : "off");
-    });
+    pushState().then(setPush);
   }, []);
   const pushKey = features.data?.pushKey;
   const topics: [string, string][] = [
@@ -44,27 +35,7 @@ export function Alerts({ lang }: { lang: Language }) {
     ["sms", "SMS"],
     ["email", t("Email", "ईमेल")],
   ];
-  const allow = () =>
-    action.run(async () => {
-      if ((await Notification.requestPermission()) !== "granted") {
-        setPush("refused");
-        return;
-      }
-      try {
-        const registration = await navigator.serviceWorker.register("/sw.js");
-        await navigator.serviceWorker.ready;
-        const subscription = await registration.pushManager.subscribe({
-          userVisibleOnly: true,
-          applicationServerKey: pushKey!,
-        });
-        const { endpoint, keys } = subscription.toJSON();
-        await api("/me/push-subscriptions", { method: "POST", body: { endpoint, keys } });
-        setPush("on");
-      } catch (problem) {
-        if (problem instanceof ApiError) throw problem;
-        setPush("failed");
-      }
-    });
+  const allow = () => action.run(async () => setPush(await allowPush(pushKey!)));
   return (
     <section className={ui.section}>
       <h2>{t("How to tell you", "आपको कैसे बताएँ")}</h2>
@@ -86,6 +57,14 @@ export function Alerts({ lang }: { lang: Language }) {
             {t("Allow notices in this browser", "इस ब्राउज़र में सूचनाएँ आने दें")}
           </button>
         </div>
+      )}
+      {pushKey && push === "home" && (
+        <p role="status">
+          {t(
+            "An iPhone shows notices only for a site on its home screen. Tap Share, then Add to Home Screen, open the site from there and come back to this page.",
+            "iPhone केवल होम स्क्रीन पर रखी साइट की सूचनाएँ दिखाता है। शेयर दबाएँ, फिर होम स्क्रीन में जोड़ें चुनें, वहाँ से साइट खोलें और इसी पेज पर आएँ।",
+          )}
+        </p>
       )}
       {pushKey && (push === "refused" || push === "unsupported" || push === "failed") && (
         <p role="status">
