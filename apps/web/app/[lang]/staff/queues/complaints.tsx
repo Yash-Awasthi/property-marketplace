@@ -1,6 +1,6 @@
 "use client";
 
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useContext, useState } from "react";
 import { Badge, Waiting } from "@/components/forms";
 import ui from "@/components/ui.module.css";
 import { useLoad } from "@/components/use";
@@ -8,7 +8,8 @@ import { api } from "@/lib/api";
 import { dayTime } from "@/lib/format";
 import type { Language } from "@/lib/site";
 import { categoryName, pick, statusName } from "@/lib/text";
-import { Decide } from "../decide";
+import { Around, Decide } from "../decide";
+import { propertyPath } from "../workspace";
 
 // biome-ignore lint/suspicious/noExplicitAny: every queue has its own columns, read only in its own row
 export type Row = any;
@@ -48,6 +49,7 @@ export function ComplaintRow({ lang, row }: { lang: Language; row: Row }) {
 
 export function AppealRow({ lang, row, done, myId }: { lang: Language; row: Row; done: () => void; myId: string }) {
   const t = pick(lang);
+  const { say } = useContext(Around);
   return (
     <>
       <h2>
@@ -67,7 +69,17 @@ export function AppealRow({ lang, row, done, myId }: { lang: Language; row: Row;
         <Decide
           lang={lang}
           path={`/staff/complaints/${row.number}/appeal-decision`}
-          done={done}
+          done={(answer) => {
+            if (answer?.approvalId) {
+              say(
+                t(
+                  "Saved. The ban ends only after an administrator approves it under Second approval.",
+                  "सहेजा गया। दूसरी मंज़ूरी में प्रशासक की मंज़ूरी के बाद ही रोक हटेगी।",
+                ),
+              );
+            }
+            done();
+          }}
           choices={[
             { label: t("Keep the decision", "फ़ैसला कायम रखें"), body: { outcome: "kept" } },
             { label: t("Change it", "फ़ैसला बदलें"), body: { outcome: "changed" } },
@@ -115,11 +127,27 @@ function ReportedChat({ lang, id, number }: { lang: Language; id: string; number
   );
 }
 
-export function Complaint({ lang, number }: { lang: Language; number: string }) {
+/** `inside` is set on the property's own page, which then hears about a decision. */
+export function Complaint({
+  lang,
+  number,
+  reviewer,
+  inside,
+}: {
+  lang: Language;
+  number: string;
+  reviewer: boolean;
+  inside?: () => void;
+}) {
   const t = pick(lang);
   const { data, error, reload } = useLoad<Row>(`/staff/complaints/${encodeURIComponent(number)}`);
   if (!data) return <Waiting error={error} lang={lang} retry={reload} />;
   const publicPath: Record<string, string> = { property: "property", account: "seller" };
+  const onProperty = !inside && propertyPath(lang, data);
+  const changed = () => {
+    reload();
+    inside?.();
+  };
   return (
     <>
       <h2>
@@ -152,7 +180,12 @@ export function Complaint({ lang, number }: { lang: Language; number: string }) 
           </li>
         ))}
       </ul>
-      {data.conversationId && <ReportedChat lang={lang} id={data.conversationId} number={data.number} />}
+      {onProperty && (
+        <p>
+          <a href={onProperty}>{t("Act on the property", "संपत्ति पर कार्रवाई करें")}</a>
+        </p>
+      )}
+      {reviewer && data.conversationId && <ReportedChat lang={lang} id={data.conversationId} number={data.number} />}
       {data.resolvedAt ? (
         <Badge>{statusName(lang, data.outcome)}</Badge>
       ) : (
@@ -161,29 +194,28 @@ export function Complaint({ lang, number }: { lang: Language; number: string }) 
           <Decide
             lang={lang}
             path={`/staff/complaints/${data.number}/reply`}
-            done={reload}
+            done={changed}
             reasonKey="body"
             reasonLabel={t("The reporter reads this", "शिकायत करने वाला इसे पढ़ेगा")}
             choices={[{ label: t("Send the answer", "जवाब भेजें"), body: {} }]}
           />
-          <h3>{t("Decide", "फ़ैसला")}</h3>
-          <Decide
-            lang={lang}
-            path={`/staff/complaints/${data.number}/decision`}
-            done={reload}
-            choices={[
-              { label: t("The report is right", "शिकायत सही है"), body: { outcome: "upheld" } },
-              { label: t("The report is not right", "शिकायत सही नहीं"), body: { outcome: "not_upheld" } },
-            ]}
-          />
-          {data.subjectType === "offer" && data.subjectId && (
+          {reviewer && (
             <>
-              <h3>{t("Remove the offer", "प्रस्ताव हटाएँ")}</h3>
+              <h3>{t("Decide", "फ़ैसला")}</h3>
+              <p className={ui.help}>
+                {t(
+                  "The reporter gets the notice “Your report has been decided.” and reads your reason.",
+                  "शिकायत करने वाले को सूचना जाती है “आपकी शिकायत पर फ़ैसला हो गया।” और वे आपका कारण पढ़ते हैं।",
+                )}
+              </p>
               <Decide
                 lang={lang}
-                path={`/staff/offers/${data.subjectId}/decision`}
-                done={reload}
-                choices={[{ label: t("Remove", "हटाएँ"), body: { action: "remove" }, danger: true }]}
+                path={`/staff/complaints/${data.number}/decision`}
+                done={changed}
+                choices={[
+                  { label: t("The report is right", "शिकायत सही है"), body: { outcome: "upheld" } },
+                  { label: t("The report is not right", "शिकायत सही नहीं"), body: { outcome: "not_upheld" } },
+                ]}
               />
             </>
           )}

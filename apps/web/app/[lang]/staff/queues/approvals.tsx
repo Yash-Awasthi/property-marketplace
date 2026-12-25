@@ -5,7 +5,22 @@ import { pick } from "@/lib/text";
 import { Decide } from "../decide";
 import { Facts, type Row } from "./complaints";
 
-export function ApprovalRow({ lang, row, done, myId }: { lang: Language; row: Row; done: () => void; myId: string }) {
+/** Bans and their end, roles and passkeys are decided by an administrator only. */
+const ADMIN_ONLY = /^(account|role|passkey)\./;
+
+export function ApprovalRow({
+  lang,
+  row,
+  done,
+  myId,
+  admin,
+}: {
+  lang: Language;
+  row: Row;
+  done: () => void;
+  myId: string;
+  admin: boolean;
+}) {
   const t = pick(lang);
   return (
     <>
@@ -19,6 +34,8 @@ export function ApprovalRow({ lang, row, done, myId }: { lang: Language; row: Ro
       />
       {row.requestedBy === myId ? (
         <p>{t("You asked for this, so somebody else must approve.", "यह आपने माँगा है, इसलिए कोई और मंज़ूरी देगा।")}</p>
+      ) : !admin && ADMIN_ONLY.test(row.action) ? (
+        <p>{t("An administrator decides this.", "यह फ़ैसला प्रशासक लेंगे।")}</p>
       ) : (
         <Decide
           lang={lang}

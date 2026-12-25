@@ -1,32 +1,18 @@
 "use client";
 
-import { useState } from "react";
-import { Field, Problem } from "@/components/forms";
+import { useContext, useState } from "react";
+import { Field, Problem, Waiting } from "@/components/forms";
 import ui from "@/components/ui.module.css";
-import { useAction } from "@/components/use";
+import { useAction, useLoad } from "@/components/use";
 import { api, upload } from "@/lib/api";
 import { dayTime } from "@/lib/format";
 import type { Language } from "@/lib/site";
 import { pick } from "@/lib/text";
-import { Decide } from "../decide";
-import type { Row } from "./complaints";
-
-export function useInputs() {
-  const [extra, setExtra] = useState<Record<string, string>>({});
-  const input = (key: string, label: string, type = "text") => (
-    <label className={ui.stack}>
-      <span>{label}</span>
-      <input
-        className={ui.input}
-        type={type}
-        step="any"
-        value={extra[key] ?? ""}
-        onChange={(event) => setExtra({ ...extra, [key]: event.target.value })}
-      />
-    </label>
-  );
-  return { extra, setExtra, input };
-}
+import { Around, Decide } from "../decide";
+import { Facts, type Row } from "./complaints";
+import { Appointment, PassEnds } from "./live-video";
+import { PlaceMap } from "./offers";
+import { passFailChoices } from "./papers";
 
 /** Taken on the spot by staff, before the visit is finished. */
 function VisitPhotos({ lang, id }: { lang: Language; id: string }) {
@@ -35,7 +21,7 @@ function VisitPhotos({ lang, id }: { lang: Language; id: string }) {
   const { busy, error, run } = useAction();
   return (
     <>
-      <Field label={t("Photos you took there", "वहाँ आपकी ली हुई फ़ोटो")}>
+      <Field label={t("Photos you took there (at least 2)", "वहाँ आपकी ली हुई फ़ोटो (कम से कम 2)")}>
         {(field) => (
           <input
             {...field}
@@ -68,44 +54,219 @@ function VisitPhotos({ lang, id }: { lang: Language; id: string }) {
   );
 }
 
-export function VisitRow({ lang, row, done }: { lang: Language; row: Row; done: () => void }) {
+/** Read from the phone, or typed by hand, which a second reviewer then confirms. */
+function Result({ lang, id, done }: { lang: Language; id: string; done: () => void }) {
   const t = pick(lang);
-  const { extra, setExtra, input } = useInputs();
+  const { say } = useContext(Around);
+  const [at, setAt] = useState({ latitude: "", longitude: "" });
+  const [accuracy, setAccuracy] = useState<number | null>(null);
+  const [failed, setFailed] = useState(false);
+  const position = {
+    latitude: Number(at.latitude),
+    longitude: Number(at.longitude),
+    ...(accuracy === null ? { typed: true } : { accuracyM: accuracy }),
+  };
+  const typed = (key: keyof typeof at, label: string) => (
+    <Field label={label}>
+      {(field) => (
+        <input
+          {...field}
+          className={ui.input}
+          type="number"
+          step="any"
+          value={at[key]}
+          onChange={(event) => {
+            setAccuracy(null);
+            setAt({ ...at, [key]: event.target.value });
+          }}
+        />
+      )}
+    </Field>
+  );
   return (
     <>
-      <h2>{row.typedAddress}</h2>
-      <p>
-        {row.scheduledAt && dayTime(row.scheduledAt, lang)} ({row.latitude.toFixed(5)}, {row.longitude.toFixed(5)})
-      </p>
       <button
         type="button"
         className={`${ui.button} ${ui.quiet}`}
-        onClick={() =>
-          navigator.geolocation?.getCurrentPosition(({ coords }) =>
-            setExtra({ ...extra, latitude: String(coords.latitude), longitude: String(coords.longitude) }),
-          )
-        }
+        onClick={() => {
+          setFailed(false);
+          navigator.geolocation.getCurrentPosition(
+            ({ coords }) => {
+              setAt({ latitude: String(coords.latitude), longitude: String(coords.longitude) });
+              setAccuracy(Math.round(coords.accuracy));
+            },
+            () => setFailed(true),
+            { enableHighAccuracy: true, timeout: 20_000 },
+          );
+        }}
       >
         {t("I am here: use my position", "मैं यहीं हूँ: मेरी जगह लें")}
       </button>
+      <p role="status">
+        {failed && t("The phone did not give a position.", "फ़ोन से जगह नहीं मिली।")}
+        {accuracy !== null && t(`Position read, accurate to ${accuracy} m.`, `जगह मिल गई, ${accuracy} मी. तक सही।`)}
+      </p>
       <div className={ui.two}>
-        {input("latitude", t("Latitude", "अक्षांश"), "number")}
-        {input("longitude", t("Longitude", "देशांतर"), "number")}
+        {typed("latitude", t("Latitude", "अक्षांश"))}
+        {typed("longitude", t("Longitude", "देशांतर"))}
       </div>
-      <VisitPhotos lang={lang} id={row.id} />
+      {accuracy === null && at.latitude && (
+        <p className={ui.help}>
+          {t(
+            "A position typed by hand is confirmed by a second reviewer.",
+            "हाथ से लिखी जगह की पुष्टि दूसरा जाँचकर्ता करेगा।",
+          )}
+        </p>
+      )}
+      <VisitPhotos lang={lang} id={id} />
+      <PassEnds lang={lang} />
       <Decide
         lang={lang}
-        path={`/staff/site-visits/${row.id}/complete`}
-        done={done}
-        reasonKey="findings"
+        path={`/staff/site-visits/${id}/complete`}
         reasonLabel={t("What you saw", "आपने क्या देखा")}
-        choices={[
-          {
-            label: t("Finish the visit", "विज़िट पूरी करें"),
-            body: { latitude: Number(extra.latitude), longitude: Number(extra.longitude) },
-          },
+        done={async (answer) => {
+          if (answer?.secondPerson) {
+            say(
+              t("Saved. A second reviewer must now confirm the place.", "सहेजा गया। अब दूसरा जाँचकर्ता जगह की पुष्टि करेगा।"),
+            );
+            // The second person must be able to take the case.
+            await api(`/staff/queues/site-visits/${id}/claim`, { method: "DELETE" }).catch(() => {});
+          }
+          done();
+        }}
+        choices={passFailChoices(t).map((choice) => ({
+          ...choice,
+          disabled: !at.latitude || !at.longitude,
+          body: { ...choice.body, position },
+        }))}
+      />
+    </>
+  );
+}
+
+function Confirm({ lang, id, done }: { lang: Language; id: string; done: () => void }) {
+  const t = pick(lang);
+  const { data, error, reload } = useLoad<{
+    waiting: { result: string; reason: string; position: { latitude: number; longitude: number } } | null;
+  }>(`/staff/site-visits/${id}/waiting`);
+  if (!data) return <Waiting error={error} lang={lang} retry={reload} />;
+  if (!data.waiting) return null;
+  const { reason, position } = data.waiting;
+  return (
+    <>
+      <Facts
+        rows={[
+          [t("What they saw", "उन्होंने क्या देखा"), reason],
+          [t("Place typed by hand", "हाथ से लिखी जगह"), `${position.latitude}, ${position.longitude}`],
         ]}
       />
+      <Decide
+        lang={lang}
+        path={`/staff/site-visits/${id}/confirm`}
+        done={done}
+        choices={[
+          { label: t("The place is right", "जगह सही है"), body: { decision: "approved" } },
+          { label: t("The place is not right", "जगह सही नहीं"), body: { decision: "refused" }, danger: true },
+        ]}
+      />
+    </>
+  );
+}
+
+export function VisitRow({ lang, row, myId, done }: { lang: Language; row: Row; myId: string; done: () => void }) {
+  const t = pick(lang);
+  const [map, setMap] = useState(false);
+  const at = `${row.latitude.toFixed(5)},${row.longitude.toFixed(5)}`;
+  return (
+    <>
+      <h2>{row.typedAddress}</h2>
+      <p>{row.scheduledAt ? dayTime(row.scheduledAt, lang) : t("No time yet", "अभी समय तय नहीं")}</p>
+      <p>{at}</p>
+      <p className={ui.row}>
+        <a
+          className={ui.button}
+          href={`https://www.google.com/maps/dir/?api=1&destination=${at}`}
+          target="_blank"
+          rel="noreferrer"
+        >
+          {t("Way there", "वहाँ का रास्ता")}
+        </a>
+        {!map && (
+          <button type="button" className={`${ui.button} ${ui.quiet}`} onClick={() => setMap(true)}>
+            {t("Show the map", "नक्शा दिखाएँ")}
+          </button>
+        )}
+      </p>
+      {map && (
+        <PlaceMap
+          lang={lang}
+          label={row.typedAddress}
+          center={[row.longitude, row.latitude]}
+          zoom={16}
+          points={[{ id: null, at: [row.longitude, row.latitude], label: t("Pin", "निशान") }]}
+        />
+      )}
+      {row.waitsForSecond ? (
+        row.waitsForSecond === myId ? (
+          <p>{t("A second reviewer must confirm the place.", "दूसरा जाँचकर्ता जगह की पुष्टि करेगा।")}</p>
+        ) : (
+          <Confirm lang={lang} id={row.id} done={done} />
+        )
+      ) : (
+        <>
+          <Appointment lang={lang} path={`/staff/site-visits/${row.id}`} row={row} done={done} />
+          {row.acceptedAt && <Result lang={lang} id={row.id} done={done} />}
+        </>
+      )}
+    </>
+  );
+}
+
+interface Disputed {
+  id: string;
+  startsAt: string;
+  buyerSaid: "yes" | "no" | null;
+  sellerSaid: "yes" | "no" | null;
+  buyer: { name: string };
+  seller: { name: string };
+}
+
+/** Visits between buyer and seller where the two say different things. */
+export function DisputedVisits({ lang }: { lang: Language }) {
+  const t = pick(lang);
+  const { data, error, reload } = useLoad<{ items: Disputed[] }>("/staff/visits");
+  if (!data) return <Waiting error={error} lang={lang} retry={reload} />;
+  const said = (answer: "yes" | "no" | null) =>
+    answer === "yes"
+      ? t("Says it took place", "कहते हैं कि विज़िट हुई")
+      : answer === "no"
+        ? t("Says it did not", "कहते हैं कि नहीं हुई")
+        : t("No answer", "कोई जवाब नहीं");
+  return (
+    <>
+      {data.items.length === 0 && <p>{t("Nothing is waiting here.", "यहाँ कुछ बाकी नहीं है।")}</p>}
+      <ul className={ui.items}>
+        {data.items.map((visit) => (
+          <li key={visit.id}>
+            <h2>{dayTime(visit.startsAt, lang)}</h2>
+            <Facts
+              rows={[
+                [`${t("Buyer", "खरीदार")}: ${visit.buyer.name}`, said(visit.buyerSaid)],
+                [`${t("Seller", "विक्रेता")}: ${visit.seller.name}`, said(visit.sellerSaid)],
+              ]}
+            />
+            <Decide
+              lang={lang}
+              path={`/staff/visits/${visit.id}/decision`}
+              done={reload}
+              choices={[
+                { label: t("It took place", "विज़िट हुई"), body: { result: "completed" } },
+                { label: t("It was missed", "विज़िट छूट गई"), body: { result: "no_show" } },
+              ]}
+            />
+          </li>
+        ))}
+      </ul>
     </>
   );
 }

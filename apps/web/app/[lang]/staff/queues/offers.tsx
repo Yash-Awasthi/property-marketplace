@@ -49,10 +49,7 @@ export function OfferRow({ lang, row, done }: { lang: Language; row: Row; done: 
         lang={lang}
         path={`/staff/offers/${row.offerId}/decision`}
         done={done}
-        choices={[
-          ...passFail.map((choice) => ({ ...choice, body: { ...choice.body, check: row.kind } })),
-          { label: t("Remove the offer", "प्रस्ताव हटाएँ"), body: { action: "remove" }, danger: true },
-        ]}
+        choices={passFail.map((choice) => ({ ...choice, body: { ...choice.body, check: row.kind } }))}
       />
     </>
   );
