@@ -11,6 +11,7 @@ import { pick, statusName, typeName } from "@/lib/text";
 import type { OwnOffer, Page } from "@/lib/types";
 import type { SectionProps } from "../[[...path]]/page";
 import { MoreButton } from "./more";
+import { ResultsFold } from "./results";
 
 interface Row {
   id: string;
@@ -47,6 +48,7 @@ export function Offers({ lang }: SectionProps) {
   const [state, setState] = useState("");
   const [whose, setWhose] = useState("");
   const office = useLoad<{ office: object | null }>("/office");
+  const features = useLoad<{ leads: boolean }>("/features");
   const query = new URLSearchParams({
     limit: "20",
     ...(whose && { whose }),
@@ -109,13 +111,33 @@ export function Offers({ lang }: SectionProps) {
             )}
           </form>
         </search>
-        <OfferList key={query} lang={lang} query={query} filtered={Boolean(q || state)} />
+        {features.data?.leads && (
+          <ResultsFold
+            lang={lang}
+            path="/me/results"
+            label={t("Results of all listings, last 12 weeks", "सभी प्रस्तावों के नतीजे, पिछले 12 सप्ताह")}
+          />
+        )}
+        <OfferList
+          key={query}
+          lang={lang}
+          query={query}
+          filtered={Boolean(q || state)}
+          results={Boolean(features.data?.leads)}
+        />
       </div>
     </>
   );
 }
 
-function OfferList({ lang, query, filtered }: { lang: Language; query: string; filtered: boolean }) {
+interface ListProps {
+  lang: Language;
+  query: string;
+  filtered: boolean;
+  results: boolean;
+}
+
+function OfferList({ lang, query, filtered, results }: ListProps) {
   const t = pick(lang);
   const first = useLoad<Page<Row>>(`/me/offers?${query}`);
   const [added, setAdded] = useState<Row[]>([]);
@@ -199,6 +221,14 @@ function OfferList({ lang, query, filtered }: { lang: Language; query: string; f
                 {t("Still available", "अभी उपलब्ध है")}
                 <span className={ui.hidden}> {offer.typedAddress}</span>
               </button>
+            )}
+            {results && offer.status !== "draft" && (
+              <ResultsFold
+                lang={lang}
+                path={`/me/results/${offer.id}`}
+                label={t("Results", "नतीजे")}
+                about={offer.typedAddress}
+              />
             )}
           </li>
         ))}

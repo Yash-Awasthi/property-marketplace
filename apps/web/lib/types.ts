@@ -114,6 +114,8 @@ export interface Seller {
   siteVisit: { visitedAt: string; staff: string } | null;
   reviews: { average: number | null; count: number };
   papers: { kind: string; result: string }[];
+  /** Only while it is good. */
+  answerMinutes?: number | null;
 }
 
 type Both = { en: string[]; hi: string[] };

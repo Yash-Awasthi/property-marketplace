@@ -4,6 +4,7 @@ import { now, sql } from "../../db.ts";
 import { AppError } from "../../errors.ts";
 import { idParam } from "../../http.ts";
 import { numberKey } from "../../names.ts";
+import { answerTime } from "../leads.ts";
 
 interface Check {
   kind: string;
@@ -29,7 +30,7 @@ export function sellers(app: FastifyInstance) {
       .selectFrom("account")
       .where("id", "=", id)
       .where("status", "in", ["active", "restricted"])
-      .select(["id", "displayName as name", "createdAt as since"])
+      .select(["id", "displayName as name", "createdAt as since", answerTime(id).as("answerMinutes")])
       .executeTakeFirst();
     const offers = await db
       .selectFrom("offer")
