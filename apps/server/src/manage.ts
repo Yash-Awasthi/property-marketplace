@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 import pg from "pg";
 import * as webpush from "web-push";
 import { backup, makeBackupKeys, restore } from "./backup.ts";
-import { countOldData } from "./clock/retention.ts";
+import { countOldData } from "./clock.ts";
 import { keyedHash } from "./crypto.ts";
 import { connect } from "./db.ts";
 import { env } from "./env.ts";

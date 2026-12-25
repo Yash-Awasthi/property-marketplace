@@ -15,7 +15,7 @@ import { endOwnerRequests } from "./clock/owner-requests.ts";
 import { measurePrices } from "./clock/prices.ts";
 import { endUnansweredReferrals } from "./clock/referrals.ts";
 import { refundBrokenPromises } from "./clock/refunds.ts";
-import { deleteOldData } from "./clock/retention.ts";
+import { countOldData, deleteOldData } from "./clock/retention.ts";
 import { closeUnansweredSales } from "./clock/sales.ts";
 import { findSignals } from "./clock/signals.ts";
 import { applyStateRules } from "./clock/states.ts";
@@ -30,6 +30,7 @@ export {
   applyStateRules,
   checkFilesAgain,
   closeUnansweredSales,
+  countOldData,
   deleteOldData,
   endOldChecks,
   endOwnerRequests,
