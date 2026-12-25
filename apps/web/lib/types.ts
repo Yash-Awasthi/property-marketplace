@@ -172,7 +172,7 @@ export interface OwnContact {
   kind: "phone" | "email";
   /** Only the last characters. */
   shown: string;
-  change: { id: string; waitingUntil: string } | null;
+  change: { id: string; to: string; waitingUntil: string } | null;
 }
 
 export interface Locality {

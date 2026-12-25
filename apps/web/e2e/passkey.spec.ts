@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { stateOf } from "./people";
+import { PEOPLE, stateOf } from "./people";
 
 test.use({ storageState: stateOf("admin") });
 
@@ -18,6 +18,13 @@ test("a person adds a passkey and signs in with it", async ({ page, context }) =
   });
   await page.goto("/en/account/settings");
   await page.getByRole("button", { name: "Add a passkey" }).click();
+  // Adding a passkey asks first for a code that shows it is really this person.
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("button", { name: "Send me a code" }).click();
+  await expect(dialog.getByLabel("Code", { exact: true })).toBeVisible();
+  const { text } = await (await page.request.get(`/v1/dev/last-text?to=${PEOPLE.admin}`)).json();
+  await dialog.getByLabel("Code", { exact: true }).fill(/\b\d{6}\b/.exec(text)![0]);
+  await dialog.getByRole("button", { name: "Confirm", exact: true }).click();
   await expect(page.getByRole("button", { name: /Remove/ })).toBeVisible();
 
   // Only this browser forgets the session, so the other tests keep theirs.
