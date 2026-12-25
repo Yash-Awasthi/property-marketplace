@@ -9,7 +9,7 @@ import { noticeText } from "./templates.ts";
 
 export type { Delivery };
 
-type Notice = { accountId: string; channel: string; template: string };
+type Notice = { accountId: string; channel: string; topic: string; template: string };
 
 const pushReady = Boolean(env.PUSH_PUBLIC_KEY && env.PUSH_PRIVATE_KEY);
 if (pushReady) {
@@ -91,7 +91,11 @@ export async function deliver(db: Db, notice: Notice): Promise<Delivery> {
   if (notice.channel === "browser") {
     return push(db, notice.accountId, { text, url: `/${language}/account/notices` });
   }
-  if (account.status !== "active" && account.status !== "restricted") return "no_address";
+  // A banned person still has to hear of the ban and of the answer to their appeal.
+  const reached =
+    ["active", "restricted"].includes(account.status) ||
+    (account.status === "suspended" && ["security", "complaints"].includes(notice.topic));
+  if (!reached) return "no_address";
 
   // The notice to a broker's owner has the same name as the SMS to a number, but other words.
   const kind = notice.template === "broker_request" ? "broker_request_notice" : notice.template;

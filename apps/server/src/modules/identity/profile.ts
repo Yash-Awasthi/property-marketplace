@@ -4,6 +4,7 @@ import { decrypt } from "../../crypto.ts";
 import { asAccount, sql, type Trx } from "../../db.ts";
 import { AppError } from "../../errors.ts";
 import { change, signedIn } from "../../http.ts";
+import { restrictionOf } from "../../restriction.ts";
 import { settings } from "../../settings.ts";
 import { storageOf } from "../../storage.ts";
 import { textProblems } from "../../words.ts";
@@ -81,9 +82,9 @@ export function profile(app: FastifyInstance) {
     const account = await db
       .selectFrom("account")
       .where("id", "=", person.id)
-      .select(["quietFrom", "quietTo", "noticeLanguage", "restrictedReason", "restrictedUntil", "deleteAfter"])
+      .select(["quietFrom", "quietTo", "noticeLanguage", "deleteAfter"])
       .executeTakeFirstOrThrow();
-    const { quietFrom, quietTo, restrictedReason, restrictedUntil, deleteAfter } = account;
+    const { quietFrom, quietTo, deleteAfter } = account;
     return {
       id: person.id,
       name: person.name,
@@ -93,9 +94,7 @@ export function profile(app: FastifyInstance) {
       quietFrom,
       quietTo,
       noticeLanguage: account.noticeLanguage ?? person.language,
-      status: person.state,
-      restriction:
-        person.state !== "active" && restrictedReason ? { reason: restrictedReason, until: restrictedUntil } : null,
+      ...(await restrictionOf(db, person)),
       deleteAfter,
       noticeNeeded: person.state !== "suspended" && (await noticeNeeded(db, person.id)),
       ...(await asAccount(db, person.id, async (trx) => ({

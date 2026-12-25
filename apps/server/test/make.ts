@@ -305,11 +305,13 @@ export function maker(t: Test) {
     const who = await t.signIn(`${state} person`);
     if (state === "deleted") must(await who.post("/me/data-requests", { kind: "delete" }));
     if (state === "restricted" || state === "suspended") {
-      const [first, second] = await reviewers();
+      const [first] = await reviewers();
       const action = state === "restricted" ? "restrict" : "suspend";
       const asked = must(await first.post(`/staff/accounts/${who.id}/action`, { action, reason: WHY }));
       if (state === "suspended") {
-        must(await second.post(`/staff/approvals/${(asked.body as { id: string }).id}`, { decision: "approved" }));
+        const admin = await staffMember("admin");
+        if (env.STAFF_PASSKEY === "on") await passkeySession(admin);
+        must(await admin.post(`/staff/approvals/${(asked.body as { id: string }).id}`, { decision: "approved" }));
       }
     }
     return who;
