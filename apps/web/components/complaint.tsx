@@ -1,14 +1,24 @@
 "use client";
 
+import { type FormEvent, useState } from "react";
+import { api } from "@/lib/api";
 import { dayTime } from "@/lib/format";
 import type { Language } from "@/lib/site";
 import { categoryName, pick, statusName } from "@/lib/text";
+import { DocumentUpload } from "./document-upload";
+import { Field, Problem } from "./forms";
 import ui from "./ui.module.css";
+import { useAction } from "./use";
 
 export interface ComplaintReply {
   number: number;
   category: string;
   description?: string;
+  subjectType?: string;
+  subjectId?: string | null;
+  desk?: "urgent" | "complaints" | "appeals";
+  officer?: string | null;
+  files?: { documentId: string; createdAt: string }[];
   createdAt: string;
   acknowledgeBy: string;
   acknowledgedAt: string | null;
@@ -17,11 +27,38 @@ export interface ComplaintReply {
   outcome: string | null;
   replies: { body: string; createdAt: string; fromStaff: boolean }[];
   appeal: { reason: string; outcome: string | null; createdAt: string; decidedAt: string | null } | null;
+  canAdd?: boolean;
   canAppeal: boolean;
+}
+
+const DESKS: Record<"urgent" | "complaints" | "appeals", [en: string, hi: string]> = {
+  urgent: ["Urgent desk", "तुरंत कार्रवाई वाली टीम"],
+  complaints: ["Complaints desk", "शिकायत टीम"],
+  appeals: ["Appeals desk", "अपील टीम"],
+};
+
+/** The team that has the report, and the officer who answers for it. */
+export function InCharge({
+  lang,
+  desk,
+  officer,
+}: {
+  lang: Language;
+  desk?: keyof typeof DESKS;
+  officer?: string | null;
+}) {
+  const t = pick(lang);
+  return (
+    <>
+      {desk && t(...DESKS[desk])}
+      {officer && `${desk ? ". " : ""}${t("Grievance officer:", "शिकायत अधिकारी:")} ${officer}`}
+    </>
+  );
 }
 
 export function ComplaintView({ lang, complaint }: { lang: Language; complaint: ComplaintReply }) {
   const t = pick(lang);
+  const answered = complaint.replies.some((reply) => reply.fromStaff);
   return (
     <div className={ui.stack}>
       <dl className={ui.facts}>
@@ -44,11 +81,25 @@ export function ComplaintView({ lang, complaint }: { lang: Language; complaint: 
           <dd>
             {complaint.outcome
               ? statusName(lang, complaint.outcome)
-              : complaint.acknowledgedAt
+              : answered
                 ? t("Someone is looking at it", "कोई इसे देख रहा है")
                 : t("Received", "मिल गई")}
           </dd>
         </div>
+        {(complaint.desk || complaint.officer) && (
+          <div>
+            <dt>{t("In charge", "ज़िम्मेदार")}</dt>
+            <dd>
+              <InCharge lang={lang} desk={complaint.desk} officer={complaint.officer} />
+            </dd>
+          </div>
+        )}
+        {complaint.files && complaint.files.length > 0 && (
+          <div>
+            <dt>{t("Files added", "जोड़ी गई फ़ाइलें")}</dt>
+            <dd>{complaint.files.length}</dd>
+          </div>
+        )}
       </dl>
       {complaint.description && <p>{complaint.description}</p>}
       {complaint.replies.length > 0 && (
@@ -70,6 +121,74 @@ export function ComplaintView({ lang, complaint }: { lang: Language; complaint: 
             : t("a different reviewer is deciding", "दूसरा जाँचकर्ता फ़ैसला करेगा")}
         </p>
       )}
+    </div>
+  );
+}
+
+/**
+ * Words and files for an open report. `code` is for a report followed without
+ * its account; `files` is for someone signed in, as only the account that made
+ * the report may send them.
+ */
+export function ReportAdditions({
+  lang,
+  number,
+  code,
+  files,
+  onAdded,
+}: {
+  lang: Language;
+  number: number;
+  code?: string;
+  files: boolean;
+  onAdded?: () => void;
+}) {
+  const t = pick(lang);
+  const [body, setBody] = useState("");
+  const [added, setAdded] = useState(false);
+  const { busy, error, run } = useAction();
+  const add = async (part: { body: string } | { documentIds: string[] }) => {
+    await api(`/complaints/${number}/additions`, { method: "POST", body: { ...part, ...(code && { code }) } });
+    setAdded(true);
+    onAdded?.();
+  };
+  const send = (event: FormEvent) => {
+    event.preventDefault();
+    setAdded(false);
+    run(async () => {
+      await add({ body });
+      setBody("");
+    });
+  };
+  return (
+    <div className={ui.stack}>
+      <form className={ui.stack} onSubmit={send}>
+        <Field label={t("Add something", "कुछ और जोड़ें")}>
+          {(field) => (
+            <textarea
+              {...field}
+              required
+              maxLength={5000}
+              value={body}
+              onChange={(event) => setBody(event.target.value)}
+            />
+          )}
+        </Field>
+        <Problem error={error} lang={lang} />
+        <button type="submit" className={`${ui.button} ${ui.quiet}`} disabled={busy}>
+          {t("Add to the report", "शिकायत में जोड़ें")}
+        </button>
+      </form>
+      {files && (
+        <DocumentUpload
+          lang={lang}
+          kind="other"
+          label={t("Add a file", "फ़ाइल जोड़ें")}
+          help={t("A screenshot or a paper. Up to 20 files.", "स्क्रीनशॉट या कागज़। 20 फ़ाइलें तक।")}
+          onUploaded={(documentId) => add({ documentIds: [documentId] })}
+        />
+      )}
+      {added && <p role="status">{t("Added to your report.", "आपकी शिकायत में जोड़ दिया गया।")}</p>}
     </div>
   );
 }
