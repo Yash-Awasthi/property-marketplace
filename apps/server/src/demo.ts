@@ -19,6 +19,7 @@ export const DEMO_PEOPLE = {
   reviewer: ["+919000000005", "Demo Reviewer"],
   secondReviewer: ["+919000000006", "Demo Second Reviewer"],
   admin: ["+919000000007", "Demo Admin"],
+  secondAdmin: ["+919000000008", "Demo Second Admin"],
 } as const;
 type Who = keyof typeof DEMO_PEOPLE;
 
@@ -343,7 +344,10 @@ export async function addDemo(ownerUrl: string, filesDir: string): Promise<void>
         [keyedHash(phone), encrypt(phone), name],
       );
       ids[who] = rows[0].id;
-      const roles = { reviewer: ["reviewer"], secondReviewer: ["reviewer"], admin: ["admin"] }[who as string] ?? [];
+      const roles =
+        { reviewer: ["reviewer"], secondReviewer: ["reviewer"], admin: ["admin"], secondAdmin: ["admin"] }[
+          who as string
+        ] ?? [];
       for (const role of ["member", ...roles]) {
         await client.query("insert into account_role (account_id, role) values ($1, $2)", [ids[who], role]);
       }

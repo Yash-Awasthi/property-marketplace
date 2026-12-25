@@ -73,6 +73,65 @@ function useForm(first: Form) {
   return { form, setForm, text, long, choose, tick };
 }
 
+interface DataRequest {
+  id: string;
+  accountId: string;
+  kind: string;
+  details: { text?: string; field?: string; value?: string } | null;
+  dueAt: string;
+}
+
+export function DataRequestRow({ lang, row, done }: { lang: Language; row: DataRequest; done: () => void }) {
+  const t = pick(lang);
+  const correction = row.kind === "correct";
+  const { field, value, text } = row.details ?? {};
+  const fields: Record<string, string> = {
+    name: t("Name", "नाम"),
+    rera_agent_number: t("RERA agent number", "रेरा एजेंट नंबर"),
+    business_number: t("Business number", "व्यवसाय नंबर"),
+  };
+  return (
+    <>
+      <h2>{correction ? t("Correct data", "डेटा सुधारें") : t("Name a nominee", "नामित व्यक्ति रखें")}</h2>
+      <dl className={ui.facts}>
+        {(
+          [
+            [t("Account", "खाता"), row.accountId],
+            [t("What to correct", "क्या सुधारना है"), field && (fields[field] ?? field)],
+            [t("Right value", "सही जानकारी"), value],
+            [t("Details", "जानकारी"), text],
+            [t("Due", "अंतिम तारीख"), row.dueAt && dayTime(row.dueAt, lang)],
+          ] as const
+        ).map(
+          ([name, said]) =>
+            said && (
+              <div key={name}>
+                <dt>{name}</dt>
+                <dd>{said}</dd>
+              </div>
+            ),
+        )}
+      </dl>
+      <Decide
+        lang={lang}
+        path={`/staff/data-requests/${row.id}/complete`}
+        done={done}
+        choices={
+          correction
+            ? [
+                // A request from before the field was asked for can only be refused.
+                ...(field && value
+                  ? [{ label: t("Apply the correction", "सुधार लागू करें"), body: { result: "applied" } }]
+                  : []),
+                { label: t("Refuse", "मना करें"), body: { result: "refused" }, danger: true },
+              ]
+            : [{ label: t("Done", "पूरा हुआ"), body: {} }]
+        }
+      />
+    </>
+  );
+}
+
 interface Order {
   id: string;
   number: number;

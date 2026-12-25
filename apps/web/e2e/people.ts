@@ -6,6 +6,7 @@ export const PEOPLE = {
   reviewer: "9000000005",
   secondReviewer: "9000000006",
   admin: "9000000007",
+  secondAdmin: "9000000008",
 } as const;
 export type Who = keyof typeof PEOPLE;
 
