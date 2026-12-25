@@ -3,6 +3,7 @@ import { z } from "zod";
 import { type Db, type RawBuilder, sql } from "../db.ts";
 import { PROPERTY_TYPES } from "../matching.ts";
 import { askingRates, MINIMUM, QUARTILES, RATED } from "./insights.ts";
+import { insideOf } from "./places.ts";
 import { filters, type Result, search } from "./search.ts";
 
 // Nothing frozen or merged is featured. Type counts match the search they link to, which labels frozen ones.
@@ -20,13 +21,14 @@ async function asProjects(db: Db, cards: Result[]) {
   if (!cards.length) return [];
   const { rows } = await sql<{
     id: string;
+    projectName: string | null;
     reraNumber: string | null;
     readyBy: string | null;
     totalUnits: number | null;
     builderId: string | null;
     builderName: string | null;
   }>`
-    select p.id, p.details -> 'identity' ->> 'reraNumber' as rera_number, p.details ->> 'readyBy' as ready_by,
+    select p.id, p.project_name, p.details -> 'identity' ->> 'reraNumber' as rera_number, p.details ->> 'readyBy' as ready_by,
       (p.details ->> 'totalUnits')::int as total_units, b.id as builder_id, b.display_name as builder_name
     from property p left join lateral (
       select a.id, a.display_name from offer o join account a on a.id = o.seller_id
@@ -36,9 +38,9 @@ async function asProjects(db: Db, cards: Result[]) {
     where p.id = any(${cards.map((card) => card.id)}::uuid[])`.execute(db);
   const by = new Map(rows.map((row) => [row.id, row]));
   return cards.map((card) => {
-    const { reraNumber, readyBy, totalUnits, builderId, builderName } = by.get(card.id)!;
+    const { projectName, reraNumber, readyBy, totalUnits, builderId, builderName } = by.get(card.id)!;
     const builder = builderId ? { id: builderId, name: builderName! } : null;
-    return { ...card, reraNumber, readyBy, totalUnits, builder };
+    return { ...card, projectName, reraNumber, readyBy, totalUnits, builder };
   });
 }
 
@@ -101,7 +103,7 @@ export async function market(app: FastifyInstance) {
       .parse(request.query);
     const { rows } = await sql<{ records: number; rates: number[] | null }>`
       select count(*)::int as records, ${QUARTILES} as rates from ${askingRates(intent)} r
-      where r.type = ${type}::property_type and r.locality_id = ${locality}::uuid`.execute(db);
+      where r.type = ${type}::property_type and r.locality_id in ${insideOf(locality)}`.execute(db);
     const { records, rates } = rows[0]!;
     // Asking prices of whole properties of this area in square feet, not sale records.
     const meaning = { basis: "asking", unit: intent === "rent" ? "paise_per_month" : "paise", areaUnit: "sqft" };
