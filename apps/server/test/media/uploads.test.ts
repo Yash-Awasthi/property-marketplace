@@ -1,6 +1,8 @@
+import { existsSync } from "node:fs";
+import { readFile } from "node:fs/promises";
 import { Readable } from "node:stream";
 import { afterAll, beforeAll, expect, test, vi } from "vitest";
-import { disk, load, remove, writePart } from "../../src/files.ts";
+import { disk, load, remove, withOwnCopy, writePart } from "../../src/files.ts";
 import { tourAddress } from "../../src/modules/media.ts";
 import { type Client, startTest, type Test } from "../help.ts";
 import { maker, picture } from "../make.ts";
@@ -161,6 +163,33 @@ test("bytes that came before a dropped connection are counted", async () => {
   expect(await writePart(key, 3, dropping(["de", "f"]), 100)).toBe(6);
   expect((await load(key)).toString()).toBe("abcdef");
   await remove(key);
+});
+
+test("a slow sender that was overtaken writes nothing more, and checks read a copy of their own", async () => {
+  const key = `incoming/${crypto.randomUUID()}`;
+  let go = () => {};
+  const waits = new Promise<void>((done) => {
+    go = done;
+  });
+  const slow = Readable.from(
+    (async function* () {
+      yield Buffer.from("bad ");
+      await waits;
+      yield Buffer.from("bytes");
+    })(),
+  );
+  const first = writePart(key, 0, slow, 100);
+  await expect.poll(() => load(key).then(String, () => "")).toBe("bad ");
+  expect(await writePart(key, 0, Readable.from([Buffer.from("good bytes")]), 100)).toBe(10);
+  await withOwnCopy(key, async (path) => {
+    go();
+    expect(await first).toBe(4);
+    await writePart(key, 0, Readable.from([Buffer.from("later")]), 100);
+    expect((await readFile(path)).toString()).toBe("good bytes");
+  });
+  await remove(key);
+  // As before, a file that is not stored gives a path with nothing there.
+  await withOwnCopy(key, async (path) => expect(existsSync(path)).toBe(false));
 });
 
 test("the order of photos is saved as one list", async () => {

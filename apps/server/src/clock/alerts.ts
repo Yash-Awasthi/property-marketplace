@@ -1,5 +1,5 @@
 import { type Db, now, sql } from "../db.ts";
-import { and, type Filters, filters, rowConditions } from "../modules/search.ts";
+import { and, type Filters, newIn, rowConditions, savedFilters } from "../modules/search.ts";
 import { notify } from "../notify.ts";
 import { BATCH } from "./shared.ts";
 
@@ -10,7 +10,7 @@ const FOR_MS = 4 * 60_000;
 
 /** How many properties that match were published in this time and are still offered. */
 async function published(db: Db, input: Filters, since: Date, until: Date): Promise<number> {
-  const where = [...rowConditions(input), sql`s.latest > ${since}`, sql`s.latest <= ${until}`];
+  const where = [...rowConditions(input), ...newIn(input, since, until)];
   const { rows } = await sql<{ found: number }>`
     select count(*)::int as found from (select 1 from search_row s where ${and(where)} limit ${MOST}) t`.execute(db);
   return rows[0]!.found;
@@ -33,7 +33,7 @@ export async function lateSearches(db: Db): Promise<number> {
 
 /**
  * At most one alert for each saved search in its chosen period, for what was published since the last look and is
- * still offered. A new seller of a known property counts too.
+ * still offered. A new seller of a known property counts too, when that offer meets the search.
  */
 export async function sendSearchAlerts(db: Db): Promise<void> {
   const end = Date.now() + FOR_MS;
@@ -65,9 +65,9 @@ async function sendGroup(db: Db): Promise<number> {
     .limit(BATCH)
     .execute();
   for (const saved of due) {
-    const input = filters.safeParse(saved.filters);
+    const input = savedFilters(saved.filters);
     const until = new Date(Math.max(saved.until.getTime(), saved.since.getTime()));
-    const count = input.success ? await published(db, input.data, saved.since, until) : 0;
+    const count = input ? await published(db, input, saved.since, until) : 0;
     await db.transaction().execute(async (trx) => {
       const mine = await trx
         .updateTable("savedSearch")

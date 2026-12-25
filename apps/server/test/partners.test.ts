@@ -2,10 +2,19 @@ import { createHash, generateKeyPairSync, randomUUID, sign } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import { createServer, request as plain, type Server } from "node:http";
 import { afterAll, beforeAll, expect, test } from "vitest";
+import { keyedHash } from "../src/crypto.ts";
 import { connect } from "../src/db.ts";
 import { env } from "../src/env.ts";
 import { description } from "../src/modules/partners/description.ts";
-import { isPublic, outside, outsideUrl, PAUSES, sendPartnerEvents, signature } from "../src/partner-events.ts";
+import {
+  callOutside,
+  isPublic,
+  outside,
+  outsideUrl,
+  PAUSES,
+  sendPartnerEvents,
+  signature,
+} from "../src/partner-events.ts";
 import { settings, switches } from "../src/settings.ts";
 import { type Client, startTest, type Test } from "./help.ts";
 import { maker } from "./make.ts";
@@ -100,6 +109,22 @@ test("a key is shown once, needs a fresh leader and is stored only as a hash", a
   expect(stale.body.code).toBe("FRESH_CHECK");
   expect((await owner.delete(`/office/keys/${made.id}`)).body.code).toBe("FRESH_CHECK");
   await t.owner.query("update session set created_at = now() where account_id = $1", [owner.id]);
+});
+
+test("a key made with an older key for hashes works, and needs that key no longer once it is used", async () => {
+  const old = await makeKey(owner);
+  const stored = () => row("select key_hash, shown from partner_key where id = $1", [old.id]);
+  const plain = createHash("sha256").update(old.key).digest();
+  expect(await stored()).toEqual({ key_hash: plain, shown: old.key.slice(0, 10) });
+  await t.owner.query("update partner_key set key_hash = $2, shown = $3 where id = $1", [
+    old.id,
+    keyedHash(old.key),
+    old.key.slice(0, 9),
+  ]);
+  expect((await program().get("/partner/leads", bearer(old.key))).status).toBe(200);
+  expect(await stored()).toEqual({ key_hash: plain, shown: old.key.slice(0, 10) });
+  expect((await program().get("/partner/leads", bearer(old.key))).status).toBe(200);
+  expect((await owner.delete(`/office/keys/${old.id}`)).status).toBe(204);
 });
 
 test("a listing comes in once for each reference, with the consent of the site", async () => {
@@ -262,6 +287,29 @@ test("events are signed, tried for more than a day and then shown as failed", as
   expect(shown.failed[0]).toMatchObject({ kind: "listing.changed", lastAnswer: "status 500" });
   expect(await row("select count(*)::int as n from partner_event where given_up_at is null")).toEqual({ n: 0 });
   expect((await other.get("/office/addresses")).body.failed).toEqual([]);
+});
+
+test("an event is received when the answer says so, however long the answer is", async () => {
+  await t.owner.query(
+    `insert into partner_event (address_id, kind, data)
+     select id, 'listing.changed', '{"note": "long answer"}' from partner_address where ended_at is null`,
+  );
+  const state = () =>
+    row(
+      "select delivered_at is not null as told, last_answer from partner_event where data ->> 'note' = 'long answer'",
+    );
+  answer = () => ({ status: 500, body: "x".repeat(200_000) });
+  await sendPartnerEvents(worker);
+  expect(await state()).toEqual({ told: false, last_answer: "status 500" });
+  await t.owner.query("update partner_event set next_try_at = now() where data ->> 'note' = 'long answer'");
+  answer = () => ({ status: 200, body: "x".repeat(200_000) });
+  await sendPartnerEvents(worker);
+  expect(await state()).toEqual({ told: true, last_answer: null });
+  // An answer that has to be complete is still refused.
+  await expect(callOutside("https://hooks.example.com/keys", { method: "GET", most: 4096 })).rejects.toThrow(
+    "too large",
+  );
+  await t.owner.query("delete from partner_event where data ->> 'note' = 'long answer'");
 });
 
 test("an address that fails does not hold up another one of the same office", async () => {

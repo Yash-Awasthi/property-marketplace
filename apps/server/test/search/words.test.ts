@@ -121,6 +121,15 @@ const CASES: [string, Understood][] = [
   ["resale flat", { intent: "sale", type: "flat" }],
   ["under 25000 rent", { maxPrice: R(25000), intent: "rent" }],
   ["3bhk atal nagar", { beds: "3", locality: "nava" }],
+  ["2 bhk for rent under 15000/month", { beds: "2", intent: "rent", maxPrice: R(15000) }],
+  ["flat 15000 a month rent", { type: "flat", intent: "rent", maxPrice: R(15000) }],
+  ["flat 12000 हर महीने", { type: "flat", intent: "rent", maxPrice: R(12000) }],
+  // The first number of a range is in a smaller unit when the unit of the second would turn the range around.
+  ["flat 80 se 1 crore", { type: "flat", minPrice: L(80), maxPrice: C(1) }],
+  ["80 to 1.2 crore", { minPrice: L(80), maxPrice: C(1.2) }],
+  ["90 to 1 lakh rent", { minPrice: R(90000), maxPrice: L(1), intent: "rent" }],
+  ["50 to 40 lakh", { minPrice: L(40), maxPrice: L(50) }],
+  ["1 to 2 crore", { minPrice: C(1), maxPrice: C(2) }],
   // Names that only the properties have
   ["Lake View flat Telibandha", { type: "flat", locality: "teli", words: "lake view" }],
   ["Green Court", { words: "green court" }],
@@ -273,8 +282,8 @@ const CASES: [string, Understood][] = [
   ["ब्रोकर से मकान टाटीबंध", { seller: "broker", type: "home", locality: "tati" }],
 ];
 
-test("there are 206 search texts", () => {
-  expect(CASES).toHaveLength(206);
+test("there are 214 search texts", () => {
+  expect(CASES).toHaveLength(214);
 });
 
 test.each(CASES)("understands %j", async (text, expected) => {

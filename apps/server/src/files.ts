@@ -1,6 +1,6 @@
 import { createDecipheriv } from "node:crypto";
-import { createWriteStream, existsSync } from "node:fs";
-import { type FileHandle, mkdir, mkdtemp, open, rename, rm, statfs, writeFile } from "node:fs/promises";
+import { constants, createWriteStream, existsSync } from "node:fs";
+import { copyFile, type FileHandle, mkdir, mkdtemp, open, rename, rm, statfs, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { Readable } from "node:stream";
@@ -57,6 +57,9 @@ export const disk = {
 
 export class TooLarge extends Error {}
 
+/** Who writes each upload now. A sender that was overtaken by a newer request stops, and does not touch its bytes. */
+const writers = new Map<string, symbol>();
+
 /**
  * Writes a part of an upload at its exact place and returns the new length.
  * Bytes that arrived before a dropped connection are kept, so the sender can continue.
@@ -65,14 +68,19 @@ export class TooLarge extends Error {}
 export async function writePart(key: string, offset: number, body: Readable, most: number): Promise<number> {
   const path = pathOf(key);
   await mkdir(dirname(path), { recursive: true });
-  const file = await open(path, offset === 0 ? "w" : "r+");
+  const me = Symbol(key);
+  writers.set(key, me);
+  const file = await open(path, offset === 0 ? "w" : "r+").catch((error) => {
+    if (writers.get(key) === me) writers.delete(key);
+    throw error;
+  });
   let at = offset;
   try {
     // Read by hand: only a fault of the sender's side may be passed over.
     const chunks = (body as AsyncIterable<Buffer>)[Symbol.asyncIterator]();
     for (;;) {
       const next = await chunks.next().catch(() => null);
-      if (!next || next.done) break;
+      if (!next || next.done || writers.get(key) !== me) break;
       const chunk = next.value;
       if (at + chunk.length > most) throw new TooLarge("too large");
       for (let done = 0; done < chunk.length; ) {
@@ -85,6 +93,7 @@ export async function writePart(key: string, offset: number, body: Readable, mos
     // The database will promise these bytes exist, so they must be on the disk first.
     await file.sync();
   } finally {
+    if (writers.get(key) === me) writers.delete(key);
     await file.close();
   }
   return at;
@@ -144,6 +153,20 @@ export async function withCopy<T>(key: string, work: (path: string) => Promise<T
   if (!stores.remote) return work(pathOf(key));
   return inTemp(async (path) => {
     await fromStore(stream(key).then((source) => pipeline(source, createWriteStream(path)))).catch((error) => {
+      if (!isMissing(error)) throw error;
+    });
+    return work(path);
+  });
+}
+
+/**
+ * The same, but never the stored file itself. An upload can still be written to by a request that began before it
+ * was complete, and every check has to see the same bytes.
+ */
+export async function withOwnCopy<T>(key: string, work: (path: string) => Promise<T>): Promise<T> {
+  if (stores.remote) return withCopy(key, work);
+  return inTemp(async (path) => {
+    await copyFile(pathOf(key), path, constants.COPYFILE_FICLONE).catch((error) => {
       if (!isMissing(error)) throw error;
     });
     return work(path);

@@ -34,19 +34,20 @@ export async function findSignals(db: Db): Promise<void> {
       and l.record_count >= ${settings.trendMinimumRecords}
     where o.status = 'live' and o.price_paise / p.area_sqft not between l.median_paise_per_sqft * 0.4 and l.median_paise_per_sqft * 3`,
   );
-  // The same words sent to many people in a day. Days are counted back from now.
+  // The same words sent to many people on one day of the calendar in India, so that every run names the case alike.
   await raise(
     db,
     sql`
     select 'same_message' as kind, m.sender_id as account_id, null::uuid as offer_id,
       jsonb_build_object('chats', count(distinct m.conversation_id)) as details,
-      'same_message|' || m.sender_id || '|' || md5(lower(m.body)) || '|' || (current_date - m.days_ago) as fingerprint
+      'same_message|' || m.sender_id || '|' || md5(lower(m.body)) || '|' || m.day as fingerprint
     from (
-      select sender_id, conversation_id, body, floor(extract(epoch from now() - sent_at) / 86400)::int as days_ago
-      from message where kind = 'text' and length(body) > 20 and sent_at > ${SINCE} - interval '1 day'
+      select sender_id, conversation_id, body, (sent_at at time zone 'Asia/Kolkata')::date as day
+      from message where kind = 'text' and length(body) > 20
+        and sent_at >= date_trunc('day', ${SINCE} - interval '1 day', 'Asia/Kolkata')
     ) m join conversation c on c.id = m.conversation_id
     where m.sender_id = c.seller_id
-    group by m.sender_id, md5(lower(m.body)), m.days_ago having count(distinct m.conversation_id) >= 8`,
+    group by m.sender_id, md5(lower(m.body)), m.day having count(distinct m.conversation_id) >= 8`,
   );
   // One registration number or one paper used by two accounts.
   await raise(

@@ -10,8 +10,8 @@ import { count, search } from "./query.ts";
 import { rowCount, rowMap } from "./rows.ts";
 import { findNamed, understand } from "./words.ts";
 
-/** A filter that is switched off changes nothing, so an old link still works. */
-function read(query: unknown): Filters {
+/** A filter that is switched off changes nothing, so an old link or a saved search still works. */
+export function read(query: unknown): Filters {
   const input = filters.parse(query);
   for (const facet of FACETS) if (filtersOff.has(facet)) delete input[facet];
   return input;

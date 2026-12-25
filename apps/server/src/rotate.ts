@@ -2,6 +2,7 @@ import pg from "pg";
 import { decrypt, decryptFile, encrypt, encryptFile, keyedHash, needsNewKey } from "./crypto.ts";
 import { load, replace } from "./files.ts";
 import { StoreDown } from "./object-store.ts";
+import { PARTNER_KEY_SHOWN } from "./partner-events.ts";
 import { settings } from "./settings.ts";
 
 const BATCH = 500;
@@ -65,10 +66,11 @@ export async function rotate(ownerUrl: string) {
       }
     }
     for (let after = "00000000-0000-0000-0000-000000000000"; ; ) {
-      // Papers and the open copies that people asked of their data.
+      // Papers, also refused ones that are kept for a case, and the open copies that people asked of their data.
       const { rows } = await client.query(
         `select id, storage_key from (
-           select id, storage_key from document where state = 'ready'
+           select id, storage_key from document
+             where state = 'ready' or (state = 'rejected' and (held_for_case is not null or is_held(account_id)))
            union all select id, file_key from data_request where file_key is not null) f
          where id > $1 order by id limit ${BATCH}`,
         [after],
@@ -95,6 +97,22 @@ export async function rotate(ownerUrl: string) {
       }
     }
     return done;
+  } finally {
+    await client.end();
+  }
+}
+
+/** The keys of offices that still depend on a key for hashes. Only their use changes them, so nothing here can. */
+export async function partnerKeysLeft(ownerUrl: string): Promise<number> {
+  const client = new pg.Client({ connectionString: ownerUrl });
+  await client.connect();
+  try {
+    const { rows } = await client.query(
+      `select count(*)::int as n from partner_key
+       where ended_at is null and ends_at > now() and length(shown) < $1`,
+      [PARTNER_KEY_SHOWN],
+    );
+    return rows[0].n;
   } finally {
     await client.end();
   }

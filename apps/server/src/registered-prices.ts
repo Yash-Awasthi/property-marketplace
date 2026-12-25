@@ -127,9 +127,10 @@ export async function takeRegisteredPrices(db: Db): Promise<void> {
   });
 }
 
-/** For public pages: one locality with all its periods, or one type with the newest period of each locality. */
-export async function registeredPrices(db: Db, of: { localityId: string } | { type: Sum["type"] }) {
-  const rows = await db
+const PAGE = 100;
+
+const shown = (db: Db) =>
+  db
     .selectFrom("registeredPrice")
     .innerJoin("locality", "locality.id", "registeredPrice.localityId")
     .where("sales", ">=", LEAST_SALES)
@@ -146,13 +147,26 @@ export async function registeredPrices(db: Db, of: { localityId: string } | { ty
       "sales",
       "medianPaisePerSqft",
       "correctedAt",
-    ])
-    .$if("localityId" in of, (query) => query.where("localityId", "=", (of as { localityId: string }).localityId))
-    .$if("type" in of, (query) => query.where("type", "=", (of as { type: Sum["type"] }).type).distinctOn("localityId"))
-    .$if("type" in of, (query) => query.orderBy("localityId"))
-    .orderBy("periodTo", "desc")
-    .orderBy("type")
-    .limit(100)
+    ]);
+
+/** For the page of one locality: all its periods. */
+export const registeredPrices = (db: Db, { localityId }: { localityId: string }) =>
+  shown(db).where("localityId", "=", localityId).orderBy("periodTo", "desc").orderBy("type").limit(PAGE).execute();
+
+/** The newest period of each locality for one type, by name and in pages. */
+export async function registeredByPlace(db: Db, type: Sum["type"], page: number) {
+  const newest = shown(db)
+    .where("type", "=", type)
+    .distinctOn("localityId")
+    .orderBy("localityId")
+    .orderBy("periodTo", "desc");
+  const rows = await db
+    .selectFrom(newest.as("newest"))
+    .selectAll()
+    .orderBy("nameEn")
+    .orderBy("localityId")
+    .limit(PAGE + 1)
+    .offset((page - 1) * PAGE)
     .execute();
-  return "type" in of ? rows.sort((a, b) => a.nameEn.localeCompare(b.nameEn)) : rows;
+  return { items: rows.slice(0, PAGE), more: rows.length > PAGE };
 }

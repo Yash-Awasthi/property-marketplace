@@ -15,6 +15,7 @@ const TYPES = ["flat", "home", "plot", "farmland", "commercial_unit", "building"
 interface Prices {
   minimum: number;
   registered?: Registered[];
+  moreRegistered?: boolean;
   items: {
     id: string;
     nameEn: string;
@@ -48,7 +49,8 @@ export default async function PricesPage({ params, searchParams }: PageProps<"/[
   const query = await searchParams;
   const intent = query.intent === "rent" ? "rent" : "sale";
   const type = TYPES.find((value) => value === query.type) ?? "flat";
-  const prices = await load<Prices>(`/prices?intent=${intent}&type=${type}`, lang).catch(() => null);
+  const page = /^[1-9]\d{0,2}$/.test(String(query.page)) ? Number(query.page) : 1;
+  const prices = await load<Prices>(`/prices?intent=${intent}&type=${type}&page=${page}`, lang).catch(() => null);
   const t = pick(lang);
   const top = Math.max(1, ...(prices?.items.map((row) => row.high ?? 0) ?? []));
   const percent = (value: number) => `${(value / top) * 100}%`;
@@ -132,6 +134,18 @@ export default async function PricesPage({ params, searchParams }: PageProps<"/[
         )}
       </section>
       <RegisteredPrices lang={lang} rows={prices?.registered ?? []} places />
+      {(page > 1 || prices?.moreRegistered) && (
+        <nav className={ui.row} aria-label={t("Pages of registered prices", "रजिस्ट्री की कीमतों के पेज")}>
+          {page > 1 && (
+            <a href={`/${lang}/prices?intent=${intent}&type=${type}&page=${page - 1}`}>
+              {t("Earlier places", "पहले के इलाके")}
+            </a>
+          )}
+          {prices?.moreRegistered && (
+            <a href={`/${lang}/prices?intent=${intent}&type=${type}&page=${page + 1}`}>{t("More places", "और इलाके")}</a>
+          )}
+        </nav>
+      )}
     </Page>
   );
 }

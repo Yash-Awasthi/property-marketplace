@@ -134,6 +134,20 @@ export function rowConditions(input: Wanted, inSquares = false): RawBuilder<unkn
   return parts;
 }
 
+/**
+ * What a row `s` must also meet to be news of a time. With a price, seller or brokerage asked for, the new offer
+ * itself has to meet them: a dearer one beside an old match is no news.
+ */
+export function newIn(input: Wanted, since: Date, until: Date): RawBuilder<unknown>[] {
+  const offer = offerFilter(input);
+  if (!offer) return [sql`s.latest > ${since}`, sql`s.latest <= ${until}`];
+  const published = sql`(e ->> 'published')::timestamptz`;
+  return [
+    sql`s.latest > ${since}`,
+    sql`exists (select 1 ${offer.offers} and ${published} > ${since} and ${published} <= ${until})`,
+  ];
+}
+
 const weight = (name: (typeof FACTORS)[number]["name"]) =>
   sql`${FACTORS.find((factor) => factor.name === name)!.weight}::float8`;
 

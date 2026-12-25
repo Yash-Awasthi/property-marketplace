@@ -68,6 +68,8 @@ interface Call {
   body?: string;
   /** The largest answer that is read. */
   most: number;
+  /** Takes the beginning of a larger answer instead of failing, where the status is what counts. */
+  cut?: boolean;
 }
 
 /**
@@ -103,15 +105,20 @@ export async function callOutside(address: string, call: Call): Promise<{ status
       (response) => {
         const parts: Buffer[] = [];
         let size = 0;
+        const done = () =>
+          resolve({
+            status: response.statusCode ?? 0,
+            body: Buffer.concat(parts).subarray(0, call.most).toString("utf8"),
+          });
         response.on("data", (part: Buffer) => {
           size += part.length;
-          if (size > call.most) sent.destroy(new Error("answer too large"));
-          else parts.push(part);
+          if (size <= call.most || call.cut) parts.push(part);
+          if (size <= call.most) return;
+          if (call.cut) done();
+          sent.destroy(new Error("answer too large"));
         });
         response.on("error", reject);
-        response.on("end", () =>
-          resolve({ status: response.statusCode ?? 0, body: Buffer.concat(parts).toString("utf8") }),
-        );
+        response.on("end", done);
       },
     );
     sent.on("error", reject);
@@ -119,6 +126,9 @@ export async function callOutside(address: string, call: Call): Promise<{ status
   });
   return Promise.race([answer, late]);
 }
+
+/** So many letters of a partner key are kept readable, for its owner to know it by. */
+export const PARTNER_KEY_SHOWN = 10;
 
 /** Pauses in seconds after each failed try. Together they are longer than a day. */
 export const PAUSES = [60, 300, 1800, 7200, 18_000, 36_000, 43_200];
@@ -146,6 +156,7 @@ export function post(url: string, secret: string, id: string, body: string) {
     },
     body,
     most: 4096,
+    cut: true,
   });
 }
 
