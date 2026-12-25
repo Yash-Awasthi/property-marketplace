@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, expect, test } from "vitest";
+import { buildSearch } from "../src/clock.ts";
 import { evaluateOffer } from "../src/publishing.ts";
 import { writeViews } from "../src/views.ts";
 import { type Client, startTest, type Test } from "./help.ts";
@@ -45,11 +46,13 @@ test("search engines get public properties only, and never the demonstration one
     const replies = await Promise.all(parts.map((name: string) => t.client().get(`/sitemap/${name}`)));
     return replies.flatMap((reply) => reply.body.items.map((item: { id: string }) => item.id));
   };
+  await buildSearch(make.worker, 60_000);
   expect(await listed()).toContain(propertyId);
   await t.owner.query(`update property set details = details || '{"demonstration": true}' where id = $1`, [propertyId]);
   expect(await listed()).not.toContain(propertyId);
   await t.owner.query("update property set details = details - 'demonstration' where id = $1", [propertyId]);
   await seller.post(`/offers/${offerId}/close`, { reason: "sold" });
+  await buildSearch(make.worker, 60_000);
   expect(await listed()).not.toContain(propertyId);
 });
 

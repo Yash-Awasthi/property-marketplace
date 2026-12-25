@@ -109,7 +109,7 @@ const EDGES: [table: string, period: string, insert: string][] = [
   [
     "notification",
     "1 year",
-    "insert into notification (account_id, created_at, dedupe_key, channel, template, topic, data) values ($1, $2, 'edge' || $2::text, 'site', 'legal_order', 'security', jsonb_build_object('offer', $3::text))",
+    "insert into notification (account_id, created_at, dedupe_key, channel, template, topic, data) values ($1, $2::text::timestamptz, 'edge' || $2::text, 'site', 'legal_order', 'security', jsonb_build_object('offer', $3::text))",
   ],
   [
     "security_event",
@@ -119,17 +119,17 @@ const EDGES: [table: string, period: string, insert: string][] = [
   [
     "session",
     "1 year",
-    "insert into session (account_id, expires_at, token_hash) values ($1, $2, sha256(convert_to($1::text || $2::text || $3::text, 'UTF8')))",
+    "insert into session (account_id, expires_at, token_hash) values ($1::text::uuid, $2::text::timestamptz, sha256(convert_to($1::text || $2::text || $3::text, 'UTF8')))",
   ],
   [
     "sale_report",
     "1 year",
-    "insert into sale_report (reported_by, owner_id, created_at, answered_at, answer_by, answer, reason, offer_id) values ($1, $1, $2, $2, $2, 'no', 'sold', $3)",
+    "insert into sale_report (reported_by, owner_id, created_at, answered_at, answer_by, answer, reason, offer_id) values ((select id from account where id <> $1 limit 1), $1, $2, $2, $2, 'no', 'sold', $3)",
   ],
   [
     "fraud_signal",
     "1 year",
-    "insert into fraud_signal (account_id, decided_at, decided_by, kind, offer_id, fingerprint) values ($1, $2, $1, 'price', $3, 'edge' || $2::text)",
+    "insert into fraud_signal (account_id, decided_at, decided_by, kind, offer_id, fingerprint) values ($1, $2::text::timestamptz, (select id from account where id <> $1 limit 1), 'odd_price', $3, 'edge' || $2::text)",
   ],
 ];
 
@@ -203,7 +203,9 @@ test("100,000 old rows go in one run, and the run saves its count", { timeout: 1
     [person.id],
   );
   const counted = (await countOldData(make.worker)).find((row) => row.table === "notification");
-  expect(counted).toMatchObject({ due: 10_000, state: "on" });
+  // Rows that a case holds are counted within the same bound.
+  expect(counted?.state).toBe("on");
+  expect(counted!.due + counted!.held).toBe(10_000);
   const left = async () =>
     Number(
       (

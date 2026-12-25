@@ -133,6 +133,7 @@ export interface Property {
   nameEn: string;
   nameHi: string | null;
   district: string;
+  districtHi?: string | null;
   available: boolean;
   frozen: boolean;
   saved: boolean;
@@ -180,6 +181,7 @@ export interface Locality {
   nameEn: string;
   nameHi: string | null;
   district: string;
+  districtHi?: string | null;
   stateCode: string;
   latitude: number;
   longitude: number;

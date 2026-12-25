@@ -1,11 +1,10 @@
-import type { Socket } from "node:net";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import type { WebSocket } from "ws";
 import { buildApp } from "../src/app.ts";
 import { env } from "../src/env.ts";
 import { SESSION_COOKIE } from "../src/http.ts";
 import { announce, checkSessions } from "../src/live.ts";
-import { type Client, startTest, type Test } from "./help.ts";
+import { type Client, socketFrom, startTest, type Test } from "./help.ts";
 
 let t: Test;
 beforeAll(async () => {
@@ -23,8 +22,7 @@ async function live(who: Client | null, app = t.app, address?: string) {
     "/v1/live",
     {
       headers: { origin: env.SITE_URL, ...(who && { cookie: `${SESSION_COOKIE}=${who.cookie}` }) },
-      // The limit for one address reads it from here.
-      ...(address && { socket: { remoteAddress: address } as unknown as Socket }),
+      socket: socketFrom(address),
     },
     // Listening from the start, so the first event is not missed.
     {

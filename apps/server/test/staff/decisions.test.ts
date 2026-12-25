@@ -25,8 +25,12 @@ async function ask(who: Client, kind = "identity", reference?: string) {
 const row = async (table: "verification" | "authority", id: string) =>
   (await t.owner.query(`select * from ${table} where id = $1`, [id])).rows[0];
 const notices = async (who: Client, template: string) =>
-  (await t.owner.query("select 1 from notification where account_id = $1 and template = $2", [who.id, template]))
-    .rowCount;
+  (
+    await t.owner.query("select 1 from notification where account_id = $1 and template = $2 and channel = 'site'", [
+      who.id,
+      template,
+    ])
+  ).rowCount;
 
 test("a file swapped between opening and deciding is not passed", async () => {
   const [reviewer] = await make.reviewers();

@@ -295,7 +295,7 @@ test("nobody can end another person's session", async () => {
 test("a new device is announced to an existing account, a known one is not", async () => {
   const phone = newPhone();
   await t.signIn("Devices", phone);
-  const again = await t.signIn("Devices", phone);
+  const again = await t.signIn("Devices", phone, { "user-agent": "Another phone" });
   const announced = async () =>
     (await again.get("/me/notifications")).body.items.map((item: { template: string }) => item.template);
   expect(await announced()).toEqual(["new_sign_in"]);

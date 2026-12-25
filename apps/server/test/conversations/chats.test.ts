@@ -7,7 +7,7 @@ import { SESSION_COOKIE } from "../../src/http.ts";
 import { chatPage } from "../../src/modules/conversations/chats.ts";
 import { processDocument } from "../../src/processing.ts";
 import { notifyMessage } from "../../src/worker.ts";
-import { type Client, startTest, type Test } from "../help.ts";
+import { type Client, socketFrom, startTest, type Test } from "../help.ts";
 import { maker, picture } from "../make.ts";
 
 let t: Test;
@@ -38,12 +38,18 @@ const messagesOf = async (who: Client, id: string, after = 0) =>
 
 /** Opens the live connection and remembers every event. */
 async function live(who: Client | null, origin = env.SITE_URL) {
-  const socket: WebSocket = await t.app.injectWS("/v1/live", {
-    headers: { origin, ...(who && { cookie: `${SESSION_COOKIE}=${who.cookie}` }) },
-  });
   // biome-ignore lint/suspicious/noExplicitAny: events are checked by the assertions
   const events: any[] = [];
-  socket.on("message", (raw) => events.push(JSON.parse(raw.toString())));
+  const socket: WebSocket = await t.app.injectWS(
+    "/v1/live",
+    {
+      headers: { origin, ...(who && { cookie: `${SESSION_COOKIE}=${who.cookie}` }) },
+      socket: socketFrom(),
+    },
+    {
+      onInit: (made: WebSocket) => made.on("message", (raw) => events.push(JSON.parse(raw.toString()))),
+    },
+  );
   return {
     socket,
     events,
@@ -399,6 +405,7 @@ test("many unread messages make one notice, without their text", async () => {
     "select channel, data::text as data from notification where dedupe_key = $1 order by channel",
     [`unread:${id}:0`],
   );
-  expect(rows.map((row) => row.channel)).toEqual(["browser", "site"]);
+  // The first enquiry also goes out by SMS.
+  expect(rows.map((row) => row.channel)).toEqual(["browser", "site", "sms"]);
   expect(JSON.stringify(rows)).not.toContain("private question");
 });

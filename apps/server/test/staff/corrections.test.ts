@@ -78,7 +78,7 @@ test("a correction passes the checks of a new listing", async () => {
   expect((await decide(far)).body.code).toBe("PIN_FAR");
 
   const words = await ask(seller, propertyId, { typedAddress: "Lane 4, call 9876543210, Raipur" });
-  expect((await decide(words)).body.problems.typedAddress.code).toBe("contact_in_text");
+  expect((await decide(words)).body.problems.typedAddress.code).toBe("contact_details");
 
   expect(await factsOf(propertyId)).toEqual(before);
   // What cannot be applied can still be refused.
@@ -100,9 +100,12 @@ test("with two live offers both are checked again and both sellers are told", as
   expect(after.keys).toEqual(before.keys);
   expect(after.private_unit).toBe(before.private_unit);
   for (const offerId of [first.offerId, other.offerId]) expect(await make.statusOf(offerId)).toBe("live");
-  for (const who of [owner, broker]) {
+  for (const [who, template] of [
+    [owner, "correction_passed"],
+    [broker, "facts_changed"],
+  ] as const) {
     const items = (await who.get("/me/notifications")).body.items;
-    expect(items.map((item: { template: string }) => item.template)).toContain("correction_passed");
+    expect(items.map((item: { template: string }) => item.template)).toContain(template);
   }
 });
 

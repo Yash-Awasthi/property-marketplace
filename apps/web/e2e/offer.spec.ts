@@ -1,5 +1,5 @@
 import { type Browser, expect, type Page, test } from "@playwright/test";
-import { stateOf } from "./people";
+import { exactly, stateOf } from "./people";
 
 /** A brand-new owner, broker and builder, each from sign-up to public, in Hindi on a phone. */
 
@@ -42,7 +42,7 @@ async function list(page: Page, role: string): Promise<string> {
   const house = digits(6);
   const address = `मकान ${house}, नहर रोड, टाटीबंध, रायपुर`;
   await page.goto("/hi/list");
-  for (const choice of ["बिक्री", "मकान", role]) await page.getByText(choice, { exact: true }).click();
+  for (const choice of ["बिक्री", "मकान", role]) await page.locator("main").getByText(choice, { exact: true }).click();
   await page.getByRole("button", { name: "आगे बढ़ें" }).click();
   await page.getByRole("combobox").pressSequentially("टाटीबंध");
   await page.getByRole("option", { name: /टाटीबंध/ }).click();
@@ -111,7 +111,7 @@ async function pass(browser: Browser, queue: "verifications" | "authority", word
   const page = await context.newPage();
   await page.goto(`/en/staff/${queue}`);
   let row = page.getByRole("listitem");
-  for (const text of words) row = row.filter({ hasText: text });
+  for (const text of words) row = row.filter({ hasText: exactly(text) });
   if (endsOn) await row.getByLabel("Ends on").fill(endsOn);
   await row.getByLabel("Reason", { exact: true }).fill("The paper matches what was said.");
   await row.getByRole("button", { name: "Pass", exact: true }).click();

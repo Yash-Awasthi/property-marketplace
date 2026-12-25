@@ -178,7 +178,7 @@ test("payment changes neither the order of results nor of sellers", async () => 
   const sellers = async () => (await get(`/properties/${propertyId}/sellers`)).body;
   const before = { results: await all(), sellers: await sellers() };
   expect(before.sellers.order).toEqual(SELLER_ORDER.keys);
-  expect(before.sellers.items[0].id).toBe(second.offerId);
+  expect(before.sellers.items[0].offerId).toBe(second.offerId);
 
   // The last seller and the last property buy everything there is.
   await t.owner.query(
@@ -196,7 +196,7 @@ test("payment changes neither the order of results nor of sellers", async () => 
   );
 
   expect(await all()).toEqual(before.results);
-  expect((await sellers()).items.map((item: { id: string }) => item.id)).toEqual(
-    before.sellers.items.map((item: { id: string }) => item.id),
+  expect((await sellers()).items.map((item: { offerId: string }) => item.offerId)).toEqual(
+    before.sellers.items.map((item: { offerId: string }) => item.offerId),
   );
 });

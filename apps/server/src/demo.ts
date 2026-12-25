@@ -337,8 +337,8 @@ export async function addDemo(ownerUrl: string, filesDir: string): Promise<void>
     const ids = {} as Record<Who, string>;
     const verified = (accountId: string, kind: string, reference: string | null) =>
       client.query(
-        "insert into verification (account_id, kind, reference, provider, result, checked_at, expires_at) values ($1, $2, $3, 'demonstration', 'passed', now(), now() + interval '1 year')",
-        [accountId, kind, reference],
+        "insert into verification (account_id, kind, reference, provider, result, checked_at, expires_at) values ($1, $2, $3, $4, 'passed', now(), now() + interval '1 year')",
+        [accountId, kind, reference, typed("demonstration")],
       );
     for (const [who, [phone, name]] of Object.entries(DEMO_PEOPLE) as [Who, readonly [string, string]][]) {
       const { rows } = await client.query(

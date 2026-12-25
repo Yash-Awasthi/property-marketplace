@@ -316,17 +316,20 @@ export async function authority(app: FastifyInstance) {
     const { documentId } = z.object({ documentId: z.uuid() }).parse(request.body);
     await limit(db, `authority:${signedIn(request).id}`, 20, 86_400);
     const saved = await change(request, async (trx, person) => {
-      const consent = await trx
-        .selectFrom("authority")
-        .innerJoin("offer", "offer.id", "authority.offerId")
-        .where("authority.id", "=", id)
-        .where("authority.kind", "=", "owner_consent")
-        .where("authority.grantedBy", "=", person.id)
-        .where("authority.revokedAt", "is", null)
-        .where("authority.result", "in", ["pending", "passed"])
-        .select(["authority.offerId", "offer.status"])
-        .forUpdate("authority")
-        .executeTakeFirst();
+      // The offer may still be a draft of the broker, which nobody else sees.
+      const consent = await asSystem(() =>
+        trx
+          .selectFrom("authority")
+          .innerJoin("offer", "offer.id", "authority.offerId")
+          .where("authority.id", "=", id)
+          .where("authority.kind", "=", "owner_consent")
+          .where("authority.grantedBy", "=", person.id)
+          .where("authority.revokedAt", "is", null)
+          .where("authority.result", "in", ["pending", "passed"])
+          .select(["authority.offerId", "offer.status"])
+          .forUpdate("authority")
+          .executeTakeFirst(),
+      );
       if (!consent) throw new AppError("NOT_FOUND");
       if (!isOpen(consent.status)) throw new AppError("WRONG_STEP");
       const document = await trx

@@ -68,10 +68,12 @@ export async function search(
   skip: number,
   extra: RawBuilder<unknown>[] = [],
   rowExtra?: RawBuilder<unknown>[],
+  /** How many there are, if the caller counts them anyway. */
+  total?: Promise<number>,
 ): Promise<Result[]> {
   if ((rowExtra || !extra.length) && (await fromRows(db, input.sort))) {
     // Words are the one filter that can match next to nothing while the database expects plenty.
-    const few = input.words ? (await rowCount(input).execute(db)).rows[0]!.total <= settings.searchMost : false;
+    const few = input.words ? (await (total ?? count(db, input))) <= settings.searchMost : false;
     const page = rowPage(input, take, skip, rowExtra ?? [], few) as RawBuilder<Found>;
     const { rows } = await page.execute(db);
     return withPhotos(db, rows);

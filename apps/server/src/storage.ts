@@ -68,10 +68,14 @@ async function takeRoom(trx: Trx, accountId: string, bytes: number): Promise<voi
 /** Refuses new uploads while the disk is nearly full, and tells the administrators once a day. */
 export async function ensureRoom(db: Db): Promise<void> {
   if ((await disk.freeShare()) >= settings.freeDiskShare) return;
-  await db.transaction().execute(async (trx) => {
+  await tellAdministrators(db);
+  throw new AppError("TRY_LATER", { extra: { retryAfter: 3600 } });
+}
+
+const tellAdministrators = bySystem((db: Db) =>
+  db.transaction().execute(async (trx) => {
     const admins = await trx.selectFrom("accountRole").where("role", "=", "admin").select("accountId").execute();
     const day = new Date().toISOString().slice(0, 10);
     for (const { accountId } of admins) await notify(trx, accountId, "security", "disk_low", `disk:${day}`);
-  });
-  throw new AppError("TRY_LATER", { extra: { retryAfter: 3600 } });
-}
+  }),
+);

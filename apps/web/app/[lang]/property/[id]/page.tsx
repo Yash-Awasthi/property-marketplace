@@ -5,7 +5,7 @@ import { JsonLd } from "@/components/json-ld";
 import { Page } from "@/components/page";
 import { area, priceRange } from "@/lib/format";
 import { pageData, pageUrl } from "@/lib/page-data";
-import { idAtEnd, propertyPath } from "@/lib/paths";
+import { districtName, idAtEnd, propertyPath } from "@/lib/paths";
 import { load, loadOrNull } from "@/lib/server-api";
 import { isLanguage, type Language } from "@/lib/site";
 import { pick, typeName } from "@/lib/text";
@@ -27,7 +27,7 @@ function described(property: PageData, lang: Language) {
   const prices = property.sellers.flatMap((seller) => (seller.intent === "sale" ? (seller.pricePaise ?? []) : []));
   const price = !isClosed(property) && prices.length;
   const asked = price ? priceRange(Math.min(...prices), Math.max(...prices), lang) : "";
-  return `${typeName(lang, property.type)}, ${place}, ${property.district}. ${size}.${
+  return `${typeName(lang, property.type)}, ${place}, ${districtName(lang, property)}. ${size}.${
     asked && t(` ${asked} for sale.`, ` बिक्री के लिए ${asked}।`)
   }`;
 }

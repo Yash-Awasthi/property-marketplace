@@ -1,3 +1,4 @@
+import type { Socket } from "node:net";
 import pg from "pg";
 import { buildApp } from "../src/app.ts";
 import { connect } from "../src/db.ts";
@@ -5,7 +6,7 @@ import { env } from "../src/env.ts";
 import { SESSION_COOKIE } from "../src/http.ts";
 import { startJobs, stopJobs } from "../src/jobs.ts";
 import { lastText } from "../src/sms.ts";
-import { PORT } from "./setup.ts";
+import { DATABASE, PORT } from "./setup.ts";
 
 type Method = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 export interface Reply {
@@ -20,7 +21,7 @@ export const newPhone = () => `+919${digits(9)}`;
 
 export async function startTest() {
   const db = connect(env.DATABASE_URL, 20);
-  const owner = new pg.Pool({ connectionString: `postgres://owner:dev-only@localhost:${PORT}/marketplace`, max: 4 });
+  const owner = new pg.Pool({ connectionString: `postgres://owner:dev-only@localhost:${PORT}/${DATABASE}`, max: 4 });
   await startJobs(env.DATABASE_URL);
   const app = await buildApp(db);
   await app.ready();
@@ -74,16 +75,11 @@ export async function startTest() {
 
   const codeFor = (phone: string) => /^\d{6}/.exec(lastText(phone) ?? "")![0];
 
-  async function signIn(name: string, phone = newPhone()) {
+  async function signIn(name: string, phone = newPhone(), headers?: Record<string, string>) {
     const visitor = client();
     await visitor.post("/auth/codes", { contact: phone });
-    const reply = await visitor.post("/auth/sessions", {
-      contact: phone,
-      code: codeFor(phone),
-      name,
-      adult: true,
-      language: "en",
-    });
+    const person = { contact: phone, code: codeFor(phone), name, adult: true, language: "en" };
+    const reply = await visitor.post("/auth/sessions", person, headers);
     if (reply.status !== 201) throw new Error(`sign-in failed: ${JSON.stringify(reply.body)}`);
     const cookie = new RegExp(`${SESSION_COOKIE}=([^;]+)`).exec(String(reply.headers["set-cookie"]))![1]!;
     return { ...client(cookie), id: reply.body.id as string, phone };
@@ -111,6 +107,9 @@ export async function startTest() {
     },
   };
 }
+
+/** A trial connection has no network behind it, and the server counts connections by address. */
+export const socketFrom = (address = "10.9.9.9") => ({ remoteAddress: address }) as unknown as Socket;
 
 export type Test = Awaited<ReturnType<typeof startTest>>;
 export type Client = Awaited<ReturnType<Test["signIn"]>>;

@@ -17,6 +17,8 @@ const NAMES = new Set([
   // File formats and sizes.
   ...["PDF", "JPEG", "PNG", "WebP", "GLB", "CSV", "MB", "GB"],
   ...["MP4", "MOV"],
+  // Browsers and systems a person signed in with, and the number of the paper P-II.
+  ...["Chrome", "Linux", "II"],
   // Keys of a keyboard, the program a browser runs, the authority that issues Aadhaar.
   ...["Enter", "Backspace", "JavaScript", "UIDAI"],
   // State codes, language codes, and the two halves of a day as Indian Hindi writes them.
@@ -185,7 +187,7 @@ test("no Hindi page shows English words", async ({ browser }) => {
   await page.getByLabel("समय सुझाएँ").fill(`${daysAhead(3)}T11:00`);
   await page.getByRole("button", { name: "सुझाएँ", exact: true }).click();
   await expect(page.getByText("का इंतज़ार है", { exact: false })).toBeVisible();
-  await go(page, owner.propertyPath.replace("/property/", "/report?type=property&id="));
+  await go(page, `/hi/report?type=property&id=${owner.propertyPath.slice(-36)}`);
   await page.getByLabel("क्या हुआ, बताइए").fill("कीमत गलत लिखी है।");
   await page.getByRole("button", { name: "शिकायत भेजें" }).click();
   const receipt = page.getByText(/आपकी शिकायत का नंबर है/);
@@ -201,10 +203,10 @@ test("no Hindi page shows English words", async ({ browser }) => {
   const property = owner.propertyPath.replace("/hi", "");
   await visit(visitor, [property, `/report?type=property&id=${property.slice(-36)}`]);
   await go(visitor, `/hi${property}`);
-  for (const part of ["/seller/", "/locality/"]) {
-    const href = (await visitor.locator(`a[href*="${part}"]`).first().getAttribute("href"))!;
-    await visit(visitor, [href.replace("/hi", "")]);
-  }
+  const parts = ["/seller/", "/locality/"].map((part) =>
+    visitor.locator(`a[href*="${part}"]`).first().getAttribute("href"),
+  );
+  for (const href of await Promise.all(parts)) await visit(visitor, [href!.replace("/hi", "")]);
   // A project of the demonstration data, and the step where listing starts.
   await go(visitor, "/hi/projects");
   const project = (await visitor.locator("a[href*='/property/']").first().getAttribute("href"))!;

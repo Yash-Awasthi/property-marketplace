@@ -112,12 +112,6 @@ interface List {
 const rowsWith = (text: RegExp) => (page: Page) => page.locator("li").filter({ hasText: text });
 const LISTS: List[] = [
   {
-    path: "",
-    replies: (count) => ({ "/me/notifications": { items: many(notice, count), unread: count } }),
-    empty: { en: "Nothing yet.", hi: "अभी कुछ नहीं।" },
-    rows: rowsWith(/Notice \d/),
-  },
-  {
     path: "/requests",
     replies: (count) => ({
       "/me/consent-requests": { items: many(request, count) },
@@ -204,6 +198,26 @@ for (const lang of LANGUAGES) {
     });
   }
 
+  test(`notices: empty, and pages from the server, ${lang}`, async ({ page }) => {
+    let full = false;
+    await page.route(
+      (url) => url.pathname === "/v1/me/notifications",
+      (route) => {
+        const after = new URL(route.request().url()).searchParams.get("after");
+        if (!full) return route.fulfill({ json: { items: [], next: null, unread: 0 } });
+        const items = after ? [21, 22, 23, 24, 25].map(notice) : many(notice, 20);
+        return route.fulfill({ json: { items, next: after ? null : "more", unread: 25 } });
+      },
+    );
+    await page.goto(`/${lang}/account`);
+    await expect(page.getByText(lang === "en" ? "Nothing yet." : "अभी कुछ नहीं।")).toBeVisible();
+    full = true;
+    await page.reload();
+    await expect(rowsWith(/Notice \d/)(page)).toHaveCount(20);
+    await page.getByRole("button", { name: more }).click();
+    await expect(rowsWith(/Notice \d/)(page)).toHaveCount(25);
+    await expect(page.getByRole("button", { name: more })).toHaveCount(0);
+  });
   test(`offers: empty, and pages from the server, ${lang}`, async ({ page }) => {
     let full = false;
     await page.route(
@@ -308,9 +322,9 @@ test("a report shows who has it and takes more words", async ({ page }) => {
   await expect(page.getByText("A. Officer")).toBeVisible();
   await expect(page.getByText("Decision by")).toBeVisible();
   await expect(page.getByLabel("Add a file")).toBeVisible();
-  await page.getByLabel("More details").fill("It is still wrong.");
-  await page.getByRole("button", { name: "Add", exact: true }).click();
-  await expect(page.getByText("Added.")).toBeVisible();
+  await page.getByLabel("Add something").fill("It is still wrong.");
+  await page.getByRole("button", { name: "Add to the report", exact: true }).click();
+  await expect(page.getByText("Added to your report.")).toBeVisible();
   expect(sent).toEqual({ body: "It is still wrong." });
 });
 

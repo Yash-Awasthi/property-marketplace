@@ -107,7 +107,9 @@ test("papers with active content are refused", async () => {
   const bad = await make.document(
     seller,
     "title",
-    Buffer.from("%PDF-1.4 <</OpenAction <</S/JavaScript/JS(app.alert(1))>>>>"),
+    Buffer.from(
+      "%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R/OpenAction<</S/JavaScript/JS(app.alert)>>>>endobj\n2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 300 200]>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF",
+    ),
   );
   const { items } = (await seller.get("/me/documents")).body;
   expect(items.find((item: { id: string }) => item.id === bad)).toMatchObject({

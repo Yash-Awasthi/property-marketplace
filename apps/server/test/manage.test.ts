@@ -4,7 +4,7 @@ import { promisify } from "node:util";
 import pg from "pg";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { keyedHash } from "../src/crypto.ts";
-import { PORT } from "./setup.ts";
+import { DATABASE, PORT } from "./setup.ts";
 
 const NAME = "manage_test";
 const url = (database: string) => `postgres://owner:dev-only@localhost:${PORT}/${database}`;
@@ -18,7 +18,7 @@ const run = async (...args: string[]) =>
 
 let main: pg.Client;
 beforeAll(async () => {
-  main = new pg.Client({ connectionString: url("marketplace") });
+  main = new pg.Client({ connectionString: url(DATABASE) });
   await main.connect();
   await main.query(`create database ${NAME}`);
 });
@@ -27,7 +27,10 @@ afterAll(async () => {
   await main.end();
 });
 
-test("an empty database is prepared closed, and the server appoints two administrators", async () => {
+// Every command is a program of its own, and there are many.
+test("an empty database is prepared closed, and the server appoints two administrators", {
+  timeout: 120_000,
+}, async () => {
   expect(await run("migrate")).toContain("001_core.sql");
   expect(await run("migrate")).toContain("none");
 

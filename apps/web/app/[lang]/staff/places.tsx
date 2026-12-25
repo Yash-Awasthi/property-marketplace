@@ -102,7 +102,11 @@ export function PlaceImports({ lang, myId }: { lang: Language; myId: string }) {
         </Field>
         <Field
           label={t("CSV file", "CSV फ़ाइल")}
-          help={`${t("First line names the columns:", "पहली पंक्ति में कॉलम के नाम:")} ${COLUMNS[kind]}`}
+          help={
+            <>
+              {t("First line names the columns:", "पहली पंक्ति में कॉलम के नाम:")} <code lang="en">{COLUMNS[kind]}</code>
+            </>
+          }
         >
           {(props) => (
             <input

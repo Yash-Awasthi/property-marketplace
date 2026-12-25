@@ -5,6 +5,7 @@ import { rm } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { type AddressInfo, createServer, type Server } from "node:net";
 import { resolve } from "node:path";
+import type { Page } from "@playwright/test";
 
 const server = resolve(import.meta.dirname, "../../server");
 const MANIFEST = resolve(import.meta.dirname, "../.next/routes-manifest.json");
@@ -74,19 +75,29 @@ async function lockBuild() {
   }
 }
 
-/** Moves a booked time to now, for what may only happen near it. */
-export async function bringForward(offerPath: string) {
+async function query(text: string, values: unknown[]) {
   const { Client } = createRequire(resolve(server, "package.json"))("pg");
   const client = new Client({ connectionString: process.env.E2E_DATABASE });
   await client.connect();
   try {
-    await client.query(
-      "update live_video_check set scheduled_at = now() where offer_id = $1 and accepted_at is not null",
-      [offerPath.split("/").at(-1)],
-    );
+    await client.query(text, values);
   } finally {
     await client.end();
   }
+}
+
+/** Moves a booked time to now, for what may only happen near it. */
+export const bringForward = (offerPath: string) =>
+  query("update live_video_check set scheduled_at = now() where offer_id = $1 and accepted_at is not null", [
+    offerPath.split("/").at(-1),
+  ]);
+
+/** Signing in counts as proof of the person for some minutes. This is the moment after them. */
+export async function endFreshCheck(page: Page) {
+  const { id } = await (await page.request.get("/v1/me")).json();
+  await query("update session set fresh_until = null, created_at = now() - interval '1 hour' where account_id = $1", [
+    id,
+  ]);
 }
 
 /** All are held open together, so no two are the same. */

@@ -1,7 +1,7 @@
 import { stat } from "node:fs/promises";
 import { join } from "node:path";
 import { afterAll, beforeAll, expect, test, vi } from "vitest";
-import type { Trx } from "../src/db.ts";
+import { asAccount, type Trx } from "../src/db.ts";
 import { env } from "../src/env.ts";
 import { type AfterCommit, bringBackMedia, edge, endHidden, hideMedia, removeMedia } from "../src/take-down.ts";
 import { type Client, startTest, type Test } from "./help.ts";
@@ -20,7 +20,7 @@ afterAll(async () => {
   await t.stop();
 });
 
-const run = async (work: (trx: Trx) => Promise<AfterCommit>) => (await t.db.transaction().execute(work))();
+const run = async (work: (trx: Trx) => Promise<AfterCommit>) => (await asAccount(t.db, staff.id, work))();
 const hide = (id: string) => run((trx) => hideMedia(trx, id, { by: staff.id, reason: "Shows a stranger" }));
 const there = (path: string) =>
   stat(join(env.FILES_DIR, path)).then(

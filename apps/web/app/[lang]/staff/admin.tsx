@@ -148,7 +148,7 @@ export function StateRules({ lang, myId }: { lang: Language; myId: string }) {
             </div>
             <p>
               {t("From", "से")} {day(item.effectiveFrom, lang)}. {t("Reviewed by", "जाँचा")}:{" "}
-              {item.reviewedBy ?? t("nobody yet", "अभी किसी ने नहीं")}
+              {item.reviewedBy ? <Typed text={item.reviewedBy} /> : t("nobody yet", "अभी किसी ने नहीं")}
             </p>
             {data.waiting[item.stateCode] && !latest(item.stateCode)?.openToPublic ? (
               <p>
@@ -253,6 +253,20 @@ export function StateRules({ lang, myId }: { lang: Language; myId: string }) {
   );
 }
 
+/** Rules are written in both languages side by side. A screen reader is told which part is English. */
+function Typed({ text }: { text: string }) {
+  return text.split(/(\n|, |: )/).map((part, at) =>
+    /[a-z]/i.test(part) && !/[\u0900-\u097f]/.test(part) ? (
+      // biome-ignore lint/suspicious/noArrayIndexKey: the parts of one text never move
+      <span key={at} lang="en">
+        {part}
+      </span>
+    ) : (
+      part
+    ),
+  );
+}
+
 /** The rules as named lines, in one column for each version. */
 function Compare({ lang, sides }: { lang: Language; sides: { name: string; set: RuleSet }[] }) {
   const t = pick(lang);
@@ -284,7 +298,7 @@ function Compare({ lang, sides }: { lang: Language; sides: { name: string; set: 
               </th>
               {columns.map((column, at) => (
                 <td key={sides[at]!.name} style={{ whiteSpace: "pre-line", overflowWrap: "anywhere", minWidth: 140 }}>
-                  {column[index]![1]}
+                  <Typed text={column[index]![1]} />
                 </td>
               ))}
             </tr>

@@ -63,6 +63,10 @@ body:lang(hi) {
   line-height: 1.7;
 }
 
+code {
+  overflow-wrap: anywhere;
+}
+
 h1,
 h2,
 h3,

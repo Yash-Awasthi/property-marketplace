@@ -98,18 +98,24 @@ export type Kind = "house" | "flat" | "plot" | "project";
 const TYPE: Record<Kind, string> = { house: "मकान", flat: "फ़्लैट", plot: "प्लॉट", project: "प्रोजेक्ट" };
 const between = (low: number, high: number) => String(low + Math.floor(Math.random() * (high - low)));
 
-/** The corners of a plot, put under the pin while the map is moved with its keys. */
+/** The corners of a plot, put under the pin while the map is moved with its keys. Gives the size in square feet. */
 async function drawBoundary(page: Page) {
   await page.getByRole("button", { name: "सीमा बनाएँ" }).click();
   const map = page.getByRole("application", { name: "सीमा बनाने का नक्शा" });
   // This button of the map itself appears once the map can be moved.
   await see(page.getByRole("button", { name: "बीच में कोना लगाएँ" })).toBeVisible();
+  const corners: [longitude: number, latitude: number][] = [];
   for (const key of ["Shift+ArrowRight", "Shift+ArrowUp", "Shift+ArrowLeft", "Shift+ArrowDown"]) {
+    const middle = (await map.locator("[data-map=stand-in]").getAttribute("data-center"))!;
+    corners.push(middle.split(",").map(Number) as [number, number]);
     await page.getByRole("button", { name: "निशान की जगह कोना रखें" }).click();
     await map.press(key);
   }
   await page.getByRole("button", { name: "हो गया" }).click();
   await see(page.getByText("4 कोने")).toBeVisible();
+  const [first, , third] = corners;
+  const wide = Math.abs(third![0] - first![0]) * 111_320 * Math.cos((first![1] * Math.PI) / 180);
+  return Math.round(wide * Math.abs(third![1] - first![1]) * 111_320 * 10.764);
 }
 
 /** The three steps of listing, up to the new draft. The pin, numbers and size differ each time. */
@@ -118,7 +124,7 @@ export async function list(page: Page, kind: Kind, role: string, intent: "sale" 
   const address = `${TYPE[kind]} ${number}, नहर रोड, टाटीबंध, रायपुर`;
   await go(page, "/hi/list");
   for (const choice of [intent === "sale" ? "बिक्री" : "किराया", TYPE[kind], role]) {
-    await page.getByText(choice, { exact: true }).click();
+    await page.locator("main").getByText(choice, { exact: true }).click();
   }
   await fits(page);
   await page.getByRole("button", { name: "आगे बढ़ें" }).click();
@@ -146,11 +152,10 @@ export async function list(page: Page, kind: Kind, role: string, intent: "sale" 
     await page.getByLabel("बेडरूम").fill("2");
   } else if (kind === "plot") {
     await page.getByLabel("खसरा नंबर").fill(`${between(1, 900)}/${number}`);
-    await area.fill(between(1200, 4000));
-    await drawBoundary(page);
+    await area.fill(String(await drawBoundary(page)));
   } else {
     await page.getByLabel("प्रोजेक्ट का नाम").fill(`सागर विहार ${number}`);
-    await page.getByLabel("रेरा नंबर").fill(`PCGRERA${number}`);
+    await page.getByLabel("रेरा नंबर", { exact: true }).fill(`PCGRERA${number}`);
     await area.fill(between(40_000, 90_000));
   }
   await page.getByLabel(/ठीक जगह सबको दिखाएँ/).check();
@@ -231,6 +236,9 @@ export async function staffPage(browser: Browser, path: string, as: SignedIn = s
   return page;
 }
 
+/** The kind of a paper starts with a capital letter, and a note about another paper does not. */
+export const exactly = (text: string) => new RegExp(text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+
 /** A reviewer passes one waiting check, found by what only its row says. */
 export async function pass(
   browser: Browser,
@@ -240,9 +248,9 @@ export async function pass(
 ) {
   const page = await staffPage(browser, `/en/staff/${queue}`, as);
   let row = page.getByRole("listitem");
-  for (const text of words) row = row.filter({ hasText: text });
+  for (const text of words) row = row.filter({ hasText: exactly(text) });
   if (endsOn) await row.getByLabel("Ends on").fill(endsOn);
-  await row.getByLabel("Reason", { exact: true }).fill("The paper matches what was said.");
+  await row.getByLabel("Reason", { exact: true }).fill("कागज़ वही बताता है जो कहा गया था।");
   await row.getByRole("button", { name: "Pass", exact: true }).click();
   await see(row).toHaveCount(0);
   await page.context().close();

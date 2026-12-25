@@ -49,7 +49,7 @@ The best of four, first page. Most kinds take 5 to 85 ms.
 
 ## First limits, still open
 
-1. Search by two or more common words: counting the matches reads many rows (up to 3.9 s once). Counting could stop at a smaller number.
-2. Far pages of a search by seller.
+1. Search by two or more common words: counting the matches reads many rows (up to 3.9 s once). The matches were counted twice for each search and are now counted once: 91 ms instead of 251 ms for one search at a time. The mixed run was not repeated since.
+2. Far pages of a search by seller. They need an order of their own for each kind of seller in the prepared rows.
 3. Building all search rows took 16 minutes, about 900 a second. It runs once a day in the background.
 4. Live connections: 2,000 on one process, 95% of events within 2.2 ms. 20,000 were not tried.

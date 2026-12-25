@@ -1,10 +1,11 @@
 import { createHmac } from "node:crypto";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import type { WebSocket } from "ws";
+import { asAccount } from "../../src/db.ts";
 import { env } from "../../src/env.ts";
 import { SESSION_COOKIE } from "../../src/http.ts";
 import { endSilentCalls, startCheckCall } from "../../src/modules/calls.ts";
-import { type Client, startTest, type Test } from "../help.ts";
+import { type Client, socketFrom, startTest, type Test } from "../help.ts";
 import { maker } from "../make.ts";
 
 let t: Test;
@@ -32,12 +33,18 @@ const start = async (buyer: Client, body = "Is it still available?", offer = off
 
 /** Opens the live connection and remembers every event. */
 async function live(who: Client | null, origin = env.SITE_URL) {
-  const socket: WebSocket = await t.app.injectWS("/v1/live", {
-    headers: { origin, ...(who && { cookie: `${SESSION_COOKIE}=${who.cookie}` }) },
-  });
   // biome-ignore lint/suspicious/noExplicitAny: events are checked by the assertions
   const events: any[] = [];
-  socket.on("message", (raw) => events.push(JSON.parse(raw.toString())));
+  const socket: WebSocket = await t.app.injectWS(
+    "/v1/live",
+    {
+      headers: { origin, ...(who && { cookie: `${SESSION_COOKIE}=${who.cookie}` }) },
+      socket: socketFrom(),
+    },
+    {
+      onInit: (made: WebSocket) => made.on("message", (raw) => events.push(JSON.parse(raw.toString()))),
+    },
+  );
   return {
     socket,
     events,
@@ -147,7 +154,7 @@ test("the seller needs an identity check, the buyer a phone, and more only when 
     "update account set phone_hash = null, email_hash = sha256(convert_to(id::text, 'UTF8')) where id = $1",
     [buyer.id],
   );
-  expect((await call()).body).toMatchObject({ code: "INCOMPLETE", need: "phone" });
+  expect((await call()).body).toMatchObject({ code: "PHONE_NEEDED" });
 });
 
 test("a call the caller stops is cancelled, not missed", async () => {
@@ -287,7 +294,7 @@ test("a video check of land can carry a call between the seller and the reviewer
     [offerId, reviewer.id],
   );
   const person = { id: reviewer.id, name: "Video reviewer" } as Parameters<typeof startCheckCall>[1];
-  const made = await t.db.transaction().execute((trx) => startCheckCall(trx, person, rows[0].id));
+  const made = await asAccount(t.db, reviewer.id, (trx) => startCheckCall(trx, person, rows[0].id));
   const stranger = await t.signIn("Stranger");
   expect((await stranger.post(`/calls/${made.id}/answer`)).body.code).toBe("NOT_FOUND");
   expect((await seller.post(`/calls/${made.id}/answer`)).body.outcome).toBe("answered");

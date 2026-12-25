@@ -8,7 +8,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vitest"
 import { backup, makeBackupKeys, restore } from "../src/backup.ts";
 import { sweepFiles } from "../src/clock/files.ts";
 import { encryptFile } from "../src/crypto.ts";
-import { connect, type Db } from "../src/db.ts";
+import { asAccount, connect, type Db } from "../src/db.ts";
 import { env, problemsIn, readSettings } from "../src/env.ts";
 import { load, MOVED, openSealed, stores } from "../src/files.ts";
 import { moveFiles } from "../src/move-files.ts";
@@ -18,7 +18,7 @@ import { edge, hideMedia, settleFiles } from "../src/take-down.ts";
 import { fakeStore } from "./fake-store.ts";
 import { type Client, startTest, type Test } from "./help.ts";
 import { maker, PDF, picture } from "./make.ts";
-import { PORT } from "./setup.ts";
+import { DATABASE, PORT } from "./setup.ts";
 
 const DAY = 86_400_000;
 const PUBLIC = "https://files.example.in";
@@ -249,7 +249,7 @@ test("a removal while the store is down is finished later, and the edge is asked
     const id = await storedPhoto(who, offerId);
 
     fake.state.down = true;
-    const after = await t.db.transaction().execute((trx) => hideMedia(trx, id, { by: who.id, reason: "Shows a face" }));
+    const after = await asAccount(t.db, who.id, (trx) => hideMedia(trx, id, { by: who.id, reason: "Shows a face" }));
     await after();
     fake.state.down = false;
     expect(fake.open.has(`public/${id}/480.webp`)).toBe(true);
@@ -369,7 +369,7 @@ test("a backup copies the files of the store one by one, and a restore puts them
   const pair = makeBackupKeys();
   const owner = `postgres://owner:dev-only@localhost:${PORT}`;
   const made = await backup({
-    ownerUrl: `${owner}/marketplace`,
+    ownerUrl: `${owner}/${DATABASE}`,
     dir,
     publicKey: pair.publicKey,
     filesDir: files,

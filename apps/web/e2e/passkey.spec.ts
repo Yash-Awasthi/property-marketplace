@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { PEOPLE, stateOf } from "./people";
+import { endFreshCheck } from "./stack";
 
 test.use({ storageState: stateOf("admin") });
 
@@ -17,6 +18,7 @@ test("a person adds a passkey and signs in with it", async ({ page, context }) =
     },
   });
   await page.goto("/en/account/settings");
+  await endFreshCheck(page);
   await page.getByRole("button", { name: "Add a passkey" }).click();
   // Adding a passkey asks first for a code that shows it is really this person.
   const dialog = page.getByRole("dialog");

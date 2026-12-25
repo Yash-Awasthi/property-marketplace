@@ -1,6 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
 import { inspect } from "./inspect";
 import { stateOf } from "./people";
+import { endFreshCheck } from "./stack";
 
 const LANGUAGES = ["en", "hi"] as const;
 const PATHS = [
@@ -178,6 +179,7 @@ for (const lang of LANGUAGES) {
     await signIn(page, phone, "Rights Person");
     await page.goto(`/${lang}/account/settings`);
 
+    await endFreshCheck(page);
     await page.getByLabel(words.contact).fill(email);
     await page.getByRole("button", { name: words.ask, exact: true }).click();
     await confirmFresh(page, lang, phone);
@@ -230,6 +232,7 @@ for (const lang of LANGUAGES) {
     await page.goto(`/${lang}/account/settings`);
     await expect(page.getByRole("button", { name: words.takeBack })).toHaveCount(0);
     await expect(page.getByText(words.kept)).toBeVisible();
+    await endFreshCheck(page);
     await page.getByLabel(words.read).check();
     await page.getByRole("button", { name: words.remove }).click();
     await confirmFresh(page, lang, phone);

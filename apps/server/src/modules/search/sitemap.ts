@@ -1,6 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { type Db, sql } from "../../db.ts";
+import { districtHi } from "../../districts.ts";
 import { AppError } from "../../errors.ts";
 import { PROPERTY_TYPES } from "../../matching.ts";
 import { settings } from "../../settings.ts";
@@ -105,6 +106,8 @@ export function sitemap(app: FastifyInstance) {
       longitude: number;
       radiusKm: number;
       parentId: string | null;
+      stateCode: string;
+      district: string;
     }>`
       select id, kind, name_en, name_hi, district, state_code, parent_id, latitude, longitude, radius_km
       from locality where id = ${id}`.execute(db);
@@ -149,7 +152,7 @@ export function sitemap(app: FastifyInstance) {
     ]);
     const { radiusKm: _, parentId: __, ...shown } = place;
     return {
-      place: shown,
+      place: { ...shown, districtHi: await districtHi(db, place.stateCode, place.district) },
       above: above.rows,
       ...facts.rows[0]!,
       /** False: too few real listings for a page that search engines should know. */

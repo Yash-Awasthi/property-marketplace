@@ -165,13 +165,14 @@ test("the request log holds no names, numbers, addresses, searched words or toke
   try {
     const { buildApp } = await import("../src/app.ts");
     const { connect, sql } = await import("../src/db.ts");
+    const { asSystem } = await import("../src/acting.ts");
     const db = connect(env.DATABASE_URL, 2);
     const app = await buildApp(db);
     // What the database says about these two holds the value itself.
     app.get("/boom/twice", async () => {
       const add = sql`insert into rate_limit (bucket, hits, resets_at) values ('t:+919812345678', 1, now())`;
-      await add.execute(db);
-      await add.execute(db);
+      await asSystem(() => add.execute(db));
+      await asSystem(() => add.execute(db));
     });
     app.get("/boom/uuid", async () => sql`select ${"Ramesh Kumar"}::uuid`.execute(db));
     const headers = { origin: env.SITE_URL };

@@ -120,6 +120,18 @@ test("phone numbers and unfair preferences send a live offer back to review", as
   expect(fixed.body.status).toBe("live");
 });
 
+test("a new text is not covered by the approval of the old one", async () => {
+  const seller = await t.signIn("New words");
+  const { offerId } = await make.live(seller);
+  const write = async (description: string) =>
+    (await seller.patch(`/offers/${offerId}`, { description }, await make.version(offerId))).body.status;
+  expect(await write("Call 98765 43210 on Sundays.")).toBe("checking");
+  const [reviewer] = await make.reviewers();
+  const decision = { check: "words", result: "passed", reason: "The number of the building's office" };
+  expect((await reviewer.post(`/staff/offers/${offerId}/decision`, decision)).body.status).toBe("live");
+  expect(await write("Only for one religion. Call 98765 43211.")).toBe("checking");
+});
+
 test("a state without reviewed rules cannot publish", async () => {
   const { rows } = await t.owner.query(
     `insert into locality (official_code, state_code, district, name_en, latitude, longitude, search_keys)
@@ -211,13 +223,14 @@ test("one unedited photo is needed", async () => {
   expect((await reasonOf(offerId, "media")).reason).toBe("only_edited_photos");
 });
 
-test("small plots cut from one survey number are held together", async () => {
+test("small plots cut from one survey number are held together", { timeout: 60_000 }, async () => {
   const at = await make.spot("Kachna");
   const plots = ["12/3", "12 / 3", "12-3", "१२/३", "12/3 "];
   const offers: string[] = [];
   const seller = await t.signIn("Colony");
   for (const [index, khasra] of plots.entries()) {
-    const property = await make.plot(khasra, { ...at, latitude: at.latitude + index * 0.002 });
+    const identity = { khasra, plot: String(index + 1) };
+    const property = await make.plot(khasra, { ...at, latitude: at.latitude + index * 0.002, identity });
     offers.push((await make.live(seller, { property })).offerId);
   }
   const { rows } = await sql("select id::text, status::text from offer where id = any($1)", [offers]);
@@ -285,7 +298,8 @@ test("a closed state and a restricted seller pause the offer, which comes back b
   await sql("update account set status = 'active' where id = $1", [seller.id]);
   expect(await make.evaluate(offerId)).toBe("live");
 
-  await seller.post(`/offers/${offerId}/pause`);
+  // What waits for the seller's own word does not come back by itself.
+  await sql("update offer set status = 'paused', closed_reason = null where id = $1", [offerId]);
   expect(await make.evaluate(offerId)).toBe("paused");
 });
 

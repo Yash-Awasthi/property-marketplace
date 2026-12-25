@@ -4,7 +4,7 @@ type Named = { id: string; nameEn: string; nameHi: string | null };
 
 /** The answer of GET /localities/:id/listings. */
 export interface Listings {
-  place: Named & { district: string };
+  place: Named & { district: string; districtHi?: string | null };
   above: Named[];
   count: number;
   low: number | null;

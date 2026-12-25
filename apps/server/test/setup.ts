@@ -4,6 +4,8 @@ import { startLocal } from "../src/local-postgres.ts";
 
 /** Chosen for each run by vitest.config.ts, so two runs never meet. */
 export const PORT = Number(process.env.TEST_DB_PORT);
+/** Made for each test file by own-database.ts. */
+export const DATABASE = process.env.TEST_DATABASE!;
 
 /** Starts one real, throwaway PostgreSQL for the whole test run. */
 export default async function setup() {

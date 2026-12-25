@@ -100,11 +100,14 @@ const PLACES = [
   "property_submission.property_id",
   "referral.property_id",
   "saved_property.property_id",
+  "search_row.property_id",
   "staff_access.subject_id",
   "staff_approval.subject_id",
 ];
 /** What is written once and keeps what was true then. */
 const HISTORY = ["audit_event", "property_change", "property_merge", "staff_access", "staff_approval"];
+/** Worked out from the others, every few seconds. */
+const DERIVED = ["search_row"];
 /** Times and counters that move with every check. */
 const MOVING = ["updated_at", "version", "published_at", "authority_checked_at", "availability_confirmed_at"];
 
@@ -124,7 +127,7 @@ async function places() {
 async function snapshot(ids: string[], skip: string) {
   const found: Record<string, string[]> = {};
   const tables = new Set((await places()).map((name) => name.split(".")[0]!));
-  for (const table of [...tables].filter((name) => !HISTORY.includes(name))) {
+  for (const table of [...tables].filter((name) => ![...HISTORY, ...DERIVED].includes(name))) {
     const { rows } = await t.owner.query(`select to_jsonb(x) as row from ${table} x`);
     found[table] = rows
       .map(({ row }) => {

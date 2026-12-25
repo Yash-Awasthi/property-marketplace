@@ -46,7 +46,8 @@ async function stopIfBlocked(trx: Trx, a: string, b: string) {
 }
 
 /** Calls and visits need an identity check from both sides. */
-export async function needIdentity(trx: Trx, ...accounts: string[]) {
+export const needIdentity = bySystem(checkIdentity);
+async function checkIdentity(trx: Trx, ...accounts: string[]) {
   const rows = await trx
     .selectFrom("verification")
     .where("accountId", "in", accounts)

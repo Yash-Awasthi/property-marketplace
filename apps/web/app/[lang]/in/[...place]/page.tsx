@@ -7,7 +7,7 @@ import { PropertyCard } from "@/components/property-card";
 import ui from "@/components/ui.module.css";
 import { distance, money, month, priceRange } from "@/lib/format";
 import { pageData, pageUrl } from "@/lib/page-data";
-import { idAtEnd, PLACE_KINDS, placeHeading, placeKind, placeName, placePath, propertyPath } from "@/lib/paths";
+import { idAtEnd, kindFor, placeHeading, placeKind, placeName, placePath, propertyPath } from "@/lib/paths";
 import { load, loadOrNull } from "@/lib/server-api";
 import { isLanguage, type Language } from "@/lib/site";
 import { pick } from "@/lib/text";
@@ -30,10 +30,10 @@ const facts = (lang: Language, { found, intent }: NonNullable<Awaited<ReturnType
   const t = pick(lang);
   if (found.low === null) return t("No listing here yet.", "अभी यहाँ कोई लिस्टिंग नहीं है।");
   const range = priceRange(found.low, found.high!, lang, intent === "rent");
-  const one = found.count === 1;
+
   return t(
-    `${found.count} ${one ? "property" : "properties"} listed. Asking prices: ${range}.`,
-    `${found.count} ${one ? "संपत्ति लिस्ट है" : "संपत्तियाँ लिस्ट हैं"}। माँगी गई कीमत: ${range}।`,
+    `${found.count} ${found.count === 1 ? "property" : "properties"} listed. Asking prices: ${range}.`,
+    `${found.count} ${found.count === 1 ? "संपत्ति लिस्ट है" : "संपत्तियाँ लिस्ट हैं"}। माँगी गई कीमत: ${range}।`,
   );
 };
 
@@ -160,11 +160,7 @@ export default async function PlacePage({ params }: PageProps<"/[lang]/in/[...pl
               .map((one) => (
                 <li key={`${one.type}-${one.intent}`}>
                   <a href={placePath(lang, one.type, one.intent, place)}>
-                    {t(
-                      `${PLACE_KINDS[one.type].en} for ${one.intent}`,
-                      `${one.intent === "sale" ? "बिक्री" : "किराए"} के लिए ${PLACE_KINDS[one.type].hi}`,
-                    )}{" "}
-                    ({one.count})
+                    {kindFor(lang, one.type, one.intent)} ({one.count})
                   </a>
                 </li>
               ))}

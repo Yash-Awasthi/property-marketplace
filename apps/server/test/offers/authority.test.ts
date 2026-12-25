@@ -201,20 +201,29 @@ test("an owner who said yes gives a title paper that the broker cannot open", as
   const broker = await t.signIn("Broker with a paper");
   const owner = await t.signIn("Owner with a paper");
   const offer = await asking(broker);
+  await make.verify(broker);
+  for (let i = 0; i < 3; i++) await make.photo(broker, offer.id);
   const consent = (await ask(broker, offer, owner.phone)).body;
+  expect((await broker.post(`/offers/${offer.id}/submit`)).status).toBe(200);
   const documentId = await make.document(owner);
   const give = (who: Client) => who.post(`/me/consent-requests/${consent.id}/title`, { documentId });
   expect((await give(owner)).status).toBe(404);
   await owner.post(`/me/consent-requests/${consent.id}`, { allow: true });
   expect((await give(broker)).status).toBe(404);
 
-  await make.decidePaper(consent.id);
-  expect((await authorityCheck(broker, offer.id)).reason).toBe("owner_title_needed");
+  const [reviewer] = await make.reviewers();
+  const early = await reviewer.post(`/staff/authority/${consent.id}/decision`, {
+    result: "passed",
+    reason: "Too early",
+  });
+  expect(early.body.code).toBe("WRONG_STEP");
   const title = await give(owner);
   expect(title.status).toBe(201);
   expect((await give(owner)).body.id).toBe(title.body.id);
   expect((await broker.post(`/documents/${documentId}/link`)).status).toBe(404);
   await make.decidePaper(title.body.id);
+  expect((await authorityCheck(broker, offer.id)).result).not.toBe("passed");
+  await make.decidePaper(consent.id);
   expect((await authorityCheck(broker, offer.id)).result).toBe("passed");
   const [mine] = (await owner.get("/me/consent-requests")).body.items;
   expect(mine.title).toMatchObject({ result: "passed" });

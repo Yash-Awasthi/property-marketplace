@@ -35,7 +35,7 @@ let db: Db;
 let app: Awaited<ReturnType<typeof buildApp>>;
 
 beforeAll(async () => {
-  main = new pg.Client({ connectionString: url("marketplace") });
+  main = new pg.Client({ connectionString: url(process.env.TEST_DATABASE!) });
   await main.connect();
   await main.query(`create database ${NAME}`);
   await manage("migrate");
@@ -58,6 +58,7 @@ afterAll(async () => {
 
 function client(cookie?: string) {
   const ip = `10.${randomBytes(3).join(".")}`;
+  const jar = new Map<string, string>(cookie ? [[SESSION_COOKIE, cookie]] : []);
   const call = async (method: "GET" | "POST" | "DELETE", path: string, body?: object) => {
     const response = await app.inject({
       method,
@@ -66,11 +67,13 @@ function client(cookie?: string) {
       headers: {
         origin: env.SITE_URL,
         "accept-language": "en",
-        ...(cookie && { cookie: `${SESSION_COOKIE}=${cookie}` }),
+        ...(jar.size && { cookie: [...jar].map((pair) => pair.join("=")).join("; ") }),
         ...(method !== "GET" && { "idempotency-key": crypto.randomUUID() }),
       },
       ...(body && { payload: body }),
     });
+    // A code works only in the browser that asked for it.
+    for (const { name, value } of response.cookies) if (name !== SESSION_COOKIE) jar.set(name, value);
     const json = String(response.headers["content-type"]).includes("json");
     const session = new RegExp(`${SESSION_COOKIE}=([^;]+)`).exec(String(response.headers["set-cookie"]))?.[1];
     return { status: response.statusCode, body: json ? response.json() : undefined, session };

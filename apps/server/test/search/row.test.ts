@@ -7,7 +7,7 @@ import { buildChanged, buildSearchRows, wordsOf } from "../../src/search-row.ts"
 import { switches } from "../../src/settings.ts";
 import { startTest, type Test } from "../help.ts";
 import { maker } from "../make.ts";
-import { PORT } from "../setup.ts";
+import { DATABASE, PORT } from "../setup.ts";
 
 let t: Test;
 let make: ReturnType<typeof maker>;
@@ -28,7 +28,7 @@ const rowsOf = async (id: string) =>
   (await t.owner.query("select intent, low, high, sellers from search_row where property_id = $1", [id])).rows;
 
 test("the rows of all demonstration properties equal the live search", async () => {
-  await addDemo(`postgres://owner:dev-only@localhost:${PORT}/marketplace`, env.FILES_DIR);
+  await addDemo(`postgres://owner:dev-only@localhost:${PORT}/${DATABASE}`, env.FILES_DIR);
   await empty();
   for (const intent of ["sale", "rent"] as const) {
     const live = await search(t.db, { intent, sort: "best", within: 5 }, 500, 0);
@@ -159,6 +159,9 @@ test("the link of a map group lists what the group counts", async () => {
 });
 
 test("when nothing fits, the filter that removes the most is named", async () => {
+  // The random changes before may have paused every home.
+  await t.owner.query("update offer set status = 'live' where status = 'paused'");
+  await empty();
   const { body } = await t.client().get("/search?maxPrice=1&type=home");
   expect(body).toMatchObject({ total: 0, relax: { filter: "maxPrice" } });
   expect((await t.client().get("/search?words=zzzz")).body).toMatchObject({ total: 0, relax: { filter: "words" } });

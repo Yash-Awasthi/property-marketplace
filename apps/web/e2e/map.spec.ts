@@ -1,5 +1,6 @@
 import { AxeBuilder } from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
+import { stateOf } from "./people";
 
 // The build has no key, so on localhost it draws the stand-in map.
 const keyed = Boolean(process.env.MAP_SUPPLIER && process.env.MAP_KEY);
@@ -80,34 +81,23 @@ test.describe("the stand-in map", () => {
     await expect(surface(page)).toBeFocused();
   });
 
-  test("places the pin of a new listing with keys", async ({ page }) => {
-    await page.addInitScript(() => {
-      const place = { id: "1", nameEn: "Tekari", nameHi: null, latitude: 21.2514, longitude: 81.6296 };
-      const form = {
-        intent: "sale",
-        type: "plot",
-        role: "owner",
-        place,
-        address: "",
-        pinCode: "",
-        at: [81.6296, 21.2514],
-        from: "map",
-        areaValue: "",
-        areaUnit: "sqft",
-        bedrooms: "",
-        boundary: [],
-        identity: {},
-        details: {},
-      };
-      localStorage.setItem("list-form", JSON.stringify(form));
-      localStorage.setItem("list-step", "2");
-    });
+  test("places the pin of a new listing with keys", async ({ browser }) => {
+    const context = await browser.newContext({ storageState: stateOf("owner"), baseURL: process.env.E2E_URL });
+    const page = await context.newPage();
     await page.goto("/en/list");
+    for (const choice of ["Sale", "Plot", "Owner"]) {
+      await page.locator("main").getByText(choice, { exact: true }).click();
+    }
+    await page.getByRole("button", { name: "Continue" }).click();
+    await page.getByRole("combobox").fill("tatiband");
+    await page.getByRole("option", { name: /Tatibandh/ }).click();
     const longitude = page.getByLabel("Longitude");
     await expect(drawn(page)).toBeVisible();
     await page.getByRole("application", { name: "Map for placing the pin" }).focus();
+    const before = Number(await longitude.inputValue());
     await page.keyboard.press("ArrowRight");
-    await expect.poll(async () => Number(await longitude.inputValue())).toBeGreaterThan(81.6296);
+    await expect.poll(async () => Number(await longitude.inputValue())).toBeGreaterThan(before);
+    await context.close();
   });
 
   for (const [fault, why] of [
