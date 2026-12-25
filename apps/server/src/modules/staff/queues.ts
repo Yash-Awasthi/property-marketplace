@@ -52,6 +52,7 @@ const QUEUES: Record<string, Queue> = {
           "offerCheck.offerId",
           "offerCheck.kind",
           "offerCheck.reason",
+          "offerCheck.hint",
           "offerCheck.updatedAt as since",
           "offer.intent",
           "offer.description",

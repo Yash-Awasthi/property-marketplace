@@ -9,3 +9,7 @@ Each is off in `settings.ts`, and there is no contract with any supplier. An ada
 ## Registered prices
 
 `registeredPrices`, `REGISTERED_PRICE_SOURCE`, `registered-prices.ts`. Needed: a licence for sums of registered sales (X-13) and an adapter for `PriceSource`, which gives sums by village or locality code, never single sales. They are read once a day. Fewer than ten sales give no figure; a period that overlaps one already kept is not taken; a correction that changes the number of sales by fewer than ten ends the figure of that period. The way back is `registeredPrices=off`.
+
+## Travel time and address hint
+
+`travelTime`, `TRAVEL_TIME_SUPPLIER`, `travel-time.ts`. Needed: a contract with the map supplier whose terms allow road travel and keeping answers, and an adapter for `TravelSupplier` with `keepDays` as those terms say (30 at most). It gets a point rounded to about a hundred metres and the places near it, or a typed address, never who is asking. Answers are asked for again when they end. Landmarks come in the usual place file, with `source`, `licence` and `seen_on`. The way back is `travelTime=off`: straight lines only.

@@ -34,6 +34,7 @@ import { lookAtRegisters } from "./rera-register.ts";
 import type { Task } from "./schedule.ts";
 import { switches } from "./settings.ts";
 import { endHidden } from "./take-down.ts";
+import { compareAddresses } from "./travel-time.ts";
 
 export {
   applyStateRules,
@@ -105,6 +106,8 @@ export const TASKS: readonly Task[] = [
     run: takeRegisteredPrices,
     on: () => switches.registeredPrices,
   },
+  // Also with the feature off, to drop what is too old.
+  { name: "address-hints", every: 300, limit: 300, run: compareAddresses },
   { name: "signals", every: HOUR, limit: 300, run: findSignals, on: () => switches.jobSignals },
   { name: "imports", every: 15, limit: 600, run: runImports, on: () => switches.bulkImport },
   { name: "lead-reminders", every: 60, limit: 60, run: remindLeads, on: () => switches.leads },
