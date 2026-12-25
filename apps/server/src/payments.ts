@@ -403,7 +403,8 @@ export async function endCampaigns(db: Db): Promise<void> {
   await db.transaction().execute(async (trx) => {
     const { rows } = await sql<{ id: string }>`
       update campaign set status = 'ended' where id in (select id from campaign
-        where status in ('checking', 'running', 'paused') and ends_at < now() limit ${BATCH} for update skip locked)
+        where status in ('checking', 'running', 'paused') and (ends_at < now()
+            or (status = 'running' and spent_paise + coalesce(view_paise, ${settings.adverts.viewPaise}::bigint) > budget_paise)) limit ${BATCH} for update skip locked)
       returning id`.execute(trx);
     for (const { id } of rows) await refundUnused(trx, id, "The advert ended before its budget was used");
   });

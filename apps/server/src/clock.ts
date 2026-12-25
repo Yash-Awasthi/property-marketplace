@@ -1,4 +1,5 @@
 import { endAccounts } from "./account-end.ts";
+import { stopUnregistered } from "./advert-views.ts";
 import { sendSearchAlerts } from "./clock/alerts.ts";
 import { reviewAvailability } from "./clock/availability.ts";
 import { endUnansweredCalls } from "./clock/calls.ts";
@@ -97,6 +98,7 @@ export const TASKS: readonly Task[] = [
   { name: "refunds-sent", every: 300, limit: 900, run: sendRefunds },
   { name: "payments", every: 300, limit: 900, run: askPayments },
   { name: "payments-compared", every: 24 * HOUR, limit: 300, run: comparePayments },
+  { name: "adverts-registered", every: HOUR, limit: 60, run: stopUnregistered },
   { name: "adverts-ended", every: 300, limit: 60, run: endCampaigns },
   { name: "sales", every: 300, limit: 300, run: closeUnansweredSales },
   { name: "availability", every: 300, limit: 300, run: reviewAvailability, on: () => switches.jobAvailability },

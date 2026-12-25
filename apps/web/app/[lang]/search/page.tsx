@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import type { ReactNode } from "react";
+import { AdvertLine } from "@/components/advert";
 import { Page } from "@/components/page";
 import { PropertyCard } from "@/components/property-card";
 import ui from "@/components/ui.module.css";
@@ -618,12 +619,7 @@ export default async function Search({ params, searchParams }: PageProps<"/[lang
               />
             </div>
             <div>
-              {reply.advert && (
-                <a className={styles.advert} href={`/${lang}/property/${reply.advert.propertyId}`}>
-                  <strong>{t("Advert", "विज्ञापन")}</strong> {reply.advert.typedAddress},{" "}
-                  {priceRange(reply.advert.pricePaise, reply.advert.pricePaise, lang, rent)}
-                </a>
-              )}
+              {reply.advert && <AdvertLine lang={lang} advert={reply.advert} rent={rent} />}
 
               <div className={styles.results}>
                 {reply.items.map((item, index) => (

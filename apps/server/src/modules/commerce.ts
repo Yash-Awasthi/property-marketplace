@@ -8,7 +8,7 @@ import { professionals } from "./commerce/professionals.ts";
 import { push } from "./commerce/push.ts";
 import { trustReport } from "./commerce/trust-report.ts";
 
-export { pickAdvert } from "./commerce/campaigns.ts";
+export { advertFor } from "./commerce/campaigns.ts";
 export { isOn } from "./commerce/features.ts";
 
 export async function commerce(app: FastifyInstance) {

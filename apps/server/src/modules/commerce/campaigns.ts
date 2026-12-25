@@ -1,36 +1,33 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { asSystem, bySystem } from "../../acting.ts";
+import { asSystem } from "../../acting.ts";
+import { countAdvert, pickAdvert } from "../../advert-views.ts";
 import { audit } from "../../audit.ts";
-import { type Db, now, sql } from "../../db.ts";
+import { type Db, now, sql, type Trx } from "../../db.ts";
 import { AppError } from "../../errors.ts";
-import { change, idParam, signedIn, staff } from "../../http.ts";
+import { change, idParam, limit, signedIn, staff } from "../../http.ts";
 import { notify } from "../../notify.ts";
 import { refundUnused } from "../../payments.ts";
+import { settings } from "../../settings.ts";
 import { refuseClaimed } from "../staff.ts";
 import { isOn, needOn } from "./features.ts";
 
-/** Cost of showing one advert once. */
-const VIEW_PAISE = 10;
+/** One running advert for this search, or null. */
+export const advertFor = async (db: Db, matching: Parameters<typeof pickAdvert>[1]) =>
+  (await isOn(db, "advertising")) ? pickAdvert(db, matching) : null;
 
-/** One running advert for this search, or null. It is charged only when it is shown. */
-export const pickAdvert = bySystem(chooseAdvert);
-async function chooseAdvert(db: Db, intent: string, localities: string[] | undefined) {
-  if (!(await isOn(db, "advertising"))) return null;
-  const { rows } = await sql<{ campaignId: string; propertyId: string; pricePaise: number; typedAddress: string }>`
-    with chosen as (
-      select c.id from campaign c join offer o on o.id = c.offer_id
-      where c.status = 'running' and o.status = 'live' and o.intent = ${intent}::offer_intent
-        and now() between c.starts_at and c.ends_at and c.spent_paise + ${VIEW_PAISE} <= c.budget_paise
-        and (${localities ?? null}::text[] is null or c.area -> 'localities' ?| ${localities ?? null}::text[])
-      order by random() limit 1 for update of c skip locked
-    )
-    update campaign c set spent_paise = spent_paise + ${VIEW_PAISE}
-    from chosen, offer o, property p
-    where c.id = chosen.id and o.id = c.offer_id and p.id = o.property_id
-    returning c.id as campaign_id, p.id as property_id, o.price_paise, p.typed_address`.execute(db);
-  return rows[0] ? { ...rows[0], label: "advert" } : null;
-}
+/** The registration of the project that is valid now. */
+const registrationOf = (trx: Trx, accountId: string) =>
+  trx
+    .selectFrom("verification")
+    .where("accountId", "=", accountId)
+    .where("kind", "=", "rera_project")
+    .where("result", "=", "passed")
+    .where((eb) => eb.or([eb("expiresAt", "is", null), eb("expiresAt", ">", now)]))
+    .select("id")
+    .orderBy("expiresAt", (order) => order.desc().nullsFirst())
+    .limit(1)
+    .executeTakeFirst();
 
 export function campaigns(app: FastifyInstance) {
   const { db } = app;
@@ -44,9 +41,16 @@ export function campaigns(app: FastifyInstance) {
       .selectFrom("campaign")
       .where("accountId", "=", person.id)
       .selectAll()
+      .select((eb) => [
+        sql<number>`(select coalesce(sum(views), 0)::int from campaign_day d where d.campaign_id = ${eb.ref("campaign.id")})`.as(
+          "views",
+        ),
+        sql<number>`(select coalesce(sum(spent_paise), 0)::float8 from campaign_day d where d.campaign_id = ${eb.ref("campaign.id")}
+          and d.day = (now() at time zone 'Asia/Kolkata')::date)`.as("spentTodayPaise"),
+      ])
       .orderBy("id", "desc")
       .execute();
-    return { open: true, items };
+    return { open: true, items, viewPaise: settings.adverts.viewPaise };
   });
 
   app.post("/campaigns", async (request, reply) => {
@@ -55,6 +59,8 @@ export function campaigns(app: FastifyInstance) {
         offerId: z.uuid(),
         localities: z.array(z.uuid()).min(1).max(50),
         budgetPaise: z.int().min(100_00),
+        /** The most for one day. */
+        dailyPaise: z.int().min(10_00).optional(),
         startsAt: z.iso.datetime({ offset: true }),
         endsAt: z.iso.datetime({ offset: true }),
       })
@@ -71,15 +77,7 @@ export function campaigns(app: FastifyInstance) {
         .select(["offer.id", "property.type"])
         .executeTakeFirst();
       if (!offer) throw new AppError("NOT_FOUND");
-      const rera = await trx
-        .selectFrom("verification")
-        .where("accountId", "=", person.id)
-        .where("kind", "=", "rera_project")
-        .where("result", "=", "passed")
-        .where((eb) => eb.or([eb("expiresAt", "is", null), eb("expiresAt", ">", now)]))
-        .select("id")
-        .limit(1)
-        .executeTakeFirst();
+      const rera = await registrationOf(trx, person.id);
       if (offer.type === "project" && !rera) throw new AppError("RERA_NEEDED");
       const campaign = await trx
         .insertInto("campaign")
@@ -90,6 +88,8 @@ export function campaigns(app: FastifyInstance) {
           reraVerificationId: rera?.id ?? null,
           area: JSON.stringify({ localities: body.localities }),
           budgetPaise: body.budgetPaise,
+          dailyPaise: body.dailyPaise ?? null,
+          viewPaise: settings.adverts.viewPaise,
           startsAt: body.startsAt,
           endsAt: body.endsAt,
         })
@@ -115,9 +115,23 @@ export function campaigns(app: FastifyInstance) {
           : status === "paused"
             ? ["running"]
             : ["draft", "checking", "running", "paused"];
+      // A project runs again only with a registration that is valid now.
+      const rera = status === "running" ? await registrationOf(trx, person.id) : undefined;
+      if (status === "running" && !rera) {
+        const project = await trx
+          .selectFrom("campaign")
+          .where("id", "=", id)
+          .where("isProject", "=", true)
+          .select("id")
+          .executeTakeFirst();
+        if (project) throw new AppError("RERA_NEEDED");
+      }
       const row = await trx
         .updateTable("campaign")
-        .set({ status })
+        .set({
+          status,
+          ...(status === "running" && { pausedReason: null, ...(rera && { reraVerificationId: rera.id }) }),
+        })
         .where("id", "=", id)
         .where("accountId", "=", person.id)
         .where("status", "in", from)
@@ -127,6 +141,15 @@ export function campaigns(app: FastifyInstance) {
       if (status === "ended") await asSystem(() => refundUnused(trx, id, "The advert was ended by its owner"));
       return row;
     });
+  });
+
+  /** Sent by the page when the advert was in view. Says nothing about whether it counted. */
+  app.post("/adverts/:id/seen", { config: { who: "anyone" } }, async (request, reply) => {
+    const { id } = idParam.parse(request.params);
+    const { token } = z.object({ token: z.string().regex(/^[0-9a-f]{32}$/) }).parse(request.body);
+    await limit(db, `advert-seen:${request.ip}`, 300, 3600);
+    if (await isOn(db, "advertising")) await countAdvert(db, request, id, token);
+    return reply.status(204).send();
   });
 
   app.post("/staff/campaigns/:id/decision", async (request) => {

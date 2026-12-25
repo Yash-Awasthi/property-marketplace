@@ -4,7 +4,7 @@ import { asSystem } from "../../acting.ts";
 import { type Db, type RawBuilder, sql } from "../../db.ts";
 import { AppError } from "../../errors.ts";
 import { filtersOff, settings } from "../../settings.ts";
-import { pickAdvert } from "../commerce.ts";
+import { advertFor } from "../commerce.ts";
 import { facetCounts } from "./facets.ts";
 import { and, conditions, FACETS, type Filters, filters, number, source } from "./filters.ts";
 import { count, countOf, search } from "./query.ts";
@@ -85,7 +85,7 @@ export function routes(app: FastifyInstance) {
     const [items, total, advert] = await Promise.all([
       search(db, input, Math.min(take, most - after), after, [], undefined, counted),
       counted,
-      after === 0 ? pickAdvert(db, input.intent, input.locality) : null,
+      after === 0 ? advertFor(db, { from: source(), where: and(conditions(input)), localities: input.locality }) : null,
     ]);
     const more = total > most;
     return {
