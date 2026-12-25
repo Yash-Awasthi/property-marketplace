@@ -5,6 +5,7 @@ import { env } from "../src/env.ts";
 import { SESSION_COOKIE } from "../src/http.ts";
 import { announce, checkSessions } from "../src/live.ts";
 import { type Client, socketFrom, startTest, type Test } from "./help.ts";
+import { maker } from "./make.ts";
 
 let t: Test;
 beforeAll(async () => {
@@ -160,3 +161,27 @@ test("after the listening connection is lost, pages come back and events arrive 
   await expect.poll(() => of(back, "visit.changed").length).toBe(1);
   back.socket.terminate();
 }, 30_000);
+
+test("two quick messages keep their order", async () => {
+  const seller = await t.signIn("Order seller");
+  const buyer = await t.signIn("Order buyer");
+  const make = maker(t);
+  const { offerId } = await make.live(seller);
+  const chat = await buyer.post(`/offers/${offerId}/conversations`, {
+    message: { id: crypto.randomUUID(), body: "Hello" },
+  });
+  const tab = await live(buyer);
+  await allReady([tab]);
+  const bodies = ["One", "Two", "Three", "Four"];
+  for (const body of bodies) {
+    const message = { id: crypto.randomUUID(), body };
+    tab.send({ type: "message.send", conversationId: chat.body.id, message });
+  }
+  await expect.poll(() => of(tab, "message.saved").length, { timeout: 10_000 }).toBe(bodies.length);
+  const { rows } = await t.owner.query("select body from message where conversation_id = $1 order by sequence", [
+    chat.body.id,
+  ]);
+  expect(rows.map((row) => row.body)).toEqual(["Hello", ...bodies]);
+  tab.socket.terminate();
+  await make.stop();
+});
