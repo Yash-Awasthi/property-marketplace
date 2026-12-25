@@ -7,9 +7,7 @@ import { isLanguage, type Language } from "@/lib/site";
 import type { PageData } from "./shown";
 import { type Distances, type History, isClosed, PropertyView, titleOf } from "./view";
 
-const find = cache((id: string, lang: Language) =>
-  loadOrNull<PageData>(`/properties/${encodeURIComponent(id)}`, lang, true),
-);
+const find = cache((id: string, lang: Language) => loadOrNull<PageData>(`/properties/${encodeURIComponent(id)}`, lang));
 
 export async function generateMetadata({ params }: PageProps<"/[lang]/property/[id]">): Promise<Metadata> {
   const { lang, id } = await params;

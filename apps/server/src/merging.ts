@@ -3,6 +3,7 @@ import { now, sql, type Trx } from "./db.ts";
 import type { PropertyStatus } from "./db-types.ts";
 import { AppError } from "./errors.ts";
 import { announce } from "./live.ts";
+import { publicChanged } from "./public-change.ts";
 import { evaluateOffer } from "./publishing.ts";
 
 /** Rows that only name the property. History (audit, property_change, property_merge) stays where it was written. */
@@ -63,6 +64,7 @@ async function announceBoth(trx: Trx, ids: string[]) {
   for (const propertyId of ids) {
     await announce(trx, { type: "offer.changed", property: propertyId, data: { propertyId } });
   }
+  await publicChanged(trx, ids);
 }
 
 const waitingFor = (trx: Trx, propertyId: string) =>

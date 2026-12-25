@@ -5,6 +5,7 @@
 import { type Db, now, sql, type Trx } from "./db.ts";
 import { move, remove } from "./files.ts";
 import { notify } from "./notify.ts";
+import { sellerChanged } from "./public-change.ts";
 import { evaluateSeller, setStatus } from "./publishing.ts";
 import { RULES } from "./retention.ts";
 import { type AfterCommit, AWAY, addressesOf, edge, orSettle, removeMedia } from "./take-down.ts";
@@ -17,12 +18,14 @@ async function mediaOf(trx: Trx, accountId: string) {
 }
 
 /** A property page stays only while another seller has an approved offer there. */
-const closePages = (trx: Trx, accountId: string) =>
-  sql`update property p set public_until = now()
+async function closePages(trx: Trx, accountId: string) {
+  await sql`update property p set public_until = now()
     where p.id in (select property_id from offer where seller_id = ${accountId})
       and not exists (select 1 from offer o where o.property_id = p.id and o.seller_id <> ${accountId} and o.status = 'live')`.execute(
     trx,
   );
+  await sellerChanged(trx, accountId);
+}
 
 /** Call after delete_after is set, in the same transaction. */
 export async function hideAccount(trx: Trx, accountId: string): Promise<AfterCommit> {
@@ -50,6 +53,7 @@ async function keep(db: Db, requestId: string, accountId: string): Promise<void>
     await sql`update property set public_until = null
       where id in (select property_id from offer where seller_id = ${accountId})`.execute(trx);
     await evaluateSeller(trx, accountId);
+    await sellerChanged(trx, accountId);
     await trx.updateTable("dataRequest").set({ completedAt: now }).where("id", "=", requestId).execute();
     await notify(trx, accountId, "security", "deletion_cancelled", `kept:${requestId}`, {});
   });

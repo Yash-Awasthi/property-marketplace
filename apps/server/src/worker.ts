@@ -4,6 +4,7 @@ import { env } from "./env.ts";
 import { type Jobs, startJobs, stopJobs } from "./jobs.ts";
 import { notify } from "./notify.ts";
 import { processDocument, processMedia, readPhoto } from "./processing.ts";
+import { refreshPages } from "./public-change.ts";
 import { stopReading } from "./read-text.ts";
 import { schedule } from "./schedule.ts";
 import { switches } from "./settings.ts";
@@ -70,6 +71,16 @@ if (import.meta.main) {
   await handle("message.notify", { together: 2, batchSize: 100 }, (data) => notifyMessage(db, data));
   await handle("edge.purge", { together: 1 }, ({ addresses }) => callEdge(addresses));
   await handle("files.settle", { together: 1 }, (data) => settleFiles(db, data));
+  if (handles(env.WORKER_PART, "pages.refresh")) {
+    // Waiting names go in one call.
+    const options = { batchSize: 100, pollingIntervalSeconds: 1 };
+    await boss.work<Jobs["pages.refresh"]>("pages.refresh", options, async (jobs) => {
+      await refreshPages(
+        db,
+        jobs.flatMap((job) => job.data.names),
+      );
+    });
+  }
 
   const clock = schedule(db, TASKS);
   let timer: NodeJS.Timeout | undefined;

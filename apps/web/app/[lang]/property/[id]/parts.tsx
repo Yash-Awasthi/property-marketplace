@@ -86,6 +86,13 @@ export function Save({ lang, id, saved }: { lang: Language; id: string; saved: b
   const t = pick(lang);
   const [on, setOn] = useState(saved);
   const { busy, error, run } = useAction();
+  // The page is the same for everyone, so the browser asks what is the reader's own. It also counts the view.
+  useEffect(() => {
+    api<{ saved: boolean }>(`/properties/${id}/mine`).then(
+      (mine) => setOn(mine.saved),
+      () => {},
+    );
+  }, [id]);
   return (
     <>
       <button

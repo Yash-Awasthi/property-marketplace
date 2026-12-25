@@ -5,6 +5,7 @@ import { now, sql, type Trx } from "../../db.ts";
 import { AppError } from "../../errors.ts";
 import { change, idParam, type Person, staff } from "../../http.ts";
 import { notify } from "../../notify.ts";
+import { sellerChanged } from "../../public-change.ts";
 import { evaluateOffer, setStatus } from "../../publishing.ts";
 import { rulesFor } from "../../state-rules.ts";
 import { type AfterCommit, bringBackMedia, hideMedia, removeMedia } from "../../take-down.ts";
@@ -403,6 +404,7 @@ function reviewActions(app: FastifyInstance) {
         })
         .where("id", "=", id)
         .execute();
+      await sellerChanged(trx, review.subjectId);
       if (hide) {
         await notify(trx, review.authorId, "offers", "review_hidden", `review:${id}:${Date.now()}`, { reviewId: id });
       }
