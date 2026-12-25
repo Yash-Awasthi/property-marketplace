@@ -95,6 +95,12 @@ export default async function CommercialPage({ params }: PageProps<"/[lang]/comm
       ))}
       <section className={ui.section}>
         <h2>{t("Ask before leasing", "लीज़ से पहले पूछें")}</h2>
+        <p>
+          {t(
+            "Each listing shows these facts and says where one is not given. The rent for each square foot is worked out for every kind of area that is known.",
+            "हर लिस्टिंग ये बातें दिखाती है और जो नहीं बताई गई, वह भी लिखती है। प्रति वर्ग फुट किराया हर बताए गए प्रकार के क्षेत्रफल पर निकाला जाता है।",
+          )}
+        </p>
         <ul className={styles.prose}>
           {checks.map((check) => (
             <li key={check}>{check}</li>

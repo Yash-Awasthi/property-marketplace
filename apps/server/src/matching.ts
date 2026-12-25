@@ -32,6 +32,11 @@ export const PROPERTY_TYPES = [
 ] as const satisfies PropertyType[];
 
 const short = z.string().trim().min(1).max(60);
+const sqftGiven = z
+  .number()
+  .positive()
+  .max(1e7)
+  .transform((value) => Math.round(value * 100) / 100);
 const point = z.tuple([z.number().min(68).max(98), z.number().min(6).max(38)]);
 
 export const propertyFacts = z.strictObject({
@@ -51,6 +56,16 @@ export const propertyFacts = z.strictObject({
   readyBy: z.iso.date().optional(),
   totalUnits: z.int().min(1).max(100_000).optional(),
   noReraReason: z.string().trim().min(10).max(500).optional(),
+  /** For shops, offices and whole buildings. Which area the size above is, because a rent for each square foot depends on it. */
+  areaKind: z.enum(["carpet", "built_up", "super_built_up"]).optional(),
+  carpetSqft: sqftGiven.optional(),
+  builtUpSqft: sqftGiven.optional(),
+  floorPlateSqft: sqftGiven.optional(),
+  powerKw: z.number().min(0).max(100_000).optional(),
+  lifts: z.int().min(0).max(200).optional(),
+  fireApproval: z.boolean().optional(),
+  fitOut: z.enum(["bare_shell", "warm_shell", "fitted"]).optional(),
+  formerUse: z.enum(["shop", "office", "food", "clinic", "school", "storage", "workshop", "never_used"]).optional(),
 });
 
 const identityInput = z.strictObject({
@@ -104,6 +119,15 @@ export const propertyInput = z
     const { identity } = input;
     if (input.projectId && !UNITS.has(input.type)) {
       need("projectId", "wrong_choice", "Only a flat or a shop belongs to a project");
+    }
+    const { carpetSqft, builtUpSqft } = input.details;
+    if (carpetSqft && builtUpSqft && carpetSqft > builtUpSqft) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["details", "carpetSqft"],
+        message: "The carpet area is not more than the built-up area",
+        params: { code: "too_large", values: { most: builtUpSqft } },
+      });
     }
     if (LAND.has(input.type)) {
       if (!identity.khasra && !identity.ulpin) {

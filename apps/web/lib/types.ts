@@ -103,6 +103,8 @@ export interface Seller {
   brokeragePaise: number | null;
   availableFrom: string | null;
   noticePeriodDays: number | null;
+  lockInMonths: number | null;
+  yearlyIncreasePercent: number | null;
   description: string;
   updatedAt: string;
   availabilityConfirmedAt: string;
@@ -209,6 +211,8 @@ export interface OwnOffer {
   brokeragePaise: number | null;
   availableFrom: string | null;
   noticePeriodDays: number | null;
+  lockInMonths: number | null;
+  yearlyIncreasePercent: number | null;
   description: string;
   tribalLand: string | null;
   closedReason: string | null;

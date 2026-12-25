@@ -199,7 +199,7 @@ export const DOWNLOAD: Record<keyof DB, Part> = {
   offer: give(
     "offers",
     `r.id, r.property_id, r.intent, r.seller_role, r.status, r.closed_reason, r.description, r.price_paise,
-     r.deposit_paise, r.maintenance_paise, r.brokerage_paise, r.available_from, r.notice_period_days,
+     r.deposit_paise, r.maintenance_paise, r.brokerage_paise, r.available_from, r.notice_period_days, r.lock_in_months, r.yearly_increase_percent,
      r.public_place_agreed_at, r.published_at, r.created_at, r.updated_at`,
     own("seller_id"),
   ),

@@ -92,15 +92,20 @@ const OPTIONS: Record<string, string[]> = {
   facing: ["n", "ne", "e", "se", "s", "sw", "w", "nw"],
   water: ["municipal", "borewell", "both", "none"],
   furnishing: ["none", "part", "full"],
+  areaKind: ["carpet", "built_up", "super_built_up"],
+  fitOut: ["bare_shell", "warm_shell", "fitted"],
+  formerUse: ["shop", "office", "food", "clinic", "school", "storage", "workshop", "never_used"],
 };
+const AREAS = ["areaKind", "carpetSqft", "builtUpSqft", "floorPlateSqft"];
+const BUSINESS = ["powerKw", "lifts", "fireApproval", "fitOut", "formerUse"];
 const FACTS: Record<string, string[]> = {
   plot: ["landUse", "diverted", "partOfKhasra", "roadWidthFt", "facing", "water", "electricity"],
   farmland: ["landUse", "diverted", "partOfKhasra", "roadWidthFt", "water", "electricity"],
   project: ["totalUnits", "readyBy", "noReraReason"],
   home: ["bathrooms", "totalFloors", "furnishing", "builtYear", "parking", "facing", "water", "electricity"],
   flat: ["bathrooms", "floor", "totalFloors", "furnishing", "builtYear", "parking", "facing", "water"],
-  building: ["totalFloors", "builtYear", "parking", "water", "electricity"],
-  commercial_unit: ["floor", "totalFloors", "furnishing", "builtYear", "parking", "electricity"],
+  building: [...AREAS, "totalFloors", "builtYear", "parking", ...BUSINESS, "water", "electricity"],
+  commercial_unit: [...AREAS, "floor", "totalFloors", "furnishing", "builtYear", "parking", ...BUSINESS, "electricity"],
 };
 
 /** The version of the text beside the box. The server knows it as settings.publicPlaceText. */

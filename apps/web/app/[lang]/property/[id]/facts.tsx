@@ -1,4 +1,5 @@
 import ui from "@/components/ui.module.css";
+import { BUSINESS_FACTS, isBusiness, ratesOf } from "@/lib/commercial";
 import { area, day, money } from "@/lib/format";
 import type { Language } from "@/lib/site";
 import { factName, factValue, pick } from "@/lib/text";
@@ -11,10 +12,12 @@ export function KeyFacts({
   property,
   lang,
   forSale,
+  forRent,
 }: {
   property: PageData;
   lang: Language;
   forSale: { low: number; high: number } | undefined;
+  forRent?: { low: number; high: number } | undefined;
 }) {
   const t = pick(lang);
   const perSqft = (paise: number) => money(Math.round(paise / property.areaSqft / 100) * 100, lang, true);
@@ -22,7 +25,25 @@ export function KeyFacts({
     [t("Area", "क्षेत्रफल"), area(property.areaSqft, lang, property.type === "farmland")],
   ];
   // A project has one starting price and the area of the whole site.
-  if (forSale && property.areaSqft > 0 && property.type !== "project") {
+  const business = isBusiness(property.type);
+  for (const [price, rent] of business
+    ? ([
+        [forRent, true],
+        [forSale, false],
+      ] as const)
+    : []) {
+    for (const rate of price ? ratesOf(price, property.areaSqft, property.details) : []) {
+      const each = (paise: number) => money(Math.round(paise / 100) * 100, lang, true);
+      const on = rate.kind ? factValue(lang, rate.kind) : t("kind of area not given", "क्षेत्रफल का प्रकार नहीं बताया");
+      keyFacts.push([
+        rent
+          ? t(`Rent a sq ft, ${on}`, `प्रति वर्ग फुट किराया, ${on}`)
+          : t(`Price a sq ft, ${on}`, `प्रति वर्ग फुट कीमत, ${on}`),
+        rate.low === rate.high ? each(rate.low) : `${each(rate.low)} - ${each(rate.high)}`,
+      ]);
+    }
+  }
+  if (forSale && property.areaSqft > 0 && property.type !== "project" && !business) {
     const { low, high } = forSale;
     keyFacts.push([
       t("Price per sq ft", "प्रति वर्ग फुट कीमत"),
@@ -53,6 +74,8 @@ export function Facts({ property, lang }: { property: PageData; lang: Language }
   const notGiven = t("Not given", "नहीं बताया");
   const { demonstration: _demonstration, area: _area, ...details } = property.details;
   const { landUse, roadWidthFt, ...rest } = details;
+  const business = isBusiness(property.type);
+  const missing = business ? BUSINESS_FACTS.filter((key) => details[key] === undefined) : [];
   const feet = (value: unknown) => `${value} ${t("ft", "फुट")}`;
   // Land always shows these three in this order, so that a gap is seen.
   const ofLand: [string, string][] = land
@@ -94,6 +117,8 @@ export function Facts({ property, lang }: { property: PageData; lang: Language }
           ? feet(value)
           : factValue(lang, String(value)),
     ]),
+    // A business sees every gap, because each of these can stop it from using the place.
+    ...missing.map((key): [string, string] => [factName(lang, key), notGiven]),
   ];
   return (
     <section className={ui.section} id="facts">
@@ -113,7 +138,7 @@ export function Facts({ property, lang }: { property: PageData; lang: Language }
           </div>
         ))}
       </dl>
-      {ofLand.some(([, value]) => value === notGiven) && (
+      {(missing.length > 0 || ofLand.some(([, value]) => value === notGiven)) && (
         <p className={ui.help}>
           {t(
             "Not given means no seller has said. It does not mean yes or no. Check it on the ground.",
