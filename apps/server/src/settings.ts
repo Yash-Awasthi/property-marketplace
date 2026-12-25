@@ -51,6 +51,12 @@ export const settings = {
   unusedFileDays: 7,
   /** Of one hourly run that deletes old data. */
   retentionMinutes: 5,
+  /** The prepared rows of the search: how many changes the worker takes at once, and how late they may be. */
+  searchRows: { group: 500, lateSeconds: 10 },
+  /** How long a public page may be kept, and how soon a removed one must be gone. */
+  publicPage: { keepSeconds: 300, goneSeconds: 10 },
+  /** The longest random wait before a browser asks for a live connection again. */
+  liveBackSeconds: 60,
   screening: { firstPictures: 10, videoFrameSeconds: 5 },
   closedPageDays: 90,
   mapPoints: 200,
@@ -103,6 +109,10 @@ export const switches = {
   /** Sends every new picture to a person instead of the model. */
   peopleLookFirst: false,
   publishedOrder: true,
+  /** Off: the search reads the offers themselves, as before the prepared rows. */
+  searchRows: true,
+  /** Off: every visit to a public page asks the API. */
+  publicPages: true,
   jobAvailability: true,
   jobAlerts: true,
   jobSignals: true,

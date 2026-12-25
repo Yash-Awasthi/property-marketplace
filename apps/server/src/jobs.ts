@@ -12,6 +12,8 @@ export interface Jobs {
   "photo.read": { mediaId: string };
   "document.process": { documentId: string };
   "message.notify": { conversationId: string; sequence: number };
+  /** Tells the website which kept pages are out of date, by the names it gave them. */
+  "pages.refresh": { names: string[] };
 }
 
 const usual = { retryLimit: 5, retryDelay: 5, retryBackoff: true, expireInSeconds: 300 };
@@ -23,6 +25,7 @@ const QUEUES = {
   "photo.read": long,
   "document.process": long,
   "message.notify": usual,
+  "pages.refresh": usual,
   clock: usual,
 };
 const LARGE = new Set(["video", "video_360", "model_3d"]);

@@ -1,0 +1,124 @@
+import { lock, sql, type Trx } from "./db.ts";
+import type { OfferIntent } from "./db-types.ts";
+import { and, conditions, published, source } from "./modules/search.ts";
+import { plain, soundKey } from "./names.ts";
+
+const INTENTS = ["sale", "rent"] as const;
+
+/** Each word as it is written, and after "~" its sound, so that both spellings of a name meet. */
+export function wordsOf(...texts: (string | null | undefined)[]): string[] {
+  const found = new Set<string>();
+  for (const text of texts) {
+    if (!text) continue;
+    const words = plain(text)
+      .toLowerCase()
+      .split(/[^\p{L}\p{M}\p{N}]+/u)
+      .filter(Boolean);
+    for (const word of words) found.add(word);
+    // The whole name too, because people write "Shankarnagar" for "Shankar Nagar".
+    for (const word of [...words, words.join("")]) {
+      const sound = soundKey(word);
+      if (sound.length > 1) found.add(`~${sound}`);
+    }
+  }
+  return [...found];
+}
+
+interface Facts {
+  propertyId: string;
+  placeNames: string[];
+  builders: string[] | null;
+  typedAddress: string;
+  projectName: string | null;
+  [column: string]: unknown;
+}
+
+/** The rows as the live search has them today. The same source, conditions and order, so the two cannot drift apart. */
+async function factsOf(trx: Trx, ids: string[], intent: OfferIntent) {
+  const input = { intent, sort: "best", within: 5 } as const;
+  const { rows } = await sql<Facts>`
+    with found as (
+      select o.property_id as id, min(o.price_paise) as low, max(o.price_paise) as high,
+        count(distinct o.seller_id)::int as sellers, max(o.availability_confirmed_at) as confirmed,
+        min(o.published_at) as published, min(p.area_sqft) as area,
+        min(seen.latitude) as latitude, min(seen.longitude) as longitude, bool_and(seen.exact) as exact_place,
+        jsonb_agg(jsonb_build_object('price', o.price_paise, 'role', o.seller_role, 'seller', o.seller_id,
+          'confirmed', o.availability_confirmed_at, 'published', o.published_at) order by o.price_paise, o.id)::text as offers
+      from ${source()}
+      where ${and(conditions(input))} and o.property_id = any(${ids}::uuid[])
+      group by o.property_id
+    ), ${published(input)}
+    select r.id as property_id, p.type, above.places, above.names as place_names, r.latitude, r.longitude, r.exact_place,
+      p.area_sqft, p.bedrooms, r.low, r.high, r.sellers, r.offers, r.confirmed, r.published, p.status = 'frozen' as frozen,
+      r.score as order_value, p.typed_address, p.project_name,
+      (select array_agg(distinct a.display_name) from offer o join account a on a.id = o.seller_id
+        where o.property_id = r.id and o.status = 'live' and o.seller_role = 'builder') as builders
+    from ranked r join property p on p.id = r.id
+    cross join lateral (
+      with recursive up as (
+        select l.id, l.parent_id, l.name_en, l.name_hi, l.aliases, 0 as step from locality l where l.id = p.locality_id
+        union all
+        select l.id, l.parent_id, l.name_en, l.name_hi, l.aliases, up.step + 1 from locality l join up on l.id = up.parent_id
+      )
+      select array_agg(id order by step) as places,
+        (select array_agg(name) from up, unnest(array[name_en, name_hi] || aliases) as name where name is not null) as names
+      from up
+    ) above`.execute(trx);
+  return rows;
+}
+
+/** Builds the rows of these properties again, and removes those that are no longer public. */
+export async function buildSearchRows(trx: Trx, ids: string[]): Promise<void> {
+  if (!ids.length) return;
+  // Of two builds at once the one that read first could save last.
+  await lock(trx, "search_rows");
+  for (const intent of INTENTS) {
+    const rows = await factsOf(trx, ids, intent);
+    const ready = rows.map(({ placeNames, builders, typedAddress, projectName, ...row }) => ({
+      ...row,
+      intent,
+      words: wordsOf(typedAddress, projectName, ...placeNames, ...(builders ?? [])),
+      builtAt: sql<Date>`now()`,
+    }));
+    await sql`
+      delete from search_row where intent = ${intent}::offer_intent and property_id = any(${ids}::uuid[])
+        and property_id <> all(${rows.map((row) => row.propertyId)}::uuid[])`.execute(trx);
+    if (!ready.length) continue;
+    await trx
+      .insertInto("searchRow")
+      // biome-ignore lint/suspicious/noExplicitAny: the columns come from the query above
+      .values(ready as any)
+      .onConflict((conflict) =>
+        conflict.columns(["propertyId", "intent"]).doUpdateSet((eb) => ({
+          type: eb.ref("excluded.type"),
+          places: eb.ref("excluded.places"),
+          latitude: eb.ref("excluded.latitude"),
+          longitude: eb.ref("excluded.longitude"),
+          exactPlace: eb.ref("excluded.exactPlace"),
+          areaSqft: eb.ref("excluded.areaSqft"),
+          bedrooms: eb.ref("excluded.bedrooms"),
+          low: eb.ref("excluded.low"),
+          high: eb.ref("excluded.high"),
+          sellers: eb.ref("excluded.sellers"),
+          offers: eb.ref("excluded.offers"),
+          confirmed: eb.ref("excluded.confirmed"),
+          published: eb.ref("excluded.published"),
+          frozen: eb.ref("excluded.frozen"),
+          orderValue: eb.ref("excluded.orderValue"),
+          words: eb.ref("excluded.words"),
+          builtAt: eb.ref("excluded.builtAt"),
+        })),
+      )
+      .execute();
+  }
+}
+
+/** Takes the oldest changes from the list and builds their rows. Returns how many changes it took. */
+export async function buildChanged(trx: Trx, most: number): Promise<number> {
+  const { rows } = await sql<{ propertyId: string }>`
+    delete from search_change where id in (
+      select id from search_change order by id limit ${most} for update skip locked
+    ) returning property_id`.execute(trx);
+  await buildSearchRows(trx, [...new Set(rows.map((row) => row.propertyId))]);
+  return rows.length;
+}

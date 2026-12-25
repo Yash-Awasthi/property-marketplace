@@ -365,6 +365,8 @@ export const RULES: Record<keyof DB, Rule> = {
   plan: { keep: TAX },
   propertyIdentity: { keep: "Finds the same property again. Without it, duplicates come back." },
   professional: { keep: "A business in our list, not a user." },
+  searchRow: { keep: "Made from public offers, and gone with them." },
+  searchChange: { always: true, parts: [{ due: sql`r.changed_at < now() - interval '2 days'` }] },
   locality: { keep: NOBODY },
   localityPrice: { keep: NOBODY },
   place: { keep: NOBODY },
