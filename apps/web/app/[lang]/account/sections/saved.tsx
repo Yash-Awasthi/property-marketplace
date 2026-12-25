@@ -5,9 +5,11 @@ import { PropertyCard } from "@/components/property-card";
 import ui from "@/components/ui.module.css";
 import { useAction, useLoad } from "@/components/use";
 import { api } from "@/lib/api";
+import { confirmedOn } from "@/lib/compare";
 import { pick } from "@/lib/text";
 import type { CompareCard } from "@/lib/types";
 import type { SectionProps } from "../[[...path]]/page";
+import { useShown } from "./more";
 
 interface SavedSearch {
   id: string;
@@ -31,6 +33,8 @@ export function Saved({ lang }: SectionProps) {
   const searches = useLoad<{ items: SavedSearch[] }>("/me/searches");
   const consents = useLoad<{ items: { purpose: string; given: boolean }[] }>("/me/consents");
   const { busy, error, run } = useAction();
+  const shownSearches = useShown(lang, searches.data?.items);
+  const shownHomes = useShown(lang, homes.data?.items);
   const silent =
     consents.data?.items.some((item) => item.purpose === "alerts" && !item.given) &&
     searches.data?.items.some((search) => search.frequency !== "off");
@@ -71,7 +75,7 @@ export function Saved({ lang }: SectionProps) {
           </div>
         )}
         <ul className={ui.items}>
-          {searches.data?.items.map((search) => (
+          {shownSearches.shown.map((search) => (
             <li key={search.id}>
               <a href={`/${lang}/search?${new URLSearchParams({ ...typed(search.filters), saved: search.id })}`}>
                 <strong>{search.name}</strong>
@@ -106,6 +110,7 @@ export function Saved({ lang }: SectionProps) {
             </li>
           ))}
         </ul>
+        {shownSearches.more}
       </section>
       <section className={ui.section}>
         <h2>{t("Properties", "संपत्तियाँ")}</h2>
@@ -113,28 +118,39 @@ export function Saved({ lang }: SectionProps) {
         {homes.data?.items.length === 0 && (
           <p>{t("Press “Save” on a property to keep it here.", "किसी संपत्ति को यहाँ रखने के लिए “सहेजें” दबाएँ।")}</p>
         )}
-        {homes.data?.items.map((item) => (
-          <PropertyCard
-            key={item.id}
-            lang={lang}
-            href={`/${lang}/property/${item.id}`}
-            type={item.type}
-            address={item.typedAddress}
-            place={(lang === "hi" && item.nameHi) || item.nameEn}
-            areaSqft={item.areaSqft}
-            bedrooms={item.bedrooms}
-            prices={[
-              ...(item.saleLow !== null ? [{ low: item.saleLow, high: item.saleHigh!, rent: false }] : []),
-              ...(item.rentLow !== null ? [{ low: item.rentLow, high: item.rentHigh!, rent: true }] : []),
-            ]}
-            sellers={item.sellers}
-            confirmed={item.confirmed}
-            frozen={item.frozen}
-            photo={item.photo}
-            photos={item.photos}
-            photoCount={item.photoCount}
-          />
+        {shownHomes.shown.map((item) => (
+          <div key={item.id}>
+            <PropertyCard
+              lang={lang}
+              href={`/${lang}/property/${item.id}`}
+              type={item.type}
+              address={item.typedAddress}
+              place={(lang === "hi" && item.nameHi) || item.nameEn}
+              areaSqft={item.areaSqft}
+              bedrooms={item.bedrooms}
+              prices={[
+                ...(item.saleLow !== null ? [{ low: item.saleLow, high: item.saleHigh!, rent: false }] : []),
+                ...(item.rentLow !== null ? [{ low: item.rentLow, high: item.rentHigh!, rent: true }] : []),
+              ]}
+              sellers={item.sellers}
+              confirmed={confirmedOn(item)}
+              frozen={item.frozen}
+              photo={item.photo}
+              photos={item.photos}
+              photoCount={item.photoCount}
+            />
+            <button
+              type="button"
+              className={`${ui.button} ${ui.danger}`}
+              disabled={busy}
+              onClick={() => act(`/me/saved/${item.id}`, "DELETE", homes.reload)}
+            >
+              {t("Remove", "हटाएँ")}
+              <span className={ui.hidden}> {item.typedAddress}</span>
+            </button>
+          </div>
         ))}
+        {shownHomes.more}
       </section>
     </>
   );
