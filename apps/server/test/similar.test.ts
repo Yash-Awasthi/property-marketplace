@@ -75,10 +75,10 @@ test("a saved property tells of a lower price once, and not of one that went up 
   const told = async (template: string) =>
     Number(
       (
-        await t.owner.query("select count(*) from notification where account_id = $1 and template = $2 and channel = 'site'", [
-          buyer.id,
-          template,
-        ])
+        await t.owner.query(
+          "select count(*) from notification where account_id = $1 and template = $2 and channel = 'site'",
+          [buyer.id, template],
+        )
       ).rows[0].count,
     );
   const run = async () => {
