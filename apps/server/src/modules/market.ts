@@ -5,55 +5,30 @@ import { PROPERTY_TYPES } from "../matching.ts";
 import { settings } from "../settings.ts";
 import { askingRates, MINIMUM, QUARTILES, RATED } from "./insights.ts";
 import { insideOf } from "./places.ts";
-import { filters, fromRows, type Result, search } from "./search.ts";
-
-// Nothing frozen or merged is featured. Type counts match the search they link to, which labels frozen ones.
-const OPEN = sql`p.status = 'open'`;
-
-/** One condition, as the live search asks it and as the prepared rows do. */
-interface Extra {
-  live: RawBuilder<unknown>;
-  rows: RawBuilder<unknown>;
-}
+import { filters, type Result, search } from "./search.ts";
 
 const newest = (
   db: Db,
   query: { intent?: "sale" | "rent"; type?: string; locality?: string },
   take: number,
   skip = 0,
-  extra: Extra[] = [],
-) =>
-  search(
-    db,
-    filters.parse({ ...query, sort: "newest" }),
-    take,
-    skip,
-    [OPEN, ...extra.map((one) => one.live)],
-    [sql`not s.frozen`, ...extra.map((one) => one.rows)],
-  );
+  extra: RawBuilder<unknown>[] = [],
+  // Nothing frozen is featured, and rows never hold a merged property.
+) => search(db, filters.parse({ ...query, sort: "newest" }), take, skip, [sql`not s.frozen`, ...extra]);
 
-const readyBy = (now: boolean): Extra => {
+const readyBy = (now: boolean) => {
   const compare = sql.raw(now ? "<=" : ">");
-  const live = sql`p.details ->> 'readyBy' ${compare} current_date::text`;
-  return { live, rows: sql`exists (select 1 from property p where p.id = s.property_id and ${live})` };
+  return sql`exists (select 1 from property p where p.id = s.property_id
+    and p.details ->> 'readyBy' ${compare} current_date::text)`;
 };
 
 /** Places with most properties, and how many there are of each type. Counts every row, so an answer serves a while. */
 async function countAll(db: Db) {
-  const rows = await fromRows(db);
-  const found = rows
-    ? sql`select places[1] as locality_id, count(distinct property_id)::int as count,
-          min(low) filter (where intent = 'sale') as low
-        from search_row where not frozen group by 1`
-    : sql`select p.locality_id, count(distinct p.id)::int as count,
-          min(o.price_paise) filter (where o.intent = 'sale') as low
-        from offer o join property p on p.id = o.property_id where o.status = 'live' and ${OPEN} group by 1`;
-  const types = rows
-    ? sql<{ type: string; count: number }>`
-        select type, count(*)::int as count from search_row where intent = 'sale' group by type`
-    : sql<{ type: string; count: number }>`
-        select p.type, count(distinct p.id)::int as count from offer o join property p on p.id = o.property_id
-        where o.status = 'live' and o.intent = 'sale' and p.status <> 'merged' group by p.type`;
+  const found = sql`select places[1] as locality_id, count(distinct property_id)::int as count,
+      min(low) filter (where intent = 'sale') as low
+    from search_row where not frozen group by 1`;
+  const types = sql<{ type: string; count: number }>`
+    select type, count(*)::int as count from search_row where intent = 'sale' group by type`;
   return Promise.all([
     sql<{ id: string; nameEn: string; nameHi: string | null; count: number; low: number | null }>`
       select l.id, l.name_en, l.name_hi, f.count, f.low from (${found}) f join locality l on l.id = f.locality_id

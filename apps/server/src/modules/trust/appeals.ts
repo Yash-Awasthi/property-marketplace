@@ -8,6 +8,7 @@ import { change, idParam, staff } from "../../http.ts";
 import { notify } from "../../notify.ts";
 import { lift } from "../../standing.ts";
 import { ownOffer } from "../offers.ts";
+import { askSecondPerson } from "../staff/shared.ts";
 import { refuseClaimed } from "../staff.ts";
 import { findOwn, numberParam } from "./shared.ts";
 
@@ -235,10 +236,6 @@ async function undoStanding(trx: Trx, by: string, accountId: string, why: string
     .executeTakeFirst();
   if (account?.status === "restricted") await lift(trx, accountId, { actor: by, reason: why });
   if (account?.status !== "suspended") return undefined;
-  const asked = await trx
-    .insertInto("staffApproval")
-    .values({ action: "account.restore", subjectType: "account", subjectId: accountId, requestedBy: by, reason: why })
-    .returning("id")
-    .executeTakeFirstOrThrow();
+  const asked = await askSecondPerson(trx, { id: by }, "account.restore", "account", accountId, why);
   return asked.id;
 }

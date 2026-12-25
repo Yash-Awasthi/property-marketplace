@@ -1,14 +1,32 @@
 import { type Db, now, sql } from "../db.ts";
-import { filters, search } from "../modules/search.ts";
+import { and, type Filters, filters, rowConditions } from "../modules/search.ts";
 import { notify } from "../notify.ts";
-import { settings } from "../settings.ts";
 import { BATCH } from "./shared.ts";
+
+/** An alert says "100" when there are at least so many. */
+const MOST = 100;
+/** The clock gives this task five minutes. */
+const FOR_MS = 4 * 60_000;
+
+/** How many properties that match were published in this time and are still offered. */
+async function published(db: Db, input: Filters, since: Date, until: Date): Promise<number> {
+  const where = [...rowConditions(input), sql`s.latest > ${since}`, sql`s.latest <= ${until}`];
+  const { rows } = await sql<{ found: number }>`
+    select count(*)::int as found from (select 1 from search_row s where ${and(where)} limit ${MOST}) t`.execute(db);
+  return rows[0]!.found;
+}
 
 /**
  * At most one alert for each saved search in its chosen period, for what was published since the last look and is
  * still offered. A new seller of a known property counts too.
  */
 export async function sendSearchAlerts(db: Db): Promise<void> {
+  const end = Date.now() + FOR_MS;
+  let taken = BATCH;
+  while (taken === BATCH && Date.now() < end) taken = await sendGroup(db);
+}
+
+async function sendGroup(db: Db): Promise<number> {
   const due = await db
     .selectFrom("savedSearch")
     .innerJoin("account", "account.id", "savedSearch.accountId")
@@ -36,12 +54,7 @@ export async function sendSearchAlerts(db: Db): Promise<void> {
   for (const saved of due) {
     const input = filters.safeParse(saved.filters);
     const until = new Date(Math.max(saved.until.getTime(), saved.since.getTime()));
-    const fresh = input.success
-      ? await search(db, { ...input.data, sort: "newest" }, settings.searchMost, 0, [
-          sql`o.published_at > ${saved.since}`,
-          sql`o.published_at <= ${until}`,
-        ])
-      : [];
+    const count = input.success ? await published(db, input.data, saved.since, until) : 0;
     await db.transaction().execute(async (trx) => {
       const mine = await trx
         .updateTable("savedSearch")
@@ -51,12 +64,13 @@ export async function sendSearchAlerts(db: Db): Promise<void> {
         .where(sql<boolean>`date_trunc('milliseconds', last_sent_at) is not distinct from ${saved.lastSentAt}`)
         .returning("id")
         .executeTakeFirst();
-      if (mine && fresh.length) {
+      if (mine && count) {
         await notify(trx, saved.accountId, "alerts", "search_match", `search:${saved.id}:${saved.since.getTime()}`, {
           searchId: saved.id,
-          count: fresh.length,
+          count,
         });
       }
     });
   }
+  return due.length;
 }

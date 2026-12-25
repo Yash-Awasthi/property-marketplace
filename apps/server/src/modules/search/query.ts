@@ -1,10 +1,8 @@
-import { asSystem } from "../../acting.ts";
 import { type Db, type RawBuilder, sql } from "../../db.ts";
 import { metresBetween, type Point } from "../../geo.ts";
 import { settings } from "../../settings.ts";
-import { and, conditions, type Filters, source } from "./filters.ts";
-import { published, SORTS } from "./order.ts";
-import { fromRows, rowCount, rowPage, type Wanted } from "./rows.ts";
+import type { Filters } from "./filters.ts";
+import { rowCount, rowPage, type Wanted } from "./rows.ts";
 
 export interface Result {
   id: string;
@@ -57,73 +55,27 @@ export async function withPhotos<T extends { id: string }>(db: Db, cards: T[]) {
 
 type Found = Omit<Result, "photos" | "photoCount">;
 
-/**
- * One row per property, with its lowest and highest price and number of sellers. `extra` are further conditions on
- * offers `o` and properties `p`; without `rowExtra`, the same ones on prepared rows `s`, they are asked live.
- */
+/** One row per property, with its lowest and highest price and number of sellers. */
 export async function search(
   db: Db,
   input: Filters,
   take: number,
   skip: number,
+  /** Further conditions on rows `s`. */
   extra: RawBuilder<unknown>[] = [],
-  rowExtra?: RawBuilder<unknown>[],
   /** How many there are, if the caller counts them anyway. */
   total?: Promise<number>,
 ): Promise<Result[]> {
-  if ((rowExtra || !extra.length) && (await fromRows(db))) {
-    // Words are the one filter that can match next to nothing while the database expects plenty.
-    const few = input.words ? (await (total ?? count(db, input))) <= settings.searchMost : false;
-    const page = rowPage(input, take, skip, rowExtra ?? [], few) as RawBuilder<Found>;
-    const { rows } = await page.execute(db);
-    return withPhotos(db, rows);
-  }
-  const ranked =
-    input.sort !== "best"
-      ? sql`ranked as (select *, row_number() over (order by ${SORTS[input.sort]}) as rank from found)`
-      : published(input);
-  // The order counts the checks of the sellers, which are rows of theirs.
-  const { rows } = await asSystem(() =>
-    sql<Found>`
-    with found as (
-      select o.property_id as id, min(o.price_paise) as low, max(o.price_paise) as high,
-        count(distinct o.seller_id)::int as sellers, max(o.availability_confirmed_at) as confirmed,
-        min(o.published_at) as published, min(p.area_sqft) as area,
-        min(seen.latitude) as latitude, min(seen.longitude) as longitude, bool_and(seen.exact) as exact_place
-      from ${source()}
-      where ${and([...conditions(input), ...extra])}
-      group by o.property_id
-    ), ${ranked}
-    select r.id, p.type, p.typed_address, r.latitude, r.longitude, r.exact_place, p.area_sqft, p.bedrooms,
-      r.low, r.high, r.sellers, total.all_low, total.all_high, total.all_sellers,
-      r.confirmed, r.published, p.status = 'frozen' as frozen, l.name_en, l.name_hi, l.district,
-      (select m.variants from media m join offer o on o.id = m.offer_id
-        where o.property_id = r.id and o.status = 'live' and m.kind = 'photo' and m.state = 'ready'
-        order by m.position, m.id limit 1) as photo
-    from ranked r join property p on p.id = r.id join locality l on l.id = p.locality_id
-    cross join lateral (
-      select min(price_paise) as all_low, max(price_paise) as all_high, count(distinct seller_id)::int as all_sellers
-      from offer where property_id = r.id and status = 'live' and intent = ${input.intent}::offer_intent
-    ) total
-    order by r.rank
-    limit ${take} offset ${skip}`.execute(db),
-  );
+  // Words are the one filter that can match next to nothing while the database expects plenty.
+  const few = input.words ? (await (total ?? count(db, input))) <= settings.searchMost : false;
+  const page = rowPage(input, take, skip, extra, few) as RawBuilder<Found>;
+  const { rows } = await page.execute(db);
   return withPhotos(db, rows);
 }
 
 /** Stops counting at one more than can be listed. */
-export const countOf = (input: Wanted, rows: boolean) =>
-  rows
-    ? rowCount(input)
-    : sql<{ total: number }>`
-        select count(*)::int as total from (
-          select 1 from ${source()} where ${and(conditions(input))} group by o.property_id limit ${settings.searchMost + 1}
-        ) t`;
-
-/** Runs as the program, because the live conditions look at visits of our staff. Only a number comes back. */
 export async function count(db: Db, input: Wanted): Promise<number> {
-  const query = countOf(input, await fromRows(db));
-  const { rows } = await asSystem(() => query.execute(db));
+  const { rows } = await rowCount(input).execute(db);
   return rows[0]!.total;
 }
 

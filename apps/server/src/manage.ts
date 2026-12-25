@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import pg from "pg";
 import * as webpush from "web-push";
 import { backup, makeBackupKeys, restore } from "./backup.ts";
+import { buildAllSearch } from "./clock/search-row.ts";
 import { countOldData } from "./clock.ts";
 import { keyedHash } from "./crypto.ts";
 import { connect } from "./db.ts";
@@ -99,6 +100,10 @@ if (command === "keys") {
   await prepareJobs(ownerUrl());
   // Places and rules are added, but every state stays closed until an admin opens it.
   await seed(ownerUrl(), false);
+  // A server never starts with a half-filled search.
+  const db = connect(ownerUrl(), 1);
+  await buildAllSearch(db);
+  await db.destroy();
   console.log(`New migrations: ${applied.join(", ") || "none"}`);
 } else if (command === "admin") {
   // Every later role needs two people, so the server appoints until there are two.

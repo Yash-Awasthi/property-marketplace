@@ -22,10 +22,24 @@ export async function refuseOwnCase(trx: Trx, person: Person, accountId: string 
   if (own) throw new AppError("NOT_ALLOWED");
 }
 
-export const askSecondPerson = (trx: Trx, person: Person, action: string, type: string, id: string, why: string) =>
+/** One request waits for each action and thing. Asked again, the newer one takes its place. */
+export const askSecondPerson = (
+  trx: Trx,
+  person: { id: string },
+  action: string,
+  type: string,
+  id: string,
+  why: string,
+) =>
   trx
     .insertInto("staffApproval")
     .values({ action, subjectType: type, subjectId: id, requestedBy: person.id, reason: why })
+    .onConflict((conflict) =>
+      conflict
+        .columns(["action", "subjectId"])
+        .where("decision", "is", null)
+        .doUpdateSet({ requestedBy: person.id, reason: why, createdAt: sql`default`, endsAt: sql`default` }),
+    )
     .returning(["id", "action", "createdAt"])
     .executeTakeFirstOrThrow();
 

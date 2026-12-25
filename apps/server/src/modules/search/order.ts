@@ -9,7 +9,7 @@ import { type Filters, reach } from "./filters.ts";
 
 /** In order of weight. */
 export const FACTORS = [
-  { name: "closeness", weight: 35, policy: "How closely the property matches the search" },
+  { name: "closeness", weight: 35, policy: "How close it is to the point you chose, when you search near a place" },
   { name: "checks", weight: 30, policy: "Which checks have passed" },
   { name: "freshness", weight: 20, policy: "How recently availability was confirmed" },
   { name: "completeness", weight: 10, policy: "How complete the information is" },
@@ -28,17 +28,8 @@ export const OTHER_SORTS = {
 /** The order of the sellers of one property, as `sellersOf` gives it. */
 export const SELLER_ORDER = {
   keys: ["checks_passed", "availability_confirmed"],
-  policy: "First by checks passed, then by the latest update.",
+  policy: "First by checks passed, then by the latest confirmation that it is available.",
 } as const;
-
-/** Columns of the table `found`, one row for each property. Every order ends in the id, so pages do not overlap. */
-export const SORTS: Record<Exclude<Filters["sort"], "best">, RawBuilder<unknown>> = {
-  newest: sql`published desc, id desc`,
-  price_low: sql`low asc, id desc`,
-  price_high: sql`high desc, id desc`,
-  area_low: sql`area asc, id desc`,
-  area_high: sql`area desc, id desc`,
-};
 
 const weight = (name: (typeof FACTORS)[number]["name"]) =>
   sql`${FACTORS.find((factor) => factor.name === name)!.weight}::float8`;
@@ -105,7 +96,8 @@ export function published(input: Filters): RawBuilder<unknown> {
       select f.id, count(distinct coalesce(encode(m.sha256, 'hex'), m.id::text)) as photos from found f
       join offer o on o.property_id = f.id and o.status = 'live'
       join media m on m.offer_id = o.id
-      where m.kind = 'photo' and m.state = 'ready'
+      -- Photos taken by our staff say nothing about how complete the seller's information is.
+      where m.kind = 'photo' and m.state = 'ready' and m.added_by is null
       group by f.id
     ), scored as (
       select f.*,

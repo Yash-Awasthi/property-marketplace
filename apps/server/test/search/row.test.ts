@@ -85,7 +85,7 @@ test("the link of a map group lists what the group counts", async () => {
 test("when nothing fits, the filter that removes the most is named", async () => {
   const { body } = await t.client().get("/search?maxPrice=1&type=home");
   expect(body).toMatchObject({ total: 0, relax: { filter: "maxPrice" } });
-  expect((await t.client().get("/search?words=zzzz")).body).toMatchObject({ total: 0, relax: { filter: "words" } });
+  expect((await t.client().get("/search?words=zzzz")).body).toMatchObject({ total: 0, relax: null });
 });
 
 test("a search in words is understood with the places of the database", async () => {

@@ -18,7 +18,7 @@ We may hold a listing if its place and address do not match, its photos were use
 
 In order of weight:
 
-1. How closely the property matches the search.
+1. How close it is to the point you chose, when you search near a place.
 2. Which checks have passed.
 3. How recently availability was confirmed.
 4. How complete the information is.
@@ -28,7 +28,7 @@ You can also sort by price, area or date. Payment does not change this order.
 
 ## How sellers of one property are ordered
 
-First by checks passed, then by the latest update. Payment does not change this order.
+First by checks passed, then by the latest confirmation that it is available. Payment does not change this order.
 
 ## Advertising
 

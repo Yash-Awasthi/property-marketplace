@@ -50,7 +50,7 @@ const orderOf = (role: (typeof ROLES)[number]) => sql`(
     having count(*) > 0
   ) m) as ${sql.ref(`order_${role}`)}`;
 
-/** The rows as the live search has them today. The same source, conditions and order, so the two cannot drift apart. */
+/** What the rows of these properties say now, read from the offers themselves. */
 async function factsOf(trx: Trx, ids: string[], intent: OfferIntent) {
   const input = { intent, sort: "best", within: 5 } as const;
   const { rows } = await sql<Facts>`
