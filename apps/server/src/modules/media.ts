@@ -16,8 +16,7 @@ import { enqueue, mediaJob } from "../jobs.ts";
 import { notify } from "../notify.ts";
 import { StoreDown } from "../object-store.ts";
 import { leads, sellsAs } from "../office.ts";
-import { pageCount, pagePicture } from "../paper-pages.ts";
-import { readLater } from "../processing.ts";
+import { MOST_PAGES, pagePicture } from "../paper-pages.ts";
 import { offerChanged } from "../public-change.ts";
 import { evaluateOffer } from "../publishing.ts";
 import { showFiles } from "../screening.ts";
@@ -271,7 +270,6 @@ export async function media(app: FastifyInstance) {
         .where("media.id", "=", id)
         .select([
           "media.offerId",
-          "media.kind",
           "media.state",
           "media.screening",
           "media.variants",
@@ -310,7 +308,6 @@ export async function media(app: FastifyInstance) {
         .where("id", "=", id)
         .execute();
       if (passed) {
-        await readLater(trx, id, item.kind);
         await settleSoon(trx, id, addressesOf(item));
         files = () => quickly(() => showFiles(id, filesOf(item)));
       } else {
@@ -593,7 +590,7 @@ export async function media(app: FastifyInstance) {
         .selectFrom("document")
         .where("id", "=", id)
         .where("state", "=", "ready")
-        .select(["id", "accountId", "storageKey", "contentType"])
+        .select(["id", "accountId", "storageKey", "contentType", "pageCount"])
         .executeTakeFirst();
       if (!document) throw new AppError("NOT_FOUND");
       await audit(trx, person.id, "document.open", { type: "document", id }, null, {
@@ -608,12 +605,7 @@ export async function media(app: FastifyInstance) {
     const link = { url: `/v1/documents/${id}/file${query}`, seconds: LINK_SECONDS };
     if (document.accountId === person.id || document.contentType !== "application/pdf") return link;
     // A reviewer reads pictures of the pages. A file that cannot be drawn is still there to open.
-    const count = await load(document.storageKey)
-      .then((data) => pageCount(decryptFile(data)))
-      .catch((error) => {
-        request.log.warn({ err: error }, "paper not drawn");
-        return 0;
-      });
+    const count = Math.min(document.pageCount ?? 0, MOST_PAGES);
     const pages = Array.from({ length: count }, (_, index) => `/v1/documents/${id}/pages/${index + 1}${query}`);
     return count ? { ...link, pages } : link;
   });

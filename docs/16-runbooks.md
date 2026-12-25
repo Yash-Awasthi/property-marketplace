@@ -193,7 +193,7 @@ Tell: senior reviewer if the removal was ordered or urgent.
 The oldest job has waited over 10 minutes.
 
 1. `select name, count(*), min(start_after) from pgboss.job where state in ('created', 'retry') and start_after <= now() group by 1;`.
-2. Names ending in `.process` or `photo.read`: `systemctl restart marketplace-media`. Others: `systemctl restart marketplace-worker`.
+2. Names ending in `.process`: `systemctl restart marketplace-media`. Others: `systemctl restart marketplace-worker`.
 3. If it only grows after uploads, add a server with a media worker.
 
 Tell: nobody at night unless messages are waiting.

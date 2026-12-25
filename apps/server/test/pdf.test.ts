@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { deflateSync } from "node:zlib";
 import { afterAll, beforeAll, expect, test } from "vitest";
+import { pagePicture } from "../src/paper-pages.ts";
 import { inspect, readPdf } from "../src/pdf.ts";
 
 let folder: string;
@@ -107,6 +108,27 @@ test("the text is read and the pages are drawn in a process of its own", { timeo
   expect(found).toMatchObject({ problem: null, count: 1, unread: false });
   expect(found.text).toContain("Sale deed");
   expect(found.pages).toHaveLength(1);
+});
+
+test("a page that never finishes drawing is given up, and others are drawn", { timeout: 60_000 }, async () => {
+  // Nine forms, each drawing the next one ten times.
+  const form = (next: number) =>
+    stream(
+      `/Type/XObject/Subtype/Form/BBox[0 0 600 300]${next ? `/Resources<</XObject<</N ${next} 0 R>>>>` : ""}`,
+      Buffer.from(next ? "/N Do ".repeat(10) : "0 0 1 1 re f"),
+    );
+  const endless = pdf([
+    catalog(),
+    "<</Type/Pages/Kids[3 0 R]/Count 1>>",
+    "<</Type/Page/Parent 2 0 R/MediaBox[0 0 600 300]/Contents 4 0 R/Resources<</XObject<</N 5 0 R>>>>>>",
+    stream("", Buffer.from("/N Do")),
+    ...Array.from({ length: 9 }, (_, i) => form(i < 8 ? i + 6 : 0)),
+  ]);
+  const good = pdf([catalog(), ...rest()]);
+  const [never, drawn] = await Promise.all([pagePicture(endless, 1, 10_000), pagePicture(good, 1)]);
+  expect(never).toBeNull();
+  expect(drawn?.subarray(1, 4).toString()).toBe("PNG");
+  expect(await pagePicture(good, 2)).toBeNull();
 });
 
 test("too many pages, and a reading that takes too long", { timeout: 60_000 }, async () => {

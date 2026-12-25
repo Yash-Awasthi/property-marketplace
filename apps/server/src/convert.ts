@@ -1,7 +1,7 @@
 /** Starts media-worker.ts for one file, with limits, and reads what it made. */
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
-import { mkdtemp, open, readdir, readFile, rm } from "node:fs/promises";
+import { copyFile, mkdir, mkdtemp, open, readdir, readFile, rm } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -37,28 +37,37 @@ export const converter = {
   mostSeconds: 600,
   heic: { seconds: 90, bytes: 1.5 * 2 ** 30, pixels: 110_000_000 },
   video: { seconds: 1500, bytes: 2 * 2 ** 30, pixels: 40_000_000 },
+  scan: { seconds: 300, bytes: 2 * 2 ** 30 },
 };
 
 const WORKER = fileURLToPath(new URL("./media-worker.ts", import.meta.url));
 
 /** What the converter may open: itself, the file and its own folder. It has no network. */
 function rights(job: Job): string[] {
-  const library = job.task === "heic" ? [`${dirname(job.library)}/*`] : job.program.slice(1).filter(existsSync);
+  const library =
+    job.task === "heic"
+      ? [`${dirname(job.library)}/*`]
+      : job.task === "scan"
+        ? []
+        : job.program.slice(1).filter(existsSync);
+  // Only these two start a converter of their own.
+  const starts = job.task === "video" || job.task === "frames";
   const reads = [
     WORKER,
     join(dirname(WORKER), "media-watch.ts"),
+    join(dirname(WORKER), "scan-file.ts"),
     join(dirname(WORKER), "../package.json"),
     job.input,
     `${job.out}/*`,
     ...library,
     // The memory of the converter is read there.
-    ...(job.task === "heic" || process.platform !== "linux" ? [] : ["/proc/*"]),
+    ...(starts && process.platform === "linux" ? ["/proc/*"] : []),
   ];
   return [
     "--permission",
     ...reads.map((path) => `--allow-fs-read=${path}`),
     `--allow-fs-write=${job.out}/*`,
-    ...(job.task === "heic" ? [] : ["--allow-child-process"]),
+    ...(starts ? ["--allow-child-process"] : []),
   ];
 }
 
@@ -120,6 +129,16 @@ export function decodeHeic(input: string): Promise<Picture & { data: Buffer }> {
     const { pixels, ...most } = converter.heic;
     const made = await start({ task: "heic", input, out, library, mostPixels: pixels }, most);
     return { ...(made as Picture), data: await readFile(join(out, "picture.rgba")) };
+  });
+}
+
+/** Writes a 3D scan in our form to `to`. */
+export function convertScan(input: string, to: string): Promise<null> {
+  return inFolder(async (out) => {
+    await start({ task: "scan", input, out }, converter.scan);
+    await mkdir(dirname(to), { recursive: true });
+    await copyFile(join(out, "made", "scan.splat"), to);
+    return null;
   });
 }
 

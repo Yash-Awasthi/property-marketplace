@@ -23,7 +23,6 @@ test("the two kinds of worker share the queues and leave none out", () => {
   const queues = [
     "media.process",
     "video.process",
-    "photo.read",
     "document.process",
     "message.notify",
     "edge.purge",
