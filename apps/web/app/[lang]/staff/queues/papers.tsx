@@ -96,7 +96,7 @@ export function PaperRow({ lang, row, done }: { lang: Language; row: Row; done: 
   const passFail = passFailChoices(t);
   return (
     <>
-      <h2>{row.kind.replaceAll("_", " ")}</h2>
+      <h2>{row.paperName?.[lang] ?? row.kind.replaceAll("_", " ")}</h2>
       <Facts
         rows={[
           [t("Seller", "विक्रेता"), row.seller],

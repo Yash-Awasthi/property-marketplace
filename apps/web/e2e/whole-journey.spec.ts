@@ -11,15 +11,20 @@ import {
   newPerson,
   paper,
   pass,
+  pictures,
   publicPath,
   see,
   send,
   staffPage,
 } from "./people";
+import { bringForward } from "./stack";
 
 /** Those who offer a property, from sign-up to the end, in Hindi on a small phone with a slow network. */
 
-test.use({ actionTimeout: 45_000 });
+test.use({
+  actionTimeout: 45_000,
+  launchOptions: { args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"] },
+});
 
 for (const large of [false, true]) {
   test(`the owner of a house${large ? ", with text twice the size" : ""}`, async ({ browser }) => {
@@ -122,10 +127,8 @@ test("a builder with a project", async ({ browser }) => {
   await close(builder);
 });
 
-// A video call can be joined only from 15 minutes before a time that is at least 30 minutes ahead,
-// so land that needs one cannot become public here. The journey goes as far as a day allows.
-test("the seller of a plot, up to the booked video check", async ({ browser }) => {
-  test.setTimeout(480_000);
+test("the seller of a plot, with the video check and the visit", async ({ browser }) => {
+  test.setTimeout(600_000);
   const owner = await newPerson(browser, "मालिक");
   const { page } = owner;
   const { address, offerPath } = await list(page, "plot", "मालिक");
@@ -137,31 +140,60 @@ test("the seller of a plot, up to the booked video check", async ({ browser }) =
   await pass(browser, "verifications", [owner.name]);
   await pass(browser, "authority", [address]);
 
+  const book = async (queue: "live-video" | "site-visits", about: string) => {
+    await go(page, offerPath);
+    await page
+      .getByLabel("आपके लिए ठीक समय")
+      .first()
+      .fill(`${daysAhead(3)}T11:00`);
+    await page.getByRole("button", { name: "ये समय भेजें" }).first().click();
+    await see(page.getByText("हमारा इंतज़ार")).toBeVisible();
+    await fits(page);
+    const reviewer = await staffPage(browser, `/en/staff/${queue}`);
+    const row = reviewer.getByRole("listitem").filter({ hasText: about });
+    await row.getByRole("button", { name: /^Accept:/ }).click();
+    await see(row.getByRole("button", { name: /^Accept:/ })).toHaveCount(0);
+    return { reviewer, row };
+  };
+
   await go(page, offerPath);
   await see(page.getByText("वीडियो जाँच सही होने के बाद यह समय लें।")).toBeVisible();
-  await page.getByLabel("आपके लिए ठीक समय").fill(`${daysAhead(3)}T11:00`);
-  await page.getByRole("button", { name: "ये समय भेजें" }).click();
-  await see(page.getByText("हमारा इंतज़ार")).toBeVisible();
+  const video = await book("live-video", owner.name);
+  await go(page, offerPath);
+  await see(page.getByText(/तय समय से 15 मिनट पहले यह पेज खोलें/)).toBeVisible();
+  await bringForward(offerPath);
+  await go(page, offerPath);
+  await video.row.getByRole("button", { name: "Video call" }).click();
+  await page.getByRole("button", { name: "उठाएँ" }).click();
+  await see(page.getByRole("button", { name: "कॉल खत्म करें" })).toBeVisible();
   await fits(page);
+  for (const point of [/face matches/, /matches the pin/, /whole boundary/, /Nobody else/]) {
+    await video.row.getByLabel(point).check();
+  }
+  await video.row.getByLabel("Corners of the land seen (3 or more)").fill("4");
+  await video.row.getByLabel("Reason", { exact: true }).last().fill("The seller walked along the whole boundary.");
+  await video.row.getByRole("button", { name: "Pass", exact: true }).click();
+  await see(video.row).toHaveCount(0);
 
-  const reviewer = await staffPage(browser, "/en/staff/live-video");
-  const row = reviewer.getByRole("listitem").filter({ hasText: owner.name });
-  await row.getByRole("button", { name: /^Accept:/ }).click();
-  await see(row.getByRole("button", { name: /^Accept:/ })).toHaveCount(0);
+  const visit = await book("site-visits", address);
+  const [latitude, longitude] = /(\d+\.\d{5}),(\d+\.\d{5})/
+    .exec(await visit.row.innerText())!
+    .slice(1)
+    .map(Number);
+  await visit.reviewer.context().grantPermissions(["geolocation"]);
+  await visit.reviewer.context().setGeolocation({ latitude: latitude!, longitude: longitude!, accuracy: 8 });
+  await visit.row.getByRole("button", { name: "I am here: use my position" }).click();
+  await see(visit.row.getByText(/^Position read/)).toBeVisible();
+  await visit.row.getByLabel("Photos you took there (at least 2)").setInputFiles(await pictures(visit.reviewer, 2));
+  await see(visit.row.getByText("2 photos sent")).toBeVisible();
+  await visit.row.getByLabel("What you saw").fill("Stood at the gate. The corner stones are there.");
+  await visit.row.getByRole("button", { name: "Pass", exact: true }).click();
+  await see(visit.row).toHaveCount(0);
 
   await go(page, offerPath);
-  await see(page.getByText("समय तय", { exact: true })).toBeVisible();
-  await see(page.getByText(/तय समय से 15 मिनट पहले यह पेज खोलें/)).toBeVisible();
-  await expect(page.getByText("जाँच चल रही है").first()).toBeVisible();
+  const propertyPath = await publicPath(page);
+  await go(page, propertyPath);
+  await see(page.locator("main")).toContainText("₹45 लाख");
   await fits(page);
-
-  // The seller gives up: the appointment leaves the reviewer's list, and the offer is taken back.
-  await page.getByRole("button", { name: "रद्द करें", exact: true }).click();
-  await see(page.getByText("तय नहीं", { exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "वापस लें", exact: true }).click();
-  await see(page.getByRole("button", { name: "फिर खोलें" })).toBeVisible();
-  await reviewer.reload();
-  await see(reviewer.getByRole("heading", { level: 1 })).toBeVisible();
-  await expect(row).toHaveCount(0);
-  await close(owner, reviewer);
+  await close(owner, video.reviewer, visit.reviewer);
 });

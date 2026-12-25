@@ -188,30 +188,32 @@ async function saveTerms(page: Page) {
 }
 
 /** Pictures that nobody else has, so the check for copied photos stays quiet. */
-export async function addPhotos(page: Page) {
-  const made = await page.evaluate(() =>
-    [0, 1, 2].map(() => {
-      const canvas = document.createElement("canvas");
-      canvas.width = 1200;
-      canvas.height = 900;
-      const pen = canvas.getContext("2d")!;
-      for (let x = 0; x < 12; x++) {
-        for (let y = 0; y < 9; y++) {
-          pen.fillStyle = `hsl(${Math.random() * 360} 60% ${20 + Math.random() * 60}%)`;
-          pen.fillRect(x * 100, y * 100, 100, 100);
+export async function pictures(page: Page, count: number) {
+  const made = await page.evaluate(
+    (many) =>
+      Array.from({ length: many }, () => {
+        const canvas = document.createElement("canvas");
+        canvas.width = 1200;
+        canvas.height = 900;
+        const pen = canvas.getContext("2d")!;
+        for (let x = 0; x < 12; x++) {
+          for (let y = 0; y < 9; y++) {
+            pen.fillStyle = `hsl(${Math.random() * 360} 60% ${20 + Math.random() * 60}%)`;
+            pen.fillRect(x * 100, y * 100, 100, 100);
+          }
         }
-      }
-      return canvas.toDataURL("image/jpeg", 0.8).split(",")[1]!;
-    }),
+        return canvas.toDataURL("image/jpeg", 0.8).split(",")[1]!;
+      }),
+    count,
   );
-  await page.getByLabel("फ़ाइलें चुनें").setInputFiles(
-    made.map((data, index) => ({
-      name: `photo-${index}.jpg`,
-      mimeType: "image/jpeg",
-      buffer: Buffer.from(data, "base64"),
-    })),
-  );
+  return made.map((data, index) => ({
+    name: `photo-${index}.jpg`,
+    mimeType: "image/jpeg",
+    buffer: Buffer.from(data, "base64"),
+  }));
 }
+
+export const addPhotos = async (page: Page) => page.getByLabel("फ़ाइलें चुनें").setInputFiles(await pictures(page, 3));
 
 export async function send(page: Page) {
   const button = page.getByRole("button", { name: "जाँच के लिए भेजें" });

@@ -8,6 +8,7 @@ import { useAction, useLoad } from "@/components/use";
 import { api } from "@/lib/api";
 import { day, dayTime } from "@/lib/format";
 import type { Language } from "@/lib/site";
+import { actionName, subjectName } from "@/lib/staff-text";
 import { pick } from "@/lib/text";
 import { Decide } from "./decide";
 import { type Draft, missing, RuleFields, type RuleSet, ruleLines, toDraft, toVersion } from "./rule-fields";
@@ -360,10 +361,10 @@ export function Audit({ lang }: { lang: Language }) {
                   <td>{dayTime(entry.recordedAt, lang)}</td>
                   <td>{entry.actor ?? t("Program", "प्रोग्राम")}</td>
                   <td>
-                    {entry.action}
+                    {actionName(lang, entry.action)}
                     <br />
                     <small>
-                      {entry.subjectType} {entry.subjectId}
+                      {subjectName(lang, entry.subjectType)} {entry.subjectId}
                     </small>
                   </td>
                   <td>{entry.reason}</td>

@@ -328,6 +328,10 @@ const QUEUES: Record<string, Queue> = {
         .select([
           "offerPaper.id",
           "offerPaper.kind",
+          sql<{ en: string; hi: string } | null>`(select jsonb_build_object('en', p ->> 'en', 'hi', p ->> 'hi')
+            from state_rule_set r, jsonb_array_elements(r.rules -> 'papers') p
+            where r.state_code = property.state_code and p ->> 'kind' = offer_paper.kind
+            order by r.version desc limit 1)`.as("paperName"),
           "offerPaper.documentId",
           "offerPaper.createdAt as since",
           "offer.propertyId",

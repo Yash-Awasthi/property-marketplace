@@ -2,6 +2,7 @@
 
 import { Fragment, type ReactNode } from "react";
 import type { Language } from "@/lib/site";
+import { propertyPart } from "@/lib/staff-text";
 import { pick } from "@/lib/text";
 import { Decide } from "../decide";
 import { Facts, type Row } from "./complaints";

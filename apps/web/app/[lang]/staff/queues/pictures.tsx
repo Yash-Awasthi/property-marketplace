@@ -5,7 +5,7 @@ import ui from "@/components/ui.module.css";
 import { useLoad } from "@/components/use";
 import { dayTime } from "@/lib/format";
 import type { Language } from "@/lib/site";
-import { pick } from "@/lib/text";
+import { fileKind, photoLabel, pick } from "@/lib/text";
 import { Decide } from "../decide";
 
 interface Waits {
@@ -30,7 +30,7 @@ export function Pictures({ lang }: { lang: Language }) {
       <ul className={ui.items}>
         {data.items.map((item) => (
           <li key={item.id}>
-            <h2>{item.label ?? item.kind.replaceAll("_", " ")}</h2>
+            <h2>{item.label ? photoLabel(lang, item.label) : fileKind(lang, item.kind)}</h2>
             {item.screening === "doubtful" && (
               <p>{t("The automatic check was not sure.", "स्वचालित जाँच पक्की नहीं थी।")}</p>
             )}

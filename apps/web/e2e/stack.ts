@@ -2,6 +2,7 @@ import { type ChildProcess, fork } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { mkdirSync, openSync, readFileSync, rmdirSync, statSync, writeFileSync } from "node:fs";
 import { rm } from "node:fs/promises";
+import { createRequire } from "node:module";
 import { type AddressInfo, createServer, type Server } from "node:net";
 import { resolve } from "node:path";
 
@@ -27,6 +28,7 @@ export async function runStack(extra: Record<string, string> = {}, logFile = "te
   const unlock = await lockBuild();
   const restoreBuild = pointBuildAt(api!);
   process.env.E2E_URL = `http://localhost:${web}`;
+  process.env.E2E_DATABASE = `postgres://owner:dev-only@localhost:${database}/marketplace`;
   mkdirSync("test-results", { recursive: true });
   const log = openSync(logFile, "w");
   const child = fork("src/dev.ts", ["--built", "--fresh"], {
@@ -69,6 +71,21 @@ async function lockBuild() {
       if (since && Date.now() - since > 90_000) rmdirSync(lock);
       else await wait(500);
     }
+  }
+}
+
+/** Moves a booked time to now, for what may only happen near it. */
+export async function bringForward(offerPath: string) {
+  const { Client } = createRequire(resolve(server, "package.json"))("pg");
+  const client = new Client({ connectionString: process.env.E2E_DATABASE });
+  await client.connect();
+  try {
+    await client.query(
+      "update live_video_check set scheduled_at = now() where offer_id = $1 and accepted_at is not null",
+      [offerPath.split("/").at(-1)],
+    );
+  } finally {
+    await client.end();
   }
 }
 
