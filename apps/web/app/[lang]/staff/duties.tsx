@@ -5,19 +5,17 @@ import { Badge, Field, Problem, Waiting } from "@/components/forms";
 import ui from "@/components/ui.module.css";
 import { useAction, useLoad } from "@/components/use";
 import { api } from "@/lib/api";
-import { dayTime } from "@/lib/format";
+import { dayTime, fieldTime, typedTime } from "@/lib/format";
 import type { Language } from "@/lib/site";
 import { pick } from "@/lib/text";
 import { Decide } from "./decide";
 
 const HOUR = 3_600_000;
-/** What a date and time field shows for this moment, in the person's own time. */
-const localNow = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
-const iso = (local: string) => new Date(local).toISOString();
 const toneFor = (due: string) => (new Date(due).getTime() < Date.now() + HOUR ? "bad" : "wait");
 
 type Form = Record<string, string>;
-function useForm(first: Form) {
+function useForm(lang: Language, first: Form) {
+  const t = pick(lang);
   const [form, setForm] = useState(first);
   const set = (key: string, value: string) => setForm((old) => ({ ...old, [key]: value }));
   const text = (key: string, label: string, more: { type?: string; required?: boolean; help?: string } = {}) => (
@@ -60,6 +58,8 @@ function useForm(first: Form) {
       )}
     </Field>
   );
+  const moment = (key: string, label: string, required = true) =>
+    text(key, label, { type: "datetime-local", required, help: t("In India time", "भारतीय समय में") });
   const tick = (key: string, label: string) => (
     <label className={ui.tick}>
       <input
@@ -70,7 +70,7 @@ function useForm(first: Form) {
       <span>{label}</span>
     </label>
   );
-  return { form, setForm, text, long, choose, tick };
+  return { form, setForm, text, moment, long, choose, tick };
 }
 
 interface DataRequest {
@@ -153,11 +153,11 @@ export function Orders({ lang }: { lang: Language }) {
   const t = pick(lang);
   const [all, setAll] = useState(false);
   const { data, error, reload } = useLoad<{ items: Order[] }>(`/staff/orders?all=${all}`);
-  const { form, setForm, text, long, choose, tick } = useForm({
+  const { form, setForm, text, moment, long, choose, tick } = useForm(lang, {
     kind: "court",
     subjectType: "offer",
     keepSafe: "yes",
-    receivedAt: localNow(),
+    receivedAt: fieldTime(new Date()),
     hours: "3",
   });
   const { busy, error: fault, run } = useAction();
@@ -197,7 +197,7 @@ export function Orders({ lang }: { lang: Language }) {
           subjectId: form.subjectType === "other" ? null : form.subjectId?.trim(),
           secret: form.secret === "yes",
           keepSafe: form.keepSafe === "yes",
-          receivedAt: iso(form.receivedAt!),
+          receivedAt: typedTime(form.receivedAt!),
           hours: Number(form.hours),
         },
       });
@@ -275,7 +275,7 @@ export function Orders({ lang }: { lang: Language }) {
           {choose("kind", t("Sent by", "किसने भेजा"), kinds)}
           {text("authority", t("Name of the court or office", "अदालत या कार्यालय का नाम"))}
           {text("reference", t("Case or letter number", "केस या पत्र नंबर"))}
-          {text("receivedAt", t("Reached us at", "हमें कब मिला"), { type: "datetime-local" })}
+          {moment("receivedAt", t("Reached us at", "हमें कब मिला"))}
           {text("hours", t("Hours allowed", "कितने घंटे मिले"), { type: "number" })}
           {choose("subjectType", t("About", "किस बारे में"), subjects)}
           {form.subjectType !== "other" && text("subjectId", t("Its id", "उसकी आईडी"))}
@@ -329,6 +329,7 @@ interface Incident {
   certInDue: string;
   certInToldAt: string | null;
   boardDue: string;
+  boardToldAt: string | null;
   boardReportAt: string | null;
   messageEn: string | null;
   messageHi: string | null;
@@ -342,10 +343,10 @@ interface Incident {
 export function Incidents({ lang }: { lang: Language }) {
   const t = pick(lang);
   const { data, error, reload } = useLoad<{ items: Incident[] }>("/staff/incidents");
-  const { form, setForm, text, long, choose, tick } = useForm({
+  const { form, setForm, text, moment, long, choose, tick } = useForm(lang, {
     severity: "medium",
     personalData: "yes",
-    noticedAt: localNow(),
+    noticedAt: fieldTime(new Date()),
   });
   const { busy, error: fault, run } = useAction();
   const save = (event: FormEvent) => {
@@ -358,7 +359,7 @@ export function Incidents({ lang }: { lang: Language }) {
           whatHappened: form.whatHappened,
           severity: form.severity,
           personalData: form.personalData === "yes",
-          noticedAt: iso(form.noticedAt!),
+          noticedAt: typedTime(form.noticedAt!),
         },
       });
       setForm((old) => ({ ...old, title: "", whatHappened: "" }));
@@ -390,7 +391,7 @@ export function Incidents({ lang }: { lang: Language }) {
         {text("title", t("Short name", "छोटा नाम"))}
         {long("whatHappened", t("What is known so far", "अब तक क्या पता है"))}
         <div className={ui.two}>
-          {text("noticedAt", t("Noticed at", "कब पता चला"), { type: "datetime-local" })}
+          {moment("noticedAt", t("Noticed at", "कब पता चला"))}
           {choose("severity", t("How serious", "कितनी गंभीर"), [
             ["low", t("Low", "कम")],
             ["medium", t("Medium", "मध्यम")],
@@ -409,7 +410,7 @@ export function Incidents({ lang }: { lang: Language }) {
 
 function IncidentRow({ lang, incident, done }: { lang: Language; incident: Incident; done: () => void }) {
   const t = pick(lang);
-  const { form, text, long } = useForm({
+  const { form, text, moment, long } = useForm(lang, {
     messageEn: incident.messageEn ?? "",
     messageHi: incident.messageHi ?? "",
   });
@@ -426,6 +427,9 @@ function IncidentRow({ lang, incident, done }: { lang: Language; incident: Incid
     </button>
   );
   const now = () => new Date().toISOString();
+  /** People are sent the saved words, so nothing is sent while the boxes say something else. */
+  const unsaved =
+    form.messageEn!.trim() !== (incident.messageEn ?? "") || form.messageHi!.trim() !== (incident.messageHi ?? "");
   const report = (name: string, due: string, at: string | null) =>
     at ? (
       <Badge tone="good">
@@ -444,6 +448,11 @@ function IncidentRow({ lang, incident, done }: { lang: Language; incident: Incid
       <div className={ui.row}>
         {report("CERT-In", incident.certInDue, incident.certInToldAt)}
         {incident.personalData && report(t("Board", "बोर्ड"), incident.boardDue, incident.boardReportAt)}
+        {incident.boardToldAt && (
+          <Badge tone="good">
+            {t("Board, first message", "बोर्ड, पहला संदेश")}: {dayTime(incident.boardToldAt, lang)}
+          </Badge>
+        )}
         <Badge tone={incident.tellPeopleAt ? "good" : undefined}>
           {t(`${incident.told} of ${incident.people} people told`, `${incident.people} में से ${incident.told} को बताया`)}
         </Badge>
@@ -465,6 +474,11 @@ function IncidentRow({ lang, incident, done }: { lang: Language; incident: Incid
                 )}
               </>
             )}
+            {incident.personalData &&
+              !incident.boardToldAt &&
+              button(t("The Board was told now", "बोर्ड को अभी बताया"), () =>
+                send("PATCH", "", { boardToldAt: now() })(),
+              )}
             {incident.personalData && !incident.boardReportAt && (
               <>
                 {text("board", t("Board reference", "बोर्ड नंबर"), { required: false })}
@@ -484,12 +498,12 @@ function IncidentRow({ lang, incident, done }: { lang: Language; incident: Incid
                   send("PATCH", "", { messageEn: form.messageEn, messageHi: form.messageHi }),
                 )}
                 <div className={ui.two}>
-                  {text("from", t("Signed in from", "साइन इन, कब से"), { type: "datetime-local", required: false })}
-                  {text("to", t("Until", "कब तक"), { type: "datetime-local", required: false })}
+                  {moment("from", t("Signed in from", "साइन इन, कब से"), false)}
+                  {moment("to", t("Until", "कब तक"), false)}
                 </div>
                 {button(
                   t("Add everyone signed in then", "उस समय साइन इन सभी को जोड़ें"),
-                  () => send("POST", "/people", { from: iso(form.from!), to: iso(form.to!) })(),
+                  () => send("POST", "/people", { from: typedTime(form.from!), to: typedTime(form.to!) })(),
                   !form.from || !form.to,
                 )}
                 {text("ids", t("Or account ids, with commas", "या खातों की आईडी, कॉमा के साथ"), { required: false })}
@@ -504,10 +518,15 @@ function IncidentRow({ lang, incident, done }: { lang: Language; incident: Incid
                     })(),
                   !form.ids?.trim(),
                 )}
+                {unsaved && incident.people > 0 && (
+                  <p className={ui.help}>
+                    {t("Save the message before you tell people.", "लोगों को बताने से पहले संदेश सहेजें।")}
+                  </p>
+                )}
                 <button
                   type="button"
                   className={ui.button}
-                  disabled={busy || !incident.people || !incident.messageEn || !incident.messageHi}
+                  disabled={busy || unsaved || !incident.people || !incident.messageEn || !incident.messageHi}
                   onClick={send("POST", "/tell", {})}
                 >
                   {t(`Tell ${incident.people} people now`, `${incident.people} लोगों को अभी बताएँ`)}
@@ -531,6 +550,7 @@ function IncidentRow({ lang, incident, done }: { lang: Language; incident: Incid
 }
 
 interface SecurityEvent {
+  id: string;
   kind: string;
   address: string | null;
   device: string | null;
@@ -539,9 +559,19 @@ interface SecurityEvent {
 
 export function SecurityLog({ lang }: { lang: Language }) {
   const t = pick(lang);
-  const { form, text } = useForm({});
-  const [items, setItems] = useState<SecurityEvent[] | null>(null);
+  const { form, text } = useForm(lang, {});
+  /** `asked` belongs to the list on the page, whatever is typed in the form since. */
+  const [log, setLog] = useState<{ asked: object; items: SecurityEvent[]; next: string | null } | null>(null);
   const { busy, error, run } = useAction();
+  const load = (asked: object, before: SecurityEvent[] = [], next?: string) =>
+    run(async () => {
+      const body = { ...asked, ...(next && { before: next }) };
+      const page = await api<{ items: SecurityEvent[]; next: string | null }>("/staff/security-events", {
+        method: "POST",
+        body,
+      });
+      setLog({ asked, items: [...before, ...page.items], next: page.next });
+    });
   const names: Record<string, string> = {
     sign_in: t("Signed in", "साइन इन"),
     sign_out: t("Signed out", "साइन आउट"),
@@ -560,10 +590,7 @@ export function SecurityLog({ lang }: { lang: Language }) {
         className={ui.stack}
         onSubmit={(event) => {
           event.preventDefault();
-          run(async () => {
-            const body = { accountId: form.accountId?.trim(), reason: form.reason };
-            setItems((await api<{ items: SecurityEvent[] }>("/staff/security-events", { method: "POST", body })).items);
-          });
+          load({ accountId: form.accountId?.trim(), reason: form.reason });
         }}
       >
         <div className={ui.two}>
@@ -575,11 +602,11 @@ export function SecurityLog({ lang }: { lang: Language }) {
           {t("Show a year of events", "एक साल की घटनाएँ दिखाएँ")}
         </button>
       </form>
-      {items && (
+      {log && (
         <ul className={ui.items} aria-live="polite">
-          {items.length === 0 && <li>{t("Nothing is recorded.", "कुछ दर्ज नहीं है।")}</li>}
-          {items.map((item) => (
-            <li key={`${item.recordedAt}${item.kind}`}>
+          {log.items.length === 0 && <li>{t("Nothing is recorded.", "कुछ दर्ज नहीं है।")}</li>}
+          {log.items.map((item) => (
+            <li key={item.id}>
               <strong>{names[item.kind] ?? item.kind}</strong>, {dayTime(item.recordedAt, lang)}
               <p className={ui.help}>
                 {item.address}. {item.device}
@@ -587,6 +614,16 @@ export function SecurityLog({ lang }: { lang: Language }) {
             </li>
           ))}
         </ul>
+      )}
+      {log?.next && (
+        <button
+          type="button"
+          className={`${ui.button} ${ui.quiet}`}
+          disabled={busy}
+          onClick={() => load(log.asked, log.items, log.next!)}
+        >
+          {t("Show older events", "पुरानी घटनाएँ दिखाएँ")}
+        </button>
       )}
     </>
   );

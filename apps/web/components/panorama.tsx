@@ -91,9 +91,7 @@ export function Panorama({ rooms, video, lang }: { rooms: Room[]; video?: boolea
         element.height = height;
       }
       gl.viewport(0, 0, width, height);
-      if (source instanceof HTMLVideoElement) {
-        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, source);
-      }
+      if (source instanceof HTMLVideoElement && !fill(source)) return;
       place("yaw", view.current.yaw * RADIANS);
       place("pitch", view.current.pitch * RADIANS);
       place("zoom", view.current.zoom);
@@ -107,10 +105,22 @@ export function Panorama({ rooms, video, lang }: { rooms: Room[]; video?: boolea
     redraw.current = ask;
 
     const settle = (ok: boolean) => setLoaded({ src: room.src, ok });
+    /** The browser refuses a picture of another address that does not allow this site to read it. */
+    const fill = (picture: HTMLImageElement | HTMLVideoElement) => {
+      try {
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, picture);
+        return true;
+      } catch {
+        source = null;
+        settle(false);
+        return false;
+      }
+    };
     let stop = () => {};
     if (video) {
       const clip = document.createElement("video");
       const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+      clip.crossOrigin = "anonymous";
       clip.src = room.src;
       clip.loop = true;
       clip.muted = true;
@@ -144,12 +154,13 @@ export function Panorama({ rooms, video, lang }: { rooms: Room[]; video?: boolea
     } else {
       const image = new Image();
       image.onload = () => {
+        if (!fill(image)) return;
         source = image;
-        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, image);
         settle(true);
         ask();
       };
       image.onerror = () => settle(false);
+      image.crossOrigin = "anonymous";
       image.src = room.src;
       stop = () => {
         image.onload = image.onerror = null;

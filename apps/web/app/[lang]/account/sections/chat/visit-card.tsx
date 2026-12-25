@@ -5,13 +5,10 @@ import { Badge, Problem, toneOf } from "@/components/forms";
 import ui from "@/components/ui.module.css";
 import { useAction, useLoad } from "@/components/use";
 import { api } from "@/lib/api";
-import { dayTime } from "@/lib/format";
+import { dayTime, fieldTime, typedTime } from "@/lib/format";
 import type { Language } from "@/lib/site";
 import { pick, statusName } from "@/lib/text";
 import type { Conversation, Visit } from "@/lib/types";
-
-const localTime = (date: Date) =>
-  new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
 
 const begun = (visit: Visit) => Date.parse(visit.startsAt) <= Date.now();
 const open = (visit: Visit) => visit.status === "proposed" || visit.status === "confirmed";
@@ -245,7 +242,7 @@ export function VisitBox({
           className={ui.stack}
           onSubmit={(event) => {
             event.preventDefault();
-            const startsAt = new Date(at).toISOString();
+            const startsAt = typedTime(at);
             act(upcoming ? `/visits/${upcoming.id}/change` : `/conversations/${chat.id}/visits`, { startsAt });
           }}
         >
@@ -255,10 +252,11 @@ export function VisitBox({
               className={ui.input}
               type="datetime-local"
               required
-              min={localTime(new Date(Date.now() + 3_600_000))}
+              min={fieldTime(new Date(Date.now() + 3_600_000))}
               value={at}
               onChange={(event) => setAt(event.target.value)}
             />
+            <span className={ui.help}>{t("In India time", "भारतीय समय में")}</span>
           </label>
           <button type="submit" className={`${ui.button} ${ui.quiet}`} disabled={busy || !at}>
             {t("Suggest", "सुझाएँ")}

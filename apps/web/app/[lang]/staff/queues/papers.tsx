@@ -15,20 +15,47 @@ export const passFailChoices = (t: ReturnType<typeof pick>) => [
   { label: t("Do not pass", "सही नहीं"), body: { result: "failed" }, danger: true },
 ];
 
+interface Link {
+  url: string;
+  /** Pictures of the pages, each with the name of the reader on it. */
+  pages?: string[];
+}
+
 /** Opens one paper for one stated reason. The server writes both down. */
 /** `report`: the number of the report that the paper belongs to. */
 export function Paper({ lang, id, report }: { lang: Language; id: string | null; report?: number }) {
   const t = pick(lang);
   const { busy, error, run } = useAction();
-  const [url, setUrl] = useState<string | null>(null);
+  const [link, setLink] = useState<Link | null>(null);
+  const [failed, setFailed] = useState(false);
   if (!id) return null;
+  const pages = link?.pages ?? [];
   return (
-    <div className={ui.row}>
-      {url ? (
-        <a href={url} target="_blank" rel="noreferrer">
+    <div className={pages.length ? ui.stack : ui.row}>
+      {pages.map((page, index) => (
+        // The page itself says no more than its number: what it shows is for the reviewer to read.
+        <img
+          key={page}
+          src={page}
+          alt={t(`Page ${index + 1} of the paper`, `कागज़ का पेज ${index + 1}`)}
+          style={{ maxWidth: "100%" }}
+          loading="lazy"
+          onError={() => setFailed(true)}
+        />
+      ))}
+      {failed && (
+        <p role="status">
+          {t(
+            "A page could not be shown. After 5 minutes you must ask to see the paper again.",
+            "एक पेज नहीं दिखाया जा सका। 5 मिनट के बाद कागज़ देखने की अनुमति फिर लेनी होती है।",
+          )}
+        </p>
+      )}
+      {link && !pages.length ? (
+        <a href={link.url} target="_blank" rel="noreferrer">
           {t("Open the paper (5 minutes)", "कागज़ खोलें (5 मिनट)")}
         </a>
-      ) : (
+      ) : link && !failed ? null : (
         <button
           type="button"
           className={`${ui.button} ${ui.quiet}`}
@@ -44,14 +71,15 @@ export function Paper({ lang, id, report }: { lang: Language; id: string | null;
                   ...(report && { complaint: report }),
                 },
               });
-              setUrl((await api<{ url: string }>(`/documents/${id}/link`)).url);
+              setLink(await api<Link>(`/documents/${id}/link`));
+              setFailed(false);
             })
           }
         >
           {t("Ask to see the paper", "कागज़ देखने की अनुमति लें")}
         </button>
       )}
-      {url && !report && <RefuseFile lang={lang} id={id} />}
+      {link && !report && <RefuseFile lang={lang} id={id} />}
       {error?.code === "NOT_FOUND" ? (
         <p role="status">
           {t(

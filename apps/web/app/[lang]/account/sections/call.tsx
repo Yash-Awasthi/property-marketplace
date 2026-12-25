@@ -217,13 +217,16 @@ export function CallWindow({ lang }: { lang: Language }) {
   const [again, setAgain] = useState<CallStart | null>(null);
   const [recording, setRecording] = useState(false);
   const [agreed, setAgreed] = useState(false);
-  const [file, setFile] = useState<string | null>(null);
+  /** Recordings not saved yet. They exist only on this page, so only the person puts them away. */
+  const [files, setFiles] = useState<string[]>([]);
   const { busy, error, run, clear } = useAction();
   const current = useRef<Current | null>(null);
   const session = useRef<Session>(blank());
   const live = useRef<ReturnType<typeof connect> | null>(null);
   const mine = useRef<HTMLVideoElement>(null);
   const theirs = useRef<HTMLVideoElement>(null);
+  /** Takes another microphone into a running recording. */
+  const rewire = useRef<((stream: MediaStream) => void) | null>(null);
   const chat = useLoad<Conversation>(call?.conversationId ? `/conversations/${call.conversationId}` : null);
 
   const setCall = useCallback((next: Current | null) => {
@@ -377,7 +380,6 @@ export function CallWindow({ lang }: { lang: Language }) {
         if (now) return;
         setNote("");
         setAgain(null);
-        setFile(null);
         clear();
         const { callId, medium, name, conversationId, liveVideoCheckId } = data;
         const incoming = { id: callId, medium, name, conversationId, liveVideoCheckId };
@@ -423,13 +425,24 @@ export function CallWindow({ lang }: { lang: Language }) {
     s.lastTry = 0;
   };
 
+  /** A video check has one call at a time, so a start can give back one that is open already. */
+  const standing = async (made: { id: string; startedBy?: string }) => {
+    if (!made.startedBy) return "mine";
+    const [me, { outcome, ended }] = await Promise.all([
+      api<{ id: string }>("/me"),
+      api<{ outcome: string; ended: boolean }>(`/calls/${made.id}`),
+    ]);
+    if (ended) return "over";
+    if (outcome !== "ringing") return "elsewhere";
+    return made.startedBy === me.id ? "mine" : "theirs";
+  };
+
   const begin = async (start: CallStart) => {
     if (current.current) {
       throw new ApiError(0, { message: t("You are already on a call.", "आप पहले से एक कॉल पर हैं।") });
     }
     setNote("");
     setAgain(null);
-    setFile(null);
     clear();
     const { path, ...subject } = start;
     const s = session.current;
@@ -440,11 +453,36 @@ export function CallWindow({ lang }: { lang: Language }) {
       if (s !== session.current) return stop(stream);
       s.stream = stream;
       showMine(stream);
-      const made = await api<{ id: string }>(path, { method: "POST", body: { medium: start.medium } });
-      // Ended while the server was still making it.
+      const made = await api<{ id: string; medium: Medium; startedBy?: string }>(path, {
+        method: "POST",
+        body: { medium: start.medium },
+      });
+      const whose = await standing(made);
+      // Ended while the server was still making it. A call that others are on goes on.
       if (s !== session.current) {
+        if (whose !== "mine") return;
         await api(`/calls/${made.id}/end`, { method: "POST", body: {} }).catch(() => {});
         return;
+      }
+      if (whose === "elsewhere") {
+        throw new ApiError(0, {
+          message: t(
+            "This call is already open on another page or device. Go on there.",
+            "यह कॉल पहले से किसी और पेज या उपकरण पर चल रहा है। वहीं जारी रखें।",
+          ),
+        });
+      }
+      if (whose === "over") {
+        throw new ApiError(0, {
+          message: t("That call has just ended. Try again.", "वह कॉल अभी खत्म हुआ। फिर कोशिश करें।"),
+        });
+      }
+      if (whose === "theirs") {
+        // They were ringing first, so this page answers them.
+        stop(stream);
+        s.stream = null;
+        setCall({ ...starting, id: made.id, medium: made.medium, mine: false, taken: false });
+        return void (await answer());
       }
       setCall({ ...starting, id: made.id });
       live.current?.send({ type: "call.alive", callId: made.id });
@@ -506,6 +544,7 @@ export function CallWindow({ lang }: { lang: Language }) {
         stop(s.stream);
         s.stream = stream;
         showMine(stream);
+        rewire.current?.(stream);
         setSilent(false);
       }
       if (now.mine) await offer(s, now.id, true).catch(() => {});
@@ -625,18 +664,31 @@ export function CallWindow({ lang }: { lang: Language }) {
     if (!recording || !local || !(other instanceof MediaStream)) return;
     const context = new AudioContext();
     const mix = context.createMediaStreamDestination();
-    for (const stream of [local, other]) {
-      if (stream.getAudioTracks().length) context.createMediaStreamSource(stream).connect(mix);
-    }
+    const wire = (stream: MediaStream) => {
+      if (!stream.getAudioTracks().length) return null;
+      const voice = context.createMediaStreamSource(stream);
+      voice.connect(mix);
+      return voice;
+    };
+    wire(other);
+    let own = wire(local);
+    rewire.current = (stream) => {
+      own?.disconnect();
+      own = wire(stream);
+    };
     const recorder = new MediaRecorder(mix.stream);
     const chunks: Blob[] = [];
     recorder.ondataavailable = ({ data }) => chunks.push(data);
     recorder.onstop = () => {
-      setFile(URL.createObjectURL(new Blob(chunks, { type: recorder.mimeType })));
+      const file = URL.createObjectURL(new Blob(chunks, { type: recorder.mimeType }));
+      setFiles((old) => [...old, file]);
       context.close();
     };
     recorder.start(1000);
-    return () => recorder.stop();
+    return () => {
+      rewire.current = null;
+      recorder.stop();
+    };
   }, [recording]);
 
   const agree = (value: boolean) =>
@@ -658,11 +710,12 @@ export function CallWindow({ lang }: { lang: Language }) {
   const dismiss = () => {
     setNote("");
     setAgain(null);
-    setFile(null);
+    for (const file of files) URL.revokeObjectURL(file);
+    setFiles([]);
     clear();
   };
 
-  if (!call && !note && !file && !error) return null;
+  if (!call && !note && !files.length && !error) return null;
   const about = chat.data && chat.data.id === call?.conversationId ? chat.data : null;
   const answered = call?.state === "talking";
   const trouble =
@@ -746,11 +799,12 @@ export function CallWindow({ lang }: { lang: Language }) {
         </>
       )}
       {note && <p role="status">{note}</p>}
-      {file && (
-        <a href={file} download="call.webm">
+      {files.map((file, index) => (
+        <a key={file} href={file} download="call.webm">
           {t("Save the recording on this device", "रिकॉर्डिंग इस उपकरण पर सहेजें")}
+          {files.length > 1 && ` (${index + 1})`}
         </a>
-      )}
+      ))}
       <Problem error={error} lang={lang} />
       {!call && (
         <div className={ui.row}>

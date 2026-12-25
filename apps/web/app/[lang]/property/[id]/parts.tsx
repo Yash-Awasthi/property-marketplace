@@ -10,12 +10,13 @@ import { PlaceInput } from "@/components/place-input";
 import ui from "@/components/ui.module.css";
 import { signInPath, useAction, useKept } from "@/components/use";
 import { api, looksSignedIn } from "@/lib/api";
-import { choose, chosen } from "@/lib/compare";
+import { choose, comparing } from "@/lib/compare";
 import { distance } from "@/lib/format";
 import { landFact, recordDates } from "@/lib/land-text";
 import { connect } from "@/lib/live";
 import type { Language } from "@/lib/site";
 import { pick } from "@/lib/text";
+import type { Locality } from "@/lib/types";
 import styles from "./property.module.css";
 
 const PlaceMap = dynamic(() => import("@/components/map").then((module) => module.PlaceMap), { ssr: false });
@@ -125,7 +126,10 @@ export function Save({ lang, id, saved }: { lang: Language; id: string; saved: b
 export function Compare({ lang, id }: { lang: Language; id: string }) {
   const t = pick(lang);
   const [ids, setIds] = useState<string[]>([]);
-  useEffect(() => setIds(chosen()), []);
+  const { busy, error, run } = useAction();
+  useEffect(() => {
+    comparing().then(setIds, () => {});
+  }, []);
   const on = ids.includes(id);
   return (
     <>
@@ -133,8 +137,8 @@ export function Compare({ lang, id }: { lang: Language; id: string }) {
         type="button"
         className={`${ui.button} ${ui.quiet}`}
         aria-pressed={on}
-        disabled={!on && ids.length >= 4}
-        onClick={() => setIds(choose(on ? ids.filter((item) => item !== id) : [...ids, id]))}
+        disabled={busy || (!on && ids.length >= 4)}
+        onClick={() => run(async () => setIds(await choose(id, !on)))}
       >
         {on ? t("Remove from comparison", "तुलना से हटाएँ") : t("Compare", "तुलना करें")}
       </button>
@@ -143,6 +147,7 @@ export function Compare({ lang, id }: { lang: Language; id: string }) {
           {t(`Compare ${ids.length} properties`, `${ids.length} संपत्तियों की तुलना देखें`)}
         </a>
       )}
+      <Problem error={error} lang={lang} />
     </>
   );
 }
@@ -182,6 +187,7 @@ interface Chosen {
 export function MyPlace({ lang, id }: { lang: Language; id: string }) {
   const t = pick(lang);
   const [place, setPlace] = useKept<Chosen | null>("my-place", null);
+  const [picked, setPicked] = useState<Locality | null>(null);
   const [metres, setMetres] = useState<number | null>(null);
   const [failed, setFailed] = useState<"refused" | "unknown" | "distance" | null>(null);
   useEffect(() => {
@@ -207,12 +213,14 @@ export function MyPlace({ lang, id }: { lang: Language; id: string }) {
     setFailed(null);
     if (!navigator.geolocation) return setFailed("unknown");
     navigator.geolocation.getCurrentPosition(
-      ({ coords }) =>
+      ({ coords }) => {
+        setPicked(null);
         setPlace({
           name: t("Where I was", "जहाँ मैं था/थी"),
           latitude: Number(coords.latitude.toFixed(4)),
           longitude: Number(coords.longitude.toFixed(4)),
-        }),
+        });
+      },
       // 1 is a refusal. Anything else means the device could not tell.
       (problem) => setFailed(problem.code === 1 ? "refused" : "unknown"),
       { timeout: 15_000 },
@@ -231,14 +239,16 @@ export function MyPlace({ lang, id }: { lang: Language; id: string }) {
       <div className={ui.stack}>
         <PlaceInput
           lang={lang}
-          value={null}
-          onChange={(next) =>
+          value={picked}
+          onChange={(next) => {
+            setPicked(next);
             setPlace({
               name: (lang === "hi" && next.nameHi) || next.nameEn,
               latitude: next.latitude,
               longitude: next.longitude,
-            })
-          }
+            });
+          }}
+          onClear={() => setPicked(null)}
         />
         <button type="button" className={`${ui.button} ${ui.quiet}`} onClick={here}>
           {t("Use where I am now", "मेरी अभी की जगह लें")}

@@ -67,6 +67,7 @@ test("an empty database is prepared closed, and the server appoints two administ
     await expect(run("passkey-reset", phone, "Asha Rao", "asha rao")).rejects.toThrow();
     expect((await client.query("select 1 from passkey")).rowCount).toBe(1);
     expect(await run("passkey-reset", phone, "Asha Rao", "Vikram Das")).toContain("removed");
+    expect(await run("rotate")).toContain("Partner keys not used since the change of HASH_KEY: 0.");
     expect((await client.query("select 1 from passkey")).rowCount).toBe(0);
     const { rows: reset } = await client.query("select details from audit_event where action = 'passkey.reset'");
     expect(reset).toEqual([{ details: { decidedBy: ["Asha Rao", "Vikram Das"] } }]);

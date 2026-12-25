@@ -22,6 +22,7 @@ export function AuthorityRow({ lang, row, done }: { lang: Language; row: Row; do
           [t("Seller", "विक्रेता"), `${row.seller}, ${roleName(lang, row.sellerRole)}`],
           [t("Address", "पता"), row.typedAddress],
           [t("Khasra", "खसरा"), row.details?.identity?.khasra],
+          [t("Registration number", "पंजीकरण संख्या"), row.reference],
           [t("Note", "टिप्पणी"), row.note && reasonText(lang, row.note)],
         ]}
       />

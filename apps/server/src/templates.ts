@@ -79,6 +79,10 @@ const TEXTS: Record<string, [english: string, hindi: string]> = {
   lead_reminder: ["You wanted to be reminded of an enquiry.", "आपने एक पूछताछ की याद दिलाने को कहा था।"],
   saved_cheaper: ["The price of a property you saved went down.", "आपकी सहेजी हुई एक संपत्ति की कीमत घटी है।"],
   saved_back: ["A property you saved is available again.", "आपकी सहेजी हुई एक संपत्ति फिर उपलब्ध है।"],
+  saved_added: [
+    "A property you saved is now offered both for sale and for rent.",
+    "आपकी सहेजी हुई एक संपत्ति अब बिक्री और किराए, दोनों के लिए उपलब्ध है।",
+  ],
   place_review_hidden: [
     "Your review of a place is hidden. Open it to see why.",
     "जगह के बारे में आपकी समीक्षा छिपाई गई। कारण देखने के लिए खोलें।",

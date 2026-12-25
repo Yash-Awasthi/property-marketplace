@@ -1,18 +1,38 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { chosen, confirmedOn, drop } from "./compare";
+import { choose, chosen, comparing, confirmedOn, drop, forgetChosen } from "./compare";
 
-const api = vi.hoisted(() => ({ api: vi.fn(async () => ({})), looksSignedIn: vi.fn(() => false) }));
+const api = vi.hoisted(() => ({
+  api: vi.fn(async (_path: string, _how?: object): Promise<unknown> => ({})),
+  looksSignedIn: vi.fn(() => false),
+}));
 vi.mock("./api", () => api);
 
 const kept = new Map<string, string>();
+/** The list of the account, and the properties that are still public. */
+let account: string[] = [];
+const items = (ids: string[]) => ({ items: ids.map((id) => ({ id })) });
+const saves = () => api.api.mock.calls.filter(([, how]) => how);
 
 beforeEach(() => {
   kept.clear();
-  api.api.mockClear();
+  account = [];
+  api.api.mockReset();
+  api.api.mockImplementation(async (path, how) => {
+    if (how) return {};
+    return items(
+      path.startsWith("/properties?ids=")
+        ? path
+            .slice(16)
+            .split(",")
+            .filter((id) => id !== "closed")
+        : account,
+    );
+  });
   api.looksSignedIn.mockReturnValue(false);
   vi.stubGlobal("localStorage", {
     getItem: (key: string) => kept.get(key) ?? null,
     setItem: (key: string, value: string) => kept.set(key, value),
+    removeItem: (key: string) => kept.delete(key),
   });
 });
 afterEach(() => {
@@ -34,14 +54,48 @@ it("removes one from the list of the account", async () => {
 
 it("leaves the own list alone when a shared one is cut", async () => {
   api.looksSignedIn.mockReturnValue(true);
-  kept.set("compare", '["mine"]');
+  account = ["mine"];
   await drop("theirs");
-  expect(chosen()).toEqual(["mine"]);
-  expect(api.api).not.toHaveBeenCalled();
+  expect(saves()).toEqual([]);
 });
 
 it("gives no date for a property without an offer", () => {
   expect(confirmedOn({ page: "closed", confirmed: "2026-01-01" })).toBeNull();
   expect(confirmedOn({ confirmed: null as unknown as string })).toBeNull();
   expect(confirmedOn({ page: "public", confirmed: "2026-01-01" })).toBe("2026-01-01");
+});
+
+it("adds to what the account holds, whatever this device knows", async () => {
+  api.looksSignedIn.mockReturnValue(true);
+  account = ["a", "b"];
+  expect(await choose("c", true)).toEqual(["a", "b", "c"]);
+  expect(saves()).toEqual([["/me/comparison", { method: "PUT", body: { properties: ["a", "b", "c"] } }]]);
+  expect(await choose("a", false)).toEqual(["b"]);
+});
+
+it("takes along what was chosen before signing in, but nothing that closed", async () => {
+  kept.set("compare", '["b","closed","c"]');
+  api.looksSignedIn.mockReturnValue(true);
+  account = ["a", "b"];
+  expect(await comparing()).toEqual(["a", "b", "c"]);
+  await choose("d", true);
+  expect(saves()[0]![1]).toMatchObject({ body: { properties: ["a", "b", "c", "d"] } });
+  // The account has it now, so the next person on this device does not get it.
+  expect(chosen()).toEqual([]);
+});
+
+it("saves nothing for a fifth one or for one that is there already", async () => {
+  api.looksSignedIn.mockReturnValue(true);
+  account = ["a", "b", "c", "d"];
+  expect(await choose("e", true)).toEqual(account);
+  expect(await choose("a", true)).toEqual(account);
+  expect(saves()).toEqual([]);
+});
+
+it("keeps the list on the device without an account, and forgets it when asked", async () => {
+  expect(await choose("a", true)).toEqual(["a"]);
+  expect(chosen()).toEqual(["a"]);
+  expect(api.api).not.toHaveBeenCalled();
+  forgetChosen();
+  expect(chosen()).toEqual([]);
 });

@@ -11,7 +11,7 @@ import { prepareJobs } from "./jobs.ts";
 import { migrate } from "./migrate.ts";
 import { contact } from "./modules/identity.ts";
 import { moveFiles } from "./move-files.ts";
-import { rotate } from "./rotate.ts";
+import { partnerKeysLeft, rotate } from "./rotate.ts";
 import { prepare } from "./seed.ts";
 import { settings } from "./settings.ts";
 import { smsTexts } from "./sms-texts.ts";
@@ -76,7 +76,10 @@ if (command === "keys") {
     `Written again: ${done.contacts} contacts and secrets, ${done.papers} papers and data copies. Missing files: ${done.missing}. Not readable with any listed key: ${done.unreadable}.`,
   );
   console.log("Run it once more. When all four numbers are 0, DATA_KEYS_OLD can be emptied.");
-  console.log("Keep HASH_KEYS_OLD while owners still have broker requests to answer.");
+  console.log(`Partner keys not used since the change of HASH_KEY: ${await partnerKeysLeft(ownerUrl())}.`);
+  console.log(
+    "Keep HASH_KEYS_OLD until that number is 0, while owners still have broker requests to answer, and for a year after the change: bans on contacts are kept only as hashes.",
+  );
 } else if (command === "retention") {
   const db = connect(ownerUrl(), 1);
   console.table(await countOldData(db));

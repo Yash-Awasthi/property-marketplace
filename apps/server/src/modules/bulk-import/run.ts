@@ -72,7 +72,9 @@ async function stage(db: Db, key: string, names: string[]): Promise<Picture[]> {
     withArchive(path, async (archive) => {
       const staged: Picture[] = [];
       for (const name of names.slice(0, settings.upload.photo.count)) {
-        const data = await archive.read(archive.find(name)!);
+        const whole = archive.find(name);
+        if (!whole) throw new BadArchive("damaged");
+        const data = await archive.read(whole);
         const id = randomUUID();
         await save(`incoming/${id}`, data);
         staged.push({ id, bytes: data.length });

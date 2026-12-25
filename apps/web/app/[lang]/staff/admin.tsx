@@ -33,6 +33,8 @@ export function StateRules({ lang, myId }: { lang: Language; myId: string }) {
   const t = pick(lang);
   const { data, error, reload } = useLoad<StateRulesData>("/staff/state-rules");
   const [draft, setDraft] = useState<Draft>(() => toDraft());
+  /** The newest version when the draft was started. The server refuses the draft if there is a newer one. */
+  const [base, setBase] = useState({ state: "", version: 0 });
   const [reason, setReason] = useState("");
   const [saved, setSaved] = useState("");
   const [left, setLeft] = useState("");
@@ -46,21 +48,23 @@ export function StateRules({ lang, myId }: { lang: Language; myId: string }) {
   const code = draft.stateCode.trim().toUpperCase();
   // Newest first within a state.
   const latest = (state: string) => data.items.find((item) => item.stateCode === state);
+  const startFor = (state: string) => setBase({ state, version: latest(state)?.version ?? 0 });
   const named = (item: Version) => `${item.stateCode} ${item.version}`;
   const versions = [left, right].map((id) => data.items.find((item) => item.id === id));
   const save = (event: FormEvent) => {
     event.preventDefault();
     setSaved("");
     return run(async () => {
-      const answer = await api<{ proposalId?: string }>("/staff/state-rules", {
+      const answer = await api<{ proposalId?: string; version?: number }>("/staff/state-rules", {
         method: "POST",
-        body: { ...toVersion(draft), reason: reason.trim(), baseVersion: latest(code)?.version ?? 0 },
+        body: { ...toVersion(draft), reason: reason.trim(), baseVersion: base.version },
       });
       setSaved(
         answer.proposalId
           ? t("Sent. Another administrator must approve it.", "भेज दिया। दूसरे प्रशासक की मंज़ूरी चाहिए।")
           : t("Saved.", "सहेजा गया।"),
       );
+      if (answer.version) setBase({ state: code, version: answer.version });
       setReason("");
       reload();
     });
@@ -164,7 +168,10 @@ export function StateRules({ lang, myId }: { lang: Language; myId: string }) {
               <button
                 type="button"
                 className={`${ui.button} ${ui.quiet}`}
-                onClick={() => set({ ...toDraft(item), reviewedBy: "", effectiveFrom: "" })}
+                onClick={() => {
+                  set({ ...toDraft(item), reviewedBy: "", effectiveFrom: "" });
+                  startFor(item.stateCode);
+                }}
               >
                 {t("Start a new version from this", "इससे नया रूप बनाएँ")}
               </button>
@@ -194,7 +201,11 @@ export function StateRules({ lang, myId }: { lang: Language; myId: string }) {
               required
               pattern="[A-Za-z]{2}"
               value={draft.stateCode}
-              onChange={(event) => set({ stateCode: event.target.value })}
+              onChange={(event) => {
+                set({ stateCode: event.target.value });
+                const next = event.target.value.trim().toUpperCase();
+                if (next !== base.state) startFor(next);
+              }}
             />
           )}
         </Field>

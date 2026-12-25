@@ -181,3 +181,60 @@ test("an answer given while the caller is offline still connects", async ({ brow
   await expect(onCall(seller)).toHaveCount(0);
   await close(buyer, seller);
 });
+
+/** The server gives back a call that is open already, as it does for the video check of land. */
+async function giveBack(page: Page, outcome: string) {
+  const call = { id: crypto.randomUUID(), medium: "browser_video", startedBy: crypto.randomUUID() };
+  await page.route("**/v1/conversations/*/calls", (route) => route.fulfill({ status: 201, json: call }));
+  await page.route(`**/v1/calls/${call.id}`, (route) => route.fulfill({ json: { outcome, ended: false } }));
+  const said: string[] = [];
+  await page.route(`**/v1/calls/${call.id}/*`, (route) => {
+    said.push(new URL(route.request().url()).pathname.split("/").at(-1)!);
+    return route.fulfill({ json: { id: call.id, outcome: "answered" } });
+  });
+  // The server does not know this call and would say so.
+  await page.evaluate(() => {
+    // Also for a connection that opens later.
+    WebSocket.prototype.send = () => {};
+    Object.getPrototypeOf(WebSocket).prototype.send = () => {};
+  });
+  return said;
+}
+
+test("starting a call that the other side already rings answers it", async ({ browser }) => {
+  const buyer = await open(browser, BUYER, chatPath);
+  const said = await giveBack(buyer, "ringing");
+  await buyer.getByRole("button", { name: "Video call" }).click();
+  await expect(onCall(buyer)).toBeVisible();
+  expect(said).toEqual(["answer"]);
+  await close(buyer);
+});
+
+test("a call that runs on another device is neither shown as new nor ended here", async ({ browser }) => {
+  const buyer = await open(browser, BUYER, chatPath);
+  const said = await giveBack(buyer, "answered");
+  await buyer.getByRole("button", { name: "Video call" }).click();
+  await expect(buyer.getByText(/already open on another page or device/).first()).toBeVisible();
+  await expect(buyer.getByRole("button", { name: "End the call" })).toHaveCount(0);
+  await expect.poll(() => live(buyer)).toBe(0);
+  expect(said).toEqual([]);
+  await close(buyer);
+});
+
+test("a recording can still be saved while the next call rings", async ({ browser }) => {
+  const { buyer, seller } = await both(browser, chatPath);
+  await callAndAnswer(buyer, seller);
+  for (const page of [buyer, seller]) await page.getByRole("button", { name: "I agree to record" }).click();
+  await expect(seller.getByText("Recording.")).toBeVisible();
+  await seller.waitForTimeout(1500);
+  await buyer.getByRole("button", { name: "End the call" }).click();
+  const saved = seller.getByRole("link", { name: "Save the recording on this device" });
+  await expect(saved).toBeVisible();
+  await buyer.getByRole("button", { name: "Video call" }).click();
+  await expect(seller.getByRole("button", { name: "Decline" })).toBeVisible();
+  await expect(saved).toBeVisible();
+  await seller.getByRole("button", { name: "Decline" }).click();
+  await seller.getByRole("button", { name: "Close" }).click();
+  await expect(saved).toHaveCount(0);
+  await close(buyer, seller);
+});

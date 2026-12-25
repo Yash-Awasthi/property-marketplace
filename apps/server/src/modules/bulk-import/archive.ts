@@ -4,7 +4,7 @@ import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { asAccount, type Db, type Trx } from "../../db.ts";
 import { AppError } from "../../errors.ts";
-import { remove, size, stores, TooLarge, withCopy, writePart } from "../../files.ts";
+import { remove, size, stores, TooLarge, withOwnCopy, writePart } from "../../files.ts";
 import { change, idParam, limit, signedIn } from "../../http.ts";
 import { StoreDown } from "../../object-store.ts";
 import { settings } from "../../settings.ts";
@@ -150,7 +150,7 @@ export function archiveRoutes(app: FastifyInstance) {
     if ((await size(key).catch(() => 0)) !== bytes) throw new AppError("UPLOAD_OFFSET");
     try {
       // The copy is fetched before the transaction begins.
-      await withCopy(key, (path) =>
+      await withOwnCopy(key, (path) =>
         withArchive(path, (archive) => change(request, (trx) => matchPictures(trx, id, archive))),
       );
     } catch (error) {

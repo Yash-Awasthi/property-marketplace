@@ -28,7 +28,7 @@ interface Candidate {
   id: string;
   typedAddress: string;
   areaSqft: number;
-  metres: number;
+  metres?: number;
 }
 interface RowProblem extends FieldProblem {
   field: string;
@@ -315,7 +315,7 @@ export function OneImport({ lang, id }: SectionProps) {
               <strong>{t(`Row ${row.line}`, `पंक्ति ${row.line}`)}</strong>{" "}
               <Badge tone={rowTone(row.state)}>{rowName(lang, row.state)}</Badge>
               {row.address && <p>{row.address}</p>}
-              {row.state === "match" ? (
+              {row.state === "match" && (data.state === "running" || data.state === "done") ? (
                 <Match
                   lang={lang}
                   row={row}
@@ -386,8 +386,8 @@ function Match({
       {candidates.map((candidate) => (
         <div key={candidate.id} className={`${ui.row} ${ui.between}`}>
           <span>
-            {candidate.typedAddress}, {candidate.areaSqft.toLocaleString("en-IN")} {t("sq ft", "वर्ग फ़ुट")},{" "}
-            {t(`${candidate.metres} m away`, `${candidate.metres} मीटर दूर`)}
+            {candidate.typedAddress}, {candidate.areaSqft.toLocaleString("en-IN")} {t("sq ft", "वर्ग फ़ुट")}
+            {candidate.metres !== undefined && t(`, ${candidate.metres} m away`, `, ${candidate.metres} मीटर दूर`)}
           </span>
           <button
             type="button"
