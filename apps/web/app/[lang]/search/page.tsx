@@ -12,7 +12,7 @@ import { parseMoney, priceRange } from "@/lib/format";
 import { pageData } from "@/lib/page-data";
 import { propertyPath } from "@/lib/paths";
 import { load, loadOrNull } from "@/lib/server-api";
-import { isLanguage, type Language } from "@/lib/site";
+import { isLanguage, type Language, SITE_CENTER } from "@/lib/site";
 import { factValue, pick, ROLES, roleName, TYPES, typeName } from "@/lib/text";
 import type { Locality, SearchReply } from "@/lib/types";
 import { Facets } from "./facets";
@@ -73,6 +73,13 @@ type Query = Record<string, string>;
 type Faults = Record<string, string>;
 type Raw = Record<string, string | string[] | undefined>;
 
+/** A name with its district, which tells apart places of one name. */
+function placeLabel(place: Locality, hindi: boolean) {
+  const name = (hindi && place.nameHi) || place.nameEn;
+  const district = (hindi && place.districtHi) || place.district;
+  return district && district !== name ? `${name}, ${district}` : name;
+}
+
 /** `chosen` is what the address says, as typed. `asked` is what the search is asked. */
 async function read(raw: Raw, lang: Language) {
   const t = pick(lang);
@@ -95,15 +102,23 @@ async function read(raw: Raw, lang: Language) {
   const had = (
     await Promise.all(ids.map((id) => loadOrNull<Locality>(`/localities/${encodeURIComponent(id)}`, lang)))
   ).filter((found) => found !== null);
-  const joined = (hindi: boolean) => had.map((place) => (hindi && place.nameHi) || place.nameEn).join(", ");
+  const joined = (hindi: boolean) => had.map((place) => placeLabel(place, hindi)).join(", ");
   const named = [joined(false), joined(true)].some((name) => name && name.toLowerCase() === typed.toLowerCase());
   let places: Locality[] = had;
+  /** Other places of the same name. */
+  let others: Locality[] = [];
   if (typed && !named) {
+    // "Civil Lines, Bilaspur" names the district too.
+    const [name = "", district = ""] = typed.split(",").map((part) => part.trim().toLowerCase());
     const found = await loadOrNull<{ items: Locality[] }>(
-      `/localities?q=${encodeURIComponent(typed.slice(0, 80))}`,
+      `/localities?q=${encodeURIComponent((name.length > 1 ? name : typed).slice(0, 80))}`,
       lang,
     );
-    places = found?.items.slice(0, 1) ?? [];
+    const items = found?.items ?? [];
+    const meant = items.find((item) => [item.district, item.districtHi].some((d) => d && d.toLowerCase() === district));
+    const best = meant ?? items[0];
+    places = best ? [best] : [];
+    others = items.filter((item) => item !== best && item.nameEn.toLowerCase() === best?.nameEn.toLowerCase());
     if (places[0]) chosen.locality = places[0].id;
     else delete chosen.locality;
   } else if (!typed && raw.place !== undefined && had.length) {
@@ -123,7 +138,7 @@ async function read(raw: Raw, lang: Language) {
     } else asked[key] = String(paise);
   }
   if (one("after") && one("after") !== "0") asked.after = one("after");
-  return { chosen, asked, faults, typed, places, text: one };
+  return { chosen, asked, faults, typed, places, others, text: one };
 }
 
 /** Paise as a person writes an amount, which the address and the price fields hold. */
@@ -143,6 +158,9 @@ async function fromWords(said: string, lang: Language): Promise<Query> {
   const { minPrice, maxPrice, ...rest } = found.filters;
   return {
     words: "",
+    // What was said about bedrooms replaces what was chosen before.
+    ...(rest.beds && { bedrooms: "" }),
+    ...(rest.bedrooms && { beds: "" }),
     ...rest,
     ...(minPrice && { minPrice: written(minPrice, lang) }),
     ...(maxPrice && { maxPrice: written(maxPrice, lang) }),
@@ -157,6 +175,9 @@ async function ask(asked: Query, faults: Faults, lang: Language) {
       const reply = await load<SearchReply>(`/search?${new URLSearchParams(sent)}`, lang);
       return { reply, sent };
     } catch (error) {
+      if (error instanceof ApiError && error.status === 429) {
+        return { reply: undefined, sent, wait: Number(error.extra.retryAfter) || 60 };
+      }
       if (!(error instanceof ApiError) || error.status !== 400) break;
       const problems = (error.extra.problems ?? {}) as Record<string, FieldProblem>;
       let left = false;
@@ -220,7 +241,7 @@ export default async function Search({ params, searchParams }: PageProps<"/[lang
   const t = pick(lang);
   const { search } = COPY[lang];
   const raw = await searchParams;
-  const { chosen, asked, faults, typed, places, text } = await read(raw, lang);
+  const { chosen, asked, faults, typed, places, others, text } = await read(raw, lang);
   const place = places[0];
   const unknownPlace = typed !== "" && !place;
 
@@ -238,11 +259,19 @@ export default async function Search({ params, searchParams }: PageProps<"/[lang
   const answer = unknownPlace ? null : await ask(asked, faults, lang);
   const reply = answer === null ? null : answer.reply;
   const sent = answer?.sent ?? asked;
+  const minutes = answer?.wait && Math.ceil(answer.wait / 60);
   const { after: page, ...filters } = sent;
   const after = Number(page) || 0;
 
   const rent = chosen.intent === "rent";
-  const placeName = places.length ? places.map((one) => (lang === "hi" && one.nameHi) || one.nameEn).join(", ") : typed;
+  const placeName = places.length ? places.map((one) => placeLabel(one, lang === "hi")).join(", ") : typed;
+  const points = reply?.items ?? [];
+  const middle = (values: number[]) => (Math.min(...values) + Math.max(...values)) / 2;
+  const center: [number, number] = points.length
+    ? [middle(points.map((item) => item.longitude)), middle(points.map((item) => item.latitude))]
+    : place
+      ? [place.longitude, place.latitude]
+      : SITE_CENTER;
   const types = (value: string) =>
     value
       .split(",")
@@ -544,6 +573,24 @@ export default async function Search({ params, searchParams }: PageProps<"/[lang
           </div>
         ))}
 
+      {places[0] && others.length > 0 && (
+        <p className={ui.note}>
+          {t("Did you mean", "क्या आपका मतलब था")}{" "}
+          {others.map((other, index) => (
+            <span key={other.id}>
+              {index > 0 && ", "}
+              <a href={address({ locality: other.id })}>
+                {t(
+                  `${other.nameEn} in ${other.district}`,
+                  `${other.districtHi || other.district} में ${other.nameHi || other.nameEn}`,
+                )}
+              </a>
+            </span>
+          ))}
+          ?
+        </p>
+      )}
+
       {unknownPlace && (
         <div className={ui.note}>
           <p>
@@ -561,7 +608,14 @@ export default async function Search({ params, searchParams }: PageProps<"/[lang
       {reply === undefined && (
         <div className={`${ui.note} ${ui.alarm}`} role="alert">
           <p>
-            <strong>{t("The search is not answering just now.", "खोज अभी जवाब नहीं दे रही है।")}</strong>
+            <strong>
+              {minutes
+                ? t(
+                    `Too many searches from here. Try again in ${minutes} ${minutes === 1 ? "minute" : "minutes"}.`,
+                    `यहाँ से बहुत बार खोज हुई। ${minutes} मिनट बाद फिर कोशिश करें।`,
+                  )
+                : t("The search is not answering just now.", "खोज अभी जवाब नहीं दे रही है।")}
+            </strong>
           </p>
           <a href={address(page ? { after: page } : {})}>{t("Try again", "फिर कोशिश करें")}</a>
         </div>
@@ -613,7 +667,7 @@ export default async function Search({ params, searchParams }: PageProps<"/[lang
                 query={filters}
                 view={chosen.view}
                 at={chosen.at}
-                center={place ? [place.longitude, place.latitude] : [81.6296, 21.2514]}
+                center={center}
                 here={address({ box: "", view: "", at: "" })}
                 base={address({ box: "", shape: "", view: "", at: "" })}
               />

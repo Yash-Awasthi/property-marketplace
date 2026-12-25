@@ -13,6 +13,7 @@ import {
   searchKeys,
   wrongFile,
 } from "../../place-file.ts";
+import { forgetNames } from "../search.ts";
 import { reason } from "./shared.ts";
 
 type Kind = "locality" | "landmark";
@@ -383,7 +384,7 @@ export function places(app: FastifyInstance) {
     staff(request, "admin");
     const { id } = importId.parse(request.params);
     const body = z.object({ decision: z.enum(["approved", "refused"]), reason }).parse(request.body);
-    return change(request, async (trx, person) => {
+    const answer = await change(request, async (trx, person) => {
       await patient(trx);
       // One file at a time, so that each is compared with what the one before left.
       await lock(trx, "place-import");
@@ -414,13 +415,15 @@ export function places(app: FastifyInstance) {
       await record(trx, person, "places.apply", body.reason, id, { requestedBy: row.requestedBy });
       return { decision: body.decision, counts: shown<Named>(found).counts, clashes: found.clashes.length };
     });
+    forgetNames();
+    return answer;
   });
 
   app.post("/staff/place-imports/:id/undo", async (request) => {
     staff(request, "admin");
     const { id } = importId.parse(request.params);
     const body = z.object({ reason }).parse(request.body);
-    return change(request, async (trx, person) => {
+    const answer = await change(request, async (trx, person) => {
       await patient(trx);
       await lock(trx, "place-import");
       const row = await trx
@@ -437,5 +440,7 @@ export function places(app: FastifyInstance) {
       await record(trx, person, "places.undo", body.reason, id);
       return { undone: true };
     });
+    forgetNames();
+    return answer;
   });
 }

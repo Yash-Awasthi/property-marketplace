@@ -10,6 +10,7 @@ export { and, conditions, type Filters, filters, seenByStaff, source, splitWords
 export { newer, published, settled, withTimes } from "./search/order.ts";
 export { kilometres, type Result, search, withPhotos } from "./search/query.ts";
 export { rowConditions } from "./search/rows.ts";
+export { forgetNames } from "./search/words.ts";
 
 export async function searchModule(app: FastifyInstance) {
   routes(app);
