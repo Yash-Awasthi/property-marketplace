@@ -7,6 +7,7 @@ import { useLoad } from "@/components/use";
 import { api } from "@/lib/api";
 import { dayTime } from "@/lib/format";
 import type { Language } from "@/lib/site";
+import { subjectName } from "@/lib/staff-text";
 import { categoryName, pick, statusName } from "@/lib/text";
 import { Around, Decide } from "../decide";
 import { propertyPath } from "../workspace";
@@ -165,10 +166,10 @@ export function Complaint({
             t("About", "किस बारे में"),
             publicPath[data.subjectType] ? (
               <a key="about" href={`/${lang}/${publicPath[data.subjectType]}/${data.subjectId}`}>
-                {data.subjectType}
+                {subjectName(lang, data.subjectType)}
               </a>
             ) : (
-              `${data.subjectType} ${data.subjectId ?? ""}`
+              `${subjectName(lang, data.subjectType)} ${data.subjectId ?? ""}`
             ),
           ],
         ]}

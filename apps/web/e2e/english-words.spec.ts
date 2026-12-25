@@ -153,17 +153,17 @@ async function staffSignIn(browser: Browser, number: string) {
 }
 
 let stop: () => Promise<void>;
-let shared: string | undefined;
+let shared: (string | undefined)[];
 
 test.beforeAll(async () => {
   test.setTimeout(180_000);
-  shared = process.env.E2E_URL;
+  shared = [process.env.E2E_URL, process.env.E2E_DATABASE];
   stop = await runStack({ DEMO_MARK: "on" }, "test-results/stack-words.log");
 });
 
 test.afterAll(async () => {
   // Other files of this worker go on with the shared stack.
-  process.env.E2E_URL = shared;
+  [process.env.E2E_URL, process.env.E2E_DATABASE] = shared;
   await stop?.();
 });
 

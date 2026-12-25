@@ -486,7 +486,7 @@ export async function addDemo(ownerUrl: string, filesDir: string): Promise<void>
       typed("Demonstration house, Garden Road, Civil Lines, Raipur"),
     ]);
     await client.query("commit");
-    console.log(`Demonstration data added. Sign in with ${DEMO_PEOPLE.owner[0]} to ${DEMO_PEOPLE.admin[0]}.`);
+    console.log(`Demonstration data added. Sign in with ${DEMO_PEOPLE.owner[0]} to ${DEMO_PEOPLE.secondAdmin[0]}.`);
   } catch (error) {
     await client.query("rollback");
     throw error;

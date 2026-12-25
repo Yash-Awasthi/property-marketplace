@@ -7,9 +7,12 @@ import { useAction, useLoad } from "@/components/use";
 import { api } from "@/lib/api";
 import { area, day, dayTime, money } from "@/lib/format";
 import type { Language } from "@/lib/site";
+import { actionName, propertyPart } from "@/lib/staff-text";
 import {
   categoryName,
   checkName,
+  fileKind,
+  photoLabel,
   pick,
   reasonText,
   roleName,
@@ -453,9 +456,10 @@ function Files({ lang, media, act, done }: { lang: Language; media: Offer["media
             : [remove];
         return (
           <li key={file.id}>
-            {picture && <img src={picture} alt={file.label ?? ""} width={140} loading="lazy" />}
+            {picture && <img src={picture} alt={photoLabel(lang, file.label ?? "")} width={140} loading="lazy" />}
             <p>
-              {file.label ?? file.kind.replaceAll("_", " ")}: {statusName(lang, hidden ? "hidden" : file.state)}
+              {file.label ? photoLabel(lang, file.label) : fileKind(lang, file.kind)}:{" "}
+              {statusName(lang, hidden ? "hidden" : file.state)}
               {file.rejectedReason && `, ${reasonText(lang, file.rejectedReason)}`}
             </p>
             {act && !kept && (
@@ -482,14 +486,20 @@ function History({ lang, data }: { lang: Language; data: Full }) {
       <ul className={ui.items}>
         {data.corrections.map((correction) => (
           <li key={correction.id}>
-            {day(correction.createdAt, lang)}: {t("Correction", "सुधार")} ({Object.keys(correction.proposed).join(", ")}
+            {day(correction.createdAt, lang)}: {t("Correction", "सुधार")} (
+            {Object.keys(correction.proposed)
+              .map((part) => propertyPart(lang, part))
+              .join(", ")}
             ), {statusName(lang, correction.result)}
           </li>
         ))}
         {data.history.map((change) => (
           <li key={`property-${change.recordedAt}`}>
             {dayTime(change.recordedAt, lang)}: {t("Property changed", "संपत्ति बदली गई")} (
-            {Object.keys(change.after).join(", ")})
+            {Object.keys(change.after)
+              .map((part) => propertyPart(lang, part))
+              .join(", ")}
+            )
           </li>
         ))}
         {data.offerHistory.map((event) => (
@@ -501,7 +511,8 @@ function History({ lang, data }: { lang: Language; data: Full }) {
         {data.audit.map((event, index) => (
           // biome-ignore lint/suspicious/noArrayIndexKey: the log has no key of its own and is only shown
           <li key={index}>
-            {dayTime(event.recordedAt, lang)}: {event.actor}, {event.action}
+            {dayTime(event.recordedAt, lang)}: {event.actor ?? t("Program", "प्रोग्राम")},{" "}
+            {actionName(lang, event.action)}
             {event.reason && `, ${staffReason(lang, event.reason)}`}
           </li>
         ))}
