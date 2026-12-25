@@ -40,6 +40,22 @@ Status: draft 2, 24 December 2026. Matches the code in `apps/server/src/modules`
 
 <!-- list: requests. Written by scripts/check-docs.mjs, only the last column by hand -->
 
+### Bulk import
+
+| Request | Who | Purpose |
+| --- | --- | --- |
+| POST `/imports/{id}/archive` | Signed in | Announces the ZIP archive of pictures and its size |
+| POST `/imports/{id}/rows/{line}/match` | Signed in | Answers a possible match of one row: the same place or another |
+| POST `/imports/{id}/start` | Signed in | Starts the rows without problems, with the yes to the public exact place |
+| POST `/imports/{id}/undo` | Signed in, also restricted | Takes the whole file back: drafts deleted, other listings closed |
+| GET `/imports/{id}` | Signed in | One file with the state and problems of every row |
+| GET `/imports/template` | Signed in | The CSV template with English or Hindi headings |
+| GET `/imports` | Signed in | Own files and how many listings may still be brought in today |
+| POST `/imports` | Signed in | Test run of a CSV file: stores it with every problem and lists nothing |
+| POST `/uploads/import/{id}/complete` | Signed in | Checks the archive and matches its pictures with the rows |
+| GET `/uploads/import/{id}` | Signed in | How much of the archive has arrived |
+| PATCH `/uploads/import/{id}` | Signed in | Sends the next part of the archive |
+
 ### Commerce
 
 | Request | Who | Purpose |
@@ -362,6 +378,7 @@ Status: draft 2, 24 December 2026. Matches the code in `apps/server/src/modules`
 | POST `/staff/corrections/{id}/decision` | Reviewer | Apply or refuse a proposed correction |
 | POST `/staff/data-requests/{id}/complete` | Support | Apply or refuse a correction of personal data |
 | POST `/staff/documents/{id}/refuse` | Reviewer | Refuse a paper everywhere it is used |
+| GET `/staff/figures` | Admin | Monthly figures for decisions, each for ten people or more |
 | POST `/staff/identity-samples/{id}/decision` | Reviewer | Look again at a pass that no person saw; a wrong one is withdrawn |
 | POST `/staff/live-video/{id}/accept` | Reviewer | Take one of the offered times |
 | POST `/staff/live-video/{id}/call` | Reviewer | Call the seller at that time |
