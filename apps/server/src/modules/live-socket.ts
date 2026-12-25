@@ -25,6 +25,8 @@ const incoming = z.discriminatedUnion("type", [
   z.object({ type: z.literal("call.alive"), callId: z.uuid() }),
 ]);
 
+const READS_PER_MINUTE = 120;
+
 interface Connection {
   socket: WebSocket;
   person: Person | null;
@@ -33,6 +35,8 @@ interface Connection {
   alive: boolean;
   /** Calls this page takes part in. While it answers, they are alive. */
   calls: Set<string>;
+  /** For each chat, the newest reading mark that is not saved yet. */
+  reads: Map<string, number>;
 }
 
 interface Kept {
@@ -232,6 +236,16 @@ export async function liveSocket(app: FastifyInstance) {
     add(byProperty, property, connection);
   }
 
+  /** Before the message waits its turn, so that the one in front knows of it. */
+  function noteRead(connection: Connection, text: string) {
+    try {
+      const event = incoming.parse(JSON.parse(text));
+      if (event.type === "conversation.read") connection.reads.set(event.conversationId, event.sequence);
+    } catch {
+      // What is wrong with it is said when its turn comes.
+    }
+  }
+
   // The socket plugin closes with no code when the server stops. Pages are told to come back, a few at a time.
   function leaveSlowly(socket: WebSocket) {
     const close = socket.close.bind(socket);
@@ -252,6 +266,7 @@ export async function liveSocket(app: FastifyInstance) {
       watching: null,
       alive: true,
       calls: new Set(),
+      reads: new Map(),
     };
     socket.on("error", () => socket.terminate());
     // Events are not heard just now, and this page would miss them without knowing.
@@ -285,11 +300,10 @@ export async function liveSocket(app: FastifyInstance) {
       if (account && connection.calls.size)
         signOfLife(account, [...connection.calls]).catch(failed("sign of life not saved"));
     });
-    socket.on("message", async (raw) => {
-      connection.alive = true;
+    const handle = async (raw: string) => {
       let id: string | undefined;
       try {
-        const event = incoming.parse(JSON.parse(raw.toString()));
+        const event = incoming.parse(JSON.parse(raw));
         if (event.type === "property.watch") {
           // A message can still arrive after the close, and nothing would take it off the list again.
           if (open.has(connection)) watch(connection, event.propertyId);
@@ -307,6 +321,10 @@ export async function liveSocket(app: FastifyInstance) {
           );
           send(connection, { type: "message.saved", data: { conversationId: event.conversationId, ...saved } });
         } else if (event.type === "conversation.read") {
+          // A newer mark for the chat waits behind this one, and saves for both.
+          if (connection.reads.get(event.conversationId) !== event.sequence) return;
+          connection.reads.delete(event.conversationId);
+          await limit(db, `read:${person.id}`, READS_PER_MINUTE, 60);
           await asAccount(db, person.id, (trx) => markRead(trx, person, event.conversationId, event.sequence));
         } else {
           await limit(db, `signal:${person.id}`, 600, 60);
@@ -332,6 +350,14 @@ export async function liveSocket(app: FastifyInstance) {
           data: { id, code: known.code, message: known.text(languageOf(request)), ...known.extra },
         });
       }
+    };
+    // One after the other, so that two quick messages keep their order.
+    let waiting = Promise.resolve();
+    socket.on("message", (raw) => {
+      connection.alive = true;
+      const text = raw.toString();
+      noteRead(connection, text);
+      waiting = waiting.then(() => handle(text));
     });
     send(connection, {
       type: "ready",
