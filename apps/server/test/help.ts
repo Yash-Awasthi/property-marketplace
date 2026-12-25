@@ -1,6 +1,7 @@
 import type { Socket } from "node:net";
 import pg from "pg";
 import { buildApp } from "../src/app.ts";
+import { buildSearch } from "../src/clock/search-row.ts";
 import { connect } from "../src/db.ts";
 import { env } from "../src/env.ts";
 import { SESSION_COOKIE } from "../src/http.ts";
@@ -22,6 +23,8 @@ export const newPhone = () => `+919${digits(9)}`;
 export async function startTest() {
   const db = connect(env.DATABASE_URL, 20);
   const owner = new pg.Pool({ connectionString: `postgres://owner:dev-only@localhost:${PORT}/${DATABASE}`, max: 4 });
+  // The search reads prepared rows, which the worker builds. A test looks at once, so they are built before a look.
+  const worker = connect(env.WORKER_DATABASE_URL, 1);
   await startJobs(env.DATABASE_URL);
   const app = await buildApp(db);
   await app.ready();
@@ -35,6 +38,9 @@ export async function startTest() {
       body?: unknown,
       headers: Record<string, string> = {},
     ): Promise<Reply> => {
+      if (method === "GET" && /^\/(search|home|projects|localities|sitemap|properties\/[^/]+\/similar)/.test(url)) {
+        await buildSearch(worker);
+      }
       const raw = Buffer.isBuffer(body);
       const response = await app.inject({
         method,
@@ -102,6 +108,7 @@ export async function startTest() {
     async stop() {
       await app.close();
       await stopJobs();
+      await worker.destroy();
       await db.destroy();
       await owner.end();
     },

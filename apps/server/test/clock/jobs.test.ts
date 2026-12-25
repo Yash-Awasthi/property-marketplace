@@ -168,12 +168,18 @@ const found = async (who: Client) =>
     .map((item: { data: { count: number } }) => item.data.count);
 const consent = (who: Client, given: boolean) => who.post("/me/consents", { purpose: "alerts", given });
 
+/** As the worker does it: the rows of what changed are built first. */
+async function alerts() {
+  await clock.buildSearch(make.worker);
+  await clock.sendSearchAlerts(make.worker);
+}
+
 test("a daily alert comes once a day, leaves out sold homes and stops when consent ends", async () => {
   const buyer = await t.signIn("Alerted");
   const { id: localityId } = await make.place("Mowa");
   await buyer.post("/me/searches", { name: "Mowa", filters: { locality: localityId } });
   await consent(buyer, true);
-  const check = () => clock.sendSearchAlerts(make.worker);
+  const check = () => alerts();
 
   await pass(buyer);
   await check();
@@ -204,28 +210,28 @@ test("after days away every new property is counted, and a new seller of a known
   const first = await make.live(seller, { property: await make.home({ bedrooms: 7 }) });
   await copies(first.offerId, 24);
   for (let day = 0; day < 3; day++) await pass(buyer);
-  await clock.sendSearchAlerts(make.worker);
+  await alerts();
   // Nobody has answered about alerts yet.
   expect(await found(buyer)).toEqual([]);
 
   await consent(buyer, true);
-  await clock.sendSearchAlerts(make.worker);
+  await alerts();
   expect(await found(buyer)).toEqual([25]);
 
   await make.live(await t.signIn("Second seller"), { role: "broker", propertyId: first.propertyId });
   await pass(buyer);
-  await clock.sendSearchAlerts(make.worker);
+  await alerts();
   expect((await found(buyer)).sort()).toEqual([1, 25]);
 
   // Changed filters start from now, so what was there before is not new.
   const changed = await buyer.patch(`/me/searches/${made.body.id}`, { filters: { bedrooms: "6" } });
   expect(changed.body.filters).toEqual({ bedrooms: "6" });
   await pass(buyer);
-  await clock.sendSearchAlerts(make.worker);
+  await alerts();
   expect(await found(buyer)).toHaveLength(2);
 });
 
-test("the searches that waited longest are looked at first", async () => {
+test("one run looks at more searches than one group holds", async () => {
   const buyer = await t.signIn("Waiting");
   for (const name of ["Later", "Sooner"]) await buyer.post("/me/searches", { name, filters: { bedrooms: "9" } });
   await consent(buyer, true);
@@ -233,19 +239,19 @@ test("the searches that waited longest are looked at first", async () => {
     "update saved_search set last_sent_at = now() - make_interval(days => case name when 'Sooner' then 9 else 2 end) where account_id = $1",
     [buyer.id],
   );
-  // All but one place of the batch are taken by searches that waited longer than "Later".
+  // The first group is full with searches that waited longer than "Later".
   await t.owner.query(
     `insert into saved_search (account_id, name, filters, last_sent_at)
      select $1, 'Filler', '{}', now() - interval '5 days' from generate_series(1, 199)`,
     [buyer.id],
   );
-  await clock.sendSearchAlerts(make.worker);
+  await alerts();
   const { rows } = await t.owner.query(
     "select name, seen_until is not null as looked from saved_search where account_id = $1 and name <> 'Filler' order by name",
     [buyer.id],
   );
   expect(rows).toEqual([
-    { name: "Later", looked: false },
+    { name: "Later", looked: true },
     { name: "Sooner", looked: true },
   ]);
   await t.owner.query("delete from saved_search where account_id = $1", [buyer.id]);

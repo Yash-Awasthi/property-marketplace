@@ -10,7 +10,6 @@ import { plain, soundKey } from "../names.ts";
 import { registeredPrices } from "../registered-prices.ts";
 import { settings, switches } from "../settings.ts";
 import { stateRules } from "../state-rules.ts";
-import { fromRows } from "./search.ts";
 
 /** A place and everything inside it: a city has its localities, a district its cities. */
 export const insideOf = (...ids: string[]) => sql<string>`(with recursive inside(id) as (
@@ -18,13 +17,10 @@ export const insideOf = (...ids: string[]) => sql<string>`(with recursive inside
 
 /** How many public properties lie in a place, for sale and to rent. */
 async function countIn(db: Db, id: string): Promise<Record<string, number>> {
-  const counts = (await fromRows(db))
-    ? sql<{ intent: string; properties: number }>`
-        select intent, count(*)::int as properties from search_row where places && ${[id]}::uuid[] group by intent`
-    : sql<{ intent: string; properties: number }>`
-        select o.intent, count(distinct p.id)::int as properties from offer o join property p on p.id = o.property_id
-        where o.status = 'live' and p.locality_id in ${insideOf(id)} group by o.intent`;
-  const { rows } = await counts.execute(db);
+  const { rows } = await sql<{ intent: string; properties: number }>`
+    select intent, count(*)::int as properties from search_row where places && ${[id]}::uuid[] group by intent`.execute(
+    db,
+  );
   return Object.fromEntries(rows.map((row) => [row.intent, row.properties]));
 }
 

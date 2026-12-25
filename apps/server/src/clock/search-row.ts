@@ -16,7 +16,7 @@ interface Report {
   day: string;
   after: string;
   done: boolean;
-  /** True from the end of the first build on. Only then do searches read the rows. */
+  /** True from the end of the first build on. Only then is a difference a mistake. */
   complete?: true;
   checked: number;
   different: number;
@@ -70,6 +70,13 @@ async function group(trx: Trx, report: Report, size: number) {
     report.done = true;
     report.complete = true;
   }
+}
+
+/** Builds every row before it ends, whatever was built today: the search reads nothing but the rows. */
+export async function buildAllSearch(db: Db): Promise<void> {
+  // A migration may change what a row says, which is not a mistake to report.
+  await sql`update system_run set details = details - 'day' where name = ${NAME}`.execute(db);
+  await rebuildSearch(db, Number.POSITIVE_INFINITY);
 }
 
 /** Once a day builds every row again, in groups, over as many runs as that needs. */
