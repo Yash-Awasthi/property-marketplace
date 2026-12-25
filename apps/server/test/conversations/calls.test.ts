@@ -327,3 +327,11 @@ test("relay passwords are only for a running call and end in ten minutes", async
   for (let i = 0; i < 20; i++) await buyer.get("/me/relay");
   expect((await buyer.get("/me/relay")).status).toBe(429);
 });
+
+test("a second call in a chat with an open call is refused", async () => {
+  const { buyer, call } = await pair("Twice");
+  const callId = await ringing(call);
+  expect((await call()).body.code).toBe("WRONG_STEP");
+  await buyer.post(`/calls/${callId}/end`);
+  await buyer.post(`/calls/${await ringing(call)}/end`);
+});

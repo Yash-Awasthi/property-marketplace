@@ -1,6 +1,6 @@
 import * as webpush from "web-push";
 import { decrypt } from "./crypto.ts";
-import type { Db } from "./db.ts";
+import { type Db, sql } from "./db.ts";
 import { env } from "./env.ts";
 import { countSms } from "./limits.ts";
 import { DEFAULT_CHANNELS, oneMessage, type Topic } from "./notify.ts";
@@ -9,7 +9,13 @@ import { noticeText } from "./templates.ts";
 
 export type { Delivery };
 
-type Notice = { accountId: string; channel: string; topic: string; template: string };
+type Notice = {
+  accountId: string;
+  channel: string;
+  topic: string;
+  template: string;
+  data?: { conversationId?: string } | null;
+};
 
 const pushReady = Boolean(env.PUSH_PUBLIC_KEY && env.PUSH_PRIVATE_KEY);
 if (pushReady) {
@@ -20,7 +26,13 @@ if (pushReady) {
   );
 }
 
-async function push(db: Db, accountId: string, message: { text: string; url: string }): Promise<Delivery> {
+async function push(
+  db: Db,
+  accountId: string,
+  /** A later message with the same tag takes the place of this one. */
+  message: { text: string; url: string; tag?: string },
+  seconds = 86_400,
+): Promise<Delivery> {
   if (!pushReady) return "not_set_up";
   const targets = await db
     .selectFrom("pushSubscription")
@@ -33,7 +45,7 @@ async function push(db: Db, accountId: string, message: { text: string; url: str
       await webpush.sendNotification(
         { endpoint, keys: keys as { p256dh: string; auth: string } },
         JSON.stringify({ title: env.SITE_NAME, ...message }),
-        { TTL: 86_400, timeout: 10_000 },
+        { TTL: seconds, timeout: 10_000, ...(seconds < 60 && { urgency: "high" as const }) },
       );
       result = "sent";
     } catch (error) {
@@ -49,6 +61,58 @@ async function push(db: Db, accountId: string, message: { text: string; url: str
     }
   }
   return result;
+}
+
+/** A ringing notice and the missed call that follows it share one place in the browser. */
+const callTag = (conversationId: string) => `call-${conversationId}`;
+const chatPath = (language: string, conversationId: string) => `/${language}/account/messages/${conversationId}`;
+/** As long as a call rings. */
+const RING_SECONDS = 45;
+
+const KINDS: Record<string, [en: string, hi: string]> = {
+  flat: ["flat", "फ़्लैट"],
+  home: ["house", "घर"],
+  plot: ["plot", "प्लॉट"],
+  farmland: ["farmland", "खेत"],
+  commercial_unit: ["commercial space", "दुकान या दफ़्तर"],
+  building: ["building", "इमारत"],
+  project: ["project", "प्रोजेक्ट"],
+};
+
+/**
+ * Tells every browser of the person at once that a call rings, or with `missed` that it went unanswered. The
+ * caller has passed the rule of quiet hours. Call it after the call is saved.
+ */
+export async function ringNotice(
+  db: Db,
+  call: { conversationId: string; from: string; missed?: boolean },
+): Promise<void> {
+  const { rows } = await sql<{
+    to: string;
+    name: string;
+    language: string;
+    type: string;
+    nameEn: string;
+    nameHi: string | null;
+  }>`select a.id as to, f.display_name as name, coalesce(a.notice_language, a.language) as language,
+      p.type, l.name_en, l.name_hi
+    from conversation c
+    join account a on a.id = case when c.buyer_id = ${call.from} then c.seller_id else c.buyer_id end
+    join account f on f.id = ${call.from}
+    join offer o on o.id = c.offer_id join property p on p.id = o.property_id join locality l on l.id = p.locality_id
+    where c.id = ${call.conversationId} and not exists (select 1 from notification_choice n
+      where n.account_id = a.id and n.topic = 'messages' and n.channel = 'browser' and not n.enabled)`.execute(db);
+  const [row] = rows;
+  if (!row) return;
+  const hindi = row.language === "hi";
+  const kind = KINDS[row.type]?.[hindi ? 1 : 0] ?? row.type;
+  const text = call.missed
+    ? noticeText("missed_call", row.language)
+    : hindi
+      ? `${row.name} का कॉल आ रहा है: ${row.nameHi ?? row.nameEn} में ${kind}`
+      : `${row.name} is calling about the ${kind} in ${row.nameEn}`;
+  const message = { text, url: chatPath(row.language, call.conversationId), tag: callTag(call.conversationId) };
+  await push(db, row.to, message, call.missed ? undefined : RING_SECONDS);
 }
 
 /** May this notice use the other of SMS and email? Not if it has a row of its own or the person turned it off. */
@@ -89,7 +153,9 @@ export async function deliver(db: Db, notice: Notice): Promise<Delivery> {
   const language = account.noticeLanguage ?? account.language;
   const text = noticeText(notice.template, language);
   if (notice.channel === "browser") {
-    return push(db, notice.accountId, { text, url: `/${language}/account/notices` });
+    const chat = notice.template === "missed_call" ? notice.data?.conversationId : undefined;
+    const to = chat ? { url: chatPath(language, chat), tag: callTag(chat) } : { url: `/${language}/account/notices` };
+    return push(db, notice.accountId, { text, ...to });
   }
   // A banned person still has to hear of the ban and of the answer to their appeal.
   const reached =
