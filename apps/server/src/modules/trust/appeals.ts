@@ -5,8 +5,9 @@ import { now, sql, type Trx } from "../../db.ts";
 import { AppError } from "../../errors.ts";
 import { change, idParam, staff } from "../../http.ts";
 import { notify } from "../../notify.ts";
-import { lift, restrictForWarnings } from "../../standing.ts";
+import { lift } from "../../standing.ts";
 import { ownOffer } from "../offers.ts";
+import { refuseClaimed } from "../staff.ts";
 import { findOwn, numberParam } from "./shared.ts";
 
 export function appeals(app: FastifyInstance) {
@@ -74,17 +75,6 @@ export function appeals(app: FastifyInstance) {
     return reply.status(201).send(saved);
   });
 
-  // After the answer of the decision is ready and before it goes out, so the reviewer finds the result.
-  app.addHook("onSend", async (request, reply, payload) => {
-    if (request.routeOptions.url?.endsWith("/staff/complaints/:number/decision") && reply.statusCode === 200) {
-      const { number } = numberParam.parse(request.params);
-      await restrictForWarnings(app.db, number).catch((error) =>
-        request.log.error({ err: error }, "automatic restriction failed"),
-      );
-    }
-    return payload;
-  });
-
   app.post("/staff/complaints/:number/appeal-decision", async (request) => {
     staff(request, "reviewer");
     const { number } = numberParam.parse(request.params);
@@ -107,6 +97,7 @@ export function appeals(app: FastifyInstance) {
         ])
         .executeTakeFirst();
       if (!row) throw new AppError("WRONG_STEP");
+      await refuseClaimed(trx, person, "appeals", row.id);
       if (row.firstReviewer === person.id) throw new AppError("SECOND_PERSON");
       if (row.raisedBy === person.id) throw new AppError("NOT_ALLOWED");
       // Whoever approved a ban has decided it too.

@@ -36,6 +36,8 @@ const schema = z.object({
   PROXY_HOPS: z.coerce.number().int().min(0).default(0),
   SITE_URL: z.url().default("http://localhost:4310"),
   SITE_NAME: z.string().default("Naksha"),
+  /** Named to everyone who reports something, as the law asks. */
+  GRIEVANCE_OFFICER: z.string().trim().optional(),
   /** Lets anyone read the last code sent to a number. */
   DEV_INBOX: z.enum(["on", "off"]).default("off"),
   /** The paid map and our key for it. */
