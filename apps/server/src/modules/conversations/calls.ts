@@ -7,7 +7,9 @@ import { env } from "../../env.ts";
 import { AppError } from "../../errors.ts";
 import { change, idParam, limit, type Person, signedIn } from "../../http.ts";
 import { announce } from "../../live.ts";
+import { quietNow } from "../../notify.ts";
 import { phoneNews, phones } from "../../phone-calls.ts";
+import { ringNotice } from "../../senders.ts";
 import { settings } from "../../settings.ts";
 import {
   about,
@@ -57,19 +59,30 @@ async function refuseQuiet(
   const other = await trx
     .selectFrom("account")
     .where("id", "=", chat.otherId)
-    .select([
-      sql<boolean>`case when quiet_from = quiet_to then false
-            when quiet_from < quiet_to then extract(hour from now() at time zone 'Asia/Kolkata') >= quiet_from and extract(hour from now() at time zone 'Asia/Kolkata') < quiet_to
-            else extract(hour from now() at time zone 'Asia/Kolkata') >= quiet_from or extract(hour from now() at time zone 'Asia/Kolkata') < quiet_to end`.as(
-        "quiet",
-      ),
-    ])
+    .select(quietNow("account").as("quiet"))
     .executeTakeFirstOrThrow();
   if (other.quiet && !(chat.buyerAllowsCalls && chat.sellerAllowsCalls)) throw new AppError("QUIET_HOURS");
 }
 
+/** One call of a chat at a time, whether in the browser or on the phones. */
+async function refuseSecond(trx: Trx, conversationId: string) {
+  await lock(trx, `phone-call|${conversationId}`);
+  const open = await trx
+    .selectFrom("callRecord")
+    .where("conversationId", "=", conversationId)
+    .where("endedAt", "is", null)
+    .select("id")
+    .limit(1)
+    .executeTakeFirst();
+  if (open) throw new AppError("WRONG_STEP");
+}
+
 export function calls(app: FastifyInstance) {
   const { db } = app;
+
+  /** Not waited for: a slow notice service must not hold up the call. */
+  const tellRinging = (call: Parameters<typeof ringNotice>[1]) =>
+    void ringNotice(db, call).catch((err) => app.log.error({ err }, "call notice not sent"));
 
   app.put("/conversations/:id/call-permission", async (request, reply) => {
     const { id } = idParam.parse(request.params);
@@ -118,8 +131,10 @@ export function calls(app: FastifyInstance) {
       await allowCall(trx, subject);
       await needProof(trx, conversation);
       await refuseQuiet(trx, conversation);
+      await refuseSecond(trx, id);
       return ring(trx, person, subject, medium);
     });
+    tellRinging({ conversationId: id, from: signedIn(request).id });
     return reply.status(201).send(saved);
   });
 
@@ -142,15 +157,7 @@ export function calls(app: FastifyInstance) {
         phone: boolean;
       }>`select account_has_phone(${conversation.otherId}::uuid) as phone`.execute(trx);
       if (!rows[0]?.phone) throw new AppError("CALLS_OFF");
-      await lock(trx, `phone-call|${id}`);
-      const open = await trx
-        .selectFrom("callRecord")
-        .where("conversationId", "=", id)
-        .where("endedAt", "is", null)
-        .select("id")
-        .limit(1)
-        .executeTakeFirst();
-      if (open) throw new AppError("WRONG_STEP");
+      await refuseSecond(trx, id);
       const call = await trx
         .insertInto("callRecord")
         .values({ conversationId: id, startedBy: person.id, outcome: "ringing", medium: "phone", lastSignAt: now })
@@ -194,6 +201,7 @@ export function calls(app: FastifyInstance) {
     const { id, action } = z
       .object({ id: z.uuid(), action: z.enum(["answer", "decline", "end", "fail"]) })
       .parse(request.params);
+    let unanswered: { conversationId: string; from: string; missed: true } | undefined;
     const saved = await change(request, async (trx, person) => {
       const call = await findCall(trx, person.id, id, true);
       const ringing = call.outcome === "ringing";
@@ -205,6 +213,10 @@ export function calls(app: FastifyInstance) {
       if (call.endedAt || wrong || (call.medium === "phone" && action !== "end")) throw new AppError("WRONG_STEP");
       if (action !== "answer") {
         const outcome = action === "decline" ? "declined" : action === "fail" ? "failed" : stopOutcome(call, person.id);
+        // The caller gave up, so the ringing notice has to give way. Nothing is recorded as missed.
+        if (outcome === "cancelled" && call.conversationId && call.medium !== "phone") {
+          unanswered = { conversationId: call.conversationId, from: person.id, missed: true };
+        }
         return finishCall(trx, call, outcome);
       }
       if (!(await mayGoOn(trx, call))) {
@@ -226,6 +238,7 @@ export function calls(app: FastifyInstance) {
     });
     // Said after the end is saved, and without the reason.
     if (!saved) throw new AppError("WRONG_STEP");
+    if (unanswered) tellRinging(unanswered);
     return saved;
   });
 

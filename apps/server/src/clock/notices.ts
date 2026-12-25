@@ -1,4 +1,5 @@
 import { type Db, now, sql } from "../db.ts";
+import { quietNow } from "../notify.ts";
 import { type Delivery, deliver } from "../senders.ts";
 import { settings } from "../settings.ts";
 import { BATCH } from "./shared.ts";
@@ -14,14 +15,13 @@ interface Notice {
   topic: string;
   template: string;
   attempts: number;
+  data: { conversationId?: string } | null;
 }
 
 /** SMS and email wait for the morning, except security, legal matters and a visit in the next two hours. */
 const MAY_GO = sql`(
-  n.channel = 'browser' or n.topic in ('security', 'complaints') or a.quiet_from = a.quiet_to
-  or not case when a.quiet_from < a.quiet_to
-    then extract(hour from now() at time zone 'Asia/Kolkata') >= a.quiet_from and extract(hour from now() at time zone 'Asia/Kolkata') < a.quiet_to
-    else extract(hour from now() at time zone 'Asia/Kolkata') >= a.quiet_from or extract(hour from now() at time zone 'Asia/Kolkata') < a.quiet_to end
+  n.channel = 'browser' or n.topic in ('security', 'complaints')
+  or not (${quietNow("a")})
   or (n.topic = 'visits' and exists (
     select 1 from visit v where v.conversation_id::text = n.data ->> 'conversationId' and v.status = 'confirmed'
       and v.starts_at between now() and now() + interval '2 hours')))`;
@@ -35,7 +35,7 @@ async function claim(db: Db, channel: string): Promise<Notice[]> {
         and coalesce(n.next_try_at, n.created_at) <= now() and coalesce(n.claimed_until, '-infinity') < now()
         and ${MAY_GO}
       order by coalesce(n.next_try_at, n.created_at) limit ${atOnce} for update of n skip locked
-    ) returning id, account_id, channel, topic, template, attempts`.execute(db);
+    ) returning id, account_id, channel, topic, template, attempts, data`.execute(db);
   return rows;
 }
 

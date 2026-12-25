@@ -30,11 +30,13 @@ self.addEventListener("push", (event) => {
   try {
     message = event.data?.json();
   } catch {}
-  const { title, text, url } = message ?? {};
+  const { title, text, url, tag } = message ?? {};
   if (typeof text !== "string" || !text) return;
   // The server sends the name of the site. The address stands in for a message without it.
   const name = typeof title === "string" && title ? title : self.location.host;
-  event.waitUntil(self.registration.showNotification(name, { body: text, icon: "/icons/icon-192.png", data: { url } }));
+  // A message with the tag of an earlier one takes its place, and sounds again.
+  const options = { body: text, icon: "/icons/icon-192.png", data: { url }, ...(tag && { tag, renotify: true }) };
+  event.waitUntil(self.registration.showNotification(name, options));
 });
 
 self.addEventListener("notificationclick", (event) => {

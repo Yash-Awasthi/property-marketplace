@@ -27,6 +27,16 @@ export const oneMessage = (template: string) =>
   template === "confirm_available" ||
   (DIRECT.has(template) && template !== "legal_order");
 
+/** Whether it is night for this account now, by its own hours. */
+export const quietNow = (account: string) => {
+  const from = sql.raw(`${account}.quiet_from`);
+  const to = sql.raw(`${account}.quiet_to`);
+  const hour = sql`extract(hour from now() at time zone 'Asia/Kolkata')`;
+  return sql<boolean>`case when ${from} = ${to} then false
+    when ${from} < ${to} then ${hour} >= ${from} and ${hour} < ${to}
+    else ${hour} >= ${from} or ${hour} < ${to} end`;
+};
+
 /** The dedupe key of a sign-in notice is the new session. The device is the browser's own description. */
 async function knownDevice(trx: Trx, session: string): Promise<boolean> {
   const { rows } = await sql`
