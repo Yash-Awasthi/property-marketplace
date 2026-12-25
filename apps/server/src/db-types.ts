@@ -38,6 +38,11 @@ export type OfferIntent = "rent" | "sale";
 
 export type OfferStatus = "checking" | "closed" | "draft" | "expired" | "live" | "paused" | "removed";
 
+export type Point = {
+  x: number;
+  y: number;
+};
+
 export type PropertyStatus = "frozen" | "merged" | "open";
 
 export type PropertyType = "building" | "commercial_unit" | "farmland" | "flat" | "home" | "plot" | "project";
@@ -906,6 +911,36 @@ export interface SchemaMigration {
   name: string;
 }
 
+export interface SearchChange {
+  changedAt: Generated<Timestamp>;
+  id: Generated<number>;
+  propertyId: string;
+}
+
+export interface SearchRow {
+  areaSqft: Numeric;
+  bedrooms: number | null;
+  builtAt: Generated<Timestamp>;
+  confirmed: Timestamp;
+  exactPlace: boolean;
+  frozen: boolean;
+  high: number;
+  intent: OfferIntent;
+  latitude: number;
+  longitude: number;
+  low: number;
+  offers: Json;
+  orderValue: number;
+  places: string[];
+  propertyId: string;
+  published: Timestamp;
+  sellers: number;
+  spot: Generated<Point>;
+  square: Generated<number>;
+  type: PropertyType;
+  words: string[];
+}
+
 export interface SecurityEvent {
   accountId: string | null;
   address: string | null;
@@ -1159,6 +1194,8 @@ export interface DB {
   savedProperty: SavedProperty;
   savedSearch: SavedSearch;
   schemaMigration: SchemaMigration;
+  searchChange: SearchChange;
+  searchRow: SearchRow;
   securityEvent: SecurityEvent;
   session: Session;
   signInCode: SignInCode;
