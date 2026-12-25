@@ -44,6 +44,8 @@ The [real estate plan](12-real-estate-plan.md) adds to this scope. Feature numbe
 
 All 54 features are part of the finished product. The phase shows only the order of building, because some features depend on others. Public launch happens after phase 3.
 
+Not built: 3D scans (B15) and masked calls (F8), which wait for a tested viewer and a licensed provider. Done by staff until a supplier is chosen: identity checks (A2), registration checks (A4) and land records (D6). Built and switched off: fees and adverts (G1, G9). Everything else is in the code. [Section 17 of the architecture](04-architecture.md) has the details.
+
 ### Accounts and verification
 
 | ID  | Feature                                                           | Answers     | Phase |
