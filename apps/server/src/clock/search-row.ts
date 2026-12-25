@@ -1,5 +1,5 @@
-import { type Db, lock, sql, type Trx } from "../db.ts";
-import { buildChanged, buildSearchRows } from "../search-row.ts";
+import { type Db, sql, type Trx } from "../db.ts";
+import { buildChanged, buildSearchRows, lockRows } from "../search-row.ts";
 import { settings } from "../settings.ts";
 
 /** Builds the rows of everything that changed, until the list is empty or the time is up. */
@@ -41,7 +41,6 @@ async function marks(trx: Trx, ids: string[]) {
 
 /** The next properties that are public or still have a row. */
 async function group(trx: Trx, report: Report, size: number) {
-  await lock(trx, "search_rows");
   const { rows } = await sql<{ id: string }>`
     select id from (
       (select distinct property_id as id from offer where status = 'live' and property_id > ${report.after}::uuid
@@ -50,6 +49,7 @@ async function group(trx: Trx, report: Report, size: number) {
       (select distinct property_id from search_row where property_id > ${report.after}::uuid order by 1 limit ${size})
     ) t order by id limit ${size}`.execute(trx);
   const ids = rows.map((row) => row.id);
+  await lockRows(trx, ids);
   const before = await marks(trx, ids);
   await buildSearchRows(trx, ids);
   const after = await marks(trx, ids);

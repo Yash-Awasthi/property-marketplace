@@ -55,8 +55,10 @@ afterAll(async () => {
   await t.stop();
 });
 beforeEach(async () => {
-  await t.owner.query("delete from pgboss.job where name = 'pages.refresh'");
+  await buildSearch(make.worker);
+  await forget();
 });
+const forget = () => t.owner.query("delete from pgboss.job where name = 'pages.refresh'");
 
 const queued = async () => {
   const { rows } = await t.owner.query("select data from pgboss.job where name = 'pages.refresh'");
@@ -75,24 +77,30 @@ const placesOf = async (propertyId: string) => {
 const alarm = async () =>
   (await t.owner.query("select error, started_at from system_run where name = 'pages.refresh'")).rows[0];
 
-test("publishing and closing name the property, every place above it and the lists", async () => {
+test("a change names the property at once, and the new rows the places and, when one appears or leaves, the lists", async () => {
   const seller = await t.signIn("Seller");
   const { offerId, propertyId } = await make.live(seller);
-  const names = ["lists", `property:${propertyId}`, ...(await placesOf(propertyId))];
-  expect(names.length).toBeGreaterThan(2);
-  expect([...(await queued())]).toEqual(expect.arrayContaining(names));
+  const page = `property:${propertyId}`;
+  const places = await placesOf(propertyId);
+  expect(places.length).toBeGreaterThan(1);
+  expect([...(await queued())]).toEqual([page]);
+  /** What the rows of one more build name. */
+  const built = async () => {
+    await forget();
+    await buildSearch(make.worker);
+    return [...(await queued())];
+  };
+  expect(await built()).toEqual(expect.arrayContaining(["lists", page, ...places]));
 
-  await t.owner.query("delete from pgboss.job where name = 'pages.refresh'");
+  await t.owner.query("update offer set price_paise = price_paise + 100 where id = $1", [offerId]);
+  const dearer = await built();
+  expect(dearer).toEqual(expect.arrayContaining(places));
+  expect(dearer).not.toContain("lists");
+
+  await forget();
   await seller.post(`/offers/${offerId}/close`, { reason: "withdrawn" });
-  expect([...(await queued())]).toEqual(expect.arrayContaining(names));
-});
-
-test("the new prepared rows are told once more", async () => {
-  const { propertyId } = await make.live(await t.signIn("Seller"));
-  await t.owner.query("delete from pgboss.job where name = 'pages.refresh'");
-  await t.owner.query("select mark_search(array[$1]::uuid[])", [propertyId]);
-  await buildSearch(make.worker);
-  expect(await queued()).toContain(`property:${propertyId}`);
+  expect([...(await queued())]).toEqual([page]);
+  expect(await built()).toEqual(expect.arrayContaining(["lists", page, ...places]));
 });
 
 test("nothing is queued when no website is named", async () => {
