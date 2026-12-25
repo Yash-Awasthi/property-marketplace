@@ -22,7 +22,7 @@ Working assumptions:
 - Hindi and English from the start, because the launch city is Raipur.
 - The platform does not hold deposits, tokens, rent or sale money.
 
-Outside the agreed scope: mobile apps, home loans, interiors, packers and movers, auctions, token or rent payments, automatic price estimates, AI search.
+Outside the agreed scope: mobile apps, home loans, interiors, packers and movers, auctions, token or rent payments, AI search. The site shows the range of asking prices for an area, with the number of records behind it. It gives no value for a single property.
 
 The [real estate plan](12-real-estate-plan.md) adds to this scope. Feature numbers below are unchanged.
 

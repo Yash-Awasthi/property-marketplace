@@ -275,6 +275,7 @@ Status: draft 2, 24 December 2026. Matches the code in `apps/server/src/modules`
 | POST `/me/searches` | Signed in | Save a search |
 | GET `/properties` | Anyone | Cards of up to a few named properties, for comparing without an account |
 | GET `/search/map` | Anyone | Points and groups for the map |
+| GET `/search/words` | Anyone | How a search written in words is understood, as filters to send |
 | GET `/search` | Anyone | Results by words, filters and map area, in the published order |
 | GET `/sitemap` | Anyone | Public pages for search engines, without demonstration properties |
 

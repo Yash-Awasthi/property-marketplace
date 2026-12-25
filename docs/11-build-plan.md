@@ -1,5 +1,7 @@
 # Build plan
 
+Kept as a record of an earlier step. [master-plan.md](../master-plan.md) has the present order of work, and documents 04, 06, 07, 10 and 17 describe the product as it is.
+
 Status: draft 1, 24 December 2026. The finished product contains all 54 features in [02-product-plan.md](02-product-plan.md). This is the order of work, not a cut in scope.
 
 ## 1. Definition of done

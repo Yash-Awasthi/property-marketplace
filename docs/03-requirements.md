@@ -41,7 +41,7 @@ No listing goes live without all of these:
 | R-LOC-4 | A pin on a published property cannot be moved silently                | Given the seller moves it, then the change goes to review, the old pin stays visible and the change is recorded in history |
 | R-LOC-5 | Remote owners can place the pin by map                                | Given location permission is refused, then map placement still works                                                       |
 | R-LOC-6 | "Location confirmed on site" needs a visit or live capture at the pin | Given only a map pin, then this label is not shown                                                                         |
-| R-LOC-7 | Coordinates appear on the property page. Flat and door numbers do not | Given a visitor, then the pin is visible and the unit number is hidden until a visit is confirmed                          |
+| R-LOC-7 | The exact pin is public only with the seller's yes. Flat and door numbers never are | Given no yes, then the page shows the middle of the locality and says so. The unit number is hidden until a visit is confirmed |
 | R-LOC-8 | Land shows a boundary as well as a pin                                | Given a plot, then the seller draws or uploads a boundary and its area is compared with the stated area                    |
 
 Device location can be faked, so on-site capture is supporting evidence, not proof.
@@ -104,7 +104,7 @@ All media types are welcome. Only location, price and the other items in section
 
 | ID      | Requirement                                                          | Acceptance test                                                                                             |
 | ------- | -------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| R-MED-1 | Uploads resume after a dropped connection                            | Given a 500 MB video stops halfway, then it continues from there                                            |
+| R-MED-1 | Uploads resume after a dropped connection | Given a 300 MB video stops halfway, then it continues from there |
 | R-MED-2 | Every file is checked for type, size and malware before it is public | Given a renamed program file, then it is rejected                                                           |
 | R-MED-3 | Embedded location data is removed from public copies                 | Given a photo with GPS data, then the public copy has none. The original value is kept privately for checks |
 | R-MED-4 | Edited, staged or generated media must be declared and labelled      | Given a virtually furnished room, then the label is visible on the image                                    |

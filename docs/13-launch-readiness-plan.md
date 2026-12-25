@@ -1,5 +1,7 @@
 # Launch readiness plan
 
+Kept as a record of an earlier step. [master-plan.md](../master-plan.md) has the present order of work, and documents 04, 06, 07, 10 and 17 describe the product as it is.
+
 The product works on a developer's machine. This plan covers what the code still needs before strangers can trust it with their papers: recovery, evidence, legal duties and less dependence on other companies. It follows a reading of the code on 24 December 2026, after the [real estate plan](12-real-estate-plan.md).
 
 Nothing here costs money or needs hosting. Where a paid supplier or a lawyer is needed, the code is made ready and the item is listed in section 6.
@@ -79,13 +81,13 @@ The scanner, SMS and email senders were tried against stand-ins. The files in `d
 
 ### L8 Data rights
 
-- The download also has visits, calls, reviews, complaints, papers, checks, blocks, notice choices, payments and the nominee.
+- The copy holds everything about the person, table by table, and names what it leaves out and why (`data-copy.ts`).
 - A person can name, change and remove a nominee. The contact is encrypted, and only support can read it for a request.
 
 ### L9 Contact details closed to the API
 
 - The API's database role loses the right to read encrypted contacts and their hashes. Two database functions give back only a match for a known hash, or the signed-in person's own contact.
-- Rules for each row are added to the new tables. Older tables such as saved searches keep their present protection: every query names the account, and tests try to read other people's rows.
+- Rules for each row were added to the new tables here, and to all others by migration 020.
 
 ### L10 Monitoring
 
@@ -101,7 +103,7 @@ The scanner, SMS and email senders were tried against stand-ins. The files in `d
 ### L12 Own call relay and own map
 
 - The server hands out relay names and passwords that last a few hours, so nobody can take a permanent one from the page.
-- The address of the map server becomes a setting, so our own copy can replace OpenFreeMap without a change in code.
+- The map comes from one supplier behind one file (`apps/web/lib/map-supplier.ts`). OpenFreeMap is no longer used.
 
 ## 3. New data
 
@@ -145,4 +147,4 @@ They arrive in migration `008_launch_readiness.sql`. Earlier migrations are not 
 | Registered SMS sender and message templates | SMS company, paid |
 | Independent security test | Tester, paid |
 | Server, second disk or remote folder, domain | Hosting, paid |
-| Map data for India with the official border | Map supplier or our own build |
+| Map key of an Indian supplier, with the official border | Map supplier |
