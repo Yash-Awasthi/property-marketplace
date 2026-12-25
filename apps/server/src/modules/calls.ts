@@ -1,4 +1,4 @@
-import { bySystem } from "../acting.ts";
+import { asSystem, bySystem } from "../acting.ts";
 import { chatClosedAt } from "../chat-end.ts";
 import { asAccount, type Db, now, sql, type Trx } from "../db.ts";
 import { AppError } from "../errors.ts";
@@ -193,12 +193,9 @@ export async function endSilentCalls(db: Db): Promise<void> {
   const long = sql<Date>`now() - make_interval(secs => ${settings.calls.silentSeconds})`;
   const silent = sql<boolean>`case when outcome = 'ringing' then started_at < ${long}
     else coalesce(last_sign_at, started_at) < ${long} end`;
-  const rows = await db
-    .selectFrom("callRecord")
-    .where("endedAt", "is", null)
-    .where(silent)
-    .select(["id", "startedBy"])
-    .execute();
+  const rows = await asSystem(() =>
+    db.selectFrom("callRecord").where("endedAt", "is", null).where(silent).select(["id", "startedBy"]).execute(),
+  );
   for (const row of rows) {
     await asAccount(db, row.startedBy, async (trx) => {
       // A sign may have come in since the list was read.
