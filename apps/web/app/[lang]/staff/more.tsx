@@ -6,9 +6,11 @@ import ui from "@/components/ui.module.css";
 import { useAction, useLoad } from "@/components/use";
 import { api } from "@/lib/api";
 import { day, dayTime, money, parseMoney } from "@/lib/format";
+import { landFact, recordDates } from "@/lib/land-text";
 import type { Language } from "@/lib/site";
 import { checkName, type Pick, pick, statusName } from "@/lib/text";
 import { Decide } from "./decide";
+import type { Row } from "./queues/complaints";
 
 interface Merge {
   id: string;
@@ -366,6 +368,7 @@ export function LandRecordForm({ lang }: { lang: Language }) {
   const [form, setForm] = useState({ property: "", source: "", facts: "" });
   const [saved, setSaved] = useState(false);
   const { busy, error, run } = useAction();
+  const features = useLoad<{ landRecords?: boolean }>("/features");
   const id = /[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}/.exec(form.property)?.[0];
   const record = Object.fromEntries(
     form.facts
@@ -431,7 +434,89 @@ export function LandRecordForm({ lang }: { lang: Language }) {
         {t("Save the record", "रिकॉर्ड सहेजें")}
       </button>
       <p role="status">{saved && t("Saved.", "सहेजा गया।")}</p>
+      {features.data?.landRecords && id && <AskRecord key={id} lang={lang} id={id} />}
     </form>
+  );
+}
+
+function AskRecord({ lang, id }: { lang: Language; id: string }) {
+  const t = pick(lang);
+  const [said, setSaid] = useState<string | null>(null);
+  const { busy, error, run } = useAction();
+  const ask = async (by: "khasra" | "ulpin") => {
+    setSaid(null);
+    const reply = await run(() =>
+      api<{ outcome: "saved" | "none" | "down"; records?: number; differences?: object }>(
+        `/staff/properties/${id}/land-record/ask`,
+        { method: "POST", body: { by } },
+      ),
+    );
+    if (!reply) return;
+    if (reply.outcome === "down") {
+      return setSaid(
+        t(
+          "The source does not answer. Try later, or type the record.",
+          "स्रोत से जवाब नहीं मिला। बाद में पूछें या रिकॉर्ड लिखें।",
+        ),
+      );
+    }
+    if (reply.outcome === "none") {
+      return setSaid(t("The source has no record of this number.", "स्रोत के पास इस नंबर का कोई रिकॉर्ड नहीं है।"));
+    }
+    setSaid(
+      Object.keys(reply.differences ?? {}).length
+        ? t("Saved. Something differs; it is in the list of cases.", "सहेजा गया। कुछ अलग है; यह मामलों की सूची में है।")
+        : t("Saved. It agrees with the listing.", "सहेजा गया। यह विज्ञापन से मेल खाता है।"),
+    );
+  };
+  return (
+    <div className={ui.row}>
+      {(["khasra", "ulpin"] as const).map((by) => (
+        <button key={by} type="button" className={`${ui.button} ${ui.quiet}`} disabled={busy} onClick={() => ask(by)}>
+          {by === "khasra" ? t("Ask the source by khasra", "खसरा से स्रोत से पूछें") : t("Ask by ULPIN", "ULPIN से पूछें")}
+        </button>
+      ))}
+      <Problem error={error} lang={lang} />
+      <p role="status">{said}</p>
+    </div>
+  );
+}
+
+export function LandDifferenceRow({ lang, row, done }: { lang: Language; row: Row; done: () => void }) {
+  const t = pick(lang);
+  const { area: size, landUse, records, old } = row.differences;
+  const both = (name: string, value: { record: number | string; listing: number | string }) => {
+    const [label, record] = landFact(lang, name, String(value.record));
+    const [, listing] = landFact(lang, name, String(value.listing));
+    return [label, t(`Record: ${record}. Listing: ${listing}.`, `रिकॉर्ड: ${record}। विज्ञापन: ${listing}।`)] as const;
+  };
+  return (
+    <>
+      <h2>{row.typedAddress}</h2>
+      <p>
+        {t("Source:", "स्रोत:")} {row.source}, {recordDates(lang, { ...row, fetchedAt: row.since })}
+      </p>
+      <dl className={ui.facts}>
+        {[
+          size && both("areaSqft", size),
+          landUse && both("landUse", landUse),
+          records && ([t("Records for this number", "इस नंबर के रिकॉर्ड"), String(records)] as const),
+          old && ([t("Old record, dated", "पुराना रिकॉर्ड, तारीख"), day(old, lang)] as const),
+        ]
+          .filter(Boolean)
+          .map(([label, value]) => (
+            <Fact key={label} name={label}>
+              {value}
+            </Fact>
+          ))}
+      </dl>
+      <Decide
+        lang={lang}
+        path={`/staff/land-records/${row.id}`}
+        done={done}
+        choices={[{ label: t("I have looked at it", "मैंने देख लिया"), body: {} }]}
+      />
+    </>
   );
 }
 

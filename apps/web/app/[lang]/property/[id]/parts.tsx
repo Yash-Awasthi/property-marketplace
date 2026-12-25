@@ -10,7 +10,8 @@ import ui from "@/components/ui.module.css";
 import { signInPath, useAction, useKept } from "@/components/use";
 import { api, looksSignedIn } from "@/lib/api";
 import { choose, chosen } from "@/lib/compare";
-import { day, distance } from "@/lib/format";
+import { distance } from "@/lib/format";
+import { landFact, recordDates } from "@/lib/land-text";
 import { connect } from "@/lib/live";
 import type { Language } from "@/lib/site";
 import { pick } from "@/lib/text";
@@ -266,10 +267,16 @@ export function MyPlace({ lang, id }: { lang: Language; id: string }) {
 
 export function LandRecord({ lang, id }: { lang: Language; id: string }) {
   const t = pick(lang);
-  const [reply, setReply] = useState<{
-    record: { source: string; fetchedAt: string; record: Record<string, string> } | null;
-  } | null>(null);
+  interface Saved {
+    source: string;
+    fetchedAt: string;
+    recordedOn: string | null;
+    isCertified: boolean;
+    record: Record<string, string>;
+  }
+  const [reply, setReply] = useState<{ record: Saved | null; records?: Saved[] } | null>(null);
   const { busy, error, run } = useAction();
+  const records = reply?.records ?? (reply?.record ? [reply.record] : []);
   return (
     <section className={ui.section} id="papers">
       <h2>{t("Land record", "भूमि रिकॉर्ड")}</h2>
@@ -296,25 +303,39 @@ export function LandRecord({ lang, id }: { lang: Language; id: string }) {
           )}
         </p>
       )}
-      {reply?.record && (
-        <>
+      {records.length > 1 && (
+        <p className={ui.note}>
+          {t(
+            `The source gave ${records.length} records for this number. Ask the seller which one is this land.`,
+            `इस नंबर के लिए स्रोत से ${records.length} रिकॉर्ड मिले। विक्रेता से पूछें कि यह ज़मीन कौन-सा है।`,
+          )}
+        </p>
+      )}
+      {records.map((saved, index) => (
+        // biome-ignore lint/suspicious/noArrayIndexKey: the list never changes
+        <div key={index}>
           <dl className={ui.facts}>
-            {Object.entries(reply.record.record).map(([name, value]) => (
-              <div key={name}>
-                <dt>{name}</dt>
-                <dd>{value}</dd>
-              </div>
-            ))}
+            {Object.entries(saved.record).map(([name, value]) => {
+              const [label, text] = landFact(lang, name, value);
+              return (
+                <div key={name}>
+                  <dt>{label}</dt>
+                  <dd>{text}</dd>
+                </div>
+              );
+            })}
           </dl>
           <p className={ui.help}>
-            {t("Source:", "स्रोत:")} {reply.record.source}, {day(reply.record.fetchedAt, lang)}.{" "}
-            {t(
-              "This is not a certified copy. Get one from the tehsil before you pay.",
-              "यह प्रमाणित प्रति नहीं है। पैसे देने से पहले तहसील से प्रमाणित प्रति लें।",
-            )}
+            {t("Source:", "स्रोत:")} {saved.source}, {recordDates(lang, saved)}.{" "}
+            {saved.isCertified
+              ? t("The source says this is a certified copy.", "स्रोत के अनुसार यह प्रमाणित प्रति है।")
+              : t(
+                  "This is not a certified copy. Get one from the tehsil before you pay.",
+                  "यह प्रमाणित प्रति नहीं है। पैसे देने से पहले तहसील से प्रमाणित प्रति लें।",
+                )}
           </p>
-        </>
-      )}
+        </div>
+      ))}
     </section>
   );
 }

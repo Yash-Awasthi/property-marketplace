@@ -6,6 +6,7 @@ import { districtHi } from "../districts.ts";
 import { AppError } from "../errors.ts";
 import { metresBetween } from "../geo.ts";
 import { change, idParam, limit, signedIn } from "../http.ts";
+import { withoutOwners } from "../land-record-supplier.ts";
 import { propertyFacts } from "../matching.ts";
 import { numberKey } from "../names.ts";
 import { switches } from "../settings.ts";
@@ -387,15 +388,23 @@ export async function properties(app: FastifyInstance) {
     signedIn(request);
     const { id } = idParam.parse(request.params);
     if ((await shownProperty(db, id)).page === "closed") return { record: null, certified: false };
-    const record = await asSystem(() =>
+    const rows = await asSystem(() =>
       db
         .selectFrom("landRecord")
         .where("propertyId", "=", id)
+        // With the switch off, only what staff typed.
+        .$if(!switches.landRecords, (query) => query.where("supplier", "is", null))
         .orderBy("fetchedAt", "desc")
-        .select(["source", "isCertified", "record", "fetchedAt"])
-        .executeTakeFirst(),
+        .orderBy("id")
+        .select(["source", "isCertified", "record", "fetchedAt", "recordedOn"])
+        .limit(10)
+        .execute(),
     );
-    return { record: record ?? null, certified: false };
+    // One answer of a source can hold several records; they share the time.
+    const records = rows
+      .filter((row) => row.fetchedAt.valueOf() === rows[0]!.fetchedAt.valueOf())
+      .map((row) => ({ ...row, record: withoutOwners(row.record) }));
+    return { record: records[0] ?? null, records, certified: records[0]?.isCertified ?? false };
   });
 
   app.post("/properties/:id/corrections", async (request, reply) => {
