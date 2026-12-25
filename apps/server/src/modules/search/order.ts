@@ -67,6 +67,11 @@ const recent = (column: string, days: number) =>
 export const newer = (newest: string, published: string) =>
   sql`${weight("newness")} * (${recent(newest, FULL.newDays)} - ${recent(published, FULL.newDays)})`;
 
+/** What the score is if only offers with these two times count. `f` has the times of all offers. */
+export const withTimes = (score: RawBuilder<unknown>, confirmed: string, published: string) =>
+  settled(sql`${settled(score)} + ${weight("freshness")} * (${recent(confirmed, FULL.freshDays)} - ${recent("r.confirmed", FULL.freshDays)})
+    + ${weight("newness")} * (${recent(published, FULL.newDays)} - ${recent("r.published", FULL.newDays)})`);
+
 /** The table `ranked`: every row of `found` with its place in the published order. */
 export function published(input: Filters): RawBuilder<unknown> {
   // A kind of check counts once, however many sellers have it.

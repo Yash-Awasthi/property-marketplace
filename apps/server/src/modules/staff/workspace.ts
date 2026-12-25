@@ -37,27 +37,35 @@ const act = <A extends readonly [string, ...string[]]>(actions: A) =>
 const BY_STAFF = "staff:";
 const OPEN = ["checking", "live", "paused"] as const;
 /** The decisions that can be appealed, and the ones that take them back. */
-const APPEALABLE = ["media.hide", "media.remove", "review.hide", "offer.pause", "property.freeze"];
-const UNDONE = ["media.show", "review.show", "offer.resume", "property.release"];
+const APPEALABLE = [
+  "media.hide",
+  "media.remove",
+  "review.hide",
+  "locality_review.hide",
+  "offer.pause",
+  "property.freeze",
+];
+const UNDONE = ["media.show", "review.show", "locality_review.show", "offer.resume", "property.release"];
 
 const among = (ids: string[]) => sql<string>`any(${ids}::uuid[])`;
 
 interface Decision {
   action: string;
-  type: "media" | "review" | "offer" | "property";
+  type: "media" | "review" | "locality_review" | "offer" | "property";
   id: string;
   code: string;
   /** Who is told, and may appeal. */
   told: string[];
   note?: string | undefined;
   propertyId?: string;
+  placeId?: string;
 }
 
-async function record(trx: Trx, person: Person, { action, type, id, code, told, note, propertyId }: Decision) {
-  await audit(trx, person.id, action, { type, id }, code, { told, note, propertyId });
+async function record(trx: Trx, person: Person, { action, type, id, code, told, note, ...about }: Decision) {
+  await audit(trx, person.id, action, { type, id }, code, { told, note, ...about });
   if (!UNDONE.includes(action)) return;
   for (const accountId of told) {
-    await notify(trx, accountId, "offers", "decision_undone", `undone:${id}:${Date.now()}`, { propertyId });
+    await notify(trx, accountId, "offers", "decision_undone", `undone:${id}:${Date.now()}`, about);
   }
 }
 
@@ -422,6 +430,79 @@ function reviewActions(app: FastifyInstance) {
   });
 }
 
+/** A review of a place belongs to no property, so it has its own page for staff. */
+function placeReviewActions(app: FastifyInstance) {
+  app.get("/staff/place-reviews/:id", async (request) => {
+    staff(request, "reviewer", "support");
+    const { id } = idParam.parse(request.params);
+    const review = await app.db
+      .selectFrom("localityReview")
+      .innerJoin("account", "account.id", "localityReview.authorId")
+      .innerJoin("locality", "locality.id", "localityReview.localityId")
+      .where("localityReview.id", "=", id)
+      .select([
+        "localityReview.id",
+        "localityReview.localityId",
+        "localityReview.body",
+        "localityReview.state",
+        "localityReview.hiddenReason",
+        "account.displayName as author",
+        "locality.nameEn",
+        "locality.nameHi",
+      ])
+      .executeTakeFirst();
+    if (!review) throw new AppError("NOT_FOUND");
+    return review;
+  });
+
+  app.post("/staff/place-reviews/:id/action", async (request) => {
+    staff(request, "reviewer");
+    const { id } = idParam.parse(request.params);
+    const body = act(["hide", "show"]).parse(request.body);
+    return change(request, async (trx, person) => {
+      const review = await trx
+        .selectFrom("localityReview")
+        .where("id", "=", id)
+        .select(["authorId", "localityId", "state"])
+        .forUpdate()
+        .executeTakeFirst();
+      if (!review) throw new AppError("NOT_FOUND");
+      await refuseOwnCase(trx, person, review.authorId);
+      const hide = body.action === "hide";
+      if (review.state === (hide ? "hidden" : "shown")) throw new AppError("WRONG_STEP");
+      await trx
+        .updateTable("localityReview")
+        .set({
+          state: hide ? "hidden" : "shown",
+          hiddenReason: hide ? body.reason : null,
+          decidedBy: person.id,
+          decidedAt: now,
+        })
+        .where("id", "=", id)
+        .execute();
+      const placeId = review.localityId;
+      if (hide) {
+        await notify(trx, review.authorId, "offers", "place_review_hidden", `place-review:${id}:${Date.now()}`, {
+          placeId,
+          reason: body.reason,
+        });
+      }
+      // Letting a waiting review through takes no decision back.
+      const action = !hide && review.state === "waiting" ? "approve" : body.action;
+      await record(trx, person, {
+        action: `locality_review.${action}`,
+        type: "locality_review",
+        id,
+        code: body.reason,
+        note: body.note,
+        told: [review.authorId],
+        placeId,
+      });
+      return { done: body.action };
+    });
+  });
+}
+
 function offerActions(app: FastifyInstance) {
   app.post("/staff/offers/:id/action", async (request) => {
     staff(request, "reviewer");
@@ -604,6 +685,7 @@ export function workspace(app: FastifyInstance) {
   });
   fileActions(app);
   reviewActions(app);
+  placeReviewActions(app);
   offerActions(app);
   propertyActions(app);
   appealDecisions(app);

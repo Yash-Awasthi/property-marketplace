@@ -11,6 +11,7 @@ import { isLanguage } from "@/lib/site";
 import { pick, typeName } from "@/lib/text";
 import type { Locality } from "@/lib/types";
 import type { Listings } from "../../in/[...place]/listings";
+import { PlaceReviews } from "./reviews";
 
 interface Prices {
   minimumRecords: number;
@@ -116,6 +117,7 @@ export default async function LocalityPage({ params }: PageProps<"/[lang]/locali
           </p>
         )}
       </section>
+      <PlaceReviews lang={lang} id={place.id} name={placeName(lang, place)} />
     </Page>
   );
 }

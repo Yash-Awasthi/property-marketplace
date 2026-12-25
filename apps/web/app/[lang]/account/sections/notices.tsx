@@ -26,6 +26,7 @@ function linkOf({ topic, template, data }: Notice): string {
   if (data.staff) return `staff/${data.staff}`;
   // The server names the page of the account that a newer kind of notice is about.
   if (data.page) return `account/${data.page}`;
+  if (data.placeId) return `locality/${data.placeId}`;
   if (data.conversationId) return `account/messages/${data.conversationId}`;
   if (data.authorityId || data.saleReportId) return "account/requests";
   if (data.offerId) return `account/offers/${data.offerId}`;

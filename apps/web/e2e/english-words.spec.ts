@@ -209,7 +209,7 @@ test("no Hindi page shows English words", async ({ browser }) => {
   for (const href of await Promise.all(parts)) await visit(visitor, [href!.replace("/hi", "")]);
   // A project of the demonstration data, and the step where listing starts.
   await go(visitor, "/hi/projects");
-  const project = (await visitor.locator("a[href*='/property/']").first().getAttribute("href"))!;
+  const project = (await visitor.locator("a[href*='/projects/']").first().getAttribute("href"))!;
   await visit(visitor, [project.replace("/hi", "")]);
 
   await visit(owner.page, ["/list", ...ACCOUNT.map((path) => `/account${path}`)]);

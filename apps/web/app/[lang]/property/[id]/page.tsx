@@ -39,7 +39,8 @@ export async function generateMetadata({ params }: PageProps<"/[lang]/property/[
   if (!property || property.movedTo) return { robots: { index: false } };
   return pageData({
     lang,
-    path: (to) => propertyPath(to, property),
+    // A project has one address for search engines: that of its project page, when it has one.
+    path: property.project?.id === property.id ? `/projects/${property.id}` : (to) => propertyPath(to, property),
     title: titleOf(property, lang),
     description: described(property, lang),
     index: !isClosed(property) && property.details.demonstration !== true,

@@ -16,8 +16,10 @@ import {
 } from "./geo.ts";
 import type { Person } from "./http.ts";
 import { buildingKey, floorKey, namesUnit, numberKey, plain, soundKey, towerKey } from "./names.ts";
-import { LAND, settings, UNITS } from "./settings.ts";
+import { publicChanged } from "./public-change.ts";
+import { LAND, settings, switches, UNITS } from "./settings.ts";
 import { rulesFor } from "./state-rules.ts";
+import { visibility } from "./visibility.ts";
 
 export const PROPERTY_TYPES = [
   "home",
@@ -93,11 +95,16 @@ export const propertyInput = z
     boundary: z.array(point).min(3).max(200).optional(),
     details: propertyFacts.default({}),
     identity: identityInput,
+    /** The project on the site that a flat or shop belongs to. */
+    projectId: z.uuid().optional(),
   })
   .superRefine((input, ctx) => {
     const need = (field: string, code: string, message: string) =>
       ctx.addIssue({ code: "custom", path: field.split("."), message, params: { code } });
     const { identity } = input;
+    if (input.projectId && !UNITS.has(input.type)) {
+      need("projectId", "wrong_choice", "Only a flat or a shop belongs to a project");
+    }
     if (LAND.has(input.type)) {
       if (!identity.khasra && !identity.ulpin) {
         need("identity.khasra", "khasra_needed", "Enter the khasra or survey number");
@@ -346,6 +353,25 @@ export async function refuseWrongPlace(trx: Trx, place: Place, input: PropertyIn
   if (!input.boundary && (needed as string[]).includes(input.type)) {
     throw wrong(`${path}boundary`, "boundary_needed", "Draw the boundary. This state asks for it");
   }
+  if (input.projectId && switches.projects) await refuseFarProject(trx, input, input.projectId, path);
+}
+
+/** Only an open project with a public page, close enough to the pin. */
+async function refuseFarProject(trx: Trx, input: PropertyInput, projectId: string, path: string) {
+  const project = await trx
+    .selectFrom("property")
+    .where("id", "=", projectId)
+    .where("type", "=", "project")
+    .where("status", "=", "open")
+    .select(["latitude", "longitude"])
+    .executeTakeFirst();
+  const near =
+    project &&
+    metresBetween([input.longitude, input.latitude], [project.longitude, project.latitude]) <=
+      settings.pinReviewKm * 1000;
+  if (!near || (await visibility(trx, projectId)).page !== "public") {
+    throw wrong(`${path}projectId`, "wrong_choice", "Choose a project near this place");
+  }
 }
 
 /** Not a state, a district, or a city with localities: one property would then have two keys. */
@@ -432,12 +458,21 @@ async function joinOrAdd(trx: Trx, person: Person, input: PropertyInput, differe
   for (const key of [...names, ...squares(input)].sort()) await lock(trx, key);
 
   const { exact, possible } = await findMatches(trx, input, place);
-  if (exact[0]) return { propertyId: exact[0], joined: true };
+  if (exact[0]) {
+    if (switches.projects && input.projectId) await joinProject(trx, exact[0], input.projectId);
+    return { propertyId: exact[0], joined: true };
+  }
   if (possible.length && !different) throw new AppError("POSSIBLE_MATCH", { extra: tellCandidates(possible) });
 
   const { id } = await trx
     .insertInto("property")
-    .values({ type: input.type, stateCode: place.stateCode, localityId: place.id, ...columnsOf(input, person.id) })
+    .values({
+      type: input.type,
+      stateCode: place.stateCode,
+      localityId: place.id,
+      ...columnsOf(input, person.id),
+      projectId: (switches.projects && input.projectId) || null,
+    })
     .returning("id")
     .executeTakeFirstOrThrow();
   if (keys.length) {
@@ -465,6 +500,19 @@ async function joinOrAdd(trx: Trx, person: Person, input: PropertyInput, differe
       .execute();
   }
   return { propertyId: id, joined: false };
+}
+
+/** A record from before its project was named takes it now. One that is set stays. */
+async function joinProject(trx: Trx, propertyId: string, projectId: string) {
+  const joined = await trx
+    .updateTable("property")
+    .set({ projectId })
+    .where("id", "=", propertyId)
+    .where("projectId", "is", null)
+    .where("type", "in", [...UNITS] as PropertyType[])
+    .returning("id")
+    .executeTakeFirst();
+  if (joined) await publicChanged(trx, [propertyId]);
 }
 
 export const boundaryDiffers = (boundary: Point[], statedSqft: number) =>

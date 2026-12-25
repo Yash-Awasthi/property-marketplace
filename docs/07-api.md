@@ -164,6 +164,15 @@ Status: draft 2, 24 December 2026. Matches the code in `apps/server/src/modules`
 | --- | --- | --- |
 | GET `/live` | Anyone | The live connection, see section 3 |
 
+### Locality reviews
+
+| Request | Who | Purpose |
+| --- | --- | --- |
+| DELETE `/localities/{id}/reviews/mine` | Signed in, also restricted | Deletes your review of a place, unless staff hid it |
+| GET `/localities/{id}/reviews/mine` | Signed in | Your review of a place with its state and, if hidden, the reason |
+| PUT `/localities/{id}/reviews/mine` | Signed in | Writes or changes your review of a place; some wait for a reviewer |
+| GET `/localities/{id}/reviews` | Anyone | What residents say about a place; averages only from enough ratings |
+
 ### Market
 
 | Request | Who | Purpose |
@@ -264,6 +273,17 @@ Status: draft 2, 24 December 2026. Matches the code in `apps/server/src/modules`
 | POST `/states/{code}/interest` | Signed in | Tell me when this state opens |
 | GET `/states` | Anyone | Which states are open, with their rules for the listing form |
 
+### Projects
+
+| Request | Who | Purpose |
+| --- | --- | --- |
+| DELETE `/offers/{id}/project/{list}/{item}` | Signed in | The builder removes a unit type, progress entry or registration |
+| PUT `/offers/{id}/project/{list}/{item}` | Signed in | The builder changes one of them |
+| POST `/offers/{id}/project/{list}` | Signed in | The builder adds one of them |
+| GET `/offers/{id}/project` | Signed in | What the builder has told about the project |
+| GET `/projects/{id}` | Anyone | One project: facts, unit types, latest progress, registrations and listed flats |
+| GET `/projects/near` | Anyone | Projects near a pin, to pick one when a flat is listed |
+
 ### Properties
 
 | Request | Who | Purpose |
@@ -291,6 +311,7 @@ Status: draft 2, 24 December 2026. Matches the code in `apps/server/src/modules`
 | GET `/me/searches` | Signed in | Saved searches |
 | POST `/me/searches` | Signed in | Save a search |
 | GET `/properties` | Anyone | Cards of up to a few named properties, for comparing without an account |
+| GET `/search/facets` | Anyone | How many results each choice of the further filters would leave, up to the most a search lists |
 | GET `/search/map` | Anyone | Points and groups for the map |
 | GET `/search/words` | Anyone | How a search written in words is understood, as filters to send |
 | GET `/search` | Anyone | Results by words, filters and map area, in the published order |
@@ -334,6 +355,8 @@ Status: draft 2, 24 December 2026. Matches the code in `apps/server/src/modules`
 | POST `/staff/place-imports/{id}` | Admin | Approve or refuse it. Not by the one who sent it |
 | GET `/staff/place-imports` | Admin | Files of places |
 | POST `/staff/place-imports` | Admin | Send a file of places and see what it would change |
+| POST `/staff/place-reviews/{id}/action` | Reviewer | Hides or shows a review of a place, with a reason |
+| GET `/staff/place-reviews/{id}` | Reviewer, Support | A review of a place, for a report or an appeal about it |
 | POST `/staff/properties/{id}/action` | Reviewer | Freeze a disputed property or release it |
 | GET `/staff/properties/{id}` | Reviewer, Support | All about a property: offers, checks, photos, reports and history |
 | DELETE `/staff/queues/{name}/{id}/claim` | Staff | Give a case back |

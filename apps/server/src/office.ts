@@ -13,7 +13,7 @@ export const sellsAs = (table: "offer" | "conversation", personId: string, right
 };
 
 /** Joins the check `v` to the offer `o` it says something about: the seller's own, or that of their office. */
-export const speaksFor = sql`((v.account_id = o.seller_id and v.organisation_id is null) or v.organisation_id = o.organisation_id)`;
+export const speaksFor = sql<boolean>`((v.account_id = o.seller_id and v.organisation_id is null) or v.organisation_id = o.organisation_id)`;
 
 /** The office in which this person has the right, or null. */
 export async function officeFor(trx: Trx, right: Right): Promise<string | null> {

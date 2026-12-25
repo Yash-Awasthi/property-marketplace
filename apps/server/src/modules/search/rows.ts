@@ -5,7 +5,7 @@
  */
 import { type Db, type RawBuilder, sql } from "../../db.ts";
 import { settings, switches } from "../../settings.ts";
-import { and, type Filters, reach, spellings } from "./filters.ts";
+import { and, type Filters, facetConditions, reach, spellings } from "./filters.ts";
 import { FACTORS, FULL, settled } from "./order.ts";
 
 export type Wanted = Partial<Filters> & { intent: Filters["intent"] };
@@ -29,9 +29,9 @@ export async function fromRows(db: Db, sort: Filters["sort"] = "best"): Promise<
   return rows.length > 0;
 }
 
-/** Price and seller have to be met by one offer as a whole. */
-function offerFilter({ minPrice, maxPrice, seller }: Wanted) {
-  if (minPrice === undefined && maxPrice === undefined && !seller) return null;
+/** Price, seller and brokerage have to be met by one offer as a whole. */
+function offerFilter({ minPrice, maxPrice, seller, noBrokerage }: Wanted) {
+  if (minPrice === undefined && maxPrice === undefined && !seller && !noBrokerage) return null;
   const rough: RawBuilder<unknown>[] = [];
   const one: RawBuilder<unknown>[] = [];
   const every: RawBuilder<unknown>[] = [];
@@ -50,9 +50,14 @@ function offerFilter({ minPrice, maxPrice, seller }: Wanted) {
     one.push(sql`e ->> 'role' = ${seller}`);
     every.push(sql`not jsonb_path_exists(s.offers, '$[*] ? (@.role != $r)', ${JSON.stringify({ r: seller })}::jsonb)`);
   }
+  if (noBrokerage) {
+    rough.push(sql`s.marks @> '{free}'::text[]`);
+    one.push(sql`(e ->> 'free')::boolean`);
+    every.push(sql`s.marks @> '{all_free}'::text[]`);
+  }
   const meets = and(one);
   // The cheapest offer meets a highest price if any does, so nobody has to look into the offers.
-  const cheapest = maxPrice !== undefined && minPrice === undefined && !seller;
+  const cheapest = maxPrice !== undefined && minPrice === undefined && !seller && !noBrokerage;
   const offers = sql`from jsonb_array_elements(s.offers) e where ${meets}`;
   return {
     // With one seller the columns say everything about the one offer.
@@ -68,14 +73,31 @@ function offerFilter({ minPrice, maxPrice, seller }: Wanted) {
   };
 }
 
+/** What the filters of `CHOICES` look at in a row `s`. */
+export const FACTS = {
+  marks: sql`s.marks`,
+  type: sql`s.type`,
+  builtYear: sql`s.built_year`,
+  readyBy: sql`s.ready_by`,
+  latest: sql`s.latest`,
+  byStaff: sql`s.marks @> '{seen}'::text[]`,
+};
+
+/** The column that holds the order of one kind of seller, when nothing but the kind has to be met by the offer. */
+const orderOf = ({ seller, minPrice, maxPrice, noBrokerage, near, sort }: Partial<Filters>) =>
+  seller && sort === "best" && !near && !noBrokerage && minPrice === undefined && maxPrice === undefined
+    ? `s.order_${seller}`
+    : null;
+
 /** Everything a row `s` must meet. With `inSquares` the rows come from the squares of the area already. */
-function rowConditions(input: Wanted, inSquares = false): RawBuilder<unknown>[] {
+export function rowConditions(input: Wanted, inSquares = false): RawBuilder<unknown>[] {
   const parts: RawBuilder<unknown>[] = [sql`s.intent = ${input.intent}::offer_intent`];
   if (input.type?.length) parts.push(sql`s.type = any(${input.type}::property_type[])`);
   if (input.locality?.length) parts.push(sql`s.places && ${input.locality}::uuid[]`);
   if (input.minArea !== undefined) parts.push(sql`s.area_sqft >= ${input.minArea}`);
   if (input.maxArea !== undefined) parts.push(sql`s.area_sqft <= ${input.maxArea}`);
   if (input.bedrooms !== undefined) parts.push(sql`s.bedrooms >= ${input.bedrooms}`);
+  parts.push(...Object.values(facetConditions(input, FACTS)));
   for (const any of spellings(input.words ?? "")) parts.push(sql`s.words && ${any}::text[]`);
   if (input.box) {
     const [west, south, east, north] = input.box;
@@ -163,24 +185,32 @@ export function rowPage(input: Filters, take: number, skip: number, extra: RawBu
   const offer = offerFilter(input);
   const where = [...rowConditions(input), ...extra];
   const direction = sql.raw(DIRECTION[input.sort]);
-  const columns = (m: string) => sql`s.property_id as id, s.type, ${sql.ref(m)}.low, ${sql.ref(m)}.high,
+  const matching = ({ offers }: NonNullable<typeof offer>) => sql`
+    select min((e ->> 'price')::bigint) as low, max((e ->> 'price')::bigint) as high,
+      count(distinct e ->> 'seller')::int as sellers, max((e ->> 'confirmed')::timestamptz) as confirmed,
+      min((e ->> 'published')::timestamptz) as published ${offers}`;
+  const columns = (
+    m: string,
+    key = sortKey(input, m, few),
+  ) => sql`s.property_id as id, s.type, ${sql.ref(m)}.low, ${sql.ref(m)}.high,
     ${sql.ref(m)}.sellers, s.low as all_low, s.high as all_high, s.sellers as all_sellers, ${sql.ref(m)}.confirmed,
     ${sql.ref(m)}.published, s.latitude, s.longitude, s.exact_place, s.area_sqft, s.bedrooms, s.frozen,
-    s.places[1] as place, ${sortKey(input, m, few)} as key`;
+    s.places[1] as place, ${key} as key`;
   const first = sql`order by key ${direction}, id desc limit ${take + skip}`;
   const whole = sql`select ${columns("s")} from search_row s
     where ${and(offer ? [...where, offer.every] : where)} ${first}`;
   // Where only some offers match, which needs two or more sellers.
   let found = whole;
-  if (offer) {
+  const ownOrder = orderOf(input);
+  if (offer && ownOrder) {
+    const one = sql.ref(ownOrder);
+    found = sql`select ${columns("m", one)} from search_row s cross join lateral (${matching(offer)}) m
+      where ${and([...where, sql`${one} is not null`])} order by ${one} desc, s.property_id desc limit ${take + skip}`;
+  } else if (offer) {
     const bound = reachable(input, take + skip);
     const partly = [...where, sql`s.sellers > 1`, offer.notEvery, ...(bound ? [bound] : [])];
     found = sql`with whole as materialized (${whole})
-      select * from whole union all (select ${columns("m")} from search_row s cross join lateral (
-        select min((e ->> 'price')::bigint) as low, max((e ->> 'price')::bigint) as high,
-          count(distinct e ->> 'seller')::int as sellers, max((e ->> 'confirmed')::timestamptz) as confirmed,
-          min((e ->> 'published')::timestamptz) as published ${offer.offers}
-      ) m where ${and(partly)} ${first})`;
+      select * from whole union all (select ${columns("m")} from search_row s cross join lateral (${matching(offer)}) m where ${and(partly)} ${first})`;
   }
   // Not rounded: the live query orders by the same sums, so their last digits are the same too.
   const order = sql`order by key ${direction}, id desc`;

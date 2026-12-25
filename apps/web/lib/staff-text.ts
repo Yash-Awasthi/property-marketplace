@@ -20,6 +20,7 @@ const SUBJECTS: Record<string, Pair> = {
   incident: ["Incident", "घटना"],
   land_record: ["Land record", "भूमि रिकॉर्ड"],
   "live-video": ["Live video check", "लाइव वीडियो जाँच"],
+  locality_review: ["Review of a place", "जगह की समीक्षा"],
   live_video: ["Live video check", "लाइव वीडियो जाँच"],
   match: ["Same property?", "एक ही संपत्ति?"],
   media: ["Photo or file", "फ़ोटो या फ़ाइल"],

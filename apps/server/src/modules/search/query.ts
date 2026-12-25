@@ -122,8 +122,10 @@ export const countOf = (input: Wanted, rows: boolean) =>
           select 1 from ${source()} where ${and(conditions(input))} group by o.property_id limit ${settings.searchMost + 1}
         ) t`;
 
+/** Runs as the program, because the live conditions look at visits of our staff. Only a number comes back. */
 export async function count(db: Db, input: Wanted): Promise<number> {
-  const { rows } = await countOf(input, await fromRows(db)).execute(db);
+  const query = countOf(input, await fromRows(db));
+  const { rows } = await asSystem(() => query.execute(db));
   return rows[0]!.total;
 }
 

@@ -27,7 +27,7 @@ const empty = async () => {
 const rowsOf = async (id: string) =>
   (await t.owner.query("select intent, low, high, sellers from search_row where property_id = $1", [id])).rows;
 
-test("the rows of all demonstration properties equal the live search", async () => {
+test("the rows of all demonstration properties equal the live search", { timeout: 90_000 }, async () => {
   await addDemo(`postgres://owner:dev-only@localhost:${PORT}/${DATABASE}`, env.FILES_DIR);
   await empty();
   for (const intent of ["sale", "rent"] as const) {
@@ -98,6 +98,10 @@ const CHANGE = [
   "update property set latitude = 21.2 + ($2 % 100) * 0.001 where id = (select property_id from offer where id = $1)",
   `update offer set public_place_agreed_at = case when $2 % 2 = 0 then now() end,
     public_place_text = case when $2 % 2 = 0 then 'yes' end where id = $1`,
+  "update offer set brokerage_paise = 1000 * ($2 % 2) where id = $1",
+  `update property set details = details || jsonb_build_object('furnishing', (array['none', 'part', 'full'])[1 + $2 % 3],
+    'floor', $2 % 14, 'parking', $2 % 2, 'bathrooms', $2 % 6, 'builtYear', 2000 + $2 % 27)
+    where id = (select property_id from offer where id = $1)`,
 ];
 
 const SEARCHES: Record<string, string>[] = [
@@ -111,6 +115,12 @@ const SEARCHES: Record<string, string>[] = [
   { near: "81.65,21.25", within: "6", maxPrice: "900000000" },
   { box: "81.6,21.2,81.7,21.3" },
   { intent: "rent", maxPrice: "2000000" },
+  { seller: "owner" },
+  { seller: "broker", furnishing: "part,full" },
+  { noBrokerage: "1" },
+  { noBrokerage: "1", seller: "owner", minPrice: "100000000" },
+  { beds: "2,5", bathrooms: "2", floor: "low,middle", parking: "1" },
+  { age: "10", since: "1", stage: "ready" },
 ];
 const SORTS_ASKED = ["best", "newest", "price_low", "price_high", "area_low", "area_high"];
 

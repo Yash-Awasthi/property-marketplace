@@ -8,6 +8,7 @@ import { metresBetween } from "../geo.ts";
 import { change, idParam, limit, signedIn } from "../http.ts";
 import { propertyFacts } from "../matching.ts";
 import { numberKey } from "../names.ts";
+import { switches } from "../settings.ts";
 import { rulesFor } from "../state-rules.ts";
 import { countViews, writeViews } from "../views.ts";
 import { shownProperty, visibility } from "../visibility.ts";
@@ -102,6 +103,22 @@ function belongs(role: string, { kind, reference }: Check, projectNumber: string
   if (kind === "business") return true;
   if (kind !== "rera_project" || !projectNumber || !reference) return false;
   return numberKey(reference) === numberKey(projectNumber);
+}
+
+/** The project page of this property: its own, or that of the project it is in. Only one that is public. */
+async function projectOf(db: Db, id: string) {
+  if (!switches.projects) return null;
+  const project = await db
+    .selectFrom("property as own")
+    .innerJoin("property as p", (join) =>
+      join.on((eb) => eb("p.id", "=", sql<string>`coalesce(own.project_id, own.id)`)),
+    )
+    .where("own.id", "=", id)
+    .where("p.type", "=", "project")
+    .select(["p.id", sql<string>`coalesce(p.project_name, p.typed_address)`.as("name")])
+    .executeTakeFirst();
+  if (!project || (await visibility(db, project.id)).page !== "public") return null;
+  return project;
 }
 
 export async function properties(app: FastifyInstance) {
@@ -212,6 +229,7 @@ export async function properties(app: FastifyInstance) {
     };
     return {
       ...property,
+      project: closed ? null : await projectOf(db, id),
       // A closed page keeps only the kind and size of the property and its locality.
       details: closed ? { demonstration: (details as { demonstration?: boolean }).demonstration } : details,
       ...(closed && { typedAddress: "", pinCode: "" }),

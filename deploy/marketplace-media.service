@@ -10,6 +10,8 @@ User=marketplace
 WorkingDirectory=/srv/marketplace/apps/server
 EnvironmentFile=/etc/marketplace/site.env
 Environment=WORKER_PART=media
+# The ffmpeg of this server, installed with its packages. site.env may name another.
+Environment=VIDEO_CONVERTER=/usr/bin/ffmpeg
 ImportCredential=marketplace.secrets
 ExecStart=/usr/bin/node src/worker.ts
 Restart=always
@@ -19,10 +21,27 @@ TimeoutStopSec=30
 OOMPolicy=continue
 MemoryHigh=3G
 MemoryMax=4G
+MemorySwapMax=0
+# Two of the four or more cores at most, so a long video leaves room for the rest.
+CPUQuota=200%
 LimitNOFILE=65535
 TasksMax=512
+LimitFSIZE=2G
+LimitCORE=0
 Nice=5
+# No network for this worker and what it starts, except this computer: the database through PgBouncer
+# and the scanner. A database, file store or scanner elsewhere is added here by its address.
+IPAddressDeny=any
+IPAddressAllow=localhost
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
 NoNewPrivileges=yes
+CapabilityBoundingSet=
+RestrictSUIDSGID=yes
+RestrictNamespaces=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+PrivateDevices=yes
 ProtectSystem=strict
 ProtectHome=yes
 PrivateTmp=yes
