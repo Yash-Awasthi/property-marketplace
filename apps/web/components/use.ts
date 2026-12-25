@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError, api, looksSignedIn } from "@/lib/api";
+import { forgetRecent } from "@/lib/recent";
 import type { Language } from "@/lib/site";
 
 /** Loads something and keeps the last good copy on screen while it loads again. */
@@ -85,6 +86,7 @@ function draftOwner() {
 /** Removes everything typed and kept in this browser. */
 export function forgetDrafts() {
   owner = undefined;
+  forgetRecent();
   try {
     for (const store of [localStorage, sessionStorage]) {
       for (const name of Object.keys(store)) if (name.startsWith(PREFIX)) store.removeItem(name);

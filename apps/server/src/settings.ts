@@ -144,6 +144,7 @@ export const switches = {
   leads: true,
   placeReviews: true,
   similarHomes: true,
+  recentlySeen: true,
   jobPriceNotices: true,
   convertMedia: true,
   scans: true,

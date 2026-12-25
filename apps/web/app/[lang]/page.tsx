@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { Footer, Header } from "@/components/chrome";
 import { HomeSections } from "@/components/home-sections";
 import { LandMap } from "@/components/land-map";
+import { Recent } from "@/components/recent";
 import { COPY } from "@/lib/copy";
 import { pageData } from "@/lib/page-data";
 import { isLanguage, LOCALE } from "@/lib/site";
@@ -71,6 +72,7 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
         </div>
 
         <HomeSections lang={lang} />
+        <Recent lang={lang} />
 
         <section className={styles.sellers}>
           <div>

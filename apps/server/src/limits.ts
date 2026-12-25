@@ -65,6 +65,7 @@ const TABLE: Record<string, LimitGroup> = {
   "/properties/:id": "page",
   "/properties/:id/sellers": "page",
   "/properties/:id/distances": "page",
+  "/properties/:id/similar": "page",
   "/properties/:id/history": "page",
   "/properties/:id/land-record": "page",
   "/sellers/:id": "page",
