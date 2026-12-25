@@ -16,7 +16,7 @@ function attempt<T>(open: () => T): T | null {
 }
 
 /**
- * Writes contacts and papers again with the current keys. Values already done are skipped,
+ * Writes contacts, secrets of offices, papers and data copies again with the current keys. Values already done are skipped,
  * so it can be stopped at any time and started again. The site may stay open.
  */
 export async function rotate(ownerUrl: string) {
@@ -35,6 +35,9 @@ export async function rotate(ownerUrl: string) {
       ["account", "id", "email_encrypted", "email_hash"],
       ["nominee", "account_id", "contact_encrypted", null],
       ["professional", "id", "contact_encrypted", null],
+      ["contact_change", "id", "new_encrypted", "new_hash"],
+      ["partner_address", "id", "secret_encrypted", null],
+      ["organisation_sign_in", "organisation_id", "secret_encrypted", null],
     ] as const) {
       for (let after = "00000000-0000-0000-0000-000000000000"; ; ) {
         const { rows } = await client.query(
@@ -62,8 +65,12 @@ export async function rotate(ownerUrl: string) {
       }
     }
     for (let after = "00000000-0000-0000-0000-000000000000"; ; ) {
+      // Papers and the open copies that people asked of their data.
       const { rows } = await client.query(
-        `select id, storage_key from document where state = 'ready' and id > $1 order by id limit ${BATCH}`,
+        `select id, storage_key from (
+           select id, storage_key from document where state = 'ready'
+           union all select id, file_key from data_request where file_key is not null) f
+         where id > $1 order by id limit ${BATCH}`,
         [after],
       );
       if (!rows.length) break;

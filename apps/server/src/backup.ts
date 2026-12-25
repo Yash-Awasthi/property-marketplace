@@ -185,11 +185,6 @@ async function namedFiles(client: pg.Client): Promise<string[][]> {
   const { rows } = await client.query<{ places: string[] }>(
     `select array[storage_key] as places from document where state = 'ready' and storage_key is not null
      union all
-     select array['incoming/' || id] from document where state = 'checking' and bytes > 0 and uploaded_bytes >= bytes
-     union all
-     select array['incoming/' || id] from media
-     where state = 'checking' and screening is null and bytes > 0 and uploaded_bytes >= bytes
-     union all
      select array['public/' || file, 'hidden/' || file, 'held/' || file] from (
        select distinct m.id || '/' || regexp_replace(u.url, '^.*/', '') as file
        from media m, lateral (
@@ -212,13 +207,15 @@ async function copyFiles(sources: Store[], dir: string, key: KeyObject, stored: 
     for await (const { key: path, size, at } of source.list()) {
       const parts = path.split("/");
       const name = (parts[0] === HELD ? parts.slice(2) : parts).join("/");
-      if (name === MARKER || name === MOVED || stored.has(name)) continue;
+      // An upload can still grow while it is copied, and its owner can send it again.
+      if (name === MARKER || name === MOVED || name.startsWith("incoming/") || stored.has(name)) continue;
       // Files never change after they are written, so the same path, size and time is the same file.
       const object = createHash("sha256").update(`${name}|${size}|${at.getTime()}`).digest("hex");
       const target = join(dir, "objects", object);
       try {
         if (!(await exists(target))) await lockTo(target, object, key, await source.open(path));
-        stored.set(name, { path: name, object, size });
+        // What was copied, which is not always what the list said. The cipher keeps the length.
+        stored.set(name, { path: name, object, size: (await stat(target)).size - HEAD - TAG });
       } catch (error) {
         // Moved while it was read. The next look finds it in its new place.
         if (!gone(error)) throw error;
@@ -590,11 +587,23 @@ export async function restore(options: {
       }
       return undefined;
     });
+    // Uploads are not in a backup, so those that were on their way start at the beginning.
+    await step("uploads", async () => {
+      for (const table of ["media", "document"]) {
+        await client.query(`update ${table} set uploaded_bytes = 0 where state = 'uploading'`);
+      }
+      return undefined;
+    });
     await step("jobs", async () => {
       await startChecks(options.ownerUrl, client);
       return undefined;
     });
     await step("deletions", async () => ({ count: await deleteAgain(client, options.dir) }));
+    // Without it the first minutes run with bad plans.
+    await step("analyze", async () => {
+      await client.query("analyze");
+      return undefined;
+    });
 
     const stored = new Set(manifest.files.map((file) => file.path));
     const missing = (await namedFiles(client)).filter((places) => !places.some((place) => stored.has(place)));

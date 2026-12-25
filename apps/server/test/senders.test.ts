@@ -303,6 +303,8 @@ test("the notice language comes first, and a channel turned off stays off", asyn
 
 test("a notice that cannot go out is not marked as sent", async () => {
   const person = await personWith("phone");
+  // No quiet hours, or the notice waits for the morning when the test runs at night.
+  await t.owner.query("update account set quiet_from = 0, quiet_to = 0 where id = $1", [person.id]);
   await t.owner.query(
     "insert into notification (account_id, dedupe_key, channel, template, topic) values ($1, 'none', 'email', 'new_message', 'messages')",
     [person.id],

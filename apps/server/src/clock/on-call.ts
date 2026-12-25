@@ -9,6 +9,8 @@ type Found = Awaited<ReturnType<typeof measureSystem>>;
 
 const minutes = (seconds: number) => Math.round(seconds / 60);
 
+export const attentionText = (wrong: string) => `${env.SITE_NAME} needs attention: ${wrong}.`;
+
 /**
  * What the person on call is told. Each has a rule of the same name in deploy/alerts.yml, with the
  * same limit, and a page in docs/16-runbooks.md.
@@ -75,7 +77,7 @@ async function tell(db: Db, send: typeof sendText, contact: string): Promise<voi
       where system_run.ran_at < now() - interval '1 hour' returning name`.execute(db);
   if (!rows.length) return;
   try {
-    await send(contact, `${env.SITE_NAME} needs attention: ${wrong.join(", ")}.`, "alert");
+    await send(contact, attentionText(wrong.join(", ")), "alert");
   } catch (error) {
     // Again in five minutes, not in an hour.
     await sql`update system_run set ran_at = now() - interval '55 minutes', details = details || '{"unsent": true}'

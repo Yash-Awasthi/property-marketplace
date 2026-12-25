@@ -27,7 +27,7 @@ export const secret = (use: Use, to: string, code: string) =>
 export const CODE_MINUTES = MINUTES;
 export const newCode = () => String(randomInt(1_000_000)).padStart(6, "0");
 
-const TEXT = {
+export const CODE_TEXT = {
   en: (code: string) => `${code} is your sign-in code. It lasts ${MINUTES} minutes. Never share it with anyone.`,
   hi: (code: string) => `${code} आपका साइन-इन कोड है। यह ${MINUTES} मिनट चलेगा। इसे किसी को न बताएँ।`,
 };
@@ -102,7 +102,7 @@ export async function mayText(db: Db, request: FastifyRequest, { kind, value }: 
 export async function textCode(request: FastifyRequest, to: string, code: string): Promise<void> {
   const language = languageOf(request) === "hi" ? "hi" : "en";
   try {
-    await sendText(to, TEXT[language](code), "sign_in_code", language);
+    await sendText(to, CODE_TEXT[language](code), "sign_in_code", language);
   } catch (error) {
     request.log.error({ err: error }, "code not sent");
     throw new AppError("NOT_SENT");

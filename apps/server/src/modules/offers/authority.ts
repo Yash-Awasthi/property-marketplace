@@ -65,6 +65,13 @@ async function projectNumber(trx: Trx, propertyId: string, given: string | undef
     .execute();
 }
 
+/** The words of the request to an owner, by SMS or by email. */
+export function ownerText(language: string, name: string, place: string | null, email: boolean): string {
+  return language === "hi"
+    ? `${name || "एक"} (ब्रोकर) ${place} में आपकी संपत्ति सूची में डालने की अनुमति चाहते हैं। हाँ या ना कहने के लिए इस ${email ? "ईमेल" : "नंबर"} से साइन इन करें। अगर वहाँ आपकी संपत्ति नहीं है, तो ना कहें।`
+    : `${name ? `${name}, a broker,` : "A broker"} asks your permission to list your property in ${place}. Sign in with this ${email ? "email address" : "number"} to say yes or no. If you do not own one there, say no.`;
+}
+
 /** What the SMS to the owner says. A display name is free text, so only its letters go to a stranger's phone. */
 async function requestText(trx: Trx, to: string, brokerId: string, ownerId: string | null, propertyId: string) {
   const accounts = await trx
@@ -85,12 +92,8 @@ async function requestText(trx: Trx, to: string, brokerId: string, ownerId: stri
     .replace(/[^\p{L}\p{M} ]/gu, "")
     .trim()
     .slice(0, 40);
-  const email = to.includes("@");
-  const text =
-    language === "hi"
-      ? `${name || "एक"} (ब्रोकर) ${place.nameHi} में आपकी संपत्ति सूची में डालने की अनुमति चाहते हैं। हाँ या ना कहने के लिए इस ${email ? "ईमेल" : "नंबर"} से साइन इन करें। अगर वहाँ आपकी संपत्ति नहीं है, तो ना कहें।`
-      : `${name ? `${name}, a broker,` : "A broker"} asks your permission to list your property in ${place.nameEn}. Sign in with this ${email ? "email address" : "number"} to say yes or no. If you do not own one there, say no.`;
-  return { text, language };
+  const where = language === "hi" ? place.nameHi : place.nameEn;
+  return { text: ownerText(language, name, where, to.includes("@")), language };
 }
 
 export async function authority(app: FastifyInstance) {

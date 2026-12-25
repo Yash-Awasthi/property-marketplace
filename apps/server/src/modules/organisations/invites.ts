@@ -21,11 +21,13 @@ const full = () =>
   });
 
 /** The name is free text, so only its letters go to a stranger's phone. */
-function inviteText(name: string, email: boolean, hindi: boolean) {
-  const office = name
+const spoken = (name: string) =>
+  name
     .replace(/[^\p{L}\p{M}\p{N} ]/gu, "")
     .trim()
     .slice(0, 40);
+
+export function inviteText(office: string, email: boolean, hindi: boolean) {
   return hindi
     ? `दफ़्तर ${office} आपको अपनी टीम में बुला रहा है। जवाब देने के लिए इस ${email ? "ईमेल" : "नंबर"} से साइन इन करें।`
     : `The office ${office} invites you to its team. Sign in with this ${email ? "email address" : "number"} to answer.`;
@@ -104,7 +106,7 @@ export function invites(app: FastifyInstance) {
           invite: saved.id,
           role: body.role,
         });
-        const text = inviteText(place.name, value.includes("@"), person.language === "hi");
+        const text = inviteText(spoken(place.name), value.includes("@"), person.language === "hi");
         // Whether the contact has an account stays unknown to the office, so both get the same answer.
         return { saved, text: { text, language: person.language === "hi" ? "hi" : "en" } };
       });

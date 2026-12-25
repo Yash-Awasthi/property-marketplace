@@ -209,6 +209,18 @@ async function addPlace(client: pg.Client, { code, kind, district, parent, row }
   return ids.set(code, made.rows[0].id);
 }
 
+/**
+ * The first filling of a server. Only while there are no places: a later run could bring back a provisional
+ * place that an official import has renamed, and would write over its aliases.
+ */
+export async function prepare(ownerUrl: string): Promise<void> {
+  const client = new pg.Client({ connectionString: ownerUrl });
+  await client.connect();
+  const found = await client.query("select 1 from locality limit 1").finally(() => client.end());
+  if (found.rowCount) throw new Error("There are places already. Nothing was changed.");
+  await seed(ownerUrl, false);
+}
+
 /** Adds the starting places and the first rule set. Safe to run again. */
 export async function seed(ownerUrl: string, openForDevelopment: boolean): Promise<void> {
   const client = new pg.Client({ connectionString: ownerUrl });

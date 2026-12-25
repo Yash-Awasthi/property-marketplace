@@ -32,7 +32,10 @@ export function smsNeeded(byEmail: readonly string[], alertContact?: string): st
   return [
     "sign_in_code",
     "sign_in_code_hi",
-    ...(byEmail.includes("broker_request") ? [] : ["broker_request", "broker_request_hi"]),
+    // To a number that may have no account, in words of their own. senders.ts names the notices apart.
+    ...["broker_request", "office_invited"]
+      .filter((kind) => !byEmail.includes(kind))
+      .flatMap((kind) => [kind, templateName(kind, "hi")]),
     ...(alertContact && !alertContact.includes("@") ? ["alert"] : []),
     ...NOTICES.filter((kind) => !byEmail.includes(kind)).flatMap((kind) => [kind, templateName(kind, "hi")]),
   ];

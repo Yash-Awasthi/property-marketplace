@@ -13,8 +13,9 @@ import { migrate } from "./migrate.ts";
 import { contact } from "./modules/identity.ts";
 import { moveFiles } from "./move-files.ts";
 import { rotate } from "./rotate.ts";
-import { seed } from "./seed.ts";
+import { prepare } from "./seed.ts";
 import { settings } from "./settings.ts";
+import { smsTexts } from "./sms-texts.ts";
 import { checkStoredCards } from "./stored-cards.ts";
 
 /** Work done by a person or a timer at the server. `pnpm manage` alone lists the commands. */
@@ -69,7 +70,7 @@ if (command === "keys") {
 } else if (command === "rotate") {
   const done = await rotate(ownerUrl());
   console.log(
-    `Written again: ${done.contacts} contacts and ${done.papers} papers. Missing files: ${done.missing}. Not readable with any listed key: ${done.unreadable}.`,
+    `Written again: ${done.contacts} contacts and secrets, ${done.papers} papers and data copies.Missing files: ${done.missing}. Not readable with any listed key: ${done.unreadable}.`,
   );
   console.log("Run it once more. When all four numbers are 0, DATA_KEYS_OLD can be emptied.");
   console.log("Keep HASH_KEYS_OLD while owners still have broker requests to answer.");
@@ -98,13 +99,17 @@ if (command === "keys") {
 } else if (command === "migrate") {
   const applied = await migrate(ownerUrl());
   await prepareJobs(ownerUrl());
-  // Places and rules are added, but every state stays closed until an admin opens it.
-  await seed(ownerUrl(), false);
   // A server never starts with a half-filled search.
   const db = connect(ownerUrl(), 1);
   await buildAllSearch(db);
   await db.destroy();
   console.log(`New migrations: ${applied.join(", ") || "none"}`);
+} else if (command === "prepare") {
+  // Places and rules are added, but every state stays closed until an admin opens it.
+  await prepare(ownerUrl());
+  console.log("The starting places and rules are in.");
+} else if (command === "sms-texts") {
+  for (const [name, text] of smsTexts(env.SMS_BY_EMAIL, env.ALERT_CONTACT)) console.log(`${name}: ${text}`);
 } else if (command === "admin") {
   // Every later role needs two people, so the server appoints until there are two.
   console.log(await appointAdmin(argument));
@@ -112,7 +117,7 @@ if (command === "keys") {
   console.log(await resetPasskeys(argument, more));
 } else {
   console.error(
-    'Use: keys, backup-keys, migrate, admin <mobile number or email>, passkey-reset <mobile number or email> "<first name>" "<second name>", backup, restore [name], move-files, rotate, retention, or stored-cards [delete]',
+    'Use: keys, backup-keys, migrate, prepare, sms-texts, admin <mobile number or email>, passkey-reset <mobile number or email> "<first name>" "<second name>", backup, restore [name], move-files, rotate, retention, or stored-cards [delete]',
   );
   process.exitCode = 1;
 }
