@@ -434,7 +434,9 @@ export interface LegalOrder {
 
 export interface ListingImport {
   accountId: string;
+  archiveBytes: number | null;
   archiveKey: string | null;
+  archiveReady: Generated<boolean>;
   createdAt: Generated<Timestamp>;
   fileHash: Buffer;
   fileName: string;
@@ -445,10 +447,12 @@ export interface ListingImport {
   rowsWrong: Generated<number>;
   startedAt: Timestamp | null;
   state: Generated<string>;
+  stoppedCode: string | null;
   undoneAt: Timestamp | null;
 }
 
 export interface ListingImportRow {
+  doneAt: Timestamp | null;
   facts: Json;
   importId: string;
   line: number;

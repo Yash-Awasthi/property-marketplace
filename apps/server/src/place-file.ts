@@ -10,8 +10,8 @@ export interface Problem {
   message: string;
 }
 
-/** Comma separated, with quotes around a value that holds a comma, a quote or a line break. */
-export function readCsv(text: string): string[][] {
+/** Separated by the given mark, with quotes around a value that holds a comma, a quote or a line break. */
+export function readCsv(text: string, mark = ","): string[][] {
   const rows: string[][] = [];
   let row: string[] = [];
   let value = "";
@@ -24,7 +24,7 @@ export function readCsv(text: string): string[][] {
       else if (source[i + 1] === '"') value += source[++i];
       else quoted = false;
     } else if (letter === '"' && !value) quoted = true;
-    else if (letter === "," || letter === "\n") {
+    else if (letter === mark || letter === "\n") {
       row.push(value.trim());
       value = "";
       if (letter === "\n") {

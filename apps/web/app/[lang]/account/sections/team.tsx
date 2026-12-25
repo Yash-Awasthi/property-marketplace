@@ -208,8 +208,14 @@ function Office({ lang, data, reload }: { lang: Language; data: OfficeData; relo
   const t = pick(lang);
   const { office, me, members } = data;
   const leader = me.role !== "member";
+  const features = useLoad<{ bulkImport: boolean }>("/features");
   return (
     <>
+      {features.data?.bulkImport && me.mayList && (
+        <p>
+          <a href={`/${lang}/account/import`}>{t("Many listings at once", "एक साथ कई प्रस्ताव")}</a>
+        </p>
+      )}
       <p className={ui.lead}>
         <strong>{office.name}</strong>, {kindName(lang, office.kind)}
       </p>
