@@ -5,7 +5,7 @@ import cookie from "@fastify/cookie";
 import websocket from "@fastify/websocket";
 import Fastify, { type FastifyInstance, type FastifyRequest, type FastifyServerOptions } from "fastify";
 import { z } from "zod";
-import { actFor, asRequest } from "./acting.ts";
+import { actFor, asRequest, bySystem } from "./acting.ts";
 import { sha256 } from "./crypto.ts";
 import { asAccount, type Db, now, sql, type Trx } from "./db.ts";
 import type { RoleName } from "./db-types.ts";
@@ -201,7 +201,8 @@ function problemOf(issue: z.core.$ZodIssue): FieldProblem {
   }
 }
 
-async function findPerson(db: Db, token: string | undefined): Promise<Person | null> {
+const findPerson = bySystem(personOf);
+async function personOf(db: Db, token: string | undefined): Promise<Person | null> {
   if (!token) return null;
   const row = await db
     .selectFrom("session")

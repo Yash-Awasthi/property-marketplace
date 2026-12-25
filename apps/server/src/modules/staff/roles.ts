@@ -1,5 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
+import { bySystem } from "../../acting.ts";
 import { audit } from "../../audit.ts";
 import { now, sql, type Trx } from "../../db.ts";
 import { AppError } from "../../errors.ts";
@@ -10,7 +11,8 @@ import { askSecondPerson, reason, refuseOwnCase } from "./shared.ts";
 const staffRole = z.enum(["reviewer", "support", "admin"]);
 export type StaffRole = z.infer<typeof staffRole>;
 
-export async function endSessions(trx: Trx, accountId: string) {
+export const endSessions = bySystem(endAll);
+async function endAll(trx: Trx, accountId: string) {
   await trx
     .updateTable("session")
     .set({ revokedAt: now })

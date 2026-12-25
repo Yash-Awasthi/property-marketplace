@@ -1,3 +1,4 @@
+import { bySystem } from "./acting.ts";
 import { type Db, now, sql, type Trx } from "./db.ts";
 import { metresBetween } from "./geo.ts";
 import { columnsOf, findPlace, identityKeys, type PropertyInput } from "./matching.ts";
@@ -52,7 +53,8 @@ function differences(offer: Offer, input: PropertyInput) {
  * Call it when the right of this seller has been proved. The first one's facts become the
  * public facts. Later ones are compared, and what differs goes to a reviewer. True if the property changed.
  */
-export async function settleFacts(trx: Trx, offer: Offer): Promise<boolean> {
+export const settleFacts = bySystem(settle);
+async function settle(trx: Trx, offer: Offer): Promise<boolean> {
   if (!(await seesAll(trx))) return false;
   const mine = await trx
     .selectFrom("propertySubmission")

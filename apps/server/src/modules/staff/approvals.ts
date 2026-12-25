@@ -1,5 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
+import { asSystem } from "../../acting.ts";
 import { audit } from "../../audit.ts";
 import { now, type Trx } from "../../db.ts";
 import type { RoleName } from "../../db-types.ts";
@@ -65,14 +66,16 @@ export function approvals(app: FastifyInstance) {
     const body = z.object({ accountId: z.uuid(), reason }).parse(request.body);
     return change(request, async (trx, person) => {
       await refuseOwnCase(trx, person, body.accountId);
-      const held = await trx
-        .selectFrom("passkey")
-        .innerJoin("accountRole", "accountRole.accountId", "passkey.accountId")
-        .where("passkey.accountId", "=", body.accountId)
-        .where("accountRole.role", "in", ["reviewer", "support", "admin"])
-        .select("passkey.accountId")
-        .limit(1)
-        .executeTakeFirst();
+      const held = await asSystem(() =>
+        trx
+          .selectFrom("passkey")
+          .innerJoin("accountRole", "accountRole.accountId", "passkey.accountId")
+          .where("passkey.accountId", "=", body.accountId)
+          .where("accountRole.role", "in", ["reviewer", "support", "admin"])
+          .select("passkey.accountId")
+          .limit(1)
+          .executeTakeFirst(),
+      );
       if (!held) throw new AppError("NOT_FOUND");
       return askSecondPerson(trx, person, "passkey.reset", "account", body.accountId, body.reason);
     });
@@ -165,8 +168,10 @@ export function approvals(app: FastifyInstance) {
         await takeRole(trx, person.id, approval.subjectId, role, approval.reason);
       } else if (approval.action === "passkey.reset") {
         await refuseOwnCase(trx, person, approval.subjectId);
-        await trx.deleteFrom("passkey").where("accountId", "=", approval.subjectId).execute();
-        await trx.deleteFrom("passkeyChallenge").where("accountId", "=", approval.subjectId).execute();
+        await asSystem(async () => {
+          await trx.deleteFrom("passkey").where("accountId", "=", approval.subjectId).execute();
+          await trx.deleteFrom("passkeyChallenge").where("accountId", "=", approval.subjectId).execute();
+        });
         await endSessions(trx, approval.subjectId);
         await recordSecurity(trx, request, "passkey_removed", approval.subjectId, { reset: id });
       }

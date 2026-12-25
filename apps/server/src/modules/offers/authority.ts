@@ -1,5 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
+import { asSystem } from "../../acting.ts";
 import { audit } from "../../audit.ts";
 import { keyedHash, keyedHashes } from "../../crypto.ts";
 import { asAccount, now, sql, type Trx } from "../../db.ts";
@@ -232,24 +233,27 @@ export async function authority(app: FastifyInstance) {
   app.get("/me/consent-requests", async (request) => {
     const person = signedIn(request);
     return asAccount(db, person.id, async (trx) => {
-      const rows = await forOwner(trx, person, await ownHashes(trx))
-        .select([
-          "authority.id",
-          "authority.result",
-          "authority.grantedBy",
-          "authority.revokedAt",
-          "authority.createdAt",
-          "offer.id as offerId",
-          "offer.intent",
-          "offer.pricePaise",
-          "offer.propertyId",
-          "property.typedAddress",
-          "broker.displayName as broker",
-        ])
-        .select(requestEnds.as("endsAt"))
-        .orderBy("authority.createdAt", "desc")
-        .limit(100)
-        .execute();
+      const hashes = await ownHashes(trx);
+      const rows = await asSystem(() =>
+        forOwner(trx, person, hashes)
+          .select([
+            "authority.id",
+            "authority.result",
+            "authority.grantedBy",
+            "authority.revokedAt",
+            "authority.createdAt",
+            "offer.id as offerId",
+            "offer.intent",
+            "offer.pricePaise",
+            "offer.propertyId",
+            "property.typedAddress",
+            "broker.displayName as broker",
+          ])
+          .select(requestEnds.as("endsAt"))
+          .orderBy("authority.createdAt", "desc")
+          .limit(100)
+          .execute(),
+      );
       // The person's own title paper for each offer, if they sent one.
       const titles = await trx
         .selectFrom("authority")
@@ -272,26 +276,31 @@ export async function authority(app: FastifyInstance) {
     const { id } = idParam.parse(request.params);
     const { allow } = z.object({ allow: z.boolean() }).parse(request.body);
     return change(request, async (trx, person) => {
-      const row = await forOwner(trx, person, await ownHashes(trx))
-        .where("authority.id", "=", id)
-        .where("authority.result", "=", "pending")
-        .where("authority.grantedBy", "is", null)
-        .select(["authority.offerId", "offer.propertyId", "offer.sellerId"])
-        .forUpdate("authority")
-        .executeTakeFirst();
+      const hashes = await ownHashes(trx);
+      const row = await asSystem(() =>
+        forOwner(trx, person, hashes)
+          .where("authority.id", "=", id)
+          .where("authority.result", "=", "pending")
+          .where("authority.grantedBy", "is", null)
+          .select(["authority.offerId", "offer.propertyId", "offer.sellerId"])
+          .forUpdate("authority")
+          .executeTakeFirst(),
+      );
       if (!row) throw new AppError("NOT_FOUND");
       // A broker could name a friend's number, so a yes counts at once only from a checked owner.
       const isOwner = await checkedOwner(trx, person.id, row.propertyId);
-      await trx
-        .updateTable("authority")
-        .set({
-          grantedBy: person.id,
-          result: allow ? (isOwner ? "passed" : "pending") : "failed",
-          checkedAt: allow && !isOwner ? null : now,
-          note: allow ? (isOwner ? null : "owner_agreed") : "owner_refused",
-        })
-        .where("id", "=", id)
-        .execute();
+      await asSystem(() =>
+        trx
+          .updateTable("authority")
+          .set({
+            grantedBy: person.id,
+            result: allow ? (isOwner ? "passed" : "pending") : "failed",
+            checkedAt: allow && !isOwner ? null : now,
+            note: allow ? (isOwner ? null : "owner_agreed") : "owner_refused",
+          })
+          .where("id", "=", id)
+          .execute(),
+      );
       await audit(trx, person.id, allow ? "consent.give" : "consent.refuse", { type: "offer", id: row.offerId }, null);
       await notify(trx, row.sellerId, "offers", allow ? "owner_agreed" : "owner_refused", `consent:${id}`, {
         offerId: row.offerId,
@@ -369,24 +378,25 @@ export async function authority(app: FastifyInstance) {
   app.delete("/properties/:id/broker-consents/:offerId", async (request, reply) => {
     const { id, offerId } = z.object({ id: z.uuid(), offerId: z.uuid() }).parse(request.params);
     await change(request, async (trx, person) => {
-      const rows = await trx
-        .updateTable("authority")
-        .set({ revokedAt: now, note: "owner_withdrew" })
-        .where("kind", "in", ["owner_consent", "title"])
-        .where("grantedBy", "=", person.id)
-        .where("revokedAt", "is", null)
-        .where("offerId", "=", (eb) =>
-          eb.selectFrom("offer").where("id", "=", offerId).where("propertyId", "=", id).select("id"),
-        )
-        .returning(["id", "kind"])
-        .execute();
+      // The offer may still be a draft, which only its seller sees.
+      const rows = await asSystem(() =>
+        trx
+          .updateTable("authority")
+          .set({ revokedAt: now, note: "owner_withdrew" })
+          .where("kind", "in", ["owner_consent", "title"])
+          .where("grantedBy", "=", person.id)
+          .where("revokedAt", "is", null)
+          .where("offerId", "=", (eb) =>
+            eb.selectFrom("offer").where("id", "=", offerId).where("propertyId", "=", id).select("id"),
+          )
+          .returning(["id", "kind"])
+          .execute(),
+      );
       const consent = rows.find((row) => row.kind === "owner_consent");
       if (!consent) throw new AppError("NOT_FOUND");
-      const offer = await trx
-        .selectFrom("offer")
-        .where("id", "=", offerId)
-        .select("sellerId")
-        .executeTakeFirstOrThrow();
+      const offer = await asSystem(() =>
+        trx.selectFrom("offer").where("id", "=", offerId).select("sellerId").executeTakeFirstOrThrow(),
+      );
       await audit(trx, person.id, "consent.withdraw", { type: "offer", id: offerId }, null);
       await notify(trx, offer.sellerId, "offers", "owner_withdrew", `withdraw:${consent.id}`, { offerId });
       await evaluateOffer(trx, offerId);

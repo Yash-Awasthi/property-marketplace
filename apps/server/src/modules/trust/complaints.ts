@@ -1,5 +1,6 @@
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { z } from "zod";
+import { asSystem } from "../../acting.ts";
 import { audit } from "../../audit.ts";
 import { newToken, sha256 } from "../../crypto.ts";
 import { now, sql, type Trx } from "../../db.ts";
@@ -138,23 +139,25 @@ export function complaints(app: FastifyInstance) {
           : undefined;
       if (body.subjectType === "message" && !message) throw new AppError("NOT_FOUND");
       await lockSubject(trx, body.subjectId ?? null);
-      const row = await trx
-        .insertInto("complaint")
-        .values({
-          conversationId: message?.conversationId ?? null,
-          raisedBy: request.person?.id ?? null,
-          category: body.category,
-          subjectType: body.subjectType,
-          subjectId: body.subjectId ?? null,
-          description: body.description,
-          followHash: sha256(code),
-          acknowledgeBy: sql`now() + make_interval(hours => ${Math.min(resolveHours, hours.acknowledgeHours)})`,
-          resolveBy: sql`now() + make_interval(hours => ${resolveHours})`,
-          // The confirmation goes out with the report itself.
-          acknowledgedAt: now,
-        })
-        .returning(["id", "number", "createdAt", "acknowledgeBy", "acknowledgedAt", "resolveBy"])
-        .executeTakeFirstOrThrow();
+      const row = await asSystem(() =>
+        trx
+          .insertInto("complaint")
+          .values({
+            conversationId: message?.conversationId ?? null,
+            raisedBy: request.person?.id ?? null,
+            category: body.category,
+            subjectType: body.subjectType,
+            subjectId: body.subjectId ?? null,
+            description: body.description,
+            followHash: sha256(code),
+            acknowledgeBy: sql`now() + make_interval(hours => ${Math.min(resolveHours, hours.acknowledgeHours)})`,
+            resolveBy: sql`now() + make_interval(hours => ${resolveHours})`,
+            // The confirmation goes out with the report itself.
+            acknowledgedAt: now,
+          })
+          .returning(["id", "number", "createdAt", "acknowledgeBy", "acknowledgedAt", "resolveBy"])
+          .executeTakeFirstOrThrow(),
+      );
       await regroup(trx, body.subjectType, body.subjectId ?? null);
       const { id, ...made } = row;
       if (request.person)
@@ -192,43 +195,46 @@ export function complaints(app: FastifyInstance) {
     const { number } = numberParam.parse(request.params);
     const { code } = z.object({ code: z.string().max(60).optional() }).parse(request.query);
     await limit(db, `follow:${request.ip}`, 60, 3600);
-    return db.transaction().execute(async (trx) => {
-      const { row, reporter } = await findOwn(trx, request, number, code);
-      const replies = reporter
-        ? await trx
-            .selectFrom("complaintReply")
-            .where("complaintId", "=", row.id)
-            .select(["body", "createdAt", sql<boolean>`author_id is distinct from ${row.raisedBy}`.as("fromStaff")])
-            .orderBy("createdAt")
-            .execute()
-        : [];
-      const appeal = await trx
-        .selectFrom("complaintAppeal")
-        .where("complaintId", "=", row.id)
-        .select(["reason", "outcome", "createdAt", "decidedAt"])
-        .executeTakeFirst();
-      return {
-        number: row.number,
-        category: row.category,
-        ...(reporter && {
-          description: row.description,
-          subjectType: row.subjectType,
-          subjectId: row.subjectId,
-          files: await filesOf(trx, row.id),
-        }),
-        ...inCharge(row),
-        createdAt: row.createdAt,
-        acknowledgeBy: row.acknowledgeBy,
-        acknowledgedAt: row.acknowledgedAt,
-        resolveBy: row.resolveBy,
-        resolvedAt: row.resolvedAt,
-        outcome: row.outcome,
-        replies,
-        appeal: appeal ?? null,
-        canAdd: reporter && !row.resolvedAt,
-        canAppeal: Boolean(row.resolvedAt && !appeal && request.person),
-      };
-    });
+    // The number alone proves nothing: findOwn refuses whoever is neither the reporter nor affected.
+    return asSystem(() =>
+      db.transaction().execute(async (trx) => {
+        const { row, reporter } = await findOwn(trx, request, number, code);
+        const replies = reporter
+          ? await trx
+              .selectFrom("complaintReply")
+              .where("complaintId", "=", row.id)
+              .select(["body", "createdAt", sql<boolean>`author_id is distinct from ${row.raisedBy}`.as("fromStaff")])
+              .orderBy("createdAt")
+              .execute()
+          : [];
+        const appeal = await trx
+          .selectFrom("complaintAppeal")
+          .where("complaintId", "=", row.id)
+          .select(["reason", "outcome", "createdAt", "decidedAt"])
+          .executeTakeFirst();
+        return {
+          number: row.number,
+          category: row.category,
+          ...(reporter && {
+            description: row.description,
+            subjectType: row.subjectType,
+            subjectId: row.subjectId,
+            files: await filesOf(trx, row.id),
+          }),
+          ...inCharge(row),
+          createdAt: row.createdAt,
+          acknowledgeBy: row.acknowledgeBy,
+          acknowledgedAt: row.acknowledgedAt,
+          resolveBy: row.resolveBy,
+          resolvedAt: row.resolvedAt,
+          outcome: row.outcome,
+          replies,
+          appeal: appeal ?? null,
+          canAdd: reporter && !row.resolvedAt,
+          canAppeal: Boolean(row.resolvedAt && !appeal && request.person),
+        };
+      }),
+    );
   });
 
   /** The reporter adds words or files until the decision. Files need the account that made the report. */
@@ -266,7 +272,7 @@ export function complaints(app: FastifyInstance) {
       if (body.documentIds) await addFiles(trx, request.person!, row, [...new Set(body.documentIds)]);
       return { number };
     };
-    const saved = request.person ? await change(request, save) : await db.transaction().execute(save);
+    const saved = request.person ? await change(request, save) : await asSystem(() => db.transaction().execute(save));
     return reply.status(201).send(saved);
   });
 

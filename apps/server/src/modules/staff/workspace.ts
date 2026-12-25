@@ -1,5 +1,6 @@
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { z } from "zod";
+import { asSystem } from "../../acting.ts";
 import { audit } from "../../audit.ts";
 import { now, sql, type Trx } from "../../db.ts";
 import { AppError } from "../../errors.ts";
@@ -538,13 +539,15 @@ function appealDecisions(app: FastifyInstance) {
     const body = z.object({ reason: z.string().trim().min(10).max(2000) }).parse(request.body);
     const saved = await change(request, async (trx, person) => {
       await sql`select pg_advisory_xact_lock(hashtext(${id}))`.execute(trx);
-      const decision = await trx
-        .selectFrom("auditEvent")
-        .where("subjectId", "=", id)
-        .where("action", "in", [...APPEALABLE, ...UNDONE])
-        .orderBy("id", "desc")
-        .select(["action", "actorId", "subjectType", "reason", "details", "recordedAt"])
-        .executeTakeFirst();
+      const decision = await asSystem(() =>
+        trx
+          .selectFrom("auditEvent")
+          .where("subjectId", "=", id)
+          .where("action", "in", [...APPEALABLE, ...UNDONE])
+          .orderBy("id", "desc")
+          .select(["action", "actorId", "subjectType", "reason", "details", "recordedAt"])
+          .executeTakeFirst(),
+      );
       const told = (decision?.details as { told?: string[] } | undefined)?.told ?? [];
       if (!decision?.actorId || !told.includes(person.id)) throw new AppError("NOT_FOUND");
       if (UNDONE.includes(decision.action)) throw new AppError("WRONG_STEP");
