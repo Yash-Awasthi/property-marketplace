@@ -177,6 +177,10 @@ export interface Complaint {
   id: Generated<string>;
   number: Generated<number>;
   outcome: string | null;
+  /**
+   * When the person on call heard of an urgent report.
+   */
+  pagedAt: Timestamp | null;
   raisedBy: string | null;
   resolveBy: Timestamp;
   resolvedAt: Timestamp | null;

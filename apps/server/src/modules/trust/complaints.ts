@@ -1,50 +1,127 @@
-import type { FastifyInstance } from "fastify";
+import type { FastifyInstance, FastifyRequest } from "fastify";
 import { z } from "zod";
 import { audit } from "../../audit.ts";
 import { newToken, sha256 } from "../../crypto.ts";
 import { now, sql, type Trx } from "../../db.ts";
+import { env } from "../../env.ts";
 import { AppError } from "../../errors.ts";
-import { change, limit, signedIn, staff } from "../../http.ts";
+import { change, limit, type Person, signedIn, staff } from "../../http.ts";
 import { notify } from "../../notify.ts";
 import { settings } from "../../settings.ts";
-import { affectedBy, findOwn, numberParam } from "./shared.ts";
+import { restrictForWarnings } from "../../standing.ts";
+import { refuseClaimed } from "../staff.ts";
+import { affectedBy, findOwn, lockSubject, numberParam, regroup } from "./shared.ts";
 
 const hours = settings.complaint;
+const usualHours = hours.resolveDays * 24;
 
 /** Hours the law or our own promise allows, by what is reported. */
 export const CATEGORIES = {
   intimate_content: hours.urgentHours,
   impersonation: hours.urgentHours,
   illegal_content: hours.takedownHours,
-  fraud: hours.resolveDays * 24,
+  fraud: usualHours,
   /** An account of a person under 18. A reviewer closes it, and nothing is asked of the child. */
   under_age: hours.urgentHours,
-  fake_listing: hours.resolveDays * 24,
-  already_sold: hours.resolveDays * 24,
-  wrong_details: hours.resolveDays * 24,
-  discrimination: hours.resolveDays * 24,
-  harassment: hours.resolveDays * 24,
-  copied_media: hours.resolveDays * 24,
-  privacy: hours.resolveDays * 24,
-  service: hours.resolveDays * 24,
-  other: hours.resolveDays * 24,
+  fake_listing: usualHours,
+  already_sold: usualHours,
+  wrong_details: usualHours,
+  discrimination: usualHours,
+  harassment: usualHours,
+  copied_media: usualHours,
+  privacy: usualHours,
+  service: usualHours,
+  other: usualHours,
 } as const;
 type Category = keyof typeof CATEGORIES;
 
+const isUrgent = (category: string) => CATEGORIES[category as Category] === hours.urgentHours;
+
+/** The grievance officer is named to the public by law. Other staff stay unnamed. */
+const officer = env.GRIEVANCE_OFFICER || null;
+
+function inCharge(row: { category: string; urgentLoweredBy?: string | null }) {
+  const appeal = row.category === "account" || row.category === "removal";
+  const urgent = isUrgent(row.category) && !row.urgentLoweredBy;
+  return { desk: appeal ? "appeals" : urgent ? "urgent" : "complaints", officer };
+}
+
+/** Reports in a day. An address is shared by many in a mobile network. */
+const PER_DAY = { person: 20, visitorAddress: 20, sharedAddress: 60, subject: 30 };
+const MOST_FILES = 20;
+
+const filesOf = (trx: Trx, complaintId: string) =>
+  trx
+    .selectFrom("complaintFile")
+    .where("complaintId", "=", complaintId)
+    .select(["documentId", "createdAt"])
+    .orderBy("createdAt")
+    .execute();
+
+/** The report, held for a decision, unless a colleague has claimed it. */
+async function openCase(trx: Trx, person: Person, number: number) {
+  const found = await trx.selectFrom("complaint").where("number", "=", number).select("subjectId").executeTakeFirst();
+  if (!found) throw new AppError("NOT_FOUND");
+  await lockSubject(trx, found.subjectId);
+  const row = await trx
+    .selectFrom("complaint")
+    .where("number", "=", number)
+    .selectAll()
+    .forUpdate()
+    .executeTakeFirstOrThrow();
+  if (row.resolvedAt) throw new AppError("WRONG_STEP");
+  await refuseClaimed(trx, person, "complaints", row.id);
+  return row;
+}
+
+/** Also the other open reports that say the same about the same thing, if staff ask for that. */
+async function withSame(trx: Trx, person: Person, row: Awaited<ReturnType<typeof openCase>>, all: boolean) {
+  if (!all || !row.subjectId) return [row];
+  const same = await trx
+    .selectFrom("complaint")
+    .where("subjectType", "=", row.subjectType)
+    .where("subjectId", "=", row.subjectId)
+    .where("category", "=", row.category)
+    .where("resolvedAt", "is", null)
+    .where("id", "!=", row.id)
+    .where((eb) => eb.or([eb("raisedBy", "is", null), eb("raisedBy", "!=", person.id)]))
+    .selectAll()
+    .forUpdate()
+    .execute();
+  for (const other of same) await refuseClaimed(trx, person, "complaints", other.id);
+  return [row, ...same];
+}
+
+async function refuseOwnReport(trx: Trx, person: Person, row: Awaited<ReturnType<typeof openCase>>) {
+  const affected = await affectedBy(trx, row.subjectType, row.subjectId);
+  if (row.raisedBy === person.id || affected.includes(person.id)) throw new AppError("NOT_ALLOWED");
+}
+
 export function complaints(app: FastifyInstance) {
   const { db } = app;
+
+  async function limitReports(request: FastifyRequest, category: string, subjectId?: string) {
+    const person = request.person;
+    if (person) await limit(db, `complaint:${person.id}`, PER_DAY.person, 86_400);
+    const address = person ? PER_DAY.sharedAddress : PER_DAY.visitorAddress;
+    await limit(db, `complaint:${request.ip}`, address, 86_400);
+    // By category, so that a flood of one kind does not shut out another.
+    if (subjectId) await limit(db, `complaint:about:${subjectId}:${category}`, PER_DAY.subject, 86_400);
+  }
 
   app.post("/complaints", async (request, reply) => {
     const body = z
       .strictObject({
         category: z.enum(Object.keys(CATEGORIES) as [Category, ...Category[]]),
-        subjectType: z.enum(["property", "offer", "account", "message", "media", "service"]),
+        subjectType: z.enum(["property", "offer", "account", "message", "media", "review", "service"]),
         subjectId: z.uuid().optional(),
         description: z.string().trim().min(5).max(5000),
       })
       .refine((value) => value.subjectType === "service" || value.subjectId, "Say what you are reporting")
       .parse(request.body);
-    await limit(db, `complaint:${request.person?.id ?? request.ip}`, 20, 86_400);
+    // Only the two in a chat see a message, so a report about one has to say who asks.
+    if (body.subjectType === "message") signedIn(request);
+    await limitReports(request, body.category, body.subjectId);
 
     const resolveHours = CATEGORIES[body.category];
     // A visitor without an account keeps this code to follow the report.
@@ -60,6 +137,7 @@ export function complaints(app: FastifyInstance) {
               .executeTakeFirst()
           : undefined;
       if (body.subjectType === "message" && !message) throw new AppError("NOT_FOUND");
+      await lockSubject(trx, body.subjectId ?? null);
       const row = await trx
         .insertInto("complaint")
         .values({
@@ -72,10 +150,18 @@ export function complaints(app: FastifyInstance) {
           followHash: sha256(code),
           acknowledgeBy: sql`now() + make_interval(hours => ${Math.min(resolveHours, hours.acknowledgeHours)})`,
           resolveBy: sql`now() + make_interval(hours => ${resolveHours})`,
+          // The confirmation goes out with the report itself.
+          acknowledgedAt: now,
         })
-        .returning(["number", "createdAt", "acknowledgeBy", "resolveBy"])
+        .returning(["id", "number", "createdAt", "acknowledgeBy", "acknowledgedAt", "resolveBy"])
         .executeTakeFirstOrThrow();
-      return { ...row, code };
+      await regroup(trx, body.subjectType, body.subjectId ?? null);
+      const { id, ...made } = row;
+      if (request.person)
+        await notify(trx, request.person.id, "complaints", "complaint_received", `received:${id}`, {
+          number: made.number,
+        });
+      return { ...made, ...body, ...inCharge(body), code };
     };
     const saved = request.person ? await change(request, save) : await db.transaction().execute(save);
     return reply.status(201).send(saved);
@@ -124,7 +210,13 @@ export function complaints(app: FastifyInstance) {
       return {
         number: row.number,
         category: row.category,
-        ...(reporter && { description: row.description }),
+        ...(reporter && {
+          description: row.description,
+          subjectType: row.subjectType,
+          subjectId: row.subjectId,
+          files: await filesOf(trx, row.id),
+        }),
+        ...inCharge(row),
         createdAt: row.createdAt,
         acknowledgeBy: row.acknowledgeBy,
         acknowledgedAt: row.acknowledgedAt,
@@ -133,10 +225,73 @@ export function complaints(app: FastifyInstance) {
         outcome: row.outcome,
         replies,
         appeal: appeal ?? null,
+        canAdd: reporter && !row.resolvedAt,
         canAppeal: Boolean(row.resolvedAt && !appeal && request.person),
       };
     });
   });
+
+  /** The reporter adds words or files until the decision. Files need the account that made the report. */
+  app.post("/complaints/:number/additions", { config: { who: "anyone" } }, async (request, reply) => {
+    const { number } = numberParam.parse(request.params);
+    const body = z
+      .strictObject({
+        code: z.string().max(60).optional(),
+        body: z.string().trim().min(1).max(5000).optional(),
+        documentIds: z.array(z.uuid()).min(1).max(5).optional(),
+      })
+      .refine((value) => value.body || value.documentIds, "Add text or a file")
+      .parse(request.body);
+    if (body.documentIds) signedIn(request);
+    await limit(db, `follow:${request.ip}`, 60, 3600);
+
+    const save = async (trx: Trx) => {
+      const { row, reporter } = await findOwn(trx, request, number, body.code);
+      if (!reporter) throw new AppError("NOT_FOUND");
+      await lockSubject(trx, row.subjectId);
+      const { resolvedAt } = await trx
+        .selectFrom("complaint")
+        .where("id", "=", row.id)
+        .select("resolvedAt")
+        .forUpdate()
+        .executeTakeFirstOrThrow();
+      if (resolvedAt) throw new AppError("WRONG_STEP");
+      await limit(db, `addition:${row.id}`, 20, 86_400);
+      if (body.body) {
+        await trx
+          .insertInto("complaintReply")
+          .values({ complaintId: row.id, authorId: row.raisedBy, body: body.body })
+          .execute();
+      }
+      if (body.documentIds) await addFiles(trx, request.person!, row, [...new Set(body.documentIds)]);
+      return { number };
+    };
+    const saved = request.person ? await change(request, save) : await db.transaction().execute(save);
+    return reply.status(201).send(saved);
+  });
+
+  async function addFiles(trx: Trx, person: Person, row: { id: string; raisedBy: string | null }, ids: string[]) {
+    if (row.raisedBy !== person.id) throw new AppError("NOT_ALLOWED");
+    const own = await trx
+      .selectFrom("document")
+      .where("id", "in", ids)
+      .where("accountId", "=", person.id)
+      .where("state", "in", ["checking", "ready"])
+      .select("id")
+      .execute();
+    if (own.length !== ids.length) throw new AppError("NOT_FOUND");
+    await trx
+      .insertInto("complaintFile")
+      .values(ids.map((documentId) => ({ complaintId: row.id, documentId })))
+      .onConflict((conflict) => conflict.doNothing())
+      .execute();
+    if ((await filesOf(trx, row.id)).length > MOST_FILES) {
+      throw new AppError("BAD_REQUEST", {
+        fields: { documentIds: `At most ${MOST_FILES} files` },
+        problems: { documentIds: { code: "too_many", values: { most: MOST_FILES } } },
+      });
+    }
+  }
 
   app.get("/staff/complaints/:number", async (request) => {
     staff(request, "reviewer", "support");
@@ -156,34 +311,37 @@ export function complaints(app: FastifyInstance) {
       .selectAll()
       .executeTakeFirst();
     // Many reports about one thing are shown, but never act by themselves.
-    const { others } = await db
+    const about = db
       .selectFrom("complaint")
       .where("subjectType", "=", row.subjectType)
       .where("subjectId", "=", row.subjectId)
-      .where("id", "!=", row.id)
-      .select(sql<number>`count(*)`.as("others"))
-      .executeTakeFirstOrThrow();
-    return { ...complaint, replies, appeal: appeal ?? null, otherReports: others };
+      .where("id", "!=", row.id);
+    const { others } = await about.select(sql<number>`count(*)`.as("others")).executeTakeFirstOrThrow();
+    const group = await about
+      .where("resolvedAt", "is", null)
+      .select(["number", "category", "description", "createdAt", "resolveBy"])
+      .orderBy("resolveBy")
+      .orderBy("number")
+      .limit(200)
+      .execute();
+    const files = await db.transaction().execute((trx) => filesOf(trx, row.id));
+    return {
+      ...complaint,
+      ...inCharge(row),
+      replies,
+      files,
+      appeal: appeal ?? null,
+      otherReports: others,
+      group,
+    };
   });
-
-  const open = async (trx: Trx, number: number) => {
-    const row = await trx
-      .selectFrom("complaint")
-      .where("number", "=", number)
-      .selectAll()
-      .forUpdate()
-      .executeTakeFirst();
-    if (!row) throw new AppError("NOT_FOUND");
-    if (row.resolvedAt) throw new AppError("WRONG_STEP");
-    return row;
-  };
 
   app.post("/staff/complaints/:number/reply", async (request, reply) => {
     staff(request, "reviewer", "support");
     const { number } = numberParam.parse(request.params);
     const body = z.object({ body: z.string().trim().min(1).max(5000) }).parse(request.body);
     await change(request, async (trx, person) => {
-      const row = await open(trx, number);
+      const row = await openCase(trx, person, number);
       await trx
         .insertInto("complaintReply")
         .values({ complaintId: row.id, authorId: person.id, body: body.body })
@@ -202,37 +360,82 @@ export function complaints(app: FastifyInstance) {
     return reply.status(201).send({ number });
   });
 
+  /** A wrong urgent mark gets the usual time instead. */
+  app.post("/staff/complaints/:number/lower", async (request) => {
+    staff(request, "reviewer");
+    const { number } = numberParam.parse(request.params);
+    const body = z
+      .object({ reason: z.string().trim().min(5).max(2000), withGroup: z.boolean().default(false) })
+      .parse(request.body);
+    return change(request, async (trx, person) => {
+      const row = await openCase(trx, person, number);
+      if (!isUrgent(row.category) || row.urgentLoweredBy) throw new AppError("WRONG_STEP");
+      await refuseOwnReport(trx, person, row);
+      const cases = (await withSame(trx, person, row, body.withGroup)).filter((found) => !found.urgentLoweredBy);
+      for (const found of cases) {
+        await trx
+          .updateTable("complaint")
+          .set({
+            urgentLoweredBy: person.id,
+            urgentLoweredReason: body.reason,
+            resolveBy: sql<Date>`created_at + make_interval(hours => ${usualHours})`,
+            escalatedAt: null,
+          })
+          .where("id", "=", found.id)
+          .execute();
+        await audit(trx, person.id, "complaint.lower", { type: "complaint", id: found.id }, body.reason, {
+          number: found.number,
+        });
+      }
+      await regroup(trx, row.subjectType, row.subjectId);
+      return { numbers: cases.map((found) => found.number) };
+    });
+  });
+
   app.post("/staff/complaints/:number/decision", async (request) => {
     staff(request, "reviewer");
     const { number } = numberParam.parse(request.params);
     const body = z
-      .object({ outcome: z.enum(["upheld", "not_upheld"]), reason: z.string().trim().min(5).max(2000) })
+      .object({
+        outcome: z.enum(["upheld", "not_upheld"]),
+        reason: z.string().trim().min(5).max(2000),
+        withGroup: z.boolean().default(false),
+      })
       .parse(request.body);
-    return change(request, async (trx, person) => {
-      const row = await open(trx, number);
-      if (row.raisedBy === person.id || (await affectedBy(trx, row.subjectType, row.subjectId)) === person.id) {
-        throw new AppError("NOT_ALLOWED");
+    const decided = await change(request, async (trx, person) => {
+      const row = await openCase(trx, person, number);
+      await refuseOwnReport(trx, person, row);
+      const cases = await withSame(trx, person, row, body.withGroup);
+      for (const found of cases) {
+        await trx
+          .insertInto("complaintReply")
+          .values({ complaintId: found.id, authorId: person.id, body: body.reason })
+          .execute();
+        await trx
+          .updateTable("complaint")
+          .set({
+            outcome: body.outcome,
+            resolvedAt: now,
+            decidedBy: person.id,
+            acknowledgedAt: sql`coalesce(acknowledged_at, now())`,
+          })
+          .where("id", "=", found.id)
+          .execute();
+        await audit(trx, person.id, `complaint.${body.outcome}`, { type: "complaint", id: found.id }, body.reason, {
+          number: found.number,
+        });
+        if (found.raisedBy)
+          await notify(trx, found.raisedBy, "complaints", "complaint_decided", `decided:${found.id}`, {
+            number: found.number,
+          });
       }
-      await trx
-        .insertInto("complaintReply")
-        .values({ complaintId: row.id, authorId: person.id, body: body.reason })
-        .execute();
-      await trx
-        .updateTable("complaint")
-        .set({
-          outcome: body.outcome,
-          resolvedAt: now,
-          decidedBy: person.id,
-          acknowledgedAt: sql`coalesce(acknowledged_at, now())`,
-        })
-        .where("id", "=", row.id)
-        .execute();
-      await audit(trx, person.id, `complaint.${body.outcome}`, { type: "complaint", id: row.id }, body.reason, {
-        number,
-      });
-      if (row.raisedBy)
-        await notify(trx, row.raisedBy, "complaints", "complaint_decided", `decided:${row.id}`, { number });
-      return { outcome: body.outcome };
+      await regroup(trx, row.subjectType, row.subjectId);
+      return { outcome: body.outcome, numbers: cases.map((found) => found.number) };
     });
+    // After the commit, and before the answer, so the reviewer finds the result.
+    await restrictForWarnings(db, number).catch((error) =>
+      request.log.error({ err: error }, "automatic restriction failed"),
+    );
+    return decided;
   });
 }

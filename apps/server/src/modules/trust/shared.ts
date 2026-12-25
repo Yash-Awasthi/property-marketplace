@@ -1,17 +1,18 @@
 import type { FastifyRequest } from "fastify";
 import { z } from "zod";
 import { same, sha256 } from "../../crypto.ts";
-import type { Trx } from "../../db.ts";
+import { sql, type Trx } from "../../db.ts";
 import { AppError } from "../../errors.ts";
 
 export const numberParam = z.object({ number: z.coerce.number().int().positive() });
 
-/** The person a decision about this complaint would affect, apart from the reporter. */
-export async function affectedBy(trx: Trx, type: string, id: string | null): Promise<string | null> {
-  if (!id) return null;
-  if (type === "account") return id;
+/** The people a decision about this complaint would affect, apart from the reporter. */
+export async function affectedBy(trx: Trx, type: string, id: string | null): Promise<string[]> {
+  if (!id) return [];
+  if (type === "account") return [id];
   if (type === "offer") {
-    return (await trx.selectFrom("offer").where("id", "=", id).select("sellerId").executeTakeFirst())?.sellerId ?? null;
+    const row = await trx.selectFrom("offer").where("id", "=", id).select("sellerId").executeTakeFirst();
+    return row ? [row.sellerId] : [];
   }
   if (type === "media") {
     const row = await trx
@@ -20,9 +21,34 @@ export async function affectedBy(trx: Trx, type: string, id: string | null): Pro
       .where("media.id", "=", id)
       .select("offer.sellerId")
       .executeTakeFirst();
-    return row?.sellerId ?? null;
+    return row ? [row.sellerId] : [];
   }
-  return null;
+  if (type === "review") {
+    // The writer of the review, and the seller who may have replied to it.
+    const row = await trx
+      .selectFrom("review")
+      .where("id", "=", id)
+      .select(["authorId", "subjectId"])
+      .executeTakeFirst();
+    return row ? [row.authorId, row.subjectId] : [];
+  }
+  return [];
+}
+
+/** Taken before any report about the subject is locked, so two changes cannot wait for each other. */
+export const lockSubject = (trx: Trx, subjectId: string | null) =>
+  subjectId ? sql`select pg_advisory_xact_lock(hashtext(${subjectId}))`.execute(trx) : undefined;
+
+/** The open reports about one thing are one group. Its head is the one that is due first. */
+export async function regroup(trx: Trx, type: string, subjectId: string | null) {
+  if (!subjectId) return;
+  await sql`
+    with waiting as (
+      select id, first_value(id) over (order by resolve_by, number) as head from complaint
+      where subject_type = ${type} and subject_id = ${subjectId} and resolved_at is null
+    )
+    update complaint c set group_id = nullif(w.head, c.id) from waiting w
+    where c.id = w.id and c.group_id is distinct from nullif(w.head, c.id)`.execute(trx);
 }
 
 export async function findOwn(trx: Trx, request: FastifyRequest, number: number, code?: string) {
@@ -31,7 +57,7 @@ export async function findOwn(trx: Trx, request: FastifyRequest, number: number,
   const reporter =
     row && ((person && row.raisedBy === person.id) || (code && row.followHash && same(sha256(code), row.followHash)));
   const affected =
-    row && person && row.resolvedAt && (await affectedBy(trx, row.subjectType, row.subjectId)) === person.id;
+    row && person && row.resolvedAt && (await affectedBy(trx, row.subjectType, row.subjectId)).includes(person.id);
   if (!row || !(reporter || affected)) throw new AppError("NOT_FOUND");
   return { row, reporter: Boolean(reporter) };
 }

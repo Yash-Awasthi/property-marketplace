@@ -4,6 +4,7 @@ import { audit } from "../../audit.ts";
 import { type Db, now, sql } from "../../db.ts";
 import { AppError } from "../../errors.ts";
 import { change, idParam, signedIn, staff } from "../../http.ts";
+import { refuseClaimed } from "../staff.ts";
 import { isOn, needOn } from "./features.ts";
 
 /** Cost of showing one advert once. */
@@ -128,6 +129,7 @@ export function campaigns(app: FastifyInstance) {
     const { id } = idParam.parse(request.params);
     const body = z.object({ approve: z.boolean(), reason: z.string().trim().min(5).max(500) }).parse(request.body);
     return change(request, async (trx, person) => {
+      await refuseClaimed(trx, person, "campaigns", id);
       const row = await trx
         .updateTable("campaign")
         .set({ status: body.approve ? "running" : "refused" })
