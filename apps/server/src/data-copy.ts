@@ -75,6 +75,10 @@ export const DOWNLOAD: Record<keyof DB, Part> = {
     "r.id, r.offer_id, r.kind, r.result, r.note, r.checked_at, r.expires_at, r.revoked_at, r.revoke_reason, r.created_at",
     (me) => sql`(${ofMyOffer(me)} or r.granted_by = ${me})`,
   ),
+  bannedContact: left(
+    "A coded mark of the number or email of a banned account that was deleted. It is not part of any open account.",
+    "हटाए गए प्रतिबंधित खाते के नंबर या ईमेल का कोडित निशान। यह किसी चालू खाते का हिस्सा नहीं है।",
+  ),
   callRecord: give(
     "calls",
     "r.id, r.conversation_id, r.live_video_check_id, r.medium, r.outcome, r.started_at, r.ended_at",

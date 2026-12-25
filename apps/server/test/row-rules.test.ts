@@ -18,7 +18,7 @@ test("every table is public, private or for staff, and nothing else is accepted"
 });
 
 /** Tables that only the program itself reads. Staff see what comes of them elsewhere. */
-const PROGRAM = ["payment_notice", "rate_limit", "search_change", "sign_in_code"];
+const PROGRAM = ["banned_contact", "payment_notice", "rate_limit", "search_change", "sign_in_code"];
 
 test("a stranger cannot read, change or delete a row of any private table", { timeout: 60_000 }, async () => {
   const owner = await t.owner.connect();

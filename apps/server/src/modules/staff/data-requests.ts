@@ -1,7 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { audit } from "../../audit.ts";
-import { now, type Trx } from "../../db.ts";
+import { now, sql, type Trx } from "../../db.ts";
 import { AppError } from "../../errors.ts";
 import { change, idParam, staff } from "../../http.ts";
 import { notify } from "../../notify.ts";
@@ -17,14 +17,39 @@ async function apply(trx: Trx, accountId: string, { field, value }: { field?: st
   const kind = CHECK_KIND[field ?? ""];
   // A request from before the field was asked for can only be refused.
   if (!kind || !value) throw new AppError("WRONG_STEP");
-  const { numUpdatedRows } = await trx
-    .updateTable("verification")
-    .set({ reference: value })
+  // A number counts only when a reviewer has seen it on the paper, so it is a new case. One that passed keeps the
+  // number that was checked.
+  const old = await trx
+    .selectFrom("verification")
     .where("accountId", "=", accountId)
     .where("kind", "=", kind)
+    .where("result", "in", ["pending", "passed"])
     .where("revokedAt", "is", null)
+    .select(["id", "result", "organisationId", "documentId"])
+    .orderBy(sql`result = 'pending'`, "desc")
+    .orderBy("createdAt", "desc")
+    .limit(1)
+    .forUpdate()
     .executeTakeFirst();
-  if (!numUpdatedRows) throw new AppError("WRONG_STEP");
+  if (!old) throw new AppError("WRONG_STEP");
+  if (old.result === "pending") {
+    await trx
+      .updateTable("verification")
+      .set({ result: "expired", note: "replaced", checkedAt: now })
+      .where("id", "=", old.id)
+      .execute();
+  }
+  await trx
+    .insertInto("verification")
+    .values({
+      accountId,
+      organisationId: old.organisationId,
+      kind,
+      provider: "document_review",
+      documentId: old.documentId,
+      reference: value,
+    })
+    .execute();
 }
 
 export function dataRequests(app: FastifyInstance) {

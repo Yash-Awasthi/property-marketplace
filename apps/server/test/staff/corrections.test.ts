@@ -141,3 +141,19 @@ test("staff photos from a visit carry a date, and the seller cannot change them"
   expect((await seller.patch(`/media/${made.body.id}`, { label: "Mine" })).status).toBe(404);
   expect((await seller.delete(`/media/${made.body.id}`)).status).toBe(404);
 });
+
+test("the reviewer sees what the record says now for each proposed part", async () => {
+  const [reviewer] = await make.reviewers();
+  const person = await t.signIn("Proposes facts");
+  const { propertyId: id } = await make.live(person);
+  await sql('update property set bedrooms = 2, details = details || \'{"facing": "n"}\' where id = $1', [id]);
+  const caseId = await ask(person, id, { bedrooms: 3, details: { facing: "e" } });
+  const { items } = (await reviewer.get("/staff/queues/corrections")).body;
+  const row = items.find((item: { id: string }) => item.id === caseId);
+  expect(row).toMatchObject({
+    bedrooms: 2,
+    details: { facing: "n" },
+    proposed: { bedrooms: 3, details: { facing: "e" } },
+  });
+  expect(row).toHaveProperty("boundaryGeojson");
+});
