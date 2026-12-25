@@ -78,6 +78,8 @@ export const KEPT_FILES = ["removed_by_order", "kept_aside"];
 
 /** Text messages for the whole site in one day. The owner sets the sum they can pay. */
 export const smsPerDay = Number(process.env.SMS_PER_DAY || 1000);
+/** Maps opened on the whole site in one month, which the supplier bills. After that pages show the list only. */
+export const mapsPerMonth = Number(process.env.MAPS_PER_MONTH || 50_000);
 
 /**
  * New behaviour that can be turned off without a release: SWITCHES="exactPin=off,autoRestrict=off".
