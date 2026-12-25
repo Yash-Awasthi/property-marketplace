@@ -47,6 +47,10 @@ const NOTICES = {
     "One of your reviews was hidden. Open it to see why and to appeal.",
     "आपकी एक समीक्षा छिपाई गई। कारण देखने और अपील के लिए खोलें।",
   ],
+  placeReview: [
+    "Your review of a place is hidden. Open it to see why.",
+    "जगह के बारे में आपकी समीक्षा छिपाई गई। कारण देखने के लिए खोलें।",
+  ],
   frozen: [
     "New contact about a property of yours is paused while we check something. Open the offer to see why and to appeal.",
     "जाँच के दौरान आपकी एक संपत्ति पर नया संपर्क रोका गया है। कारण देखने और अपील के लिए प्रस्ताव खोलें।",
@@ -64,11 +68,12 @@ const NOTICES = {
 interface Action {
   action: string;
   label: string;
-  notice: keyof typeof NOTICES;
+  /** Left out when the person is told nothing. */
+  notice?: keyof typeof NOTICES;
 }
 
 /** One action, a reason from the list, and what the person will read, before it is done. */
-function Actions({
+export function Actions({
   lang,
   title,
   path,
@@ -133,7 +138,7 @@ function Actions({
             />
           )}
         </Field>
-        {action && reason && (
+        {action?.notice && reason && (
           <div className={ui.note}>
             <p>
               <strong>{t("The person will be told", "व्यक्ति को यह बताया जाएगा")}</strong>

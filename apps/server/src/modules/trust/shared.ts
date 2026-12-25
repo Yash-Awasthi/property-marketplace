@@ -33,6 +33,10 @@ export async function affectedBy(trx: Trx, type: string, id: string | null): Pro
       .executeTakeFirst();
     return row ? [row.authorId, row.subjectId] : [];
   }
+  if (type === "locality_review") {
+    const row = await trx.selectFrom("localityReview").where("id", "=", id).select("authorId").executeTakeFirst();
+    return row ? [row.authorId] : [];
+  }
   return [];
 }
 

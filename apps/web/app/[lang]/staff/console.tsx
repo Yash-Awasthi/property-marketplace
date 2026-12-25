@@ -24,6 +24,7 @@ import { MatchRow } from "./queues/matches";
 import { OfferRow } from "./queues/offers";
 import { PaperRow } from "./queues/papers";
 import { Pictures } from "./queues/pictures";
+import { PlaceReviewRow } from "./queues/place-reviews";
 import { SignalRow } from "./queues/signals";
 import { DisputedVisits, VisitRow } from "./queues/visits";
 import { propertyPath, Workspace } from "./workspace";
@@ -64,6 +65,7 @@ export function Console({ lang, name, id }: { lang: Language; name: string; id: 
     approvals: t("Second approval", "दूसरी मंज़ूरी"),
     "data-requests": t("Data requests", "डेटा अनुरोध"),
     campaigns: t("Campaigns", "विज्ञापन अभियान"),
+    "place-reviews": t("Reviews of places", "जगहों की समीक्षाएँ"),
   };
   const waiting = new Map(queues.data.items.map((item) => [item.name, item.waiting]));
   const tools: Record<string, [string, ReactNode]> = {
@@ -336,6 +338,7 @@ function QueueRow({
       </>
     );
   }
+  if (name === "place-reviews") return <PlaceReviewRow lang={lang} row={row} done={done} />;
   if (name === "approvals") return <ApprovalRow lang={lang} row={row} done={done} myId={myId} admin={admin} />;
   return <DataRequestRow lang={lang} row={row} done={done} />;
 }

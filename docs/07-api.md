@@ -164,6 +164,15 @@ Status: draft 2, 24 December 2026. Matches the code in `apps/server/src/modules`
 | --- | --- | --- |
 | GET `/live` | Anyone | The live connection, see section 3 |
 
+### Locality reviews
+
+| Request | Who | Purpose |
+| --- | --- | --- |
+| DELETE `/localities/{id}/reviews/mine` | Signed in, also restricted | Deletes your review of a place, unless staff hid it |
+| GET `/localities/{id}/reviews/mine` | Signed in | Your review of a place with its state and, if hidden, the reason |
+| PUT `/localities/{id}/reviews/mine` | Signed in | Writes or changes your review of a place; some wait for a reviewer |
+| GET `/localities/{id}/reviews` | Anyone | What residents say about a place; averages only from enough ratings |
+
 ### Market
 
 | Request | Who | Purpose |
@@ -319,6 +328,8 @@ Status: draft 2, 24 December 2026. Matches the code in `apps/server/src/modules`
 | POST `/staff/place-imports/{id}` | Admin | Approve or refuse it. Not by the one who sent it |
 | GET `/staff/place-imports` | Admin | Files of places |
 | POST `/staff/place-imports` | Admin | Send a file of places and see what it would change |
+| POST `/staff/place-reviews/{id}/action` | Reviewer | Hides or shows a review of a place, with a reason |
+| GET `/staff/place-reviews/{id}` | Reviewer, Support | A review of a place, for a report or an appeal about it |
 | POST `/staff/properties/{id}/action` | Reviewer | Freeze a disputed property or release it |
 | GET `/staff/properties/{id}` | Reviewer, Support | All about a property: offers, checks, photos, reports and history |
 | DELETE `/staff/queues/{name}/{id}/claim` | Staff | Give a case back |

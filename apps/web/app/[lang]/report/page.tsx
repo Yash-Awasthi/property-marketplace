@@ -11,7 +11,7 @@ export async function generateMetadata({ params }: PageProps<"/[lang]/report">):
   return isLanguage(lang) ? { title: pick(lang)("Report a problem", "शिकायत करें"), robots: { index: false } } : {};
 }
 
-const SUBJECTS = ["property", "offer", "account", "message", "media", "review"];
+const SUBJECTS = ["property", "offer", "account", "message", "media", "review", "locality_review"];
 
 export default async function Report({ params, searchParams }: PageProps<"/[lang]/report">) {
   const { lang } = await params;
