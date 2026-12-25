@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>No connection</title>
+    <link rel="stylesheet" href="/offline/page.css" />
+  </head>
+  <body>
+    <main>
+      <h1>No connection</h1>
+      <p>This page needs the internet. It opens by itself when you are connected again.</p>
+      <p><button type="button" id="again">Try again</button></p>
+      <section id="saved" hidden>
+        <h2>Your saved properties</h2>
+        <p>As this phone last knew them, on <time id="at"></time>. Prices and offers can have changed, so they are not shown here.</p>
+        <ul id="list"></ul>
+      </section>
+    </main>
+    <script src="/offline/page.js"></script>
+  </body>
+</html>

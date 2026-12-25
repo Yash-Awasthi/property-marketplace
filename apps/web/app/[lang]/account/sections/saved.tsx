@@ -1,13 +1,15 @@
 "use client";
 
+import { useEffect } from "react";
 import { Problem, Waiting } from "@/components/forms";
+import { keepOffline } from "@/components/offline-list";
 import { PropertyCard } from "@/components/property-card";
 import ui from "@/components/ui.module.css";
 import { useAction, useLoad } from "@/components/use";
 import { api } from "@/lib/api";
 import { confirmedOn } from "@/lib/compare";
 import { propertyPath } from "@/lib/paths";
-import { pick } from "@/lib/text";
+import { pick, typeName } from "@/lib/text";
 import type { CompareCard } from "@/lib/types";
 import type { SectionProps } from "../[[...path]]/page";
 import { useShown } from "./more";
@@ -36,6 +38,16 @@ export function Saved({ lang }: SectionProps) {
   const { busy, error, run } = useAction();
   const shownSearches = useShown(lang, searches.data?.items);
   const shownHomes = useShown(lang, homes.data?.items);
+  const saved = homes.data?.items;
+  useEffect(() => {
+    if (!saved) return;
+    keepOffline(
+      saved.map((home) => ({
+        name: `${typeName(lang, home.type)}, ${home.typedAddress}`,
+        place: (lang === "hi" && home.nameHi) || home.nameEn,
+      })),
+    );
+  }, [saved, lang]);
   const silent =
     consents.data?.items.some((item) => item.purpose === "alerts" && !item.given) &&
     searches.data?.items.some((search) => search.frequency !== "off");

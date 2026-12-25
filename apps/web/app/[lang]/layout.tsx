@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { preload } from "react-dom";
+import { InstallHint } from "@/components/install-hint";
 import { Ringer } from "@/components/ringer";
 import { COPY } from "@/lib/copy";
 import { isLanguage, LANGUAGES, type Language, SITE_NAME } from "@/lib/site";
@@ -23,6 +24,9 @@ export async function generateMetadata({ params }: LayoutProps<"/[lang]">): Prom
   return {
     title: { default: `${SITE_NAME}: ${copy.title}`, template: `%s | ${SITE_NAME}` },
     description: copy.description,
+    manifest: `/${lang}/site.webmanifest`,
+    appleWebApp: { title: SITE_NAME, statusBarStyle: "default" },
+    icons: { apple: "/icons/apple-180.png" },
   };
 }
 
@@ -38,6 +42,7 @@ export default async function Layout({ children, params }: LayoutProps<"/[lang]"
     <html lang={lang}>
       <body>
         {children}
+        <InstallHint lang={lang} />
         <Ringer lang={lang} />
       </body>
     </html>
