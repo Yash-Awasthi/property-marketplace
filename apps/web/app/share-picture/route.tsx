@@ -86,7 +86,7 @@ async function ofProperty(id: string, lang: Language): Promise<Words | null> {
 
 async function ofPlace(id: string, type: Kind, intent: Intent, lang: Language): Promise<Words | null> {
   const found = await loadOrNull<{
-    place: { nameEn: string; nameHi: string | null; district: string };
+    place: Parameters<typeof placeName>[1];
     low: number | null;
     high: number | null;
   }>(`/localities/${id}/listings?type=${type}&intent=${intent}`, lang);

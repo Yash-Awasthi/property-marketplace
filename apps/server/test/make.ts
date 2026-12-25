@@ -33,8 +33,9 @@ export function maker(t: Test) {
   /** The next free spot on a 100 metre grid, so homes of other tests are never close enough to match. */
   const spot = async (name?: string) => {
     const at = await place(name);
-    await t.owner.query("create sequence if not exists test_spot").catch(() => {});
-    const { rows } = await t.owner.query("select nextval('test_spot')::int % 625 as cell");
+    // In a schema of its own, because a backup takes everything that is in the public one.
+    await t.owner.query("create schema if not exists test; create sequence if not exists test.spot").catch(() => {});
+    const { rows } = await t.owner.query("select nextval('test.spot')::int % 625 as cell");
     return {
       localityId: at.id,
       latitude: at.latitude + (Math.floor(rows[0].cell / 25) - 12) * 0.001,

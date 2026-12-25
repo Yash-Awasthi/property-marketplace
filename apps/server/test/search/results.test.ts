@@ -14,7 +14,7 @@ beforeAll(async () => {
   // A place of its own keeps other test files out of these results.
   const { rows } = await t.owner.query(
     `insert into locality (official_code, state_code, district, name_en, latitude, longitude, radius_km, search_keys)
-     values ('search-test', 'CG', 'Raipur', 'Searchpur', 21.6, 81.9, 5, 'srcpr') returning id`,
+     values ('search-test', 'CG', 'Raipur', 'Searchpur', 21.6, 81.9, 10, 'srcpr') returning id`,
   );
   localityId = rows[0].id;
   seller = await t.signIn("Search seller");

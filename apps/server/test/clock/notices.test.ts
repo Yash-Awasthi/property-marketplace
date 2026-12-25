@@ -111,7 +111,7 @@ test("a slow supplier holds up its own channel only", async () => {
   await put(waits.id, { channel: "sms" });
   await put(goes.id, { channel: "browser" });
   const run = clock.sendNotices(make.worker);
-  await expect.poll(() => resultsOf(goes.id)).toEqual(["no_address"]);
+  await expect.poll(() => resultsOf(goes.id)).toEqual(["not_set_up"]);
   expect(await resultsOf(waits.id)).toEqual([null]);
   release();
   await run;

@@ -1,5 +1,6 @@
-import { afterAll, beforeAll, expect, test } from "vitest";
+import { afterAll, beforeAll, expect, test, vi } from "vitest";
 import { measurePrices } from "../src/clock.ts";
+import { settings } from "../src/settings.ts";
 import { startTest, type Test } from "./help.ts";
 import { maker } from "./make.ts";
 
@@ -125,8 +126,16 @@ test("hidden properties and closed offers never appear", async () => {
   expect((await home()).localities).toContainEqual(expect.objectContaining({ id: localityId, count: 2 }));
   await t.owner.query("update property set status = 'frozen' where id = $1", [project.propertyId]);
   await t.owner.query("update offer set status = 'closed' where property_id = $1", [shared.propertyId]);
+  // The numbers are kept for a minute. After it the next visit asks for new ones.
+  vi.useFakeTimers({ toFake: ["Date"], now: Date.now() + settings.homeCountsSeconds * 1000 + 1 });
+  try {
+    await expect
+      .poll(async () => (await home()).localities.map((row: { id: string }) => row.id), { timeout: 5000 })
+      .not.toContain(localityId);
+  } finally {
+    vi.useRealTimers();
+  }
   const after = await home();
-  expect(after.localities.map((row: { id: string }) => row.id)).not.toContain(localityId);
   for (const id of [shared.propertyId, project.propertyId]) expect(JSON.stringify(after)).not.toContain(id);
   expect((await get(`/projects?locality=${localityId}`)).body.items).toEqual([]);
   expect((await get(`/estimate?locality=${localityId}&type=home&intent=sale&area=1000`)).body.records).toBe(0);

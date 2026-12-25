@@ -1,4 +1,4 @@
-import { bySystem } from "./acting.ts";
+import { asSystem, bySystem } from "./acting.ts";
 import { audit } from "./audit.ts";
 import { asAccount, type Db, sql, type Trx } from "./db.ts";
 import { notify } from "./notify.ts";
@@ -72,13 +72,15 @@ async function endRestriction(trx: Trx, accountId: string, { actor, reason, deta
  */
 export async function restrictForWarnings(db: Db, complaintNumber: number): Promise<void> {
   if (!switches.autoRestrict) return;
-  const report = await db
-    .selectFrom("complaint")
-    .where("number", "=", complaintNumber)
-    .where("subjectType", "=", "message")
-    .where("outcome", "=", "upheld")
-    .select(["subjectId", "raisedBy", "decidedBy"])
-    .executeTakeFirst();
+  const report = await asSystem(() =>
+    db
+      .selectFrom("complaint")
+      .where("number", "=", complaintNumber)
+      .where("subjectType", "=", "message")
+      .where("outcome", "=", "upheld")
+      .select(["subjectId", "raisedBy", "decidedBy"])
+      .executeTakeFirst(),
+  );
   if (!report?.raisedBy || !report.decidedBy || !report.subjectId) return;
   // A message is shown only to the two in its chat, so it is read as one of them.
   const message = await asAccount(db, report.raisedBy, (trx) =>
@@ -92,7 +94,9 @@ export async function restrictForWarnings(db: Db, complaintNumber: number): Prom
   const sender = message?.senderId;
   if (!sender) return;
   await asAccount(db, sender, async (trx) => {
-    const { rows } = await sql<{ confirmed: number }>`
+    // The reports are those of others. Only their number is used.
+    const { rows } = await asSystem(() =>
+      sql<{ confirmed: number }>`
       select count(distinct m.id)::int as confirmed
       from complaint c join message m on m.id = c.subject_id
       where c.subject_type = 'message' and c.outcome = 'upheld' and m.sender_id = ${sender}
@@ -100,7 +104,8 @@ export async function restrictForWarnings(db: Db, complaintNumber: number): Prom
         and c.resolved_at > coalesce((
           select max(recorded_at) from audit_event
           where subject_type = 'account' and subject_id = ${sender} and action = 'account.restore'
-        ), '-infinity')`.execute(trx);
+        ), '-infinity')`.execute(trx),
+    );
     const confirmed = rows[0]!.confirmed;
     if (confirmed < settings.restriction.warnings) return;
     const found = await trx.selectFrom("account").where("id", "=", sender).select("status").executeTakeFirst();

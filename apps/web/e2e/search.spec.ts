@@ -21,6 +21,8 @@ test("a drawn shape outlives a filter, the other language, sharing and going bac
   test.skip(keyed, "the build has the supplier's map");
   await page.goto("/en/search?intent=sale&view=map");
   await draw(page);
+  // The address follows the map once it rests.
+  await expect(page).toHaveURL(/at=/);
   await page.getByRole("link", { name: "Search inside this shape" }).click();
   await page.waitForURL(/shape=/);
   const shape = value(page, "shape")!;
@@ -71,14 +73,14 @@ test("a moved map stays where it is through a new order and a removed filter", a
 
 test("a wrong value is named at its field and the rest stays", async ({ page }) => {
   await page.goto("/en/search?intent=sale&type=home&minPrice=cheap&bedrooms=many&box=1,2,3");
-  await expect(page.getByLabel("Lowest price")).toHaveAttribute("aria-invalid", "true");
-  await expect(page.getByLabel("Lowest price")).toHaveValue("cheap");
+  await expect(page.getByLabel("Lowest price", { exact: true })).toHaveAttribute("aria-invalid", "true");
+  await expect(page.getByLabel("Lowest price", { exact: true })).toHaveValue("cheap");
   await expect(page.getByLabel("Bedrooms")).toHaveAttribute("aria-invalid", "true");
   await expect(page.getByLabel("Bedrooms")).toHaveValue("many");
   await expect(page.getByLabel("Property type")).toHaveValue("home");
   await expect(page.getByRole("alert").filter({ hasText: "Map area" })).toBeVisible();
   await expect(page.locator("article").first()).toBeVisible();
-  await page.getByRole("link", { name: "Search without it: Map area" }).click();
+  await page.getByRole("link", { name: /^Search without it\s*: Map area$/ }).click();
   await expect(page).not.toHaveURL(/box=/);
   expect(value(page, "minPrice")).toBe("cheap");
 });

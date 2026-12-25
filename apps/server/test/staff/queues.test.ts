@@ -106,7 +106,10 @@ test("a paper that needs a careful look comes first", async () => {
   };
   const older = await ask("Clear paper");
   const newer = await ask("Unclear paper");
-  await t.owner.query("update document set look_first = true where id = $1", [newer.documentId]);
+  await t.owner.query("update document set look_first = (id = $1) where id = any($2)", [
+    newer.documentId,
+    [older.documentId, newer.documentId],
+  ]);
   const ids = (await every(one, "verifications")).map((row) => row.caseId);
   expect(ids.indexOf(newer.id)).toBeLessThan(ids.indexOf(older.id));
 });

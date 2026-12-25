@@ -5,7 +5,7 @@ import { Scroll } from "@/components/scroll";
 import ui from "@/components/ui.module.css";
 import { money, month } from "@/lib/format";
 import { pageData } from "@/lib/page-data";
-import { PLACE_KINDS, placeName, placePath } from "@/lib/paths";
+import { kindFor, placeName, placePath } from "@/lib/paths";
 import { load, loadOrNull } from "@/lib/server-api";
 import { isLanguage } from "@/lib/site";
 import { pick, typeName } from "@/lib/text";
@@ -53,12 +53,9 @@ export default async function LocalityPage({ params }: PageProps<"/[lang]/locali
     load<Listings>(`/localities/${place.id}/listings?type=flat&intent=sale`, lang).catch(() => null),
   ]);
   const t = pick(lang);
-  const name = (lang === "hi" && place.nameHi) || place.nameEn;
   return (
     <Page lang={lang} path={`/locality/${id}`}>
-      <h1>
-        {name}, {place.district}
-      </h1>
+      <h1>{placeName(lang, place)}</h1>
       <div className={`${ui.row} ${ui.section}`}>
         <a className={ui.button} href={`/${lang}/search?intent=buy&locality=${place.id}`}>
           {t(`${place.live.sale ?? 0} for sale`, `बिक्री के लिए ${place.live.sale ?? 0}`)}
@@ -71,11 +68,7 @@ export default async function LocalityPage({ params }: PageProps<"/[lang]/locali
         <p className={`${ui.row} ${ui.section}`}>
           {pages.others.map(({ type, intent, count }) => (
             <a key={`${type}-${intent}`} href={placePath(lang, type, intent, place)}>
-              {t(
-                `${PLACE_KINDS[type].en} for ${intent}`,
-                `${intent === "sale" ? "बिक्री" : "किराए"} के लिए ${PLACE_KINDS[type].hi}`,
-              )}{" "}
-              ({count})
+              {kindFor(lang, type, intent)} ({count})
             </a>
           ))}
         </p>

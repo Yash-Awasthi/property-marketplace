@@ -1,5 +1,6 @@
 import { type Browser, expect, type Page, test } from "@playwright/test";
 import { close, codeIn, contact, daysAhead, fits, go, newPerson, phone, see, seller, staffPage, write } from "./people";
+import { endFreshCheck } from "./stack";
 
 /** Those who come to look, to complain or to leave, in Hindi on a small phone with a slow network. */
 
@@ -155,6 +156,7 @@ test("a person takes a copy of their data and leaves", async ({ browser }) => {
 
   await go(page, "/hi/account/settings");
   await page.getByLabel("क्या मिटेगा और क्या रहेगा, मैंने पढ़ लिया है।").check();
+  await endFreshCheck(page);
   await page.getByRole("button", { name: "मेरा खाता मिटाएँ" }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByRole("button", { name: "मुझे कोड भेजें" }).click();
@@ -163,6 +165,9 @@ test("a person takes a copy of their data and leaves", async ({ browser }) => {
   await fits(page);
   await dialog.getByRole("button", { name: "पुष्टि करें", exact: true }).click();
   await see(page.getByText("आपका खाता इस समय मिटेगा:")).toBeVisible();
-  await gone(browser, owner.propertyPath);
-  await close(owner);
+  // No other seller is left, so nothing of the page stays.
+  const visitor = await phone(browser);
+  await go(visitor, owner.propertyPath);
+  await see(visitor.getByRole("heading", { name: "यह पेज मौजूद नहीं है" })).toBeVisible();
+  await close(owner, visitor);
 });

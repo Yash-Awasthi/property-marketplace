@@ -106,7 +106,11 @@ export function Console({ lang, name, id }: { lang: Language; name: string; id: 
           </a>
         ))}
       </nav>
-      <h1>{onProperty ? t("Property", "संपत्ति") : Object.fromEntries(open)[current]}</h1>
+      <h1>
+        {onProperty
+          ? t("Property", "संपत्ति")
+          : (Object.fromEntries([...Object.entries(names), ...open])[current] ?? t("Staff work", "कर्मचारी का काम"))}
+      </h1>
       <div className={ui.section}>
         {onProperty && <Workspace lang={lang} id={id} myId={me.data.id} reviewer={reviewer} />}
         {tools[current]?.[1]}

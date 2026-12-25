@@ -17,8 +17,14 @@ async function freePorts(count: number) {
   return ports;
 }
 
-const [database, crashDatabase, crashApi] = (await freePorts(3)) as [string, string, string];
-const folder = join(tmpdir(), `marketplace-test-${randomUUID()}`);
+// Vitest reads this file several times in one process, and every reading must name the same database.
+const kept = globalThis as { testRun?: { ports: Promise<string[]>; folder: string } };
+kept.testRun ??= {
+  ports: freePorts(3),
+  folder: join(tmpdir(), `marketplace-test-${randomUUID()}`),
+};
+const [database, crashDatabase, crashApi] = (await kept.testRun.ports) as [string, string, string];
+const folder = kept.testRun.folder;
 // The global setup runs beside this file and does not see the settings of the tests.
 process.env.TEST_DB_PORT = database;
 process.env.TEST_FOLDER = folder;
@@ -35,6 +41,7 @@ export default defineConfig({
           root: "apps/server",
           include: ["test/**/*.test.ts"],
           globalSetup: "test/setup.ts",
+          setupFiles: ["test/own-database.ts"],
           env: {
             DATABASE_URL: local("api"),
             WORKER_DATABASE_URL: local("worker"),

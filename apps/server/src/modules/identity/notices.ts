@@ -91,12 +91,7 @@ export function notices(app: FastifyInstance) {
     }
     await change(request, async (trx, person) => {
       // Two requests at once must not each switch off one of the last two ways.
-      const account = await trx
-        .selectFrom("account")
-        .where("id", "=", person.id)
-        .select(["phoneEncrypted", "emailEncrypted"])
-        .forUpdate()
-        .executeTakeFirstOrThrow();
+      await trx.selectFrom("account").where("id", "=", person.id).select("id").forUpdate().executeTakeFirstOrThrow();
       await trx
         .insertInto("notificationChoice")
         .values(choices.map((choice) => ({ ...choice, accountId: person.id })))
@@ -111,9 +106,11 @@ export function notices(app: FastifyInstance) {
       );
       if (!switchedOff) return;
       const { topics } = await topicsOf(person.id, trx);
+      // The addresses themselves are closed to the program. Only their owner gets them, through this function.
+      const { rows } = await sql<{ phone: boolean; email: boolean }>`
+        select phone is not null as phone, email is not null as email from own_contact()`.execute(trx);
       const reachable =
-        (account.phoneEncrypted && topics.security!.includes("sms")) ||
-        (account.emailEncrypted && topics.security!.includes("email"));
+        (rows[0]?.phone && topics.security!.includes("sms")) || (rows[0]?.email && topics.security!.includes("email"));
       if (!reachable) throw refused("Keep SMS or email on for security notices", "security_channel");
     });
     return topicsOf(signedIn(request).id);

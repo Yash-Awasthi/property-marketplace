@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import { api } from "@/lib/api";
+import { placeName } from "@/lib/paths";
 import type { Language } from "@/lib/site";
 import { pick } from "@/lib/text";
 import type { Locality } from "@/lib/types";
@@ -25,7 +26,7 @@ export function PlaceInput({
 }) {
   const t = pick(lang);
   const id = useId();
-  const nameOf = (place: Locality) => `${(lang === "hi" && place.nameHi) || place.nameEn}, ${place.district}`;
+  const nameOf = (place: Locality) => placeName(lang, place);
   const [text, setText] = useState("");
   const [items, setItems] = useState<Locality[] | null>(null);
   const [active, setActive] = useState(-1);

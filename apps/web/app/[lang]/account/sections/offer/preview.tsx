@@ -30,9 +30,11 @@ export function Preview({ lang, id }: { lang: Language; id: string }) {
 
 function Page({ lang, id }: { lang: Language; id: string }) {
   const { data, error, reload } = useLoad<PageData>(`/offers/${id}/preview`);
+  const t = pick(lang);
   if (!data) return <Waiting error={error} lang={lang} retry={reload} />;
   return (
     <div className={ui.note}>
+      <p className={ui.help}>{t("A preview. Only you can see this.", "यह केवल झलक है। इसे सिर्फ़ आप देख सकते हैं।")}</p>
       <PropertyView property={data} lang={lang} />
     </div>
   );
