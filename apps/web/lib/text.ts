@@ -19,6 +19,7 @@ export const fileKind = label({
   photo_360: ["360 view", "360 व्यू"],
   video_360: ["360 video", "360 वीडियो"],
   model_3d: ["3D model", "3D मॉडल"],
+  scan_3d: ["3D scan", "3D स्कैन"],
   floor_plan: ["Floor plan", "फ़्लोर प्लान"],
   hosted_tour: ["Virtual tour", "वर्चुअल टूर"],
 });
@@ -165,6 +166,8 @@ export const reasonText = label({
     "वीडियो में उड़ान या स्थान का डेटा है। इसे GPS डेटा के बिना निकालें",
   ],
   not_a_model: ["Not a GLB model", "यह GLB मॉडल नहीं है"],
+  not_a_scan: ["Not a scan in PLY, SPZ or SPLAT form", "यह PLY, SPZ या SPLAT स्कैन नहीं है"],
+  scan_is_a_model: ["This is a 3D model. Send it as one.", "यह 3D मॉडल है। इसे उसी रूप में भेजें।"],
   outside_files: ["The model loads files from other addresses", "मॉडल दूसरी जगह से फ़ाइलें लेता है"],
   wrong_type: ["Send a PDF, JPEG, PNG or WebP file", "PDF, JPEG, PNG या WebP फ़ाइल भेजें"],
   malware: ["The virus scan found something harmful in this file", "वायरस जाँच में इस फ़ाइल में कुछ हानिकारक मिला"],

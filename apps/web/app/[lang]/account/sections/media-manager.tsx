@@ -33,6 +33,7 @@ interface Sending {
 /** What can be sent while the server converts files, and what without that. */
 function accepted(kind: MediaItem["kind"], convert: boolean): string | undefined {
   if (kind === "model_3d") return ".glb,model/gltf-binary";
+  if (kind === "scan_3d") return ".ply,.spz,.splat";
   if (kind === "hosted_tour") return;
   if (kind === "video" || kind === "video_360") return `video/mp4,video/quicktime${convert ? ",video/webm" : ""}`;
   // iPhones turn their own format into JPEG when only these are accepted.
@@ -64,7 +65,7 @@ export function MediaManager({
   const queue = useRef(Promise.resolve());
   const { busy, error, run } = useAction();
   const me = useLoad<Me>("/me");
-  const features = useLoad<{ convertMedia?: boolean }>("/features");
+  const features = useLoad<{ convertMedia?: boolean; scans?: boolean }>("/features");
   const convert = features.data?.convertMedia !== false;
   /** The order on screen while it is saved. */
   const [moved, setMoved] = useState<string[] | null>(null);
@@ -81,6 +82,7 @@ export function MediaManager({
     photo_360: t("360 photo", "360 फ़ोटो"),
     video_360: t("360 video", "360 वीडियो"),
     model_3d: t("3D model (GLB)", "3D मॉडल (GLB)"),
+    scan_3d: t("3D scan (PLY, SPZ, SPLAT)", "3D स्कैन (PLY, SPZ, SPLAT)"),
     floor_plan: t("Floor plan", "फ़्लोर प्लान"),
     hosted_tour: t("Tour link", "टूर का लिंक"),
   };
@@ -410,11 +412,13 @@ export function MediaManager({
         <Field label={t("Add", "जोड़ें")}>
           {(field) => (
             <select {...field} value={kind} onChange={(event) => setKind(event.target.value as MediaItem["kind"])}>
-              {Object.entries(names).map(([key, name]) => (
-                <option key={key} value={key}>
-                  {name}
-                </option>
-              ))}
+              {Object.entries(names)
+                .filter(([key]) => key !== "scan_3d" || features.data?.scans)
+                .map(([key, name]) => (
+                  <option key={key} value={key}>
+                    {name}
+                  </option>
+                ))}
             </select>
           )}
         </Field>

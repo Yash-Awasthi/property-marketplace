@@ -25,7 +25,7 @@ import { addStored, ensureRoom, reserve } from "../storage.ts";
 import { type AfterCommit, addressesOf, orSettle, removeMedia } from "../take-down.ts";
 import { ownOffer } from "./offers.ts";
 
-const KINDS = ["photo", "video", "photo_360", "video_360", "model_3d", "floor_plan", "hosted_tour"] as const;
+const KINDS = ["photo", "video", "photo_360", "video_360", "model_3d", "scan_3d", "floor_plan", "hosted_tour"] as const;
 const DOCUMENT_KINDS = [
   "identity",
   "title",
@@ -57,7 +57,12 @@ const look = z.discriminatedUnion("result", [
   z.object({ result: z.literal("failed"), reason: z.string().trim().min(5).max(1000) }),
 ]);
 const WAITS = ["waiting", "doubtful"];
-const TYPES: Record<string, string> = { webp: "image/webp", mp4: "video/mp4", glb: "model/gltf-binary" };
+const TYPES: Record<string, string> = {
+  webp: "image/webp",
+  mp4: "video/mp4",
+  glb: "model/gltf-binary",
+  splat: "application/octet-stream",
+};
 
 /** The names of the files of a picture or video. */
 const filesOf = (item: { variants: unknown; publicKey: string | null }) =>
@@ -144,6 +149,7 @@ export async function media(app: FastifyInstance) {
         link: z.string().max(500).optional(),
       })
       .parse(request.body);
+    if (body.kind === "scan_3d" && !switches.scans) throw new AppError("SWITCHED_OFF");
     const { count: mostFiles } = settings.upload[body.kind];
     const most = mostBytes(body.kind);
     const hostedUrl = body.kind === "hosted_tour" ? tourAddress(body.link ?? "") : null;
