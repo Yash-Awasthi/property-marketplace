@@ -2,6 +2,7 @@ import Link from "next/link";
 import { PropertyCard } from "@/components/property-card";
 import { projectTitle } from "@/lib/copy";
 import { money, month } from "@/lib/format";
+import { propertyPath } from "@/lib/paths";
 import { load } from "@/lib/server-api";
 import type { Language } from "@/lib/site";
 import { pick, typeName } from "@/lib/text";
@@ -21,7 +22,7 @@ export async function HomeSections({ lang }: { lang: Language }) {
           <PropertyCard
             layout="tile"
             lang={lang}
-            href={`/${lang}/property/${item.id}`}
+            href={propertyPath(lang, item)}
             type={item.type}
             address={item.typedAddress}
             place={place(item)}
@@ -71,7 +72,7 @@ export async function HomeSections({ lang }: { lang: Language }) {
           <ul className={styles.rows}>
             {home.projects.map((project) => (
               <li key={project.id}>
-                <Link className={styles.project} href={`/${lang}/property/${project.id}`}>
+                <Link className={styles.project} href={propertyPath(lang, project)}>
                   {project.photo?.[0] && (
                     <img
                       src={project.photo[0].url}

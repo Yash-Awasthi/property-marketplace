@@ -4,12 +4,14 @@ import { Footer, Header } from "@/components/chrome";
 import { HomeSections } from "@/components/home-sections";
 import { LandMap } from "@/components/land-map";
 import { COPY } from "@/lib/copy";
+import { pageData } from "@/lib/page-data";
 import { isLanguage, LOCALE } from "@/lib/site";
 import styles from "./page.module.css";
 
-export const metadata: Metadata = {
-  alternates: { languages: { en: "/en", hi: "/hi" } },
-};
+export async function generateMetadata({ params }: PageProps<"/[lang]">): Promise<Metadata> {
+  const { lang } = await params;
+  return isLanguage(lang) ? pageData({ lang, path: "" }) : {};
+}
 
 export default async function Home({ params }: PageProps<"/[lang]">) {
   const { lang } = await params;
