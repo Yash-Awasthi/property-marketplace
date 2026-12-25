@@ -110,6 +110,30 @@ test("the map asks once after quick moves, and a group known by its locality ope
   );
 });
 
+test("further filters show how many they leave and stay in the address", async ({ page }) => {
+  await page.goto("/en/search?intent=buy&view=list");
+  await page.getByText("More filters").click();
+  const choice = page.getByRole("group", { name: "Furnishing" }).getByLabel(/^Fully furnished/);
+  await expect(choice).toHaveAccessibleName(/\d+ results/);
+  const count = /(\d+) results/.exec(
+    (await choice.getAttribute("aria-label")) ??
+      (await choice.evaluate((box) => (box as HTMLInputElement).labels![0]!.textContent!)),
+  )![1]!;
+  await choice.check();
+  await page
+    .getByRole("group", { name: "Furnishing" })
+    .getByLabel(/^Partly furnished/)
+    .check();
+  await page.getByRole("button", { name: "Search", exact: true }).click();
+  await page.waitForURL(/furnishing=/);
+  await expect(page.getByRole("list", { name: "Active filters" })).toContainText(
+    "Furnishing: Fully furnished, Partly furnished",
+  );
+  expect(Number.parseInt(await page.getByRole("status").first().innerText(), 10) || 0).toBeGreaterThanOrEqual(
+    Number(count),
+  );
+});
+
 test("without a map there is nothing to draw with and the list works", async ({ page, baseURL }) => {
   test.skip(keyed, "the build has the supplier's map");
   await page.goto(`${baseURL!.replace("localhost", "127.0.0.1")}/en/search?intent=sale&view=map`);

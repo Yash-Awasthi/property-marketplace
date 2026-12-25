@@ -1,10 +1,21 @@
 import { lock, sql, type Trx } from "./db.ts";
 import type { OfferIntent } from "./db-types.ts";
-import { and, conditions, newer, published, settled, source, splitWords } from "./modules/search.ts";
+import {
+  and,
+  conditions,
+  newer,
+  published,
+  seenByStaff,
+  settled,
+  source,
+  splitWords,
+  withTimes,
+} from "./modules/search.ts";
 import { soundKey } from "./names.ts";
 import { publicChanged } from "./public-change.ts";
 
 const INTENTS = ["sale", "rent"] as const;
+const ROLES = ["owner", "representative", "broker", "builder"] as const;
 
 /** Each word as it is written, and after "~" its sound, so that both spellings of a name meet. */
 export function wordsOf(...texts: (string | null | undefined)[]): string[] {
@@ -31,6 +42,14 @@ interface Facts {
   [column: string]: unknown;
 }
 
+/** The order value for a search that asks for one kind of seller, as `rows.ts` would work it out. */
+const orderOf = (role: (typeof ROLES)[number]) => sql`(
+  select ${withTimes(sql`r.score`, "m.confirmed", "m.published")} from (
+    select max(o.availability_confirmed_at) as confirmed, min(o.published_at) as published from offer o
+    where o.property_id = r.id and o.status = 'live' and o.intent = ${sql.ref("wanted.intent")} and o.seller_role = ${role}::seller_role
+    having count(*) > 0
+  ) m) as ${sql.ref(`order_${role}`)}`;
+
 /** The rows as the live search has them today. The same source, conditions and order, so the two cannot drift apart. */
 async function factsOf(trx: Trx, ids: string[], intent: OfferIntent) {
   const input = { intent, sort: "best", within: 5 } as const;
@@ -41,7 +60,10 @@ async function factsOf(trx: Trx, ids: string[], intent: OfferIntent) {
         min(o.published_at) as published, max(o.published_at) as latest, min(p.area_sqft) as area,
         min(seen.latitude) as latitude, min(seen.longitude) as longitude, bool_and(seen.exact) as exact_place,
         jsonb_agg(jsonb_build_object('price', o.price_paise, 'role', o.seller_role, 'seller', o.seller_id,
-          'confirmed', o.availability_confirmed_at, 'published', o.published_at) order by o.price_paise, o.id)::text as offers
+          'confirmed', o.availability_confirmed_at, 'published', o.published_at,
+          'free', coalesce(o.brokerage_paise = 0, false)) order by o.price_paise, o.id)::text as offers,
+        array_remove(array[case when bool_or(o.brokerage_paise = 0) then 'free' end,
+          case when bool_and(coalesce(o.brokerage_paise = 0, false)) then 'all_free' end], null) as free
       from ${source()}
       where ${and(conditions(input))} and o.property_id = any(${ids}::uuid[])
       group by o.property_id
@@ -50,9 +72,12 @@ async function factsOf(trx: Trx, ids: string[], intent: OfferIntent) {
       p.area_sqft, p.bedrooms, r.low, r.high, r.sellers, r.offers, r.confirmed, r.published, r.latest, p.status = 'frozen' as frozen,
       ${settled(sql`r.score`)} as order_value,
       r.score + ${newer("r.latest", "r.published")} as order_most, p.typed_address, p.project_name,
+      property_marks(p.bedrooms, p.details) || r.free || case when ${seenByStaff("p.id")} then '{seen}'::text[] else '{}' end as marks,
+      (p.details ->> 'builtYear')::int as built_year, (p.details ->> 'readyBy')::date::text as ready_by,
+      ${sql.join(ROLES.map(orderOf))},
       (select array_agg(distinct a.display_name) from offer o join account a on a.id = o.seller_id
         where o.property_id = r.id and o.status = 'live' and o.seller_role = 'builder') as builders
-    from ranked r join property p on p.id = r.id
+    from ranked r join property p on p.id = r.id cross join (select ${intent}::offer_intent as intent) wanted
     cross join lateral (
       with recursive up as (
         select l.id, l.parent_id, l.name_en, l.name_hi, l.aliases, 0 as step from locality l where l.id = p.locality_id
@@ -107,6 +132,13 @@ export async function buildSearchRows(trx: Trx, ids: string[]): Promise<void> {
           orderValue: eb.ref("excluded.orderValue"),
           orderMost: eb.ref("excluded.orderMost"),
           words: eb.ref("excluded.words"),
+          marks: eb.ref("excluded.marks"),
+          builtYear: eb.ref("excluded.builtYear"),
+          readyBy: eb.ref("excluded.readyBy"),
+          orderOwner: eb.ref("excluded.orderOwner"),
+          orderRepresentative: eb.ref("excluded.orderRepresentative"),
+          orderBroker: eb.ref("excluded.orderBroker"),
+          orderBuilder: eb.ref("excluded.orderBuilder"),
           builtAt: eb.ref("excluded.builtAt"),
         })),
       )

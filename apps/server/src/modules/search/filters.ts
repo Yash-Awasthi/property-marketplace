@@ -72,6 +72,23 @@ const place = z.string().transform((value, ctx): Point => {
   return point as Point;
 });
 
+/** The choices of each filter, in the order they are shown. Never religion, caste, food or who may live there. */
+export const CHOICES = {
+  beds: ["1", "2", "3", "4", "5"],
+  bathrooms: ["1", "2", "3", "4"],
+  furnishing: ["none", "part", "full"],
+  floor: ["ground", "low", "middle", "high"],
+  age: ["1", "5", "10", "20"],
+  parking: ["1"],
+  facing: ["n", "ne", "e", "se", "s", "sw", "w", "nw"],
+  stage: ["ready", "building"],
+  since: ["1", "7", "30"],
+  seen: ["1"],
+  noBrokerage: ["1"],
+} as const;
+export type Facet = keyof typeof CHOICES;
+export const FACETS = Object.keys(CHOICES) as Facet[];
+
 /** The web address of a search holds exactly these, so a copied link shows the same search. */
 export const filters = z.strictObject({
   intent: z.enum(["sale", "rent"]).default("sale"),
@@ -83,6 +100,22 @@ export const filters = z.strictObject({
   maxArea: number.positive().optional(),
   bedrooms: number.int().min(0).max(50).optional(),
   seller: z.enum(["owner", "representative", "broker", "builder"]).optional(),
+  /** Exactly so many bedrooms. The last one means so many or more. */
+  beds: list(z.enum(CHOICES.beds)).optional(),
+  /** At least so many. */
+  bathrooms: z.enum(CHOICES.bathrooms).optional(),
+  furnishing: list(z.enum(CHOICES.furnishing)).optional(),
+  floor: list(z.enum(CHOICES.floor)).optional(),
+  /** Built within the last so many years. */
+  age: z.enum(CHOICES.age).optional(),
+  parking: z.enum(CHOICES.parking).optional(),
+  facing: list(z.enum(CHOICES.facing)).optional(),
+  stage: z.enum(CHOICES.stage).optional(),
+  /** Offered for the first time within the last so many days. */
+  since: z.enum(CHOICES.since).optional(),
+  /** Our own staff saw the place, or a live video of it. */
+  seen: z.enum(CHOICES.seen).optional(),
+  noBrokerage: z.enum(CHOICES.noBrokerage).optional(),
   /** Every word must be among the names of the property: address, project, places and builders. */
   words: z.string().trim().max(200).optional(),
   box: box.optional(),
@@ -127,6 +160,50 @@ export const source = () => sql`offer o join property p on p.id = o.property_id
     where c.id = p.locality_id
   ) seen`;
 
+/** Our staff stood there or saw it live. As the check counts in the order. */
+export const seenByStaff = (property: string) => sql`(
+  exists (select 1 from property v where v.id = ${sql.ref(property)} and v.location_from = 'site_visit')
+  or exists (select 1 from offer v join site_visit c on c.offer_id = v.id where v.property_id = ${sql.ref(property)}
+    and v.status = 'live' and c.result = 'passed' and (c.expires_at is null or c.expires_at > now()))
+  or exists (select 1 from offer v join live_video_check c on c.offer_id = v.id where v.property_id = ${sql.ref(property)}
+    and v.status = 'live' and c.result = 'passed' and (c.expires_at is null or c.expires_at > now())))`;
+
+/** What a property must be like, over columns that the live query and the prepared rows both have. */
+interface Seen {
+  marks: RawBuilder<unknown>;
+  type: RawBuilder<unknown>;
+  builtYear: RawBuilder<unknown>;
+  readyBy: RawBuilder<unknown>;
+  latest: RawBuilder<unknown>;
+  byStaff: RawBuilder<unknown>;
+}
+
+/** The conditions of the filters of `CHOICES`, by name. Without brokerage is asked of single offers, so not here. */
+export function facetConditions(input: Partial<Filters>, seen: Seen): Partial<Record<Facet, RawBuilder<unknown>>> {
+  const found: Partial<Record<Facet, RawBuilder<unknown>>> = {};
+  const any = (facet: Facet, mark: string, values: readonly string[] | undefined) => {
+    if (values?.length) found[facet] = sql`${seen.marks} && ${values.map((value) => `${mark}:${value}`)}::text[]`;
+  };
+  any("beds", "bed", input.beds);
+  any("furnishing", "furnishing", input.furnishing);
+  any("floor", "floor", input.floor);
+  any("facing", "facing", input.facing);
+  if (input.bathrooms) any("bathrooms", "bath", [input.bathrooms]);
+  if (input.parking) found.parking = sql`${seen.marks} @> '{parking}'::text[]`;
+  if (input.seen) found.seen = seen.byStaff;
+  if (input.age) {
+    found.age = sql`${seen.builtYear} >= extract(year from current_date)::int - ${Number(input.age)}::int`;
+  }
+  if (input.since) found.since = sql`${seen.latest} >= current_date - ${Number(input.since)}::int`;
+  if (input.stage === "building") found.stage = sql`${seen.readyBy} > current_date`;
+  // Land is never built, and a project without a date does not say.
+  if (input.stage === "ready") {
+    found.stage = sql`(${seen.readyBy} <= current_date
+      or (${seen.readyBy} is null and ${seen.type} in ('home', 'flat', 'building', 'commercial_unit')))`;
+  }
+  return found;
+}
+
 /** Half of the width and height, in degrees, of the circle around a chosen place. */
 export function reach([lng, lat]: Point, kilometres: number) {
   const reachLat = kilometres / 111.2;
@@ -149,6 +226,19 @@ export function conditions(input: Partial<Filters> & { intent: Filters["intent"]
   if (input.maxArea !== undefined) parts.push(sql`p.area_sqft <= ${input.maxArea}`);
   if (input.bedrooms !== undefined) parts.push(sql`p.bedrooms >= ${input.bedrooms}`);
   if (input.seller) parts.push(sql`o.seller_role = ${input.seller}::seller_role`);
+  if (input.noBrokerage) parts.push(sql`o.brokerage_paise = 0`);
+  parts.push(
+    ...Object.values(
+      facetConditions(input, {
+        marks: sql`property_marks(p.bedrooms, p.details)`,
+        type: sql`p.type`,
+        builtYear: sql`(p.details ->> 'builtYear')::int`,
+        readyBy: sql`(p.details ->> 'readyBy')::date`,
+        latest: sql`(select max(n.published_at) from offer n where n.property_id = p.id and n.intent = o.intent and n.status = 'live')`,
+        byStaff: seenByStaff("p.id"),
+      }),
+    ),
+  );
   const words = spellings(input.words ?? "");
   // The words of a property are only in its prepared row, also when everything else is read live.
   if (words.length) {

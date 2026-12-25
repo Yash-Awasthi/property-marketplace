@@ -12,8 +12,9 @@ import { pageData } from "@/lib/page-data";
 import { propertyPath } from "@/lib/paths";
 import { load, loadOrNull } from "@/lib/server-api";
 import { isLanguage, type Language } from "@/lib/site";
-import { pick, ROLES, roleName, TYPES, typeName } from "@/lib/text";
+import { factValue, pick, ROLES, roleName, TYPES, typeName } from "@/lib/text";
 import type { Locality, SearchReply } from "@/lib/types";
+import { Facets } from "./facets";
 import { FilterToggle, KeptLink, SaveSearch, SearchMap } from "./parts";
 import styles from "./search.module.css";
 
@@ -42,6 +43,17 @@ const HELD = [
   "maxArea",
   "bedrooms",
   "seller",
+  "beds",
+  "bathrooms",
+  "furnishing",
+  "floor",
+  "age",
+  "parking",
+  "facing",
+  "stage",
+  "since",
+  "seen",
+  "noBrokerage",
   "words",
   "box",
   "shape",
@@ -52,6 +64,8 @@ const HELD = [
   "at",
   "saved",
 ] as const;
+/** Several ticks of one group arrive as several values. */
+const MANY = ["beds", "furnishing", "floor", "facing"];
 /** These say how the page looks or which saved search it came from. The search itself does not know them. */
 const PAGE_ONLY = ["view", "at", "saved"];
 type Query = Record<string, string>;
@@ -72,6 +86,7 @@ async function read(raw: Raw, lang: Language) {
   }
   const chosen: Query = { intent: intent === "rent" ? "rent" : "sale" };
   for (const key of HELD) if (one(key)) chosen[key] = one(key).slice(0, 4000);
+  for (const key of MANY) if (Array.isArray(raw[key])) chosen[key] = [...new Set(raw[key])].join(",").slice(0, 200);
   if (chosen.type === "any") delete chosen.type;
 
   const typed = one("place").slice(0, 200);
@@ -246,6 +261,17 @@ export default async function Search({ params, searchParams }: PageProps<"/[lang
     maxArea: t("Largest area", "अधिकतम क्षेत्रफल"),
     bedrooms: t("Bedrooms", "बेडरूम"),
     seller: t("Seller", "विक्रेता"),
+    beds: t("Exact bedrooms", "ठीक इतने बेडरूम"),
+    bathrooms: t("Bathrooms", "बाथरूम"),
+    furnishing: t("Furnishing", "फ़र्निशिंग"),
+    floor: t("Floor", "मंज़िल"),
+    age: t("Age of the building", "इमारत की उम्र"),
+    parking: t("Parking", "पार्किंग"),
+    facing: t("Facing", "दिशा"),
+    stage: t("Ready or being built", "तैयार या बन रही"),
+    since: t("Offered since", "कब से सूची में"),
+    seen: t("Checks", "जाँच"),
+    noBrokerage: t("Brokerage", "ब्रोकरेज"),
     words: t("Words", "शब्द"),
     box: t("Map area", "नक्शे का हिस्सा"),
     shape: t("Drawn area", "बनाया हुआ हिस्सा"),
@@ -259,6 +285,12 @@ export default async function Search({ params, searchParams }: PageProps<"/[lang
     within: filterNames.near!,
     locality: filterNames.locality!,
     after: t("Page number", "पेज संख्या"),
+    ...Object.fromEntries(
+      MANY.concat("bathrooms", "age", "parking", "stage", "since", "seen", "noBrokerage").map((key) => [
+        key,
+        filterNames[key]!,
+      ]),
+    ),
   };
 
   const sorts: [string, string][] = [
@@ -269,6 +301,64 @@ export default async function Search({ params, searchParams }: PageProps<"/[lang
     ["area_low", t("Smallest area first", "सबसे छोटा क्षेत्रफल पहले")],
     ["area_high", t("Largest area first", "सबसे बड़ा क्षेत्रफल पहले")],
   ];
+  const orMore = (count: string) => t(`${count} or more`, `${count} या अधिक`);
+  const facets: { name: string; many: boolean; choices: [string, string][] }[] = [
+    {
+      name: "beds",
+      many: true,
+      choices: ["1", "2", "3", "4", "5"].map((count) => [count, count === "5" ? orMore("5") : count]),
+    },
+    { name: "bathrooms", many: false, choices: ["1", "2", "3", "4"].map((count) => [count, orMore(count)]) },
+    {
+      name: "furnishing",
+      many: true,
+      choices: [
+        ["full", factValue(lang, "full")],
+        ["part", factValue(lang, "part")],
+        ["none", t("Unfurnished", "बिना फ़र्नीचर")],
+      ],
+    },
+    {
+      name: "floor",
+      many: true,
+      choices: [
+        ["ground", t("Ground floor", "भूतल")],
+        ["low", t("1 to 3", "1 से 3")],
+        ["middle", t("4 to 9", "4 से 9")],
+        ["high", t("10 and above", "10 और ऊपर")],
+      ],
+    },
+    {
+      name: "age",
+      many: false,
+      choices: ["1", "5", "10", "20"].map((years) => [years, t(`Up to ${years} years`, `${years} साल तक`)]),
+    },
+    { name: "parking", many: false, choices: [["1", t("With parking", "पार्किंग के साथ")]] },
+    {
+      name: "facing",
+      many: true,
+      choices: ["n", "ne", "e", "se", "s", "sw", "w", "nw"].map((side) => [side, factValue(lang, side)]),
+    },
+    {
+      name: "stage",
+      many: false,
+      choices: [
+        ["ready", t("Ready to move in", "रहने को तैयार")],
+        ["building", t("Being built", "बन रही है")],
+      ],
+    },
+    {
+      name: "since",
+      many: false,
+      choices: [
+        ["1", t("Since yesterday", "कल से")],
+        ["7", t("Last 7 days", "पिछले 7 दिन")],
+        ["30", t("Last 30 days", "पिछले 30 दिन")],
+      ],
+    },
+    { name: "seen", many: false, choices: [["1", t("Seen by our staff", "हमारे कर्मचारी ने देखी")]] },
+    { name: "noBrokerage", many: false, choices: [["1", t("No brokerage", "ब्रोकरेज नहीं")]] },
+  ];
   const chips = Object.keys(filterNames)
     .filter((key) => chosen[key])
     .map((key) => {
@@ -278,6 +368,14 @@ export default async function Search({ params, searchParams }: PageProps<"/[lang
       else if (key === "seller" && Object.hasOwn(ROLES, value)) value = roleName(lang, value);
       else if (key === "near") value = t(`within ${chosen.within ?? 5} km`, `${chosen.within ?? 5} किमी के अंदर`);
       else if (key === "box" || key === "shape") value = "";
+      const facet = facets.find(({ name }) => name === key);
+      if (facet) {
+        const names = new Map(facet.choices);
+        value = value
+          .split(",")
+          .map((choice) => names.get(choice) ?? choice)
+          .join(", ");
+      }
       return { key, label: value ? `${filterNames[key]}: ${value}` : filterNames[key]! };
     });
   const without = (key: string) => address({ [key]: "", ...((key === "near" || key === "within") && { within: "" }) });
@@ -383,37 +481,34 @@ export default async function Search({ params, searchParams }: PageProps<"/[lang
           <button type="submit" className={ui.button}>
             {search.submit}
           </button>
-          <details
-            className={styles.more}
-            open={Boolean(chosen.seller || chosen.minArea || chosen.maxArea || faults.seller)}
+          <Facets
+            lang={lang}
+            groups={facets.map((facet) => ({ ...facet, label: filterNames[facet.name]! }))}
+            chosen={chosen}
+            query={filters}
+            open={["seller", "minArea", "maxArea", ...facets.map(({ name }) => name)].some(
+              (key) => chosen[key] || faults[key],
+            )}
           >
-            <summary>{t("More filters", "और फ़िल्टर")}</summary>
-            <div>
-              <Filter name="seller" label={filterNames.seller!} fault={faults.seller}>
-                {(field) => (
-                  <select {...field} defaultValue={chosen.seller ?? ""}>
-                    {options(
-                      [
-                        ["", t("Anyone", "कोई भी")],
-                        ...Object.keys(ROLES).map((role): [string, string] => [role, roleName(lang, role)]),
-                      ],
-                      chosen.seller,
-                    )}
-                  </select>
-                )}
+            <Filter name="seller" label={filterNames.seller!} fault={faults.seller}>
+              {(field) => (
+                <select {...field} defaultValue={chosen.seller ?? ""}>
+                  {options(
+                    [
+                      ["", t("Anyone", "कोई भी")],
+                      ...Object.keys(ROLES).map((role): [string, string] => [role, roleName(lang, role)]),
+                    ],
+                    chosen.seller,
+                  )}
+                </select>
+              )}
+            </Filter>
+            {(["minArea", "maxArea"] as const).map((key) => (
+              <Filter key={key} name={key} label={`${filterNames[key]} (${t("sq ft", "वर्ग फुट")})`} fault={faults[key]}>
+                {(field) => <input {...field} inputMode="decimal" defaultValue={chosen[key]} />}
               </Filter>
-              {(["minArea", "maxArea"] as const).map((key) => (
-                <Filter
-                  key={key}
-                  name={key}
-                  label={`${filterNames[key]} (${t("sq ft", "वर्ग फुट")})`}
-                  fault={faults[key]}
-                >
-                  {(field) => <input {...field} inputMode="decimal" defaultValue={chosen[key]} />}
-                </Filter>
-              ))}
-            </div>
-          </details>
+            ))}
+          </Facets>
           {held(["locality", "box", "shape", "near", "within", "saved"])}
           {/* With results, the order and the map give these themselves. */}
           {!reply && held(["sort", "view", "at"])}

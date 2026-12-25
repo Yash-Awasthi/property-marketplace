@@ -167,6 +167,9 @@ for (const part of (process.env.SWITCHES ?? "").split(",").filter((text) => text
   switches[name as keyof typeof switches] = value === "on";
 }
 
+/** Search filters that are not offered and not applied: FILTERS_OFF="facing,age". */
+export const filtersOff = new Set((process.env.FILTERS_OFF ?? "").split(",").map((name) => name.trim()));
+
 /** Tables that old rows are really deleted from, or "all". For the others the worker only counts them. */
 export const deleteFrom = (process.env.DELETE_FROM ?? (process.env.NODE_ENV === "production" ? "" : "all"))
   .split(",")

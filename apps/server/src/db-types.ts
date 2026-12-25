@@ -1225,6 +1225,7 @@ export interface SearchRow {
   areaSqft: Numeric;
   bedrooms: number | null;
   builtAt: Generated<Timestamp>;
+  builtYear: number | null;
   confirmed: Timestamp;
   exactPlace: boolean;
   frozen: boolean;
@@ -1237,15 +1238,24 @@ export interface SearchRow {
   latitude: number;
   longitude: number;
   low: number;
+  /**
+   * Of property_marks, and: seen (our staff saw it), free (an offer without brokerage), all_free
+   */
+  marks: Generated<string[]>;
   offers: Json;
+  orderBroker: number | null;
+  orderBuilder: number | null;
   /**
    * Its order value if only the newest offer counted
    */
   orderMost: number;
+  orderOwner: number | null;
+  orderRepresentative: number | null;
   orderValue: number;
   places: string[];
   propertyId: string;
   published: Timestamp;
+  readyBy: string | null;
   sellers: number;
   spot: Generated<Point>;
   square: Generated<number>;
