@@ -15,6 +15,7 @@ import { notify } from "../notify.ts";
 import { StoreDown } from "../object-store.ts";
 import { pageCount, pagePicture } from "../paper-pages.ts";
 import { readLater } from "../processing.ts";
+import { offerChanged } from "../public-change.ts";
 import { evaluateOffer } from "../publishing.ts";
 import { showFiles } from "../screening.ts";
 import { recordSecurity } from "../security.ts";
@@ -496,6 +497,7 @@ export async function media(app: FastifyInstance) {
         .returning(["id", "position", "label", "altered", "hotspots"])
         .executeTakeFirstOrThrow();
       if (body.altered !== undefined) await evaluateOffer(trx, item.offerId);
+      await offerChanged(trx, item.offerId);
       return saved;
     });
   });
@@ -524,6 +526,7 @@ export async function media(app: FastifyInstance) {
         update media set position = list.place - 1
         from unnest(${ids}::uuid[]) with ordinality as list(id, place)
         where media.id = list.id`.execute(trx);
+      await offerChanged(trx, id);
       return { ids };
     });
   });
