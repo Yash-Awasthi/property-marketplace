@@ -3,6 +3,7 @@ import { z } from "zod";
 import { sql } from "../db.ts";
 import { AppError } from "../errors.ts";
 import { change, idParam } from "../http.ts";
+import { countMap } from "../limits.ts";
 import { holdsProperties } from "../matching.ts";
 import { plain, soundKey } from "../names.ts";
 import { settings } from "../settings.ts";
@@ -108,6 +109,9 @@ export async function places(app: FastifyInstance) {
       .execute();
     return { items, minimumRecords: settings.trendMinimumRecords, basis: "asking" };
   });
+
+  /** Asked before a map of the supplier is opened, because each one costs. */
+  app.post("/map-loads", { config: { who: "anyone" } }, async (request) => ({ open: await countMap(db, request.ip) }));
 
   app.get("/states", async () => {
     const rows = await db
