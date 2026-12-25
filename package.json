@@ -13,7 +13,6 @@
     "test": "vitest run",
     "check:borders": "node scripts/check-borders.mjs",
     "check:docs": "node scripts/check-docs.mjs",
-    "check:plan": "node scripts/check-plan-files.mjs",
     "check": "pnpm lint && pnpm check:borders && pnpm check:docs && pnpm typecheck && pnpm test && pnpm build"
   },
   "devDependencies": {
