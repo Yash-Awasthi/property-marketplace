@@ -39,3 +39,16 @@ create index notification_created        on notification (created_at);
 create index search_row_map on search_row (intent, square)
   include (latitude, longitude, exact_place, low, high, sellers, type, bedrooms, area_sqft, property_id);
 drop index search_row_square;
+
+-- For filters that only some offers of a property meet: the best a row can be when only those count.
+alter table search_row
+  add column latest     timestamptz,
+  add column order_most double precision;
+update search_row set order_most = order_value + 100,
+  latest = (select max((e ->> 'published')::timestamptz) from jsonb_array_elements(offers) e);
+alter table search_row alter column latest set not null, alter column order_most set not null;
+comment on column search_row.latest is 'When its newest offer was published';
+comment on column search_row.order_most is 'Its order value if only the newest offer counted';
+drop index search_row_shared_best;
+create index search_row_shared_most   on search_row (intent, order_most desc) where sellers > 1;
+create index search_row_shared_latest on search_row (intent, latest desc) where sellers > 1;

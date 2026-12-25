@@ -240,6 +240,10 @@ async function fill() {
   });
   await triggers("enable");
   await step("search rows", rowsForSearch);
+  // The search reads the rows only once a build of all has ended. The clock then builds them again tomorrow.
+  await pool.query(`insert into system_run (name, ran_at, details) values ('search-compare', now(), jsonb_build_object(
+    'day', current_date::text, 'after', '', 'done', true, 'complete', true, 'checked', 0, 'different', 0, 'removed', 0, 'ids', '[]'::jsonb))
+    on conflict (name) do update set details = excluded.details`);
   await pool.query("vacuum (analyze) search_row");
 }
 
