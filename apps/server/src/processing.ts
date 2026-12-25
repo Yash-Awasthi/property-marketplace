@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { createReadStream } from "node:fs";
 import exifr from "exifr";
 import sharp, { type Sharp } from "sharp";
-import { encryptFile, sha256 } from "./crypto.ts";
+import { decryptFile, encryptFile, sha256 } from "./crypto.ts";
 import { type Db, now, sql, type Trx } from "./db.ts";
 import { env } from "./env.ts";
 import { load, move, pathOf, remove, save } from "./files.ts";
@@ -408,4 +408,65 @@ export async function processDocument(db: Db, documentId: string): Promise<void>
   // Withdrawn or deleted while it was checked: nothing of it is kept.
   if (state !== "ready") await remove(item.storageKey);
   await remove(incoming);
+}
+
+export type StoredCard = "clean" | "deleted" | "covered" | "held" | "missing" | "unreadable";
+
+/** An identity card stored before files were read. Without `act` it only says what would happen. */
+export async function checkStoredCard(db: Db, documentId: string, act: boolean): Promise<StoredCard> {
+  const item = await db
+    .selectFrom("document")
+    .where("id", "=", documentId)
+    .select([
+      "accountId",
+      "storageKey",
+      sql<boolean>`held_for_case is not null or is_held(account_id)
+        or exists (select 1 from complaint_file f where f.document_id = document.id)`.as("held"),
+    ])
+    .executeTakeFirstOrThrow();
+  const stored = await load(item.storageKey).catch(() => null);
+  if (!stored) return "missing";
+  const plain = `incoming/stored-${documentId}`;
+  let covered: Buffer | null;
+  try {
+    const data = decryptFile(stored);
+    const type = documentType(data);
+    if (!type) return "unreadable";
+    await save(plain, data);
+    covered = (await checkIdentity("identity", pathOf(plain), type, data)).covered;
+  } catch (error) {
+    if (!(error instanceof Refused)) return "unreadable";
+    // A masked card from the time when they were taken stays until its own end.
+    if (error.message !== "identity_number") return error.message === "masked_not_open" ? "clean" : "unreadable";
+    if (item.held) return "held";
+    if (act) await refuseStored(db, documentId, item);
+    return "deleted";
+  } finally {
+    await remove(plain);
+  }
+  if (!covered) return "clean";
+  if (act) {
+    await save(item.storageKey, encryptFile(covered));
+    await db.updateTable("document").set({ contentType: "image/webp" }).where("id", "=", documentId).execute();
+  }
+  return "covered";
+}
+
+async function refuseStored(db: Db, id: string, { accountId, storageKey }: { accountId: string; storageKey: string }) {
+  await db.transaction().execute(async (trx) => {
+    await trx
+      .updateTable("document")
+      .set({ state: "rejected", rejectedReason: "identity_number", deleteAfter: null })
+      .where("id", "=", id)
+      .execute();
+    // A check that somebody has passed stays. One that waits has nothing left to look at.
+    await trx
+      .updateTable("verification")
+      .set({ result: "expired", note: "replaced", checkedAt: now })
+      .where("documentId", "=", id)
+      .where("result", "=", "pending")
+      .execute();
+    await notify(trx, accountId, "offers", "file_refused", `document:${id}`, { reason: "identity_number" });
+  });
+  await remove(storageKey);
 }
