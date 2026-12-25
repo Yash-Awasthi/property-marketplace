@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Page } from "@/components/page";
+import { type Registered, RegisteredPrices } from "@/components/registered-prices";
 import { Scroll } from "@/components/scroll";
 import ui from "@/components/ui.module.css";
 import { money, month } from "@/lib/format";
@@ -15,6 +16,7 @@ import { PlaceReviews } from "./reviews";
 
 interface Prices {
   minimumRecords: number;
+  registered?: Registered[];
   items: { month: string; type: string; intent: string; recordCount: number; medianPaisePerSqft: number }[];
 }
 
@@ -117,6 +119,7 @@ export default async function LocalityPage({ params }: PageProps<"/[lang]/locali
           </p>
         )}
       </section>
+      <RegisteredPrices lang={lang} rows={prices.registered ?? []} />
       <PlaceReviews lang={lang} id={place.id} name={placeName(lang, place)} />
     </Page>
   );

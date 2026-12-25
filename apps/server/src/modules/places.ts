@@ -7,7 +7,8 @@ import { change, idParam } from "../http.ts";
 import { countMap } from "../limits.ts";
 import { holdsProperties } from "../matching.ts";
 import { plain, soundKey } from "../names.ts";
-import { settings } from "../settings.ts";
+import { registeredPrices } from "../registered-prices.ts";
+import { settings, switches } from "../settings.ts";
 import { stateRules } from "../state-rules.ts";
 import { fromRows } from "./search.ts";
 
@@ -118,7 +119,8 @@ export async function places(app: FastifyInstance) {
       .select(["month", "type", "intent", "recordCount", "medianPaisePerSqft"])
       .orderBy("month")
       .execute();
-    return { items, minimumRecords: settings.trendMinimumRecords, basis: "asking" };
+    const registered = switches.registeredPrices ? await registeredPrices(db, { localityId: id }) : undefined;
+    return { items, minimumRecords: settings.trendMinimumRecords, basis: "asking", registered };
   });
 
   /** Asked before a map of the supplier is opened, because each one costs. */
