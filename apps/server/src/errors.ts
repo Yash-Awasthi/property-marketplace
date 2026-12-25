@@ -151,8 +151,8 @@ const ERRORS = {
   ],
   IDENTITY_NUMBER: [
     422,
-    "The file shows a full Aadhaar number, so we deleted it. Send a masked copy with only the last 4 digits, or another card.",
-    "फ़ाइल में पूरा आधार नंबर दिख रहा है, इसलिए हमने उसे हटा दिया। केवल अंतिम 4 अंकों वाली मास्क की हुई प्रति या कोई दूसरा कार्ड भेजें।",
+    "The file shows a full Aadhaar number, so we deleted it. Send a voter card, PAN card, driving licence or passport.",
+    "फ़ाइल में पूरा आधार नंबर दिख रहा है, इसलिए हमने उसे हटा दिया। वोटर कार्ड, पैन कार्ड, ड्राइविंग लाइसेंस या पासपोर्ट भेजें।",
   ],
   ACCOUNT_FULL: [
     422,

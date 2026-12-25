@@ -37,6 +37,7 @@ Contact people honestly, respect visit times and do not record or publish privat
 
 - Asking for payment before a visit, including gate pass or registration fees.
 - Fake, repeated or misleading listings, or listing without authority.
+- In the words or pictures of a listing: contact details; wishes about the caste, religion, region, food or family of a buyer or tenant; and promises about the title, such as "clear title guaranteed".
 - Harassment, discrimination, threats or unwanted contact.
 - Collecting data by automated tools, attacking the site or avoiding its limits.
 - Illegal content or use.
