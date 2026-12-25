@@ -198,7 +198,9 @@ export async function bulkImport(app: FastifyInstance) {
 
   app.post("/imports/:id/start", { config: { who: "active" } }, async (request) => {
     const { id } = idParam.parse(request.params);
-    const { publicPlace } = z.object({ publicPlace: z.string().max(20).optional() }).parse(request.body);
+    const { publicPlace, send } = z
+      .object({ publicPlace: z.string().max(20).optional(), send: z.boolean().default(false) })
+      .parse(request.body);
     agreed(publicPlace);
     return change(request, async (trx, person) => {
       const job = await ownImport(trx, person.id, id);
@@ -221,7 +223,7 @@ export async function bulkImport(app: FastifyInstance) {
         });
       }
       if (!(await dayRoom(trx, person.id)).left) throw new AppError("DAY_FULL");
-      await sql`update listing_import_row set facts = facts || jsonb_build_object('publicPlace', ${publicPlace}::text)
+      await sql`update listing_import_row set facts = facts || jsonb_build_object('publicPlace', ${publicPlace}::text, 'send', ${send}::boolean)
         where import_id = ${id}`.execute(trx);
       await trx.updateTable("listingImport").set({ state: "running", startedAt: now }).where("id", "=", id).execute();
       return { state: "running" };

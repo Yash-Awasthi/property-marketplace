@@ -12,6 +12,7 @@ One CSV file in UTF-8, with or without the byte order mark, separated by commas 
 | Latitude, Longitude | Decimal degrees |
 | Area, Area unit | A number; the unit as the listing form names it, `sqft` when empty |
 | Bedrooms, Project name | As on the form |
+| Project of the flat | The RERA number or the name of a project on the site, for a flat or shop |
 | ULPIN, Khasra number, Plot number, Building, Tower, Floor of the unit, Flat or unit number, Municipal number, Ward, Street, House number, RERA number | The details that identify the place |
 | Boundary | Corners as `longitude latitude`, with a bar between |
 | Land use, Land use changed, Part of the khasra, Road width in feet, Facing, Water, Electricity, Bathrooms, Floor, Floors in the building, Furnishing, Year built, Parking places, Ready by, Total units, Why no RERA number | Choices as the form's codes; `yes`, `no`, हाँ or नहीं |
@@ -21,11 +22,9 @@ One CSV file in UTF-8, with or without the byte order mark, separated by commas 
 | Tribal land | `no`, `yes`, `unknown` |
 | Pictures | Names of files in the ZIP archive, with a bar or semicolon between |
 
-A flat or shop cannot be tied to a project on the site by file.
-
 ## What happens
 
-The test run stores the file and names every problem of every row. Rows without problems run after the seller agrees to the public exact place. Each becomes a draft through the same steps as a listing typed in. It is sent for checks by the seller, after the paper that proves the right to offer it is added, so no listing skips a check. A possible match waits for the seller's answer.
+The test run stores the file and names every problem of every row. Rows without problems run after the seller agrees to the public exact place. Each becomes a draft through the same steps as a listing typed in. If the seller chose it at the start, a row that has everything a listing needs is sent for checks at once. The others are sent by the seller, after what is missing is added, such as the paper that proves the right to offer it. No listing skips a check. Two files run at a time, one of each office. A possible match waits for the seller's answer.
 
 The archive holds pictures only, up to 1 GB, 5,000 files and 25 MB each, without folders that lead outside, links, passwords or other archives. Pictures count for the storage of the account like any other.
 
