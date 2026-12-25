@@ -137,7 +137,7 @@ async function fill() {
            round((300 + 4000 * power(load.u(g.n, 6), 3))::numeric, 2) as area, l.name_en as name
          from generate_series($1::int, $2::int) g(n)
          -- Few places hold most of the properties.
-         join load.place p on p.n = 1 + floor(${places} * power(load.u(g.n, 7), 2.5))
+         join load.place p on p.n = (1 + floor(${places} * power(load.u(g.n, 7), 2.5)))::int
          join locality l on l.id = p.id
        ), made as (
          insert into property (id, type, state_code, locality_id, typed_address, pin_code, latitude, longitude,
@@ -166,7 +166,7 @@ async function fill() {
            from load.property p
            cross join lateral generate_series(1, 1 + least(40, floor(-ln(1 - load.u(p.n, 18)) * 2.466))::int) i
            -- A few brokers have very many offers.
-           join load.account a on a.n = 1 + floor(${Math.ceil(accounts / 3)} * power(load.u(p.n * 100 + i, 19), 3))
+           join load.account a on a.n = (1 + floor(${Math.ceil(accounts / 3)} * power(load.u(p.n * 100 + i, 19), 3)))::int
            where p.n between $1 and $2
          ) f
        ), made as (
@@ -215,10 +215,10 @@ async function fill() {
              1 + least(2000, floor(-ln(1 - load.u(g.n, 21)) * 4.48))::int as messages,
              o.published + load.u(g.n, 22) * (now() - o.published) - interval '1 hour' as begun
            from generate_series($1::int, $2::int) g(n)
-           join load.offer o on o.n = 1 + floor(${counted[0].offers} * power(load.u(g.n, 23), 1.5))
+           join load.offer o on o.n = (1 + floor(${counted[0].offers} * power(load.u(g.n, 23), 1.5)))::int
            -- The buyers with a session have a hundredth of all chats.
-           join load.account a on a.n = 1 + case when g.n % 100 = 0 then ${accounts} - 1 - g.n / 100 % least(${BUYERS}, ${accounts} / 2)
-             else floor(${accounts} * load.u(g.n, 24)) end
+           join load.account a on a.n = (1 + case when g.n % 100 = 0 then ${accounts} - 1 - g.n / 100 % least(${BUYERS}, ${accounts} / 2)
+             else floor(${accounts} * load.u(g.n, 24)) end)::int
            where o.live and a.id <> o.seller_id
          ) f on conflict do nothing returning id, buyer_id, seller_id, last_sequence, created_at
        ), said as (
