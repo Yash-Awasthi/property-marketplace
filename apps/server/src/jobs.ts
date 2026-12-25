@@ -37,7 +37,7 @@ const QUEUES = {
   "pages.refresh": { retryLimit: 200, retryDelay: 2, retryBackoff: false, expireInSeconds: 60 },
   clock: usual,
 };
-const LARGE = new Set(["video", "video_360", "model_3d"]);
+const LARGE = new Set(["video", "video_360", "model_3d", "scan_3d"]);
 
 /** The queue for a file of this kind, so that a long video never holds up photos. */
 export const mediaJob = (kind: string) => (LARGE.has(kind) ? "video.process" : "media.process");
