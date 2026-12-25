@@ -97,7 +97,7 @@ export async function checkLine(trx: Trx, accountId: string, line: Line, seen: S
     const keys = identityKeys(input.data, place).map(({ key }) => `${intent}|${key}`);
     const twice = keys.some((key) => seen.has(key));
     for (const key of keys) seen.add(key);
-    const { exact } = await findMatches(trx, input.data, place);
+    const { exact } = await findMatches(trx, input.data, place, { path: "property." });
     const own =
       exact[0] && parsed.success
         ? await trx

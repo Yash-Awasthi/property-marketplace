@@ -2,7 +2,14 @@ import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { now } from "../../db.ts";
 import { change, idParam, limit, signedIn } from "../../http.ts";
-import { findListingPlace, findMatches, propertyInput, refuseWrongPlace, tellCandidates } from "../../matching.ts";
+import {
+  findListingPlace,
+  findMatches,
+  propertyInput,
+  questions,
+  refuseWrongPlace,
+  tellCandidates,
+} from "../../matching.ts";
 import { visibility } from "../../visibility.ts";
 import { agreed, INTENTS, SELLER_ROLES, saveOffer } from "./save.ts";
 import { fullOffer, ownOffer, terms } from "./shared.ts";
@@ -28,7 +35,8 @@ export async function create(app: FastifyInstance) {
           .executeTakeFirstOrThrow();
         return { result: "same", property };
       }
-      return possible.length ? { result: "possible", ...tellCandidates(possible) } : { result: "new" };
+      const ask = questions(possible);
+      return ask.length ? { result: "possible", ...tellCandidates(ask) } : { result: "new" };
     });
   });
 

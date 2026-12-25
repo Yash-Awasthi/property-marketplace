@@ -161,7 +161,7 @@ test("a possible match with a draft tells that it exists and nothing about it", 
   expect(JSON.stringify(refused.body)).not.toMatch(/typedAddress|latitude|"id"/);
 });
 
-test("a flat without its tower is asked about, and waits for a reviewer when the seller says it is another", async () => {
+test("a flat without its tower, like one nobody can see yet, waits for a reviewer without a question", async () => {
   const seller = await t.signIn("Tower unknown");
   const flat = (identity: object, spot: object) => ({
     type: "flat",
@@ -175,9 +175,9 @@ test("a flat without its tower is asked about, and waits for a reviewer when the
   // The pins are far apart and the areas may differ: the number of the flat is what counts.
   const one = await seller.post("/offers", offerOf(flat({ tower: "B" }, await make.spot())));
   const other = await t.signIn("Tower left out");
-  const asked = await other.post("/offers", offerOf(flat({}, await make.spot())));
-  expect(asked.body).toMatchObject({ code: "POSSIBLE_MATCH", hidden: 1 });
-  const sent = await other.post("/offers", offerOf(flat({}, await make.spot()), { different: true }));
+  const spot = await make.spot();
+  expect((await other.post("/properties/match", flat({}, spot))).body).toEqual({ result: "new" });
+  const sent = await other.post("/offers", offerOf(flat({}, spot)));
   expect(sent.status).toBe(201);
   expect(sent.body.propertyId).not.toBe(one.body.propertyId);
   const { rows } = await t.owner.query("select outcome from match_decision where property_id = $1", [

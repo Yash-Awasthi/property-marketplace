@@ -29,6 +29,10 @@ export const FIELD_TEXTS = {
   district_place: ["The chosen place is in another district", "चुनी जगह दूसरे ज़िले में है"],
   place: ["Choose a place from the list", "सूची से जगह चुनें"],
   ulpin: ["ULPIN has 14 letters and digits", "यूएलपिन में 14 अक्षर और अंक होते हैं"],
+  ulpin_place: [
+    "This ULPIN and the place on the map do not fit together",
+    "यह यूएलपिन और नक्शे पर चुनी जगह आपस में मेल नहीं खाते",
+  ],
   khasra_needed: ["Enter the khasra or survey number", "खसरा या सर्वे नंबर लिखें"],
   building_needed: ["Enter the building or project name", "इमारत या प्रोजेक्ट का नाम लिखें"],
   unit_needed: ["Enter the flat or unit number", "फ़्लैट या यूनिट नंबर लिखें"],
