@@ -50,7 +50,7 @@ export function Status({ lang, offer }: { lang: Language; offer: OwnOffer }) {
             <p>{t("It comes back by itself when we open again.", "सेवा फिर शुरू होने पर यह अपने आप दिखेगा।")}</p>
           )}
           {reason === "account_restricted" && (
-            <a href={`/${lang}/account`}>{t("See why and appeal in your account", "अपने खाते में कारण देखें और अपील करें")}</a>
+            <a href={`/${lang}/appeal`}>{t("See why and appeal", "कारण देखें और अपील करें")}</a>
           )}
           {byStaff && <Appeal lang={lang} path={`/decisions/${offer.id}/appeal`} />}
         </div>

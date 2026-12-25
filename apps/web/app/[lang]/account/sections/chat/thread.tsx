@@ -46,6 +46,15 @@ export function Thread({
               {message.details.documentId && <SharedFile lang={lang} id={message.details.documentId} />}
               <small>
                 {time(message.sentAt, lang)}
+                {!mine && !message.warning && message.kind !== "system" && (
+                  <>
+                    {" "}
+                    <a href={`/${lang}/report?type=message&id=${message.id}`}>
+                      {t("Report", "शिकायत करें")}
+                      <span className={ui.hidden}>: {message.body}</span>
+                    </a>
+                  </>
+                )}
                 {mine && (message.sequence <= otherRead ? t(", read", ", पढ़ा गया") : t(", sent", ", भेजा गया"))}
               </small>
             </div>

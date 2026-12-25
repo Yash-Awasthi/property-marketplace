@@ -17,8 +17,39 @@ interface Entered {
   noticeNeeded: boolean;
 }
 
-export function SignIn({ lang, next, development }: { lang: Language; next: string; development: boolean }) {
+/** How the field for the contact reads, by what is open. */
+type Words = [en: string, hi: string];
+const CONTACT: Record<"both" | "phone" | "email", { type: string; label: Words; fault: Words }> = {
+  both: {
+    type: "text",
+    label: ["Mobile number or email", "मोबाइल नंबर या ईमेल"],
+    fault: ["Enter a 10-digit Indian mobile number or an email address", "10 अंकों का भारतीय मोबाइल नंबर या ईमेल लिखें"],
+  },
+  phone: {
+    type: "tel",
+    label: ["Mobile number", "मोबाइल नंबर"],
+    fault: ["Enter a 10-digit Indian mobile number", "10 अंकों का भारतीय मोबाइल नंबर लिखें"],
+  },
+  email: {
+    type: "email",
+    label: ["Email address", "ईमेल पता"],
+    fault: ["Enter an email address", "ईमेल पता लिखें"],
+  },
+};
+
+export function SignIn({
+  lang,
+  next,
+  development,
+  ways,
+}: {
+  lang: Language;
+  next: string;
+  development: boolean;
+  ways: { phone: boolean; email: boolean };
+}) {
   const t = pick(lang);
+  const way = CONTACT[ways.phone && ways.email ? "both" : ways.email ? "email" : "phone"];
   const [step, setStep] = useState<Step>("contact");
   const [contact, setContact] = useState("");
   const [code, setCode] = useState("");
@@ -93,18 +124,16 @@ export function SignIn({ lang, next, development }: { lang: Language; next: stri
       {step === "contact" && (
         <form className={`${ui.stack} ${ui.section}`} onSubmit={ask}>
           <Field
-            label={t("Mobile number or email", "मोबाइल नंबर या ईमेल")}
+            label={t(...way.label)}
             help={t("We send a one-time code. There is no password.", "हम एक बार का कोड भेजेंगे। पासवर्ड की ज़रूरत नहीं।")}
-            fault={
-              error?.fields.contact &&
-              t("Enter a 10-digit Indian mobile number or an email address", "10 अंकों का भारतीय मोबाइल नंबर या ईमेल लिखें")
-            }
+            fault={error?.fields.contact && t(...way.fault)}
           >
             {(field) => (
               <input
                 {...field}
                 className={ui.input}
                 required
+                type={way.type}
                 autoComplete="username"
                 value={contact}
                 onChange={(event) => setContact(event.target.value)}
@@ -220,7 +249,7 @@ export function SignIn({ lang, next, development }: { lang: Language; next: stri
                   setStep("contact");
                 }}
               >
-                {t("Change the number", "नंबर बदलें")}
+                {contact.includes("@") ? t("Change the address", "पता बदलें") : t("Change the number", "नंबर बदलें")}
               </button>
             </div>
           )}

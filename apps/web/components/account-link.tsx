@@ -4,7 +4,7 @@ import { createContext, type ReactNode, useContext, useEffect, useState } from "
 import { looksSignedIn } from "@/lib/api";
 import { day } from "@/lib/format";
 import type { Language } from "@/lib/site";
-import { pick } from "@/lib/text";
+import { pick, restrictionReason } from "@/lib/text";
 import type { Me } from "@/lib/types";
 import styles from "./chrome.module.css";
 import ui from "./ui.module.css";
@@ -51,15 +51,6 @@ export function AccountLink({ lang }: { lang: Language }) {
   );
 }
 
-const REASONS: Record<string, readonly [en: string, hi: string]> = {
-  payment_requests: [
-    "Several of your messages asked for money in a way we warn about.",
-    "आपके कई संदेशों में उस तरह पैसे माँगे गए, जिससे हम सावधान करते हैं।",
-  ],
-  under_age: ["We were told that you are under 18.", "हमें बताया गया कि आपकी उम्र 18 साल से कम है।"],
-  other: ["Our team made this decision.", "यह फ़ैसला हमारी टीम ने लिया।"],
-};
-
 export function AccountMark({ lang }: { lang: Language }) {
   const { me } = useContext(Context);
   const t = pick(lang);
@@ -70,7 +61,7 @@ export function AccountMark({ lang }: { lang: Language }) {
   return (
     <p className={styles.mark}>
       <strong>{t("Your account is restricted.", "आपके खाते पर रोक है।")}</strong>
-      {reason && <span>{REASONS[reason] ? t(...REASONS[reason]) : reason}</span>}
+      {reason && <span>{restrictionReason(lang, reason)}</span>}
       {until && (
         <span>
           {t(`A person will review this by ${day(until, lang)}.`, `${day(until, lang)} तक हमारा कोई साथी इसे देखेगा।`)}

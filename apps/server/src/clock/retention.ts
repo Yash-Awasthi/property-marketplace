@@ -4,20 +4,18 @@ import { env } from "../env.ts";
 import { remove } from "../files.ts";
 import { deleteOldLogs } from "../log-files.ts";
 import { type Part, RULES, tableName } from "../retention.ts";
-import { settings } from "../settings.ts";
+import { deleteFrom, settings } from "../settings.ts";
 import { recountStorage } from "../storage.ts";
 
 const TABLES = Object.keys(RULES) as (keyof DB)[];
 const GROUP = 500;
 const free = (part: Part) => (part.held ? sql`(${part.held}) is not true` : sql`true`);
 
-const chosen = env.DELETE_FROM ?? (env.NODE_ENV === "production" ? [] : ["all"]);
-
 /** Whether rows of this table go, or are only counted by the dry run. */
 function turnedOn(table: keyof DB): boolean {
   const rule = RULES[table];
   if ("keep" in rule) return false;
-  return rule.always === true || chosen.includes("all") || chosen.includes(tableName(table));
+  return rule.always === true || deleteFrom.includes("all") || deleteFrom.includes(tableName(table));
 }
 
 /** One group in one transaction. Returns how many rows it had. */
@@ -46,7 +44,7 @@ const endGroup = (db: Db, table: keyof DB, part: Part) =>
  */
 export async function deleteOldData(db: Db): Promise<void> {
   const known = new Set(["all", ...TABLES.map(tableName)]);
-  const wrong = chosen.filter((name) => !known.has(name));
+  const wrong = deleteFrom.filter((name) => !known.has(name));
   if (wrong.length) throw new Error(`DELETE_FROM names no table: ${wrong.join(", ")}`);
 
   const { rows } = await sql<{ marker: string | null }>`

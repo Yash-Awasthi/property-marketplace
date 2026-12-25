@@ -59,12 +59,17 @@ async function record(trx: Trx, person: Person, { action, type, id, code, told, 
   }
 }
 
-/** Finds the property of a property, an offer or a file, and follows merged ones. */
+/**
+ * Finds the property of a property, an offer or a file, and follows merged ones. The chat of a review is hidden
+ * from staff, so a review leads to the newest property of the seller, whose page lists all reviews of that seller.
+ */
 async function propertyOf(trx: Trx, id: string) {
   const { rows } = await sql<{ id: string | null }>`select coalesce(
     (select id from property where id = ${id}),
     (select property_id from offer where id = ${id}),
-    (select o.property_id from media m join offer o on o.id = m.offer_id where m.id = ${id})
+    (select o.property_id from media m join offer o on o.id = m.offer_id where m.id = ${id}),
+    (select o.property_id from review v join offer o on o.seller_id = v.subject_id where v.id = ${id}
+      order by o.status = 'live' desc, o.created_at desc limit 1)
   ) as id`.execute(trx);
   let next = rows[0]?.id;
   while (next) {
