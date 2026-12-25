@@ -3,7 +3,7 @@
 import dynamic from "next/dynamic";
 import { createElement, type ReactNode, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import type { Language } from "@/lib/site";
-import { pick } from "@/lib/text";
+import { photoLabel, pick } from "@/lib/text";
 import type { MediaItem } from "@/lib/types";
 import styles from "./viewer.module.css";
 
@@ -88,7 +88,8 @@ export function Gallery({ media, title, lang }: { media: MediaItem[]; title: str
   const list = open ? media.filter((item) => item.kind === open.kind) : [];
   const current = open ? list[open.index] : undefined;
   const move = (by: number) => setOpen((now) => now && { ...now, index: (now.index + by + list.length) % list.length });
-  const describe = (item: MediaItem, index: number) => item.label || `${title}, ${names[item.kind]} ${index + 1}`;
+  const describe = (item: MediaItem, index: number) =>
+    (item.label && photoLabel(lang, item.label)) || `${title}, ${names[item.kind]} ${index + 1}`;
   const mark = (item: MediaItem) =>
     item.altered && <span className={styles.altered}>{t("Edited or staged image", "बदली या सजाई हुई तस्वीर")}</span>;
 

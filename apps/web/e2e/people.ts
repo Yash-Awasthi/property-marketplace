@@ -1,3 +1,5 @@
+import { type Browser, type BrowserContextOptions, devices, expect, type Page } from "@playwright/test";
+
 /** The invented people of the demonstration data. */
 export const PEOPLE = {
   owner: "9000000001",
@@ -11,3 +13,286 @@ export const PEOPLE = {
 export type Who = keyof typeof PEOPLE;
 
 export const stateOf = (who: Who) => `test-results/.people/${who}.json`;
+
+/*
+ * What the whole journeys share. Every person and property is new each time, so the journeys
+ * pass again on the same database and in any order.
+ */
+
+/** A weak mobile connection: about 1.6 Mbit/s down, 750 kbit/s up and a long way to the server. */
+const SLOW = { offline: false, latency: 400, downloadThroughput: 200_000, uploadThroughput: 94_000 };
+
+/** For what has to cross that connection, or wait for the worker. */
+export const see = expect.configure({ timeout: 45_000 });
+
+export const digits = (count: number) =>
+  Math.floor(Math.random() * 10 ** count)
+    .toString()
+    .padStart(count, "0");
+
+export const daysAhead = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
+
+const PDF = Buffer.from("%PDF-1.4\n1 0 obj<</Type/Catalog>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF");
+export const paper = { name: "paper.pdf", mimeType: "application/pdf", buffer: PDF };
+
+/** A small Android phone on a slow network. `large`: the reader has set text to twice its size. */
+export async function phone(browser: Browser, { large = false, slow = true } = {}): Promise<Page> {
+  const context = await browser.newContext({
+    ...devices["Galaxy S8"],
+    baseURL: process.env.E2E_URL,
+    locale: "en-IN",
+    timezoneId: "Asia/Kolkata",
+  });
+  const page = await context.newPage();
+  page.on("dialog", (dialog) => dialog.accept());
+  const session = await context.newCDPSession(page);
+  if (slow) {
+    await session.send("Network.enable");
+    await session.send("Network.emulateNetworkConditions", SLOW);
+  }
+  if (large) await session.send("Page.setFontSizes", { fontSizes: { standard: 32, fixed: 26 } });
+  return page;
+}
+
+/** Waits until the scripts have arrived, or a slow page loses what is typed into it. */
+export const go = (page: Page, path: string) => page.goto(path, { waitUntil: "networkidle" });
+
+/** Nothing may be wider than the screen. */
+export async function fits(page: Page) {
+  const wide = await page.evaluate(() => document.documentElement.scrollWidth);
+  expect(wide, `${new URL(page.url()).pathname} is wider than the screen`).toBeLessThanOrEqual(
+    page.viewportSize()!.width,
+  );
+}
+
+export const lastText = async (page: Page, to: string): Promise<string> =>
+  (await (await page.request.get(`/v1/dev/last-text?to=${to}`)).json()).text;
+export const codeIn = async (page: Page, to: string) => /\b\d{6}\b/.exec(await lastText(page, to))![0];
+
+export interface Person {
+  page: Page;
+  phone: string;
+  name: string;
+}
+
+/** Someone new signs up in Hindi. */
+export async function newPerson(browser: Browser, role: string, options?: Parameters<typeof phone>[1]) {
+  const page = await phone(browser, options);
+  const number = `7${digits(9)}`;
+  const name = `${role} ${digits(6)}`;
+  await go(page, "/hi/sign-in?next=/hi/account");
+  await page.getByLabel(/मोबाइल/).fill(number);
+  await page.getByRole("button", { name: "कोड भेजें" }).click();
+  await see(page.getByLabel("6 अंकों का कोड")).toBeVisible();
+  await page.getByLabel("6 अंकों का कोड").fill(await codeIn(page, number));
+  await page.getByRole("button", { name: "आगे बढ़ें" }).click();
+  await page.getByLabel("आपका नाम").fill(name);
+  await page.getByLabel("मेरी उम्र 18 साल या अधिक है।").check();
+  await page.getByRole("button", { name: "मेरा खाता बनाएँ" }).click();
+  await page.waitForURL((url) => url.pathname === "/hi/account");
+  return { page, phone: number, name } satisfies Person;
+}
+
+export type Kind = "house" | "flat" | "plot" | "project";
+
+const TYPE: Record<Kind, string> = { house: "मकान", flat: "फ़्लैट", plot: "प्लॉट", project: "प्रोजेक्ट" };
+const between = (low: number, high: number) => String(low + Math.floor(Math.random() * (high - low)));
+
+/** The corners of a plot, put under the pin while the map is moved with its keys. */
+async function drawBoundary(page: Page) {
+  await page.getByRole("button", { name: "सीमा बनाएँ" }).click();
+  const map = page.getByRole("application", { name: "सीमा बनाने का नक्शा" });
+  // This button of the map itself appears once the map can be moved.
+  await see(page.getByRole("button", { name: "बीच में कोना लगाएँ" })).toBeVisible();
+  for (const key of ["Shift+ArrowRight", "Shift+ArrowUp", "Shift+ArrowLeft", "Shift+ArrowDown"]) {
+    await page.getByRole("button", { name: "निशान की जगह कोना रखें" }).click();
+    await map.press(key);
+  }
+  await page.getByRole("button", { name: "हो गया" }).click();
+  await see(page.getByText("4 कोने")).toBeVisible();
+}
+
+/** The three steps of listing, up to the new draft. The pin, numbers and size differ each time. */
+export async function list(page: Page, kind: Kind, role: string, intent: "sale" | "rent" = "sale") {
+  const number = digits(6);
+  const address = `${TYPE[kind]} ${number}, नहर रोड, टाटीबंध, रायपुर`;
+  await go(page, "/hi/list");
+  for (const choice of [intent === "sale" ? "बिक्री" : "किराया", TYPE[kind], role]) {
+    await page.getByText(choice, { exact: true }).click();
+  }
+  await fits(page);
+  await page.getByRole("button", { name: "आगे बढ़ें" }).click();
+  await page.getByRole("combobox").pressSequentially("टाटीबंध");
+  await page.getByRole("option", { name: /टाटीबंध/ }).click();
+  await page.getByLabel("पूरा पता").fill(address);
+  await page.getByLabel("पिन कोड").fill("492099");
+  for (const label of ["अक्षांश", "देशांतर"]) {
+    const field = page.getByLabel(label);
+    await field.fill((Number(await field.inputValue()) + 0.001 + Math.random() * 0.008).toFixed(6));
+  }
+  await page.getByRole("button", { name: "निशान संपत्ति पर है" }).click();
+  await fits(page);
+  await page.getByRole("button", { name: "आगे बढ़ें" }).click();
+
+  const area = page.getByLabel("क्षेत्रफल", { exact: true });
+  if (kind === "house") {
+    await page.getByLabel("मकान या इमारत नंबर").fill(number);
+    await page.getByLabel("सड़क या गली").fill("नहर रोड");
+    await area.fill(between(800, 4800));
+  } else if (kind === "flat") {
+    await page.getByLabel("इमारत या प्रोजेक्ट").fill(`सागर भवन ${number}`);
+    await page.getByLabel("फ़्लैट या यूनिट नंबर").fill(between(101, 999));
+    await area.fill(between(600, 2600));
+    await page.getByLabel("बेडरूम").fill("2");
+  } else if (kind === "plot") {
+    await page.getByLabel("खसरा नंबर").fill(`${between(1, 900)}/${number}`);
+    await area.fill(between(1200, 4000));
+    await drawBoundary(page);
+  } else {
+    await page.getByLabel("प्रोजेक्ट का नाम").fill(`सागर विहार ${number}`);
+    await page.getByLabel("रेरा नंबर").fill(`PCGRERA${number}`);
+    await area.fill(between(40_000, 90_000));
+  }
+  await page.getByLabel(/ठीक जगह सबको दिखाएँ/).check();
+  await fits(page);
+  await page.getByRole("button", { name: "आगे बढ़ें" }).click();
+  await page.waitForURL(/\/hi\/account\/offers\/[0-9a-f-]{36}$/);
+  return { address, offerPath: new URL(page.url()).pathname };
+}
+
+export async function giveSaleTerms(page: Page) {
+  await page.getByLabel("कीमत", { exact: true }).fill("45 लाख");
+  await page.getByLabel("ग्राहक से ब्रोकरेज").fill("0");
+  await saveTerms(page);
+}
+
+/** Returns the rent in rupees, by which the offer can be searched for. */
+export async function giveRentTerms(page: Page) {
+  const rent = between(11_000, 29_000);
+  await page.getByLabel("किराया प्रति माह").fill(rent);
+  await page.getByLabel("जमा राशि").fill(String(Number(rent) * 2));
+  await page.getByLabel("रखरखाव प्रति माह").fill("0");
+  await page.getByLabel("ग्राहक से ब्रोकरेज").fill("0");
+  await page.getByLabel("कब से उपलब्ध").fill(daysAhead(14));
+  await page.getByLabel("नोटिस के दिन").fill("30");
+  await saveTerms(page);
+  return rent;
+}
+
+async function saveTerms(page: Page) {
+  await page.getByLabel("विवरण", { exact: true }).fill("तीन कमरे, छोटा बगीचा और ढकी हुई पार्किंग।");
+  await page.getByRole("radio", { name: "नहीं", exact: true }).check();
+  await page.getByRole("button", { name: "सहेजें", exact: true }).click();
+  await see(page.getByText("सहेजा गया।", { exact: true })).toBeVisible();
+  await fits(page);
+}
+
+/** Pictures that nobody else has, so the check for copied photos stays quiet. */
+export async function pictures(page: Page, count: number) {
+  const made = await page.evaluate(
+    (many) =>
+      Array.from({ length: many }, () => {
+        const canvas = document.createElement("canvas");
+        canvas.width = 1200;
+        canvas.height = 900;
+        const pen = canvas.getContext("2d")!;
+        for (let x = 0; x < 12; x++) {
+          for (let y = 0; y < 9; y++) {
+            pen.fillStyle = `hsl(${Math.random() * 360} 60% ${20 + Math.random() * 60}%)`;
+            pen.fillRect(x * 100, y * 100, 100, 100);
+          }
+        }
+        return canvas.toDataURL("image/jpeg", 0.8).split(",")[1]!;
+      }),
+    count,
+  );
+  return made.map((data, index) => ({
+    name: `photo-${index}.jpg`,
+    mimeType: "image/jpeg",
+    buffer: Buffer.from(data, "base64"),
+  }));
+}
+
+export const addPhotos = async (page: Page) => page.getByLabel("फ़ाइलें चुनें").setInputFiles(await pictures(page, 3));
+
+export async function send(page: Page) {
+  const button = page.getByRole("button", { name: "जाँच के लिए भेजें" });
+  await expect(button).toBeEnabled({ timeout: 90_000 });
+  await button.click();
+  await see(page.getByText("जाँच चल रही है").first()).toBeVisible();
+}
+
+type SignedIn = BrowserContextOptions["storageState"];
+
+export async function staffPage(browser: Browser, path: string, as: SignedIn = stateOf("reviewer")) {
+  const context = await browser.newContext({ storageState: as, baseURL: process.env.E2E_URL });
+  const page = await context.newPage();
+  await page.goto(path);
+  return page;
+}
+
+/** A reviewer passes one waiting check, found by what only its row says. */
+export async function pass(
+  browser: Browser,
+  queue: "verifications" | "authority",
+  words: string[],
+  { endsOn, as }: { endsOn?: string; as?: SignedIn } = {},
+) {
+  const page = await staffPage(browser, `/en/staff/${queue}`, as);
+  let row = page.getByRole("listitem");
+  for (const text of words) row = row.filter({ hasText: text });
+  if (endsOn) await row.getByLabel("Ends on").fill(endsOn);
+  await row.getByLabel("Reason", { exact: true }).fill("The paper matches what was said.");
+  await row.getByRole("button", { name: "Pass", exact: true }).click();
+  await see(row).toHaveCount(0);
+  await page.context().close();
+}
+
+/** Waits for the offer to be public and gives the address of its page. */
+export async function publicPath(page: Page) {
+  await expect(page.getByText("यह प्रस्ताव सबको दिख रहा है।")).toBeVisible({ timeout: 90_000 });
+  await fits(page);
+  return (await page.getByRole("link", { name: "सार्वजनिक पेज खोलें" }).getAttribute("href"))!;
+}
+
+/** A new owner whose house or flat has passed every check, for those who come to look. */
+export async function seller(
+  browser: Browser,
+  {
+    kind = "house" as "house" | "flat",
+    intent = "sale" as "sale" | "rent",
+    slow = true,
+    as = undefined as SignedIn,
+  } = {},
+) {
+  const person = await newPerson(browser, "मालिक", { slow });
+  const { page } = person;
+  const made = await list(page, kind, "मालिक", intent);
+  const rent = intent === "rent" ? await giveRentTerms(page) : "";
+  if (intent === "sale") await giveSaleTerms(page);
+  await page.getByLabel("फ़ाइल चुनें").setInputFiles(paper);
+  await page.getByLabel("मालिकाना कागज़").setInputFiles(paper);
+  await addPhotos(page);
+  await send(page);
+  await pass(browser, "verifications", [person.name], { as });
+  await pass(browser, "authority", [made.address], { as });
+  return { ...person, ...made, rent, propertyPath: await publicPath(page) };
+}
+
+/** Opens the message box of the only seller and sends the text that is already in it. */
+export async function contact(page: Page, propertyPath: string) {
+  await go(page, propertyPath);
+  await page.getByRole("button", { name: /^संपर्क करें/ }).click();
+  await page.getByRole("button", { name: "भेजें", exact: true }).click();
+  await page.waitForURL(/\/hi\/account\/messages\//);
+  return new URL(page.url()).pathname;
+}
+
+export async function write(page: Page, text: string) {
+  await page.getByLabel("संदेश", { exact: true }).fill(text);
+  await page.getByRole("button", { name: "भेजें", exact: true }).click();
+}
+
+export async function close(...people: (Person | Page)[]) {
+  for (const who of people) await ("page" in who ? who.page : who).context().close();
+}
