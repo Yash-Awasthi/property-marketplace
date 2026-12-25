@@ -1,12 +1,104 @@
-# HTTPS certificates are made and renewed by themselves.
+# The same file on every application server. It reads two names from /etc/caddy/site.env:
+#   PRIVATE_ADDRESS  this server's address in the private network
+#   GATES            every application server, for example 10.0.1.11:8080 10.0.1.12:8080
+
+# The public edge. It shares requests between the servers and takes one out of turn
+# when its gate stops answering the health check. HTTPS certificates are made by themselves.
 example.in {
 	encode zstd gzip
 	request_body {
 		max_size 1100MB
 	}
-	# Health and figures are only for this server.
-	@inside path /health/* /metrics
-	respond @inside 404
-	reverse_proxy /v1/* 127.0.0.1:4320
-	reverse_proxy 127.0.0.1:4311
+	route {
+		# Health and figures are only for our own network.
+		@inside path /health/* /metrics /metrics/*
+		respond @inside 404
+
+		# Limits for each address. The file is there only when Caddy has the module (README).
+		import /etc/caddy/limits*.caddy
+
+		reverse_proxy /v1/* {$GATES} {
+			health_uri /health/api
+			health_interval 2s
+			health_timeout 2s
+			lb_policy least_conn
+			lb_try_duration 5s
+			fail_duration 5s
+		}
+		reverse_proxy {$GATES} {
+			health_uri /health/web
+			health_interval 2s
+			health_timeout 2s
+			lb_policy least_conn
+			lb_try_duration 5s
+			fail_duration 5s
+		}
+	}
+}
+
+# The gate of this server, only in the private network.
+http://:8080 {
+	bind {$PRIVATE_ADDRESS}
+	route {
+		# release.sh makes this file to take the server out of turn. Requests already here are served.
+		@draining {
+			path /health/*
+			file {
+				root /srv/drain
+				try_files /drain
+			}
+		}
+		respond @draining 503
+
+		# Old and new builds lie side by side here, so a page from either server finds its files.
+		handle_path /_next/static/* {
+			header Cache-Control "public, max-age=31536000, immutable"
+			header Strict-Transport-Security "max-age=63072000; includeSubDomains"
+			header X-Content-Type-Options nosniff
+			root * /srv/static
+			file_server
+		}
+
+		rewrite /health/api /health/ready
+		rewrite /health/web /robots.txt
+
+		# The edge has already named the visitor. It is passed on as it is.
+		@api path /v1/* /health/ready
+		reverse_proxy @api 127.0.0.1:4320 127.0.0.1:4321 {
+			header_up X-Forwarded-For {http.request.header.X-Forwarded-For}
+			header_up X-Forwarded-Proto https
+			health_uri /health/ready
+			health_interval 2s
+			lb_try_duration 5s
+		}
+		reverse_proxy 127.0.0.1:4311 {
+			header_up X-Forwarded-For {http.request.header.X-Forwarded-For}
+			header_up X-Forwarded-Proto https
+		}
+	}
+}
+
+# The website asks the API here, so one process may restart while the other answers.
+http://:4300 {
+	bind 127.0.0.1
+	reverse_proxy 127.0.0.1:4320 127.0.0.1:4321 {
+		header_up X-Forwarded-For {http.request.header.X-Forwarded-For}
+		health_uri /health/ready
+		health_interval 2s
+		lb_try_duration 5s
+	}
+}
+
+# The figures, only in the private network. Each process counts for itself, and METRICS_TOKEN is still asked.
+http://:9100 {
+	bind {$PRIVATE_ADDRESS}
+	handle /api/4320 {
+		rewrite * /metrics
+		reverse_proxy 127.0.0.1:4320
+	}
+	handle /api/4321 {
+		rewrite * /metrics
+		reverse_proxy 127.0.0.1:4321
+	}
+	respond 404
 }

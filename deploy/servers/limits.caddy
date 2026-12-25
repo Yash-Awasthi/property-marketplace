@@ -1,0 +1,39 @@
+# Goes to /etc/caddy/limits.caddy. Needs Caddy built with github.com/mholt/caddy-ratelimit v0.1.0.
+# A name in the User-Agent can be invented, so search engines get more, not everything.
+
+map {header.User-Agent} {visitor} {
+	~(?i)(googlebot|google-inspectiontool|storebot-google|adsbot-google|bingbot|bingpreview|msnbot|duckduckbot|applebot|yandex|baiduspider|slurp|petalbot|qwantify|seznambot|yeti|facebookexternalhit|twitterbot|whatsapp|telegrambot|linkedinbot) search
+	~(?i)(bot|crawl|spider|scrap|python|curl|wget|httpclient|go-http|libwww|headless) robot
+	~^$ robot
+	default person
+}
+
+# Many people share one address in a mobile network, and one page is many requests.
+rate_limit {
+	zone person {
+		match {
+			vars {visitor} person
+			not path /_next/static/*
+		}
+		key {client_ip}
+		events 1500
+		window 1m
+	}
+	zone search {
+		match {
+			vars {visitor} search
+			not path /_next/static/*
+		}
+		key {client_ip}
+		events 1200
+		window 1m
+	}
+	zone robot {
+		match {
+			vars {visitor} robot
+		}
+		key {client_ip}
+		events 60
+		window 1m
+	}
+}

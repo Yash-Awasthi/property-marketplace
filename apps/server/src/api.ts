@@ -3,7 +3,7 @@ import { connect } from "./db.ts";
 import { env } from "./env.ts";
 import { startJobs, stopJobs } from "./jobs.ts";
 
-const db = connect(env.DATABASE_URL);
+const db = connect(env.POOL_DATABASE_URL ?? env.DATABASE_URL);
 await startJobs(env.DATABASE_URL);
 const app = await buildApp(db);
 await app.listen({ port: env.PORT, host: env.HOST });

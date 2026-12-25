@@ -1,5 +1,6 @@
-import { statSync } from "node:fs";
-import { isAbsolute, relative, resolve, sep } from "node:path";
+import { existsSync, readFileSync, statSync } from "node:fs";
+import { isAbsolute, join, relative, resolve, sep } from "node:path";
+import { parseEnv } from "node:util";
 import { z } from "zod";
 import { smsNeeded } from "./sms-kinds.ts";
 
@@ -30,6 +31,14 @@ const schema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]),
   DATABASE_URL: z.string().default("postgres://api:dev-only@localhost:55432/marketplace"),
   WORKER_DATABASE_URL: z.string().default("postgres://worker:dev-only@localhost:55432/marketplace"),
+  /**
+   * The same logins through PgBouncer, for the queries of the program. The two addresses above stay
+   * direct: LISTEN and the job queue need a connection of their own.
+   */
+  POOL_DATABASE_URL: z.string().optional(),
+  WORKER_POOL_DATABASE_URL: z.string().optional(),
+  /** "media" does only the heavy work on files. "send" does everything else and the clock. */
+  WORKER_PART: z.enum(["all", "send", "media"]).default("all"),
   PORT: z.coerce.number().default(4320),
   HOST: z.string().default("127.0.0.1"),
   /** How many proxies of ours stand in front. 0 believes no forwarded address. */
@@ -182,6 +191,12 @@ export function problemsIn(value: z.infer<typeof schema>): string[] {
     [value.DATA_KEY === DEV_KEY, "DATA_KEY", "a key of your own"],
     [value.DATABASE_URL.includes("dev-only"), "DATABASE_URL", "your own database and password"],
     [value.WORKER_DATABASE_URL.includes("dev-only"), "WORKER_DATABASE_URL", "your own database and password"],
+    [!!value.POOL_DATABASE_URL?.includes("dev-only"), "POOL_DATABASE_URL", "your own database and password"],
+    [
+      !!value.WORKER_POOL_DATABASE_URL?.includes("dev-only"),
+      "WORKER_POOL_DATABASE_URL",
+      "your own database and password",
+    ],
     [value.PROXY_HOPS < 1, "PROXY_HOPS", "the number of our proxies, at least 1"],
     [!value.PUSH_PUBLIC_KEY !== !value.PUSH_PRIVATE_KEY, "PUSH_PUBLIC_KEY and PUSH_PRIVATE_KEY", "both or neither"],
     [!value.CLAMAV, "CLAMAV", "the scanner as host:port"],
@@ -234,5 +249,13 @@ export function signInWays(value: Pick<z.infer<typeof schema>, "SMS_PROVIDER" | 
   return `Sign-in by mobile number is ${phone}. Sign-in by email is ${email}.`;
 }
 
+/** Secrets that systemd unlocked from its protected store, in lines like those of site.env. */
+export function storedSecrets(folder: string | undefined): Record<string, string | undefined> {
+  const file = folder ? join(folder, "marketplace.secrets") : "";
+  return file && existsSync(file) ? parseEnv(readFileSync(file, "utf8")) : {};
+}
+
+// They win over the environment, and code that reads process.env finds them too.
+Object.assign(process.env, storedSecrets(process.env.CREDENTIALS_DIRECTORY));
 export const env = readSettings(process.env);
 if (env.NODE_ENV === "production") console.log(signInWays(env));
