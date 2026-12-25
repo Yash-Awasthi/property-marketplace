@@ -67,13 +67,18 @@ export default async function Account({ params }: PageProps<"/[lang]/account/[[.
   const here = ["account", ...path].join("/");
   if (!(await cookies()).has("signed_in")) redirect(`/${lang}/sign-in?next=${encodeURIComponent(`/${lang}/${here}`)}`);
   const t = pick(lang);
-  const features = await load<{ platformFee: boolean; advertising: boolean }>("/features", lang).catch(() => null);
+  const [features, experts] = await Promise.all([
+    load<{ platformFee: boolean; advertising: boolean }>("/features", lang).catch(() => null),
+    load<{ states: string[] }>("/professionals", lang).catch(() => null),
+  ]);
   const paid = features?.platformFee || features?.advertising;
+  const shown = (key: string) =>
+    key === name || (key === "payments" ? paid : key === "experts" ? experts?.states.length : true);
   return (
     <Page lang={lang} path={`/${here}`}>
       <nav className={ui.tabs} aria-label={t("My account", "मेरा खाता")}>
         {Object.entries(SECTIONS)
-          .filter(([key]) => key !== "payments" || paid)
+          .filter(([key]) => shown(key))
           .map(([key, item]) => (
             <a key={key} href={`/${lang}/account${key && `/${key}`}`} aria-current={key === name ? "page" : undefined}>
               {t(...item.name)}

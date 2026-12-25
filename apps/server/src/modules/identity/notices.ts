@@ -6,23 +6,33 @@ import { change, idParam, languageOf, signedIn } from "../../http.ts";
 import { CHANNELS, type Channel, DEFAULT_CHANNELS, TOPICS, type Topic } from "../../notify.ts";
 import { noticeText } from "../../templates.ts";
 
+const PAGE = 50;
+
 export function notices(app: FastifyInstance) {
   const { db } = app;
 
   app.get("/me/notifications", async (request) => {
     const person = signedIn(request);
+    const { after } = z.object({ after: z.uuid().optional() }).parse(request.query);
     const own = db.selectFrom("notification").where("accountId", "=", person.id).where("channel", "=", "site");
     const [items, { unread }] = await Promise.all([
       own
         .select(["id", "topic", "template", "data", "createdAt", "readAt"])
+        .$if(after !== undefined, (query) =>
+          query.where(
+            sql<boolean>`(created_at, id) < (select created_at, id from notification where id = ${after!} and account_id = ${person.id})`,
+          ),
+        )
         .orderBy("createdAt", "desc")
-        .limit(50)
+        .orderBy("id", "desc")
+        .limit(PAGE + 1)
         .execute(),
       // Counted apart, as unread notices may be older than the listed ones.
       own.where("readAt", "is", null).select(sql<number>`count(*)::int`.as("unread")).executeTakeFirstOrThrow(),
     ]);
     return {
-      items: items.map((item) => ({ ...item, text: noticeText(item.template, languageOf(request)) })),
+      next: items.length > PAGE ? items[PAGE - 1]!.id : null,
+      items: items.slice(0, PAGE).map((item) => ({ ...item, text: noticeText(item.template, languageOf(request)) })),
       unread,
     };
   });

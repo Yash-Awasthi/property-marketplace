@@ -268,6 +268,17 @@ export const STAFF_REASONS = {
 } as const satisfies Record<string, Pair>;
 export const staffReason = label(STAFF_REASONS);
 
+/** Why an account is restricted or banned: a code, or the words staff wrote. */
+export const restrictionReason = label({
+  ...STAFF_REASONS,
+  payment_requests: [
+    "Several of your messages asked for money in a way we warn about.",
+    "आपके कई संदेशों में उस तरह पैसे माँगे गए, जिससे हम सावधान करते हैं।",
+  ],
+  under_age: ["We were told that you are under 18.", "हमें बताया गया कि आपकी उम्र 18 साल से कम है।"],
+  other: ["Our team made this decision.", "यह फ़ैसला हमारी टीम ने लिया।"],
+});
+
 export const factName = label({
   landUse: ["Land use", "ज़मीन का उपयोग"],
   diverted: ["Converted from farm use", "डायवर्टेड"],
