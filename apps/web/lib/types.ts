@@ -54,10 +54,23 @@ export interface CompareCard extends Omit<Card, "low" | "high"> {
   details: Record<string, unknown>;
 }
 
+/** `low`, `high` and `sellers` are of the offers that match; the `all` ones of every offer. */
+export interface SearchCard extends Card {
+  allLow: number;
+  allHigh: number;
+  allSellers: number;
+  /** False: the latitude and longitude are those of the locality. */
+  exactPlace: boolean;
+}
+
 export interface SearchReply {
-  items: Card[];
+  items: SearchCard[];
   total: number;
   more: boolean;
+  /** Nothing is listed past this many. */
+  most: number;
+  /** The filter to set when there are more. */
+  suggest: string | null;
   next: number | null;
   advert: { propertyId: string; pricePaise: number; typedAddress: string } | null;
   relax: { filter: string; results: number } | null;

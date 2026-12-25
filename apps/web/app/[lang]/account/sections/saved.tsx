@@ -29,8 +29,12 @@ export function Saved({ lang }: SectionProps) {
   const t = pick(lang);
   const homes = useLoad<{ items: CompareCard[] }>("/me/saved");
   const searches = useLoad<{ items: SavedSearch[] }>("/me/searches");
+  const consents = useLoad<{ items: { purpose: string; given: boolean }[] }>("/me/consents");
   const { busy, error, run } = useAction();
-  const act = (path: string, method: "PATCH" | "DELETE", reload: () => void, body?: object) =>
+  const silent =
+    consents.data?.items.some((item) => item.purpose === "alerts" && !item.given) &&
+    searches.data?.items.some((search) => search.frequency !== "off");
+  const act = (path: string, method: "POST" | "PATCH" | "DELETE", reload: () => void, body?: object) =>
     run(async () => {
       await api(path, { method, body });
       reload();
@@ -51,10 +55,25 @@ export function Saved({ lang }: SectionProps) {
         {searches.data?.items.length === 0 && (
           <p>{t("Save a search to hear about new properties.", "नई संपत्तियों की खबर पाने के लिए कोई खोज सहेजें।")}</p>
         )}
+        {silent && (
+          <div className={ui.note}>
+            <p>
+              {t("No alerts are sent until you agree to get them.", "जब तक आप सहमति नहीं देते, कोई सूचना नहीं भेजी जाती।")}
+            </p>
+            <button
+              type="button"
+              className={`${ui.button} ${ui.quiet}`}
+              disabled={busy}
+              onClick={() => act("/me/consents", "POST", consents.reload, { purpose: "alerts", given: true })}
+            >
+              {t("Agree to alerts", "सूचना के लिए सहमति दें")}
+            </button>
+          </div>
+        )}
         <ul className={ui.items}>
           {searches.data?.items.map((search) => (
             <li key={search.id}>
-              <a href={`/${lang}/search?${new URLSearchParams(typed(search.filters))}`}>
+              <a href={`/${lang}/search?${new URLSearchParams({ ...typed(search.filters), saved: search.id })}`}>
                 <strong>{search.name}</strong>
               </a>
               <div className={ui.row}>
