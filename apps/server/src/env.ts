@@ -85,6 +85,8 @@ const schema = z.object({
   /** Looks for phone numbers inside photos. Slow, so most tests switch it off. */
   READ_PICTURES: z.enum(["on", "off"]).default("on"),
   /** Our own ClamAV as host:port. Without it nothing is scanned, so production needs it. */
+  /** The ffmpeg of this server. Without it videos keep to MP4 with H.264. */
+  VIDEO_CONVERTER: z.string().optional(),
   CLAMAV: z
     .string()
     .regex(/^[^:\s]+:\d+$/)

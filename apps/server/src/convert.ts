@@ -19,7 +19,7 @@ const need = createRequire(import.meta.url);
 
 /** Our own ffmpeg when VIDEO_CONVERTER names it, else on a developer's computer the one from npm. */
 function installed(): string[] | null {
-  const named = process.env.VIDEO_CONVERTER;
+  const named = env.VIDEO_CONVERTER;
   if (named && existsSync(named)) return [named];
   // A server without it keeps to the old rules, and does not refuse every video.
   if (named) console.error("VIDEO_CONVERTER names no program");

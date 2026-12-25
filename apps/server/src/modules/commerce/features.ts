@@ -32,6 +32,7 @@ export function features(app: FastifyInstance) {
     leads: switches.leads,
     placeReviews: switches.placeReviews,
     partners: switches.partners,
+    convertMedia: switches.convertMedia,
     pushKey: env.PUSH_PUBLIC_KEY ?? null,
   }));
 
