@@ -6,6 +6,7 @@ import { env } from "../../env.ts";
 import { AppError } from "../../errors.ts";
 import { change, staff } from "../../http.ts";
 import { company } from "../../payment-company.ts";
+import { phones } from "../../phone-calls.ts";
 import { switches } from "../../settings.ts";
 
 const FEATURES = ["platform_fee", "advertising"] as const;
@@ -26,7 +27,7 @@ export function features(app: FastifyInstance) {
   app.get("/features", async () => ({
     platformFee: await isOn(db, "platform_fee"),
     advertising: await isOn(db, "advertising"),
-    maskedCalls: false,
+    maskedCalls: !!phones.get(),
     payments: switches.payments && !!company(),
     projects: switches.projects,
     offices: switches.organisations,

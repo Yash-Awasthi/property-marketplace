@@ -1,11 +1,13 @@
 import { createHmac, randomBytes } from "node:crypto";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { asAccount, now, sql, type Trx } from "../../db.ts";
+import { asSystem } from "../../acting.ts";
+import { asAccount, lock, now, sql, type Trx } from "../../db.ts";
 import { env } from "../../env.ts";
 import { AppError } from "../../errors.ts";
 import { change, idParam, limit, type Person, signedIn } from "../../http.ts";
 import { announce } from "../../live.ts";
+import { phoneNews, phones } from "../../phone-calls.ts";
 import { settings } from "../../settings.ts";
 import {
   about,
@@ -45,6 +47,25 @@ export async function needProof(trx: Trx, chat: { id: string; buyerId: string; s
   const { rows } = await sql<{ phone: boolean }>`select account_has_phone(${chat.buyerId}::uuid) as phone`.execute(trx);
   if (!rows[0]?.phone) throw new AppError("PHONE_NEEDED");
   if (await sellerAsksIdentity(trx, chat.id)) await needIdentity(trx, chat.buyerId);
+}
+
+/** At night a call needs the word of both. */
+async function refuseQuiet(
+  trx: Trx,
+  chat: { otherId: string; buyerAllowsCalls: boolean; sellerAllowsCalls: boolean },
+): Promise<void> {
+  const other = await trx
+    .selectFrom("account")
+    .where("id", "=", chat.otherId)
+    .select([
+      sql<boolean>`case when quiet_from = quiet_to then false
+            when quiet_from < quiet_to then extract(hour from now() at time zone 'Asia/Kolkata') >= quiet_from and extract(hour from now() at time zone 'Asia/Kolkata') < quiet_to
+            else extract(hour from now() at time zone 'Asia/Kolkata') >= quiet_from or extract(hour from now() at time zone 'Asia/Kolkata') < quiet_to end`.as(
+        "quiet",
+      ),
+    ])
+    .executeTakeFirstOrThrow();
+  if (other.quiet && !(chat.buyerAllowsCalls && chat.sellerAllowsCalls)) throw new AppError("QUIET_HOURS");
 }
 
 export function calls(app: FastifyInstance) {
@@ -96,22 +117,77 @@ export function calls(app: FastifyInstance) {
       };
       await allowCall(trx, subject);
       await needProof(trx, conversation);
-      const other = await trx
-        .selectFrom("account")
-        .where("id", "=", conversation.otherId)
-        .select([
-          sql<boolean>`case when quiet_from = quiet_to then false
-            when quiet_from < quiet_to then extract(hour from now() at time zone 'Asia/Kolkata') >= quiet_from and extract(hour from now() at time zone 'Asia/Kolkata') < quiet_to
-            else extract(hour from now() at time zone 'Asia/Kolkata') >= quiet_from or extract(hour from now() at time zone 'Asia/Kolkata') < quiet_to end`.as(
-            "quiet",
-          ),
-        ])
-        .executeTakeFirstOrThrow();
-      const bothAgreed = conversation.buyerAllowsCalls && conversation.sellerAllowsCalls;
-      if (other.quiet && !bothAgreed) throw new AppError("QUIET_HOURS");
+      await refuseQuiet(trx, conversation);
       return ring(trx, person, subject, medium);
     });
     return reply.status(201).send(saved);
+  });
+
+  /** Rings the ordinary phones of both. Neither sees the number of the other. */
+  app.post("/conversations/:id/phone-calls", async (request, reply) => {
+    const { id } = idParam.parse(request.params);
+    if (callsOff() || !phones.get()) throw new AppError("SWITCHED_OFF");
+    const person = signedIn(request);
+    const { perPerson, perDay, mostSeconds } = settings.phoneCalls;
+    await limit(db, `phone-call:${person.id}`, perPerson, 86_400);
+    await limit(db, "phone-calls", perDay, 86_400);
+    const saved = await change(request, async (trx) => {
+      const conversation = await member(trx, person, id);
+      refuseColleague(conversation);
+      const people = [conversation.buyerId, conversation.sellerId] as [string, string];
+      await allowCall(trx, { conversationId: id, liveVideoCheckId: null, startedBy: person.id, people });
+      await needProof(trx, conversation);
+      await refuseQuiet(trx, conversation);
+      const { rows } = await sql<{
+        phone: boolean;
+      }>`select account_has_phone(${conversation.otherId}::uuid) as phone`.execute(trx);
+      if (!rows[0]?.phone) throw new AppError("CALLS_OFF");
+      await lock(trx, `phone-call|${id}`);
+      const open = await trx
+        .selectFrom("callRecord")
+        .where("conversationId", "=", id)
+        .where("endedAt", "is", null)
+        .select("id")
+        .limit(1)
+        .executeTakeFirst();
+      if (open) throw new AppError("WRONG_STEP");
+      const call = await trx
+        .insertInto("callRecord")
+        .values({ conversationId: id, startedBy: person.id, outcome: "ringing", medium: "phone", lastSignAt: now })
+        .returning(["id", "startedAt"])
+        .executeTakeFirstOrThrow();
+      await asSystem(() =>
+        trx
+          .insertInto("phoneCall")
+          .values({
+            callId: call.id,
+            supplier: phones.get()!.name,
+            // Some time for the ringing of both.
+            numberEndsAt: sql<Date>`now() + make_interval(secs => ${mostSeconds + 120}::int)`,
+          })
+          .execute(),
+      );
+      return call;
+    });
+    return reply.status(201).send(saved);
+  });
+
+  /** How a call stands, for a page that waits for the phones to ring. */
+  app.get("/calls/:id", async (request) => {
+    const { id } = idParam.parse(request.params);
+    const person = signedIn(request);
+    const call = await asAccount(db, person.id, (trx) => findCall(trx, person.id, id));
+    return { outcome: call.outcome, ended: call.endedAt !== null };
+  });
+
+  app.register(async (app) => {
+    app.removeAllContentTypeParsers();
+    app.addContentTypeParser("*", { parseAs: "buffer" }, (_request, body, done) => done(null, body));
+    app.post("/phone-calls/notices", { config: { who: "anyone" } }, async (request, reply) => {
+      await limit(db, `phone-news:${request.ip}`, 300, 60);
+      if (Buffer.isBuffer(request.body)) await phoneNews(db, request.body, request.headers);
+      return reply.status(204).send();
+    });
   });
 
   app.post("/calls/:id/:action", async (request) => {
@@ -125,7 +201,8 @@ export function calls(app: FastifyInstance) {
         action === "fail"
           ? call.outcome !== "answered"
           : action !== "end" && (!ringing || call.startedBy === person.id);
-      if (call.endedAt || wrong) throw new AppError("WRONG_STEP");
+      // A phone is answered on the phone. Here it can only be ended.
+      if (call.endedAt || wrong || (call.medium === "phone" && action !== "end")) throw new AppError("WRONG_STEP");
       if (action !== "answer") {
         const outcome = action === "decline" ? "declined" : action === "fail" ? "failed" : stopOutcome(call, person.id);
         return finishCall(trx, call, outcome);
@@ -177,7 +254,8 @@ export function calls(app: FastifyInstance) {
         .orderBy("callRecord.startedAt", "desc")
         .limit(1)
         .executeTakeFirst();
-      if (!open || !(await mayGoOn(trx, await findCall(trx, person.id, open.id)))) throw new AppError("WRONG_STEP");
+      const call = open && (await findCall(trx, person.id, open.id));
+      if (!call || call.medium === "phone" || !(await mayGoOn(trx, call))) throw new AppError("WRONG_STEP");
     });
     if (!env.TURN_URLS.length || !env.TURN_SECRET) return { iceServers: [], relayOnly: false };
     const ends = Math.floor(Date.now() / 1000) + settings.calls.relayMinutes * 60;
