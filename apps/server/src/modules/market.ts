@@ -94,13 +94,23 @@ export async function market(app: FastifyInstance) {
 
   let kept: { until: number; counts: ReturnType<typeof countAll> } | undefined;
   const featured = () => {
-    if (!kept || kept.until < Date.now()) {
-      kept = { until: Date.now() + settings.homeCountsSeconds * 1000, counts: countAll(db) };
-      kept.counts.catch(() => {
-        kept = undefined;
-      });
-    }
-    return kept.counts;
+    const old = kept;
+    if (old && old.until > Date.now()) return old.counts;
+    const made = { until: Date.now() + settings.homeCountsSeconds * 1000, counts: countAll(db) };
+    kept = made;
+    made.counts.catch(() => {
+      if (kept === made) kept = undefined;
+    });
+    if (!old) return made.counts;
+    // Nobody waits for the new counts: the last ones are shown until they are there.
+    kept = { ...made, counts: old.counts };
+    made.counts.then(
+      () => {
+        kept = made;
+      },
+      () => {},
+    );
+    return old.counts;
   };
 
   app.get("/home", async () => {
