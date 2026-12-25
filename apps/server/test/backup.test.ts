@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { appendFile, mkdir, mkdtemp, readdir, readFile, rm, utimes, writeFile } from "node:fs/promises";
+import { appendFile, mkdir, mkdtemp, readdir, readFile, rm, stat, utimes, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import pg from "pg";
@@ -142,6 +142,28 @@ test("everything comes back the same in an empty database", { timeout: 60_000 },
   await expect(
     restore({ ownerUrl: url(name), dir, privateKey: keys.privateKey, filesDir: join(folder, "other") }),
   ).rejects.toThrow("not empty");
+});
+
+test("a deletion is listed however long the worker was away, and only once", async () => {
+  const [long] = await ask(
+    source,
+    "insert into account (display_name, status, deleted_at) values ('Long gone', 'deleted', now() - interval '20 days') returning id",
+  );
+  const place = await mkdtemp(join(tmpdir(), "marketplace-list-"));
+  const db = connect(url(source), 1);
+  await ask(
+    source,
+    "insert into system_run (name, marker) values ('deletions', now()::text) on conflict (name) do update set marker = excluded.marker",
+  );
+  // The folder is new, so the marker of another one does not count.
+  await listDeletions(db, place);
+  const file = join(place, "deleted", long.id);
+  expect((await stat(file)).size).toBe(0);
+  await rm(file);
+  await listDeletions(db, place);
+  await expect(stat(file)).rejects.toThrow();
+  await db.destroy();
+  await rm(place, { recursive: true, force: true });
 });
 
 test("an account deleted after the backup is deleted again", { timeout: 60_000 }, async () => {
