@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Page } from "@/components/page";
+import { type Registered, RegisteredPrices } from "@/components/registered-prices";
 import ui from "@/components/ui.module.css";
 import { money } from "@/lib/format";
 import { pageData } from "@/lib/page-data";
@@ -13,6 +14,7 @@ const TYPES = ["flat", "home", "plot", "farmland", "commercial_unit", "building"
 
 interface Prices {
   minimum: number;
+  registered?: Registered[];
   items: {
     id: string;
     nameEn: string;
@@ -129,6 +131,7 @@ export default async function PricesPage({ params, searchParams }: PageProps<"/[
           </p>
         )}
       </section>
+      <RegisteredPrices lang={lang} rows={prices?.registered ?? []} places />
     </Page>
   );
 }

@@ -13,7 +13,7 @@ import { Audit, StateRules, Switches } from "./admin";
 import { Around, Decide } from "./decide";
 import { DataRequestRow, Incidents, Orders, SecurityLog } from "./duties";
 import { Money } from "./money";
-import { LandRecordForm, Merges, People, Plans, Professionals } from "./more";
+import { LandDifferenceRow, LandRecordForm, Merges, People, Plans, Professionals } from "./more";
 import { Numbers } from "./numbers";
 import { PlaceImports } from "./places";
 import { ApprovalRow } from "./queues/approvals";
@@ -69,6 +69,7 @@ export function Console({ lang, name, id }: { lang: Language; name: string; id: 
     "data-requests": t("Data requests", "डेटा अनुरोध"),
     campaigns: t("Campaigns", "विज्ञापन अभियान"),
     "place-reviews": t("Reviews of places", "जगहों की समीक्षाएँ"),
+    "land-records": t("Land record differs", "भूमि रिकॉर्ड में अंतर"),
   };
   const waiting = new Map(queues.data.items.map((item) => [item.name, item.waiting]));
   const tools: Record<string, [string, ReactNode]> = {
@@ -98,7 +99,8 @@ export function Console({ lang, name, id }: { lang: Language; name: string; id: 
   };
   const open: [string, string][] = [
     ...Object.entries(names).filter(
-      ([key]) => waiting.has(key) && (!["campaigns", "identity-samples"].includes(key) || waiting.get(key)),
+      ([key]) =>
+        waiting.has(key) && (!["campaigns", "identity-samples", "land-records"].includes(key) || waiting.get(key)),
     ),
     ...Object.entries(tools).map(([key, [label]]): [string, string] => [key, label]),
   ];
@@ -347,6 +349,7 @@ function QueueRow({
     );
   }
   if (name === "place-reviews") return <PlaceReviewRow lang={lang} row={row} done={done} />;
+  if (name === "land-records") return <LandDifferenceRow lang={lang} row={row} done={done} />;
   if (name === "approvals") return <ApprovalRow lang={lang} row={row} done={done} myId={myId} admin={admin} />;
   return <DataRequestRow lang={lang} row={row} done={done} />;
 }

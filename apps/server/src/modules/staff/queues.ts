@@ -52,6 +52,7 @@ const QUEUES: Record<string, Queue> = {
           "offerCheck.offerId",
           "offerCheck.kind",
           "offerCheck.reason",
+          "offerCheck.hint",
           "offerCheck.updatedAt as since",
           "offer.intent",
           "offer.description",
@@ -458,6 +459,36 @@ const QUEUES: Record<string, Queue> = {
           first.as("rank"),
           dueAt("locality_review.created_at").as("due"),
           keyOf("locality_review.id").as("key"),
+        ]),
+  },
+  "land-records": {
+    roles: ["reviewer"],
+    rows: (trx) =>
+      trx
+        .selectFrom("landRecord")
+        .innerJoin("property", "property.id", "landRecord.propertyId")
+        .where("landRecord.differences", "is not", null)
+        .where(sql<boolean>`land_record.differences <> '{}'::jsonb`)
+        .where("landRecord.lookedAt", "is", null)
+        // Asked again: only the newest answer is a case.
+        .where(
+          sql<boolean>`not exists (select 1 from land_record later
+            where later.property_id = land_record.property_id and later.fetched_at > land_record.fetched_at)`,
+        )
+        .select([
+          "landRecord.id",
+          "landRecord.differences",
+          "landRecord.record",
+          "landRecord.source",
+          "landRecord.recordedOn",
+          "landRecord.fetchedAt as since",
+          "property.id as propertyId",
+          "property.typedAddress",
+          "property.areaSqft",
+          "landRecord.id as caseId",
+          first.as("rank"),
+          dueAt("land_record.fetched_at").as("due"),
+          keyOf("land_record.id").as("key"),
         ]),
   },
   approvals: {

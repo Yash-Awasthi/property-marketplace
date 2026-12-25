@@ -2,7 +2,8 @@ import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { sql } from "../db.ts";
 import { PROPERTY_TYPES } from "../matching.ts";
-import { settings } from "../settings.ts";
+import { registeredPrices } from "../registered-prices.ts";
+import { settings, switches } from "../settings.ts";
 
 /** A project is left out: its first price is for one unit and its area is the whole site. */
 export const RATED = PROPERTY_TYPES.filter((type) => type !== "project");
@@ -42,6 +43,9 @@ export async function insights(app: FastifyInstance) {
         row.records >= MINIMUM && rates ? rates.map((rate) => Math.round(rate)) : [];
       return { ...row, low, middle, high };
     });
-    return { items, minimum: MINIMUM };
+    // Apart from the asking prices, and only of sales.
+    const registered =
+      switches.registeredPrices && intent === "sale" ? await registeredPrices(db, { type }) : undefined;
+    return { items, minimum: MINIMUM, registered };
   });
 }
