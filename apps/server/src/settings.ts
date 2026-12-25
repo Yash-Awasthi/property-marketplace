@@ -1,6 +1,8 @@
 /** First guesses to tune during the pilot. Laws are not here: they are in the state rule sets. */
 export const settings = {
   /** Our own state decides between one tax and two halves. The percent for adverts needs the word of an accountant. */
+  /** What an advertiser pays for one person who saw the advert, on one day. */
+  adverts: { viewPaise: 10 },
   tax: { homeState: "CG", advertPercent: 18 },
   /** The text a seller agrees to before the exact place is public (PUBLIC_PLACE in the website). */
   publicPlaceText: "1",

@@ -60,6 +60,7 @@ Status: draft 2, 24 December 2026. Matches the code in `apps/server/src/modules`
 
 | Request | Who | Purpose |
 | --- | --- | --- |
+| POST `/adverts/{id}/seen` | Anyone | The page saw the advert for a second. Counts one person once a day |
 | PATCH `/campaigns/{id}` | Signed in | Pause, resume or end an own advert |
 | GET `/campaigns` | Signed in | Own adverts with their figures |
 | POST `/campaigns` | Signed in | Book an advert. Off until an administrator allows adverts |

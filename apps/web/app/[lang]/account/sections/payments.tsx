@@ -46,6 +46,10 @@ interface Campaign {
   id: string;
   budgetPaise: number;
   spentPaise: number;
+  spentTodayPaise: number;
+  dailyPaise: number | null;
+  views: number;
+  pausedReason: string | null;
   status: string;
   startsAt: string;
   endsAt: string;
@@ -309,9 +313,9 @@ function PayForm({ lang, id }: { lang: Language; id: string }) {
 
 function Campaigns({ lang, changed }: { lang: Language; changed: (paymentId: string) => void }) {
   const t = pick(lang);
-  const { data, reload } = useLoad<{ open: boolean; items: Campaign[] }>("/campaigns");
+  const { data, reload } = useLoad<{ open: boolean; items: Campaign[]; viewPaise?: number }>("/campaigns");
   const offers = useLoad<{ items: { id: string; status: string; typedAddress: string }[] }>("/me/offers");
-  const empty = { offerId: "", budget: "", from: "", to: "" };
+  const empty = { offerId: "", budget: "", daily: "", from: "", to: "" };
   const [form, setForm] = useState(empty);
   const [place, setPlace] = useState<Locality | null>(null);
   const { busy, error, run } = useAction();
@@ -324,6 +328,7 @@ function Campaigns({ lang, changed }: { lang: Language; changed: (paymentId: str
       offerId: form.offerId,
       localities: place ? [place.id] : [],
       budgetPaise: parseMoney(form.budget) ?? 0,
+      ...(form.daily.trim() && { dailyPaise: parseMoney(form.daily) ?? 0 }),
       startsAt: `${form.from}T00:00:00+05:30`,
       endsAt: `${form.to}T23:59:59+05:30`,
     };
@@ -344,8 +349,8 @@ function Campaigns({ lang, changed }: { lang: Language; changed: (paymentId: str
       <h2>{t("Advertising", "विज्ञापन")}</h2>
       <p>
         {t(
-          "An advert is always marked as one, and it is checked before it runs.",
-          "विज्ञापन पर हमेशा निशान रहता है, और चलने से पहले उसकी जाँच होती है।",
+          "An advert is always marked as one, with your name, and it is checked before it runs. A person who sees it counts once a day, robots do not. What is not used goes back to you.",
+          "विज्ञापन पर हमेशा निशान और आपका नाम रहता है, और चलने से पहले उसकी जाँच होती है। देखने वाला व्यक्ति दिन में एक बार गिना जाता है, रोबोट नहीं। जो खर्च नहीं हुआ वह आपको वापस मिलता है।",
         )}
       </p>
       <Problem error={error} lang={lang} />
@@ -359,6 +364,19 @@ function Campaigns({ lang, changed }: { lang: Language; changed: (paymentId: str
               `${money(item.budgetPaise, lang)} में से ${money(item.spentPaise, lang)} खर्च`,
             )}
             , {day(item.startsAt, lang)} {t("to", "से")} {day(item.endsAt, lang)}
+            <p>
+              {t(`Seen by ${item.views} people.`, `${item.views} लोगों ने देखा।`)}{" "}
+              {t(`Today ${money(item.spentTodayPaise, lang, true)}`, `आज ${money(item.spentTodayPaise, lang, true)}`)}
+              {item.dailyPaise ? ` / ${money(item.dailyPaise, lang)}` : ""}
+            </p>
+            {item.pausedReason === "registration_ended" && item.status === "paused" && (
+              <p role="alert">
+                {t(
+                  "Stopped, because the RERA registration of the project has ended. Send the new one, then continue.",
+                  "रोका गया, क्योंकि प्रोजेक्ट का RERA पंजीकरण ख़त्म हो गया। नया भेजें, फिर चलाएँ।",
+                )}
+              </p>
+            )}
             <div className={ui.row}>
               {(item.status === "running" || item.status === "paused") && (
                 <button
@@ -409,6 +427,7 @@ function Campaigns({ lang, changed }: { lang: Language; changed: (paymentId: str
             {(
               [
                 ["budget", t("Budget (₹)", "बजट (₹)"), "text"],
+                ["daily", t("Most for one day (₹), if you want a limit", "एक दिन की सीमा (₹), अगर चाहिए"), "text"],
                 ["from", t("From", "से"), "date"],
                 ["to", t("To", "तक"), "date"],
               ] as const
@@ -419,7 +438,7 @@ function Campaigns({ lang, changed }: { lang: Language; changed: (paymentId: str
                     {...props}
                     className={ui.input}
                     type={type}
-                    required
+                    required={key !== "daily"}
                     value={form[key]}
                     onChange={(event) => setForm({ ...form, [key]: event.target.value })}
                   />

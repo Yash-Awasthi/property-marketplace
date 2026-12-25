@@ -4,12 +4,14 @@ import { type Db, sql } from "./db.ts";
 
 const ROBOTS = /bot|crawl|spider|slurp|facebookexternalhit|headless|preview|curl|wget|python|httpclient/i;
 
+export const isRobot = (agent: string | undefined) => !agent || ROBOTS.test(agent);
+
 const waiting = new Map<string, { offerId: string; visitor: string }>();
 
 /** Notes a view in memory. One visitor counts once a day for each offer, and sellers not for their own. */
 export function countViews(request: FastifyRequest, offers: { offerId: string; sellerId: string }[]) {
   const agent = request.headers["user-agent"];
-  if (request.method !== "GET" || !agent || ROBOTS.test(agent)) return;
+  if (request.method !== "GET" || isRobot(agent)) return;
   const person = request.person?.id;
   // The day is part of the mark, so the visits of one person cannot be joined across days.
   const day = new Date().toISOString().slice(0, 10);
