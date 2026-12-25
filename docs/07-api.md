@@ -297,6 +297,27 @@ Status: draft 2, 24 December 2026. Matches the code in `apps/server/src/modules`
 | PATCH `/office` | Signed in | Rename the office, until a registration of it is sent |
 | POST `/office` | Signed in | Open an office. Needs an identity check |
 
+### Partners
+
+| Request | Who | Purpose |
+| --- | --- | --- |
+| GET `/auth/office/callback` | Anyone | Return from the office's own account system. Signs in a member or invited person of that office only |
+| GET `/auth/office/start` | Anyone | Sends the browser to the account system of the office with this proved domain |
+| DELETE `/office/addresses/{id}` | Signed in, with a fresh code | Stop events to an address. Owner or manager |
+| GET `/office/addresses` | Signed in | Addresses for events and the events that failed. Owner or manager |
+| POST `/office/addresses` | Signed in, with a fresh code | Add an address after it answers our test message. The signing secret is shown once |
+| DELETE `/office/keys/{id}` | Signed in, with a fresh code | End a key at once. Owner or manager |
+| GET `/office/keys` | Signed in | Keys of the office. Owner or manager |
+| POST `/office/keys` | Signed in, with a fresh code | Make a key with rights and an end date. Shown once. Owner or manager |
+| POST `/office/sign-in/proof` | Signed in, with a fresh code | Look for the DNS record that proves the domain |
+| DELETE `/office/sign-in` | Signed in, with a fresh code | Remove the team sign-in |
+| GET `/office/sign-in` | Signed in | The team sign-in of the office. Owner or manager |
+| PUT `/office/sign-in` | Signed in, with a fresh code | Set the issuer, client and domain. Owner |
+| GET `/partner/leads` | Anyone | With a key. Enquiries of the office, names and states only. See 28 |
+| GET `/partner/listings/{reference}` | Anyone | With a key. One listing by the partner's reference |
+| GET `/partner/listings` | Anyone | With a key. Listings of the office |
+| POST `/partner/listings` | Anyone | With a key. A draft listing, once for each reference, checked as on the site |
+
 ### Passkeys
 
 | Request | Who | Purpose |
