@@ -112,6 +112,15 @@ test("limits count a person and their address apart", async () => {
   expect(rows).toHaveLength(1);
 }, 30_000);
 
+test("two addresses of one IPv6 home share a limit", async () => {
+  const left = 60_000 - (Date.now() % 60_000);
+  if (left < 10_000) await new Promise((done) => setTimeout(done, left + 50));
+  const ask = (remoteAddress: string) => t.app.inject({ url: "/v1/sitemap", remoteAddress });
+  for (let i = 0; i < 100; i++) expect((await ask("2001:db8:1:2::1")).statusCode).toBe(200);
+  expect((await ask("2001:db8:1:2:ffff::9")).statusCode).toBe(429);
+  expect((await ask("2001:db8:1:3::1")).statusCode).toBe(200);
+}, 30_000);
+
 test("a field error has a code beside the English text", async () => {
   const who = await t.signIn("Form");
   const { body } = await who.patch("/me", { name: "", quietFrom: 30, language: "fr", other: 1 });

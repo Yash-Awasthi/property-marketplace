@@ -3,7 +3,8 @@ import { env } from "./env.ts";
 import { templateName } from "./sms-kinds.ts";
 
 /** Only "sent" means that a supplier took the message. */
-export type Delivery = "sent" | "no_address" | "not_set_up" | "failed";
+/** "no_room": the text messages of today are used up, so it waits for tomorrow. */
+export type Delivery = "sent" | "no_address" | "not_set_up" | "no_room" | "failed";
 
 /** Development inbox, used while SMS_PROVIDER or EMAIL_PROVIDER is "inbox". */
 const inbox: { to: string; text: string }[] = [];

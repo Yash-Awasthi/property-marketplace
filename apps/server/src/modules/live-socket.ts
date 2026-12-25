@@ -6,6 +6,7 @@ import { asAccount, now } from "../db.ts";
 import { env } from "../env.ts";
 import { AppError } from "../errors.ts";
 import { languageOf, limit, type Person } from "../http.ts";
+import { addressOf } from "../limits.ts";
 import { announce, checkSessions, type LiveEvent } from "../live.ts";
 import { refusal } from "../restriction.ts";
 import { settings } from "../settings.ts";
@@ -42,7 +43,7 @@ interface Kept {
 
 const BUFFER_LIMIT = 1_000_000;
 /** Many people share one address in a mobile network. Both limits are for one server process. */
-const PER_ADDRESS = 200;
+const PER_ADDRESS = 1000;
 const PER_ACCOUNT = 10;
 const VISITOR_MS = 5000;
 const KEPT_PARTS = 200;
@@ -247,7 +248,7 @@ export async function liveSocket(app: FastifyInstance) {
     const connection: Connection = {
       socket,
       person: request.person,
-      address: request.ip,
+      address: addressOf(request),
       watching: null,
       alive: true,
       calls: new Set(),

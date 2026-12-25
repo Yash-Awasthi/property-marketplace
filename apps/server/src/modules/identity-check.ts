@@ -18,7 +18,7 @@ import {
   startedShape,
   supplier,
 } from "../identity-supplier.ts";
-import { limit } from "../limits.ts";
+import { addressOf, limit } from "../limits.ts";
 import { notify } from "../notify.ts";
 import { evaluateSeller } from "../publishing.ts";
 import { settings } from "../settings.ts";
@@ -261,7 +261,7 @@ export function identityCheck(app: FastifyInstance) {
   app.post("/identity-supplier/callback", { config: { who: "anyone" } }, async (request, reply) => {
     const by = supplier();
     if (!by) throw new AppError("SWITCHED_OFF");
-    await limit(db, `identity-callback:${request.ip}`, 120, 60);
+    await limit(db, `identity-callback:${addressOf(request)}`, 120, 60);
     const session = by.callback(request.headers, request.body);
     if (session) {
       const row = await asSystem(() => atSupplier(db, by).where("supplierReference", "=", session).executeTakeFirst());

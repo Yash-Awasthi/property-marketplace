@@ -54,6 +54,11 @@ async function send(db: Db, notice: Notice): Promise<void> {
     return "failed" as const;
   });
   if (result === "sent") return void (await save(db, notice.id, { result, sentAt: now }));
+  // The total of a day starts again at midnight in India.
+  if (result === "no_room") {
+    const morning = sql`(date_trunc('day', now() at time zone 'Asia/Kolkata') + interval '32 hours') at time zone 'Asia/Kolkata'`;
+    return void (await save(db, notice.id, { handedOverAt: null, nextTryAt: morning }));
+  }
   if (result !== "failed") return void (await save(db, notice.id, { result, handedOverAt: null }));
   const wait = retryMinutes[notice.attempts];
   await save(db, notice.id, {
@@ -74,7 +79,7 @@ async function settleOld(db: Db): Promise<void> {
     where channel <> 'site' and sent_at is null and result is null and handed_over_at is null
       and coalesce(claimed_until, '-infinity') < now()
       and (attempts > ${retryMinutes.length}
-        or created_at < now() - case when topic in ('security', 'complaints') then interval '7 days' else interval '1 day' end)`.execute(
+        or coalesce(next_try_at, created_at) < now() - case when topic in ('security', 'complaints') then interval '7 days' else interval '1 day' end)`.execute(
     db,
   );
 }

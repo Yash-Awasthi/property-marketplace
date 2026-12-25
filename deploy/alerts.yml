@@ -100,7 +100,7 @@ groups:
         labels: { owner: on-call-engineer }
         annotations: { runbook: "docs/16-runbooks.md#noticesfailed" }
       - alert: SmsStopped
-        expr: max(site_sms_today) > max(site_sms_limit)
+        expr: max(site_sms_today) > max(site_sms_limit) or max(site_sms_codes_today) > max(site_sms_codes_limit)
         labels: { owner: on-call-engineer }
         annotations: { runbook: "docs/16-runbooks.md#smsstopped" }
       - alert: MapsBudget

@@ -4,6 +4,10 @@ const TEXTS: Record<string, [english: string, hindi: string]> = {
     "Your account was opened on a new device. If this was not you, end that session now.",
     "आपका खाता एक नए उपकरण पर खोला गया। अगर यह आप नहीं थे, तो वह सत्र अभी बंद करें।",
   ],
+  code_guessing: [
+    "Many wrong sign-in codes were typed for your account. New devices cannot sign in by code until midnight.",
+    "आपके खाते के लिए कई गलत साइन-इन कोड डाले गए। आधी रात तक नए उपकरण कोड से साइन-इन नहीं कर सकते।",
+  ],
   passkey_added: [
     "A passkey was added to your account. If this was not you, remove it now.",
     "आपके खाते में एक पासकी जोड़ी गई। अगर यह आप नहीं थे, तो उसे अभी हटाएँ।",

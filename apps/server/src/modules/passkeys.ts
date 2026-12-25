@@ -13,6 +13,7 @@ import { type Db, now, sql, type Trx } from "../db.ts";
 import { env } from "../env.ts";
 import { AppError } from "../errors.ts";
 import { change, limit, type Person, requireFresh, signedIn } from "../http.ts";
+import { addressOf } from "../limits.ts";
 import { notify } from "../notify.ts";
 import { recordSecurity } from "../security.ts";
 import { settings } from "../settings.ts";
@@ -174,7 +175,7 @@ export async function passkeys(app: FastifyInstance) {
   });
 
   app.post("/auth/passkey-sessions/new", async (request) => {
-    await limit(db, `passkey:${request.ip}`, settings.codes.perAddress, 3600);
+    await limit(db, `passkey:${addressOf(request)}`, settings.codes.perAddress, 3600);
     const options = await generateAuthenticationOptions({ rpID, userVerification: "required" });
     await keep(db, options.challenge, null);
     return options;

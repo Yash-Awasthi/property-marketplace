@@ -6,10 +6,12 @@ import { now } from "../../db.ts";
 import { env } from "../../env.ts";
 import { AppError } from "../../errors.ts";
 import { limit } from "../../http.ts";
+import { addressOf, count, today, untilMidnight } from "../../limits.ts";
+import { notify } from "../../notify.ts";
 import { recordSecurity } from "../../security.ts";
 import { NOTICE_VERSION, settings } from "../../settings.ts";
 import { canReach, lastText } from "../../sms.ts";
-import { sendCode, tryCode, useCode, weigh } from "./codes.ts";
+import { knownTo, sendCode, tryCode, useCode, weigh } from "./codes.ts";
 import { checkName } from "./profile.ts";
 import { accountOf, contact, language, startSession } from "./shared.ts";
 
@@ -46,12 +48,26 @@ export function signIn(app: FastifyInstance) {
       .parse(request.body);
     const to = body.contact.value;
     const hash = keyedHash(to);
-    await limit(db, `signin:from:${request.ip}`, settings.codes.perAddress * 5, 3600);
+    await limit(db, `signin:from:${addressOf(request)}`, settings.codes.perAddress * 5, 3600);
 
-    const code = await tryCode(db, request, "sign_in", to, body.code);
+    // Too many wrong codes close this way in until midnight, for browsers that are new to the account.
+    const { account: owner, ours } = await knownTo(db, request, to);
+    const guesses = `code:wrong:${hash.toString("hex")}:${today()}`;
+    if (!ours) {
+      const { hits, wait } = await count(db, guesses, untilMidnight(), 0);
+      if (hits >= settings.codes.wrongPerDay) throw new AppError("TOO_MANY", { extra: { retryAfter: wait } });
+    }
+    const missed = async () => {
+      if (ours) return;
+      const { hits } = await count(db, guesses, untilMidnight());
+      if (hits !== settings.codes.wrongPerDay || !owner) return;
+      const once = `code-guesses:${today()}`;
+      await db.transaction().execute((trx) => notify(trx, owner, "security", "code_guessing", once));
+    };
+
+    const code = await tryCode(db, request, "sign_in", to, body.code, missed);
     if (!code) {
-      const known = await db.transaction().execute((trx) => accountOf(trx, to));
-      await recordSecurity(db, request, "code_wrong", known, { by: body.contact.kind });
+      await recordSecurity(db, request, "code_wrong", owner, { by: body.contact.kind });
       throw new AppError("CODE_WRONG");
     }
 

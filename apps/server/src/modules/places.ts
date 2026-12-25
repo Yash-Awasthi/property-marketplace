@@ -4,7 +4,7 @@ import { type Db, sql } from "../db.ts";
 import { districtHi } from "../districts.ts";
 import { AppError } from "../errors.ts";
 import { change, idParam } from "../http.ts";
-import { countMap } from "../limits.ts";
+import { addressOf, countMap } from "../limits.ts";
 import { holdsProperties } from "../matching.ts";
 import { plain, soundKey } from "../names.ts";
 import { registeredPrices } from "../registered-prices.ts";
@@ -124,7 +124,9 @@ export async function places(app: FastifyInstance) {
   });
 
   /** Asked before a map of the supplier is opened, because each one costs. */
-  app.post("/map-loads", { config: { who: "anyone" } }, async (request) => ({ open: await countMap(db, request.ip) }));
+  app.post("/map-loads", { config: { who: "anyone" } }, async (request) => ({
+    open: await countMap(db, addressOf(request)),
+  }));
 
   app.get("/states", async () => {
     const rows = await db

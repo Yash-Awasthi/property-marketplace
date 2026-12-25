@@ -5,6 +5,7 @@ import { newToken, sha256 } from "../../crypto.ts";
 import { asAccount, lock, now, sql, type Trx } from "../../db.ts";
 import { AppError } from "../../errors.ts";
 import { change, idParam, limit, signedIn, staff } from "../../http.ts";
+import { addressOf } from "../../limits.ts";
 import { announce } from "../../live.ts";
 import { notify } from "../../notify.ts";
 import { sellsAs } from "../../office.ts";
@@ -251,7 +252,7 @@ export function visits(app: FastifyInstance) {
 
   app.get("/shared-visits/:token", async (request) => {
     const { token } = z.object({ token: z.string().max(60) }).parse(request.params);
-    await limit(db, `shared:${request.ip}`, 120, 3600);
+    await limit(db, `shared:${addressOf(request)}`, 120, 3600);
     const { rows } = await sql<Record<string, unknown>>`select * from shared_visit(${sha256(token)})`.execute(db);
     if (!rows[0]) throw new AppError("NOT_FOUND");
     return rows[0];

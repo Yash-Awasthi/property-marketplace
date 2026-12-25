@@ -7,6 +7,7 @@ import { now, sql, type Trx } from "../../db.ts";
 import { env } from "../../env.ts";
 import { AppError } from "../../errors.ts";
 import { change, limit, type Person, signedIn, staff } from "../../http.ts";
+import { addressOf } from "../../limits.ts";
 import { notify } from "../../notify.ts";
 import { settings } from "../../settings.ts";
 import { restrictForWarnings } from "../../standing.ts";
@@ -105,7 +106,7 @@ export function complaints(app: FastifyInstance) {
     const person = request.person;
     if (person) await limit(db, `complaint:${person.id}`, PER_DAY.person, 86_400);
     const address = person ? PER_DAY.sharedAddress : PER_DAY.visitorAddress;
-    await limit(db, `complaint:${request.ip}`, address, 86_400);
+    await limit(db, `complaint:${addressOf(request)}`, address, 86_400);
     // By category, so that a flood of one kind does not shut out another.
     if (subjectId) await limit(db, `complaint:about:${subjectId}:${category}`, PER_DAY.subject, 86_400);
   }
@@ -203,7 +204,7 @@ export function complaints(app: FastifyInstance) {
   app.get("/complaints/:number", async (request) => {
     const { number } = numberParam.parse(request.params);
     const { code } = z.object({ code: z.string().max(60).optional() }).parse(request.query);
-    await limit(db, `follow:${request.ip}`, 60, 3600);
+    await limit(db, `follow:${addressOf(request)}`, 60, 3600);
     // The number alone proves nothing: findOwn refuses whoever is neither the reporter nor affected.
     return asSystem(() =>
       db.transaction().execute(async (trx) => {
@@ -258,7 +259,7 @@ export function complaints(app: FastifyInstance) {
       .refine((value) => value.body || value.documentIds, "Add text or a file")
       .parse(request.body);
     if (body.documentIds) signedIn(request);
-    await limit(db, `follow:${request.ip}`, 60, 3600);
+    await limit(db, `follow:${addressOf(request)}`, 60, 3600);
 
     const save = async (trx: Trx) => {
       const { row, reporter } = await findOwn(trx, request, number, body.code);

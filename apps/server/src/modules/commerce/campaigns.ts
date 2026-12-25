@@ -6,6 +6,7 @@ import { audit } from "../../audit.ts";
 import { type Db, now, sql, type Trx } from "../../db.ts";
 import { AppError } from "../../errors.ts";
 import { change, idParam, limit, signedIn, staff } from "../../http.ts";
+import { addressOf } from "../../limits.ts";
 import { notify } from "../../notify.ts";
 import { refundUnused } from "../../payments.ts";
 import { settings } from "../../settings.ts";
@@ -147,7 +148,7 @@ export function campaigns(app: FastifyInstance) {
   app.post("/adverts/:id/seen", { config: { who: "anyone" } }, async (request, reply) => {
     const { id } = idParam.parse(request.params);
     const { token } = z.object({ token: z.string().regex(/^[0-9a-f]{32}$/) }).parse(request.body);
-    await limit(db, `advert-seen:${request.ip}`, 300, 3600);
+    await limit(db, `advert-seen:${addressOf(request)}`, 300, 3600);
     if (await isOn(db, "advertising")) await countAdvert(db, request, id, token);
     return reply.status(204).send();
   });

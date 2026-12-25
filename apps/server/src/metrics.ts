@@ -5,7 +5,7 @@ import { same, sha256 } from "./crypto.ts";
 import { type Db, sql } from "./db.ts";
 import { env } from "./env.ts";
 import { AppError } from "./errors.ts";
-import { mapsPerMonth, smsPerDay } from "./settings.ts";
+import { mapsPerMonth, settings, smsPerDay } from "./settings.ts";
 
 const LIMITS = [0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10];
 interface Timing {
@@ -55,7 +55,9 @@ export const measureSystem = bySystem(async (db: Db) => {
     incidentsNear: number;
     noticesFailed: number;
     tasksLate: number;
+    /** Notices by text message. */
     smsToday: number;
+    smsCodesToday: number;
     mapsThisMonth: number;
     backupHours: number | null;
     /** 1 when the last backup failed or missed files that the database names. */
@@ -90,7 +92,9 @@ export const measureSystem = bySystem(async (db: Db) => {
       -- Late by more than twice the interval. The scheduler saves the interval beside the last good run.
       (select count(*) from system_run where details ? 'every' and ran_at < now() - make_interval(secs => greatest(3 * (details ->> 'every')::int, 300)))::int as tasks_late,
       coalesce((select hits from rate_limit
-        where bucket = 'sms:' || to_char(now() at time zone 'Asia/Kolkata', 'YYYY-MM-DD')), 0) as sms_today,
+        where bucket = 'sms:notice:' || to_char(now() at time zone 'Asia/Kolkata', 'YYYY-MM-DD')), 0) as sms_today,
+      coalesce((select hits from rate_limit
+        where bucket = 'sms:code:' || to_char(now() at time zone 'Asia/Kolkata', 'YYYY-MM-DD')), 0) as sms_codes_today,
       coalesce((select hits from rate_limit
         where bucket = 'map:' || to_char(now() at time zone 'Asia/Kolkata', 'YYYY-MM')), 0) as maps_this_month,
       (select extract(epoch from now() - ran_at) / 3600 from system_run where name = 'backup')::float as backup_hours,
@@ -113,6 +117,7 @@ export const measureSystem = bySystem(async (db: Db) => {
     ...rows[0]!,
     diskFreeShare: await diskFreeShare(),
     smsLimit: smsPerDay,
+    smsCodesLimit: settings.sms.codesPerDay,
     mapsLimit: mapsPerMonth,
   };
 });
