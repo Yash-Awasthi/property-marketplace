@@ -23,6 +23,9 @@ export const DEMO_PEOPLE = {
 } as const;
 type Who = keyof typeof DEMO_PEOPLE;
 
+/** Stands for what people typed. A test of the Hindi pages marks it, to tell it from the words of the pages. */
+const typed = (text: string) => (process.env.DEMO_MARK ? `⟦${text}⟧` : text);
+
 interface Sample {
   type: string;
   place: string;
@@ -341,7 +344,7 @@ export async function addDemo(ownerUrl: string, filesDir: string): Promise<void>
       const { rows } = await client.query(
         `insert into account (phone_hash, phone_encrypted, display_name, language, adult_confirmed_at, created_at)
          values ($1, $2, $3, 'en', now(), now() - interval '40 days') returning id`,
-        [keyedHash(phone), encrypt(phone), name],
+        [keyedHash(phone), encrypt(phone), typed(name)],
       );
       ids[who] = rows[0].id;
       const roles =
@@ -362,11 +365,11 @@ export async function addDemo(ownerUrl: string, filesDir: string): Promise<void>
       ["broker", ["identity", "rera_agent"]],
       ["builder", ["identity", "business"]],
     ] as const) {
-      for (const kind of kinds) await verified(ids[who], kind, kind === "rera_agent" ? "DEMO-AGENT" : null);
+      for (const kind of kinds) await verified(ids[who], kind, kind === "rera_agent" ? typed("DEMO-AGENT") : null);
     }
     for (const { details } of SAMPLES) {
       const number = (details as { identity?: { reraNumber?: string } } | undefined)?.identity?.reraNumber;
-      if (number) await verified(ids.builder, "rera_project", number);
+      if (number) await verified(ids.builder, "rera_project", typed(number));
     }
     const { rows: rules } = await client.query(
       "select id from state_rule_set where state_code = 'CG' order by version desc limit 1",
@@ -386,26 +389,30 @@ export async function addDemo(ownerUrl: string, filesDir: string): Promise<void>
         [longitude + half * 1.07, latitude + half],
         [longitude - half * 1.07, latitude + half],
       ];
+      const identity = (sample.details as { identity?: Record<string, string> } | undefined)?.identity;
+      const marked =
+        identity && Object.fromEntries(Object.entries(identity).map(([key, value]) => [key, typed(value)]));
       const { rows } = await client.query(
         `insert into property (type, state_code, locality_id, typed_address, pin_code, latitude, longitude, location_from, area_sqft, bedrooms, details, boundary, boundary_geojson)
          values ($1, 'CG', $2, $3, '492001', $4, $5, 'map', $6, $7, $8, $9, $10) returning id`,
         [
           sample.type,
           place.id,
-          sample.address,
+          typed(sample.address),
           latitude,
           longitude,
           sample.area,
           sample.bedrooms ?? null,
-          { ...sample.details, demonstration: true },
+          { ...sample.details, ...(marked && { identity: marked }), demonstration: true },
           land ? polygonText(ring) : null,
           land ? { type: "Polygon", coordinates: [[...ring, ring[0]]] } : null,
         ],
       );
       const propertyId = rows[0].id;
       if (sample.type === "project") {
-        await client.query("update property set project_name = split_part(typed_address, ',', 1) where id = $1", [
+        await client.query("update property set project_name = $2 where id = $1", [
           propertyId,
+          typed(sample.address.split(",")[0]!),
         ]);
       }
       await client.query("insert into property_identity values ($1, 'municipal', $2)", [`demo|${index}`, propertyId]);
@@ -427,7 +434,7 @@ export async function addDemo(ownerUrl: string, filesDir: string): Promise<void>
             rent ? 1_000_00 : null,
             rent ? new Date(Date.now() + 14 * 86_400_000) : null,
             rent ? 30 : null,
-            offer.text,
+            typed(offer.text),
             rules[0].id,
             index + 1,
           ],
@@ -468,16 +475,16 @@ export async function addDemo(ownerUrl: string, filesDir: string): Promise<void>
             variants.push({ width, height: (width * 3) / 4, url: `/v1/files/${mediaId}/${width}.webp` });
           }
           await client.query(
-            "insert into media (id, offer_id, kind, state, variants, position, sha256, label) values ($1, $2, 'photo', 'ready', $3, $4, $5, 'Demonstration drawing')",
-            [mediaId, offerId, JSON.stringify(variants), view, sha256(picture)],
+            "insert into media (id, offer_id, kind, state, variants, position, sha256, label) values ($1, $2, 'photo', 'ready', $3, $4, $5, $6)",
+            [mediaId, offerId, JSON.stringify(variants), view, sha256(picture), typed("Demonstration drawing")],
           );
         }
       }
     }
     // One under dispute, to show what buyers then see.
-    await client.query(
-      "update property set status = 'frozen' where typed_address = 'Demonstration house, Garden Road, Civil Lines, Raipur'",
-    );
+    await client.query("update property set status = 'frozen' where typed_address = $1", [
+      typed("Demonstration house, Garden Road, Civil Lines, Raipur"),
+    ]);
     await client.query("commit");
     console.log(`Demonstration data added. Sign in with ${DEMO_PEOPLE.owner[0]} to ${DEMO_PEOPLE.admin[0]}.`);
   } catch (error) {
