@@ -24,6 +24,7 @@ export async function measureSystem(db: Db) {
     noticesFailed: number;
     tasksLate: number;
     smsToday: number;
+    mapsThisMonth: number;
     backupHours: number | null;
   }>`
     select
@@ -41,6 +42,8 @@ export async function measureSystem(db: Db) {
       (select count(*) from system_run where details ? 'every' and ran_at < now() - make_interval(secs => greatest(3 * (details ->> 'every')::int, 300)))::int as tasks_late,
       coalesce((select hits from rate_limit
         where bucket = 'sms:' || to_char(now() at time zone 'Asia/Kolkata', 'YYYY-MM-DD')), 0) as sms_today,
+      coalesce((select hits from rate_limit
+        where bucket = 'map:' || to_char(now() at time zone 'Asia/Kolkata', 'YYYY-MM')), 0) as maps_this_month,
       (select extract(epoch from now() - ran_at) / 3600 from system_run where name = 'backup')::float as backup_hours`.execute(
     db,
   );
