@@ -133,8 +133,8 @@ export function ScanViewer({
       const [w, h] = [Math.max(1, Math.round(width * fine)), Math.max(1, Math.round(height * fine))];
       if (element.width !== w || element.height !== h) [element.width, element.height] = [w, h];
       const { yaw, pitch, far } = view.current;
-      const [cy, sy, cp, sp] = [Math.cos(yaw), Math.sin(yaw), Math.cos(pitch), Math.sin(pitch)];
-      // The three axes of the camera. It looks along the third, backwards.
+      const [cy, sy, cp, sp] = [Math.cos(yaw), Math.sin(yaw), Math.cos(pitch), -Math.sin(pitch)];
+      // The three axes of the camera. It looks along the third, backwards, and from above when the pitch is positive.
       const [x, y, z] = [
         [cy, 0, -sy],
         [sy * sp, cp, cy * sp],

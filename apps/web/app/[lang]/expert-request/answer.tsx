@@ -15,7 +15,14 @@ interface Asked {
   facts: {
     name: string;
     language: string;
-    property?: { type: string; areaSqft: number; locality: string; district: string };
+    property?: {
+      type: string;
+      areaSqft: number;
+      locality: string;
+      localityHi?: string | null;
+      district: string;
+      districtHi?: string | null;
+    };
   };
   answerEndsAt: string;
   buyer: { phone: string | null; email: string | null } | null;
@@ -81,8 +88,9 @@ export function ExpertRequest({ lang }: { lang: Language }) {
           <div>
             <dt>{t("Property", "संपत्ति")}</dt>
             <dd>
-              {typeName(lang, facts.property.type)}, {area(facts.property.areaSqft, lang)}, {facts.property.locality},{" "}
-              {facts.property.district}
+              {typeName(lang, facts.property.type)}, {area(facts.property.areaSqft, lang)},{" "}
+              {(lang === "hi" && facts.property.localityHi) || facts.property.locality},{" "}
+              {(lang === "hi" && facts.property.districtHi) || facts.property.district}
             </dd>
           </div>
         )}

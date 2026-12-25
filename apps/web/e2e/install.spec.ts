@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { inspect } from "./inspect";
+import { stateOf } from "./people";
 
 test("each language has a manifest whose icons and pages are there", async ({ request }) => {
   for (const lang of ["en", "hi"]) {
@@ -13,23 +14,29 @@ test("each language has a manifest whose icons and pages are there", async ({ re
   }
 });
 
-test("without a connection the site shows its own page with the saved list", async ({ page, context }) => {
+test("without a connection the site shows its own page with the saved list", async ({ browser }) => {
+  const context = await browser.newContext({ storageState: stateOf("buyer"), baseURL: process.env.E2E_URL });
+  const page = await context.newPage();
+  const { items } = await (await page.request.get("/v1/search")).json();
+  const saved = `/v1/me/saved/${items[0].id}`;
   await page.goto("/en");
-  await page.evaluate(async () => {
-    localStorage.setItem(
-      "kept:offline-saved",
-      JSON.stringify({ at: Date.now(), value: [{ name: "Flat, Lane 3", place: "Shankar Nagar" }] }),
-    );
-    await navigator.serviceWorker.register("/sw.js");
-    await navigator.serviceWorker.ready;
-  });
+  const change = (method: string) =>
+    page.evaluate(async ([url, how]) => (await fetch(url!, { method: how })).ok, [saved, method]);
+  expect(await change("PUT")).toBe(true);
+  await page.goto("/en/account/saved");
+  await expect
+    .poll(() => page.evaluate(() => localStorage.getItem("kept:offline-saved")))
+    .toContain(items[0].typedAddress);
+  await page.evaluate(() => navigator.serviceWorker.ready.then(() => true));
   await page.reload();
   await context.setOffline(true);
   await page.goto("/en/search");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("No connection");
-  await expect(page.getByRole("listitem")).toHaveText("Flat, Lane 3, Shankar Nagar");
+  await expect(page.getByRole("listitem").filter({ hasText: items[0].typedAddress })).toBeVisible();
   await context.setOffline(false);
   await expect(page.getByRole("heading", { level: 1 })).not.toHaveText("No connection");
+  await change("DELETE");
+  await context.close();
 });
 
 test("the page without a connection reads well in both languages", async ({ page }) => {

@@ -4,6 +4,7 @@ import { asSystem, bySystem } from "../../acting.ts";
 import { audit } from "../../audit.ts";
 import { decrypt, encrypt, newToken, sha256 } from "../../crypto.ts";
 import { asAccount, type Db, lock, now, sql, type Trx } from "../../db.ts";
+import { districtHi } from "../../districts.ts";
 import { env } from "../../env.ts";
 import { AppError } from "../../errors.ts";
 import { change, idParam, languageOf, limit, signedIn, staff } from "../../http.ts";
@@ -259,11 +260,12 @@ async function factsOf(trx: Trx, propertyId: string) {
       "property.areaSqft",
       "property.stateCode",
       "locality.nameEn as locality",
+      "locality.nameHi as localityHi",
       "locality.district",
     ])
     .executeTakeFirst();
   if (!property) throw new AppError("NOT_FOUND");
-  return property;
+  return { ...property, districtHi: await districtHi(trx, property.stateCode, property.district) };
 }
 
 /**
