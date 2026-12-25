@@ -48,7 +48,7 @@ export function Offers({ lang }: SectionProps) {
   const [state, setState] = useState("");
   const [whose, setWhose] = useState("");
   const office = useLoad<{ office: object | null }>("/office");
-  const features = useLoad<{ bulkImport: boolean; leads: boolean }>("/features");
+  const features = useLoad<{ bulkImport: boolean }>("/features");
   const query = new URLSearchParams({
     limit: "20",
     ...(whose && { whose }),
@@ -116,20 +116,12 @@ export function Offers({ lang }: SectionProps) {
             )}
           </form>
         </search>
-        {features.data?.leads && (
-          <ResultsFold
-            lang={lang}
-            path="/me/results"
-            label={t("Results of all listings, last 12 weeks", "सभी प्रस्तावों के नतीजे, पिछले 12 सप्ताह")}
-          />
-        )}
-        <OfferList
-          key={query}
+        <ResultsFold
           lang={lang}
-          query={query}
-          filtered={Boolean(q || state)}
-          results={Boolean(features.data?.leads)}
+          path="/me/results"
+          label={t("Results of all listings, last 12 weeks", "सभी प्रस्तावों के नतीजे, पिछले 12 सप्ताह")}
         />
+        <OfferList key={query} lang={lang} query={query} filtered={Boolean(q || state)} />
       </div>
     </>
   );
@@ -139,10 +131,9 @@ interface ListProps {
   lang: Language;
   query: string;
   filtered: boolean;
-  results: boolean;
 }
 
-function OfferList({ lang, query, filtered, results }: ListProps) {
+function OfferList({ lang, query, filtered }: ListProps) {
   const t = pick(lang);
   const first = useLoad<Page<Row>>(`/me/offers?${query}`);
   const [added, setAdded] = useState<Row[]>([]);
@@ -227,7 +218,7 @@ function OfferList({ lang, query, filtered, results }: ListProps) {
                 <span className={ui.hidden}> {offer.typedAddress}</span>
               </button>
             )}
-            {results && offer.status !== "draft" && (
+            {offer.status !== "draft" && (
               <ResultsFold
                 lang={lang}
                 path={`/me/results/${offer.id}`}

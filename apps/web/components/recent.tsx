@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { api } from "@/lib/api";
 import { forgetRecent, recent, remember, type Seen } from "@/lib/recent";
 import type { Language } from "@/lib/site";
 import { pick } from "@/lib/text";
@@ -17,14 +16,7 @@ export function RememberSeen({ id, path, name }: Omit<Seen, "at">) {
 export function Recent({ lang }: { lang: Language }) {
   const t = pick(lang);
   const [items, setItems] = useState<Seen[]>([]);
-  useEffect(() => {
-    const seen = recent();
-    if (!seen.length) return;
-    api<{ recentlySeen: boolean }>("/features").then(
-      (features) => features.recentlySeen && setItems(seen),
-      () => {},
-    );
-  }, []);
+  useEffect(() => setItems(recent()), []);
   if (!items.length) return null;
   return (
     <section className={ui.section} aria-label={t("Seen lately", "हाल में देखी गई")}>

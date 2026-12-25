@@ -1,6 +1,5 @@
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { buildSearch } from "../src/clock.ts";
-import { switches } from "../src/settings.ts";
 import { type Client, startTest, type Test } from "./help.ts";
 import { maker } from "./make.ts";
 
@@ -265,24 +264,4 @@ test("property pages name the project page, and search engines get one address f
   await t.owner.query(`update property set details = details || '{"demonstration": true}' where id = $1`, [projectId]);
   expect(await listed("projects")).toEqual([]);
   await t.owner.query("update property set details = details - 'demonstration' where id = $1", [projectId]);
-
-  switches.projects = false;
-  try {
-    expect((await page(projectId)).project).toBeNull();
-    expect((await page(flat.propertyId)).project).toBeNull();
-    expect(await listed("projects")).toEqual([]);
-    expect(await listed("properties")).toContain(projectId);
-  } finally {
-    switches.projects = true;
-  }
-});
-
-test("with projects switched off the routes say so", async () => {
-  switches.projects = false;
-  try {
-    expect((await shown()).body.code).toBe("SWITCHED_OFF");
-    expect((await add("unit-types", type("Off"))).body.code).toBe("SWITCHED_OFF");
-  } finally {
-    switches.projects = true;
-  }
 });

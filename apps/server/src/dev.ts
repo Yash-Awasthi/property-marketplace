@@ -39,6 +39,7 @@ const env = {
   WORKER_DATABASE_URL: workerUrl,
   PORT: String(apiPort),
   SITE_URL: `http://localhost:${webPort}`,
+  SITE_NAME: process.env.SITE_NAME ?? "Naksha",
   API_URL: `http://127.0.0.1:${apiPort}`,
   FILES_DIR: files,
   STAFF_PASSKEY: process.env.STAFF_PASSKEY ?? "off",

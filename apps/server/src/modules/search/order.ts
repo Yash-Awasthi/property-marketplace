@@ -124,15 +124,3 @@ export function published(input: Filters): RawBuilder<unknown> {
       select *, row_number() over (order by ${input.near ? sql`score` : settled(sql`score`)} desc, id desc) as rank from scored
     )`;
 }
-
-/** Kept for one release behind the switch `publishedOrder`: only the latest confirmed are ranked. */
-export const before: RawBuilder<unknown> = sql`latest as (
-      select f.*,
-        (p.location_from = 'site_visit')::int + (select count(distinct v.kind) from offer o join verification v on ${speaksFor}
-          where o.property_id = f.id and o.status = 'live' and v.result = 'passed' and (v.expires_at is null or v.expires_at > now()))::int as checks,
-        (select count(*) from jsonb_object_keys(p.details)) as facts
-      from found f join property p on p.id = f.id
-      order by f.confirmed desc limit ${settings.searchMost}
-    ), ranked as (
-      select *, row_number() over (order by checks desc, confirmed desc, facts desc, id desc) as rank from latest
-    )`;

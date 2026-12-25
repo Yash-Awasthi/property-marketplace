@@ -149,18 +149,16 @@ export function post(url: string, secret: string, id: string, body: string) {
 async function collect(db: Db): Promise<void> {
   const since = sql`greatest(a.created_at, now() - make_interval(days => ${DAYS_BACK}))`;
   const open = sql`partner_address a join organisation g on g.id = a.organisation_id and g.closed_at is null`;
-  if (switches.leads) {
-    await sql`
-      insert into partner_event (address_id, kind, data)
-      select a.id, 'lead.created',
-        jsonb_build_object('leadId', c.id, 'listingId', o.id, 'reference', o.partner_reference)
-      from ${open}
-      join conversation c on c.organisation_id = a.organisation_id and c.created_at > ${since}
-      join offer o on o.id = c.offer_id
-      where a.ended_at is null and 'lead.created' = any(a.events) and not exists (
-        select 1 from partner_event e
-        where e.address_id = a.id and e.kind = 'lead.created' and e.data ->> 'leadId' = c.id::text)`.execute(db);
-  }
+  await sql`
+    insert into partner_event (address_id, kind, data)
+    select a.id, 'lead.created',
+      jsonb_build_object('leadId', c.id, 'listingId', o.id, 'reference', o.partner_reference)
+    from ${open}
+    join conversation c on c.organisation_id = a.organisation_id and c.created_at > ${since}
+    join offer o on o.id = c.offer_id
+    where a.ended_at is null and 'lead.created' = any(a.events) and not exists (
+      select 1 from partner_event e
+      where e.address_id = a.id and e.kind = 'lead.created' and e.data ->> 'leadId' = c.id::text)`.execute(db);
   await sql`
     insert into partner_event (address_id, kind, data)
     select a.id, 'listing.changed',
@@ -191,7 +189,7 @@ const claim = (db: Db) =>
 
 /** Run by the clock. No transaction is open while an address is asked. */
 export async function sendPartnerEvents(db: Db): Promise<void> {
-  if (!switches.partners || !switches.organisations) return;
+  if (!switches.partners) return;
   await collect(db);
   for (let sent = 0; sent < BATCH; sent++) {
     const event = await claim(db);

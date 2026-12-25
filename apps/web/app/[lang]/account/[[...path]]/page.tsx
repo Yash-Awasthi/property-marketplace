@@ -20,8 +20,6 @@ const SECTIONS: Record<
     name: [string, string];
     view: ComponentType<SectionProps>;
     one?: ComponentType<SectionProps>;
-    /** Shown while this part of the site is switched on. */
-    needs?: "offices" | "leads";
     /** Reached from the page of the office, not from the row of tabs. */
     within?: "office";
   }
@@ -39,7 +37,6 @@ const SECTIONS: Record<
   },
   leads: {
     name: ["Enquiries", "पूछताछ"],
-    needs: "leads",
     view: dynamic(() => import("../sections/leads").then((m) => m.Leads)),
   },
   visits: { name: ["Visits", "विज़िट"], view: dynamic(() => import("../sections/visits").then((m) => m.Visits)) },
@@ -63,7 +60,6 @@ const SECTIONS: Record<
   },
   office: {
     name: ["Office", "दफ़्तर"],
-    needs: "offices",
     view: dynamic(() => import("../sections/team").then((m) => m.Team)),
   },
   import: {
@@ -97,16 +93,13 @@ export default async function Account({ params }: PageProps<"/[lang]/account/[[.
   if (!(await cookies()).has("signed_in")) redirect(`/${lang}/sign-in?next=${encodeURIComponent(`/${lang}/${here}`)}`);
   const t = pick(lang);
   const [features, experts] = await Promise.all([
-    load<{ platformFee: boolean; advertising: boolean; offices: boolean; leads: boolean }>("/features", lang).catch(
-      () => null,
-    ),
+    load<{ platformFee: boolean; advertising: boolean }>("/features", lang).catch(() => null),
     load<{ states: string[] }>("/professionals", lang).catch(() => null),
   ]);
   const paid = features?.platformFee || features?.advertising;
   const shown = (key: string) => {
-    const { needs, within } = SECTIONS[key]!;
+    const { within } = SECTIONS[key]!;
     if (key === name) return true;
-    if (needs) return features?.[needs];
     if (key === "payments") return paid;
     return !within && (key !== "experts" || experts?.states.length);
   };

@@ -4,7 +4,6 @@ import { addDemo } from "../../src/demo.ts";
 import { env } from "../../src/env.ts";
 import { search } from "../../src/modules/search.ts";
 import { buildChanged, buildSearchRows, wordsOf } from "../../src/search-row.ts";
-import { switches } from "../../src/settings.ts";
 import { startTest, type Test } from "../help.ts";
 import { maker } from "../make.ts";
 import { DATABASE, PORT } from "../setup.ts";
@@ -76,91 +75,6 @@ test("a new price and the end of the last offer reach the row", async () => {
   await make.worker.transaction().execute((trx) => buildSearchRows(trx, []));
 });
 
-/** How many random changes the rows are compared after, and how many are made before each comparison. */
-const CHANGES = 10_000;
-const AT_ONCE = 500;
-
-/** The same changes in every run. */
-let state = 7;
-const random = (below: number) => {
-  state = (state * 48_271) % 2_147_483_647;
-  return state % below;
-};
-
-/** One change to what a row is made of. */
-const CHANGE = [
-  "update offer set price_paise = 100000 * (1 + $2) where id = $1",
-  "update offer set status = case status when 'live' then 'paused' else 'live' end::offer_status where id = $1 and status in ('live', 'paused') and $2 >= 0",
-  "update offer set availability_confirmed_at = now() - $2 * interval '1 minute' where id = $1",
-  "update offer set published_at = now() - $2 * interval '1 minute' where id = $1",
-  "update property set bedrooms = $2 % 6 where id = (select property_id from offer where id = $1)",
-  "update property set area_sqft = 300 + $2 where id = (select property_id from offer where id = $1)",
-  "update property set latitude = 21.2 + ($2 % 100) * 0.001 where id = (select property_id from offer where id = $1)",
-  `update offer set public_place_agreed_at = case when $2 % 2 = 0 then now() end,
-    public_place_text = case when $2 % 2 = 0 then 'yes' end where id = $1`,
-  "update offer set brokerage_paise = 1000 * ($2 % 2) where id = $1",
-  `update property set details = details || jsonb_build_object('furnishing', (array['none', 'part', 'full'])[1 + $2 % 3],
-    'floor', $2 % 14, 'parking', $2 % 2, 'bathrooms', $2 % 6, 'builtYear', 2000 + $2 % 27)
-    where id = (select property_id from offer where id = $1)`,
-];
-
-const SEARCHES: Record<string, string>[] = [
-  {},
-  { type: "home,flat", bedrooms: "2" },
-  { maxPrice: "300000000" },
-  { minPrice: "100000000", maxPrice: "400000000", seller: "owner" },
-  { seller: "builder" },
-  { minArea: "600", maxArea: "2000" },
-  { words: "shankar nagar" },
-  { near: "81.65,21.25", within: "6", maxPrice: "900000000" },
-  { box: "81.6,21.2,81.7,21.3" },
-  { intent: "rent", maxPrice: "2000000" },
-  { seller: "owner" },
-  { seller: "broker", furnishing: "part,full" },
-  { noBrokerage: "1" },
-  { noBrokerage: "1", seller: "owner", minPrice: "100000000" },
-  { beds: "2,5", bathrooms: "2", floor: "low,middle", parking: "1" },
-  { age: "10", since: "1", stage: "ready" },
-];
-const SORTS_ASKED = ["best", "newest", "price_low", "price_high", "area_low", "area_high"];
-
-/** Everything a search answers, from the live query and from the rows. */
-async function both(query: Record<string, string>) {
-  const answers = [];
-  for (const fromRows of [false, true]) {
-    switches.searchRows = fromRows;
-    const found = (await t.client().get(`/search?${new URLSearchParams(query)}`)).body;
-    const map = (
-      await t.client().get(`/search/map?${new URLSearchParams({ box: "81.5,21.1,81.8,21.4", ...query, zoom: "14" })}`)
-    ).body;
-    const points = map.items.map((item: { latitude: number; longitude: number }) => ({
-      ...item,
-      latitude: item.latitude.toFixed(6),
-      longitude: item.longitude.toFixed(6),
-    }));
-    points.sort((a: object, b: object) => JSON.stringify(a).localeCompare(JSON.stringify(b)));
-    answers.push({ items: found.items, total: found.total, relax: found.relax, points });
-  }
-  switches.searchRows = true;
-  return answers as [(typeof answers)[number], (typeof answers)[number]];
-}
-
-test("the rows answer as the live search does after many random changes", { timeout: 600_000 }, async () => {
-  await rebuildSearch(make.worker);
-  const offers = (await t.owner.query("select id from offer where status = 'live' order by id")).rows;
-  for (let done = 0; done < CHANGES; done += AT_ONCE) {
-    for (let n = 0; n < AT_ONCE; n++) {
-      await t.owner.query(CHANGE[random(CHANGE.length)]!, [offers[random(offers.length)]!.id, random(5000)]);
-    }
-    await buildSearch(make.worker, 60_000);
-    const sort = SORTS_ASKED[(done / AT_ONCE) % SORTS_ASKED.length]!;
-    for (const query of SEARCHES) {
-      const [live, rows] = await both({ ...query, sort });
-      expect(rows, JSON.stringify({ ...query, sort })).toEqual(live);
-    }
-  }
-});
-
 test("the link of a map group lists what the group counts", async () => {
   const { items } = (await t.client().get("/search/map?box=81.5,21.1,81.8,21.4&zoom=11")).body;
   for (const group of items) {
@@ -169,9 +83,6 @@ test("the link of a map group lists what the group counts", async () => {
 });
 
 test("when nothing fits, the filter that removes the most is named", async () => {
-  // The random changes before may have paused every home.
-  await t.owner.query("update offer set status = 'live' where status = 'paused'");
-  await empty();
   const { body } = await t.client().get("/search?maxPrice=1&type=home");
   expect(body).toMatchObject({ total: 0, relax: { filter: "maxPrice" } });
   expect((await t.client().get("/search?words=zzzz")).body).toMatchObject({ total: 0, relax: { filter: "words" } });
@@ -191,6 +102,7 @@ test("the daily build of all rows names what was wrong and removes what should n
   await make.verify(seller);
   const wrong = await make.live(seller);
   const gone = await make.live(seller);
+  await rebuildSearch(make.worker);
   await buildSearch(make.worker);
   await t.owner.query("update search_row set low = low - 1 where property_id = $1", [wrong.propertyId]);
   await t.owner.query("update offer set status = 'paused' where id = $1", [gone.offerId]);

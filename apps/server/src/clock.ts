@@ -26,7 +26,7 @@ import { applyStateRules } from "./clock/states.ts";
 import { publishTrustReport } from "./clock/trust-report.ts";
 import { remindVisits } from "./clock/visits.ts";
 import { makeCopies } from "./data-copy.ts";
-import { type Db, sql } from "./db.ts";
+import { sql } from "./db.ts";
 import { runImports } from "./modules/bulk-import.ts";
 import { askWaiting } from "./modules/identity-check.ts";
 import { countAnswers, remindLeads } from "./modules/leads.ts";
@@ -124,15 +124,14 @@ export const TASKS: readonly Task[] = [
     every: 24 * HOUR,
     limit: 900,
     run: findLinkedAccounts,
-    on: () => switches.linkedAccounts,
   },
   { name: "imports", every: 15, limit: 600, run: runImports, on: () => switches.bulkImport },
-  { name: "lead-reminders", every: 60, limit: 60, run: remindLeads, on: () => switches.leads },
-  { name: "seller-answers", every: 24 * HOUR, limit: 600, run: countAnswers, on: () => switches.leads },
+  { name: "lead-reminders", every: 60, limit: 60, run: remindLeads },
+  { name: "seller-answers", every: 24 * HOUR, limit: 600, run: countAnswers },
   { name: "trust-report", every: HOUR, limit: 300, run: publishTrustReport, on: () => switches.jobTrustReport },
   { name: "identity-answers", every: 300, limit: 600, run: askWaiting, on: () => switches.identitySupplier },
   { name: "registers", every: HOUR, limit: 900, run: lookAtRegisters, on: () => switches.registers },
-  { name: "figures", every: 24 * HOUR, limit: 1800, run: countMonths, on: () => switches.figures },
+  { name: "figures", every: 24 * HOUR, limit: 1800, run: countMonths },
   { name: "partner-events", every: 15, limit: 600, run: sendPartnerEvents, on: () => switches.partners },
   // Also with the switch off, for calls that are going on.
   { name: "phone-calls", every: 5, limit: 120, run: watchPhoneCalls },
@@ -144,18 +143,3 @@ export const TASKS: readonly Task[] = [
   },
   { name: "on-call", every: 60, limit: 60, run: (db) => warnOnCall(db) },
 ];
-
-/** All tasks in one row, the way before each had its own times. One failing task does not stop the others. */
-export async function tick(db: Db, hourly: boolean): Promise<void> {
-  const failures: unknown[] = [];
-  for (const task of TASKS) {
-    if ((task.every >= HOUR && !hourly) || task.on?.() === false) continue;
-    try {
-      await task.run(db);
-    } catch (error) {
-      console.error(`task ${task.name} failed`, error);
-      failures.push(error);
-    }
-  }
-  if (failures.length) throw new AggregateError(failures, `${failures.length} tasks failed`);
-}

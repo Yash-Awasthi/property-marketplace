@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { PHASE_PRODUCTION_SERVER } from "next/constants";
 
 const API_URL = process.env.API_URL ?? "http://127.0.0.1:4320";
 // The paid map is on only with both. The browser sees the key, so the supplier limits it to our addresses.
@@ -49,4 +50,11 @@ const config: NextConfig = {
   ],
 };
 
-export default config;
+/** A real site must not start as localhost under the working name. Building needs neither. */
+export default function load(phase: string): NextConfig {
+  const missing = ["SITE_URL", "SITE_NAME"].filter((name) => !process.env[name]);
+  if (phase === PHASE_PRODUCTION_SERVER && process.env.NODE_ENV === "production" && missing.length) {
+    throw new Error(`Set ${missing.join(" and ")} before the website starts`);
+  }
+  return config;
+}

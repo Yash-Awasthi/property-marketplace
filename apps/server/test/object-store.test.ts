@@ -138,7 +138,7 @@ test("a signed address takes one part of the exact size for a short time", async
   expect(fake.closed.get("incoming/two")!.body.equals(data)).toBe(true);
 });
 
-test("half of the store settings does not start in production", () => {
+test("production does not start without all of the store settings", () => {
   const set = readSettings({ NODE_ENV: "test" });
   const complaints = (more: object) => problemsIn({ ...set, ...more }).filter((line) => /STORE_|EDGE_/.test(line));
   const all = {
@@ -151,14 +151,14 @@ test("half of the store settings does not start in production", () => {
     STORE_PRIVATE_SECRET: "b",
     STORE_PUBLIC_URL: PUBLIC,
   };
-  expect(complaints({})).toEqual([]);
-  expect(complaints(all)).toEqual([]);
-  expect(complaints({ ...all, STORE_PRIVATE_SECRET: undefined })).toEqual([
-    "STORE_PRIVATE_SECRET: all STORE_ settings or none",
+  const edge = { EDGE_PURGE_URL: "https://edge.example.in", EDGE_PURGE_SECRET: "e".repeat(24) };
+  expect(complaints({ ...all, ...edge })).toEqual([]);
+  expect(complaints({ ...all, ...edge, STORE_PRIVATE_SECRET: undefined })).toEqual([
+    "STORE_PRIVATE_SECRET: all STORE_ settings",
   ]);
-  expect(complaints({ ...all, STORE_PRIVATE_BUCKET: "open" })).toHaveLength(1);
-  expect(complaints({ ...all, STORE_PRIVATE_KEY_ID: "1" })).toHaveLength(1);
-  expect(complaints({ EDGE_PURGE_URL: "https://edge.example.in" })).toHaveLength(1);
+  expect(complaints({ ...all, ...edge, STORE_PRIVATE_BUCKET: "open" })).toHaveLength(1);
+  expect(complaints({ ...all, ...edge, STORE_PRIVATE_KEY_ID: "1" })).toHaveLength(1);
+  expect(complaints({ ...all, EDGE_PURGE_URL: "https://edge.example.in" })).toHaveLength(1);
 });
 
 async function seller(name: string) {

@@ -161,6 +161,12 @@ const production = {
   METRICS_TOKEN: "m".repeat(24),
   TURN_SECRET: "t".repeat(16),
   MAP_KEY: "k",
+  REFRESH_SECRET: "r".repeat(24),
+  EDGE_PURGE_SECRET: "e".repeat(24),
+  STORE_PUBLIC_KEY_ID: "1",
+  STORE_PUBLIC_SECRET: "a",
+  STORE_PRIVATE_KEY_ID: "2",
+  STORE_PRIVATE_SECRET: "b",
   SMS_PROVIDER: "http",
   SMS_URL: "https://sms.example/send",
 };

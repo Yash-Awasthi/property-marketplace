@@ -46,7 +46,7 @@ const schema = z.object({
   /** How many proxies of ours stand in front. 0 believes no forwarded address. */
   PROXY_HOPS: z.coerce.number().int().min(0).default(0),
   SITE_URL: z.url().default("http://localhost:4310"),
-  SITE_NAME: z.string().default("Naksha"),
+  SITE_NAME: z.string().optional(),
   /** Where the worker reaches each website server inside our own network, with commas between, and the secret both know. Without them pages end by time only. */
   WEB_ADDRESS: list.pipe(z.array(z.url())).default([]),
   REFRESH_SECRET: z.string().min(24).optional(),
@@ -55,7 +55,7 @@ const schema = z.object({
   /** Lets anyone read the last code sent to a number. */
   DEV_INBOX: z.enum(["on", "off"]).default("off"),
   /** The paid map and our key for it. */
-  MAP_SUPPLIER: z.enum(["mappls", "google"]).optional(),
+  MAP_SUPPLIER: z.enum(["mappls"]).optional(),
   MAP_KEY: z.string().optional(),
   /** Browser notices are free, but need a pair of keys made once: pnpm --filter server manage keys */
   PUSH_PUBLIC_KEY: z.string().optional(),
@@ -94,9 +94,9 @@ const schema = z.object({
   EDGE_PURGE_SECRET: z.string().min(24).optional(),
   /** Looks for phone numbers inside photos. Slow, so most tests switch it off. */
   READ_PICTURES: z.enum(["on", "off"]).default("on"),
-  /** Our own ClamAV as host:port. Without it nothing is scanned, so production needs it. */
   /** The ffmpeg of this server. Without it videos keep to MP4 with H.264. */
   VIDEO_CONVERTER: z.string().optional(),
+  /** Our own ClamAV as host:port. Without it nothing is scanned, so production needs it. */
   CLAMAV: z
     .string()
     .regex(/^[^:\s]+:\d+$/)
@@ -130,6 +130,9 @@ const schema = z.object({
   /** Our own call relay. The secret is shared with it and never leaves the server. */
   TURN_URLS: list.default([]),
   TURN_SECRET: z.string().min(16).optional(),
+  /** Both are read in settings.ts. They are here for what production asks of them. */
+  SWITCHES: z.string().optional(),
+  DELETE_FROM: z.string().optional(),
 });
 
 /** A folder of its own, and on another disk when both are already there. */
@@ -157,23 +160,22 @@ const STORE_NAMES = [
 
 function storeProblems(value: z.infer<typeof schema>): [boolean, string, string][] {
   const unset = STORE_NAMES.filter((name) => !value[name]);
-  const used = unset.length < STORE_NAMES.length;
   const secure = (url?: string) => !url || url.startsWith("https:");
   return [
-    [used && unset.length > 0, unset.join(", "), "all STORE_ settings or none"],
+    [unset.length > 0, unset.join(", "), "all STORE_ settings"],
     [!secure(value.STORE_ENDPOINT), "STORE_ENDPOINT", "an https address"],
     [!secure(value.STORE_PUBLIC_URL), "STORE_PUBLIC_URL", "an https address"],
     [
-      used && !unset.length && value.STORE_PUBLIC_BUCKET === value.STORE_PRIVATE_BUCKET,
+      !unset.length && value.STORE_PUBLIC_BUCKET === value.STORE_PRIVATE_BUCKET,
       "STORE_PRIVATE_BUCKET",
       "another bucket than the public one",
     ],
     [
-      used && !unset.length && value.STORE_PUBLIC_KEY_ID === value.STORE_PRIVATE_KEY_ID,
+      !unset.length && value.STORE_PUBLIC_KEY_ID === value.STORE_PRIVATE_KEY_ID,
       "STORE_PRIVATE_KEY_ID",
       "another key than the public one",
     ],
-    [!value.EDGE_PURGE_URL !== !value.EDGE_PURGE_SECRET, "EDGE_PURGE_URL and EDGE_PURGE_SECRET", "both or neither"],
+    [!(value.EDGE_PURGE_URL && value.EDGE_PURGE_SECRET), "EDGE_PURGE_URL and EDGE_PURGE_SECRET", "both set"],
     [!secure(value.EDGE_PURGE_URL), "EDGE_PURGE_URL", "an https address"],
   ];
 }
@@ -185,6 +187,7 @@ export function problemsIn(value: z.infer<typeof schema>): string[] {
       ? smsNeeded(value.SMS_BY_EMAIL, value.ALERT_CONTACT).filter((name) => !value.SMS_TEMPLATES[name])
       : [];
   const alertByPhone = !!value.ALERT_CONTACT && !value.ALERT_CONTACT.includes("@");
+  const callsOn = !value.SWITCHES?.split(",").some((part) => part.replaceAll(" ", "") === "calls=off");
   const found: [boolean, string, string][] = [
     [value.SMS_PROVIDER === "inbox", "SMS_PROVIDER", "http or off"],
     [value.EMAIL_PROVIDER === "inbox", "EMAIL_PROVIDER", "smtp or off"],
@@ -218,19 +221,26 @@ export function problemsIn(value: z.infer<typeof schema>): string[] {
     [!(value.BACKUP_DIR && value.BACKUP_PUBLIC_KEY), "BACKUP_DIR and BACKUP_PUBLIC_KEY", "both set"],
     [!!value.BACKUP_DIR && !apart(value.BACKUP_DIR, value.FILES_DIR), "BACKUP_DIR", "another disk than FILES_DIR"],
     [!value.METRICS_TOKEN, "METRICS_TOKEN", "a secret of 24 characters or more"],
-    [!value.MAP_SUPPLIER, "MAP_SUPPLIER", "mappls or google"],
+    [!value.MAP_SUPPLIER, "MAP_SUPPLIER", "mappls"],
     [!value.MAP_KEY, "MAP_KEY", "the key from the map supplier"],
     [!value.ALERT_CONTACT, "ALERT_CONTACT", "who hears about faults"],
     [alertByPhone && value.SMS_PROVIDER === "off", "ALERT_CONTACT", "an address on a channel that is on"],
     [value.TURN_URLS.length > 0 && !value.TURN_SECRET, "TURN_SECRET", "the secret shared with the relay"],
     [!value.SITE_URL.startsWith("https:"), "SITE_URL", "an https address"],
+    [!value.SITE_NAME, "SITE_NAME", "the name of the site"],
+    [!value.GRIEVANCE_OFFICER, "GRIEVANCE_OFFICER", "who is named for complaints"],
+    [!value.REFRESH_SECRET, "REFRESH_SECRET", "a secret of 24 characters or more"],
+    [callsOn && !value.TURN_URLS.length, "TURN_URLS", "our own call relay, while calls are on"],
+    [!value.DELETE_FROM, "DELETE_FROM", "all, a list of tables, or none"],
     ...storeProblems(value),
   ];
   return found.filter(([bad]) => bad).map(([, name, expected]) => `${name}: ${expected}`);
 }
 
 /** Reads the settings, or names every one that is wrong. An empty value counts as not set. */
-export function readSettings(source: Record<string, string | undefined>): z.infer<typeof schema> {
+export function readSettings(
+  source: Record<string, string | undefined>,
+): z.infer<typeof schema> & { SITE_NAME: string } {
   const given = Object.fromEntries(Object.entries(source).filter(([, value]) => value));
   let read = schema.safeParse(given);
   const wrong: string[] = [];
@@ -253,7 +263,7 @@ export function readSettings(source: Record<string, string | undefined>): z.infe
   if (!data.PUSH_PUBLIC_KEY || !data.PUSH_PRIVATE_KEY) {
     data.PUSH_PUBLIC_KEY = data.PUSH_PRIVATE_KEY = undefined;
   }
-  return data;
+  return { ...data, SITE_NAME: data.SITE_NAME ?? "Naksha" };
 }
 
 /** Said at the start, so nobody is surprised that one way of signing in is closed. */

@@ -394,12 +394,10 @@ function TeamSignIn({ lang }: { lang: Language }) {
 
 export function Partners({ lang }: SectionProps) {
   const t = pick(lang);
-  const { data, error, reload } = useLoad<{ partners: boolean; offices: boolean }>("/features");
-  const office = useLoad<{ office: object | null; me?: { role: string } }>(
-    data?.partners && data.offices ? "/office" : null,
-  );
+  const { data, error, reload } = useLoad<{ partners: boolean }>("/features");
+  const office = useLoad<{ office: object | null; me?: { role: string } }>(data?.partners ? "/office" : null);
   if (!data) return <Waiting error={error} lang={lang} retry={reload} />;
-  const open = data.partners && data.offices;
+  const open = data.partners;
   if (open && !office.data) return <Waiting error={office.error} lang={lang} retry={office.reload} />;
   const role = office.data?.me?.role;
   return (

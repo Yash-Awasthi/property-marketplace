@@ -2,7 +2,7 @@ import { afterAll, beforeAll, expect, test } from "vitest";
 import { rebuildSearch } from "../../src/clock.ts";
 import { addDemo } from "../../src/demo.ts";
 import { env } from "../../src/env.ts";
-import { filtersOff, switches } from "../../src/settings.ts";
+import { filtersOff } from "../../src/settings.ts";
 import { startTest, type Test } from "../help.ts";
 import { maker } from "../make.ts";
 import { DATABASE, PORT } from "../setup.ts";
@@ -39,7 +39,6 @@ beforeAll(async () => {
   await rebuildSearch(make.worker);
 });
 afterAll(async () => {
-  switches.searchRows = true;
   filtersOff.clear();
   await make.stop();
   await t.stop();
@@ -62,25 +61,15 @@ const SEARCHES: Record<string, string>[] = [
   { box: "81.4,21.0,81.9,21.5", age: "20", floor: "ground,low" },
 ];
 
-test("each number is what the search with that choice finds, from the rows and live", async () => {
+test("each number is what the search with that choice finds", async () => {
   for (const filters of SEARCHES) {
-    const answers = [];
-    for (const fromRows of [true, false]) {
-      switches.searchRows = fromRows;
-      const found = await counts(filters);
-      for (const [facet, choices] of Object.entries(found)) {
-        for (const [choice, count] of Object.entries(choices)) {
-          const { total } = await get("/search", { ...filters, [facet]: choice, limit: "1" });
-          expect(count, JSON.stringify({ fromRows, ...filters, [facet]: choice })).toBe(total);
-        }
+    for (const [facet, choices] of Object.entries(await counts(filters))) {
+      for (const [choice, count] of Object.entries(choices)) {
+        const { total } = await get("/search", { ...filters, [facet]: choice, limit: "1" });
+        expect(count, JSON.stringify({ ...filters, [facet]: choice })).toBe(total);
       }
-      answers.push(found);
-    }
-    for (const facet of Object.keys(answers[1]!)) {
-      expect({ ...filters, [facet]: answers[0]![facet] }).toEqual({ ...filters, [facet]: answers[1]![facet] });
     }
   }
-  switches.searchRows = true;
 });
 
 test("something is found and something left out by every choice", async () => {

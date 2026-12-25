@@ -11,7 +11,7 @@ import { boundaryDiffers, findPlace, kmOutside } from "./matching.ts";
 import { numberKey } from "./names.ts";
 import { notify } from "./notify.ts";
 import { publicChanged } from "./public-change.ts";
-import { LAND, settings, switches } from "./settings.ts";
+import { LAND, settings } from "./settings.ts";
 import { rulesFor, type StateRules } from "./state-rules.ts";
 import { publicTextProblems } from "./words.ts";
 
@@ -500,7 +500,7 @@ async function evaluate(trx: Trx, offerId: string, spread = true): Promise<Offer
       old?.decidedBy &&
       // An earlier yes says nothing about a new dispute. A no is the answer to it.
       !(kind === "dispute" && offer.propertyStatus === "frozen" && old.result !== "failed") &&
-      (!switches.checkFingerprints || !old.evidence || !evidence || evidence.equals(old.evidence));
+      (!old.evidence || !evidence || evidence.equals(old.evidence));
     if (kept) results[kind] = { ...results[kind], result: old.result, reason: old.reason };
     return {
       offerId: offer.id,

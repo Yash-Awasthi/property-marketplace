@@ -3,7 +3,7 @@ import { afterAll, beforeAll, expect, test } from "vitest";
 import { connect, type Db } from "../src/db.ts";
 import { env } from "../src/env.ts";
 import { countAnswers, remindLeads } from "../src/modules/leads.ts";
-import { settings, switches } from "../src/settings.ts";
+import { settings } from "../src/settings.ts";
 import { type Client, startTest, type Test } from "./help.ts";
 import { maker } from "./make.ts";
 
@@ -211,16 +211,5 @@ test("the time to the first answer is counted and shown only when good", async (
     expect(await shown()).toEqual({ page: null, beside: null });
   } finally {
     Object.assign(settings.answers, { leastEnquiries: least });
-  }
-});
-
-test("switched off, chats work as before and the routes are closed", async () => {
-  Object.assign(switches, { leads: false });
-  try {
-    expect((await owner.get("/leads")).body.code).toBe("SWITCHED_OFF");
-    expect((await owner.get("/me/results")).body.code).toBe("SWITCHED_OFF");
-    expect((await write(other, otherChat, "Still there?")).status).toBe(201);
-  } finally {
-    Object.assign(switches, { leads: true });
   }
 });
