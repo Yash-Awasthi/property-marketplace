@@ -1,5 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
+import { asSystem, bySystem } from "../acting.ts";
 import { type Db, sql } from "../db.ts";
 import { AppError } from "../errors.ts";
 import { metresBetween } from "../geo.ts";
@@ -11,7 +12,7 @@ import { countViews, writeViews } from "../views.ts";
 import { shownProperty, visibility } from "../visibility.ts";
 
 /** Approved sellers. Order: number of checks passed, then latest confirmation. Payment has no effect. */
-export async function sellersOf(db: Db, propertyId: string) {
+export const sellersOf = bySystem(async (db: Db, propertyId: string) => {
   const property = await db
     .selectFrom("property")
     .where("id", "=", propertyId)
@@ -81,7 +82,7 @@ export async function sellersOf(db: Db, propertyId: string) {
     row.checks.length + row.authority.length + (row.liveVideoAt ? 1 : 0) + (row.siteVisit ? 1 : 0);
   const fresh = (row: (typeof offers)[number]) => row.availabilityConfirmedAt?.getTime() ?? 0;
   return offers.sort((a, b) => strength(b) - strength(a) || fresh(b) - fresh(a));
-}
+});
 
 interface Check {
   kind: string;
@@ -178,12 +179,15 @@ export async function properties(app: FastifyInstance) {
       seen.add(key);
       return [file];
     });
-    const keys = await db
-      .selectFrom("propertyIdentity")
-      .where("propertyId", "=", id)
-      .where("kind", "in", ["ulpin", "rera_project"])
-      .select(["kind", "key"])
-      .execute();
+    // These two numbers are public, the others are for staff.
+    const keys = await asSystem(() =>
+      db
+        .selectFrom("propertyIdentity")
+        .where("propertyId", "=", id)
+        .where("kind", "in", ["ulpin", "rera_project"])
+        .select(["kind", "key"])
+        .execute(),
+    );
     const set = await db.transaction().execute((trx) => rulesFor(trx, property.stateCode));
 
     countViews(request, sellers);
@@ -323,12 +327,14 @@ export async function properties(app: FastifyInstance) {
     signedIn(request);
     const { id } = idParam.parse(request.params);
     if ((await shownProperty(db, id)).page === "closed") return { record: null, certified: false };
-    const record = await db
-      .selectFrom("landRecord")
-      .where("propertyId", "=", id)
-      .orderBy("fetchedAt", "desc")
-      .select(["source", "isCertified", "record", "fetchedAt"])
-      .executeTakeFirst();
+    const record = await asSystem(() =>
+      db
+        .selectFrom("landRecord")
+        .where("propertyId", "=", id)
+        .orderBy("fetchedAt", "desc")
+        .select(["source", "isCertified", "record", "fetchedAt"])
+        .executeTakeFirst(),
+    );
     return { record: record ?? null, certified: false };
   });
 

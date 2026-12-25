@@ -1,16 +1,23 @@
 [Unit]
 Description=Marketplace website
-After=network-online.target marketplace-api.service
+After=network-online.target caddy.service
+StartLimitIntervalSec=0
 
 [Service]
 User=marketplace
 WorkingDirectory=/srv/marketplace/apps/web
-# The website gets no secret and no database address.
+# The website gets no database address and none of the server's keys.
+# web.env (only root reads it) holds SITE_URL, SITE_NAME and what the build also needs.
 # The two providers are named as in site.env, so that the sign-in page offers only what works.
-Environment=NODE_ENV=production SITE_URL=https://example.in SITE_NAME=Naksha API_URL=http://127.0.0.1:4320 SMS_PROVIDER=http EMAIL_PROVIDER=smtp
+Environment=NODE_ENV=production API_URL=http://127.0.0.1:4300
+EnvironmentFile=/etc/marketplace/web.env
 ExecStart=/usr/bin/node node_modules/next/dist/bin/next start --port 4311 --hostname 127.0.0.1
 Restart=always
 RestartSec=2
+MemoryHigh=1G
+MemoryMax=1536M
+LimitNOFILE=65535
+TasksMax=256
 NoNewPrivileges=yes
 ProtectSystem=strict
 ProtectHome=yes
