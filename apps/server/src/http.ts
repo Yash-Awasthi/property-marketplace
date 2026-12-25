@@ -5,6 +5,7 @@ import cookie from "@fastify/cookie";
 import websocket from "@fastify/websocket";
 import Fastify, { type FastifyInstance, type FastifyRequest, type FastifyServerOptions } from "fastify";
 import { z } from "zod";
+import { actFor, asRequest } from "./acting.ts";
 import { sha256 } from "./crypto.ts";
 import { asAccount, type Db, now, sql, type Trx } from "./db.ts";
 import type { RoleName } from "./db-types.ts";
@@ -93,6 +94,8 @@ export function buildHttp(db: Db): FastifyInstance {
   app.register(cookie);
   app.register(websocket, { options: { maxPayload: 64 * 1024 } });
 
+  // Runs first and wraps the rest of the request, so every later query knows whom it is for.
+  app.addHook("onRequest", (_request, _reply, done) => asRequest(done));
   app.addHook("onRequest", async (request, reply) => {
     reply.header("cache-control", "no-store").header("x-content-type-options", "nosniff");
     // Browsers always name the origin of a change or a socket, so another site cannot act for a signed-in person.
@@ -102,6 +105,7 @@ export function buildHttp(db: Db): FastifyInstance {
     const { url = "", config } = request.routeOptions;
     if (QUIET.test(url)) return;
     const person = await findPerson(db, request.cookies[SESSION_COOKIE]);
+    actFor(person?.id);
     const refused = person && refusal(person.state, ruleFor(request.method, url, config.who));
     if (refused === "APPEAL_ONLY") request.appealOnly = true;
     else if (refused) throw new AppError(refused, { extra: { state: person.state } });
