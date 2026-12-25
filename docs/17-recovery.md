@@ -115,7 +115,7 @@ Bring a copy of the database back to the minute before, somewhere else, and copy
 
 ## A bad migration
 
-`release.sh` refuses a migration that drops or renames, unless somebody allowed it by hand.
+`release.sh` refuses a migration that drops, renames, deletes or rewrites rows, replaces a function or runs a `do` block, unless somebody allowed it by hand.
 
 1. `deploy/roll-back.sh` brings back the program. The database stays as it is.
 2. If the data is right and only the program was wrong, you are done.

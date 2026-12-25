@@ -127,7 +127,7 @@ build() {
   set -a
   . /etc/marketplace/web.env
   set +a
-  pnpm --filter web build
+  API_URL=http://127.0.0.1:4300 pnpm --filter web build
   chown -R marketplace: apps/web/.next
   rm "/root/release-$id.tar.gz"
 }
@@ -136,7 +136,8 @@ build() {
 takes_away() {
   sed 's/--.*//' "$1" | tr '\n\t\r' '   ' | tr '[:upper:]' '[:lower:]' |
     sed -E 's/, *add /; alter table x add /g; s/is not null//g' | tr ';' '\n' |
-    awk '/(^| )(drop|rename) / || /set not null/ || /^ *alter table .* alter (column )?[^ ]+ (set data )?type / { print; next }
+    awk '/(^| )(drop|rename) / || /(^| )delete from / || /^ *(truncate|update|create or replace|do [$]) ?/ ||
+         /set not null/ || /^ *alter table .* alter (column )?[^ ]+ (set data )?type / { print; next }
          /^ *alter table .* add .*not null/ && !/default/ { print }'
 }
 
