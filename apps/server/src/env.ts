@@ -37,6 +37,8 @@ const schema = z.object({
    */
   POOL_DATABASE_URL: z.string().optional(),
   WORKER_POOL_DATABASE_URL: z.string().optional(),
+  /** The same login on a copy of the database that follows the main one, for public pages. */
+  READ_DATABASE_URL: z.string().optional(),
   /** "media" does only the heavy work on files. "send" does everything else and the clock. */
   WORKER_PART: z.enum(["all", "send", "media"]).default("all"),
   PORT: z.coerce.number().default(4320),

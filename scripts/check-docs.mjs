@@ -21,7 +21,7 @@ function tables() {
   const kinds = new Map();
   for (const file of files("database/", ".sql").filter((name) => /^\d{3}_/.test(name))) {
     const sql = read(`database/${file}`).replace(/--[^\n]*/g, "");
-    for (const [, name] of sql.matchAll(/^create table (\w+)/gm)) kinds.set(name, "");
+    for (const [, name] of sql.matchAll(/^create table (\w+)\b(?!\.)/gm)) kinds.set(name, "");
     for (const [, name] of sql.matchAll(/^drop table (?:if exists )?(\w+)/gm)) kinds.delete(name);
     if (file.startsWith("020_")) {
       // The rules are made in loops over these names.

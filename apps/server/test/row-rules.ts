@@ -8,7 +8,7 @@ export const STAFF = randomUUID();
 export async function tablesByKind(owner: pg.ClientBase | pg.Pool) {
   const { rows } = await owner.query<{ name: string; kind: string; rules: boolean }>(
     `select relname as name, coalesce(obj_description(oid, 'pg_class'), 'none') as kind, relrowsecurity as rules
-     from pg_class where relnamespace = 'public'::regnamespace and relkind = 'r' order by relname`,
+     from pg_class where relnamespace = 'public'::regnamespace and relkind in ('r', 'p') order by relname`,
   );
   return rows;
 }
