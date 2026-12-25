@@ -28,10 +28,17 @@ create trigger review_reply_only before update on review for each row
     and to_jsonb(old) - 'reply' is distinct from to_jsonb(new) - 'reply')
   execute function review_reply_only();
 
--- A sold home leaves the search at once, not when the worker next runs.
+-- A sold home leaves the search at once, not when the worker next runs. The worker still has to hear that one left.
+alter table search_change add column gone boolean not null default false;
+
 create or replace function mark_search(ids uuid[]) returns void
 language sql security definer set search_path = public as $$
-  insert into search_change (property_id) select distinct id from unnest(ids) as id where id is not null;
-  delete from search_row s where s.property_id = any(ids) and not exists (
-    select 1 from offer o where o.property_id = s.property_id and o.intent = s.intent and o.status = 'live');
+  with removed as (
+    delete from search_row s where s.property_id = any(ids) and not exists (
+      select 1 from offer o where o.property_id = s.property_id and o.intent = s.intent and o.status = 'live')
+    returning s.property_id
+  )
+  insert into search_change (property_id, gone)
+    select distinct id, exists (select 1 from removed r where r.property_id = id)
+    from unnest(ids) as id where id is not null;
 $$;

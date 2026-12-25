@@ -1229,6 +1229,7 @@ export interface SchemaMigration {
 
 export interface SearchChange {
   changedAt: Generated<Timestamp>;
+  gone: Generated<boolean>;
   id: Generated<number>;
   propertyId: string;
 }

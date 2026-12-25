@@ -84,8 +84,8 @@ export function openCopy(
 
 /**
  * Waits until every copy has what the main database has now. The website reads a page again right after it
- * is told of a change, and would keep the old one if a copy still had it. Goes on after a few seconds:
- * a copy that far behind is not read anyway.
+ * is told of a change, and would keep the old one if a copy still had it. Throws after a few seconds, so that
+ * whoever has to tell it comes again.
  */
 export async function copiesCaughtUp(db: Db): Promise<void> {
   const { rows } = await sql<{ here: string }>`select pg_current_wal_lsn()::text as here`.execute(db);
@@ -96,4 +96,5 @@ export async function copiesCaughtUp(db: Db): Promise<void> {
     if (!late[0]!.late) return;
     await new Promise((done) => setTimeout(done, 100));
   }
+  throw new Error("a read copy is still behind");
 }

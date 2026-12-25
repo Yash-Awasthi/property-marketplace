@@ -1,4 +1,4 @@
-import { lock, sql, type Trx } from "./db.ts";
+import { sql, type Trx } from "./db.ts";
 import type { OfferIntent } from "./db-types.ts";
 import {
   and,
@@ -12,7 +12,7 @@ import {
   withTimes,
 } from "./modules/search.ts";
 import { soundKey } from "./names.ts";
-import { publicChanged } from "./public-change.ts";
+import { rowsChanged } from "./public-change.ts";
 
 const INTENTS = ["sale", "rent"] as const;
 const ROLES = ["owner", "representative", "broker", "builder"] as const;
@@ -91,11 +91,23 @@ async function factsOf(trx: Trx, ids: string[], intent: OfferIntent) {
   return rows;
 }
 
+/** One build of a property at a time: of two at once the one that read first could save last. All take them in one order. */
+export const lockRows = (trx: Trx, ids: string[]) =>
+  sql`select pg_advisory_xact_lock(hashtextextended('search_row|' || id, 0))
+    from unnest(${[...ids].sort()}::text[]) as id`.execute(trx);
+
+/** Which of these properties the lists show now. A frozen one is not featured. */
+async function listed(trx: Trx, ids: string[]): Promise<Set<string>> {
+  const { rows } = await sql<{ mark: string }>`
+    select concat_ws('|', property_id, intent, frozen) as mark from search_row
+    where property_id = any(${ids}::uuid[])`.execute(trx);
+  return new Set(rows.map((row) => row.mark));
+}
+
 /** Builds the rows of these properties again, and removes those that are no longer public. */
 export async function buildSearchRows(trx: Trx, ids: string[]): Promise<void> {
   if (!ids.length) return;
-  // Of two builds at once the one that read first could save last.
-  await lock(trx, "search_rows");
+  await lockRows(trx, ids);
   for (const intent of INTENTS) {
     const rows = await factsOf(trx, ids, intent);
     const ready = rows.map(({ placeNames, builders, typedAddress, projectName, ...row }) => ({
@@ -148,13 +160,17 @@ export async function buildSearchRows(trx: Trx, ids: string[]): Promise<void> {
 
 /** Takes the oldest changes from the list and builds their rows. Returns how many changes it took. */
 export async function buildChanged(trx: Trx, most: number): Promise<number> {
-  const { rows } = await sql<{ propertyId: string }>`
+  const { rows } = await sql<{ propertyId: string; gone: boolean }>`
     delete from search_change where id in (
       select id from search_change order by id limit ${most} for update skip locked
-    ) returning property_id`.execute(trx);
+    ) returning property_id, gone`.execute(trx);
   const ids = [...new Set(rows.map((row) => row.propertyId))];
+  await lockRows(trx, ids);
+  const before = await listed(trx, ids);
   await buildSearchRows(trx, ids);
-  // Home and place pages read the rows, so they are refreshed once more when the rows are new.
-  await publicChanged(trx, ids);
+  const after = await listed(trx, ids);
+  const moved = before.size !== after.size || [...after].some((mark) => !before.has(mark));
+  // Home and place pages read the rows, so they are refreshed once the rows are new.
+  await rowsChanged(trx, ids, moved || rows.some((row) => row.gone));
   return rows.length;
 }
