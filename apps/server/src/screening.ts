@@ -1,6 +1,6 @@
 /**
- * Looks at pictures and videos for nakedness and shocking content before they are public.
- * A file that was not looked at is never clear: it waits for a person.
+ * Looks at pictures and videos for nakedness and shocking content before they are public, if `pictureCheck` is on.
+ * Then a file that was not looked at is never clear: it waits for a person.
  */
 import { basename } from "node:path";
 import { videoFrames } from "./convert.ts";
@@ -22,15 +22,16 @@ interface Screener {
 }
 
 export const screener: Screener = {
-  // No model is installed yet, so a real server sends every file to a person.
-  // Only development and test copies let pictures pass without one.
+  // No model is installed yet, so with the check on a real server sends every file to a person.
   picture: env.NODE_ENV === "production" ? null : async () => 0,
   frames: videoFrames,
 };
 
 export async function screenPictures(pictures: Buffer[]): Promise<Verdict> {
+  if (switches.peopleLookFirst) return "waiting";
+  if (!switches.pictureCheck) return "clear";
   const model = screener.picture;
-  if (switches.peopleLookFirst || !model || !pictures.length) return "waiting";
+  if (!model || !pictures.length) return "waiting";
   let worst = 0;
   for (const picture of pictures) {
     const value = await model(picture).catch((error) => {
@@ -46,7 +47,7 @@ export async function screenPictures(pictures: Buffer[]): Promise<Verdict> {
 
 export async function screenVideo(path: string): Promise<Verdict> {
   // Without a model the pictures would only be thrown away.
-  if (switches.peopleLookFirst || !screener.picture) return "waiting";
+  if (switches.peopleLookFirst || !switches.pictureCheck || !screener.picture) return screenPictures([]);
   const frames = await screener.frames?.(path, settings.screening.videoFrameSeconds).catch((error) => {
     console.error("screening", (error as Error).message);
     return null;

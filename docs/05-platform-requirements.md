@@ -119,7 +119,7 @@ These complete the 54 features in the product plan.
 
 | ID      | Requirement                                                                 | How it is checked                                                             |
 | ------- | --------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
-| R-QLT-1 | A feature includes database, server, screen, permissions, errors and tests  | Review against the definition of done in [11-build-plan.md](11-build-plan.md) |
+| R-QLT-1 | A feature includes database, server, screen, permissions, errors and tests  | Review of each change |
 | R-QLT-2 | Pages meet the speed targets on a mid-range phone and slow connection       | Automated page test                                                           |
 | R-QLT-3 | Every action shows progress, success or a useful error                      | Browser tests, including failure cases                                        |
 | R-QLT-4 | All screens work in Hindi and English, by keyboard and with a screen reader | Automated and manual checks against WCAG 2.2 AA                               |

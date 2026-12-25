@@ -19,4 +19,4 @@ Watch after switching on: the share of checks that need no reviewer (aim: 70 of 
 
 ## State registers
 
-Needed before `SWITCHES="registers=on"`: permission for each register (X-13), an adapter (`StateRegister` in `rera-register.ts`, added with `useRegister`), and `registerLook: true` in the rules of that state. No state has it now. What was seen is kept two years and shown to the reviewer. It decides nothing by itself. Nothing reads a website.
+Needed before `SWITCHES="registers=on"`: permission for each register (X-13), an adapter (`StateRegister` in `rera-register.ts`, added with `useRegister`), and `registerLook: true` in the rules of that state. No state has it now. What was seen is kept one year and shown to the reviewer. It decides nothing by itself. Nothing reads a website.

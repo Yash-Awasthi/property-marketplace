@@ -145,7 +145,9 @@ export const switches = {
   calls: true,
   exactPin: true,
   strictPdf: true,
-  /** Sends every new picture to a person instead of the model. */
+  /** Off by decision of the owner: pictures and videos are public at once, and reports are what stops a bad one. */
+  pictureCheck: false,
+  /** Sends every new picture to a person first. */
   peopleLookFirst: false,
   publishedOrder: true,
   /** Off: the search reads the offers themselves, as before the prepared rows. */

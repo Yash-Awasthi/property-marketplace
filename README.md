@@ -53,20 +53,17 @@ The [deploy folder](deploy/README.md) has the files for two application servers 
 
 | Document | Read it for |
 | --- | --- |
-| [Master plan](master-plan.md) | Order of work, tasks, findings and open questions |
 | [04 Architecture](docs/04-architecture.md) | Technology, storage, failure handling, speed, security, law, what waits |
 | [06 Data model](docs/06-data-model.md) | Every table, and who may see its rows |
 | [07 Interface](docs/07-api.md) | Every request, errors and live events |
 | [08 Screens](docs/08-screens.md) | Pages, journeys and states |
 | [09 Privacy and security](docs/09-privacy-security.md) | Personal data, risks, incident plan |
 | [10 Testing and operations](docs/10-testing-operations.md) | Tests, releases, alerts, keys |
-| [15 Decisions](docs/15-decisions.md) | What was decided, by whom and why |
 | [16 Runbooks](docs/16-runbooks.md) | One page for each alarm |
 | [17 Recovery](docs/17-recovery.md) | What to do when something is lost |
 | [18 Speed](docs/18-speed.md) | What was measured on a full database |
-| [02 Product plan](docs/02-product-plan.md), [03 Listing](docs/03-requirements.md) and [05 Platform requirements](docs/05-platform-requirements.md) | Scope, features, compliance and rules |
+| [03 Listing](docs/03-requirements.md) and [05 Platform requirements](docs/05-platform-requirements.md) | Scope, features, compliance and rules |
 | [01 User research](docs/01-user-research.md) | What people like and dislike, fraud, Raipur |
-| [11](docs/11-build-plan.md), [12](docs/12-real-estate-plan.md), [13](docs/13-launch-readiness-plan.md) and [14](docs/14-baseline.md) | Earlier plans, kept as a record |
 
 ### Legal drafts, not for publication
 
