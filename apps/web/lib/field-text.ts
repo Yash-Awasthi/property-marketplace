@@ -42,6 +42,8 @@ export const FIELD_TEXTS = {
     "This does not look like a registration number of this state",
     "यह इस राज्य के पंजीकरण नंबर जैसा नहीं है",
   ],
+  unit_type_twin: ["Another unit type has this name", "इस नाम का एक और यूनिट प्रकार है"],
+  registration_twin: ["This number is in the list already", "यह नंबर सूची में पहले से है"],
   house_needed: [
     "Enter the municipal number, or the house number with its street or ward",
     "नगर निगम का नंबर, या गली या वार्ड के साथ मकान नंबर लिखें",

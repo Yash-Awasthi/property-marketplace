@@ -42,6 +42,24 @@
   margin: 0;
 }
 
+/* The names stay in view while the rest of the table moves sideways. */
+.compare th[scope="row"],
+.compare thead th:first-child {
+  position: sticky;
+  left: 0;
+  max-width: 9rem;
+  background: #fff;
+  overflow-wrap: anywhere;
+}
+
+.compare td {
+  min-width: 7rem;
+}
+
+.compare td span {
+  display: block;
+}
+
 .current {
   border-color: var(--pond);
   background: var(--mist);

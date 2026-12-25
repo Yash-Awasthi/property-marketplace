@@ -5,7 +5,6 @@ import ui from "@/components/ui.module.css";
 import { projectTitle } from "@/lib/copy";
 import { day, money } from "@/lib/format";
 import { pageData } from "@/lib/page-data";
-import { propertyPath } from "@/lib/paths";
 import { load } from "@/lib/server-api";
 import { isLanguage } from "@/lib/site";
 import { pick } from "@/lib/text";
@@ -86,7 +85,7 @@ export default async function ProjectsPage({ params, searchParams }: PageProps<"
           <ul className={styles.list}>
             {data.items.map((item) => {
               const photo = item.photo?.[0];
-              const link = propertyPath(lang, item);
+              const link = `/${lang}/projects/${item.id}`;
               return (
                 <li key={item.id} className={styles.item}>
                   {photo ? (
