@@ -62,3 +62,10 @@ export const MARITAL_PHRASES = [
   "famil(?:y|ies) only|only (?:for )?famil(?:y|ies)|(?:sirf|keval|kewal) family",
   "(?:सिर्फ|केवल) (?:परिवार|फैमिली)",
 ];
+
+/** Promises that only our own checks may make. Each counts by itself. */
+export const TITLE_PROMISES = [
+  "100 ?(?:%|percent) ?verified|(?:clear title guaranteed|guaranteed clear title)|no disputes?|(?:government|govt) approved",
+  "koi (?:vivad|jhagda) (?:nahi|nahin)|(?:sarkar|sarkari) (?:se )?(?:manjoor|manzoor|approved)|title (?:ki )?(?:pakki )?guarantee",
+  "100 ?(?:%|प्रतिशत) ?(?:सत्यापित|वेरिफाइड)|टाइटल (?:की )?गारंटी|कोई विवाद (?:नहीं|नही)|विवाद ?(?:रहित|मुक्त)|सरकार (?:से|द्वारा) (?:मंजूर|स्वीकृत|अनुमोदित)",
+];

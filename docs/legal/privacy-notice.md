@@ -12,9 +12,9 @@ Last updated: [date]. Version: [number].
 
 | Data                                            | Purpose                                                     | Needed or your choice                                  |
 | ----------------------------------------------- | ----------------------------------------------------------- | ------------------------------------------------------ |
-| Phone and email                                 | Sign you in, protect your account and send service messages | One is needed for an account                           |
+| Phone and email                                 | Sign you in, protect your account and send service messages | One is needed for an account. A phone to contact a seller |
 | Name                                            | Show who is offering or asking                              | Needed to list or contact                              |
-| Identity check result                           | Help people know that the person was checked                | Needed to list, call or visit                          |
+| Identity check result                           | Help people know that the person was checked                | Needed to list. A buyer needs only a confirmed phone   |
 | Ownership documents                             | Check your right to sell or rent                            | Needed to list                                         |
 | Property address, map position, price and media | Show your listing                                           | Needed to list. These are public                       |
 | Whether land has a tribal owner                 | Apply land law                                              | Needed to list. Only reviewers see it                  |
@@ -30,18 +30,35 @@ We do not ask for religion or caste for profiles or search. We do not store your
 ## Who can see it
 
 - Your phone number and email are not shown to other users.
-- Your listing, its exact map position and your display name are public. Your flat or door number is hidden until a visit is confirmed.
+- Your listing and your display name are public. The exact place on the map is public only with your yes. Your flat or door number is hidden until a visit is confirmed.
+- A call recording stays on the device of the person who made it. We keep only that both agreed.
 - Your messages are visible to you and the other person. Our staff may read them only after a report or a valid legal order.
 - Our suppliers for hosting, messages, identity checks, maps, calls and payments receive only what they need. The current list is at [link], including where they store data.
 - We give data to authorities when the law requires it.
 
 ## Automated checks
 
-Software looks for copied photos, repeated listings and signs of payment fraud in messages. It may warn you, limit new activity or send a case to a person. A person decides on permanent bans. You can appeal.
+Software looks for copied photos, repeated listings and signs of payment fraud in messages. It also compares devices, network addresses, texts and pictures to find accounts that one person holds. It may warn you, limit new activity or send a case to a person. A person decides on permanent bans. You can appeal.
 
 ## How long we keep it
 
-[Insert the approved retention table from the architecture document.] If you delete your account, your listings close at once and your data is no longer shown or used for the service. Indian law may require us to keep it for at least one year from when we used it. We then erase it, unless another law requires longer.
+If you delete your account, your listings close at once and your data is no longer shown or used for the service. Indian law may require us to keep some of it for one year from when we used it. A case, a report or a legal order holds what belongs to it until it ends.
+
+| What | How long |
+| --- | --- |
+| Sign-in codes | 1 day after they end |
+| A file or photo that was never used | 7 days |
+| A copy of an identity card or another paper | 1 year; a paper of a listing also as long as the listing is open and 1 year after |
+| Sign-ins, devices and security events | 1 year |
+| Notices to you | 90 days after you read them, at most 1 year |
+| Messages, chats, visits, call details and enquiries | 1 year after the last of them |
+| Reports, appeals and their files | 1 year after the decision |
+| A listing that ended: its description, media, checks and papers | 1 year |
+| Price and status history of a listing | 3 years |
+| Your name, consents and nominee after you delete the account | 1 year |
+| Phone and email after you delete the account | Kept encrypted and not used, 1 year, then erased |
+| Payments, invoices and refunds | As long as tax law asks [confirm] |
+| Records of what our staff decided, and of legal orders | Kept |
 
 ## Your choices and rights
 

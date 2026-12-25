@@ -48,7 +48,10 @@ const MASK_NOTICE = {
     "An Aadhaar card must be masked: only the last 4 digits of its number may show.",
     "आधार कार्ड मास्क किया हुआ होना चाहिए: उसके नंबर के केवल आख़िरी 4 अंक दिखें।",
   ],
-  none: ["We do not accept Aadhaar cards yet. Send another card.", "हम अभी आधार कार्ड नहीं लेते। कोई दूसरा कार्ड भेजें।"],
+  none: [
+    "We do not accept Aadhaar cards yet. Send a voter card, PAN card, driving licence or passport.",
+    "हम अभी आधार कार्ड नहीं लेते। वोटर कार्ड, पैन कार्ड, ड्राइविंग लाइसेंस या पासपोर्ट भेजें।",
+  ],
 } as const;
 
 const look = z.discriminatedUnion("result", [

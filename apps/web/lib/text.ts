@@ -193,15 +193,19 @@ export const reasonText = label({
   caste_preference: ["Remove any preference by caste", "जाति की कोई भी शर्त हटाएँ"],
   religion_preference: ["Remove any preference by religion", "धर्म की कोई भी शर्त हटाएँ"],
   region_preference: ["Remove any preference by region or language", "क्षेत्र या भाषा की कोई भी शर्त हटाएँ"],
+  title_promise: [
+    "Leave this out. Buyers see our checks and their dates on the page.",
+    "इसे हटा दें। खरीदार पेज पर हमारी जाँच और उनकी तारीखें देखते हैं।",
+  ],
   food_preference: ["Remove any condition about food", "खान-पान की कोई भी शर्त हटाएँ"],
   marital_preference: ["Remove any condition about marriage", "शादी से जुड़ी कोई भी शर्त हटाएँ"],
   identity_number: [
-    "The file shows a full Aadhaar number, so it was deleted. Send a masked copy",
-    "फ़ाइल में पूरा आधार नंबर था, इसलिए हटा दी गई। मास्क की हुई प्रति भेजें",
+    "The file shows a full Aadhaar number, so it was deleted. Send a voter card, PAN card, driving licence or passport",
+    "फ़ाइल में पूरा आधार नंबर था, इसलिए हटा दी गई। वोटर कार्ड, पैन कार्ड, ड्राइविंग लाइसेंस या पासपोर्ट भेजें",
   ],
   masked_not_open: [
-    "We do not accept Aadhaar cards yet. Send another card",
-    "हम अभी आधार कार्ड स्वीकार नहीं करते। दूसरा कार्ड भेजें",
+    "We do not accept Aadhaar cards yet. Send a voter card, PAN card, driving licence or passport",
+    "हम अभी आधार कार्ड स्वीकार नहीं करते। वोटर कार्ड, पैन कार्ड, ड्राइविंग लाइसेंस या पासपोर्ट भेजें",
   ],
   unreadable: ["The file cannot be read. Send it again", "फ़ाइल पढ़ी नहीं जा सकी। फिर भेजें"],
   locked_file: ["The PDF is locked with a password", "PDF पासवर्ड से बंद है"],

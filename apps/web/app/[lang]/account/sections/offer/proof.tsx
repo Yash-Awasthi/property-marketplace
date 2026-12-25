@@ -50,8 +50,8 @@ export function Proofs({
         paper="identity"
         check={found("identity")}
         help={t(
-          "Any government identity card is just as good: voter card, PAN, driving licence or passport. If you use Aadhaar, it must be masked. To get a masked copy, download your e-Aadhaar from the UIDAI website and choose Masked Aadhaar.",
-          "कोई भी सरकारी पहचान पत्र उतना ही अच्छा है: वोटर कार्ड, पैन, ड्राइविंग लाइसेंस या पासपोर्ट। आधार भेजें तो वह मास्क किया हुआ होना चाहिए। मास्क की हुई प्रति के लिए UIDAI की वेबसाइट से ई-आधार डाउनलोड करें और Masked Aadhaar चुनें।",
+          "Any government identity card is just as good: voter card, PAN, driving licence or passport. We do not take Aadhaar cards yet.",
+          "कोई भी सरकारी पहचान पत्र उतना ही अच्छा है: वोटर कार्ड, पैन, ड्राइविंग लाइसेंस या पासपोर्ट। हम अभी आधार कार्ड नहीं लेते।",
         )}
         onSent={onSent}
       />
