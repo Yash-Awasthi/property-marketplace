@@ -6,9 +6,11 @@ import { countOldData } from "./clock.ts";
 import { keyedHash } from "./crypto.ts";
 import { connect } from "./db.ts";
 import { env } from "./env.ts";
+import { stores } from "./files.ts";
 import { prepareJobs } from "./jobs.ts";
 import { migrate } from "./migrate.ts";
 import { contact } from "./modules/identity.ts";
+import { moveFiles } from "./move-files.ts";
 import { rotate } from "./rotate.ts";
 import { seed } from "./seed.ts";
 import { settings } from "./settings.ts";
@@ -41,6 +43,7 @@ if (command === "keys") {
     dir: env.BACKUP_DIR,
     publicKey: env.BACKUP_PUBLIC_KEY,
     filesDir: env.FILES_DIR,
+    store: stores.remote,
     days: env.BACKUP_DAYS,
   });
   console.log(`Backup ${made.id}: ${made.tables} tables, ${made.files} files. Old backups removed: ${made.removed}`);
@@ -57,6 +60,7 @@ if (command === "keys") {
     dir: env.BACKUP_DIR,
     privateKey: secret,
     filesDir: env.FILES_DIR,
+    store: stores.remote,
     ...(argument && { id: argument }),
   });
   console.log(`Restored ${made.id}: ${made.tables} tables, ${made.files} files. Every check passed.`);
@@ -78,6 +82,18 @@ if (command === "keys") {
   console.table([await checkStoredCards(db, argument === "delete")]);
   await db.destroy();
   if (argument !== "delete") console.log('Nothing was changed. "stored-cards delete" does it.');
+} else if (command === "move-files") {
+  if (!stores.remote) throw new Error("Set the STORE_ settings first");
+  const done = await moveFiles(ownerUrl(), env.FILES_DIR, stores.remote);
+  console.log(
+    `Files in the folder: ${done.files}. Copied: ${done.copied}. Already there: ${done.same}. Newer in the store: ${done.differs}. Failed: ${done.failed}.`,
+  );
+  console.log(`Picture addresses now at the edge: ${done.addresses}.`);
+  if (done.finished) console.log("The move is finished. Keep the folder until the next release.");
+  else {
+    console.error("The move is not finished. Run the same command again.");
+    process.exitCode = 2;
+  }
 } else if (command === "migrate") {
   const applied = await migrate(ownerUrl());
   await prepareJobs(ownerUrl());
@@ -91,7 +107,7 @@ if (command === "keys") {
   console.log(await resetPasskeys(argument, more));
 } else {
   console.error(
-    'Use: keys, backup-keys, migrate, admin <mobile number or email>, passkey-reset <mobile number or email> "<first name>" "<second name>", backup, restore [name], rotate, retention, or stored-cards [delete]',
+    'Use: keys, backup-keys, migrate, admin <mobile number or email>, passkey-reset <mobile number or email> "<first name>" "<second name>", backup, restore [name], move-files, rotate, retention, or stored-cards [delete]',
   );
   process.exitCode = 1;
 }

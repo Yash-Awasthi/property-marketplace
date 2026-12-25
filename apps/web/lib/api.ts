@@ -180,7 +180,27 @@ export const looksSignedIn = () => document.cookie.split("; ").includes("signed_
 
 const CHUNK = 4 * 2 ** 20;
 
-/** Sends a file in parts and continues from the last saved byte after a dropped connection. */
+/** Where an upload stands. With the shared file store it also says where the next part goes. */
+interface Upload {
+  offset: number;
+  direct?: { url: string; length: number };
+}
+
+const pause = (failures: number) => new Promise((done) => setTimeout(done, Math.min(30_000, 1000 * 2 ** failures)));
+
+/** Bytes to a signed address of the file store. No cookie goes with them. */
+async function sendPart(url: string, part: Blob, signal?: AbortSignal): Promise<void> {
+  const response = await fetch(url, { method: "PUT", body: part, credentials: "omit", signal }).catch((error) => {
+    if (signal?.aborted) throw error;
+    return undefined;
+  });
+  if (!response?.ok) throw new ApiError(0, { code: "OFFLINE", message: OFFLINE[language()] });
+}
+
+/**
+ * Sends a file in parts and continues from the last saved byte after a dropped connection. A part goes
+ * to the server, or straight to the file store when the server names an address for it.
+ */
 export async function upload(
   table: "media" | "document",
   id: string,
@@ -189,27 +209,30 @@ export async function upload(
   signal?: AbortSignal,
 ): Promise<void> {
   const path = `/uploads/${table}/${id}`;
-  let { offset } = await api<{ offset: number }>(path, { signal });
-  for (let failures = 0; offset < file.size; ) {
+  let state = await api<Upload>(path, { signal });
+  for (let failures = 0; state.offset < file.size; ) {
+    const { offset, direct } = state;
     progress(offset / file.size);
     try {
-      const part = file.slice(offset, offset + CHUNK);
-      ({ offset } = await api<{ offset: number }>(path, {
+      if (direct) await sendPart(direct.url, file.slice(offset, offset + direct.length), signal);
+      state = await api<Upload>(path, {
         method: "PATCH",
-        body: part,
+        body: direct ? undefined : file.slice(offset, offset + CHUNK),
         headers: { "upload-offset": String(offset) },
         signal,
-      }));
+      });
       failures = 0;
     } catch (error) {
       if (signal?.aborted || !(error instanceof ApiError)) throw error;
       if (error.code === "UPLOAD_OFFSET") {
-        ({ offset } = await api<{ offset: number }>(path, { signal }));
+        state = await api<Upload>(path, { signal });
         continue;
       }
-      if (error.code !== "OFFLINE" || ++failures > 20) throw error;
-      await new Promise((done) => setTimeout(done, Math.min(30_000, 1000 * 2 ** failures)));
-      ({ offset } = await api<{ offset: number }>(path, { signal }).catch(() => ({ offset })));
+      const again = error.code === "OFFLINE" || (direct && error.code === "TRY_LATER");
+      if (!again || ++failures > 20) throw error;
+      await pause(failures);
+      // A new look also gives a new address when the old one has ended.
+      state = await api<Upload>(path, { signal }).catch(() => state);
     }
   }
   progress(1);

@@ -7,7 +7,9 @@ import { type Db, sql, type Trx } from "./db.ts";
 import { env } from "./env.ts";
 import { AppError } from "./errors.ts";
 import { move, remove } from "./files.ts";
+import { type Jobs, sendLater } from "./jobs.ts";
 import { notify } from "./notify.ts";
+import { StoreDown } from "./object-store.ts";
 import { evaluateOffer } from "./publishing.ts";
 import { KEPT_FILES, settings } from "./settings.ts";
 import { addStored } from "./storage.ts";
@@ -16,8 +18,67 @@ export type AfterCommit = () => Promise<void>;
 
 export const HIDDEN = "hidden_by_staff";
 
-/** Removes copies at the edge by their addresses. There is no edge yet: the one that comes replaces this. */
-export const edge = { purge: async (_addresses: string[]): Promise<void> => {} };
+/** One call to the edge. Without its settings there is no edge to tell. */
+export async function callEdge(addresses: string[]): Promise<void> {
+  if (!env.EDGE_PURGE_URL || !addresses.length) return;
+  try {
+    const reply = await fetch(env.EDGE_PURGE_URL, {
+      method: "POST",
+      headers: { authorization: `Bearer ${env.EDGE_PURGE_SECRET}`, "content-type": "application/json" },
+      body: JSON.stringify({ files: addresses }),
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (!reply.ok) throw new Error(`the edge answered ${reply.status}`);
+  } catch (error) {
+    console.error(`edge purge failed for ${addresses.length} addresses: ${(error as Error).message}`);
+    throw error;
+  }
+}
+
+/** Removes copies at the edge by their addresses. A call that fails is tried again by the queue. */
+export const edge = {
+  purge: (addresses: string[]): Promise<void> =>
+    callEdge(addresses).catch(() => sendLater("edge.purge", { addresses })),
+};
+
+/** The full addresses of the files of a picture or video, as the edge and browsers know them. */
+export function addressesOf(row: { variants: unknown; publicKey: string | null }): string[] {
+  const copies = (row.variants ?? []) as { url: string }[];
+  const paths = [...copies.map(({ url }) => url), ...(row.publicKey ? [row.publicKey] : [])];
+  return paths.map((path) => (path.startsWith("/") ? env.SITE_URL + path : path));
+}
+
+/** Work on files after the commit. While the file store is away, the queue finishes it later. */
+export async function orSettle(mediaId: string, addresses: string[], work: () => Promise<unknown>): Promise<void> {
+  try {
+    await work();
+  } catch (error) {
+    if (!(error instanceof StoreDown)) throw error;
+    console.error(`files of a picture not moved, tried again: ${error.message}`);
+    await sendLater("files.settle", { mediaId, addresses });
+  }
+}
+
+/** Puts the files of a picture where its row says they belong, whatever happened since. */
+export async function settleFiles(db: Db, { mediaId, addresses }: Jobs["files.settle"]): Promise<void> {
+  const row = await db
+    .selectFrom("media")
+    .where("id", "=", mediaId)
+    .select(["state", "rejectedReason", "hiddenUntil"])
+    .executeTakeFirst();
+  if (!row) {
+    for (const folder of FOLDERS) await remove(`${folder}/${mediaId}`);
+  } else if (row.state === "ready") {
+    await move(`hidden/${mediaId}`, `public/${mediaId}`);
+  } else if (row.state === "rejected") {
+    const to = KEPT_FILES.includes(row.rejectedReason ?? "") ? "held" : "hidden";
+    await move(`public/${mediaId}`, `${to}/${mediaId}`);
+    if (to === "held") await move(`hidden/${mediaId}`, `held/${mediaId}`);
+  }
+  await callEdge(addresses);
+}
+
+const FOLDERS = ["public", "hidden", "held", "incoming"];
 
 async function find(trx: Trx, mediaId: string) {
   const row = await trx
@@ -45,11 +106,10 @@ async function find(trx: Trx, mediaId: string) {
 type Found = Awaited<ReturnType<typeof find>>;
 
 function purging(row: Pick<Found, "variants" | "publicKey">): AfterCommit {
-  const copies = (row.variants ?? []) as { url: string }[];
-  const paths = [...copies.map(({ url }) => url), ...(row.publicKey ? [row.publicKey] : [])];
+  const addresses = addressesOf(row);
   return async () => {
     // The files are already gone here, so a failing edge must not fail the removal.
-    if (paths.length) await edge.purge(paths.map((path) => env.SITE_URL + path)).catch(console.error);
+    if (addresses.length) await edge.purge(addresses).catch(console.error);
   };
 }
 
@@ -83,7 +143,7 @@ export async function hideMedia(
   });
   const purge = purging(row);
   return async () => {
-    await move(`public/${mediaId}`, `hidden/${mediaId}`);
+    await orSettle(mediaId, addressesOf(row), () => move(`public/${mediaId}`, `hidden/${mediaId}`));
     await purge();
   };
 }
@@ -100,7 +160,7 @@ export async function bringBackMedia(trx: Trx, mediaId: string): Promise<AfterCo
     .execute();
   await addStored(trx, row.owner, row.bytes);
   await evaluateOffer(trx, row.offerId);
-  return () => move(`hidden/${mediaId}`, `public/${mediaId}`);
+  return () => orSettle(mediaId, addressesOf(row), () => move(`hidden/${mediaId}`, `public/${mediaId}`));
 }
 
 /** Closed to the public and kept as evidence. A secret order looks to the seller like their own removal. */
@@ -119,9 +179,11 @@ export async function keepForOrder(trx: Trx, mediaId: string, { secret }: { secr
 function keptAside(mediaId: string, row: Found): AfterCommit {
   const purge = purging(row);
   return async () => {
-    await move(`public/${mediaId}`, `held/${mediaId}`);
-    await move(`hidden/${mediaId}`, `held/${mediaId}`);
-    await remove(`incoming/${mediaId}`);
+    await orSettle(mediaId, addressesOf(row), async () => {
+      await move(`public/${mediaId}`, `held/${mediaId}`);
+      await move(`hidden/${mediaId}`, `held/${mediaId}`);
+      await remove(`incoming/${mediaId}`);
+    });
     await purge();
   };
 }
@@ -135,7 +197,9 @@ export async function removeMedia(trx: Trx, mediaId: string): Promise<AfterCommi
   await evaluateOffer(trx, row.offerId);
   const purge = purging(row);
   return async () => {
-    for (const folder of ["public", "hidden", "held", "incoming"]) await remove(`${folder}/${mediaId}`);
+    await orSettle(mediaId, addressesOf(row), async () => {
+      for (const folder of FOLDERS) await remove(`${folder}/${mediaId}`);
+    });
     await purge();
   };
 }

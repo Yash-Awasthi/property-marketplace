@@ -14,12 +14,20 @@ export interface Jobs {
   "message.notify": { conversationId: string; sequence: number };
   /** Tells the website which kept pages are out of date, by the names it gave them. */
   "pages.refresh": { names: string[] };
+  /** Asks the edge again to forget removed files. */
+  "edge.purge": { addresses: string[] };
+  /** Puts the files of a picture where its row says, after the file store was away. */
+  "files.settle": { mediaId: string; addresses: string[] };
 }
 
 const usual = { retryLimit: 5, retryDelay: 5, retryBackoff: true, expireInSeconds: 300 };
 /** A worker reports every few seconds that it still works, so a long job is not started twice. */
 const long = { ...usual, expireInSeconds: 3600, heartbeatSeconds: 60 };
+/** A removed file must soon be gone, so these come often and for long. */
+const soon = { retryLimit: 100, retryDelay: 15, retryBackoff: false, expireInSeconds: 300 };
 const QUEUES = {
+  "edge.purge": soon,
+  "files.settle": soon,
   "media.process": long,
   "video.process": long,
   "photo.read": long,
@@ -81,6 +89,12 @@ export async function startJobs(connectionString: string, worker = false): Promi
 export async function stopJobs(): Promise<void> {
   await boss?.stop({ graceful: true, timeout: 20_000 });
   boss = undefined;
+}
+
+/** A job for something that already happened and could not be finished. */
+export async function sendLater<Name extends keyof Jobs>(name: Name, data: Jobs[Name]): Promise<void> {
+  if (!boss) throw new Error("jobs are not started");
+  await boss.send(name, data, { startAfter: 10 });
 }
 
 /** Saves a job in the caller's transaction: both are kept, or neither is. */
