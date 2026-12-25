@@ -2,7 +2,7 @@ import type { FastifyInstance, FastifyRequest } from "fastify";
 import { z } from "zod";
 import { asSystem } from "../../acting.ts";
 import { decrypt, encrypt, keyedHash, newToken, sha256 } from "../../crypto.ts";
-import { asAccount, now, sql, type Trx } from "../../db.ts";
+import { asAccount, type Db, now, sql, type Trx } from "../../db.ts";
 import { env } from "../../env.ts";
 import { AppError } from "../../errors.ts";
 import { idParam, limit, requireFresh, signedIn } from "../../http.ts";
@@ -102,19 +102,37 @@ async function startWaiting(trx: Trx, accountId: string, id: string) {
   return { id, waitingUntil: waitingUntil!, token, language: noticeLanguage ?? language, old: await ownContact(trx) };
 }
 
+/** Sent here and not as a notice, because only this message carries the link that stops the change. */
+export async function tellOld(
+  db: Db,
+  { token, language, old }: { token: string; language: string; old: Record<"phone" | "email", string | null> },
+): Promise<boolean> {
+  const text = `${noticeText("contact_changing", language)} ${env.SITE_URL}/${language}/stop-change/${token}`;
+  let told = false;
+  for (const to of [old.phone, old.email]) {
+    if (!to || (to === old.phone && !(await countSms(db, "notice")))) continue;
+    told = (await deliverText(to, text, "contact_changing", language)) === "sent" || told;
+  }
+  return told;
+}
+
+/** The hours to stop a change count from the message that left. */
+export const markTold = (trx: Trx, id: string) =>
+  trx
+    .updateTable("contactChange")
+    .set({ toldAt: now, waitingUntil: sql<Date>`now() + make_interval(hours => ${settings.contactStopHours})` })
+    .where("id", "=", id)
+    .returning("waitingUntil")
+    .executeTakeFirstOrThrow();
+
 export function contacts(app: FastifyInstance) {
   const { db } = app;
 
-  /** Sent here and not as a notice, because only this message carries the link that stops the change. */
   async function tell(request: FastifyRequest, personId: string, started: Awaited<ReturnType<typeof startWaiting>>) {
-    const { id, token, language, old } = started;
-    const text = `${noticeText("contact_changing", language)} ${env.SITE_URL}/${language}/stop-change/${token}`;
-    let told = false;
-    for (const to of [old.phone, old.email]) {
-      if (!to || (to === old.phone && !(await countSms(db, "notice")))) continue;
-      told = (await deliverText(to, text, "contact_changing", language)) === "sent" || told;
+    const { id } = started;
+    if (await tellOld(db, started)) {
+      return (await asAccount(db, personId, (trx) => markTold(trx, id))).waitingUntil!;
     }
-    if (told) return;
     // Nobody could stop a change that nobody heard of.
     request.log.error("the old contact was not told of a change");
     await asAccount(db, personId, (trx) =>
@@ -208,8 +226,7 @@ export function contacts(app: FastifyInstance) {
       else if (await asAccount(db, person.id, (trx) => isEmpty(trx, person.id))) close = "this";
       throw new AppError("CONTACT_USED", { extra: { changeId: id, close } });
     }
-    await tell(request, person.id, result.started);
-    return { id, waitingUntil: result.started.waitingUntil };
+    return { id, waitingUntil: await tell(request, person.id, result.started) };
   });
 
   /** After CONTACT_USED: closes the empty one of the two accounts, the one the person was told about. */
@@ -244,8 +261,7 @@ export function contacts(app: FastifyInstance) {
       await refuseSecond(trx, person.id, proven.kind);
       return startWaiting(trx, person.id, id);
     });
-    await tell(request, person.id, started);
-    return { closed: close, id, waitingUntil: started.waitingUntil };
+    return { closed: close, id, waitingUntil: await tell(request, person.id, started) };
   });
 
   app.delete("/me/contacts/changes/:id", { config: { who: "leaving" } }, async (request, reply) => {

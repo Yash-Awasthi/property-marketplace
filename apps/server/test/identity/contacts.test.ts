@@ -64,6 +64,25 @@ test("a second contact waits 72 hours, is told to the old one, and then signs in
   expect((await signInWith(person.phone)).body.id).toBe(person.id);
 });
 
+test("a change that was saved and not told is told by the clock, and is not valid before", async () => {
+  const person = await t.signIn("Crash");
+  const next = newPhone();
+  const { id } = await add(person, next);
+  const first = stopToken(person.phone);
+  const shown = async () => (await person.get("/me")).body.contacts[0].shown;
+  await t.owner.query("update contact_change set told_at = null, confirmed_at = now() where id = $1", [id]);
+  await waitOver(id);
+  expect(await shown()).toBe(`******${person.phone.slice(-4)}`);
+
+  await t.owner.query("update contact_change set confirmed_at = now() - interval '2 hours' where id = $1", [id]);
+  await waitOver(id);
+  expect(stopToken(person.phone)).not.toBe(first);
+  expect(await shown()).toBe(`******${person.phone.slice(-4)}`);
+
+  await waitOver(id);
+  expect(await shown()).toBe(`******${next.slice(-4)}`);
+});
+
 test("an open session alone cannot change a contact, and the old contact stops a change by its link", async () => {
   const person = await t.signIn("Owner");
   await aged(person.id);
