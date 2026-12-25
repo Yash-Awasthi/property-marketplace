@@ -43,18 +43,26 @@ export async function notifyMessage(db: Db, { conversationId, sequence }: Jobs["
   });
 }
 
+/** The queues that need much memory and time. */
+const MEDIA: readonly (keyof Jobs)[] = ["media.process", "video.process", "photo.read", "document.process"];
+export const handles = (part: typeof env.WORKER_PART, queue: keyof Jobs): boolean =>
+  part === "all" || (part === "media") === MEDIA.includes(queue);
+
 if (import.meta.main) {
-  const db = connect(env.WORKER_DATABASE_URL, 12);
+  const db = connect(env.WORKER_POOL_DATABASE_URL ?? env.WORKER_DATABASE_URL, 12);
   const boss = await startJobs(env.WORKER_DATABASE_URL, true);
   /** The queue is asked once a second, so short jobs come many at a time. Every job may safely run twice. */
   const handle = <Name extends keyof Jobs>(
     name: Name,
     { together, batchSize = 1 }: { together: number; batchSize?: number },
     work: (data: Jobs[Name]) => Promise<void>,
-  ) =>
-    boss.work<Jobs[Name]>(name, { localConcurrency: together, batchSize, pollingIntervalSeconds: 1 }, async (jobs) => {
+  ) => {
+    if (!handles(env.WORKER_PART, name)) return;
+    const options = { localConcurrency: together, batchSize, pollingIntervalSeconds: 1 };
+    return boss.work<Jobs[Name]>(name, options, async (jobs) => {
       for (const job of jobs) await work(job.data);
     });
+  };
   await handle("media.process", { together: 2 }, ({ mediaId }) => processMedia(db, mediaId));
   await handle("video.process", { together: 1 }, ({ mediaId }) => processMedia(db, mediaId));
   await handle("photo.read", { together: 1 }, ({ mediaId }) => readPhoto(db, mediaId));
@@ -65,7 +73,10 @@ if (import.meta.main) {
 
   const clock = schedule(db, TASKS);
   let timer: NodeJS.Timeout | undefined;
-  if (switches.ownSchedules) {
+  // Several clocks are safe: each run is claimed in the database (schedule.ts).
+  if (env.WORKER_PART === "media") {
+    // The clock runs in the other worker.
+  } else if (switches.ownSchedules) {
     await boss.unschedule("clock");
     await clock.forgetOff();
     const look = () => clock.look().catch((error) => console.error("clock", (error as Error).message));

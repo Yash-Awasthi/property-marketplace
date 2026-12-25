@@ -1,0 +1,211 @@
+/**
+ * The search over `search_row`. It gives the answers of the live query in `query.ts`, in the same order.
+ * A row holds the values over all offers of a property. They are also the values of a search as long as every
+ * offer meets its price and seller filters; where only some do, the values are taken from those offers.
+ */
+import { type Db, type RawBuilder, sql } from "../../db.ts";
+import { settings, switches } from "../../settings.ts";
+import { and, type Filters, reach, spellings } from "./filters.ts";
+import { FACTORS, FULL, settled } from "./order.ts";
+
+export type Wanted = Partial<Filters> & { intent: Filters["intent"] };
+
+const ready = new WeakSet<Db>();
+
+/** Whether this search may read the prepared rows. */
+export async function fromRows(db: Db, sort: Filters["sort"] = "best"): Promise<boolean> {
+  // Switching exact pins off must hide them at once, and the rows learn it only when built again.
+  if (!switches.searchRows || !switches.exactPin || (sort === "best" && !switches.publishedOrder)) return false;
+  if (ready.has(db)) return true;
+  // Until the first build of all rows has ended, some are missing.
+  const { rows } = await sql`select 1 from system_run where name = 'search-compare' and details ? 'complete'`.execute(
+    db,
+  );
+  if (rows.length) ready.add(db);
+  return rows.length > 0;
+}
+
+/** Price and seller have to be met by one offer as a whole. */
+function offerFilter({ minPrice, maxPrice, seller }: Wanted) {
+  if (minPrice === undefined && maxPrice === undefined && !seller) return null;
+  const rough: RawBuilder<unknown>[] = [];
+  const one: RawBuilder<unknown>[] = [];
+  const every: RawBuilder<unknown>[] = [];
+  if (minPrice !== undefined) {
+    rough.push(sql`s.high >= ${minPrice}`);
+    one.push(sql`(e ->> 'price')::bigint >= ${minPrice}`);
+    every.push(sql`s.low >= ${minPrice}`);
+  }
+  if (maxPrice !== undefined) {
+    rough.push(sql`s.low <= ${maxPrice}`);
+    one.push(sql`(e ->> 'price')::bigint <= ${maxPrice}`);
+    every.push(sql`s.high <= ${maxPrice}`);
+  }
+  if (seller) {
+    rough.push(sql`s.offers @> ${JSON.stringify([{ role: seller }])}::jsonb`);
+    one.push(sql`e ->> 'role' = ${seller}`);
+    every.push(sql`not jsonb_path_exists(s.offers, '$[*] ? (@.role != $r)', ${JSON.stringify({ r: seller })}::jsonb)`);
+  }
+  const meets = and(one);
+  const offers = sql`from jsonb_array_elements(s.offers) e where ${meets}`;
+  return {
+    // With one seller the columns say everything about the one offer.
+    some: and([...rough, sql`(s.sellers = 1 or exists (select 1 ${offers}))`]),
+    every: and(every),
+    // Written as choices of columns, which the indexes of rows with several sellers can use.
+    notEvery: sql`(${sql.join(
+      every.map((part) => sql`not (${part})`),
+      sql` or `,
+    )})`,
+    offers,
+  };
+}
+
+/** Everything a row `s` must meet. */
+function rowConditions(input: Wanted): RawBuilder<unknown>[] {
+  const parts: RawBuilder<unknown>[] = [sql`s.intent = ${input.intent}::offer_intent`];
+  if (input.type?.length) parts.push(sql`s.type = any(${input.type}::property_type[])`);
+  if (input.locality?.length) parts.push(sql`s.places && ${input.locality}::uuid[]`);
+  if (input.minArea !== undefined) parts.push(sql`s.area_sqft >= ${input.minArea}`);
+  if (input.maxArea !== undefined) parts.push(sql`s.area_sqft <= ${input.maxArea}`);
+  if (input.bedrooms !== undefined) parts.push(sql`s.bedrooms >= ${input.bedrooms}`);
+  for (const any of spellings(input.words ?? "")) parts.push(sql`s.words && ${any}::text[]`);
+  if (input.box) {
+    const [west, south, east, north] = input.box;
+    parts.push(sql`s.spot <@ box(point(${west}, ${south}), point(${east}, ${north}))`);
+  }
+  if (input.shape) {
+    const corners = input.shape.map(([lng, lat]) => `(${lng},${lat})`).join(",");
+    parts.push(sql`s.spot <@ ${`(${corners})`}::polygon`);
+  }
+  if (input.near) {
+    const { lng, lat, reachLng, reachLat } = reach(input.near, input.within ?? 5);
+    parts.push(
+      sql`s.spot <@ box(point(${lng - reachLng}, ${lat - reachLat}), point(${lng + reachLng}, ${lat + reachLat}))`,
+      sql`((s.longitude - ${lng}) / ${reachLng}) ^ 2 + ((s.latitude - ${lat}) / ${reachLat}) ^ 2 <= 1`,
+    );
+  }
+  const offer = offerFilter(input);
+  if (offer) parts.push(offer.some);
+  return parts;
+}
+
+const weight = (name: (typeof FACTORS)[number]["name"]) =>
+  sql`${FACTORS.find((factor) => factor.name === name)!.weight}::float8`;
+
+/** As in `order.ts`, but counted on the day the row was built, which is the day of its order value. */
+const recent = (column: string, days: number) =>
+  sql`greatest(0, 1 - (s.built_at::date - ${sql.ref(column)}::date) / ${days}::float8)`;
+
+const DIRECTION = {
+  best: "desc",
+  newest: "desc",
+  price_low: "asc",
+  price_high: "desc",
+  area_low: "asc",
+  area_high: "desc",
+} as const;
+
+/**
+ * A partly matching row can beat the last of `take` wholly matching ones only if its column of all offers reaches
+ * that far. The offers that match are never cheaper, dearer or confirmed later than all offers together, and they
+ * are newer by at most the whole weight of newness.
+ */
+function reachable(input: Filters, take: number): RawBuilder<unknown> | null {
+  const last = (value: RawBuilder<unknown>) => sql`(select ${value} from whole having count(*) = ${take})`;
+  const most = Number.MAX_SAFE_INTEGER;
+  if (input.sort === "price_low") return sql`s.low <= coalesce(${last(sql`max(key)`)}, ${most})`;
+  if (input.sort === "price_high") return sql`s.high >= coalesce(${last(sql`min(key)`)}, 0)`;
+  if (input.sort === "area_low") return sql`s.area_sqft <= coalesce(${last(sql`max(key)`)}, ${most})`;
+  if (input.sort === "area_high") return sql`s.area_sqft >= coalesce(${last(sql`min(key)`)}, 0)`;
+  if (input.sort !== "best" || input.near) return null;
+  const below = sql`min(key) - ${weight("newness")} - 0.001`;
+  return sql`s.order_value >= coalesce(${last(below)}, '-infinity')`;
+}
+
+/** What a row is sorted by. `m` holds the values of the offers that match, `s` of all offers. */
+function sortKey(input: Filters, m: string, few: boolean): RawBuilder<unknown> {
+  // Few rows match. Adding nothing keeps the database from walking the index of the order to find them.
+  const column = (name: string, nothing = sql`0`) =>
+    few ? sql`(${sql.ref(name)} + ${nothing})` : sql`${sql.ref(name)}`;
+  if (input.sort === "newest") return column(`${m}.published`, sql`interval '0'`);
+  if (input.sort === "price_low") return column(`${m}.low`);
+  if (input.sort === "price_high") return column(`${m}.high`);
+  if (input.sort !== "best") return column("s.area_sqft");
+  const changes: RawBuilder<unknown>[] = [];
+  if (m === "m") {
+    changes.push(
+      sql`${weight("freshness")} * (${recent("m.confirmed", FULL.freshDays)} - ${recent("s.confirmed", FULL.freshDays)})`,
+      sql`${weight("newness")} * (${recent("m.published", FULL.newDays)} - ${recent("s.published", FULL.newDays)})`,
+    );
+  }
+  if (input.near) {
+    const { lng, lat, reachLng, reachLat } = reach(input.near, input.within);
+    changes.push(sql`${weight("closeness")} * (greatest(0, 1 - sqrt(((s.longitude - ${lng}) / ${reachLng}) ^ 2
+      + ((s.latitude - ${lat}) / ${reachLat}) ^ 2)) - 1)`);
+  }
+  // A plain column can be read in order from its index.
+  if (!changes.length) return column("s.order_value");
+  const sum = sql`s.order_value + ${sql.join(changes, sql` + `)}`;
+  return input.near ? sum : settled(sum);
+}
+
+/** The rows of one page, in order. */
+export function rowPage(input: Filters, take: number, skip: number, extra: RawBuilder<unknown>[], few = false) {
+  const offer = offerFilter(input);
+  const where = [...rowConditions(input), ...extra];
+  const direction = sql.raw(DIRECTION[input.sort]);
+  const columns = (m: string) => sql`s.property_id as id, s.type, ${sql.ref(m)}.low, ${sql.ref(m)}.high,
+    ${sql.ref(m)}.sellers, s.low as all_low, s.high as all_high, s.sellers as all_sellers, ${sql.ref(m)}.confirmed,
+    ${sql.ref(m)}.published, s.latitude, s.longitude, s.exact_place, s.area_sqft, s.bedrooms, s.frozen,
+    s.places[1] as place, ${sortKey(input, m, few)} as key`;
+  const first = sql`order by key ${direction}, id desc limit ${take + skip}`;
+  const whole = sql`select ${columns("s")} from search_row s
+    where ${and(offer ? [...where, offer.every] : where)} ${first}`;
+  // Where only some offers match, which needs two or more sellers.
+  let found = whole;
+  if (offer) {
+    const bound = reachable(input, take + skip);
+    const partly = [...where, sql`s.sellers > 1`, offer.notEvery, ...(bound ? [bound] : [])];
+    found = sql`with whole as materialized (${whole})
+      select * from whole union all (select ${columns("m")} from search_row s cross join lateral (
+        select min((e ->> 'price')::bigint) as low, max((e ->> 'price')::bigint) as high,
+          count(distinct e ->> 'seller')::int as sellers, max((e ->> 'confirmed')::timestamptz) as confirmed,
+          min((e ->> 'published')::timestamptz) as published ${offer.offers}
+      ) m where ${and(partly)} ${first})`;
+  }
+  // Not rounded: the live query orders by the same sums, so their last digits are the same too.
+  const order = sql`order by key ${direction}, id desc`;
+  return sql`
+    with found as (${found}), page as (select * from found ${order} limit ${take} offset ${skip})
+    select r.id, r.type, p.typed_address, r.latitude, r.longitude, r.exact_place, r.area_sqft, r.bedrooms,
+      r.low, r.high, r.sellers, r.all_low, r.all_high, r.all_sellers, r.confirmed, r.published, r.frozen,
+      l.name_en, l.name_hi,
+      (select m.variants from media m join offer o on o.id = m.offer_id
+        where o.property_id = r.id and o.status = 'live' and m.kind = 'photo' and m.state = 'ready'
+        order by m.position, m.id limit 1) as photo
+    from page r join property p on p.id = r.id join locality l on l.id = r.place
+    ${order}`;
+}
+
+export const rowCount = (input: Wanted) => sql<{ total: number }>`
+  select count(*)::int as total from (
+    select 1 from search_row s where ${and(rowConditions(input))} limit ${settings.searchMost + 1}
+  ) t`;
+
+/** Points of the map as the live query groups them, in squares of `360 / 2 ** level` degrees. */
+export function rowMap(input: Filters, level: number) {
+  const offer = offerFilter(input);
+  const low = offer
+    ? sql`case when s.sellers = 1 then s.low else (select min((e ->> 'price')::bigint) ${offer.offers}) end`
+    : sql`s.low`;
+  return sql`
+    select avg(latitude) as latitude, avg(longitude) as longitude, count(*)::int as count, min(low) as low,
+      case when count(*) = 1 then min(id::text) end as id, bool_and(exact) as exact,
+      min(longitude) as west, min(latitude) as south, max(longitude) as east, max(latitude) as north
+    from (
+      select s.property_id as id, s.latitude, s.longitude, s.exact_place as exact, s.square, ${low} as low
+      from search_row s where ${and(rowConditions(input))}
+    ) found
+    group by square >> ${2 * (24 - level)}::int`;
+}
