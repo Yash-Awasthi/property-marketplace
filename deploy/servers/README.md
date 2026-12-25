@@ -24,7 +24,7 @@ Also needed, from a supplier or run by us:
 
 - One public address that moves to the other application server when one is gone, or the supplier's load balancer in front of both. With a load balancer, add its addresses to Caddy's `trusted_proxies`, or every visitor looks the same. Also set `PROXY_HOPS=2` in `site.env`: the balancer is one more step before the API.
 - The file store (`STORE_` lines). With two application servers it is a must: files on one server's disk are not seen by the other.
-- A backup folder that is not on any of these disks, mounted on app1.
+- A backup folder that is not on any of these disks, mounted at the same path on every server that runs the worker: app1 and app2. The worker writes the deleted accounts there, and only into a folder that holds `runs`, which the first backup makes. After mounting it again, restart the worker.
 - The TLS certificate on both edges. Caddy makes it by itself on the server that holds the public address. Give both Caddys one shared certificate storage, or the second one needs some time after it takes over.
 
 ## Database

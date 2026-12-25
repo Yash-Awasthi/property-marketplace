@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import pg from "pg";
 import * as webpush from "web-push";
-import { backup, makeBackupKeys, restore } from "./backup.ts";
+import { backup, makeBackupKeys, missingRights, restore } from "./backup.ts";
 import { buildAllSearch, countOldData } from "./clock.ts";
 import { keyedHash } from "./crypto.ts";
 import { connect } from "./db.ts";
@@ -19,6 +19,11 @@ import { checkStoredCards } from "./stored-cards.ts";
 
 /** Work done by a person or a timer at the server. `pnpm manage` alone lists the commands. */
 const [command, argument = "", ...more] = process.argv.slice(2);
+
+/** A check after a recovery needs the first right, and the wait for read copies the second. */
+function warnOfRights(commands: string[]) {
+  for (const command of commands) console.error(`The owner lacks a right. Run as the administrator: ${command};`);
+}
 
 const ownerUrl = () => {
   const url = process.env.OWNER_DATABASE_URL;
@@ -48,11 +53,10 @@ if (command === "keys") {
     days: env.BACKUP_DAYS,
   });
   console.log(`Backup ${made.id}: ${made.tables} tables, ${made.files} files. Old backups removed: ${made.removed}`);
-  if (made.missing.length) {
-    console.error(`${made.missing.length} files that the database names are not stored.`);
-    // The backup counts, but whoever watches the timer has to look.
-    process.exitCode = 2;
-  }
+  warnOfRights(made.rights);
+  if (made.missing.length) console.error(`${made.missing.length} files that the database names are not stored.`);
+  // The backup counts, but whoever watches the timer has to look.
+  if (made.missing.length || made.rights.length) process.exitCode = 2;
 } else if (command === "restore") {
   const secret = process.env.BACKUP_PRIVATE_KEY;
   if (!env.BACKUP_DIR || !secret) throw new Error("Set BACKUP_DIR and BACKUP_PRIVATE_KEY");
@@ -103,6 +107,10 @@ if (command === "keys") {
   await buildAllSearch(db);
   await db.destroy();
   console.log(`New migrations: ${applied.join(", ") || "none"}`);
+  const owner = new pg.Client({ connectionString: ownerUrl() });
+  await owner.connect();
+  warnOfRights(await missingRights(owner));
+  await owner.end();
 } else if (command === "prepare") {
   // Places and rules are added, but every state stays closed until an admin opens it.
   await prepare(ownerUrl());

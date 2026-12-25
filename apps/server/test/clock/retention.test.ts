@@ -4,9 +4,10 @@ import { join } from "node:path";
 import { afterAll, beforeAll, expect, test, vi } from "vitest";
 import { countOldData, deleteOldData } from "../../src/clock/retention.ts";
 import * as clock from "../../src/clock.ts";
-import { load, save } from "../../src/files.ts";
+import { load, save, stores } from "../../src/files.ts";
 import { dailyLog, deleteOldLogs } from "../../src/log-files.ts";
 import { RULES, tableName } from "../../src/retention.ts";
+import { removeFiles } from "../../src/take-down.ts";
 import { type Client, startTest, type Test } from "../help.ts";
 import { maker } from "../make.ts";
 
@@ -251,6 +252,29 @@ test("the photos and words of an ended offer go after a year, unless the propert
     expect(words.rows[0].description === "").toBe(!frozen);
     if (!frozen) await expect(load(`public/${rows[0].id}/edge`)).rejects.toThrow();
   }
+});
+
+test("files that the store would not remove are removed by the job saved with their rows", async () => {
+  const person = await t.signIn("Store away");
+  const paper = await make.document(person);
+  await save(`incoming/${paper}`, Buffer.from("raw"));
+  await t.owner.query("update document set created_at = now() - interval '8 days' where id = $1", [paper]);
+  const away = vi.spyOn(stores.local, "remove").mockRejectedValue(new Error("the store is away"));
+  try {
+    await deleteOldData(make.worker);
+  } finally {
+    away.mockRestore();
+  }
+  expect((await t.owner.query("select 1 from document where id = $1", [paper])).rowCount).toBe(0);
+  expect((await load(`incoming/${paper}`)).toString()).toBe("raw");
+  const { rows } = await t.owner.query(
+    "select data from pgboss.job where name = 'files.remove' and data -> 'files' ? $1",
+    [`incoming/${paper}`],
+  );
+  expect(rows).toHaveLength(1);
+  await removeFiles(rows[0].data);
+  await removeFiles(rows[0].data);
+  await expect(load(`incoming/${paper}`)).rejects.toThrow();
 });
 
 test("a paper nobody attached goes after a week, with its raw copy", async () => {

@@ -67,7 +67,7 @@ A person decides this. Start the clock.
    This brings it to the last piece of log that was copied. It is ready when `psql -c "select pg_is_in_recovery()"` says `f`. Before any restart, note `select pg_last_xact_replay_timestamp();`. Roles and passwords come with the data.
 
 4. In `site.env`, point the `STORE_` lines at the copy buckets, `BACKUP_DIR` at the backup folder of this region and the database lines at the new server.
-5. Run [the check](#the-check-after-a-recovery). Do not go on until you have read its answer.
+5. Run [the check](#the-check-after-a-recovery). Do not go on until you have read its answer. If it says "permission denied to set parameter", run `sudo -u postgres psql -c "grant set on parameter session_replication_role to OWNER"` with the name of the owner, and start it again.
 6. Run `manage migrate`, build the website, start the services, try the main journeys, then move the web address.
 7. Tell people which minutes may be missing. Compare payments with the payment supplier's list. Some messages may be sent a second time.
 8. Redo what staff did in the missing minutes: suspensions, take-downs, legal orders.

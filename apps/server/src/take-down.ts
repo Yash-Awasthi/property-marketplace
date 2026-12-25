@@ -109,6 +109,14 @@ export async function settleFiles(db: Db, { mediaId, addresses }: Jobs["files.se
   await callEdge(addresses);
 }
 
+/** Removes files whose rows are gone. The edge is told first, in ten seconds: a second try finds no file to name. */
+export async function removeFiles({ files }: Jobs["files.remove"]): Promise<void> {
+  const addresses: string[] = [];
+  for (const file of files) if (file.startsWith("public/")) addresses.push(...(await addressesUnder(file)));
+  if (addresses.length) await sendLater("edge.purge", { addresses });
+  for (const file of files) await remove(file);
+}
+
 const FOLDERS = ["public", "hidden", "held", AWAY, "incoming"];
 
 async function find(trx: Trx, mediaId: string) {

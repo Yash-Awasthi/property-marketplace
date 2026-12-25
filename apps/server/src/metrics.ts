@@ -17,7 +17,7 @@ interface Timing {
 }
 
 /** Work that must not be left behind: removed files and kept pages. */
-const CLEANUP = ["edge.purge", "files.settle", "pages.refresh"];
+const CLEANUP = ["edge.purge", "files.settle", "files.remove", "pages.refresh"];
 
 /** The smallest free share among the disks this server writes to. */
 async function diskFreeShare(): Promise<number | null> {

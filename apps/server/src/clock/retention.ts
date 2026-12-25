@@ -1,16 +1,17 @@
 import { type Db, slowly, sql } from "../db.ts";
 import type { DB } from "../db-types.ts";
 import { env } from "../env.ts";
-import { remove } from "../files.ts";
 import { enqueue } from "../jobs.ts";
 import { deleteOldLogs } from "../log-files.ts";
 import { type Part, RULES, tableName } from "../retention.ts";
 import { deleteFrom, settings } from "../settings.ts";
 import { recountStorage } from "../storage.ts";
-import { addressesUnder } from "../take-down.ts";
+import { quickly, removeFiles } from "../take-down.ts";
 
 const TABLES = Object.keys(RULES) as (keyof DB)[];
 const GROUP = 500;
+/** Files of one job, so that it ends long before its time does. */
+const TOGETHER = 40;
 const free = (part: Part) => (part.held ? sql`(${part.held}) is not true` : sql`true`);
 
 /** Whether rows of this table go, or are only counted by the dry run. */
@@ -20,8 +21,8 @@ function turnedOn(table: keyof DB): boolean {
   return rule.always === true || deleteFrom.includes("all") || deleteFrom.includes(tableName(table));
 }
 
-/** One group in one transaction. Returns how many rows it had. */
-const endGroup = (db: Db, table: keyof DB, part: Part) =>
+/** One group in one transaction. Returns how many rows it had, and the files that they named. */
+const endRows = (db: Db, table: keyof DB, part: Part) =>
   slowly(db, async (trx) => {
     // History tables refuse every other change.
     await sql`select set_config('app.retention', 'on', true)`.execute(trx);
@@ -39,17 +40,20 @@ const endGroup = (db: Db, table: keyof DB, part: Part) =>
             with ${picked} delete from ${sql.table(table)} as r where ${which} ${back}`
     ).execute(trx);
     for (const owner of new Set(rows.map((row) => row.owner))) if (owner) await recountStorage(trx, owner);
-    // Before the end of the transaction: if a file cannot be removed, its row stays and names it.
-    const addresses: string[] = [];
-    for (const { files } of rows) {
-      for (const file of files ?? []) {
-        if (file.startsWith("public/")) addresses.push(...(await addressesUnder(file)));
-        await remove(file);
-      }
-    }
-    if (addresses.length) await enqueue(trx, "edge.purge", { addresses });
-    return rows.length;
+    const files = rows.flatMap((row) => row.files ?? []);
+    const groups: string[][] = [];
+    for (let from = 0; from < files.length; from += TOGETHER) groups.push(files.slice(from, from + TOGETHER));
+    // Saved with the rows that go, because nothing else names the files after them.
+    for (const group of groups) await enqueue(trx, "files.remove", { files: group }, { startAfter: 10 });
+    return { count: rows.length, groups };
   });
+
+/** The files go after the transaction: the store takes longer than a transaction may stand still. */
+async function endGroup(db: Db, table: keyof DB, part: Part): Promise<number> {
+  const { count, groups } = await endRows(db, table, part);
+  for (const files of groups) await quickly(() => removeFiles({ files }));
+  return count;
+}
 
 /**
  * Ends what is older than its period, table by table, until the time for one run is used up.

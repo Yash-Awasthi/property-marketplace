@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import pg from "pg";
 import { afterAll, afterEach, beforeAll, expect, test, vi } from "vitest";
-import { backup, listBackups, makeBackupKeys, restore } from "../src/backup.ts";
+import { backup, listBackups, makeBackupKeys, missingRights, restore } from "../src/backup.ts";
 import { listDeletions } from "../src/clock.ts";
 import { encrypt, encryptFile, keyedHash } from "../src/crypto.ts";
 import { connect } from "../src/db.ts";
@@ -153,19 +153,45 @@ test("a deletion is listed however long the worker was away, and only once", asy
   );
   const place = await mkdtemp(join(tmpdir(), "marketplace-list-"));
   const db = connect(url(source), 1);
-  await ask(
-    source,
-    "insert into system_run (name, marker) values ('deletions', now()::text) on conflict (name) do update set marker = excluded.marker",
-  );
-  // The folder is new, so the marker of another one does not count.
+  // A folder that no backup was made in is not the mounted one.
+  await expect(listDeletions(db, place)).rejects.toThrow("not a backup folder");
+  expect(await readdir(place)).toEqual([]);
+  await mkdir(join(place, "runs"));
   await listDeletions(db, place);
   const file = join(place, "deleted", long.id);
   expect((await stat(file)).size).toBe(0);
   await rm(file);
   await listDeletions(db, place);
   await expect(stat(file)).rejects.toThrow();
+  // What was written elsewhere does not count for this folder.
+  const other = await mkdtemp(join(tmpdir(), "marketplace-list-"));
+  await mkdir(join(other, "runs"));
+  await listDeletions(db, other);
+  expect(await readdir(join(other, "deleted"))).toContain(long.id);
+  await rm(other, { recursive: true, force: true });
   await db.destroy();
   await rm(place, { recursive: true, force: true });
+});
+
+test("an owner without the rights for a recovery is told the commands", async () => {
+  const client = new pg.Client({ connectionString: url(source) });
+  await client.connect();
+  try {
+    expect(await missingRights(client)).toEqual([]);
+    await client.query("begin");
+    await client.query("create role plain_owner; set local role plain_owner");
+    const commands = await missingRights(client);
+    expect(commands).toEqual([
+      "grant set on parameter session_replication_role to plain_owner",
+      "grant pg_read_all_stats to plain_owner",
+    ]);
+    await client.query(`reset role; ${commands.join("; ")}; set local role plain_owner`);
+    expect(await missingRights(client)).toEqual([]);
+    await client.query("set local session_replication_role = replica");
+  } finally {
+    await client.query("rollback");
+    await client.end();
+  }
 });
 
 test("an account deleted after the backup is deleted again", { timeout: 60_000 }, async () => {

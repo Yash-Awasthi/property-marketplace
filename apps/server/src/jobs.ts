@@ -16,6 +16,8 @@ export interface Jobs {
   "edge.purge": { addresses: string[] };
   /** Puts the files of a picture where its row says. Saved with every change that moves them. */
   "files.settle": { mediaId: string; addresses: string[] };
+  /** Removes files and folders of rows that ended. Saved in the transaction that deletes the rows. */
+  "files.remove": { files: string[] };
 }
 
 const usual = { retryLimit: 5, retryDelay: 5, retryBackoff: true, expireInSeconds: 300 };
@@ -26,6 +28,7 @@ const soon = { retryLimit: 100, retryDelay: 15, retryBackoff: false, expireInSec
 const QUEUES = {
   "edge.purge": soon,
   "files.settle": soon,
+  "files.remove": soon,
   "media.process": long,
   "video.process": long,
   "document.process": long,
