@@ -3,7 +3,7 @@
  * understand stays as `words`, which the search matches against the names of the properties.
  * The only look into the database is `findNamed`.
  */
-import { type Db, sql } from "../../db.ts";
+import type { Db } from "../../db.ts";
 import { plain, soundKey } from "../../names.ts";
 import { splitWords } from "./filters.ts";
 
@@ -25,6 +25,7 @@ export type Understood = Partial<
     | "intent"
     | "type"
     | "bedrooms"
+    | "beds"
     | "minPrice"
     | "maxPrice"
     | "minArea"
@@ -226,20 +227,37 @@ function numberAt(all: Token[], at: number): { value: number; word: boolean; len
   return value === undefined ? null : { value, word: true, length: 1 };
 }
 
+const AT_LEAST = phrases("atleast at_least min minimum कम_से_कम kam_se_kam");
+const OR_MORE = phrases("plus or_more and_above से_ज्यादा से_अधिक se_zyada se_jyada");
+/** The highest choice of the filter "exact bedrooms", which means so many or more. */
+const MOST_BEDS = 5;
+
+/** "2 bhk" asks for exactly two. Only "2+", "at least 2" and the like ask for two or more. */
 function bedrooms(all: Token[], found: Understood) {
+  const exact = new Set<number>();
   let least: number | undefined;
-  const take = (value: number) => {
-    if (Number.isInteger(value) && value >= 1 && value <= 50) least = Math.min(value, least ?? value);
+  const count = (value: number) => Number.isInteger(value) && value >= 1 && value <= 50;
+  const take = (values: number[], atLeast: boolean) => {
+    for (const value of values.filter(count)) {
+      if (atLeast) least = Math.min(value, least ?? value);
+      else exact.add(Math.min(value, MOST_BEDS));
+    }
   };
   for (let at = 0; at < all.length; at++) {
     const first = numberAt(all, at);
     if (!first) continue;
     let end = at + first.length;
     const values = [first.value];
+    let more = match(all, end, OR_MORE);
+    end += more;
     // "2 or 3 bhk"
-    if (match(all, end, phrases("or to and या और se से"))) {
+    if (!more && match(all, end, phrases("or to and या और se से"))) {
       const second = numberAt(all, end + 1);
       if (second && match(all, end + 1 + second.length, BEDS)) {
+        // "2 to 4" means the ones between too.
+        const range = !match(all, end, phrases("or and या और"));
+        for (let value = first.value + 1; range && value < Math.min(second.value, MOST_BEDS); value++)
+          values.push(value);
         values.push(second.value);
         end += 1 + second.length;
       }
@@ -250,18 +268,25 @@ function bedrooms(all: Token[], found: Understood) {
       continue;
     }
     if (!length) continue;
-    for (const value of values) take(value);
-    use(all, at, end + length);
+    const before = matchBefore(all, at, AT_LEAST);
+    const after = match(all, end + length, OR_MORE);
+    more ||= before || after;
+    take(values, more > 0);
+    use(all, at - before, end + length + after);
   }
   // "bhk 2"
   for (let at = 0; at < all.length; at++) {
     const length = match(all, at, BEDS);
     const number = length ? numberAt(all, at + length) : null;
     if (!number || number.word) continue;
-    take(number.value);
-    use(all, at, at + length + number.length);
+    const end = at + length + number.length;
+    const before = matchBefore(all, at, AT_LEAST);
+    const after = match(all, end, OR_MORE);
+    take([number.value], before + after > 0);
+    use(all, at - before, end + after);
   }
   if (least !== undefined) found.bedrooms = String(least);
+  else if (exact.size) found.beds = [...exact].sort((a, b) => a - b).join(",");
 }
 
 interface Amount {
@@ -493,25 +518,74 @@ export async function understand(text: string, find: Find): Promise<Understood> 
 /** A name of the database as the words of a search give it. */
 export const clean = (name: string) => splitWords(name).join(" ");
 
+/** How long the names of places are kept before they are read again. */
+const KEPT_FOR = 10 * 60_000;
+
+interface Names {
+  until: number;
+  /** As `clean` gives them. */
+  spelled: Map<string, Named[]>;
+  /** Places only. A landmark is found by its spelling. */
+  sounding: Map<string, Named[]>;
+}
+let kept = new WeakMap<Db, Promise<Names>>();
+
+/** After an import. Another process sees it within ten minutes. */
+export const forgetNames = () => {
+  kept = new WeakMap();
+};
+
+async function readNames(db: Db): Promise<Names> {
+  const places = await db
+    .selectFrom("locality")
+    .select(["id", "parentId", "kind", "nameEn", "nameHi", "aliases", "latitude", "longitude"])
+    .execute();
+  const landmarks = await db.selectFrom("place").select(["id", "nameEn", "nameHi", "latitude", "longitude"]).execute();
+  const names: Names = { until: Date.now() + KEPT_FOR, spelled: new Map(), sounding: new Map() };
+  const add = (map: Map<string, Named[]>, key: string, named: Named) => {
+    const list = map.get(key);
+    if (list) list.push(named);
+    else map.set(key, [named]);
+  };
+
+  const parents = new Map(places.map((place) => [place.id, place.parentId]));
+  for (const { parentId, nameEn, nameHi, aliases, ...place } of places) {
+    const above: string[] = [];
+    for (let id = parentId; id && !above.includes(id); id = parents.get(id) ?? null) above.push(id);
+    for (const name of [nameEn, nameHi, ...aliases]) {
+      if (!name) continue;
+      const named = { ...place, name, above } as Named;
+      add(names.spelled, clean(name), named);
+      add(names.sounding, soundKey(name), named);
+    }
+  }
+  for (const { nameEn, nameHi, ...place } of landmarks) {
+    for (const full of [nameEn, nameHi]) {
+      if (!full) continue;
+      const short = [full, full.split(",")[0]!, full.replace(/ (Raipur|रायपुर)$/, "")];
+      for (const name of new Set(short)) {
+        add(names.spelled, clean(name), { ...place, kind: "landmark", name, above: [] });
+      }
+    }
+  }
+  return names;
+}
+
 export const findNamed =
   (db: Db): Find =>
   async (names, sounds) => {
-    // As `clean` does it. Hindi vowel signs are not letters to the database, so the marks to drop are listed.
-    const spelled = (column: string) =>
-      sql`btrim(regexp_replace(lower(normalize(${sql.ref(column)}, NFKC)), '[][[:space:].,()/&''-]+', ' ', 'g'))`;
-    const { rows } = await sql<Named>`
-      select l.id, l.kind, n.name, l.latitude, l.longitude,
-        array(with recursive up(id) as (
-            select l.parent_id union all select p.parent_id from locality p join up on p.id = up.id
-          ) select id from up where id is not null) as above
-      from locality l cross join lateral unnest(array[l.name_en, l.name_hi] || l.aliases) as n(name)
-      where n.name is not null
-        and (${spelled("n.name")} = any(${names}::text[]) or string_to_array(l.search_keys, ' ') && ${sounds}::text[])
-      union all
-      select x.id, 'landmark', n.name, x.latitude, x.longitude, '{}'::uuid[]
-      from place x cross join lateral (values (x.name_en), (x.name_hi)) as full_name(name)
-      cross join lateral (values (full_name.name), (split_part(full_name.name, ',', 1)),
-        (regexp_replace(full_name.name, ' (Raipur|रायपुर)$', ''))) as n(name)
-      where ${spelled("n.name")} = any(${names}::text[])`.execute(db);
-    return rows;
+    let read = kept.get(db);
+    if (!read || (await read).until < Date.now()) {
+      read = readNames(db);
+      // A failed reading is not kept.
+      read.catch(() => kept.delete(db));
+      kept.set(db, read);
+    }
+    const { spelled, sounding } = await read;
+    return [
+      ...new Set([
+        ...names.flatMap((name) => spelled.get(name) ?? []),
+        ...sounds.flatMap((sound) => sounding.get(sound) ?? []),
+      ]),
+    ];
   };

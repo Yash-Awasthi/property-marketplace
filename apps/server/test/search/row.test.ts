@@ -91,7 +91,7 @@ test("when nothing fits, the filter that removes the most is named", async () =>
 test("a search in words is understood with the places of the database", async () => {
   const { body } = await t.client().get(`/search/words?q=${encodeURIComponent("शंकर नगर में 40 लाख तक 2 बीएचके")}`);
   const place = await t.owner.query("select id from locality where name_en = 'Shankar Nagar'");
-  expect(body.filters).toEqual({ bedrooms: "2", maxPrice: "400000000", locality: place.rows[0].id });
+  expect(body.filters).toEqual({ beds: "2", maxPrice: "400000000", locality: place.rows[0].id });
   // SRC-02: the city, not the newer town whose name sounds like it.
   const city = await t.owner.query("select id from locality where name_en = 'Raipur' and kind = 'city'");
   expect((await t.client().get("/search/words?q=raipur")).body.filters).toEqual({ locality: city.rows[0].id });
