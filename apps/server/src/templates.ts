@@ -205,6 +205,10 @@ const TEXTS: Record<string, [english: string, hindi: string]> = {
     "आपके खाते का संपर्क बदलने वाला है। अगर यह आप नहीं हैं, तो इसे अभी रोकें।",
   ],
   contact_changed: ["The contact of your account has changed.", "आपके खाते का संपर्क बदल गया।"],
+  contact_not_told: [
+    "We could not warn your old contact, so your contact was not changed. You can start the change again.",
+    "हम आपके पुराने संपर्क को चेतावनी नहीं भेज सके, इसलिए आपका संपर्क नहीं बदला गया। आप बदलाव फिर शुरू कर सकते हैं।",
+  ],
   deletion_started: [
     "Your account will be deleted in 7 days. Sign in before then to keep it.",
     "आपका खाता 7 दिन में मिटा दिया जाएगा। रखना हो तो उससे पहले साइन इन करें।",

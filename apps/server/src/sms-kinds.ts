@@ -13,6 +13,7 @@ const NOTICES = [
   "appeal_open",
   "contact_changing",
   "contact_changed",
+  "contact_not_told",
   "deletion_started",
   "deletion_cancelled",
   "visit_completed",

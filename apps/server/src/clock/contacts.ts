@@ -1,13 +1,72 @@
+import { decrypt, newToken, sha256 } from "../crypto.ts";
 import { type Db, now, sql } from "../db.ts";
+import { markTold, tellOld } from "../modules/identity/contacts.ts";
 import { notify } from "../notify.ts";
 import { REACHABLE } from "../restriction.ts";
+import { settings } from "../settings.ts";
 import { BATCH } from "./shared.ts";
+
+/**
+ * Changes whose old contact has not heard yet, because the program stopped or no message left.
+ * One more try for each share of a day, each with a new link, and then the change is stopped.
+ */
+async function tellAgain(db: Db): Promise<void> {
+  const { tellTries } = settings.contactStop;
+  const due = await db
+    .selectFrom("contactChange")
+    .where("waitingUntil", "is not", null)
+    .where("toldAt", "is", null)
+    .where("stoppedAt", "is", null)
+    .where("doneAt", "is", null)
+    .where(sql<boolean>`confirmed_at <= now() - (tell_tries + 1) * (interval '24 hours' / ${tellTries})`)
+    .select("id")
+    .orderBy("confirmedAt")
+    .limit(BATCH)
+    .execute();
+  for (const { id } of due) {
+    const token = newToken();
+    const row = await db
+      .updateTable("contactChange")
+      .from("account")
+      .whereRef("account.id", "=", "contactChange.accountId")
+      .set((eb) => ({ stopHash: sha256(token), tellTries: eb("contactChange.tellTries", "+", 1) }))
+      .where("contactChange.id", "=", id)
+      .where("stoppedAt", "is", null)
+      .returning([
+        "accountId",
+        "account.phoneEncrypted",
+        "account.emailEncrypted",
+        "account.language",
+        "account.noticeLanguage",
+        sql<boolean>`tell_tries >= ${tellTries} or confirmed_at <= now() - interval '24 hours'`.as("last"),
+      ])
+      .executeTakeFirst();
+    if (!row) continue;
+    const told = await tellOld(db, {
+      token,
+      language: row.noticeLanguage ?? row.language,
+      old: {
+        phone: row.phoneEncrypted && decrypt(row.phoneEncrypted),
+        email: row.emailEncrypted && decrypt(row.emailEncrypted),
+      },
+    });
+    if (told) await db.transaction().execute((trx) => markTold(trx, id));
+    else if (row.last) {
+      await db.transaction().execute(async (trx) => {
+        await trx.updateTable("contactChange").set({ stoppedAt: now }).where("id", "=", id).execute();
+        await notify(trx, row.accountId, "security", "contact_not_told", `${id}:not-told`);
+      });
+    }
+  }
+}
 
 /** Makes the changes of contact that nobody stopped in time. */
 export async function finishContactChanges(db: Db): Promise<void> {
+  await tellAgain(db);
   const due = await db
     .selectFrom("contactChange")
     .where("waitingUntil", "<=", now)
+    .where("toldAt", "is not", null)
     .where("stoppedAt", "is", null)
     .where("doneAt", "is", null)
     .select("id")
