@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { Page } from "@/components/page";
 import ui from "@/components/ui.module.css";
 import { money } from "@/lib/format";
+import { pageData } from "@/lib/page-data";
 import { load } from "@/lib/server-api";
 import { isLanguage } from "@/lib/site";
 import { pick, typeName } from "@/lib/text";
@@ -23,10 +24,20 @@ interface Prices {
   }[];
 }
 
-export async function generateMetadata({ params }: PageProps<"/[lang]/prices">): Promise<Metadata> {
+export async function generateMetadata({ params, searchParams }: PageProps<"/[lang]/prices">): Promise<Metadata> {
   const { lang } = await params;
   if (!isLanguage(lang)) return {};
-  return { title: pick(lang)("Asking prices by locality", "इलाके के अनुसार माँगी गई कीमतें") };
+  const plain = !Object.keys(await searchParams).length;
+  return pageData({
+    lang,
+    path: plain ? "/prices" : undefined,
+    title: pick(lang)("Asking prices by locality", "इलाके के अनुसार माँगी गई कीमतें"),
+    description: pick(lang)(
+      "Asking prices for each square foot, locality by locality. These are not sale prices.",
+      "हर इलाके की प्रति वर्ग फुट माँगी गई कीमत। यह असली बिक्री की कीमत नहीं है।",
+    ),
+    index: plain,
+  });
 }
 
 export default async function PricesPage({ params, searchParams }: PageProps<"/[lang]/prices">) {
