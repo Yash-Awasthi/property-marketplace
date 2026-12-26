@@ -4,17 +4,19 @@ import { promisify } from "node:util";
 import pg from "pg";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { keyedHash } from "../src/crypto.ts";
+import { env } from "../src/env.ts";
 import { DATABASE, PORT } from "./setup.ts";
 
 const NAME = "manage_test";
 const url = (database: string) => `postgres://owner:dev-only@localhost:${PORT}/${database}`;
-const run = async (...args: string[]) =>
+const runWith = async (env: object, ...args: string[]) =>
   (
     await promisify(execFile)(process.execPath, ["src/manage.ts", ...args], {
       cwd: resolve(import.meta.dirname, ".."),
-      env: { ...process.env, OWNER_DATABASE_URL: url(NAME) },
+      env: { ...process.env, OWNER_DATABASE_URL: url(NAME), ...env },
     })
   ).stdout;
+const run = (...args: string[]) => runWith({}, ...args);
 
 let main: pg.Client;
 beforeAll(async () => {
@@ -52,7 +54,9 @@ test("an empty database is prepared closed, and the server appoints two administ
     }
     expect(await run("admin", "98765 43210")).toContain("now an administrator");
     expect(await run("admin", "9876543210")).toContain("Nothing changed");
-    expect(await run("admin", "9876543211")).toContain("now an administrator");
+    // The key was changed, and `rotate` has not written the contacts again yet.
+    const changed = { HASH_KEY: "b".repeat(64), HASH_KEYS_OLD: env.HASH_KEY };
+    expect(await runWith(changed, "admin", "9876543211")).toContain("now an administrator");
     expect(await run("admin", "9876543212")).toContain("Nothing changed");
     expect((await client.query("select 1 from account_role where role = 'admin'")).rowCount).toBe(2);
     expect((await client.query("select 1 from audit_event where action = 'role.server_admin'")).rowCount).toBe(2);

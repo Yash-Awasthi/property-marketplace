@@ -2,6 +2,9 @@
 Description=Marketplace backup
 After=network-online.target postgresql.service
 Wants=network-online.target
+# Without its own disk the backup would fill the disk it is meant to outlive.
+RequiresMountsFor=/mnt/backup/marketplace
+AssertPathIsMountPoint=/mnt/backup/marketplace
 
 [Service]
 User=marketplace
