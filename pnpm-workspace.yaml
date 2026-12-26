@@ -10,3 +10,8 @@ allowBuilds:
   "@embedded-postgres/linux-x64": true
   "@embedded-postgres/windows-x64": false
   tesseract.js: false
+
+# Vite+ and the tests must share one copy of each. Change these together with vite-plus: pnpm exec vp toolchain names the versions.
+overrides:
+  vite@*: npm:@voidzero-dev/vite-plus-core@8.4.4001
+  vitest@*: 5.1.2
