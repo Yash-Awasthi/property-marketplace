@@ -4,13 +4,14 @@ import { asSystem } from "../../acting.ts";
 import { audit } from "../../audit.ts";
 import { now, sql, type Trx } from "../../db.ts";
 import { AppError } from "../../errors.ts";
-import { change, idParam, signedIn, staff } from "../../http.ts";
+import { change, idParam, type Person, signedIn, staff } from "../../http.ts";
 import { addressOf, limit } from "../../limits.ts";
 import { notify } from "../../notify.ts";
+import { refuseOrderedOffer } from "../../removal-orders.ts";
 import { lift } from "../../standing.ts";
 import type { AfterCommit } from "../../take-down.ts";
 import { ownOffer } from "../offers.ts";
-import { askSecondPerson, refuseAboutReader, refuseClaimed, undoDecision, wasUndone } from "../staff.ts";
+import { askSecondPerson, refuseAboutReader, refuseClaimed, staffRoles, undoDecision, wasUndone } from "../staff.ts";
 import { APPEALS, findOwn, numberParam } from "./shared.ts";
 
 export function appeals(app: FastifyInstance) {
@@ -147,7 +148,7 @@ export function appeals(app: FastifyInstance) {
       if (body.outcome === "changed" && row.category === "removal" && row.subjectId) {
         await bringBack(trx, row.subjectId);
       } else if (body.outcome === "changed" && row.category === "account") {
-        approvalId = await undoStanding(trx, person.id, row.raisedBy!, body.reason);
+        approvalId = await undoStanding(trx, person, row.raisedBy!, body.reason);
       } else if (body.outcome === "changed" && row.aboutDecision && row.subjectId) {
         files = await undoDecision(trx, person, row.aboutDecision, row.subjectId, body.reason);
         undone = await wasUndone(trx, row.id);
@@ -222,28 +223,6 @@ async function openAppeal(
 
 const orderIn = (details: unknown) => (details as { orderId?: string } | null)?.orderId;
 
-/**
- * What an order removed stays away, whatever an appeal says. The records of the removal are asked too, because
- * an offer can have moved to another property since.
- */
-async function refuseOrdered(trx: Trx, offerId: string, propertyId: string) {
-  const removals = await trx
-    .selectFrom("auditEvent")
-    .where("subjectType", "=", "offer")
-    .where("subjectId", "=", offerId)
-    .where("action", "=", "offer.remove")
-    .select("details")
-    .execute();
-  const order = await trx
-    .selectFrom("legalOrder")
-    .where("subjectId", "in", [offerId, propertyId])
-    .where("action", "=", "removed")
-    .select("id")
-    .limit(1)
-    .executeTakeFirst();
-  if (order || removals.some(({ details }) => orderIn(details))) throw new AppError("WRONG_STEP");
-}
-
 /** A removed offer goes back to a draft, so every check runs again before it is public. */
 async function bringBack(trx: Trx, offerId: string) {
   const offer = await trx
@@ -254,7 +233,7 @@ async function bringBack(trx: Trx, offerId: string) {
     .forUpdate()
     .executeTakeFirst();
   if (!offer) return;
-  await asSystem(() => refuseOrdered(trx, offerId, offer.propertyId));
+  await refuseOrderedOffer(trx, offerId, offer.propertyId);
   const other = await trx
     .selectFrom("offer")
     .where("propertyId", "=", offer.propertyId)
@@ -272,18 +251,23 @@ async function bringBack(trx: Trx, offerId: string) {
 }
 
 /**
- * One reviewer may lift a restriction. The end of a ban is only proposed here,
- * and an administrator approves it. Returns the id of that request.
+ * One reviewer may lift a restriction. The end of a ban, or of a restriction of staff, is only proposed here,
+ * and an administrator approves it. For staff both are administrators. Returns the id of that request.
  */
-async function undoStanding(trx: Trx, by: string, accountId: string, why: string) {
+async function undoStanding(trx: Trx, person: Person, accountId: string, why: string) {
   const account = await trx
     .selectFrom("account")
     .where("id", "=", accountId)
     .select("status")
     .forUpdate()
     .executeTakeFirst();
-  if (account?.status === "restricted") await lift(trx, accountId, { actor: by, reason: why });
-  if (account?.status !== "suspended") return undefined;
-  const asked = await askSecondPerson(trx, { id: by }, "account.restore", "account", accountId, why);
+  if (account?.status === "restricted") {
+    if (!(await staffRoles(trx, accountId)).length) {
+      await lift(trx, accountId, { actor: person.id, reason: why });
+      return undefined;
+    }
+    if (!person.roles.includes("admin")) throw new AppError("NOT_ALLOWED");
+  } else if (account?.status !== "suspended") return undefined;
+  const asked = await askSecondPerson(trx, person, "account.restore", "account", accountId, why);
   return asked.id;
 }

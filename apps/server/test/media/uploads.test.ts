@@ -227,18 +227,27 @@ test("an identity upload says how an Aadhaar card must be", async () => {
   expect((await paper(seller)).body).not.toHaveProperty("notice");
 });
 
-test("a registration needs its number, and another paper makes a new case", async () => {
+test("a registration needs its number, and another paper or number makes a new case", async () => {
   const person = await t.signIn("Registering broker");
   const first = await make.document(person, "rera_certificate");
   const send = (documentId: string, reference?: string) =>
     person.post("/me/verifications", { kind: "rera_agent", documentId, reference });
   expect((await send(first)).body.problems.reference.code).toBe("needed");
   const one = (await send(first, "A-123")).body.id;
-  expect((await send(first, "A-124")).body.id).toBe(one);
+  expect((await send(first, "A-123")).body.id).toBe(one);
+  const renumbered = (await send(first, "A-124")).body.id;
+  expect(renumbered).not.toBe(one);
+  const [reviewer] = await make.reviewers();
+  const late = await reviewer.post(`/staff/verifications/${one}/decision`, {
+    result: "passed",
+    reason: "Papers match",
+    expiresOn: "2030-01-01",
+  });
+  expect(late.body.code).toBe("PAPER_CHANGED");
   const two = (await send(await make.document(person, "rera_certificate"), "A-124")).body.id;
-  expect(two).not.toBe(one);
-  const { rows } = await t.owner.query("select result, document_id from verification where id = $1", [one]);
-  expect(rows[0]).toEqual({ result: "expired", document_id: first });
+  expect([one, renumbered]).not.toContain(two);
+  const { rows } = await t.owner.query("select result, reference, document_id from verification where id = $1", [one]);
+  expect(rows[0]).toEqual({ result: "expired", reference: "A-123", document_id: first });
 });
 
 test("a paper comes back as it was sent, and a reviewer gets pictures of its pages", async () => {

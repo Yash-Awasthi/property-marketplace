@@ -444,6 +444,7 @@ export async function checkedOwner(trx: Trx, accountId: string, propertyId: stri
     .selectFrom("authority")
     .innerJoin("offer", "offer.id", "authority.offerId")
     .where("offer.propertyId", "=", propertyId)
+    .where("offer.status", "!=", "removed")
     .where("offer.sellerId", "=", accountId)
     .where("offer.sellerRole", "=", "owner")
     .where("authority.kind", "=", "title")

@@ -141,6 +141,7 @@ Status: draft 2, 24 December 2026. Matches the code in `apps/server/src/modules`
 | POST `/staff/orders/{id}/decision` | Reviewer | Remove, give information, keep safe or refuse |
 | DELETE `/staff/orders/{id}/holds/{accountId}` | Reviewer | End a hold. Not by the one who recorded the order, nor by a person the order concerns |
 | POST `/staff/orders/{id}/holds` | Reviewer | Keep one more person's records. Not for an order about oneself |
+| POST `/staff/orders/{id}/lift` | Reviewer | Ask to lift a removal, with the number of the new order. An administrator approves. Until then nobody reopens, submits or lists what it removed |
 | GET `/staff/orders` | Reviewer | Legal orders, without those about oneself. With all=true also finished ones |
 | POST `/staff/orders` | Reviewer | Record a legal order |
 | POST `/staff/security-events` | Admin | Security events of one person, with a recorded reason. 200 at a time, newest first. `before` takes `next` of the page before |
@@ -408,12 +409,12 @@ Status: draft 2, 24 December 2026. Matches the code in `apps/server/src/modules`
 | --- | --- | --- |
 | POST `/decisions/{id}/appeal` | Signed in, also banned | Ask for a second look at a decision about one's own photo, review or property. If the second reviewer changes it, the decision is undone |
 | POST `/staff/access` | Reviewer | Open one private item for a named case, for a limited time. Not for a report or an order about oneself |
-| POST `/staff/accounts/{id}/action` | Reviewer | Restrict a person, lift it, or ask for a ban or its end. To restrict someone of the staff, an administrator asks and a second one approves |
+| POST `/staff/accounts/{id}/action` | Reviewer | Restrict a person, lift it, or ask for a ban or its end. To restrict someone of the staff or to lift it, an administrator asks and a second one approves |
 | GET `/staff/accounts/{id}/payments` | Admin | Payments of a person, for a refund |
 | POST `/staff/accounts/find` | Reviewer, Support | Find one person by exact contact, with a recorded reason |
 | POST `/staff/approvals/{id}` | Reviewer | Approve or refuse what a colleague asked for, not about oneself or a property one sells |
 | GET `/staff/audit` | Admin | Search the record of decisions |
-| POST `/staff/authority/{id}/decision` | Reviewer | Pass or refuse a right to sell |
+| POST `/staff/authority/{id}/decision` | Reviewer | Pass or refuse a right to sell. A power of attorney needs its last day, a title may have one |
 | POST `/staff/authority/{id}/revoke` | Reviewer | Withdraw a passed one |
 | GET `/staff/authority/{id}` | Reviewer | One right to sell with its papers |
 | GET `/staff/conversations/{id}/messages` | Reviewer | The part of a chat that a report is about, while the case is open |

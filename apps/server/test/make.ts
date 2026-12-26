@@ -175,7 +175,12 @@ export function maker(t: Test) {
   }
   async function decidePaper(id: string, result = "passed") {
     const [reviewer] = await reviewers();
-    return must(await reviewer.post(`/staff/authority/${id}/decision`, { result, reason: "Deed read" }));
+    const { rows } = await t.owner.query("select kind from authority where id = $1", [id]);
+    // Only a power of attorney must have an end.
+    const expiresOn = new Date(Date.now() + 365 * 86_400_000).toISOString().slice(0, 10);
+    const ends = rows[0].kind === "power_of_attorney" && result === "passed";
+    const body = { result, reason: "Deed read", ...(ends && { expiresOn }) };
+    return must(await reviewer.post(`/staff/authority/${id}/decision`, body));
   }
 
   /** A decision on one check, about the case as it stands now. */

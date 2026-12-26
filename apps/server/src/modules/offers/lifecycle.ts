@@ -7,6 +7,7 @@ import { change, idParam, type Person, signedIn } from "../../http.ts";
 import { announce } from "../../live.ts";
 import { notify } from "../../notify.ts";
 import { evaluateOffer, loadOffer, missingTerms, refuseUnlawful, setStatus } from "../../publishing.ts";
+import { refuseOrderedOffer } from "../../removal-orders.ts";
 import { askOwner, closeOthers, consentingOwner, lockSale, type SaleReason } from "../../sales.ts";
 import { settings } from "../../settings.ts";
 import { preview } from "./preview.ts";
@@ -96,6 +97,7 @@ export async function submitOffer(trx: Trx, person: Person, id: string) {
   const offer = await ownOffer(trx, person, id);
   // What staff paused, only staff bring back.
   if (offer.status !== "draft" || offer.staffHold) throw new AppError("WRONG_STEP");
+  await refuseOrderedOffer(trx, id, offer.propertyId);
   const left = await missing(trx, id);
   if (left.length) throw new AppError("INCOMPLETE", { extra: { missing: left } });
   await refuseUnlawful(trx, (await loadOffer(trx, id))!);
@@ -263,6 +265,7 @@ export async function lifecycle(app: FastifyInstance) {
       if ((offer.status !== "closed" && offer.status !== "expired") || offer.staffHold) {
         throw new AppError("WRONG_STEP");
       }
+      await refuseOrderedOffer(trx, id, offer.propertyId);
       await lock(trx, `offer|${offer.propertyId}|${offer.sellerId}|${offer.intent}`);
       const other = await trx
         .selectFrom("offer")

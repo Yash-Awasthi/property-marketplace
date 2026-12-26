@@ -12,6 +12,7 @@ import { worksInOffice } from "../../office.ts";
 import { setStatus } from "../../publishing.ts";
 import { recordSecurity } from "../../security.ts";
 import { lift, restrict } from "../../standing.ts";
+import { isAbout } from "../duties.ts";
 import { endSessions, keepEnoughAdmins, type StaffRole, takeRole } from "./roles.ts";
 import { askSecondPerson, reason, refuseOwnCase, staffRoles } from "./shared.ts";
 
@@ -136,6 +137,15 @@ export function approvals(app: FastifyInstance) {
       if (approval.requestedBy === person.id) throw new AppError("SECOND_PERSON");
       // A reviewer proposes a ban or its end, and an administrator decides.
       if (approval.action.startsWith("account.") && !person.roles.includes("admin")) throw new AppError("NOT_ALLOWED");
+      if (approval.action === "order.lift") {
+        if (!person.roles.includes("admin")) throw new AppError("NOT_ALLOWED");
+        const order = await trx
+          .selectFrom("legalOrder")
+          .where("id", "=", approval.subjectId)
+          .select(["subjectType", "subjectId"])
+          .executeTakeFirstOrThrow();
+        if (await isAbout(trx, person, order)) throw new AppError("NOT_ALLOWED");
+      }
       if (ADMIN_ONLY.test(approval.action)) {
         if (!person.roles.includes("admin")) throw new AppError("NOT_ALLOWED");
         // Whoever has lost the role since asking can no longer ask.
@@ -179,6 +189,21 @@ export function approvals(app: FastifyInstance) {
         await undoMerge(trx, approval.subjectId, person.id);
       } else if (approval.action === "offer.separate") {
         return { propertyId: await separateOffer(trx, approval.subjectId, approval, person.id) };
+      } else if (approval.action === "order.lift") {
+        const lifted = await trx
+          .updateTable("legalOrder")
+          .set({ liftedAt: now, liftedBy: person.id })
+          .where("id", "=", approval.subjectId)
+          .where("action", "=", "removed")
+          .where("liftedAt", "is", null)
+          .returning("liftReference")
+          .executeTakeFirst();
+        if (!lifted) throw new AppError("WRONG_STEP");
+        const subject = { type: "order", id: approval.subjectId };
+        await audit(trx, approval.requestedBy, "order.lift", subject, approval.reason, {
+          approvedBy: person.id,
+          reference: lifted.liftReference,
+        });
       } else if (approval.action === "account.suspend") {
         await ban(trx, approval, person.id);
       } else if (approval.action === "account.restore" || approval.action === "account.restrict") {
@@ -192,14 +217,30 @@ export function approvals(app: FastifyInstance) {
           await restrictStaff(trx, approval, person.id);
           return { decision: body.decision };
         }
+        const change = { actor: approval.requestedBy, reason: approval.reason, details: { approvedBy: person.id } };
+        if (account?.status === "restricted" && approval.action === "account.restore") {
+          // Only a restriction of a colleague waits for this step, and both people are administrators.
+          const colleague = (await staffRoles(trx, approval.subjectId)).length > 0;
+          if (!colleague || !(await isAdmin(trx, approval.requestedBy))) throw new AppError("WRONG_STEP");
+          await lift(trx, approval.subjectId, change);
+          return { decision: body.decision };
+        }
         if (account?.status !== "suspended") throw new AppError("WRONG_STEP");
         // The sessions for the appeal end here. The person signs in as before.
         await endSessions(trx, approval.subjectId);
-        const change = { actor: approval.requestedBy, reason: approval.reason, details: { approvedBy: person.id } };
         if (approval.action === "account.restore") await lift(trx, approval.subjectId, change);
         else await restrict(trx, approval.subjectId, { ...change, review: false });
       } else if (approval.action.startsWith("role.grant.")) {
         const role = approval.action.slice("role.grant.".length) as RoleName;
+        const active = await trx
+          .selectFrom("account")
+          .where("id", "=", approval.subjectId)
+          .where("status", "=", "active")
+          .where("deleteAfter", "is", null)
+          .select("id")
+          .forUpdate()
+          .executeTakeFirst();
+        if (!active) throw new AppError("WRONG_STEP");
         // Staff decide about offices, so nobody is both.
         if (await worksInOffice(trx, approval.subjectId)) throw new AppError("IN_OFFICE");
         await trx

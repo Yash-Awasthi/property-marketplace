@@ -8,6 +8,7 @@ import { change, idParam, type Person, staff } from "../../http.ts";
 import { notify } from "../../notify.ts";
 import { sellerChanged } from "../../public-change.ts";
 import { BY_STAFF, evaluateOffer, setStatus } from "../../publishing.ts";
+import { refuseOrdered } from "../../removal-orders.ts";
 import { rulesFor } from "../../state-rules.ts";
 import { type AfterCommit, bringBackMedia, hideMedia, removeMedia } from "../../take-down.ts";
 import { aboutReader, refuseOwnCase } from "./shared.ts";
@@ -386,20 +387,6 @@ async function actOnFile(
   return [{ done: body.action }, files];
 }
 
-/** What an order removed stays away, whoever hid it before and whatever an appeal says. */
-async function refuseOrdered(trx: Trx, id: string) {
-  const order = await asSystem(() =>
-    trx
-      .selectFrom("legalOrder")
-      .where("subjectId", "=", id)
-      .where("action", "=", "removed")
-      .select("id")
-      .limit(1)
-      .executeTakeFirst(),
-  );
-  if (order) throw new AppError("WRONG_STEP");
-}
-
 async function actOnReview(trx: Trx, person: Person, id: string, body: Act<"hide" | "show">) {
   const review = await trx
     .selectFrom("review")
@@ -412,7 +399,7 @@ async function actOnReview(trx: Trx, person: Person, id: string, body: Act<"hide
   await refuseOwnCase(trx, person, review.subjectId);
   const hide = body.action === "hide";
   if (hide === (review.hiddenReason !== null)) throw new AppError("WRONG_STEP");
-  if (!hide) await refuseOrdered(trx, id);
+  if (!hide) await refuseOrdered(trx, [id]);
   await trx
     .updateTable("review")
     .set({
@@ -448,7 +435,7 @@ async function actOnPlaceReview(trx: Trx, person: Person, id: string, body: Act<
   await refuseOwnCase(trx, person, review.authorId);
   const hide = body.action === "hide";
   if (review.state === (hide ? "hidden" : "shown")) throw new AppError("WRONG_STEP");
-  if (!hide) await refuseOrdered(trx, id);
+  if (!hide) await refuseOrdered(trx, [id]);
   await trx
     .updateTable("localityReview")
     .set({

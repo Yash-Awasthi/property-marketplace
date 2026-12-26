@@ -85,6 +85,37 @@ test("a correction passes the checks of a new listing", async () => {
   expect((await decide(far, "failed")).status).toBe(200);
 });
 
+test("a correction stands when the seller proves their right later", async () => {
+  const seller = await t.signIn("Corrected before the proof");
+  const made = await seller.post("/offers", {
+    publicPlace: "1",
+    intent: "sale",
+    sellerRole: "owner",
+    property: await make.home(),
+    terms: make.SALE,
+  });
+  const { propertyId, id: offerId } = made.body;
+  const { latitude } = await factsOf(propertyId);
+  const correction = await sql(
+    "insert into property_correction (property_id, requested_by, proposed, reason) values ($1, $2, $3, 'By phone') returning id",
+    [propertyId, seller.id, { latitude: latitude + 0.0002, bedrooms: 4, details: { facing: "e" } }],
+  );
+  expect((await decide(correction.rows[0].id)).status).toBe(200);
+
+  await make.verify(seller);
+  for (let i = 0; i < 3; i++) await make.photo(seller, offerId);
+  const { id: paper } = await make.paper(seller, offerId);
+  await seller.post(`/offers/${offerId}/submit`);
+  await make.decidePaper(paper);
+  expect(await make.statusOf(offerId)).toBe("live");
+  const { rows } = await sql("select latitude, bedrooms, details ->> 'facing' as facing from property where id = $1", [
+    propertyId,
+  ]);
+  expect(rows[0]).toEqual({ latitude: latitude + 0.0002, bedrooms: 4, facing: "e" });
+  const used = await sql("select used_at from property_submission where property_id = $1", [propertyId]);
+  expect(used.rows[0].used_at).not.toBeNull();
+});
+
 test("with two live offers both are checked again and both sellers are told", async () => {
   const owner = await t.signIn("Owner of two");
   const broker = await t.signIn("Broker of two");

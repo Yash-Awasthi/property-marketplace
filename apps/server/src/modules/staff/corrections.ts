@@ -1,5 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
+import { asSystem } from "../../acting.ts";
 import { audit } from "../../audit.ts";
 import { now, sql, type Trx } from "../../db.ts";
 import { AppError } from "../../errors.ts";
@@ -234,6 +235,23 @@ async function apply(trx: Trx, id: string, propertyId: string, proposed: Propose
     }))
     .where("id", "=", propertyId)
     .execute();
+  // Or the old facts would come back when the right of a seller is proved.
+  const corrected = {
+    ...plain,
+    ...(resized && { area: input.area }),
+    ...(moved && { locationFrom: "map" }),
+  };
+  await asSystem(() =>
+    trx
+      .updateTable("propertySubmission")
+      .set({
+        facts: sql`facts || ${JSON.stringify(corrected)}::jsonb
+          || jsonb_build_object('details', coalesce(facts -> 'details', '{}') || ${JSON.stringify(details ?? {})}::jsonb)`,
+      })
+      .where("propertyId", "=", propertyId)
+      .where("usedAt", "is", null)
+      .execute(),
+  );
 
   if (moved || resized) {
     await endOldDecisions(

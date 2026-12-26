@@ -201,6 +201,18 @@ test("from an empty database to a team, a removed role and a lost passkey", { ti
   };
   const nobody = await one.post("/staff/roles", { accountId: crypto.randomUUID(), role: "reviewer", reason: WHY });
   expect(nobody.body.code).toBe("NOT_FOUND");
+  // An account that is no longer active takes no role.
+  const early = await one.post("/staff/roles", { accountId: third.id, role: "reviewer", reason: WHY });
+  const standing = (set: string) => t.owner.query(`update account set ${set} where id = $1`, [third.id]);
+  for (const [away, back] of [
+    ["status = 'restricted'", "status = 'active'"],
+    ["delete_after = now() + interval '7 days'", "delete_after = null"],
+  ] as const) {
+    await standing(away);
+    const late = await two.post(`/staff/approvals/${early.body.id}`, { decision: "approved" });
+    expect(late.body.code).toBe("WRONG_STEP");
+    await standing(back);
+  }
   await give(third.id, "reviewer");
   const reviewer = await twoPasskeys(phones[2]);
   expect((await reviewer.get("/staff/queues")).status).toBe(200);

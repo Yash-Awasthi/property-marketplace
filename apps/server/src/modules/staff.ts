@@ -22,7 +22,7 @@ import { workspace } from "./staff/workspace.ts";
 
 export { oldestCases } from "./staff/queues.ts";
 export { keepEnoughAdmins } from "./staff/roles.ts";
-export { askSecondPerson, refuseAboutReader, refuseClaimed } from "./staff/shared.ts";
+export { askSecondPerson, refuseAboutReader, refuseClaimed, staffRoles } from "./staff/shared.ts";
 export { undoDecision, wasUndone } from "./staff/workspace.ts";
 
 export async function staffModule(app: FastifyInstance) {

@@ -75,6 +75,7 @@ const DONE: Record<string, Pair> = {
   "grant.reviewer": ["reviewer role given", "जाँचकर्ता की भूमिका दी"],
   "grant.support": ["support role given", "सहायता की भूमिका दी"],
   hide: ["hidden", "छिपाया गया"],
+  lift: ["lifted", "समाप्त हुआ"],
   look: ["looked at", "देखा गया"],
   lower: ["urgency lowered", "तात्कालिकता घटाई"],
   merge: ["joined", "जोड़ी गई"],

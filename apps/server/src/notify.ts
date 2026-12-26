@@ -92,3 +92,12 @@ async function saveNotice(
     .onConflict((conflict) => conflict.doNothing())
     .execute();
 }
+
+/** To every administrator but the one it is about. */
+export const tellAdmins = bySystem(
+  async (trx: Trx, template: string, dedupe: string, data: Record<string, unknown> = {}, about = ""): Promise<void> => {
+    const { rows } = await sql<{ id: string }>`select a.id from account_role r join account a on a.id = r.account_id
+      where r.role = 'admin' and a.status = 'active' and a.id::text <> ${about}`.execute(trx);
+    for (const { id } of rows) await notify(trx, id, "offers", template, dedupe, data);
+  },
+);

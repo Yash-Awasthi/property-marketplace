@@ -15,7 +15,7 @@ const MONTHS: Partial<Record<string, number>> = {
   business: settings.checkMonths.business,
 };
 
-const wrongEnd = (code: string, message: string, values?: Record<string, string>) =>
+export const wrongEnd = (code: string, message: string, values?: Record<string, string>) =>
   new AppError("BAD_REQUEST", {
     fields: { expiresOn: message },
     problems: { expiresOn: { code, ...(values && { values }) } },
@@ -23,10 +23,16 @@ const wrongEnd = (code: string, message: string, values?: Record<string, string>
 
 const dayInIndia = (time: Date) => time.toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
 
-/** A pass always ends. A registration ends when it says; the others last a set time or less. */
-async function endOf(trx: Trx, kind: string, asked: string | undefined): Promise<Date> {
+/** The end of a day in India that a reviewer typed. */
+export function endOfDay(asked: string | undefined): Date | null {
   const end = asked ? new Date(`${asked}T23:59:59+05:30`) : null;
   if (end && end <= new Date()) throw wrongEnd("time_past", "Choose a day that has not passed");
+  return end;
+}
+
+/** A pass always ends. A registration ends when it says; the others last a set time or less. */
+async function endOf(trx: Trx, kind: string, asked: string | undefined): Promise<Date> {
+  const end = endOfDay(asked);
   const months = MONTHS[kind];
   if (!months) {
     if (!end) throw wrongEnd("needed", "Enter the day the registration ends");

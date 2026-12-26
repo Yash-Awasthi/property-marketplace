@@ -8,6 +8,7 @@ import { notify } from "../../notify.ts";
 import { evaluateOffer, evaluateSeller } from "../../publishing.ts";
 import { sameFile } from "./papers.ts";
 import { keepUntil, reason, refuseOwnCase, verdict } from "./shared.ts";
+import { endOfDay, wrongEnd } from "./verifications.ts";
 
 const load = (trx: Trx, id: string) =>
   trx
@@ -36,6 +37,7 @@ async function ownerTitlePassed(trx: Trx, offerId: string, propertyId: string, o
     .where("authority.revokedAt", "is", null)
     .where(sql<boolean>`coalesce(authority.expires_at > now(), true)`)
     .where("offer.propertyId", "=", propertyId)
+    .where("offer.status", "!=", "removed")
     .where((eb) =>
       eb.or([
         eb.and([eb("authority.offerId", "=", offerId), eb("authority.grantedBy", "=", owner)]),
@@ -64,7 +66,9 @@ export function authority(app: FastifyInstance) {
   app.post("/staff/authority/:id/decision", async (request) => {
     staff(request, "reviewer");
     const { id } = idParam.parse(request.params);
-    const body = verdict.extend({ documentId: z.uuid().optional() }).parse(request.body);
+    const body = verdict
+      .extend({ documentId: z.uuid().optional(), expiresOn: z.iso.date().optional() })
+      .parse(request.body);
     return change(request, async (trx, person) => {
       const row = await load(trx, id).forUpdate("authority").executeTakeFirst();
       if (!row) throw new AppError("NOT_FOUND");
@@ -79,6 +83,10 @@ export function authority(app: FastifyInstance) {
       ) {
         throw new AppError("WRONG_STEP");
       }
+      const expiresAt = body.result === "passed" ? endOfDay(body.expiresOn) : null;
+      if (body.result === "passed" && row.kind === "power_of_attorney" && !expiresAt) {
+        throw wrongEnd("needed", "Enter the day the power of attorney ends");
+      }
       await trx
         .updateTable("authority")
         .set({
@@ -86,6 +94,7 @@ export function authority(app: FastifyInstance) {
           note: body.reason,
           checkedBy: person.id,
           checkedAt: now,
+          expiresAt,
           reviewedDocumentId: row.documentId,
         })
         .where("id", "=", id)
