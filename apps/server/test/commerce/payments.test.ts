@@ -171,6 +171,19 @@ test("a lost message is asked for, and a late one still counts", async () => {
   expect((await mine(late.person))[0].status).toBe("paid");
 });
 
+test("a payment that failed and was then paid is asked for", async () => {
+  const { person, paymentId } = await buy("Failed first", false);
+  await person.post(`/payments/${paymentId}/page`, BILL);
+  await notice("payment.failed", paymentId, 118_00, "failed-1");
+  await t.owner.query("update payment set page_opened_at = now() - interval '1 hour' where id = $1", [paymentId]);
+  use({
+    payment: async (order) =>
+      order.includes(paymentId) ? { state: "paid", reference: "failed-2", amountPaise: 118_00 } : { state: "waiting" },
+  });
+  await askPayments(make.worker);
+  expect((await mine(person))[0].status).toBe("paid");
+});
+
 test("those not asked about longest come first, so more than one round fits", async () => {
   const waiting: string[] = [];
   for (const name of ["Waits one", "Waits two"]) {

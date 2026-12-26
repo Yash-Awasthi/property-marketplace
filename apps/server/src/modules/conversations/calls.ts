@@ -158,7 +158,7 @@ export function calls(app: FastifyInstance) {
       await refuseQuiet(trx, conversation);
       const { rows } = await sql<{
         phone: boolean;
-      }>`select account_has_phone(${conversation.otherId}::uuid) as phone`.execute(trx);
+      }>`select account_has_phone(${people[0]}::uuid) and account_has_phone(${people[1]}::uuid) as phone`.execute(trx);
       if (!rows[0]?.phone) throw new AppError("CALLS_OFF");
       await refuseSecond(trx, id);
       // Each call costs money, so all count together, but not a request that is refused.

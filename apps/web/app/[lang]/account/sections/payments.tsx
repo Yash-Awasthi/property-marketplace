@@ -257,7 +257,7 @@ export function Payments({ lang }: SectionProps) {
 /** The invoice needs a name and a state. Then the page of the payment company opens. */
 function PayForm({ lang, id }: { lang: Language; id: string }) {
   const t = pick(lang);
-  const me = useLoad<{ displayName: string }>("/me");
+  const me = useLoad<{ name: string }>("/me");
   const [form, setForm] = useState({ name: "", stateCode: "CG", taxNumber: "" });
   const { busy, error, run } = useAction();
   const send = (event: FormEvent) => {
@@ -266,7 +266,7 @@ function PayForm({ lang, id }: { lang: Language; id: string }) {
       const { url } = await api<{ url: string }>(`/payments/${id}/page`, {
         method: "POST",
         body: {
-          name: form.name || me.data?.displayName,
+          name: form.name || me.data?.name,
           stateCode: form.stateCode,
           ...(form.taxNumber.trim() && { taxNumber: form.taxNumber.trim().toUpperCase() }),
         },
@@ -284,7 +284,7 @@ function PayForm({ lang, id }: { lang: Language; id: string }) {
             className={ui.input}
             minLength={2}
             maxLength={120}
-            placeholder={me.data?.displayName}
+            placeholder={me.data?.name}
             value={form.name}
             onChange={(event) => setForm({ ...form, name: event.target.value })}
           />
@@ -340,13 +340,20 @@ function Campaigns({ lang, changed }: { lang: Language; changed: (paymentId: str
   if (!data) return fault && <Waiting error={fault} lang={lang} retry={reload} />;
   if (!data.open) return null;
   const live = offers.data?.items.filter((offer) => offer.status === "live") ?? [];
+  const amountFault = (text: string) =>
+    text.trim() && parseMoney(text) === null ? t("Write an amount, such as 5000", "रकम लिखें, जैसे 5000") : undefined;
+  const faults: Partial<Record<keyof typeof form, string>> = {
+    budget: amountFault(form.budget),
+    daily: amountFault(form.daily),
+  };
   const save = async (event: FormEvent) => {
     event.preventDefault();
+    if (faults.budget || faults.daily) return;
     const body = {
       offerId: form.offerId,
       localities: place ? [place.id] : [],
-      budgetPaise: parseMoney(form.budget) ?? 0,
-      ...(form.daily.trim() && { dailyPaise: parseMoney(form.daily) ?? 0 }),
+      budgetPaise: parseMoney(form.budget),
+      ...(form.daily.trim() && { dailyPaise: parseMoney(form.daily) }),
       startsAt: `${form.from}T00:00:00+05:30`,
       endsAt: `${form.to}T23:59:59+05:30`,
     };
@@ -452,7 +459,7 @@ function Campaigns({ lang, changed }: { lang: Language; changed: (paymentId: str
                 ["to", t("To", "तक"), "date"],
               ] as const
             ).map(([key, label, type]) => (
-              <Field key={key} label={label}>
+              <Field key={key} label={label} fault={faults[key]}>
                 {(props) => (
                   <input
                     {...props}

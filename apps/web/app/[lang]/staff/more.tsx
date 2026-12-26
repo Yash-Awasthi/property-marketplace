@@ -699,8 +699,12 @@ export function Plans({ lang }: { lang: Language }) {
   const empty = { name: "", price: "", taxPercent: "18", days: "30", checkHours: "", refundTerms: "" };
   const [form, setForm] = useState(empty);
   const { busy, error: fault, run } = useAction();
+  const priceFault =
+    form.price.trim() && parseMoney(form.price) === null
+      ? t("Write an amount, such as 5000", "रकम लिखें, जैसे 5000")
+      : undefined;
   const field = (key: keyof typeof form, label: string, type = "text", required = true) => (
-    <Field label={label}>
+    <Field label={label} fault={key === "price" ? priceFault : undefined}>
       {(props) => (
         <input
           {...props}
@@ -715,9 +719,10 @@ export function Plans({ lang }: { lang: Language }) {
   );
   const save = async (event: FormEvent) => {
     event.preventDefault();
+    if (priceFault) return;
     const body = {
       name: form.name,
-      pricePaise: parseMoney(form.price) ?? 0,
+      pricePaise: parseMoney(form.price),
       taxPercent: Number(form.taxPercent),
       days: Number(form.days),
       promises: form.checkHours ? { checkHours: Number(form.checkHours) } : {},
