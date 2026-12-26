@@ -7,6 +7,7 @@ import { Recent } from "@/components/recent";
 import { COPY } from "@/lib/copy";
 import { pageData } from "@/lib/page-data";
 import { isLanguage, LOCALE } from "@/lib/site";
+import { typeChoices } from "@/lib/text";
 import styles from "./page.module.css";
 
 export async function generateMetadata({ params }: PageProps<"/[lang]">): Promise<Metadata> {
@@ -53,7 +54,7 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
                 <label className={styles.field}>
                   <span>{search.type}</span>
                   <select name="type" defaultValue="any">
-                    {Object.entries(search.types).map(([value, label]) => (
+                    {[["any", search.anyType] as const, ...typeChoices(lang)].map(([value, label]) => (
                       <option key={value} value={value}>
                         {label}
                       </option>

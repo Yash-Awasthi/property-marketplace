@@ -37,6 +37,8 @@ export const TYPES = {
   project: ["Project", "प्रोजेक्ट"],
 } as const satisfies Record<string, Pair>;
 export const typeName = label(TYPES);
+/** Every type with its name, for a list to choose from. */
+export const typeChoices = (lang: Language) => Object.keys(TYPES).map((type) => [type, typeName(lang, type)] as const);
 
 export const ROLES = {
   owner: ["Owner", "मालिक"],
