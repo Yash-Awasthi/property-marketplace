@@ -17,7 +17,7 @@ export function Alerts({ lang }: { lang: Language }) {
   const [push, setPush] = useState<PushState | "unknown">("unknown");
   const action = useAction();
   useEffect(() => {
-    pushState().then(setPush);
+    pushState().then(setPush, () => setPush("off"));
   }, []);
   const pushKey = features.data?.pushKey;
   const topics: [string, string][] = [
