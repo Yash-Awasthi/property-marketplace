@@ -3,13 +3,13 @@ import type { FastifyInstance, FastifyRequest } from "fastify";
 import { z } from "zod";
 import { asSystem } from "../acting.ts";
 import { keyedHash } from "../crypto.ts";
-import { type Db, now, sql, type Trx } from "../db.ts";
+import { type Db, lock, now, sql, type Trx } from "../db.ts";
 import { AppError } from "../errors.ts";
 import { change, idParam, signedIn } from "../http.ts";
 import { limit } from "../limits.ts";
 import { settings } from "../settings.ts";
-import { namesGroup, textProblems } from "../words.ts";
-import { browserKnows } from "./identity.ts";
+import { namesGroup } from "../words.ts";
+import { browserKnows, checkName } from "./identity.ts";
 import { insideOf } from "./places.ts";
 
 const RATED = ["water", "power", "noise", "roads", "safety", "transport"] as const;
@@ -44,16 +44,6 @@ const written = z
       fault("toYear", `Enter ${value.fromYear} or more`, "too_small", { least: value.fromYear });
     }
   });
-
-function checkWords(text: string) {
-  const [problem] = textProblems(text);
-  if (!problem) return;
-  const contact = problem === "contact_details";
-  throw new AppError("BAD_REQUEST", {
-    fields: { body: contact ? "Leave out phone numbers, emails and links" : "Change the marked words" },
-    problems: { body: { code: contact ? "contact_in_text" : "words" } },
-  });
-}
 
 async function placeExists(db: Db | Trx, id: string) {
   const found = await db.selectFrom("locality").where("id", "=", id).select("id").executeTakeFirst();
@@ -115,7 +105,7 @@ const ownOf = (db: Db | Trx, localityId: string, authorId: string) =>
 
 async function save(trx: Trx, request: FastifyRequest, me: string, localityId: string, body: z.infer<typeof written>) {
   await placeExists(trx, localityId);
-  await sql`select pg_advisory_xact_lock(hashtext(${`place-review:${localityId}`}))`.execute(trx);
+  await lock(trx, `place-review:${localityId}`);
   const old = await ownOf(trx, localityId, me).select(["state", "body"]).forUpdate().executeTakeFirst();
   // A staff decision stays. Otherwise a new text would undo it.
   if (old?.state === "hidden") throw new AppError("WRONG_STEP");
@@ -209,7 +199,7 @@ export async function localityReviews(app: FastifyInstance) {
   app.put("/localities/:id/reviews/mine", { config: { who: "active" } }, async (request) => {
     const { id } = idParam.parse(request.params);
     const body = written.parse(request.body);
-    checkWords(body.body);
+    checkName("body", body.body);
     return change(request, (trx, person) => save(trx, request, person.id, id, body));
   });
 

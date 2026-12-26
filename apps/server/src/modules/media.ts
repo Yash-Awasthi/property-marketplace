@@ -73,7 +73,7 @@ const filesOf = (item: { variants: unknown; publicKey: string | null }) =>
   );
 
 /** The page waits and tries again. */
-const later = (error: unknown): never => {
+export const later = (error: unknown): never => {
   if (error instanceof StoreDown) throw new AppError("TRY_LATER", { extra: { retryAfter: 60 } });
   throw error;
 };
@@ -321,6 +321,8 @@ export async function startFile(trx: Trx, person: Person, offerId: string, body:
       rejectedReason: seen ? null : "looked_at",
     }),
   });
+  // No worker looks at a tour that is ready at once, and its label is public too.
+  if (seen) await evaluateOffer(trx, offerId);
   return { ...row, offset: 0 };
 }
 
@@ -498,6 +500,7 @@ export async function media(app: FastifyInstance) {
           .max(20),
       })
       .partial()
+      .refine((value) => Object.keys(value).length > 0, "Nothing to change")
       .parse(request.body);
     return change(request, async (trx, person) => {
       const item = await trx
@@ -531,7 +534,7 @@ export async function media(app: FastifyInstance) {
         .where("id", "=", id)
         .returning(["id", "position", "label", "altered", "hotspots"])
         .executeTakeFirstOrThrow();
-      if (body.altered !== undefined) await evaluateOffer(trx, item.offerId);
+      if (body.altered !== undefined || body.label !== undefined) await evaluateOffer(trx, item.offerId);
       await offerChanged(trx, item.offerId);
       return saved;
     });

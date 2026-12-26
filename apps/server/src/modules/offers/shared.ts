@@ -6,6 +6,7 @@ import { AppError } from "../../errors.ts";
 import { ownFacts } from "../../facts.ts";
 import type { Person } from "../../http.ts";
 import { columnsOf, type PropertyInput } from "../../matching.ts";
+import { numberKey } from "../../names.ts";
 import { sellsAs } from "../../office.ts";
 import { loadOffer } from "../../publishing.ts";
 import { HOMES, LAND, settings } from "../../settings.ts";
@@ -45,6 +46,20 @@ export async function ownOffer(trx: Trx, person: Person, id: string) {
     .executeTakeFirst();
   if (!offer) throw new AppError("NOT_FOUND");
   return offer;
+}
+
+/** Only checks that say something about this role and this property are shown beside an offer. */
+export function belongs(
+  role: string,
+  { kind, reference }: { kind: string; reference: string | null },
+  projectNumber: string | undefined,
+) {
+  if (kind === "identity") return true;
+  if (role === "broker") return kind === "rera_agent";
+  if (role !== "builder") return false;
+  if (kind === "business") return true;
+  if (kind !== "rera_project" || !projectNumber || !reference) return false;
+  return numberKey(reference) === numberKey(projectNumber);
 }
 
 /** An edit names the version it was made on, so that two tabs cannot overwrite each other. */
@@ -218,7 +233,7 @@ export async function fullOffer(trx: Trx, person: Person, id: string) {
   const authority = await trx
     .selectFrom("authority")
     .where("offerId", "=", id)
-    .select(["id", "kind", "result", "note", "revokedAt", "createdAt"])
+    .select(["id", "kind", "result", "note", "revokedAt", "expiresAt", "createdAt"])
     // The title of an owner who said yes is theirs. The broker learns only how it stands.
     .select(sql<string | null>`case when granted_by is null then document_id end`.as("documentId"))
     .orderBy("createdAt")

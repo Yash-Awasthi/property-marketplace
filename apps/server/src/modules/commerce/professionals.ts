@@ -241,6 +241,7 @@ export function professionals(app: FastifyInstance) {
       .object({ ...fields, active: z.boolean() })
       .partial()
       .extend({ reason })
+      .refine((value) => Object.keys(value).length > 1, "Nothing to change")
       .parse(request.body);
     const { reason: why, contact: to, ...values } = body;
     return change(request, async (trx, person) => {

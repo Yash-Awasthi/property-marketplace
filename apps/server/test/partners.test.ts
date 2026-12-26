@@ -156,6 +156,35 @@ test("a listing comes in once for each reference, with the consent of the site",
   expect((await program().get("/partner/listings/A-1", bearer(key))).body.id).toBe(first.body.listing.id);
 });
 
+test("a boundary that is sent again is no difference, and another one is", async () => {
+  const property = await make.plot("77/7");
+  const { longitude: x, latitude: y } = property;
+  const square = (d: number) => [
+    [x - d, y - d],
+    [x + d, y - d],
+    [x + d, y + d],
+    [x - d, y + d],
+  ];
+  const send = (d: number) => {
+    const terms = { yearlyIncreasePercent: 5, availableFrom: "2027-01-15" };
+    const body = {
+      reference: "C-1",
+      intent: "sale",
+      sellerRole: "builder",
+      terms,
+      publicPlace: settings.publicPlaceText,
+    };
+    return program().post(
+      "/partner/listings",
+      { ...body, property: { ...property, boundary: square(d) } },
+      bearer(key),
+    );
+  };
+  expect((await send(0.0001)).status).toBe(201);
+  expect((await send(0.0001)).body.differs).toEqual([]);
+  expect((await send(0.0002)).body.differs).toEqual(["property.boundary"]);
+});
+
 test("a program takes a listing from the first call to closed", async () => {
   const body = {
     reference: "B-1",

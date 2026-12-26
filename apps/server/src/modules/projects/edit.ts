@@ -6,7 +6,7 @@ import { change, idParam, type Person, signedIn } from "../../http.ts";
 import { publicChanged } from "../../public-change.ts";
 import { settings } from "../../settings.ts";
 import { rulesFor } from "../../state-rules.ts";
-import { textProblems } from "../../words.ts";
+import { checkName } from "../identity.ts";
 import { checkVersion, OPEN, ownOffer } from "../offers.ts";
 import { progressOf, registrationsOf, unitTypesOf } from "./shared.ts";
 
@@ -19,12 +19,7 @@ const wrong = (field: string, message: string, code = "wrong", values?: Record<s
   });
 
 /** New texts are refused at once: no reviewer reads them before they are public. */
-function refuseText(field: string, text: string | null) {
-  const [problem] = textProblems(text ?? "");
-  if (!problem) return;
-  if (problem === "contact_details") throw wrong(field, "Leave out phone numbers, emails and links", "contact_in_text");
-  throw wrong(field, "Change the marked words", "words");
-}
+const refuseText = (field: string, text: string | null) => checkName(field, text ?? "");
 
 async function full(trx: Trx, table: Table, offerId: string, field: string, most: number) {
   const rows = await trx.selectFrom(table).where("offerId", "=", offerId).select("id").execute();
@@ -135,7 +130,7 @@ async function saveUnitType(trx: Trx, offer: Offer, body: z.infer<typeof unitTyp
 async function saveProgress(trx: Trx, offer: Offer, body: z.infer<typeof progressEntry>, id?: string) {
   const { mediaIds, ...entry } = body;
   refuseText("note", entry.note);
-  if (entry.happenedOn > new Date(Date.now() + 86_400_000).toISOString().slice(0, 10)) {
+  if (entry.happenedOn > new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" })) {
     throw wrong("happenedOn", "Choose a date that has passed", "time_past");
   }
   if (!(await ownMedia(trx, offer.id, mediaIds, ["photo", "photo_360"]))) {

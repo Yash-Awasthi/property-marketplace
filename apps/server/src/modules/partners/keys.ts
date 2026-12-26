@@ -14,7 +14,7 @@ import { stateOf } from "../../restriction.ts";
 const REQUESTS_PER_HOUR = 1000;
 const KEYS_PER_OFFICE = 10;
 export const RIGHTS = ["listings.write", "listings.read", "leads.read"] as const;
-export type KeyRight = (typeof RIGHTS)[number];
+type KeyRight = (typeof RIGHTS)[number];
 
 /** The office that this person leads, locked, so that counts stay right. */
 export async function leaderOf(trx: Trx, person: Person): Promise<string> {

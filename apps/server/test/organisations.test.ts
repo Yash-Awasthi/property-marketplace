@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, expect, test } from "vitest";
+import { lastText } from "../src/sms.ts";
 import { type Client, startTest, type Test } from "./help.ts";
 import { maker } from "./make.ts";
 
@@ -127,6 +128,21 @@ test("the last person closes the office and keeps the own listings", async () =>
   const left = await row("select seller_id, organisation_id from offer where id = $1", [offerId]);
   expect(left).toEqual({ seller_id: owner.id, organisation_id: null });
   expect((await owner.get(`/conversations/${chatId}`)).status).toBe(200);
+});
+
+test("an invitation that is repeated with its key is sent once", async () => {
+  const [boss, guest] = [await t.signIn("Repeating boss"), await t.signIn("Invited once")];
+  await make.verify(boss);
+  await boss.post("/office", { name: "Fourth Homes", kind: "builder" });
+  const key = { "idempotency-key": "0198c0de-0000-7000-8000-000000000002" };
+  const send = () => boss.post("/office/invites", { contact: guest.phone }, key);
+  const first = await send();
+  await expect.poll(() => lastText(guest.phone)).toContain("Fourth Homes");
+  await t.client().post("/auth/codes", { contact: guest.phone });
+  expect((await send()).body).toEqual(first.body);
+  // It is sent behind the answer, so a second message would come a moment later.
+  await new Promise((done) => setTimeout(done, 300));
+  expect(lastText(guest.phone)).not.toContain("Fourth Homes");
 });
 
 test("an invitation holds only while its sender could send it, and brings back nobody who left", async () => {

@@ -139,14 +139,12 @@ async function begin(
       from start where s.id = start.id returning s.id`.execute(trx);
     return rows.length > 0;
   }
-  const checking = await trx
-    .updateTable("campaign")
-    .set({ status: "checking" })
-    .where("id", "=", payment.campaignId!)
-    .where("status", "=", "draft")
-    .returning("id")
-    .executeTakeFirst();
-  return !!checking;
+  // An advert of a listing that left the site since is over before it began.
+  const { rows } = await sql<{ status: string }>`
+    update campaign c set status = case when exists (select 1 from offer o where o.id = c.offer_id and o.status = 'live')
+      then 'checking' else 'ended' end
+    where c.id = ${payment.campaignId} and c.status = 'draft' returning c.status`.execute(trx);
+  return rows[0]?.status === "checking";
 }
 
 export interface PaymentNews {

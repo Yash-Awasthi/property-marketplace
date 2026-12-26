@@ -197,6 +197,25 @@ test("one request for each owner and property, and three a day for each number",
   expect((await other.get(`/offers/${fourth.id}`)).body.authority).toHaveLength(0);
 });
 
+test("a request that is repeated with its key does not reach the owner twice", async () => {
+  const broker = await t.signIn("Repeating broker");
+  const owner = await t.signIn("Owner asked once");
+  const offer = await asking(broker);
+  const send = () =>
+    broker.post(
+      `/offers/${offer.id}/authority`,
+      { kind: "owner_consent", ownerContact: owner.phone },
+      { "idempotency-key": "0198c0de-0000-7000-8000-000000000001" },
+    );
+  const first = await send();
+  await sql("update authority set asked_at = now() - interval '1 hour' where id = $1", [first.body.id]);
+  expect((await send()).body).toEqual(first.body);
+  const { rows } = await sql("select asked_at < now() - interval '30 minutes' as once from authority where id = $1", [
+    first.body.id,
+  ]);
+  expect(rows[0].once).toBe(true);
+});
+
 test("an owner who said yes gives a title paper that the broker cannot open", async () => {
   const broker = await t.signIn("Broker with a paper");
   const owner = await t.signIn("Owner with a paper");

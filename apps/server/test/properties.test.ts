@@ -56,6 +56,18 @@ test("search engines get public properties only, and never the demonstration one
   expect(await listed()).not.toContain(propertyId);
 });
 
+test("a paper that has ended is not shown as checked", async () => {
+  const seller = await checkedSeller();
+  const { propertyId, offerId } = await make.live(seller);
+  await t.owner.query(
+    `insert into authority (offer_id, kind, granted_by, result, checked_at, expires_at)
+     values ($1, 'title', $2, 'passed', now() - interval '2 days', now() - interval '1 day')`,
+    [offerId, seller.id],
+  );
+  expect((await t.client().get(`/properties/${propertyId}`)).body.sellers[0].authority).toHaveLength(1);
+  expect((await seller.get(`/offers/${offerId}/preview`)).body.sellers[0].authority).toHaveLength(1);
+});
+
 test("a property that was never approved is not found on any route", async () => {
   const seller = await t.signIn("Drafting seller");
   const made = await seller.post("/offers", {

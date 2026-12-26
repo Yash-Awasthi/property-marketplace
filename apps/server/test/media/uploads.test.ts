@@ -208,6 +208,17 @@ test("the seller cannot take away a mark for editing that we set", async () => {
   const id = await make.photo(seller, offerId);
   await t.owner.query("update media set altered = true, altered_found = true where id = $1", [id]);
   expect((await seller.patch(`/media/${id}`, { altered: false })).body.altered).toBe(true);
+  const plain = await make.photo(seller, offerId);
+  expect((await seller.patch(`/media/${plain}`, {})).status).toBe(400);
+});
+
+test("a phone number in the label of a photo takes the listing out of public view", async () => {
+  const person = await t.signIn("Labelling seller");
+  const { offerId, status } = await make.live(person);
+  expect(status).toBe("live");
+  const { media } = (await person.get(`/offers/${offerId}`)).body;
+  expect((await person.patch(`/media/${media[0].id}`, { label: "Call 98261 98261" })).status).toBe(200);
+  expect(await make.statusOf(offerId)).toBe("checking");
 });
 
 test("an identity upload says how an Aadhaar card must be", async () => {

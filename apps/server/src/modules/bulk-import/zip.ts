@@ -69,9 +69,9 @@ function entryName(name: string): string {
   return name;
 }
 
-async function list(file: FileHandle): Promise<Map<string, Entry>> {
+async function list(file: FileHandle): Promise<Map<string, Entry | null>> {
   const { count, data } = await directory(file);
-  const entries = new Map<string, Entry>();
+  const entries = new Map<string, Entry | null>();
   let at = 0;
   let total = 0;
   for (let i = 0; i < count; i++) {
@@ -94,7 +94,9 @@ async function list(file: FileHandle): Promise<Map<string, Entry>> {
       throw new BadArchive("too_large");
     }
     if (method !== 0 && method !== 8) throw new BadArchive("not_zip");
-    entries.set(name.toLowerCase(), { method, packed, size, at: where });
+    const key = name.toLowerCase();
+    // Two names that differ only in capitals mean no single file.
+    entries.set(key, entries.has(key) ? null : { method, packed, size, at: where });
   }
   return entries;
 }
@@ -133,7 +135,11 @@ export async function withArchive<T>(path: string, work: (archive: Archive) => P
       short.set(last, short.has(last) ? null : name);
     }
     return await work({
-      find: (name) => (entries.has(name.toLowerCase()) ? name.toLowerCase() : (short.get(name.toLowerCase()) ?? null)),
+      find: (name) => {
+        const key = name.toLowerCase();
+        const whole = entries.has(key) ? key : short.get(key);
+        return whole && entries.get(whole) ? whole : null;
+      },
       read: (name) => content(file, entries.get(name)!),
     });
   } finally {
