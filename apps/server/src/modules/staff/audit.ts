@@ -19,7 +19,7 @@ export function auditLog(app: FastifyInstance) {
   });
 
   app.get("/staff/audit", async (request) => {
-    staff(request, "admin");
+    const person = staff(request, "admin");
     const query = z
       .object({
         actor: z.uuid(),
@@ -34,6 +34,10 @@ export function auditLog(app: FastifyInstance) {
     const items = await db
       .selectFrom("auditEvent")
       .leftJoin("account", "account.id", "auditEvent.actorId")
+      // A hold on the reader would tell them of the order behind it.
+      .where((eb) =>
+        eb.not(eb.and([eb("auditEvent.action", "like", "hold.%"), eb("auditEvent.subjectId", "=", person.id)])),
+      )
       .$if(query.actor !== undefined, (q) => q.where("auditEvent.actorId", "=", query.actor!))
       .$if(query.subject !== undefined, (q) => q.where("auditEvent.subjectId", "=", query.subject!))
       .$if(query.action !== undefined, (q) =>

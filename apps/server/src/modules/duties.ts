@@ -70,6 +70,11 @@ async function openOrder(trx: Trx, id: string) {
   return row;
 }
 
+/** An order is not for the person it is about, so that nobody is warned by it or steers it. */
+export async function isAbout(trx: Trx, person: Person, order: { subjectType: string; subjectId: string | null }) {
+  return (await peopleIn(trx, order.subjectType as (typeof SUBJECTS)[number], order.subjectId)).includes(person.id);
+}
+
 async function hold(trx: Trx, person: Person, orderId: string, accountIds: string[], why: string) {
   if (!accountIds.length) return;
   await trx
@@ -93,7 +98,7 @@ export async function duties(app: FastifyInstance) {
     const { all } = z.object({ all: z.stringbool().default(false) }).parse(request.query);
     const items = await asAccount(db, person.id, async (trx) => {
       await audit(trx, person.id, "order.read", { type: "order", id: null }, null);
-      return trx
+      const rows = await trx
         .selectFrom("legalOrder")
         .$if(!all, (query) => query.where("decidedAt", "is", null))
         .selectAll()
@@ -108,6 +113,12 @@ export async function duties(app: FastifyInstance) {
         .orderBy("dueAt")
         .limit(100)
         .execute();
+      const shown = [];
+      for (const row of rows) {
+        const held = row.holds.some(({ accountId }) => accountId === person.id);
+        if (!held && !(await isAbout(trx, person, row))) shown.push(row);
+      }
+      return shown;
     });
     return { items };
   });
@@ -245,7 +256,8 @@ export async function duties(app: FastifyInstance) {
     const { id } = idParam.parse(request.params);
     const body = z.strictObject({ accountId: z.uuid(), reason }).parse(request.body);
     await change(request, async (trx, person) => {
-      await openOrder(trx, id);
+      const order = await openOrder(trx, id);
+      if (body.accountId === person.id || (await isAbout(trx, person, order))) throw new AppError("NOT_ALLOWED");
       const account = await trx.selectFrom("account").where("id", "=", body.accountId).select("id").executeTakeFirst();
       if (!account) throw new AppError("NOT_FOUND");
       await hold(trx, person, id, [account.id], body.reason);
