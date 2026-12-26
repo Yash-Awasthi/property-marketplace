@@ -11,6 +11,7 @@ import {
 import { askWaiting } from "../src/modules/identity-check.ts";
 import { lookAtRegisters, useRegister } from "../src/rera-register.ts";
 import { switches } from "../src/settings.ts";
+import { limits as asking } from "../src/supplier.ts";
 import { type Client, startTest, type Test } from "./help.ts";
 import { maker } from "./make.ts";
 
@@ -175,14 +176,14 @@ describe("answers", () => {
     ["wrong", async () => ({ state: "maybe" })],
   ])("a supplier that is %s leaves the way to a person open", async (fault, broken) => {
     const logged = vi.spyOn(console, "warn").mockImplementation(() => {});
-    const wait = limits.waitMs;
-    limits.waitMs = 50;
+    const wait = asking.waitMs;
+    asking.waitMs = 50;
     const asha = await t.signIn("Kiran Joshi");
     useSupplier(supplier({ status: broken }));
     await start(asha);
     expect((await asha.post("/me/identity-check/refresh")).body).toEqual({ state: "waiting", reached: false });
     expect(logged.mock.calls).toEqual([[`identity supplier: ${fault}`]]);
-    limits.waitMs = wait;
+    asking.waitMs = wait;
     logged.mockRestore();
     const id = await sendCard(asha);
     expect(await last(asha)).toMatchObject({ id, level: null, supplier_reference: null });
@@ -193,13 +194,13 @@ describe("answers", () => {
     const logged = vi.spyOn(console, "warn").mockImplementation(() => {});
     const start_ = vi.fn(() => Promise.reject(new Error("down")));
     useSupplier(supplier({ start: start_ }));
-    for (let turn = 0; turn < limits.faultsToStop + 1; turn++) {
+    for (let turn = 0; turn < asking.faultsToStop + 1; turn++) {
       const person = await t.signIn("Kiran Joshi");
       expect((await start(person)).body).toMatchObject({ state: "none", unavailable: true });
       expect(await rows(person)).toEqual([]);
     }
     // Then it is left alone for a while.
-    expect(start_).toHaveBeenCalledTimes(limits.faultsToStop);
+    expect(start_).toHaveBeenCalledTimes(asking.faultsToStop);
     logged.mockRestore();
   });
 

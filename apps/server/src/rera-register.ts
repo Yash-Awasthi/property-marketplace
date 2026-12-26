@@ -1,9 +1,9 @@
 import { z } from "zod";
 import { asSystem } from "./acting.ts";
 import { type Db, sql } from "./db.ts";
-import { withinTime } from "./identity-supplier.ts";
 import { switches } from "./settings.ts";
 import { rulesFor } from "./state-rules.ts";
+import { withinTime } from "./supplier.ts";
 
 type Kind = "agent" | "project";
 

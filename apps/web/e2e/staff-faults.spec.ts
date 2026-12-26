@@ -103,3 +103,33 @@ test.describe("a reviewer", () => {
     await expect(page.getByText("It broke.")).toBeVisible();
   });
 });
+
+test("a report about a reviewer is for a colleague, and names nobody", async ({ browser }) => {
+  const as = async (who: "buyer" | "reviewer" | "secondReviewer") => {
+    const page = await (await browser.newContext({ storageState: stateOf(who) })).newPage();
+    await page.goto("/en");
+    return page;
+  };
+  const [buyer, own, colleague] = [await as("buyer"), await as("reviewer"), await as("secondReviewer")];
+  const about = await own.evaluate(async () => (await (await fetch("/v1/me")).json()).id as string);
+  const number = await buyer.evaluate(async (subjectId) => {
+    const report = { category: "other", subjectType: "account", subjectId, description: "Was rude to me on a visit" };
+    const answer = await fetch("/v1/complaints", {
+      method: "POST",
+      headers: { "content-type": "application/json", "idempotency-key": crypto.randomUUID() },
+      body: JSON.stringify(report),
+    });
+    return (await answer.json()).number as number;
+  }, about);
+
+  await colleague.goto(`/en/staff/complaints/${number}`);
+  await expect(colleague.getByText("Was rude to me on a visit")).toBeVisible();
+  await own.goto(`/en/staff/complaints/${number}`);
+  await expect(own.getByText(/colleague/)).toBeVisible();
+  await expect(own.getByText("Was rude to me on a visit")).toHaveCount(0);
+  await own.goto("/en/staff/complaints");
+  await expect(own.locator("h1")).toBeVisible();
+  await expect(own.locator("[aria-busy=true]")).toHaveCount(0);
+  await expect(own.locator(`a[href$="/complaints/${number}"]`)).toHaveCount(0);
+  for (const page of [buyer, own, colleague]) await page.context().close();
+});

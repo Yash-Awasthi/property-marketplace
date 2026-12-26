@@ -3,14 +3,11 @@ import { z } from "zod";
 import { env } from "./env.ts";
 import { plain, soundKey } from "./names.ts";
 import { switches } from "./settings.ts";
+import { guarded } from "./supplier.ts";
 
 export const limits = {
   /** Of 100 passes without a person, how many a person looks at afterwards. */
   sample: 5,
-  waitMs: 8000,
-  tries: 2,
-  faultsToStop: 5,
-  stopMinutes: 5,
   refusalDays: 90,
   /** How long we go on asking for an answer. */
   askHours: 24,
@@ -96,8 +93,7 @@ let chosen = pickSupplier(
   { NODE_ENV: env.NODE_ENV, IDENTITY_SUPPLIER: process.env.IDENTITY_SUPPLIER },
   switches.identitySupplier,
 );
-let faults = 0;
-let stoppedUntil = 0;
+const guard = guarded("identity supplier");
 
 /** Null when everything goes to people. */
 export const supplier = () => (switches.identitySupplier ? chosen : null);
@@ -105,48 +101,10 @@ export const supplier = () => (switches.identitySupplier ? chosen : null);
 export function useSupplier(next: IdentitySupplier | null) {
   if (env.NODE_ENV === "production" && next?.name === "stand-in") throw new Error("Not for production");
   chosen = next;
-  faults = 0;
-  stoppedUntil = 0;
+  guard.reset();
 }
 
-type Fault = "slow" | "down" | "wrong";
-
-export async function withinTime(run: (signal: AbortSignal) => Promise<unknown>): Promise<unknown> {
-  const signal = AbortSignal.timeout(limits.waitMs);
-  // An adapter that ignores the signal is left behind all the same.
-  const late = new Promise<never>((_, refuse) => signal.addEventListener("abort", () => refuse(signal.reason)));
-  return Promise.race([run(signal), late]);
-}
-
-/**
- * Null when the supplier is down, slow or wrong. After several faults in a row it is left alone for a
- * while. Its own error messages are never logged, because they can hold what the person showed.
- */
-export async function ask<T>(
-  shape: z.ZodType<T>,
-  run: (signal: AbortSignal) => Promise<unknown>,
-  tries = limits.tries,
-): Promise<T | null> {
-  if (stoppedUntil > Date.now()) return null;
-  let fault: Fault = "down";
-  for (let turn = 0; turn < tries; turn++) {
-    try {
-      const read = shape.safeParse(await withinTime(run));
-      if (read.success) {
-        faults = 0;
-        return read.data;
-      }
-      fault = "wrong";
-      break;
-    } catch (error) {
-      fault = (error as Error)?.name === "TimeoutError" ? "slow" : "down";
-    }
-  }
-  faults += 1;
-  if (faults >= limits.faultsToStop) stoppedUntil = Date.now() + limits.stopMinutes * 60_000;
-  console.warn(`identity supplier: ${fault}`);
-  return null;
-}
+export const ask = guard.ask;
 
 export const sampleThis = () => randomInt(100) < limits.sample;
 
