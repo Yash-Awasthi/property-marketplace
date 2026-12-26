@@ -336,6 +336,7 @@ function borrowed(value: number, second: Amount, units: [number, string[][]][]):
   const same = value * second.times!;
   if (same <= second.value) return same;
   const smaller = units.map(([times]) => value * times).filter((amount) => amount <= second.value);
+  if (!smaller.length) return same;
   const closest = Math.max(...smaller);
   return second.value / closest < same / second.value ? closest : same;
 }

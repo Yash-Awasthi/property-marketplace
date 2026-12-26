@@ -291,6 +291,12 @@ test("a joiner inside a Hindi word does not split it", async () => {
   expect(await understand("शक्\u200dति विहार", find)).toEqual({ words: "शक्ति विहार" });
 });
 
+test("a range that goes down in every unit stays a number", async () => {
+  for (const text of ["flat 5000 to 3 thousand", "plot 9000 to 2 thousand sqft"]) {
+    expect(JSON.stringify(await understand(text, find))).not.toContain("Infinity");
+  }
+});
+
 test.each(CASES)("understands %j", async (text, expected) => {
   expect(await understand(text, find)).toEqual(expected);
 });

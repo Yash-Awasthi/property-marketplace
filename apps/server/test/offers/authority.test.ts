@@ -258,7 +258,7 @@ test("an owner who said yes gives a title paper that the broker cannot open", as
   const title = await give(owner);
   expect(title.status).toBe(201);
   expect((await give(owner)).body.id).toBe(title.body.id);
-  expect((await broker.post(`/documents/${documentId}/link`)).status).toBe(404);
+  expect((await broker.get(`/documents/${documentId}/link`)).status).toBe(404);
   await make.decidePaper(title.body.id);
   expect((await authorityCheck(broker, offer.id)).result).not.toBe("passed");
   await make.decidePaper(consent.id);

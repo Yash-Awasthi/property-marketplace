@@ -1,6 +1,6 @@
 import { gzipSync } from "node:zlib";
 import { AxeBuilder } from "@axe-core/playwright";
-import { expect, test } from "@playwright/test";
+import { expect, type Request, test } from "@playwright/test";
 
 /** Photos have their own limit. Everything else keeps the one it had before the page showed any. */
 const LIMITS = {
@@ -28,7 +28,8 @@ for (const lang of ["en", "hi"] as const) {
 
     test("stays inside the download limits", async ({ page }) => {
       const used = { script: 0, font: 0, page: 0, image: 0 };
-      page.on("requestfinished", async (request) => {
+      const counted: Promise<void>[] = [];
+      const count = async (request: Request) => {
         const kind = request.resourceType();
         // Caddy compresses text on the real site.
         const text = ["script", "document", "stylesheet"].includes(kind);
@@ -37,8 +38,10 @@ for (const lang of ["en", "hi"] as const) {
           : (await request.sizes()).responseBodySize;
         used[kind === "image" ? "image" : "page"] += size;
         if (kind === "script" || kind === "font") used[kind] += size;
-      });
+      };
+      page.on("requestfinished", (request) => counted.push(count(request)));
       await page.goto(`/${lang}`, { waitUntil: "networkidle" });
+      await Promise.all(counted);
       console.log(lang, used);
       expect(used.script).toBeGreaterThan(0);
       expect(used.script).toBeLessThan(LIMITS[lang].script);

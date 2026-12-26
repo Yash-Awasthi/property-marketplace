@@ -142,8 +142,11 @@ test("a fresh check ends after five minutes", async () => {
     return rows[0];
   };
   expect(await fresh()).toMatchObject({ fresh_until: null });
+  const ask = () => who.post("/me/contacts", { contact: `fresh-${crypto.randomUUID()}@example.com` });
+  expect((await ask()).status).toBe(202);
   await t.owner.query("update session set created_at = now() - interval '6 minutes' where account_id = $1", [who.id]);
   expect((await who.get("/me")).status).toBe(200);
+  expect((await ask()).body.code).toBe("FRESH_CHECK");
 });
 
 test("ready says no when nothing can be written, and asks for no session", async () => {

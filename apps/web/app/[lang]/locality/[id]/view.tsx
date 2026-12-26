@@ -44,7 +44,8 @@ export function LocalityView({
 }: {
   lang: Language;
   place: Place;
-  prices: Prices;
+  /** Null while they cannot be read. */
+  prices: Prices | null;
   pages: Listings | null;
   reviews: Reviews | null;
   own?: ReactNode;
@@ -72,13 +73,15 @@ export function LocalityView({
       )}
       <section className={ui.section}>
         <h2>{t("Asking prices", "माँगी जा रही कीमतें")}</h2>
-        <p className={ui.lead}>
-          {t(
-            `The middle asking price for each square foot. These are not sale prices. A month appears only with ${prices.minimumRecords} or more records.`,
-            `प्रति वर्ग फुट बीच की माँगी गई कीमत। यह असली बिक्री की कीमत नहीं है। महीना तभी दिखता है जब ${prices.minimumRecords} या अधिक रिकॉर्ड हों।`,
-          )}
-        </p>
-        {prices.items.length ? (
+        {prices && (
+          <p className={ui.lead}>
+            {t(
+              `The middle asking price for each square foot. These are not sale prices. A month appears only with ${prices.minimumRecords} or more records.`,
+              `प्रति वर्ग फुट बीच की माँगी गई कीमत। यह असली बिक्री की कीमत नहीं है। महीना तभी दिखता है जब ${prices.minimumRecords} या अधिक रिकॉर्ड हों।`,
+            )}
+          </p>
+        )}
+        {prices?.items.length ? (
           <Scroll label={t("Asking prices by month", "महीने के हिसाब से माँगी गई कीमतें")}>
             <table className={ui.table}>
               <thead>
@@ -106,14 +109,16 @@ export function LocalityView({
           </Scroll>
         ) : (
           <p>
-            {t(
-              "There are too few records here to show an asking price.",
-              "माँगी गई कीमत दिखाने के लिए यहाँ अभी बहुत कम रिकॉर्ड हैं।",
-            )}
+            {!prices
+              ? t("The prices cannot be shown at the moment.", "कीमतें अभी नहीं दिखाई जा सकतीं।")
+              : t(
+                  "There are too few records here to show an asking price.",
+                  "माँगी गई कीमत दिखाने के लिए यहाँ अभी बहुत कम रिकॉर्ड हैं।",
+                )}
           </p>
         )}
       </section>
-      <RegisteredPrices lang={lang} rows={prices.registered ?? []} />
+      <RegisteredPrices lang={lang} rows={prices?.registered ?? []} />
       <PlaceReviews lang={lang} id={place.id} name={placeName(lang, place)} data={reviews} own={own} />
     </>
   );

@@ -234,8 +234,18 @@ test.each([
   expect(textProblems(text)[0]).toBe(reason);
 });
 
+test("a phone number written like a price is found", () => {
+  expect(textProblems("Call 98,76,54,3210")).toContain("contact_details");
+});
+
 test("prices, coordinates and survey numbers are not phone numbers", () => {
-  for (const text of ["Price 75,00,00,000", "Price 7500000 - 8000000", "21.25141,81.62961", "PCGRERA250518000012"]) {
+  for (const text of [
+    "Price 75,00,00,000",
+    "75,00,00,000 or 98,76,543",
+    "Price 7500000 - 8000000",
+    "21.25141,81.62961",
+    "PCGRERA250518000012",
+  ]) {
     expect(textProblems(text), text).toEqual([]);
   }
 });

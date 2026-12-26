@@ -102,7 +102,7 @@ test("projects carry their RERA number", async () => {
   expect((await get(`/projects?locality=${localityId}&ready=now`)).body.items).toEqual([]);
 });
 
-test("an estimate counts a home with two sellers once and is refused under ten records", async () => {
+test("an estimate counts a home with two sellers once and is refused under the least number of records", async () => {
   const reply = await get(`/estimate?locality=${localityId}&type=home&intent=sale&area=1000`);
   expect(reply.body).toEqual({
     records: 1,
@@ -112,6 +112,7 @@ test("an estimate counts a home with two sellers once and is refused under ten r
     basis: "asking",
     unit: "paise",
     areaUnit: "sqft",
+    least: settings.trendMinimumRecords,
   });
   const rent = await get(`/estimate?locality=${localityId}&type=home&intent=rent&area=1000`);
   expect(rent.body).toMatchObject({ basis: "asking", unit: "paise_per_month" });

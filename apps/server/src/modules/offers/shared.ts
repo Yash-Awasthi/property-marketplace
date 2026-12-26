@@ -13,6 +13,9 @@ import { HOMES, LAND, settings } from "../../settings.ts";
 import { rulesFor } from "../../state-rules.ts";
 import { type Visibility, visibility } from "../../visibility.ts";
 
+/** Without an end date a proof counts until it is taken back. */
+const notEnded = sql<boolean>`(expires_at is null or expires_at > now())`;
+
 const paise = z.int().min(0).max(1e15);
 export const terms = z.strictObject({
   pricePaise: paise.min(100).nullable(),
@@ -86,6 +89,7 @@ export async function missing(trx: Trx, offerId: string): Promise<string[]> {
     .where("offerId", "=", offerId)
     .where("revokedAt", "is", null)
     .where("result", "in", ["pending", "passed"])
+    .where(notEnded)
     .select("id")
     .limit(1)
     .executeTakeFirst();
@@ -96,6 +100,7 @@ export async function missing(trx: Trx, offerId: string): Promise<string[]> {
       .where("accountId", "=", offer.sellerId)
       .where("kind", "=", "identity")
       .where("result", "in", ["pending", "passed"])
+      .where(notEnded)
       .select("id")
       .limit(1)
       .executeTakeFirst(),

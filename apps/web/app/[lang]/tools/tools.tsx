@@ -223,6 +223,8 @@ interface Estimate {
   middle: number | null;
   high: number | null;
   records: number;
+  /** Fewer than this give no range. */
+  least: number;
 }
 
 export function Value({ lang }: Props) {
@@ -329,8 +331,8 @@ export function Value({ lang }: Props) {
           (reply.low === null || reply.high === null || reply.middle === null ? (
             <p>
               {t(
-                `Too few properties to give a range: ${reply.records} found, at least 30 are needed.`,
-                `सीमा बताने के लिए संपत्तियाँ बहुत कम हैं: ${reply.records} मिले, कम से कम 30 चाहिए।`,
+                `Too few properties to give a range: ${reply.records} found, at least ${reply.least} are needed.`,
+                `सीमा बताने के लिए संपत्तियाँ बहुत कम हैं: ${reply.records} मिले, कम से कम ${reply.least} चाहिए।`,
               )}
             </p>
           ) : (

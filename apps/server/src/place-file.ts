@@ -94,7 +94,7 @@ const locality = z
 
 const landmark = z
   .object({
-    kind: z.enum(["metro", "rail", "bus", "school", "college", "hospital", "office"]),
+    kind: z.enum(["metro", "rail", "bus", "airport", "school", "college", "hospital", "market", "park", "office"]),
     name_en: name,
     name_hi: optional,
     latitude,

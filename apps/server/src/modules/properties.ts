@@ -365,6 +365,7 @@ export async function properties(app: FastifyInstance) {
         sql<boolean>`point(longitude, latitude) <@ box(point(${from[0] - 0.1}, ${from[1] - 0.1}), point(${from[0] + 0.1}, ${from[1] + 0.1}))`,
       )
       .select(["id", "kind", "nameEn", "nameHi", "latitude", "longitude", "source", "licence", "seenOn"])
+      .orderBy(sql`point(longitude, latitude) <-> point(${from[0]}, ${from[1]})`)
       .limit(2000)
       .execute();
     const items = near

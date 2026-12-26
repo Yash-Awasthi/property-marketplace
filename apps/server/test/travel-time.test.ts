@@ -61,6 +61,24 @@ test("each distance says how it was made, and the supplier hears only places", a
   expect(from).toEqual(from.map((value) => Number(value.toFixed(3))));
 });
 
+test("the nearest places come first, also when very many are near", async () => {
+  await t.owner.query(
+    `insert into place (kind, name_en, latitude, longitude, source)
+     select 'bus', 'Far stop ' || n, latitude + 0.05 + n * 0.00001, longitude, 'Many stops'
+     from property, generate_series(1, 2500) n where id = $1`,
+    [propertyId],
+  );
+  await t.owner.query(
+    `insert into place (kind, name_en, latitude, longitude, source)
+     select 'bus', 'Near stop', latitude + 0.001, longitude, 'Many stops' from property where id = $1`,
+    [propertyId],
+  );
+  const stops = (await distances()).filter((item: { kind: string }) => item.kind === "bus");
+  expect(stops[0].nameEn).toBe("Near stop");
+  await t.owner.query("delete from travel_time where place_id in (select id from place where source = 'Many stops')");
+  await t.owner.query("delete from place where source = 'Many stops'");
+});
+
 test("a kept answer is used again, and one that is too old is asked for again", async () => {
   await distances();
   asked.length = 0;

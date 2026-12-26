@@ -40,7 +40,7 @@ function hasPhone(value: string): boolean {
   text = text
     .replace(REPEATED, (all, digit: string) => digit.repeat(/^(?:triple|ट्रिपल)/.test(all) ? 3 : 2))
     // A price such as 75,00,00,000 and a list such as "81.62961, 21.25141" are not one number.
-    .replace(/\d{1,2}(?:,\d\d)+,\d{3}|,\s/g, "\n");
+    .replace(/\d{1,2}(?:,\d\d)+,\d{3}(?!\d)|,\s/g, "\n");
   return (text.match(CHAIN) ?? []).some((chain) => {
     const groups = chain.match(/\d+/g)!;
     return groups.some((_, start) => {

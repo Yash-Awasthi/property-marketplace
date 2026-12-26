@@ -149,7 +149,7 @@ test("very many openings in an hour reach the administrators", async () => {
   const documentId = await make.document(owner, "identity");
   await owner.post("/me/verifications", { kind: "identity", documentId });
   const access = { subjectType: "document", subjectId: documentId, reason: "Looking again at it" };
-  for (let i = 0; i < 21; i++) expect((await curious.post("/staff/access", access)).status).toBe(201);
+  for (let i = 0; i < 23; i++) expect((await curious.post("/staff/access", access)).status).toBe(201);
   const count = async (text: string, id: string) => (await t.owner.query(text, [id])).rows[0].n;
   expect(
     await count(

@@ -47,6 +47,8 @@ const row = <T,>(value: T): Row<T> => ({ ...value, row: crypto.randomUUID() });
 export type Draft = Record<ReminderKey, string> & {
   /** The rules the draft was started from, so that one without a field here is not lost. */
   started: RuleSet["rules"];
+  /** The state they are of. In another state nobody has seen them, so they do not go along. */
+  startedIn: string;
   stateCode: string;
   open: boolean;
   nameEn: string;
@@ -85,6 +87,7 @@ export function toDraft(set?: RuleSet): Draft {
   return {
     ...reminders,
     started: rules,
+    startedIn: set?.stateCode ?? "",
     stateCode: set?.stateCode ?? "",
     open: set?.openToPublic ?? false,
     nameEn: rules.name?.en ?? "",
@@ -127,11 +130,12 @@ const number = (text: string) => (text === "" ? null : Number(text));
 
 /** The body of a new version, without the reason. */
 export function toVersion(draft: Draft) {
+  const stateCode = draft.stateCode.trim().toUpperCase();
   return {
-    stateCode: draft.stateCode.trim().toUpperCase(),
+    stateCode,
     openToPublic: draft.open,
     rules: {
-      ...draft.started,
+      ...(stateCode === draft.startedIn && draft.started),
       name: { en: draft.nameEn.trim(), hi: draft.nameHi.trim() },
       deposit: draft.depositMonths
         ? {

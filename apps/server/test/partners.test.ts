@@ -216,7 +216,7 @@ test("a program takes a listing from the first call to closed", async () => {
   expect((await program().post(`/partner/listings/${offerId}/confirm`, {}, bearer(key))).status).toBe(200);
   expect((await program().post(`${path}/confirm`, {}, bearer(key))).body.code).toBe("WRONG_STEP");
   const submitted = await program().post(`${path}/submit`, {}, bearer(key));
-  expect([200, 409, 422, 400]).toContain(submitted.status);
+  expect(submitted.body.code).toBe("INCOMPLETE");
   const closed = await program().post(`${path}/close`, { reason: "withdrawn" }, bearer(key));
   expect(closed.body.status).toBe("closed");
 });

@@ -1,5 +1,6 @@
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { z } from "zod";
+import { bySystem } from "../../acting.ts";
 import { audit } from "../../audit.ts";
 import { asAccount, sql, type Trx } from "../../db.ts";
 import { AppError } from "../../errors.ts";
@@ -98,6 +99,12 @@ async function orderFor(trx: Trx, person: Person, number: number): Promise<strin
   return row.id;
 }
 
+const warnedLately = bySystem(async (trx: Trx, staffId: string): Promise<boolean> => {
+  const { rows } = await sql`select 1 from security_event where kind = 'many_openings' and account_id = ${staffId}
+    and recorded_at > now() - interval '1 hour' limit 1`.execute(trx);
+  return rows.length > 0;
+});
+
 /** Somebody who opens very many private things in an hour is looked at by the administrators. */
 async function watchBursts(trx: Trx, request: FastifyRequest, staffId: string) {
   const { opened } = await trx
@@ -106,7 +113,7 @@ async function watchBursts(trx: Trx, request: FastifyRequest, staffId: string) {
     .where("createdAt", ">", sql<Date>`now() - interval '1 hour'`)
     .select(sql<number>`count(*)::int`.as("opened"))
     .executeTakeFirstOrThrow();
-  if (opened !== settings.staffAccess.alarmPerHour + 1) return;
+  if (opened <= settings.staffAccess.alarmPerHour || (await warnedLately(trx, staffId))) return;
   await recordSecurity(trx, request, "many_openings", staffId, { opened });
   const administrators = await trx
     .selectFrom("accountRole")

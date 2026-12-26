@@ -97,11 +97,13 @@ const meanings = (t: Pick): [key: string, name: string, meaning: string][] => [
 export function Numbers({ lang }: { lang: Language }) {
   const t = pick(lang);
   const { data, error, reload } = useLoad<{ items: Item[]; least: number }>("/staff/figures");
-  const [part, setPart] = useState("|");
+  const [chosen, setPart] = useState("|");
   if (!data) return <Waiting error={error} lang={lang} retry={reload} />;
   const partOf = (item: Item) => `${item.city}|${item.type}`;
   const months = [...new Set(data.items.map((item) => item.month))].slice(0, 6);
   const parts = [...new Set(data.items.map(partOf))].sort();
+  // The whole site can be missing when too few people were counted.
+  const part = parts.includes(chosen) ? chosen : (parts[0] ?? chosen);
   const values = new Map(
     data.items.filter((item) => partOf(item) === part).map((item) => [`${item.figure} ${item.month}`, item.value]),
   );

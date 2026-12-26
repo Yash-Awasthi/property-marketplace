@@ -4,10 +4,10 @@ import { audit } from "../../audit.ts";
 import { now, sql, type Trx } from "../../db.ts";
 import { AppError } from "../../errors.ts";
 import { remove } from "../../files.ts";
-import { change, idParam, staff } from "../../http.ts";
+import { change, idParam, type Person, staff } from "../../http.ts";
 import { notify } from "../../notify.ts";
 import { evaluateOffer, evaluateSeller } from "../../publishing.ts";
-import { keepUntil, reason, refuseOwnCase, verdict } from "./shared.ts";
+import { keepUntil, reason, refuseClaimed, refuseOwnCase, verdict } from "./shared.ts";
 
 /** A decision is about the file the reviewer saw. */
 export function sameFile(current: string | null, seen: string | undefined) {
@@ -20,6 +20,17 @@ const load = (trx: Trx, id: string) =>
     .innerJoin("offer", "offer.id", "offerPaper.offerId")
     .where("offerPaper.id", "=", id)
     .select(["offer.sellerId", "offer.propertyId", "offerPaper.documentId", "offerPaper.result"]);
+
+/** The cases that a refused file would decide belong to whoever holds them. */
+async function refuseHeld(trx: Trx, person: Person, documentId: string) {
+  const { rows } = await sql<{ queue: string; id: string }>`
+    select 'verifications' as queue, id from verification where document_id = ${documentId} and result = 'pending'
+    union all select 'authority', id from authority where document_id = ${documentId} and result = 'pending'
+    union all select 'papers', id from offer_paper where document_id = ${documentId} and result = 'pending'`.execute(
+    trx,
+  );
+  for (const { queue, id } of rows) await refuseClaimed(trx, person, queue, id);
+}
 
 /** Everything that still waits on a refused file fails with it. */
 async function failWaiting(trx: Trx, documentId: string, staffId: string, why: string) {
@@ -116,6 +127,7 @@ export function papers(app: FastifyInstance) {
           union select offer_id from offer_paper where document_id = ${id})`.execute(trx);
       for (const { propertyId } of sold) await refuseOwnCase(trx, person, document.accountId, propertyId);
       if (document.state !== "ready") throw new AppError("WRONG_STEP");
+      await refuseHeld(trx, person, id);
       const { rows } = await sql<{
         key: string | null;
       }>`select refuse_document(${id}::uuid, ${body.reason}) as key`.execute(trx);

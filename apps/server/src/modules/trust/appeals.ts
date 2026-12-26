@@ -248,6 +248,15 @@ async function bringBack(trx: Trx, offerId: string) {
     .set({ status: "draft", closedReason: null, updatedAt: now })
     .where("id", "=", offerId)
     .execute();
+  // The lost dispute was undone too. Kept, it would remove the offer again at the next look.
+  await asSystem(() =>
+    trx
+      .deleteFrom("offerCheck")
+      .where("offerId", "=", offerId)
+      .where("kind", "=", "dispute")
+      .where("result", "=", "failed")
+      .execute(),
+  );
 }
 
 /**
