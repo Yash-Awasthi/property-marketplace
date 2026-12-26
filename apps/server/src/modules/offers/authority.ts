@@ -14,7 +14,7 @@ import { evaluateOffer } from "../../publishing.ts";
 import { settings } from "../../settings.ts";
 import { canReach, sendText } from "../../sms.ts";
 import { rulesFor } from "../../state-rules.ts";
-import { accountOf, contact, ownContact } from "../identity.ts";
+import { accountOf, contact, ownHashes } from "../identity.ts";
 import { OPEN, ownOffer } from "./shared.ts";
 
 type Kind = "title" | "owner_consent" | "power_of_attorney" | "rera_project";
@@ -242,10 +242,6 @@ export async function authority(app: FastifyInstance) {
   });
 
   /** Requests from brokers to the person who signs in with the number they were sent to. */
-  const ownHashes = async (trx: Trx) => {
-    const own = await ownContact(trx);
-    return [own.phone, own.email].flatMap((value) => (value ? keyedHashes(value) : []));
-  };
   const forOwner = (trx: Trx, person: Person, hashes: Buffer[]) =>
     trx
       .selectFrom("authority")

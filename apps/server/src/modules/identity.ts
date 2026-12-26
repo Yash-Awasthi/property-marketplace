@@ -16,7 +16,7 @@ export { PURPOSES } from "./identity/consents.ts";
 export { markTold, tellOld } from "./identity/contacts.ts";
 export { freshUntil } from "./identity/fresh.ts";
 export { checkName } from "./identity/profile.ts";
-export { accountOf, browserKnows, contact, ownContact, startSession } from "./identity/shared.ts";
+export { accountOf, browserKnows, contact, ownContact, ownHashes, startSession } from "./identity/shared.ts";
 
 export async function identity(app: FastifyInstance) {
   signIn(app);

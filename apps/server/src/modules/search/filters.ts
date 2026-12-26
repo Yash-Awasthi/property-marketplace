@@ -129,11 +129,8 @@ export type Filters = z.infer<typeof filters>;
 
 export const and = (parts: RawBuilder<unknown>[]) => sql.join(parts, sql` and `);
 
-/** Marks without a width that some Hindi keyboards put inside a word. */
-export const joined = (text: string) => text.replace(/[\u200b-\u200d\u2060\ufeff]/g, "");
-
 export const splitWords = (text: string) =>
-  joined(plain(text))
+  plain(text)
     .toLowerCase()
     .split(/[^\p{L}\p{M}\p{N}]+/u)
     .filter(Boolean);

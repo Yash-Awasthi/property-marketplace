@@ -10,7 +10,7 @@ import { notify } from "../../notify.ts";
 import { worksInOffice } from "../../office.ts";
 import { settings } from "../../settings.ts";
 import { canReach, sendText } from "../../sms.ts";
-import { accountOf, contact, ownContact } from "../identity.ts";
+import { accountOf, contact, ownHashes } from "../identity.ts";
 import { refuseStaff } from "./office.ts";
 import { membersOf, needLeader, placeOf, rights } from "./shared.ts";
 
@@ -31,11 +31,6 @@ export function inviteText(office: string, email: boolean, hindi: boolean) {
   return hindi
     ? `दफ़्तर ${office} आपको अपनी टीम में बुला रहा है। जवाब देने के लिए इस ${email ? "ईमेल" : "नंबर"} से साइन इन करें।`
     : `The office ${office} invites you to its team. Sign in with this ${email ? "email address" : "number"} to answer.`;
-}
-
-async function ownHashes(trx: Trx) {
-  const own = await ownContact(trx);
-  return [own.phone, own.email].flatMap((value) => (value ? keyedHashes(value) : []));
 }
 
 /**
