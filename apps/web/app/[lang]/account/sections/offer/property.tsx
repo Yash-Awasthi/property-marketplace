@@ -7,7 +7,7 @@ import type { Spot } from "@/components/map";
 import ui from "@/components/ui.module.css";
 import { useAction } from "@/components/use";
 import { api } from "@/lib/api";
-import { area } from "@/lib/format";
+import { area, latin } from "@/lib/format";
 import type { Language } from "@/lib/site";
 import { pick } from "@/lib/text";
 import type { OwnOffer } from "@/lib/types";
@@ -16,7 +16,6 @@ import type { SellerOffer } from "./why";
 
 const PlaceMap = dynamic(() => import("@/components/map").then((module) => module.PlaceMap), { ssr: false });
 
-const latin = (text: string) => text.replace(/[०-९]/g, (digit) => String(digit.charCodeAt(0) - 0x0966));
 /** The corners without the last one, which repeats the first. */
 const cornersOf = (offer: SellerOffer): Spot[] => offer.boundaryGeojson?.coordinates[0]?.slice(0, -1) ?? [];
 

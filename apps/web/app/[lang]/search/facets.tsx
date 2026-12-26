@@ -3,8 +3,8 @@
 import { useRef, useState } from "react";
 import ui from "@/components/ui.module.css";
 import { api } from "@/lib/api";
+import { pick } from "@/lib/pick";
 import type { Language } from "@/lib/site";
-import { pick } from "@/lib/text";
 import styles from "./search.module.css";
 
 type Counts = Record<string, Record<string, number>>;

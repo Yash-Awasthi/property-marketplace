@@ -3,8 +3,8 @@
 import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { api } from "@/lib/api";
 import { mapSupplier, type Spot, type SupplierMap } from "@/lib/map-supplier";
+import { pick } from "@/lib/pick";
 import type { Language } from "@/lib/site";
-import { pick } from "@/lib/text";
 import styles from "./map.module.css";
 import ui from "./ui.module.css";
 

@@ -3,8 +3,8 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { api } from "@/lib/api";
 import { placeName } from "@/lib/paths";
+import { pick } from "@/lib/pick";
 import type { Language } from "@/lib/site";
-import { pick } from "@/lib/text";
 import type { Locality } from "@/lib/types";
 import ui from "./ui.module.css";
 

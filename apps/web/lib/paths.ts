@@ -1,7 +1,7 @@
 /** Readable addresses with the id at the end. Only the kind and the locality go into the words, never the address. */
 import { sizeOf } from "./format";
+import { typeName } from "./names";
 import type { Language } from "./site";
-import { typeName } from "./text";
 
 export const PLACE_KINDS = {
   home: { one: "house", many: "houses", en: "Houses", hi: "मकान" },

@@ -1,8 +1,8 @@
 import ui from "@/components/ui.module.css";
 import { isBusiness } from "@/lib/commercial";
 import { day, money } from "@/lib/format";
+import { pick } from "@/lib/pick";
 import type { Language } from "@/lib/site";
-import { pick } from "@/lib/text";
 import styles from "./property.module.css";
 import type { PageData, ShownSeller } from "./shown";
 

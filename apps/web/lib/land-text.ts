@@ -1,6 +1,6 @@
 import { area, day } from "./format";
+import { pick } from "./pick";
 import type { Language } from "./site";
-import { pick } from "./text";
 
 /** A fact of a land record in words. Staff type their own names for facts, which are shown as typed. */
 export function landFact(lang: Language, name: string, value: string): [string, string] {

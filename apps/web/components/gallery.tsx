@@ -2,8 +2,9 @@
 
 import dynamic from "next/dynamic";
 import { createElement, type ReactNode, useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { photoLabel } from "@/lib/names";
+import { pick } from "@/lib/pick";
 import type { Language } from "@/lib/site";
-import { photoLabel, pick } from "@/lib/text";
 import type { MediaItem } from "@/lib/types";
 import styles from "./viewer.module.css";
 

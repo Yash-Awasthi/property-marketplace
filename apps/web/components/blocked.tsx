@@ -3,8 +3,8 @@
 import { useEffect, useState } from "react";
 import ui from "@/components/ui.module.css";
 import { api, looksSignedIn } from "@/lib/api";
+import { pick } from "@/lib/pick";
 import type { Language } from "@/lib/site";
-import { pick } from "@/lib/text";
 
 /** Asked once for the page, whoever on it asks. */
 let asked: Promise<string[]> | undefined;

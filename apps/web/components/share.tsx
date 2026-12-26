@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import { pick } from "@/lib/pick";
 import type { Language } from "@/lib/site";
-import { pick } from "@/lib/text";
 import ui from "./ui.module.css";
 
 /** The phone's own list of messengers. Where there is none, the text and link are copied. */

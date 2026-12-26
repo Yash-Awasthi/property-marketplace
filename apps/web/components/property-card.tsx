@@ -1,7 +1,7 @@
 import { askedPrice, day, money, sizeOf } from "@/lib/format";
 import { homeName, propertyPath } from "@/lib/paths";
+import { pick } from "@/lib/pick";
 import type { Language } from "@/lib/site";
-import { pick } from "@/lib/text";
 import type { Card, Variant } from "@/lib/types";
 import styles from "./property-card.module.css";
 

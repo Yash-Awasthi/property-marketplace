@@ -1,9 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { pick } from "@/lib/pick";
 import { farFirst, fillCells, mostSpots, ROW, reachOf, SPOT } from "@/lib/scan";
 import type { Language } from "@/lib/site";
-import { pick } from "@/lib/text";
 import styles from "./viewer.module.css";
 
 const VERTEX = `#version 300 es

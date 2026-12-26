@@ -11,8 +11,8 @@ import { signInPath, useAction } from "@/components/use";
 import { api, looksSignedIn } from "@/lib/api";
 import { money } from "@/lib/format";
 import { boxAround } from "@/lib/map-supplier";
+import { pick } from "@/lib/pick";
 import type { Language } from "@/lib/site";
-import { pick } from "@/lib/text";
 import styles from "./search.module.css";
 
 const PlaceMap = dynamic(() => import("@/components/map").then((module) => module.PlaceMap), { ssr: false });

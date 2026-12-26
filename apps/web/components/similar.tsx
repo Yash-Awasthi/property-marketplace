@@ -1,5 +1,5 @@
+import { pick } from "@/lib/pick";
 import type { Language } from "@/lib/site";
-import { pick } from "@/lib/text";
 import type { Card } from "@/lib/types";
 import { cardOf, PropertyCard } from "./property-card";
 import styles from "./similar.module.css";
