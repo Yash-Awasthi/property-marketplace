@@ -265,4 +265,5 @@ test("several public texts are checked by name", () => {
 
 test("a number written in words only warns in a chat", () => {
   expect(warningFor("nau aath saat chhe paanch char teen do ek shunya")).toBe("leaving_site");
+  expect(warningFor("नौ आठ सात छह पाँच चार तीन दो एक शून्य")).toBe("leaving_site");
 });

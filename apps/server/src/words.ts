@@ -149,11 +149,11 @@ const WARNINGS: [Warning, (value: string) => boolean][] = [
     matches(/\bqr\b|scan\s*(?:the|this|my)?\s*code|\bupi\b|google\s*pay|g\s*pay|phone\s*pe|paytm|क्यूआर|यूपीआई/i),
   ],
   // A number in a chat is only warned about, never held back.
-  ["leaving_site", (value) => hasContact(value.toLowerCase())],
+  ["leaving_site", hasContact],
 ];
 
 /** The most serious known fraud sign in a chat message, or null. */
 export const warningFor = (text: string): Warning | null => {
-  const value = plain(text);
+  const value = fold(text);
   return WARNINGS.find(([, found]) => found(value))?.[0] ?? null;
 };

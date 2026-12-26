@@ -34,6 +34,7 @@ async function boxes(file: FileHandle, from: number, to: number): Promise<Box[] 
     let size = head.readUInt32BE(0);
     let header = 8;
     if (size === 1) {
+      if (head.length < 16) return null;
       size = Number(head.readBigUInt64BE(8));
       header = 16;
     } else if (size === 0) size = to - at;

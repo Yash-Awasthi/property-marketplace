@@ -9,7 +9,7 @@ import { hasAadhaarNumber, isAadhaarCard, isMasked, verhoeff } from "../../src/i
 import { cleanGlb, cleanMovie } from "../../src/media-formats.ts";
 import { processDocument } from "../../src/processing.ts";
 import { coverCodes } from "../../src/qr-code.ts";
-import { numbersIn, stopReading } from "../../src/read-text.ts";
+import { readText, showsContact, stopReading } from "../../src/read-text.ts";
 import { switches } from "../../src/settings.ts";
 import { checkStoredCards } from "../../src/stored-cards.ts";
 import { type Client, startTest, type Test } from "../help.ts";
@@ -127,8 +127,8 @@ test("a phone number written on a photo is read", { timeout: 60_000 }, async () 
     )
       .png()
       .toBuffer();
-  expect(await numbersIn(await sign("Call 98765 43210"))).toBe(true);
-  expect(await numbersIn(await sign("Living room"))).toBe(false);
+  expect(showsContact(await readText(await sign("Call 98765 43210")))).toBe(true);
+  expect(showsContact(await readText(await sign("Living room")))).toBe(false);
 });
 
 const box = (type: string, ...parts: (Buffer | string)[]) => {
@@ -164,6 +164,9 @@ test("position and owner are blanked in a video, and nothing else moves", async 
   expect((await clean(cleanMovie, movie(track("soun")))).problem).toBe("not_a_video");
   expect((await clean(cleanMovie, Buffer.from("not a movie at all"))).problem).toBe("not_a_video");
   expect((await clean(cleanMovie, original.subarray(0, 40))).problem).toBe("not_a_video");
+  // Cut off inside the long form of a length.
+  const cut = Buffer.from([0, 0, 0, 1, ...Buffer.from("mdat")]);
+  expect((await clean(cleanMovie, Buffer.concat([box("ftyp", "isom"), cut]))).problem).toBe("not_a_video");
 });
 
 const numbers = (...values: number[]) => {
