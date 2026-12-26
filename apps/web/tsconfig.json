@@ -1,22 +1,14 @@
 {
+  "extends": "astro/tsconfigs/strict",
   "compilerOptions": {
     "target": "ES2023",
     "lib": ["DOM", "DOM.Iterable", "ES2023"],
-    "module": "esnext",
-    "moduleResolution": "bundler",
     "jsx": "react-jsx",
-    "strict": true,
+    "jsxImportSource": "react",
     "noUncheckedIndexedAccess": true,
-    "noEmit": true,
-    "incremental": true,
-    "isolatedModules": true,
-    "esModuleInterop": true,
-    "resolveJsonModule": true,
-    "allowJs": true,
-    "skipLibCheck": true,
-    "plugins": [{ "name": "next" }],
-    "paths": { "@/*": ["./*"] }
+    "types": ["node"],
+    "paths": { "@/*": ["./*"], "~/*": ["./src/*"] }
   },
-  "include": ["next-env.d.ts", "**/*.ts", "**/*.tsx", ".next/types/**/*.ts", ".next/dev/types/**/*.ts"],
-  "exclude": ["node_modules"]
+  "include": [".astro/types.d.ts", "**/*.ts", "**/*.tsx", "**/*.astro"],
+  "exclude": ["dist", "node_modules", "public"]
 }

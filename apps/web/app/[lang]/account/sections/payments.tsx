@@ -1,11 +1,11 @@
 "use client";
 
-import { useSearchParams } from "next/navigation";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { Badge, Field, Problem, toneOf, Waiting } from "@/components/forms";
 import { PlaceInput } from "@/components/place-input";
 import ui from "@/components/ui.module.css";
 import { useAction, useLoad } from "@/components/use";
+import { useSearchParams } from "@/lib/address";
 import { api } from "@/lib/api";
 import { day, money, parseMoney } from "@/lib/format";
 import type { Language } from "@/lib/site";

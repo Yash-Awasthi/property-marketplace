@@ -1,8 +1,8 @@
 "use client";
 
-import dynamic from "next/dynamic";
 import { useEffect, useState } from "react";
 import { looksSignedIn } from "@/lib/api";
+import dynamic from "@/lib/dynamic";
 import { takePlace } from "@/lib/live";
 import type { Language } from "@/lib/site";
 

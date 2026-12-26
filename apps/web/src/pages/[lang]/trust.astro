@@ -1,0 +1,13 @@
+---
+import { about, type Reports, TrustView } from "@/app/[lang]/trust/view";
+import { missing, reader } from "@/lib/server-api";
+import { isLanguage } from "@/lib/site";
+import Layout from "~/Layout.astro";
+
+const { lang = "" } = Astro.params;
+if (!isLanguage(lang)) return new Response(null, { status: 404 });
+const reply = await reader(Astro, lang)<Reports>("/trust-report").catch(missing);
+---
+<Layout lang={lang} path="/trust" about={about(lang)}>
+  <TrustView lang={lang} reply={reply} />
+</Layout>

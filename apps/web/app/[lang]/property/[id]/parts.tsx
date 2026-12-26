@@ -1,6 +1,5 @@
 "use client";
 
-import dynamic from "next/dynamic";
 import { useEffect, useRef, useState } from "react";
 import { BlockedNote, useBlocked } from "@/components/blocked";
 import { Field, Problem } from "@/components/forms";
@@ -11,6 +10,7 @@ import ui from "@/components/ui.module.css";
 import { signInPath, useAction, useKept } from "@/components/use";
 import { api, looksSignedIn } from "@/lib/api";
 import { choose, comparing } from "@/lib/compare";
+import dynamic from "@/lib/dynamic";
 import { distance } from "@/lib/format";
 import { landFact, recordDates } from "@/lib/land-text";
 import { connect } from "@/lib/live";

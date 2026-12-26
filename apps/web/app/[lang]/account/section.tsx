@@ -1,7 +1,7 @@
 "use client";
 
-import dynamic from "next/dynamic";
 import type { ComponentType } from "react";
+import dynamic from "@/lib/dynamic";
 import type { Language } from "@/lib/site";
 
 export interface SectionProps {

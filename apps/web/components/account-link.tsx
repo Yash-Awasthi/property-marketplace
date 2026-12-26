@@ -1,8 +1,8 @@
 "use client";
 
-import dynamic from "next/dynamic";
 import { createContext, type ReactNode, useContext, useEffect, useState } from "react";
 import { looksSignedIn } from "@/lib/api";
+import dynamic from "@/lib/dynamic";
 import { pick } from "@/lib/pick";
 import type { Language } from "@/lib/site";
 import type { Me } from "@/lib/types";

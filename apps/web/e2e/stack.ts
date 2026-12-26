@@ -1,6 +1,6 @@
 import { type ChildProcess, fork } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { mkdirSync, openSync, readFileSync, rmdirSync, statSync, writeFileSync } from "node:fs";
+import { mkdirSync, openSync, readFileSync } from "node:fs";
 import { rm } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { type AddressInfo, createServer, type Server } from "node:net";
@@ -8,7 +8,6 @@ import { resolve } from "node:path";
 import type { Page } from "@playwright/test";
 
 const server = resolve(import.meta.dirname, "../../server");
-const MANIFEST = resolve(import.meta.dirname, "../.next/routes-manifest.json");
 
 const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
 const said = (log: string) => readFileSync(log, "utf8").split("\n").slice(-60).join("\n");
@@ -26,8 +25,6 @@ export default async function startStack() {
 export async function runStack(extra: Record<string, string> = {}, logFile = "test-results/stack.log") {
   const [database, api, web] = await freePorts(3);
   const data = resolve(import.meta.dirname, "../../../.data", `e2e-${randomUUID()}`);
-  const unlock = await lockBuild();
-  const restoreBuild = pointBuildAt(api!);
   process.env.E2E_URL = `http://localhost:${web}`;
   process.env.E2E_DATABASE = `postgres://owner:dev-only@localhost:${database}/marketplace`;
   mkdirSync("test-results", { recursive: true });
@@ -52,27 +49,8 @@ export async function runStack(extra: Record<string, string> = {}, logFile = "te
   } catch (error) {
     await stop();
     throw error;
-  } finally {
-    // The website has read it by now.
-    restoreBuild();
-    unlock();
   }
   return stop;
-}
-
-/** Only one stack at a time may rewrite the build. A lock left by a run that died is taken over. */
-async function lockBuild() {
-  const lock = `${MANIFEST}.lock`;
-  for (;;) {
-    try {
-      mkdirSync(lock);
-      return () => rmdirSync(lock);
-    } catch {
-      const since = statSync(lock, { throwIfNoEntry: false })?.mtimeMs;
-      if (since && Date.now() - since > 90_000) rmdirSync(lock);
-      else await wait(500);
-    }
-  }
 }
 
 async function query(text: string, values: unknown[]) {
@@ -117,18 +95,6 @@ async function freePorts(count: number) {
   const ports = held.map((probe) => (probe.address() as AddressInfo).port);
   await Promise.all(held.map((probe) => new Promise((done) => probe.close(done))));
   return ports;
-}
-
-/** The address of the API is written into the build, so the built site is pointed at this run's own. */
-function pointBuildAt(api: number) {
-  const built = readFileSync(MANIFEST, "utf8");
-  const manifest = JSON.parse(built);
-  const rules = Object.values(manifest.rewrites).flat() as { source: string; destination: string }[];
-  const rule = rules.find((item) => item.source === "/v1/:path*");
-  if (!rule) throw new Error("The build does not pass /v1 on to the API. Run pnpm build.");
-  rule.destination = `http://127.0.0.1:${api}/v1/:path*`;
-  writeFileSync(MANIFEST, JSON.stringify(manifest));
-  return () => writeFileSync(MANIFEST, built);
 }
 
 async function ready(child: ChildProcess, site: string, log: string) {

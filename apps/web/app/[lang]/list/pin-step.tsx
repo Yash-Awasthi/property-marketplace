@@ -1,10 +1,10 @@
 "use client";
 
-import dynamic from "next/dynamic";
 import { useEffect, useState } from "react";
 import { Field } from "@/components/forms";
 import type { Spot } from "@/components/map";
 import ui from "@/components/ui.module.css";
+import dynamic from "@/lib/dynamic";
 import { fieldText } from "@/lib/field-text";
 import { latin } from "@/lib/format";
 import type { Language } from "@/lib/site";

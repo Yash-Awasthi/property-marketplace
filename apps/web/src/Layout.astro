@@ -1,0 +1,92 @@
+---
+import { Footer, Header } from "@/components/chrome";
+import { FaultWatch } from "@/components/fault-watch";
+import { InstallHint } from "@/components/install-hint";
+import { Ringer } from "@/components/ringer";
+import ui from "@/components/ui.module.css";
+import { COPY } from "@/lib/copy";
+import { type About, pageData } from "@/lib/page-data";
+import { type Language, SITE_NAME } from "@/lib/site";
+import "@/app/globals.css";
+
+interface Props {
+  lang: Language;
+  /** After the language, for the link to the other one. */
+  path?: string;
+  /** What a public page says of itself. */
+  about?: About;
+  /** The title of a page that search engines leave out. */
+  title?: string;
+  /** The address holds a secret, so it is not sent to other sites. */
+  secret?: boolean;
+  /** Leaves the word to search engines out, as for the sign-in page. */
+  open?: boolean;
+  narrow?: boolean;
+  /** The page brings its own header, main part and footer, or has none. */
+  bare?: boolean;
+}
+const { lang, path = "", about, title, secret, open, narrow, bare } = Astro.props;
+const copy = COPY[lang];
+const told = about && pageData(about);
+const heading = told ? told.title : title;
+const description = told?.description ?? copy.description;
+const shared = told?.shared;
+const fonts = lang === "hi" ? ["anek-devanagari-650-1", "anek-devanagari-400-1", "anek-latin-1"] : ["anek-latin-1"];
+---
+<html lang={lang} data-site={SITE_NAME}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#dcebef" />
+    <title>{heading ? `${heading} | ${SITE_NAME}` : `${SITE_NAME}: ${copy.title}`}</title>
+    <meta name="description" content={description} />
+    <link rel="manifest" href={`/${lang}/site.webmanifest`} />
+    {!open && <meta name="robots" content={told?.robots ?? "noindex"} />}
+    {secret && <meta name="referrer" content="no-referrer" />}
+    {told?.canonical && <link rel="canonical" href={told.canonical} />}
+    {told?.languages.map(([to, href]) => <link rel="alternate" hreflang={to} href={href} />)}
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content={SITE_NAME} />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <link rel="icon" href="/icon.svg" type="image/svg+xml" sizes="any" />
+    <link rel="apple-touch-icon" href="/icons/apple-180.png" />
+    {shared && (
+      <Fragment>
+        <meta property="og:type" content="website" />
+        <meta property="og:site_name" content={shared.site} />
+        <meta property="og:locale" content={shared.locale} />
+        <meta property="og:title" content={shared.title} />
+        <meta property="og:description" content={description} />
+        {told.canonical && <meta property="og:url" content={told.canonical} />}
+        <meta property="og:image" content={shared.image.url} />
+        <meta property="og:image:width" content={String(shared.image.width)} />
+        <meta property="og:image:height" content={String(shared.image.height)} />
+        <meta property="og:image:alt" content={shared.image.alt} />
+        <meta name="twitter:card" content="summary_large_image" />
+        <meta name="twitter:title" content={shared.title} />
+        <meta name="twitter:description" content={description} />
+        <meta name="twitter:image" content={shared.image.url} />
+      </Fragment>
+    )}
+    {fonts.map((font) => (
+      <link rel="preload" href={`/fonts/${font}.woff2`} as="font" type="font/woff2" crossorigin="anonymous" />
+    ))}
+    <script>
+      import "~/early";
+    </script>
+  </head>
+  <body>
+    <FaultWatch client:load />
+    {bare ? (
+      <slot />
+    ) : (
+      <Fragment>
+        <Header client:load copy={{ nav: copy.nav, skip: copy.skip } as typeof copy} lang={lang} path={path} />
+        <main id="content" class={`${ui.page} ${narrow ? ui.narrow : ""}`}><slot /></main>
+        <Footer copy={copy} lang={lang} />
+      </Fragment>
+    )}
+    <InstallHint client:load lang={lang} />
+    <Ringer client:load lang={lang} />
+  </body>
+</html>

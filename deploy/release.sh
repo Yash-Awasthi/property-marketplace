@@ -128,7 +128,7 @@ build() {
   . /etc/marketplace/web.env
   set +a
   API_URL=http://127.0.0.1:4300 BUILD_ID="$id" pnpm --filter web build
-  chown -R marketplace: apps/web/.next
+  chown -R marketplace: apps/web/dist
   rm "/root/release-$id.tar.gz"
 }
 
@@ -184,8 +184,8 @@ take() {
 publish() {
   mkdir -p "$STATIC"
   # The running build too, so that the clearing below never takes a file that is still in use.
-  cp -r "$LIVE/apps/web/.next/static/." "$STATIC/"
-  cp -r "$(folder "$1")/apps/web/.next/static/." "$STATIC/"
+  cp -r "$LIVE/apps/web/dist/client/_astro/." "$STATIC/"
+  cp -r "$(folder "$1")/apps/web/dist/client/_astro/." "$STATIC/"
   find "$STATIC" -type f -mtime +30 -delete
   echo "$1" >"$RELEASES/newest"
 }

@@ -1,4 +1,4 @@
-/** Answers of the API, kept for public pages. Apart from server-api.ts so that the proxy can use it too. */
+/** Answers of the API, kept for public pages. */
 import { ApiError } from "./api";
 
 const API_URL = process.env.API_URL ?? "http://127.0.0.1:4320";
@@ -18,11 +18,8 @@ interface Kept {
   names: string[];
   answer: Promise<unknown>;
 }
-// In memory only, so a server that was away starts with nothing old. Pages and the route that clears
-// are built apart, so the store is shared through the process.
-const shared = globalThis as { keptAnswers?: Map<string, Kept> };
-shared.keptAnswers ??= new Map();
-const store = shared.keptAnswers;
+// In memory only, so a server that was away starts with nothing old.
+const store = new Map<string, Kept>();
 
 /** The reads that are the same for everyone, with the names that clear them (apps/server/src/public-change.ts). */
 export function namesOf(path: string): string[] | null {
@@ -50,18 +47,11 @@ export async function request<T>(path: string, sent: Record<string, string>): Pr
   return body as T;
 }
 
-/** A kept refusal may come from the proxy, which is built apart and so has its own ApiError. */
-function ofHere(error: unknown): never {
-  const other = error as Partial<ApiError>;
-  if (error instanceof ApiError || !other.status) throw error;
-  throw new ApiError(other.status, other.extra ?? {});
-}
-
 /** A read without names is the visitor's own, or changes too often, and is asked each time. */
 export function ask<T>(key: string, path: string, names: string[] | null, sent: Record<string, string>): Promise<T> {
   if (!names || !KEEP_SECONDS) return request<T>(path, sent);
   const found = store.get(key);
-  if (found && found.until > Date.now()) return (found.answer as Promise<T>).catch(ofHere);
+  if (found && found.until > Date.now()) return found.answer as Promise<T>;
   // Kept from before the answer is there: visitors at the same moment ask once, and a change that
   // arrives meanwhile still removes it.
   const kept: Kept = { until: Date.now() + KEEP_SECONDS * 1000, names, answer: request<T>(path, sent) };
@@ -72,5 +62,5 @@ export function ask<T>(key: string, path: string, names: string[] | null, sent: 
     const missing = error instanceof ApiError && (error.status === 404 || error.status === 400);
     if (!missing && store.get(key) === kept) store.delete(key);
   });
-  return (kept.answer as Promise<T>).catch(ofHere);
+  return kept.answer as Promise<T>;
 }

@@ -1,6 +1,4 @@
 /** What a search engine and a shared link are told about a public page. */
-import type { Metadata } from "next";
-import { connection } from "next/server";
 import { COPY } from "./copy";
 import { LANGUAGES, type Language, LOCALE, SITE_NAME, SITE_URL } from "./site";
 
@@ -17,9 +15,7 @@ export interface About {
   picture?: Record<string, string>;
 }
 
-export async function pageData({ lang, path, title, description, index = true, picture }: About): Promise<Metadata> {
-  // The site's address is read when it starts, so no page with one is made during the build.
-  await connection();
+export function pageData({ lang, path, title, description, index = true, picture }: About) {
   const text = description ?? COPY[lang].description;
   const name = title ?? `${SITE_NAME}: ${COPY[lang].title}`;
   const address = (to: Language) =>
@@ -31,27 +27,15 @@ export async function pageData({ lang, path, title, description, index = true, p
     alt: name,
   };
   return {
-    ...(title && { title }),
+    title,
     description: text,
-    robots: { index, follow: true },
-    ...(path !== undefined && {
-      alternates: {
-        canonical: address(lang),
-        languages: {
-          ...Object.fromEntries(LANGUAGES.map((to) => [to, address(to)])),
-          "x-default": address("en"),
-        },
-      },
-    }),
-    openGraph: {
-      type: "website",
-      siteName: SITE_NAME,
-      locale: LOCALE[lang].replace("-", "_"),
-      title: name,
-      description: text,
-      images: [image],
-      ...(path !== undefined && { url: address(lang) }),
-    },
-    twitter: { card: "summary_large_image", title: name, description: text, images: [image.url] },
+    robots: `${index ? "index" : "noindex"}, follow`,
+    canonical: path === undefined ? undefined : address(lang),
+    languages:
+      path === undefined
+        ? []
+        : [...LANGUAGES.map((to) => [to, address(to)] as const), ["x-default", address("en")] as const],
+    /** For the picture and words beside a shared link. */
+    shared: { site: SITE_NAME, locale: LOCALE[lang].replace("-", "_"), title: name, image },
   };
 }

@@ -1,7 +1,7 @@
 "use client";
 
-import dynamic from "next/dynamic";
 import { createElement, type ReactNode, useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import dynamic from "@/lib/dynamic";
 import { photoLabel } from "@/lib/names";
 import { pick } from "@/lib/pick";
 import type { Language } from "@/lib/site";

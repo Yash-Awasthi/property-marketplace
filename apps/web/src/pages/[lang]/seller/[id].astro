@@ -1,0 +1,17 @@
+---
+import { about, type SellerPage, SellerView } from "@/app/[lang]/seller/[id]/view";
+import { SellerBlocked } from "@/components/blocked";
+import { missing, reader } from "@/lib/server-api";
+import { isLanguage } from "@/lib/site";
+import Layout from "~/Layout.astro";
+
+const { lang = "", id = "" } = Astro.params;
+if (!isLanguage(lang)) return new Response(null, { status: 404 });
+const seller = await reader(Astro, lang)<SellerPage>(`/sellers/${encodeURIComponent(id)}`).catch(missing);
+if (!seller) return new Response(null, { status: 404 });
+---
+<Layout lang={lang} path={`/seller/${id}`} about={about(lang, id, seller)}>
+  <SellerView lang={lang} id={id} seller={seller}>
+    <SellerBlocked slot="blocked" client:load lang={lang} sellerId={id} />
+  </SellerView>
+</Layout>

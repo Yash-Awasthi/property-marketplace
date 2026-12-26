@@ -1,34 +1,39 @@
-import "server-only";
-import { cookies, headers } from "next/headers";
-import { connection } from "next/server";
 import { ApiError } from "./api";
 import { ask, namesOf } from "./kept";
 import type { Language } from "./site";
 
-export { forget } from "./kept";
-
 /** Reads from the API while a page is being made. The visitor's own cookies go along when asked for. */
-export async function load<T>(path: string, lang: Language, asVisitor = false): Promise<T> {
-  // Answers change all the time, so these pages are made for each visit and never during the build.
-  await connection();
-  // Limits count the visitor, not this server.
-  const visitor = await headers();
-  const from = visitor.get("x-forwarded-for");
-  const agent = visitor.get("user-agent");
-  const names = asVisitor ? null : namesOf(path);
-  const sent: Record<string, string> = {
-    "accept-language": lang,
-    ...(from && { "x-forwarded-for": from }),
-    // Robots are told apart by it when views are counted. A public page is counted by the browser instead.
-    ...(names ? { "user-agent": "website (preview)" } : agent && { "user-agent": agent }),
-    ...(asVisitor && { cookie: (await cookies()).toString() }),
+export type Get = <T>(path: string, asVisitor?: boolean) => Promise<T>;
+
+export function reader(visit: { request: Request; clientAddress: string }, lang: Language): Get {
+  const { headers } = visit.request;
+  const agent = headers.get("user-agent");
+  return (path, asVisitor = false) => {
+    const names = asVisitor ? null : namesOf(path);
+    return ask(`${lang}${path}`, path, names, {
+      "accept-language": lang,
+      // Limits count the visitor, not this server.
+      "x-forwarded-for": headers.get("x-forwarded-for") ?? visit.clientAddress,
+      // Robots are told apart by it when views are counted. A public page is counted by the browser instead.
+      ...(names ? { "user-agent": "website (preview)" } : agent && { "user-agent": agent }),
+      ...(asVisitor && { cookie: headers.get("cookie") ?? "" }),
+    });
   };
-  return ask<T>(`${lang}${path}`, path, names, sent);
 }
 
-/** The same, but null when it does not exist. */
-export const loadOrNull = <T>(path: string, lang: Language, asVisitor = false): Promise<T | null> =>
-  load<T>(path, lang, asVisitor).catch((error: unknown) => {
-    if (error instanceof ApiError && (error.status === 404 || error.status === 400)) return null;
-    throw error;
-  });
+/** For catch: null when it does not exist. */
+export const missing = (error: unknown): null => {
+  if (error instanceof ApiError && (error.status === 404 || error.status === 400)) return null;
+  throw error;
+};
+
+export const none = () => null;
+
+/** One value for a name that is given once, several as a list. */
+export const queryOf = (url: URL): Record<string, string | string[] | undefined> =>
+  Object.fromEntries(
+    [...new Set(url.searchParams.keys())].map((key) => {
+      const all = url.searchParams.getAll(key);
+      return [key, all.length > 1 ? all : all[0]];
+    }),
+  );

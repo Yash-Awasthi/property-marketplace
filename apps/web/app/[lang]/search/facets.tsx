@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import ui from "@/components/ui.module.css";
 import { api } from "@/lib/api";
 import { pick } from "@/lib/pick";
@@ -41,9 +41,15 @@ export function Facets({
       () => {},
     );
   };
+  const panel = useRef<HTMLDetailsElement>(null);
+  // Open from the start, or opened before this part ran.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only once, when it starts
+  useEffect(() => {
+    if (panel.current?.open) ask();
+  }, []);
   const number = (count: number) => (count > most ? `${most.toLocaleString("en-IN")}+` : count.toLocaleString("en-IN"));
   return (
-    <details className={styles.more} open={open} onToggle={(event) => event.currentTarget.open && ask()}>
+    <details ref={panel} className={styles.more} open={open} onToggle={(event) => event.currentTarget.open && ask()}>
       <summary>{t("More filters", "और फ़िल्टर")}</summary>
       <div>{children}</div>
       <div className={styles.facets}>
