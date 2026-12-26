@@ -3,7 +3,7 @@ import pg from "pg";
 import * as webpush from "web-push";
 import { backup, makeBackupKeys, missingRights, restore } from "./backup.ts";
 import { buildAllSearch, countOldData } from "./clock.ts";
-import { keyedHash } from "./crypto.ts";
+import { keyedHashes } from "./crypto.ts";
 import { connect } from "./db.ts";
 import { env } from "./env.ts";
 import { stores } from "./files.ts";
@@ -153,8 +153,8 @@ async function findAccount(client: pg.Client, text: string) {
   const who = contact.parse(text);
   const { rows } = await client.query<{ id: string; active: boolean }>(
     `select id, status = 'active' and delete_after is null as active from account
-     where ${who.kind === "email" ? "email_hash" : "phone_hash"} = $1`,
-    [keyedHash(who.value)],
+     where ${who.kind === "email" ? "email_hash" : "phone_hash"} = any($1::bytea[])`,
+    [keyedHashes(who.value)],
   );
   return rows[0];
 }
