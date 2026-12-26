@@ -6,16 +6,20 @@ The website, API, background worker and staff console work on a developer's mach
 
 ## Run it
 
-Needs Node.js 26 and pnpm.
+Needs [Node.js 26](https://nodejs.org) and pnpm 12 (`npm install -g pnpm`), on Windows, macOS or Linux. Nothing else: no database, no keys, no accounts with suppliers.
 
 ```text
+git clone https://github.com/Yash-Awasthi/property-marketplace.git
+cd property-marketplace
 pnpm install
 pnpm dev                     everything, on http://localhost:4310
 pnpm check                   lint, borders, documents, types, tests and build
 pnpm --filter web e2e        browser tests, after a build and with pnpm dev stopped
 ```
 
-`pnpm dev` starts its own PostgreSQL, so nothing else has to be installed. It adds invented properties and people the first time and keeps everything in `.data`. Delete that folder to start again.
+`pnpm dev` starts its own PostgreSQL. The first start takes about a minute: it makes the database and fills it with invented properties, people, chats, visits, a report and a listing that waits for a reviewer. Everything is kept in `.data`. Delete that folder to start again.
+
+PostgreSQL does not start from an administrator or root shell, so use an ordinary one. If a port is taken, set `PORTS`, for example to `55433,4330,4311`, for the database, the API and the website.
 
 | Sign in with | Person          |
 | ------------ | --------------- |

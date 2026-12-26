@@ -298,7 +298,8 @@ const flatOf = async (more: object = {}) => ({
   locationFrom: "map",
   area: { value: 1100, unit: "sqft" },
   bedrooms: 2,
-  identity: { building: `Private ${ownName()}`, tower: "C", floor: "7", unit: "7031" },
+  // No random id can hold this number, because of its letter.
+  identity: { building: `Private ${ownName()}`, tower: "C", floor: "7", unit: "N7031" },
   ...more,
 });
 const centreOf = async () => {
@@ -321,9 +322,9 @@ test("who joins a public page by its id sees what the page shows, and no door nu
   expect(seen).toMatchObject({ privateUnit: null, latitude: property.latitude, typedAddress: property.typedAddress });
   expect(seen.details.identity).toEqual({ building: property.identity.building, tower: "C" });
   expect(seen.details).toHaveProperty("area");
-  expect(JSON.stringify(seen)).not.toMatch(new RegExp(`7031|${owner.id}|centreL`));
-  expect((await see(owner, live.offerId)).details.identity.unit).toBe("7031");
-  expect((await see(owner, live.offerId)).privateUnit).toBe("7031");
+  expect(JSON.stringify(seen)).not.toMatch(new RegExp(`N7031|${owner.id}|centreL`));
+  expect((await see(owner, live.offerId)).details.identity.unit).toBe("N7031");
+  expect((await see(owner, live.offerId)).privateUnit).toBe("N7031");
 
   // The yes to the exact place was never given, so the pin is that of the locality.
   await t.owner.query("update offer set public_place_agreed_at = null, public_place_text = null where id = $1", [
@@ -343,7 +344,7 @@ test("who said the facts themselves sees their own number beside those of the pa
   const joined = await second.post("/offers", offerOf(property, { sellerRole: "representative" }));
   expect(joined.body.joined).toBe(true);
   const seen = (await second.get(`/offers/${joined.body.id}`)).body;
-  expect(seen).toMatchObject({ privateUnit: "7031", details: { identity: { unit: "7031", floor: "7" } } });
+  expect(seen).toMatchObject({ privateUnit: "N7031", details: { identity: { unit: "N7031", floor: "7" } } });
   expect(JSON.stringify(seen)).not.toContain(owner.id);
 });
 

@@ -20,6 +20,7 @@ const given = process.env.NODE_ENV;
 process.env.NODE_ENV ||= "development";
 // Read only now, because it loads the settings.
 const { addDemo } = await import("./demo.ts");
+const { addActivity } = await import("./demo-activity.ts");
 // Only a named test copy may be thrown away.
 if (process.env.DATA_DIR && process.argv.includes("--fresh")) await rm(data, { recursive: true, force: true });
 await mkdir(data, { recursive: true });
@@ -76,6 +77,11 @@ start(
   join(root, "apps/web"),
   { ...env, NODE_ENV: given, PORT: String(webPort) },
 );
+
+// The browser tests, which name a folder of their own, begin with nobody having done anything.
+if (!process.env.DATA_DIR && !process.argv.includes("--empty")) {
+  void addActivity(ownerUrl, env.API_URL, env.SITE_URL);
+}
 
 process.on("SIGINT", () => stop());
 process.on("SIGTERM", () => stop());
