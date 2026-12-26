@@ -2,12 +2,12 @@ import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { asSystem } from "../../acting.ts";
 import { audit } from "../../audit.ts";
-import { lock, now, sql, type Trx } from "../../db.ts";
+import { now, sql, type Trx } from "../../db.ts";
 import { env } from "../../env.ts";
 import { AppError } from "../../errors.ts";
 import { change, idParam, languageOf, limit, signedIn, staff } from "../../http.ts";
 import { company, openPage, readNotice } from "../../payment-company.ts";
-import { askPayment, askRefund, refundUnused, settlePayment, settleRefund } from "../../payments.ts";
+import { askPayment, askRefund, endPlan, refundUnused, settlePayment, settleRefund } from "../../payments.ts";
 import { settings, switches } from "../../settings.ts";
 import { invoiceDocument } from "./invoice.ts";
 
@@ -287,31 +287,6 @@ export function payments(app: FastifyInstance) {
 /** The database refuses to give back more than was paid, also when two refunds come at once. */
 function tooMuch(error: unknown): never {
   throw (error as { code?: string }).code === "23514" ? new AppError("WRONG_STEP") : error;
-}
-
-/** A plan ends when all of its money goes back. What was bought to follow it begins so much earlier. */
-async function endPlan(trx: Trx, paymentId: string): Promise<void> {
-  const plan = await trx
-    .selectFrom("payment")
-    .innerJoin("subscription", "subscription.id", "payment.subscriptionId")
-    .where("payment.id", "=", paymentId)
-    .where("payment.secondOf", "is", null)
-    .where("subscription.endsAt", ">", now)
-    .where(
-      sql<boolean>`payment.amount_paise = (select sum(amount_paise) from refund r where r.payment_id = payment.id and r.status <> 'failed')`,
-    )
-    .select(["subscription.id", "subscription.accountId"])
-    .executeTakeFirst();
-  if (!plan) return;
-  await lock(trx, `plans|${plan.accountId}`);
-  await sql`
-    with gone as (select id, account_id, plan_id, ends_at, ends_at - greatest(now(), starts_at) as days
-      from subscription where id = ${plan.id}),
-    next as (update subscription s set starts_at = s.starts_at - gone.days, ends_at = s.ends_at - gone.days
-      from gone where s.account_id = gone.account_id and s.plan_id = gone.plan_id and s.id <> gone.id
-        and s.starts_at >= gone.ends_at)
-    update subscription set cancelled_at = coalesce(cancelled_at, now()), ends_at = now(),
-      starts_at = least(starts_at, now() - interval '1 microsecond') where id = ${plan.id}`.execute(trx);
 }
 
 /** What goes back cannot be spent as well. True when too little is left for one more view and the advert ended. */

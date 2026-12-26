@@ -105,6 +105,31 @@ export async function askRefund(trx: Trx, paymentId: string, amountPaise: number
     .executeTakeFirstOrThrow();
 }
 
+/** A plan ends when all of its money goes back. What was bought to follow it begins so much earlier. */
+export async function endPlan(trx: Trx, paymentId: string): Promise<void> {
+  const plan = await trx
+    .selectFrom("payment")
+    .innerJoin("subscription", "subscription.id", "payment.subscriptionId")
+    .where("payment.id", "=", paymentId)
+    .where("payment.secondOf", "is", null)
+    .where("subscription.endsAt", ">", now)
+    .where(
+      sql<boolean>`payment.amount_paise = (select sum(amount_paise) from refund r where r.payment_id = payment.id and r.status <> 'failed')`,
+    )
+    .select(["subscription.id", "subscription.accountId"])
+    .executeTakeFirst();
+  if (!plan) return;
+  await lock(trx, `plans|${plan.accountId}`);
+  await sql`
+    with gone as (select id, account_id, plan_id, ends_at, ends_at - greatest(now(), starts_at) as days
+      from subscription where id = ${plan.id}),
+    next as (update subscription s set starts_at = s.starts_at - gone.days, ends_at = s.ends_at - gone.days
+      from gone where s.account_id = gone.account_id and s.plan_id = gone.plan_id and s.id <> gone.id
+        and s.starts_at >= gone.ends_at)
+    update subscription set cancelled_at = coalesce(cancelled_at, now()), ends_at = now(),
+      starts_at = least(starts_at, now() - interval '1 microsecond') where id = ${plan.id}`.execute(trx);
+}
+
 /** Gives back what an advert did not use. */
 export async function refundUnused(trx: Trx, campaignId: string, reason: string) {
   const { rows } = await sql<{ id: string; rest: number }>`
