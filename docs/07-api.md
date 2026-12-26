@@ -140,8 +140,8 @@ Status: draft 2, 24 December 2026. Matches the code in `apps/server/src/modules`
 | POST `/staff/incidents` | Admin | Open an incident |
 | POST `/staff/orders/{id}/decision` | Reviewer | Remove, give information, keep safe or refuse |
 | DELETE `/staff/orders/{id}/holds/{accountId}` | Reviewer | End a hold. Not by the one who recorded the order, nor by a person the order concerns |
-| POST `/staff/orders/{id}/holds` | Reviewer | Keep one more person's records |
-| GET `/staff/orders` | Reviewer | Legal orders. With all=true also finished ones |
+| POST `/staff/orders/{id}/holds` | Reviewer | Keep one more person's records. Not for an order about oneself |
+| GET `/staff/orders` | Reviewer | Legal orders, without those about oneself. With all=true also finished ones |
 | POST `/staff/orders` | Reviewer | Record a legal order |
 | POST `/staff/security-events` | Admin | Security events of one person, with a recorded reason. 200 at a time, newest first. `before` takes `next` of the page before |
 
@@ -169,7 +169,7 @@ Status: draft 2, 24 December 2026. Matches the code in `apps/server/src/modules`
 | GET `/me/data-requests/{id}/file` | Signed in | The copy of one's data, by its short link |
 | GET `/me/data-requests/{id}/link` | Signed in | A link to that copy, for a few minutes |
 | GET `/me/data-requests` | Signed in | Own requests with their state |
-| POST `/me/data-requests` | Signed in, with a fresh code | Ask for a copy, a correction or the end of the account |
+| POST `/me/data-requests` | Signed in, with a fresh code | Ask for a copy, a correction or the end of the account. An administrator cannot end theirs while fewer than two others would stay |
 | GET `/me/data` | Signed in | The earlier way to the copy of one's data |
 | DELETE `/me/nominee` | Signed in, with a fresh code | Take the nominee back |
 | GET `/me/nominee` | Signed in | Who may act for this person |
@@ -407,11 +407,11 @@ Status: draft 2, 24 December 2026. Matches the code in `apps/server/src/modules`
 | Request | Who | Purpose |
 | --- | --- | --- |
 | POST `/decisions/{id}/appeal` | Signed in, also banned | Ask for a second look at a decision about one's own photo, review or property. If the second reviewer changes it, the decision is undone |
-| POST `/staff/access` | Reviewer | Open one private item for a named case, for a limited time |
+| POST `/staff/access` | Reviewer | Open one private item for a named case, for a limited time. Not for a report or an order about oneself |
 | POST `/staff/accounts/{id}/action` | Reviewer | Restrict a person, lift it, or ask for a ban or its end. To restrict someone of the staff, an administrator asks and a second one approves |
 | GET `/staff/accounts/{id}/payments` | Admin | Payments of a person, for a refund |
 | POST `/staff/accounts/find` | Reviewer, Support | Find one person by exact contact, with a recorded reason |
-| POST `/staff/approvals/{id}` | Reviewer | Approve or refuse what a colleague asked for |
+| POST `/staff/approvals/{id}` | Reviewer | Approve or refuse what a colleague asked for, not about oneself or a property one sells |
 | GET `/staff/audit` | Admin | Search the record of decisions |
 | POST `/staff/authority/{id}/decision` | Reviewer | Pass or refuse a right to sell |
 | POST `/staff/authority/{id}/revoke` | Reviewer | Withdraw a passed one |
@@ -449,7 +449,7 @@ Status: draft 2, 24 December 2026. Matches the code in `apps/server/src/modules`
 | DELETE `/staff/queues/{name}/{id}/claim` | Staff | Give a case back |
 | POST `/staff/queues/{name}/{id}/claim` | Staff | Take a case, for 20 minutes |
 | GET `/staff/queues/{name}` | Staff | One work list, the most urgent first |
-| GET `/staff/queues` | Reviewer, Support | How much waits in each list |
+| GET `/staff/queues` | Reviewer, Support | How much waits in each list, without reports about oneself |
 | GET `/staff/restrictions` | Reviewer | Restrictions that a second reviewer should look at |
 | POST `/staff/reviews/{id}/action` | Reviewer | Hide or show a review or its reply |
 | POST `/staff/roles/remove` | Admin | Ask to take a staff role away |
@@ -482,10 +482,10 @@ Status: draft 2, 24 December 2026. Matches the code in `apps/server/src/modules`
 | GET `/me/complaints` | Signed in | Own reports |
 | POST `/offers/{id}/appeal` | Signed in | Ask for a second look at the removal of an own offer |
 | POST `/staff/complaints/{number}/appeal-decision` | Reviewer | Decide an appeal. Not by the first reviewer, nor by a person the report concerns. What an order removed stays removed |
-| POST `/staff/complaints/{number}/decision` | Reviewer | Decide a report, also for others that say the same |
-| POST `/staff/complaints/{number}/lower` | Reviewer | Say that a report was marked as too urgent |
-| POST `/staff/complaints/{number}/reply` | Reviewer, Support | Answer the reporter |
-| GET `/staff/complaints/{number}` | Reviewer, Support | A report with its history and similar ones |
+| POST `/staff/complaints/{number}/decision` | Reviewer | Decide a report, also for others that say the same. Not one about oneself |
+| POST `/staff/complaints/{number}/lower` | Reviewer | Say that a report was marked as too urgent. Not one about oneself |
+| POST `/staff/complaints/{number}/reply` | Reviewer, Support | Answer the reporter. Not of a report about oneself |
+| GET `/staff/complaints/{number}` | Reviewer, Support | A report with its history and similar ones. Not one about oneself |
 
 <!-- end of list -->
 

@@ -91,7 +91,7 @@ API and workers are built from one codebase with strict modules. They share one 
 | Packaging | Node.js runs the source under systemd. No image to build. Development uses an embedded PostgreSQL | The same programs and settings everywhere |
 | Production hosting | Two application servers and two database servers in two zones of one Indian region, a copy in a second one. [deploy/servers](../deploy/servers/README.md) describes them. The supplier is not chosen | No feature depends on one supplier |
 | Infrastructure | Plain files in `deploy/` and one release script | Can be read and tried by one person |
-| Tests | Vitest 5 and Playwright 1.66 with accessibility checks | Unit, API, crash and browser tests |
+| Tests | Vitest 5, run by Vite+, and Playwright 1.66 with accessibility checks | Unit, API, crash and browser tests |
 
 ### India's border on maps
 
