@@ -10,7 +10,7 @@ export { checkedOwner, ownerText } from "./offers/authority.ts";
 export { closeOffer, confirmAvailability, submitOffer, updateTerms } from "./offers/lifecycle.ts";
 export { changeProperty, propertyChange } from "./offers/property.ts";
 export { agreed, forOffice, INTENTS, type Listing, SELLER_ROLES, saveOffer } from "./offers/save.ts";
-export { checkVersion, OPEN, ownOffer, terms } from "./offers/shared.ts";
+export { belongs, checkVersion, OPEN, ownOffer, terms } from "./offers/shared.ts";
 
 export async function offers(app: FastifyInstance) {
   await create(app);
