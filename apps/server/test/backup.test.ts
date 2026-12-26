@@ -113,7 +113,7 @@ afterAll(async () => {
   for (const name of made) await admin.query(`drop database if exists ${name} with (force)`);
   await admin.end();
   await rm(folder, { recursive: true, force: true, maxRetries: 5 });
-}, 60_000);
+}, 180_000);
 
 test("everything comes back the same in an empty database", { timeout: 120_000 }, async () => {
   // Taken before, because a backup notes its own run after it has read the tables.
