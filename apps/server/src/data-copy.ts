@@ -484,8 +484,8 @@ async function make(db: Db, id: string, accountId: string): Promise<void> {
   if (!(await addPapers((copy as unknown as { papers: Paper[] }).papers))) copy.leftOut.push(TOO_LARGE);
   const key = `private/exports/${id}`;
   await save(key, encryptFile(Buffer.from(JSON.stringify(copy, null, 2))));
-  await db.transaction().execute(async (trx) => {
-    await trx
+  const given = await db.transaction().execute(async (trx) => {
+    const open = await trx
       .updateTable("dataRequest")
       .set({
         fileKey: key,
@@ -495,9 +495,14 @@ async function make(db: Db, id: string, accountId: string): Promise<void> {
         completedAt: now,
       })
       .where("id", "=", id)
-      .execute();
-    await notify(trx, accountId, "security", "download_ready", `copy:${id}`, {});
+      .where("completedAt", "is", null)
+      .returning("id")
+      .executeTakeFirst();
+    if (open) await notify(trx, accountId, "security", "download_ready", `copy:${id}`, {});
+    return open;
   });
+  // The account ended while its copy was made.
+  if (!given) await remove(key);
 }
 
 /** Makes the copies that were asked for and removes those whose time is over. */

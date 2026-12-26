@@ -4,8 +4,8 @@ const DEVANAGARI: Record<string, string> = {
   ग: "g",
   घ: "g",
   ङ: "n",
-  च: "c",
-  छ: "c",
+  च: "ch",
+  छ: "ch",
   ज: "j",
   झ: "j",
   ञ: "n",
@@ -36,9 +36,12 @@ const DEVANAGARI: Record<string, string> = {
   "ँ": "n",
 };
 
-/** Hindi digits to 0-9, and one form for letters that can be written two ways. */
+/** Hindi digits to 0-9, one form for letters that can be written two ways, and no marks without a width inside a word. */
 export const plain = (text: string) =>
-  text.normalize("NFKC").replace(/[०-९]/g, (digit) => String(digit.charCodeAt(0) - 0x966));
+  text
+    .normalize("NFKC")
+    .replace(/[\u200b-\u200d\u2060\ufeff]/g, "")
+    .replace(/[०-९]/g, (digit) => String(digit.charCodeAt(0) - 0x966));
 
 /**
  * The consonants a name is built on, so that "Shankar Nagar", "Shankarnagar"
@@ -49,7 +52,7 @@ export function soundKey(name: string): string {
     .toLowerCase()
     // NFKC splits these letters into a base and a dot. Both are written with r in English.
     .replace(/[डढ]\u093c/g, "र")
-    .replace(/\u0902(?=[पफबभम])/g, "म")
+    .replace(/[\u0901\u0902](?=[पफबभम])/g, "म")
     .replace(/\u0902/g, "न")
     .replace(/[\u0900-\u097f]/g, (letter) => DEVANAGARI[letter] ?? "")
     .normalize("NFD")
@@ -101,7 +104,7 @@ const inLatin = (text: string) =>
   text
     .replace(/[डढ]\u093c/g, "र")
     .replace(/\u093c/g, "")
-    .replace(/\u0902(?=[पफबभम])/g, "म")
+    .replace(/[\u0901\u0902](?=[पफबभम])/g, "म")
     .replace(/\u0902/g, "न")
     .replace(/([क-ह])(?=[क-ह\u0905-\u0914])/g, "$1a")
     .replace(/[\u0900-\u097f]/g, (letter) => {

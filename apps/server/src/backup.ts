@@ -193,7 +193,8 @@ async function namedFiles(client: pg.Client): Promise<string[][]> {
          or (m.hidden_until is not null and m.rejected_reason = 'hidden_by_staff') or m.rejected_reason = any($1))
      ) named
      union all select array[storage_key] from recording where storage_key is not null
-     union all select array[file_key] from data_request where file_key is not null`,
+     union all select array[file_key] from data_request where file_key is not null
+     union all select array[archive_key] from listing_import where archive_key is not null and archive_ready`,
     [HELD_FILES],
   );
   return rows.map((row) => row.places);
@@ -431,7 +432,6 @@ async function openAll(dir: string, manifest: Manifest, key: KeyObject, work: st
  */
 async function deleteAgain(client: pg.Client, dir: string): Promise<number> {
   const listed = (await readdir(join(dir, "deleted")).catch(() => [])).filter((name) => UUID.test(name));
-  await client.query("set local session_replication_role = replica");
   // An account needs a number or an address until it has ended, so it gets one that nobody has.
   const { rowCount } = await client.query(
     `with gone as (

@@ -79,10 +79,10 @@ function requests() {
     for (const [at, start] of starts.entries()) {
       const text = code.slice(start.index, starts[at + 1]?.index);
       // Two kinds of appointment share their routes, and so do the site and the programs of an office for uploads.
-      const [hole, names] = start[2].includes("${base}")
-        ? ["${base}", ["/uploads", "/partner/uploads"]]
-        : ["${path}", ["live-video", "site-visits"]];
-      const paths = start[2].includes(hole) ? names.map((name) => start[2].replace(hole, name)) : [start[2]];
+      const [hole, names] = start[2].includes("{base}")
+        ? [/\$\{base\}/, ["/uploads", "/partner/uploads"]]
+        : [/\$\{path\}/, ["live-video", "site-visits"]];
+      const paths = hole.test(start[2]) ? names.map((name) => start[2].replace(hole, name)) : [start[2]];
       for (const path of paths) {
         const shown = path.replaceAll(/:(\w+)/g, "{$1}");
         found.push({

@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, expect, test } from "vitest";
+import { afterAll, beforeAll, expect, test, vi } from "vitest";
 import { tellSavedChanges } from "../../src/clock/saved.ts";
 import * as clock from "../../src/clock.ts";
 import { filtersOff } from "../../src/settings.ts";
@@ -158,6 +158,29 @@ test("a filter that is switched off no longer narrows the alerts of a saved sear
   } finally {
     filtersOff.delete("facing");
   }
+});
+
+test("a day of notices about a saved property is a day in India", async () => {
+  const { offerId, propertyId } = await make.live(await t.signIn("Lowers at night"));
+  const buyer = await t.signIn("Reads at night");
+  await buyer.post("/me/consents", { purpose: "alerts", given: true });
+  await buyer.put(`/me/saved/${propertyId}`);
+  await tellSavedChanges(make.worker);
+  vi.useFakeTimers({ toFake: ["Date"] });
+  for (const at of ["2026-12-24T17:00:00Z", "2026-12-24T23:00:00Z"]) {
+    vi.setSystemTime(new Date(at));
+    await t.owner.query("update offer set price_paise = price_paise * 0.9, updated_at = now() where id = $1", [
+      offerId,
+    ]);
+    await tellSavedChanges(make.worker);
+  }
+  vi.useRealTimers();
+  const { rows } = await t.owner.query(
+    `select right(dedupe_key, 10) as day from notification
+     where account_id = $1 and channel = 'site' and template = 'saved_cheaper' order by 1`,
+    [buyer.id],
+  );
+  expect(rows).toEqual([{ day: "2026-12-24" }, { day: "2026-12-25" }]);
 });
 
 test("a lower rent of a saved property is told while it is also for sale", async () => {
