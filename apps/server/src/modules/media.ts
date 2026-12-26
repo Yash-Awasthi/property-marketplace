@@ -321,6 +321,8 @@ export async function startFile(trx: Trx, person: Person, offerId: string, body:
       rejectedReason: seen ? null : "looked_at",
     }),
   });
+  // No worker looks at a tour that is ready at once, and its label is public too.
+  if (seen) await evaluateOffer(trx, offerId);
   return { ...row, offset: 0 };
 }
 
@@ -531,7 +533,7 @@ export async function media(app: FastifyInstance) {
         .where("id", "=", id)
         .returning(["id", "position", "label", "altered", "hotspots"])
         .executeTakeFirstOrThrow();
-      if (body.altered !== undefined) await evaluateOffer(trx, item.offerId);
+      if (body.altered !== undefined || body.label !== undefined) await evaluateOffer(trx, item.offerId);
       await offerChanged(trx, item.offerId);
       return saved;
     });

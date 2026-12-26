@@ -135,7 +135,7 @@ async function saveUnitType(trx: Trx, offer: Offer, body: z.infer<typeof unitTyp
 async function saveProgress(trx: Trx, offer: Offer, body: z.infer<typeof progressEntry>, id?: string) {
   const { mediaIds, ...entry } = body;
   refuseText("note", entry.note);
-  if (entry.happenedOn > new Date(Date.now() + 86_400_000).toISOString().slice(0, 10)) {
+  if (entry.happenedOn > new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" })) {
     throw wrong("happenedOn", "Choose a date that has passed", "time_past");
   }
   if (!(await ownMedia(trx, offer.id, mediaIds, ["photo", "photo_360"]))) {

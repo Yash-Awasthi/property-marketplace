@@ -210,6 +210,15 @@ test("the seller cannot take away a mark for editing that we set", async () => {
   expect((await seller.patch(`/media/${id}`, { altered: false })).body.altered).toBe(true);
 });
 
+test("a phone number in the label of a photo takes the listing out of public view", async () => {
+  const person = await t.signIn("Labelling seller");
+  const { offerId, status } = await make.live(person);
+  expect(status).toBe("live");
+  const { media } = (await person.get(`/offers/${offerId}`)).body;
+  expect((await person.patch(`/media/${media[0].id}`, { label: "Call 98261 98261" })).status).toBe(200);
+  expect(await make.statusOf(offerId)).toBe("checking");
+});
+
 test("an identity upload says how an Aadhaar card must be", async () => {
   const reply = await seller.post("/documents", { kind: "identity", bytes: 100 });
   expect(reply.body.notice).toMatch(/Aadhaar/);
