@@ -431,7 +431,6 @@ async function openAll(dir: string, manifest: Manifest, key: KeyObject, work: st
  */
 async function deleteAgain(client: pg.Client, dir: string): Promise<number> {
   const listed = (await readdir(join(dir, "deleted")).catch(() => [])).filter((name) => UUID.test(name));
-  await client.query("set local session_replication_role = replica");
   // An account needs a number or an address until it has ended, so it gets one that nobody has.
   const { rowCount } = await client.query(
     `with gone as (
