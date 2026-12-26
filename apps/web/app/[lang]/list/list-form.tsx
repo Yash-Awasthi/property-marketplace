@@ -9,7 +9,7 @@ import { PlaceInput } from "@/components/place-input";
 import ui from "@/components/ui.module.css";
 import { signInPath, useAction, useConsent, useKept } from "@/components/use";
 import { ApiError, api, looksSignedIn } from "@/lib/api";
-import { area, latin } from "@/lib/format";
+import { latin, sizeOf } from "@/lib/format";
 import { FACTS, factsOf, NUMBERS, OPTIONS, YES_NO } from "@/lib/listing-facts";
 import type { Language } from "@/lib/site";
 import { factName, factValue, pick, ROLES, roleName, typeChoices } from "@/lib/text";
@@ -618,7 +618,7 @@ export function ListForm({ lang }: { lang: Language }) {
                 {matches.items.map((item) => (
                   <li key={item.id}>
                     <p>
-                      {item.typedAddress}, {area(item.areaSqft, lang, form.type === "farmland")}
+                      {item.typedAddress}, {sizeOf({ type: form.type ?? "", areaSqft: item.areaSqft }, lang)}
                       {item.metres !== undefined && t(`, ${item.metres} m away`, `, ${item.metres} मी. दूर`)}
                     </p>
                     <button

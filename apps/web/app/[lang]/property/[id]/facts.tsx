@@ -1,6 +1,6 @@
 import ui from "@/components/ui.module.css";
 import { BUSINESS_FACTS, isBusiness, ratesOf } from "@/lib/commercial";
-import { area, money } from "@/lib/format";
+import { money, sizeOf } from "@/lib/format";
 import type { Language } from "@/lib/site";
 import { factName, factText, factValue, pick } from "@/lib/text";
 import styles from "./property.module.css";
@@ -21,9 +21,7 @@ export function KeyFacts({
 }) {
   const t = pick(lang);
   const perSqft = (paise: number) => money(Math.round(paise / property.areaSqft / 100) * 100, lang, true);
-  const keyFacts: [string, string][] = [
-    [t("Area", "क्षेत्रफल"), area(property.areaSqft, lang, property.type === "farmland")],
-  ];
+  const keyFacts: [string, string][] = [[t("Area", "क्षेत्रफल"), sizeOf(property, lang)]];
   // A project has one starting price and the area of the whole site.
   const business = isBusiness(property.type);
   for (const [price, rent] of business
@@ -95,7 +93,7 @@ export function Facts({ property, lang }: { property: PageData; lang: Language }
       ]
     : [];
   const facts: [string, string][] = [
-    [t("Area", "क्षेत्रफल"), area(property.areaSqft, lang, property.type === "farmland")],
+    [t("Area", "क्षेत्रफल"), sizeOf(property, lang)],
     ...ofLand,
     ...(property.bedrooms ? ([[t("Bedrooms", "बेडरूम"), String(property.bedrooms)]] as [string, string][]) : []),
     ...(

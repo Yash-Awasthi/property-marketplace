@@ -2,7 +2,7 @@ import { Gallery } from "@/components/gallery";
 import { Scroll } from "@/components/scroll";
 import { Share } from "@/components/share";
 import ui from "@/components/ui.module.css";
-import { area, day, distance, money, priceRange } from "@/lib/format";
+import { askedPrice, day, distance, money, sizeOf } from "@/lib/format";
 import { homeName, type Intent, placeName } from "@/lib/paths";
 import type { Language } from "@/lib/site";
 import { pick, roleName, statusName } from "@/lib/text";
@@ -87,10 +87,7 @@ export function PropertyView({ property, lang, history = null, distances = null 
     if (!all.length) return [];
     const low = Math.min(...all);
     const high = Math.max(...all);
-    const text =
-      property.type === "project"
-        ? t(`From ${money(low, lang)}`, `${money(low, lang)} से शुरू`)
-        : priceRange(low, high, lang, intent === "rent");
+    const text = askedPrice(property.type, low, high, lang, intent === "rent");
     return [{ intent, low, high, text }];
   });
   const forSale = prices.find((price) => price.intent === "sale");
@@ -110,7 +107,7 @@ export function PropertyView({ property, lang, history = null, distances = null 
           <Title>{titleOf(property, lang)}</Title>
           {!closed && <p>{property.typedAddress}</p>}
           <p className={ui.help}>
-            {area(property.areaSqft, lang, property.type === "farmland")}
+            {sizeOf(property, lang)}
             {latest && t(`. Confirmed available ${day(latest, lang)}`, `। उपलब्धता की पुष्टि ${day(latest, lang)}`)}
           </p>
         </div>
@@ -135,13 +132,7 @@ export function PropertyView({ property, lang, history = null, distances = null 
                 <Share
                   lang={lang}
                   title={titleOf(property, lang)}
-                  text={[
-                    titleOf(property, lang),
-                    area(property.areaSqft, lang, property.type === "farmland"),
-                    prices[0]?.text,
-                  ]
-                    .filter(Boolean)
-                    .join(", ")}
+                  text={[titleOf(property, lang), sizeOf(property, lang), prices[0]?.text].filter(Boolean).join(", ")}
                 />
               </div>
             )}

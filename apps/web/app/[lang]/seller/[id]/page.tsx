@@ -5,7 +5,7 @@ import { SellerBlocked } from "@/components/blocked";
 import { Page } from "@/components/page";
 import ui from "@/components/ui.module.css";
 import { answerTime } from "@/lib/answer-time";
-import { area, day, priceRange } from "@/lib/format";
+import { askedPrice, day, sizeOf } from "@/lib/format";
 import { pageData } from "@/lib/page-data";
 import { loadOrNull } from "@/lib/server-api";
 import { isLanguage, type Language } from "@/lib/site";
@@ -91,8 +91,10 @@ export default async function Seller({ params }: PageProps<"/[lang]/seller/[id]"
           {seller.offers.map((offer) => (
             <li key={offer.id}>
               <a href={`/${lang}/property/${offer.propertyId}`}>
-                <strong>{priceRange(offer.pricePaise, offer.pricePaise, lang, offer.intent === "rent")}</strong>,{" "}
-                {typeName(lang, offer.type)}, {area(offer.areaSqft, lang, offer.type === "farmland")}
+                <strong>
+                  {askedPrice(offer.type, offer.pricePaise, offer.pricePaise, lang, offer.intent === "rent")}
+                </strong>
+                , {typeName(lang, offer.type)}, {sizeOf(offer, lang)}
               </a>
               <p className={ui.help}>{offer.typedAddress}</p>
               <p className={ui.help}>
