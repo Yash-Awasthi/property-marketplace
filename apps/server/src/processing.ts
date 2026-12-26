@@ -23,6 +23,7 @@ import { readAnyWay, readText, showsContact } from "./read-text.ts";
 import { screenPictures, screenVideo, type Verdict } from "./screening.ts";
 import { switches } from "./settings.ts";
 import { recountStorage } from "./storage.ts";
+import { settleSoon } from "./take-down.ts";
 
 /** A reason the seller can act on. Anything else that goes wrong is tried again. */
 class Refused extends Error {}
@@ -226,6 +227,11 @@ async function record(db: Db, item: Media, result: Processed, fingerprint: Buffe
       .returning("id")
       .executeTakeFirst();
     if (saved) await evaluateOffer(trx, item.offerId);
+    // Deleted, refused or left while it was made: whoever did that looked for the files before they were there.
+    const { rows: leaving } =
+      await sql`select 1 from offer o join account a on a.id in (o.seller_id, ${item.addedBy}::uuid)
+      where o.id = ${item.offerId} and a.delete_after is not null`.execute(trx);
+    if (!saved || leaving.length) await settleSoon(trx, mediaId, []);
   });
 }
 

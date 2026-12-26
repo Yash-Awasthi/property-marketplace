@@ -8,6 +8,10 @@ import { seed } from "./seed.ts";
 
 /** A real PostgreSQL for development and tests, without Docker. Never used in production. */
 export async function startLocal(databaseDir: string, port: number, persistent: boolean) {
+  let said = "";
+  const hear = (text: unknown) => {
+    said = `${said}${text}\n`.slice(-2000);
+  };
   const server = new EmbeddedPostgres({
     databaseDir,
     port,
@@ -19,11 +23,16 @@ export async function startLocal(databaseDir: string, port: number, persistent: 
     // Its read helpers outlive a killed server on Windows and keep the port, so it reads by itself.
     // Tests run many copies of the programs at once.
     postgresFlags: ["-c", "io_method=sync", "-c", "max_connections=300"],
-    onLog: () => {},
-    onError: () => {},
+    onLog: hear,
+    onError: hear,
   });
-  if (!existsSync(join(databaseDir, "PG_VERSION"))) await server.initialise();
-  await server.start();
+  try {
+    if (!existsSync(join(databaseDir, "PG_VERSION"))) await server.initialise();
+    await server.start();
+  } catch (cause) {
+    // The library gives no reason of its own.
+    throw new Error(`PostgreSQL did not start:\n${said.trim()}`, { cause });
+  }
 
   const url = (user: string, database = "marketplace") => `postgres://${user}:dev-only@localhost:${port}/${database}`;
   const admin = new pg.Client({ connectionString: url("owner", "postgres") });
