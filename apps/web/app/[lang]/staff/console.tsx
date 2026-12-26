@@ -49,7 +49,13 @@ export function Console({ lang, name, id }: { lang: Language; name: string; id: 
       </>
     );
   }
-  if (!me.data || !queues.data) return <Waiting error={me.error ?? queues.error} lang={lang} retry={queues.reload} />;
+  if (!me.data || !queues.data) {
+    const retry = () => {
+      me.reload();
+      queues.reload();
+    };
+    return <Waiting error={me.error ?? queues.error} lang={lang} retry={retry} />;
+  }
   const admin = me.data.roles.includes("admin");
   const reviewer = admin || me.data.roles.includes("reviewer");
   const names: Record<string, string> = {
@@ -187,6 +193,7 @@ function Queue({
       <p role="status" className={news ? ui.note : undefined}>
         {news}
       </p>
+      <Problem error={error} lang={lang} retry={reload} />
       {data.items.length === 0 && <p>{t("Nothing is waiting here.", "यहाँ कुछ बाकी नहीं है।")}</p>}
       <ul className={ui.items}>
         {data.items.map((row) => {

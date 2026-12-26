@@ -103,7 +103,12 @@ export function Payments({ lang }: SectionProps) {
   reloadPaid.current = reload;
   if (!plans.data || !mine.data || !invoices.data || !features.data) {
     const failed = plans.error ?? mine.error ?? invoices.error ?? features.error;
-    return <Waiting error={failed} lang={lang} retry={plans.reload} />;
+    const retry = () => {
+      plans.reload();
+      features.reload();
+      reload();
+    };
+    return <Waiting error={failed} lang={lang} retry={retry} />;
   }
   // With fees off nothing is offered. What was bought or paid before stays visible.
   const fees = features.data.platformFee || features.data.advertising;
@@ -178,7 +183,7 @@ export function Payments({ lang }: SectionProps) {
                 <Badge tone={toneOf(item.status)}>{statusName(lang, item.status)}</Badge>
                 <p>
                   {item.status === "paid"
-                    ? `${new Date(item.startsAt) > new Date() ? `${t("From", "से")} ${day(item.startsAt, lang)}. ` : ""}${t("Until", "तक")} ${day(item.endsAt, lang)}.`
+                    ? `${new Date(item.startsAt) > new Date() ? t(`From ${day(item.startsAt, lang)}. `, `${day(item.startsAt, lang)} से। `) : ""}${t(`Until ${day(item.endsAt, lang)}.`, `${day(item.endsAt, lang)} तक।`)}`
                     : t("It begins when it is paid.", "यह भुगतान होने पर शुरू होगा।")}{" "}
                   {t("It does not renew by itself.", "यह अपने आप नहीं बढ़ता।")}
                 </p>

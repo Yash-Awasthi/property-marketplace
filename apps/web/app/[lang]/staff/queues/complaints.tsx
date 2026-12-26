@@ -1,10 +1,9 @@
 "use client";
 
 import { type ReactNode, useContext, useState } from "react";
-import { Badge, Waiting } from "@/components/forms";
+import { Badge, Problem, Waiting } from "@/components/forms";
 import ui from "@/components/ui.module.css";
 import { useLoad } from "@/components/use";
-import { api } from "@/lib/api";
 import { dayTime } from "@/lib/format";
 import type { Language } from "@/lib/site";
 import { subjectName } from "@/lib/staff-text";
@@ -139,11 +138,13 @@ export function AppealRow({
 /** Private chats open only for a named report, for a short time. */
 function ReportedChat({ lang, id, number }: { lang: Language; id: string; number: number }) {
   const t = pick(lang);
-  const [messages, setMessages] = useState<Row[] | null>(null);
-  if (messages) {
+  const [open, setOpen] = useState(false);
+  const { data, error, reload } = useLoad<{ items: Row[] }>(open ? `/staff/conversations/${id}/messages` : null);
+  if (open) {
+    if (!data) return <Waiting error={error} lang={lang} retry={reload} />;
     return (
       <ol className={ui.items}>
-        {messages.map((message) => (
+        {data.items.map((message) => (
           <li key={message.sequence}>
             <p>{message.body}</p>
             <p className={ui.help}>
@@ -161,7 +162,7 @@ function ReportedChat({ lang, id, number }: { lang: Language; id: string; number
         lang={lang}
         path="/staff/access"
         reasonLabel={t("Why you need to read it (recorded)", "पढ़ने की ज़रूरत क्यों है (दर्ज होगा)")}
-        done={async () => setMessages((await api<{ items: Row[] }>(`/staff/conversations/${id}/messages`)).items)}
+        done={() => setOpen(true)}
         choices={[
           {
             label: t("Open for 30 minutes", "30 मिनट के लिए खोलें"),
@@ -188,6 +189,21 @@ export function Complaint({
   const t = pick(lang);
   const { data, error, reload } = useLoad<Row>(`/staff/complaints/${encodeURIComponent(number)}`);
   const [withGroup, setWithGroup] = useState(false);
+  // The server also refuses staff a report about themselves.
+  if (error?.status === 403 || error?.status === 404) {
+    return (
+      <>
+        <Problem error={error} lang={lang} />
+        <p>
+          {t(
+            "You cannot open this report. A report about you or something of yours is answered by a colleague.",
+            "आप यह शिकायत नहीं खोल सकते। आपके या आपकी किसी चीज़ के बारे में शिकायत का जवाब कोई सहकर्मी देता है।",
+          )}{" "}
+          {!inside && <a href={`/${lang}/staff/complaints`}>{t("All reports", "सभी शिकायतें")}</a>}
+        </p>
+      </>
+    );
+  }
   if (!data) return <Waiting error={error} lang={lang} retry={reload} />;
   const publicPath: Record<string, string> = { property: "property", account: "seller" };
   const onProperty = !inside && propertyPath(lang, data);
