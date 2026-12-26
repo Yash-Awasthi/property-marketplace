@@ -23,7 +23,7 @@ const TAX_STATES: Record<string, string> = Object.fromEntries(
 
 /** The order can still begin when its money arrives. */
 const stillWanted = sql<boolean>`not exists (select 1 from subscription s where s.id = payment.subscription_id and s.cancelled_at is not null)
-  and not exists (select 1 from campaign c where c.id = payment.campaign_id and c.status <> 'draft')`;
+  and not exists (select 1 from campaign c where c.id = payment.campaign_id and (c.status <> 'draft' or c.ends_at <= now()))`;
 
 export function payments(app: FastifyInstance) {
   const { db } = app;

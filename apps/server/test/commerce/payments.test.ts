@@ -102,6 +102,12 @@ test("a plan begins when it is paid, and a second press makes no second order", 
   expect(text).not.toContain("CGST");
 });
 
+test("two presses at once make one order", async () => {
+  const person = await t.signIn("Double press");
+  const made = await Promise.all(Array.from({ length: 4 }, () => person.post("/subscriptions", { planId })));
+  expect(new Set(made.map((reply) => reply.body.payment.id)).size).toBe(1);
+});
+
 test("numbers of invoices follow each other without a gap, also when many arrive at once", async () => {
   const before = (await row("select coalesce(max(serial), 0) as last from tax_invoice where kind = 'invoice'")).last;
   const bought = await Promise.all(["A1", "A2", "A3", "A4"].map((name) => buy(name, false)));
@@ -445,6 +451,28 @@ test("a refused advert gives all back, an ended one what it did not use", async 
   await endCampaigns(make.worker);
   await endCampaigns(make.worker);
   expect((await mine(over.person))[0].refunds).toMatchObject([{ amountPaise: 500_00 }]);
+});
+
+test("nobody can pay for an advert whose time is over", async () => {
+  const person = await t.signIn("Late advertiser");
+  const { offerId } = await make.live(person);
+  const { id: localityId } = await make.place("Saddu");
+  const { id, payment } = (
+    await person.post("/campaigns", {
+      offerId,
+      localities: [localityId],
+      budgetPaise: 500_00,
+      startsAt: new Date(Date.now() - 1000).toISOString(),
+      endsAt: new Date(Date.now() + 86_400_000).toISOString(),
+    })
+  ).body;
+  expect((await mine(person))[0].payable).toBe(true);
+  await t.owner.query(
+    "update campaign set starts_at = now() - interval '3 days', ends_at = now() - interval '1 day' where id = $1",
+    [id],
+  );
+  expect((await mine(person))[0].payable).toBe(false);
+  expect((await person.post(`/payments/${payment.id}/page`, BILL)).body.code).toBe("WRONG_STEP");
 });
 
 test("staff give back only what an advert did not use, and it cannot be spent as well", async () => {
