@@ -4,7 +4,7 @@ For the own programs of an office of brokers or builders.
 
 ## Keys
 
-The owner or a manager makes a key on the page "Own programs" of the account, after a new sign-in check. It is shown once. It has a name, rights, an end date of at most a year, and belongs to one office. Send it as `Authorization: Bearer pk_...`. It acts as the person who made it: it stops when that person no longer leads the office, when it is ended, or when the office is closed. A key may make 1,000 requests an hour. New listings also count towards the daily limit of that person.
+The owner or a manager makes a key on the page "Own programs" of the account, after a new sign-in check. It is shown once. It has a name, rights, an end date of at most a year, and belongs to one office. Send it as `Authorization: Bearer pk_...`. It acts as the person who made it: it stops when that person no longer leads the office, when it is ended, or when the office is closed. A key may make 1,000 requests an hour, and one internet address 600 a minute, whatever keys it uses. Beyond either the answer is 429 with `Retry-After`, the seconds to wait. New listings also count towards the daily limit of that person.
 
 ## Listings and enquiries
 

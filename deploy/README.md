@@ -15,7 +15,7 @@ For Linux servers with Debian 13 or Ubuntu 24.04 (systemd 254 or newer). They ha
 
 ## Order for a new server
 
-1. Install Node.js 26, pnpm, the PostgreSQL 18 client, PgBouncer, Caddy, ClamAV, coturn and curl. Create the user `marketplace` and the folders `/var/lib/marketplace`, `/var/log/marketplace`, `/srv/releases`, `/srv/static` and `/srv/drain`. Unpack the release package into `/srv/marketplace`.
+1. Install Node.js 26, pnpm, the PostgreSQL 18 client, PgBouncer, Caddy, ClamAV, coturn and curl. Create the user `marketplace` and the folders `/var/lib/marketplace`, `/var/log/marketplace`, `/srv/releases`, `/srv/static` and `/srv/drain`, and [the user of the backup](#the-user-of-the-backup). Unpack the release package into `/srv/marketplace`.
 2. On the database: a UTF-8 locale and an owner. An owner that is not a superuser needs two rights, given by the administrator of the database: `grant set on parameter session_replication_role to OWNER;` for a restore and [the check after a recovery](../docs/17-recovery.md#the-check-after-a-recovery), and `grant pg_read_all_stats to OWNER;` for the wait until read copies have a change. `manage migrate` and the backup say when one is missing. After the first migration, the logins `api` and `worker` in the roles `marketplace_app` and `marketplace_worker`, each with the two limits in servers/README.md.
 3. Fill `site.env`, `/etc/marketplace/web.env` (root only, mode 600) and `/etc/marketplace/owner.env`. `web.env` has `SITE_URL`, `SITE_NAME`, `SMS_PROVIDER`, `EMAIL_PROVIDER`, `MAP_SUPPLIER`, `MAP_KEY`, the two `STORE_` addresses, `REFRESH_SECRET` and `PAGE_POLICY`, with quotes around a value that has spaces. `manage keys` prints the secret keys. Run `manage backup-keys` on another computer and bring only the public key to the server.
 4. `pnpm install --frozen-lockfile`, `manage migrate`, once `manage prepare` for the starting places and rules, then build the website with `web.env` set. `manage sms-texts` prints what has to be registered with the SMS sender. With an https address the build stops while a legal text is a draft. Copy `apps/web/dist/client/_astro/.` to `/srv/static/`.
@@ -23,7 +23,22 @@ For Linux servers with Debian 13 or Ubuntu 24.04 (systemd 254 or newer). They ha
 6. `systemctl enable --now marketplace-api@4320 marketplace-api@4321 marketplace-worker marketplace-media marketplace-web`, and the backup timer on the first server. Take one backup by hand and restore it on another machine before real people use the site.
 7. Sign in once and make the first administrator with `manage admin`.
 
-The database owner's address is only in `owner.env`, in the backup service and in a person's own shell. The API, workers and website never get it.
+The database owner's address is only in `owner.env`, in the backup service, in the migration of a release and in a person's own shell. The API, workers and website never get it.
+
+## The user of the backup
+
+The backup and the migrations run as `marketplace-backup`, because a program can read the settings of every other program of the same user. It shares the group `marketplace`, so each reads and removes files that the other made. On a server that ran the backup as `marketplace` before, stop the services first and start them again afterwards:
+
+```sh
+sudo useradd --system --gid marketplace --no-create-home --shell /usr/sbin/nologin marketplace-backup
+sudo chown marketplace-backup:marketplace /mnt/backup/marketplace
+sudo chgrp -R marketplace /var/lib/marketplace /mnt/backup/marketplace
+sudo chmod -R g+rwX,o= /var/lib/marketplace /mnt/backup/marketplace
+sudo find /var/lib/marketplace /mnt/backup/marketplace -type d -exec chmod g+s {} +
+sudo chown root:root /etc/marketplace/owner.env && sudo chmod 600 /etc/marketplace/owner.env
+```
+
+Try it with `systemctl start marketplace-backup`, and see that `sudo -u marketplace cat /etc/marketplace/owner.env` is refused.
 
 ## Secrets
 
@@ -57,7 +72,7 @@ deploy/release.sh release-<id>.tar.gz
 deploy/roll-back.sh                                       # back to the release before
 ```
 
-It checks each server, asks for a backup younger than a day, builds once, refuses a migration that drops, renames, changes a type or demands a value from the running program (`ALLOW_CHANGE="021_name.sql"` lets a named file through), then takes one server after the other out of turn, swaps, tries it and puts it back. At the first problem it stops and leaves that server out of turn. The database is never taken back. Try `roll-back.sh` with every release on the test servers. After a release, watch the figures for 30 minutes.
+It checks each server, asks for a backup younger than a day, builds once, refuses a migration that drops, renames, changes a type, adds a rule the running program may break or takes a right away (`ALLOW_CHANGE="021_name.sql"` lets a named file through), then takes one server after the other out of turn, swaps, tries it and puts it back. At the first problem it stops and leaves that server out of turn. The database is never taken back. Try `roll-back.sh` with every release on the test servers. After a release, watch the figures for 30 minutes.
 
 ## Restore on another machine
 

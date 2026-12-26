@@ -7,14 +7,17 @@ RequiresMountsFor=/mnt/backup/marketplace
 AssertPathIsMountPoint=/mnt/backup/marketplace
 
 [Service]
-User=marketplace
+# A user of its own: a public program that is taken over cannot read the owner's address from this one.
+User=marketplace-backup
+Group=marketplace
+UMask=0007
 WorkingDirectory=/srv/marketplace/apps/server
 EnvironmentFile=/etc/marketplace/site.env
 # Secrets from the protected store, when there are any there.
 ImportCredential=marketplace.secrets
 ExecStart=/usr/bin/node src/manage.ts backup
-# The program that made the last good backup is kept beside it. It can read it back.
-ExecStartPost=/bin/tar -czf /mnt/backup/marketplace/program.part --exclude=node_modules --exclude=.next --exclude=.git -C /srv marketplace
+# The program that made the last good backup is kept beside it, with the built website. It can read it back.
+ExecStartPost=/bin/tar -czf /mnt/backup/marketplace/program.part --exclude=node_modules --exclude=.git -C /srv marketplace
 ExecStartPost=/bin/mv /mnt/backup/marketplace/program.part /mnt/backup/marketplace/program.tar.gz
 Type=oneshot
 # 2: the backup is complete but names lost files. The program is still kept beside it.

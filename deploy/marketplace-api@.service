@@ -7,6 +7,8 @@ StartLimitIntervalSec=0
 
 [Service]
 User=marketplace
+# The backup has its own user in this group.
+UMask=0007
 WorkingDirectory=/srv/marketplace/apps/server
 EnvironmentFile=/etc/marketplace/site.env
 Environment=PORT=%i
