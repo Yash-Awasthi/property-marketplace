@@ -2,7 +2,7 @@ import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { asSystem } from "../../acting.ts";
 import { audit } from "../../audit.ts";
-import { now, sql, type Trx } from "../../db.ts";
+import { lock, now, sql, type Trx } from "../../db.ts";
 import { env } from "../../env.ts";
 import { AppError } from "../../errors.ts";
 import { change, idParam, languageOf, limit, signedIn, staff } from "../../http.ts";
@@ -23,7 +23,8 @@ const TAX_STATES: Record<string, string> = Object.fromEntries(
 
 /** The order can still begin when its money arrives. */
 const stillWanted = sql<boolean>`not exists (select 1 from subscription s where s.id = payment.subscription_id and s.cancelled_at is not null)
-  and not exists (select 1 from campaign c where c.id = payment.campaign_id and (c.status <> 'draft' or c.ends_at <= now()))`;
+  and (payment.campaign_id is null or exists (select 1 from campaign c join offer o on o.id = c.offer_id
+    where c.id = payment.campaign_id and c.status = 'draft' and c.ends_at > now() and o.status = 'live'))`;
 
 export function payments(app: FastifyInstance) {
   const { db } = app;
@@ -214,17 +215,20 @@ export function payments(app: FastifyInstance) {
     const { id } = idParam.parse(request.params);
     const { reason } = z.object({ reason: z.string().trim().min(5).max(500) }).parse(request.body);
     return change(request, async (trx, person) => {
-      const row = await asSystem(() =>
-        trx
+      const row = await asSystem(async () => {
+        const sent = await trx
           .updateTable("refund")
           // The count goes on: a try with the key of an earlier one would do nothing.
           .set({ status: "approved", tries: sql`tries + 1`, nextTryAt: now })
           .where("id", "=", id)
           .where("status", "=", "failed")
           .returning(["id", "status", "paymentId"])
-          .executeTakeFirst(),
-      );
-      if (!row) throw new AppError("WRONG_STEP");
+          .executeTakeFirst()
+          .catch(tooMuch);
+        if (!sent) throw new AppError("WRONG_STEP");
+        await endPlan(trx, sent.paymentId);
+        return sent;
+      });
       await audit(trx, person.id, "refund.again", { type: "payment", id: row.paymentId }, reason);
       return row;
     });
@@ -258,23 +262,16 @@ export function payments(app: FastifyInstance) {
       const payment = await trx
         .selectFrom("payment")
         .where("id", "=", id)
-        .select(["amountPaise", "status", "accountId", "campaignId", "secondOf"])
+        .select(["accountId", "campaignId", "secondOf"])
         .executeTakeFirst();
       if (!payment) throw new AppError("NOT_FOUND");
       if (payment.accountId === person.id) throw new AppError("NOT_ALLOWED");
-      const { refunded } = await trx
-        .selectFrom("refund")
-        .where("paymentId", "=", id)
-        .where("status", "!=", "failed")
-        .select(sql<number>`coalesce(sum(amount_paise), 0)`.as("refunded"))
-        .executeTakeFirstOrThrow();
-      if (payment.status !== "paid" || refunded + body.amountPaise > payment.amountPaise)
-        throw new AppError("WRONG_STEP");
       // The check in the database locks the payment, which staff may only read.
       const row = await asSystem(async () => {
         const advert = payment.secondOf ? null : payment.campaignId;
         const ends = advert && (await takeFromBudget(trx, advert, body.amountPaise));
-        const made = await askRefund(trx, id, body.amountPaise, body.reason, false);
+        const made = await askRefund(trx, id, body.amountPaise, body.reason, false).catch(tooMuch);
+        await endPlan(trx, id);
         if (ends) await refundUnused(trx, advert, "The advert ended before its budget was used");
         return made;
       });
@@ -285,6 +282,36 @@ export function payments(app: FastifyInstance) {
     });
     return reply.status(201).send(saved);
   });
+}
+
+/** The database refuses to give back more than was paid, also when two refunds come at once. */
+function tooMuch(error: unknown): never {
+  throw (error as { code?: string }).code === "23514" ? new AppError("WRONG_STEP") : error;
+}
+
+/** A plan ends when all of its money goes back. What was bought to follow it begins so much earlier. */
+async function endPlan(trx: Trx, paymentId: string): Promise<void> {
+  const plan = await trx
+    .selectFrom("payment")
+    .innerJoin("subscription", "subscription.id", "payment.subscriptionId")
+    .where("payment.id", "=", paymentId)
+    .where("payment.secondOf", "is", null)
+    .where("subscription.endsAt", ">", now)
+    .where(
+      sql<boolean>`payment.amount_paise = (select sum(amount_paise) from refund r where r.payment_id = payment.id and r.status <> 'failed')`,
+    )
+    .select(["subscription.id", "subscription.accountId"])
+    .executeTakeFirst();
+  if (!plan) return;
+  await lock(trx, `plans|${plan.accountId}`);
+  await sql`
+    with gone as (select id, account_id, plan_id, ends_at, ends_at - greatest(now(), starts_at) as days
+      from subscription where id = ${plan.id}),
+    next as (update subscription s set starts_at = s.starts_at - gone.days, ends_at = s.ends_at - gone.days
+      from gone where s.account_id = gone.account_id and s.plan_id = gone.plan_id and s.id <> gone.id
+        and s.starts_at >= gone.ends_at)
+    update subscription set cancelled_at = coalesce(cancelled_at, now()), ends_at = now(),
+      starts_at = least(starts_at, now() - interval '1 microsecond') where id = ${plan.id}`.execute(trx);
 }
 
 /** What goes back cannot be spent as well. True when too little is left for one more view and the advert ended. */
