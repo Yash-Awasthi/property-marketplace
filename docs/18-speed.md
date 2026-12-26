@@ -62,9 +62,24 @@ The very first search of a kind reads from the disk and took up to 2.8 s; counti
 | A search by seller sorted every row that matched in part | 1,784 ms | 464 ms |
 | The map of a city read whole rows | 257 ms | 15 ms |
 
+## Searches by words and between two prices, measured again
+
+On 26 December 2026 with 150,000 properties (135,134 search rows), not the full million, on a laptop that was busy with other work. The times are therefore provisional; the parts read, of 8 kB each, are not. One search at a time, everything already in memory.
+
+| Search | Before | After |
+| --- | --- | --- |
+| Two common words, page 50 | 138 ms, 83,396 parts | 6 ms, 1,946 parts |
+| The same, newest first | 247 ms, 83,113 parts | 8 ms, 2,365 parts |
+| Counting two common words with a highest price | 173 ms, 16,867 parts | 10 ms, 1,066 parts |
+| Two words that no property has together, by kind of seller | 96 ms, 59,574 parts | 2 ms, 20 parts |
+| Counting between two prices | 40 ms, 36,181 parts | 0.5 ms, 15 parts |
+| The list of site maps | 1,839 ms | 904 ms |
+
+The database guessed twice as many rows for each word as there are, because it was asked for the word and for its sound. It then read the whole table or walked a whole order. Now only the sound is asked, which finds the same rows. Old and new gave the same count and the same page, in the same order, for every one of 460 random searches.
+
 ## First limits, still open
 
-1. Search by two or more common words, before the last change of the prepared rows: counting the matches reads many rows (up to 3.9 s once). The matches were counted twice for each search and are now counted once: 91 ms instead of 251 ms for one search at a time. The mixed run was not repeated since.
+1. Search by two or more common words missed its target with a million properties. The cause found above is mended, but the mixed run with a million was not repeated, so the target is not yet shown to be met.
 2. Far pages of a search by seller, newest first: 490 ms for page 50. The best-first order is prepared now.
 3. Building all search rows took 16 minutes, about 900 a second. It runs once a day in the background.
 4. Live connections: 2,000 on one process, 95% of events within 2.2 ms. 20,000 were not tried.

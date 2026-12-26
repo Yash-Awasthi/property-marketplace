@@ -5,7 +5,7 @@
  */
 import type { Db } from "../../db.ts";
 import { plain, soundKey } from "../../names.ts";
-import { splitWords } from "./filters.ts";
+import { joined, splitWords } from "./filters.ts";
 
 export interface Named {
   id: string;
@@ -171,7 +171,7 @@ interface Token {
 }
 
 function tokens(input: string): Token[] {
-  const text = plain(input)
+  const text = joined(plain(input))
     .toLowerCase()
     .replace(/(\d),(?=\d)/g, "$1")
     // 20-30 lakh and 20 lakh - 30 lakh are a range.
