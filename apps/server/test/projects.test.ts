@@ -107,6 +107,12 @@ test("progress shows its latest entry with its photos", async () => {
   expect(refused.body.problems.mediaIds.code).toBe("wrong_choice");
 });
 
+test("progress of a day that has not come is refused", async () => {
+  const tomorrow = new Date(Date.now() + 86_400_000).toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
+  const refused = await add("progress", { stage: "ready", happenedOn: tomorrow });
+  expect(refused.body.problems.happenedOn.code).toBe("time_past");
+});
+
 test("only the builder changes the project, on the version they saw", async () => {
   const stranger = await t.signIn("Stranger");
   expect((await add("unit-types", type("Mine"), stranger)).status).toBe(404);

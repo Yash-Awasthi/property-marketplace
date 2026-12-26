@@ -162,4 +162,12 @@ test("a new tour address waits for staff, and a known one does not", async () =>
   const [reviewer] = await make.reviewers();
   await reviewer.post(`/staff/media/${first.id}/look`, { result: "passed" });
   expect((await add()).state).toBe("ready");
+
+  // Its label is new, and is checked like every other.
+  switches.pictureCheck = false;
+  const { offerId, status } = await make.live(seller);
+  expect(status).toBe("live");
+  const labelled = { kind: "hosted_tour", link, label: "Call 98261 98261" };
+  expect((await seller.post(`/offers/${offerId}/media`, labelled)).body.state).toBe("ready");
+  expect(await make.statusOf(offerId)).toBe("checking");
 });
