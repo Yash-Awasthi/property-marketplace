@@ -51,6 +51,22 @@ beforeAll(async () => {
 });
 afterAll(() => t.stop());
 
+test("an advert names an office only once its registration was checked", async () => {
+  const { id: office } = await row(
+    "insert into organisation (name, kind, created_by) values ('Invented Bank Homes', 'builder', $1) returning id",
+    [seller.id],
+  );
+  await t.owner.query("update offer set organisation_id = $2 where property_id = $1", [propertyId, office]);
+  expect((await search()).advert.advertiser).toBe("Shree Homes");
+  await t.owner.query(
+    `insert into verification (account_id, organisation_id, kind, provider, result, checked_at, expires_at)
+     values ($1, $2, 'business', 'document_review', 'passed', now(), now() + interval '1 year')`,
+    [seller.id, office],
+  );
+  expect((await search()).advert.advertiser).toBe("Invented Bank Homes");
+  await t.owner.query("update offer set organisation_id = null where property_id = $1", [propertyId]);
+});
+
 test("the results are the same with and without the advert", async () => {
   const { advert, ...withAdvert } = await search();
   expect(advert).toMatchObject({ propertyId, advertiser: "Shree Homes", why: "place" });

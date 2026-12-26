@@ -4,6 +4,7 @@ import { Problem, Waiting } from "@/components/forms";
 import ui from "@/components/ui.module.css";
 import { useAction, useLoad } from "@/components/use";
 import { api } from "@/lib/api";
+import { systemName } from "@/lib/device";
 import { day } from "@/lib/format";
 import type { Language } from "@/lib/site";
 import { pick } from "@/lib/text";
@@ -25,7 +26,7 @@ export function Passkeys({ lang }: { lang: Language }) {
       });
       const answer = await startRegistration({ optionsJSON }).catch(() => null);
       if (!answer) return;
-      const name = /Android|iPhone|iPad|Windows|Mac|Linux/.exec(navigator.userAgent)?.[0] ?? "Browser";
+      const name = systemName(navigator.userAgent) ?? "Browser";
       await api("/auth/passkeys", { method: "POST", body: { name, answer } });
       reload();
     });

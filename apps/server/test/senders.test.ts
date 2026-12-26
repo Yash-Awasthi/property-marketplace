@@ -309,6 +309,17 @@ test("a sign-in notice is made only for a new device", async () => {
   expect(await again("another browser")).toBe(1);
 });
 
+test("no browser notice goes to an account that is banned or deleted", async () => {
+  const person = await t.signIn("Gone");
+  const notice = { accountId: person.id, channel: "browser", topic: "messages", template: "new_message" };
+  // This run has no keys for browser notices, so whoever is reached gets this far.
+  expect(await deliver(make.worker, notice)).toBe("not_set_up");
+  for (const status of ["suspended", "deleted"]) {
+    await t.owner.query("update account set status = $2 where id = $1", [person.id, status]);
+    expect(await deliver(make.worker, notice)).toBe("no_address");
+  }
+});
+
 test("the notice language comes first, and a channel turned off stays off", async () => {
   const person = await personWith("both");
   await t.owner.query("update account set notice_language = 'hi' where id = $1", [person.id]);

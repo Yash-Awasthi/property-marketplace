@@ -1,7 +1,7 @@
 import * as webpush from "web-push";
 import { asSystem } from "./acting.ts";
 import { decrypt } from "./crypto.ts";
-import { type Db, sql } from "./db.ts";
+import { type Db, now, sql } from "./db.ts";
 import { env } from "./env.ts";
 import { countSms } from "./limits.ts";
 import { DEFAULT_CHANNELS, oneMessage, type Topic } from "./notify.ts";
@@ -37,8 +37,12 @@ async function push(
   if (!pushReady) return "not_set_up";
   const targets = await db
     .selectFrom("pushSubscription")
-    .where("accountId", "=", accountId)
-    .select(["endpoint", "keys"])
+    .innerJoin("session", "session.id", "pushSubscription.sessionId")
+    .where("pushSubscription.accountId", "=", accountId)
+    .where("session.accountId", "=", accountId)
+    .where("session.revokedAt", "is", null)
+    .where("session.expiresAt", ">", now)
+    .select(["pushSubscription.endpoint", "pushSubscription.keys"])
     .execute();
   let result: Delivery = "no_address";
   for (const { endpoint, keys } of targets) {
@@ -163,16 +167,16 @@ export async function deliver(db: Db, notice: Notice): Promise<Delivery> {
   if (!account) return "no_address";
   const language = account.noticeLanguage ?? account.language;
   const text = noticeText(notice.template, language);
-  if (notice.channel === "browser") {
-    const chat = notice.template === "missed_call" ? notice.data?.conversationId : undefined;
-    const to = chat ? { url: chatPath(language, chat), tag: callTag(chat) } : { url: `/${language}/account/notices` };
-    return push(db, notice.accountId, { text, ...to });
-  }
   // A banned person still has to hear of the ban and of the answer to their appeal.
   const reached =
     ["active", "restricted"].includes(account.status) ||
     (account.status === "suspended" && ["security", "complaints"].includes(notice.topic));
   if (!reached) return "no_address";
+  if (notice.channel === "browser") {
+    const chat = notice.template === "missed_call" ? notice.data?.conversationId : undefined;
+    const to = chat ? { url: chatPath(language, chat), tag: callTag(chat) } : { url: `/${language}/account/notices` };
+    return push(db, notice.accountId, { text, ...to });
+  }
 
   // These notices have the same name as an SMS to a number, but other words.
   const apart = ["broker_request", "office_invited"].includes(notice.template);

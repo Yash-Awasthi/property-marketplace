@@ -13,8 +13,10 @@ export function recording(app: FastifyInstance) {
   app.put("/calls/:id/recording-consent", async (request) => {
     const { id } = idParam.parse(request.params);
     const { agree } = z.object({ agree: z.boolean() }).parse(request.body);
-    // Each answer is a message in the chat.
-    await limit(app.db, `message:${signedIn(request).id}`, settings.messagesPerMinute, 60);
+    // Each answer is a message in the chat. Taking back a yes must work also for whoever has just written a lot.
+    const { id: by } = signedIn(request);
+    if (agree) await limit(app.db, `message:${by}`, settings.messagesPerMinute, 60);
+    else await limit(app.db, `recording-off:${by}`, settings.messagesPerMinute * 4, 60);
     return change(request, async (trx, person) => {
       const call = await findCall(trx, person.id, id, true);
       // No video of a land check is kept.
