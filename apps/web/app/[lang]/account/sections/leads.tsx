@@ -8,7 +8,7 @@ import { api } from "@/lib/api";
 import { day, dayTime, priceRange, typedTime } from "@/lib/format";
 import type { Language } from "@/lib/site";
 import { pick, typeName } from "@/lib/text";
-import type { SectionProps } from "../[[...path]]/page";
+import type { SectionProps } from "../section";
 import { MoreButton } from "./more";
 
 interface Lead {

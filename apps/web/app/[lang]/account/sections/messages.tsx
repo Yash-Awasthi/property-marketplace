@@ -10,7 +10,7 @@ import { connect } from "@/lib/live";
 import type { Language } from "@/lib/site";
 import { pick } from "@/lib/text";
 import type { Conversation, Me } from "@/lib/types";
-import type { SectionProps } from "../[[...path]]/page";
+import type { SectionProps } from "../section";
 import styles from "./chat.module.css";
 
 interface ChatPage {

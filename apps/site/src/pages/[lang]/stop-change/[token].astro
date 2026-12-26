@@ -1,0 +1,12 @@
+---
+import { StopChange } from "@/app/[lang]/stop-change/[token]/stop";
+import { isLanguage } from "@/lib/site";
+import { pick } from "@/lib/text";
+import Layout from "~/Layout.astro";
+
+const { lang = "", token = "" } = Astro.params;
+if (!isLanguage(lang)) return new Response(null, { status: 404 });
+---
+<Layout lang={lang} path={`/stop-change/${token}`} title={pick(lang)("Stop a change", "बदलाव रोकें")} secret narrow>
+  <StopChange client:load lang={lang} token={token} />
+</Layout>

@@ -8,7 +8,7 @@ import { api } from "@/lib/api";
 import { day } from "@/lib/format";
 import type { Language } from "@/lib/site";
 import { pick } from "@/lib/text";
-import type { SectionProps } from "../[[...path]]/page";
+import type { SectionProps } from "../section";
 
 const RIGHTS = ["listings.write", "listings.read", "leads.read"] as const;
 const EVENTS = ["lead.created", "listing.changed"] as const;

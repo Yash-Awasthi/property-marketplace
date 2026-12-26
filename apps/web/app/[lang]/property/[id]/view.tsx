@@ -1,6 +1,5 @@
-import { Gallery } from "@/components/gallery";
+import type { ReactNode } from "react";
 import { Scroll } from "@/components/scroll";
-import { Share } from "@/components/share";
 import ui from "@/components/ui.module.css";
 import { askedPrice, day, distance, money, sizeOf } from "@/lib/format";
 import { homeName, type Intent, placeName } from "@/lib/paths";
@@ -8,7 +7,6 @@ import type { Language } from "@/lib/site";
 import { pick, roleName, statusName } from "@/lib/text";
 import { Facts, isLand, KeyFacts } from "./facts";
 import { Land } from "./land";
-import { Compare, LiveNote, MyPlace, PropertyMap, Save } from "./parts";
 import styles from "./property.module.css";
 import { SellerRow } from "./seller-row";
 import type { PageData } from "./shown";
@@ -58,7 +56,45 @@ export const titleOf = (property: PageData, lang: Language) =>
     isClosed(property) ? [] : property.sellers.map((seller) => seller.intent as Intent),
   );
 
-interface Props {
+/** The parts that run in the browser. Astro starts only what it is given itself, so they come from outside. */
+export interface Parts {
+  save?: ReactNode;
+  compare?: ReactNode;
+  share?: ReactNode;
+  live?: ReactNode;
+  gallery?: ReactNode;
+  map?: ReactNode;
+  mine?: ReactNode;
+  record?: ReactNode;
+  /** One for each seller, in their order. */
+  [contact: `contact${number}`]: ReactNode;
+}
+
+/** The sellers of one intent, with what they ask together. */
+function pricesOf(property: PageData, lang: Language) {
+  return (["sale", "rent"] as const).flatMap((intent) => {
+    const all = property.sellers.flatMap((seller) => (seller.intent === intent ? (seller.pricePaise ?? []) : []));
+    if (isClosed(property) || !all.length) return [];
+    const low = Math.min(...all);
+    const high = Math.max(...all);
+    return [{ intent, low, high, text: askedPrice(property.type, low, high, lang, intent === "rent") }];
+  });
+}
+
+export function sharedAs(property: PageData, lang: Language) {
+  const title = titleOf(property, lang);
+  const text = [title, sizeOf(property, lang), pricesOf(property, lang)[0]?.text].filter(Boolean).join(", ");
+  return { title, text };
+}
+
+export const mapOf = (property: PageData, lang: Language) => ({
+  place: placeName(lang, property),
+  exact: property.exactPlace !== false,
+  at: [property.longitude, property.latitude] as [number, number],
+  shape: property.boundaryGeojson?.coordinates[0]?.slice(0, -1) ?? [],
+});
+
+interface Props extends Parts {
   property: PageData;
   lang: Language;
   history?: History | null;
@@ -66,7 +102,7 @@ interface Props {
 }
 
 /** The whole page from data alone, so that a seller's preview shows what a buyer would see. */
-export function PropertyView({ property, lang, history = null, distances = null }: Props) {
+export function PropertyView({ property, lang, history = null, distances = null, ...parts }: Props) {
   const t = pick(lang);
   const closed = isClosed(property);
   const { preview } = property;
@@ -82,14 +118,7 @@ export function PropertyView({ property, lang, history = null, distances = null 
     .sort()
     .at(-1);
   const reminders = property.rules?.reminders;
-  const prices = groups.flatMap(({ intent, sellers }) => {
-    const all = sellers.flatMap((seller) => seller.pricePaise ?? []);
-    if (!all.length) return [];
-    const low = Math.min(...all);
-    const high = Math.max(...all);
-    const text = askedPrice(property.type, low, high, lang, intent === "rent");
-    return [{ intent, low, high, text }];
-  });
+  const prices = pricesOf(property, lang);
   const forSale = prices.find((price) => price.intent === "sale");
   const forRent = prices.find((price) => price.intent === "rent");
   const hasHistory = !closed && history !== null && history.prices.length + history.events.length > 0;
@@ -127,13 +156,9 @@ export function PropertyView({ property, lang, history = null, distances = null 
             )}
             {!preview && (
               <div className={ui.row}>
-                <Save lang={lang} id={property.id} saved={property.saved} />
-                <Compare lang={lang} id={property.id} />
-                <Share
-                  lang={lang}
-                  title={titleOf(property, lang)}
-                  text={[titleOf(property, lang), sizeOf(property, lang), prices[0]?.text].filter(Boolean).join(", ")}
-                />
+                {parts.save}
+                {parts.compare}
+                {parts.share}
               </div>
             )}
           </div>
@@ -154,7 +179,7 @@ export function PropertyView({ property, lang, history = null, distances = null 
           </p>
         </div>
       )}
-      {!preview && <LiveNote lang={lang} id={property.id} />}
+      {!preview && parts.live}
       {!closed && property.project && (
         <p>
           <a href={`/${lang}/projects/${property.project.id}`}>
@@ -164,11 +189,7 @@ export function PropertyView({ property, lang, history = null, distances = null 
           </a>
         </p>
       )}
-      {!closed && property.media.length > 0 && (
-        <div className={styles.photos}>
-          <Gallery media={property.media} title={titleOf(property, lang)} lang={lang} />
-        </div>
-      )}
+      {!closed && property.media.length > 0 && <div className={styles.photos}>{parts.gallery}</div>}
 
       <div className={prices.length && !preview ? styles.body : styles.alone}>
         <div className={styles.main}>
@@ -217,8 +238,14 @@ export function PropertyView({ property, lang, history = null, distances = null 
                   </p>
                 </noscript>
                 <ul className={styles.sellers}>
-                  {sellers.map((seller) => (
-                    <SellerRow key={seller.offerId} seller={seller} lang={lang} property={property} />
+                  {sellers.map((seller, index) => (
+                    <SellerRow
+                      key={seller.offerId}
+                      seller={seller}
+                      lang={lang}
+                      property={property}
+                      contact={parts[`contact${index}`]}
+                    />
                   ))}
                 </ul>
               </section>
@@ -235,13 +262,7 @@ export function PropertyView({ property, lang, history = null, distances = null 
                     )}
                   </p>
                 )}
-                <PropertyMap
-                  place={placeName(lang, property)}
-                  lang={lang}
-                  exact={exact}
-                  at={[property.longitude, property.latitude]}
-                  shape={property.boundaryGeojson?.coordinates[0]?.slice(0, -1) ?? []}
-                />
+                {parts.map}
                 <p className={ui.help}>
                   {exact &&
                     (property.locationFrom === "site_visit"
@@ -286,13 +307,13 @@ export function PropertyView({ property, lang, history = null, distances = null 
                     </dl>
                   </>
                 )}
-                {exact && !preview && <MyPlace lang={lang} id={property.id} />}
+                {exact && !preview && parts.mine}
                 <a href={`/${lang}/locality/${property.localityId}`}>
                   {t(`About ${placeOf(property, lang)}`, `${placeOf(property, lang)} के बारे में`)}
                 </a>
               </section>
 
-              <Land property={property} lang={lang} />
+              <Land property={property} lang={lang} record={parts.record} />
 
               {history && hasHistory && (
                 <section className={ui.section} id="history">

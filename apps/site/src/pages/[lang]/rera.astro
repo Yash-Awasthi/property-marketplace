@@ -1,0 +1,11 @@
+---
+import { about, ReraView } from "@/app/[lang]/rera/view";
+import { isLanguage } from "@/lib/site";
+import Layout from "~/Layout.astro";
+
+const { lang = "" } = Astro.params;
+if (!isLanguage(lang)) return new Response(null, { status: 404 });
+---
+<Layout lang={lang} path="/rera" about={about(lang)} narrow>
+  <ReraView lang={lang} />
+</Layout>

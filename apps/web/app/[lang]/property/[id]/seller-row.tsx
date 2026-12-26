@@ -1,14 +1,21 @@
+import type { ReactNode } from "react";
 import ui from "@/components/ui.module.css";
 import { answerTime } from "@/lib/answer-time";
 import { day } from "@/lib/format";
 import type { Language } from "@/lib/site";
 import { checkLimit, checkName, pick, roleName } from "@/lib/text";
 import { Costs } from "./costs";
-import { Contact } from "./parts";
 import styles from "./property.module.css";
 import type { PageData, ShownSeller } from "./shown";
 
-export function SellerRow({ seller, lang, property }: { seller: ShownSeller; lang: Language; property: PageData }) {
+interface Props {
+  seller: ShownSeller;
+  lang: Language;
+  property: PageData;
+  contact: ReactNode;
+}
+
+export function SellerRow({ seller, lang, property, contact }: Props) {
   const t = pick(lang);
   const rent = seller.intent === "rent";
   const badges = [
@@ -105,9 +112,7 @@ export function SellerRow({ seller, lang, property }: { seller: ShownSeller; lan
           <p className={ui.help}>{t("Buyers can contact you here.", "खरीदार यहाँ से आपसे संपर्क कर सकते हैं।")}</p>
         ) : (
           <>
-            {!property.frozen && (
-              <Contact lang={lang} offerId={seller.offerId} sellerId={seller.sellerId} name={seller.name} />
-            )}
+            {!property.frozen && contact}
             <a href={`/${lang}/report?type=offer&id=${seller.offerId}`}>{t("Report", "शिकायत")}</a>
           </>
         )}

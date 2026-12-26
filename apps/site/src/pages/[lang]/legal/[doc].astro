@@ -1,0 +1,15 @@
+---
+import { about, drawn, LegalView } from "@/app/[lang]/legal/[doc]/view";
+import { DOCS, type Doc, legalText } from "@/lib/legal-texts";
+import { isLanguage } from "@/lib/site";
+import Layout from "~/Layout.astro";
+import { legalFile } from "~/legal";
+
+const { lang = "", doc: name = "" } = Astro.params;
+if (!isLanguage(lang) || !Object.hasOwn(DOCS, name)) return new Response(null, { status: 404 });
+const doc = name as Doc;
+const text = await drawn(legalText(doc, lang, { read: legalFile }));
+---
+<Layout lang={lang} path={`/legal/${doc}`} about={about(lang, doc)} narrow>
+  <LegalView lang={lang} doc={doc} text={text} />
+</Layout>

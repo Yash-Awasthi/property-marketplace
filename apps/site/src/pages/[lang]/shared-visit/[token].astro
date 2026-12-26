@@ -1,0 +1,13 @@
+---
+import { type Shared, SharedVisitView } from "@/app/[lang]/shared-visit/[token]/view";
+import { isLanguage } from "@/lib/site";
+import Layout from "~/Layout.astro";
+import { missing, reader } from "~/server-api";
+
+const { lang = "", token = "" } = Astro.params;
+if (!isLanguage(lang)) return new Response(null, { status: 404 });
+const visit = await reader(Astro, lang)<Shared>(`/shared-visits/${encodeURIComponent(token)}`).catch(missing);
+---
+<Layout lang={lang} path={`/shared-visit/${token}`} secret narrow>
+  <SharedVisitView lang={lang} visit={visit} />
+</Layout>

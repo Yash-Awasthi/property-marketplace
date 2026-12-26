@@ -8,7 +8,7 @@ import { api } from "@/lib/api";
 import { dayTime } from "@/lib/format";
 import type { Language } from "@/lib/site";
 import { pick, statusName } from "@/lib/text";
-import type { SectionProps } from "../[[...path]]/page";
+import type { SectionProps } from "../section";
 import { VisitAnswer } from "./chat/visit-card";
 
 interface Visit {

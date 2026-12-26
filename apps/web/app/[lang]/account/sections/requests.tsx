@@ -9,7 +9,7 @@ import { day, priceRange } from "@/lib/format";
 import type { Language } from "@/lib/site";
 import { pick, typeName } from "@/lib/text";
 import type { SaleReport } from "@/lib/types";
-import type { SectionProps } from "../[[...path]]/page";
+import type { SectionProps } from "../section";
 import { useShown } from "./more";
 import { OwnerTitle } from "./offer/owner-title";
 

@@ -4,7 +4,7 @@ import { Waiting } from "@/components/forms";
 import { useLoad } from "@/components/use";
 import { pick } from "@/lib/text";
 import type { Me } from "@/lib/types";
-import type { SectionProps } from "../[[...path]]/page";
+import type { SectionProps } from "../section";
 import { Alerts, Consents } from "./settings/choices";
 import { Contacts } from "./settings/contacts";
 import { Data, IncidentNotes } from "./settings/data";

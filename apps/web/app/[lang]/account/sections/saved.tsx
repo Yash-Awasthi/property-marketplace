@@ -12,7 +12,7 @@ import { confirmedOn } from "@/lib/compare";
 import { propertyPath } from "@/lib/paths";
 import { pick, typeName } from "@/lib/text";
 import type { CompareCard } from "@/lib/types";
-import type { SectionProps } from "../[[...path]]/page";
+import type { SectionProps } from "../section";
 import { useShown } from "./more";
 
 interface SavedSearch {

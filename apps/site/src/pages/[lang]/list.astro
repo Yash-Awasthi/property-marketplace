@@ -1,0 +1,12 @@
+---
+import { ListForm } from "@/app/[lang]/list/list-form";
+import { about, ListView } from "@/app/[lang]/list/view";
+import { isLanguage } from "@/lib/site";
+import Layout from "~/Layout.astro";
+
+const { lang = "" } = Astro.params;
+if (!isLanguage(lang)) return new Response(null, { status: 404 });
+---
+<Layout lang={lang} path="/list" about={about(lang)} narrow>
+  <ListView lang={lang}><ListForm slot="form" client:load lang={lang} /></ListView>
+</Layout>

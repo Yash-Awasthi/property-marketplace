@@ -1,0 +1,26 @@
+import type { ReactNode } from "react";
+import ui from "@/components/ui.module.css";
+import { COPY } from "@/lib/copy";
+import type { About } from "@/lib/page-data";
+import type { Language } from "@/lib/site";
+
+export const about = (lang: Language): About => ({ lang, path: "/list", title: COPY[lang].listPage.title });
+
+export function ListView({ lang, form }: { lang: Language; form?: ReactNode }) {
+  const copy = COPY[lang].listPage;
+  return (
+    <>
+      <h1>{copy.title}</h1>
+      <p className={ui.lead}>{copy.body}</p>
+      <details className={ui.section}>
+        <summary>{copy.ready}</summary>
+        <ul>
+          {copy.items.map((item) => (
+            <li key={item}>{item}</li>
+          ))}
+        </ul>
+      </details>
+      {form}
+    </>
+  );
+}

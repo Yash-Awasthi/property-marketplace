@@ -10,8 +10,11 @@ export const DOCS = {
 } as const;
 export type Doc = keyof typeof DOCS;
 
+/** The text of a file under docs/legal, or nothing when there is none. */
+type Read = (file: string) => string | undefined;
 interface Where {
   folder?: string;
+  read?: Read;
   production?: boolean;
 }
 
@@ -20,12 +23,19 @@ const UNFINISHED = /do not publish|draft for lawyer|प्रकाशित न
 
 const FOLDER = () => join(/* turbopackIgnore: true */ process.cwd(), "../../docs/legal");
 
+const inFolder =
+  (folder: string): Read =>
+  (file) => {
+    const path = join(/* turbopackIgnore: true */ folder, file);
+    return existsSync(path) ? readFileSync(path, "utf8") : undefined;
+  };
+
 /** The text in the language asked for, or in English while there is no other. */
-export function legalText(doc: Doc, lang: Language, { folder = FOLDER() }: Where = {}) {
+export function legalText(doc: Doc, lang: Language, { folder = FOLDER(), read = inFolder(folder) }: Where = {}) {
   const { file } = DOCS[doc];
-  const translated = lang === "hi" && existsSync(join(/* turbopackIgnore: true */ folder, "hi", file));
-  const written: Language = translated ? "hi" : "en";
-  const source = readFileSync(join(/* turbopackIgnore: true */ folder, translated ? "hi" : "", file), "utf8");
+  const translated = lang === "hi" ? read(`hi/${file}`) : undefined;
+  const written: Language = translated === undefined ? "en" : "hi";
+  const source = translated ?? read(file)!;
   return { source, written, draft: UNFINISHED.test(source) };
 }
 

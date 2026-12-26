@@ -1,0 +1,17 @@
+---
+import { Area, Cost, Emi, Value } from "@/app/[lang]/tools/tools";
+import { about, ToolsView } from "@/app/[lang]/tools/view";
+import { isLanguage } from "@/lib/site";
+import Layout from "~/Layout.astro";
+
+const { lang = "" } = Astro.params;
+if (!isLanguage(lang)) return new Response(null, { status: 404 });
+---
+<Layout lang={lang} path="/tools" about={about(lang)} narrow>
+  <ToolsView lang={lang}>
+    <Emi slot="emi" client:load lang={lang} />
+    <Cost slot="cost" client:load lang={lang} />
+    <Area slot="area" client:load lang={lang} />
+    <Value slot="value" client:load lang={lang} />
+  </ToolsView>
+</Layout>

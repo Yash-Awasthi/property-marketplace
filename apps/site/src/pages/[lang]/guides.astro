@@ -1,0 +1,11 @@
+---
+import { about, GuidesView } from "@/app/[lang]/guides/view";
+import { isLanguage } from "@/lib/site";
+import Layout from "~/Layout.astro";
+
+const { lang = "" } = Astro.params;
+if (!isLanguage(lang)) return new Response(null, { status: 404 });
+---
+<Layout lang={lang} path="/guides" about={about(lang)} narrow>
+  <GuidesView lang={lang} />
+</Layout>

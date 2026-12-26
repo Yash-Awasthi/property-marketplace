@@ -1,0 +1,17 @@
+---
+import { Console } from "@/app/[lang]/staff/console";
+import { isLanguage } from "@/lib/site";
+import { pick } from "@/lib/text";
+import Layout from "~/Layout.astro";
+
+const { lang = "", path: rest } = Astro.params;
+const path = rest?.split("/") ?? [];
+if (!isLanguage(lang) || path.length > 2) return new Response(null, { status: 404 });
+const here = ["staff", ...path].join("/");
+if (!Astro.cookies.has("signed_in")) {
+  return Astro.redirect(`/${lang}/sign-in?next=${encodeURIComponent(`/${lang}/${here}`)}`, 307);
+}
+---
+<Layout lang={lang} path={`/${here}`} title={pick(lang)("Staff work", "कर्मचारी का काम")}>
+  <Console client:load lang={lang} name={path[0] ?? ""} id={path[1] ?? ""} />
+</Layout>

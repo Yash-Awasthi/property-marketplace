@@ -1,0 +1,13 @@
+---
+import { AppealView } from "@/app/[lang]/appeal/view";
+import { AppealPanel } from "@/app/[lang]/report/forms";
+import { isLanguage } from "@/lib/site";
+import { pick } from "@/lib/text";
+import Layout from "~/Layout.astro";
+
+const { lang = "" } = Astro.params;
+if (!isLanguage(lang)) return new Response(null, { status: 404 });
+---
+<Layout lang={lang} path="/appeal" title={pick(lang)("Appeal", "अपील")} narrow>
+  <AppealView lang={lang}><AppealPanel slot="panel" client:load lang={lang} /></AppealView>
+</Layout>

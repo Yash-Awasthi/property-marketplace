@@ -8,7 +8,7 @@ import { api } from "@/lib/api";
 import { sizeOf } from "@/lib/format";
 import { pick, statusName, typeName } from "@/lib/text";
 import type { Me } from "@/lib/types";
-import type { SectionProps } from "../[[...path]]/page";
+import type { SectionProps } from "../section";
 import { MediaManager } from "./media-manager";
 import { Checks } from "./offer/checklist";
 import { HandOver } from "./offer/hand-over";

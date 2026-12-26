@@ -1,0 +1,28 @@
+---
+import { Section } from "@/app/[lang]/account/section";
+import { tabOf } from "@/app/[lang]/account/tabs";
+import { AccountView, type Offered } from "@/app/[lang]/account/view";
+import { isLanguage } from "@/lib/site";
+import Layout from "~/Layout.astro";
+import { none, reader } from "~/server-api";
+
+const { lang = "", path: rest } = Astro.params;
+const path = rest?.split("/") ?? [];
+const [name = "", id = ""] = path;
+const tab = tabOf(path);
+if (!isLanguage(lang) || !tab) return new Response(null, { status: 404 });
+const here = ["account", ...path].join("/");
+if (!Astro.cookies.has("signed_in")) {
+  return Astro.redirect(`/${lang}/sign-in?next=${encodeURIComponent(`/${lang}/${here}`)}`, 307);
+}
+const get = reader(Astro, lang);
+const [features, experts] = await Promise.all([
+  get<Offered["features"]>("/features").catch(none),
+  get<Offered["experts"]>("/professionals").catch(none),
+]);
+---
+<Layout lang={lang} path={`/${here}`} title={tab.name[lang === "hi" ? 1 : 0]}>
+  <AccountView lang={lang} name={name} features={features} experts={experts}>
+    <Section slot="section" client:load lang={lang} name={name} id={id} />
+  </AccountView>
+</Layout>

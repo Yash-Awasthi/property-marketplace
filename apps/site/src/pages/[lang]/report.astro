@@ -1,0 +1,18 @@
+---
+import { FollowForm, ReportForm } from "@/app/[lang]/report/forms";
+import { ReportView, subjectOf } from "@/app/[lang]/report/view";
+import { isLanguage } from "@/lib/site";
+import { pick } from "@/lib/text";
+import Layout from "~/Layout.astro";
+import { queryOf } from "~/server-api";
+
+const { lang = "" } = Astro.params;
+if (!isLanguage(lang)) return new Response(null, { status: 404 });
+const subject = subjectOf(queryOf(Astro.url));
+---
+<Layout lang={lang} path="/report" title={pick(lang)("Report a problem", "शिकायत करें")} narrow>
+  <ReportView lang={lang}>
+    <ReportForm slot="form" client:load lang={lang} subject={subject} />
+    <FollowForm slot="follow" client:load lang={lang} />
+  </ReportView>
+</Layout>

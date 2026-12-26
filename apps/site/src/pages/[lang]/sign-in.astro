@@ -1,0 +1,16 @@
+---
+import { nextOf } from "@/app/[lang]/sign-in/next";
+import { SignIn } from "@/app/[lang]/sign-in/sign-in";
+import { isLanguage } from "@/lib/site";
+import { pick } from "@/lib/text";
+import Layout from "~/Layout.astro";
+
+const { lang = "" } = Astro.params;
+if (!isLanguage(lang)) return new Response(null, { status: 404 });
+// The settings the server reads. The page is made for each visit, so they are those of now.
+const ways = { phone: process.env.SMS_PROVIDER !== "off", email: process.env.EMAIL_PROVIDER !== "off" };
+const development = process.env.API_DEVELOPMENT === "1" || import.meta.env.DEV;
+---
+<Layout lang={lang} path="/sign-in" title={pick(lang)("Sign in", "साइन इन")} open narrow>
+  <SignIn client:load lang={lang} next={nextOf(Astro.url.searchParams.get("next"), lang)} ways={ways} development={development} />
+</Layout>

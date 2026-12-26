@@ -8,7 +8,7 @@ import { useAction, useLoad } from "@/components/use";
 import { api } from "@/lib/api";
 import { dayTime } from "@/lib/format";
 import { categoryName, pick, statusName } from "@/lib/text";
-import type { SectionProps } from "../[[...path]]/page";
+import type { SectionProps } from "../section";
 import { useShown } from "./more";
 
 export function Reports({ lang }: SectionProps) {

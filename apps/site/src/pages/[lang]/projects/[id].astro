@@ -1,0 +1,25 @@
+---
+import type { Project } from "@/app/[lang]/projects/[id]/shown";
+import { about, ProjectView } from "@/app/[lang]/projects/[id]/view";
+import { ApiError } from "@/lib/api";
+import { idAtEnd } from "@/lib/paths";
+import { isLanguage } from "@/lib/site";
+import Layout from "~/Layout.astro";
+import { missing, reader } from "~/server-api";
+
+const { lang = "", id = "" } = Astro.params;
+const known = idAtEnd(id);
+if (!isLanguage(lang) || !known) return new Response(null, { status: 404 });
+// Null when there is no project page: the property page answers then.
+const project = await reader(
+  Astro,
+  lang,
+)<Project>(`/projects/${known}`).catch((error: unknown) =>
+  error instanceof ApiError && error.code === "SWITCHED_OFF" ? null : missing(error),
+);
+if (!project) return Astro.redirect(`/${lang}/property/${known}`, 307);
+if (project.movedTo) return Astro.redirect(`/${lang}/projects/${project.movedTo}`, 307);
+---
+<Layout lang={lang} path={`/projects/${project.id}`} about={about(lang, project)}>
+  <ProjectView project={project} lang={lang} />
+</Layout>
