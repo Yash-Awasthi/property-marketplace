@@ -3,18 +3,10 @@ import { numberOrText } from "@/lib/calculators";
 import { COPY } from "@/lib/copy";
 import { type FieldProblem, fieldText } from "@/lib/field-text";
 import { parseMoney } from "@/lib/format";
+import { type Get, missing } from "@/lib/server-api";
 import { type Language, SITE_CENTER } from "@/lib/site";
 import { factValue, pick, ROLES, roleName, TYPES, typeName } from "@/lib/text";
 import type { Locality, SearchReply } from "@/lib/types";
-
-/** Asks the API as the visitor of this page. */
-export type Get = <T>(path: string) => Promise<T>;
-
-const orNull = <T>(answer: Promise<T>): Promise<T | null> =>
-  answer.catch((error: unknown) => {
-    if (error instanceof ApiError && (error.status === 404 || error.status === 400)) return null;
-    throw error;
-  });
 
 /** Only the two searches without a filter are offered to search engines. */
 export function about(raw: Raw, lang: Language) {
@@ -103,7 +95,7 @@ async function read(raw: Raw, lang: Language, get: Get) {
   const typed = one("place").slice(0, 200);
   const ids = chosen.locality?.split(",").slice(0, 5) ?? [];
   const had = (
-    await Promise.all(ids.map((id) => orNull(get<Locality>(`/localities/${encodeURIComponent(id)}`))))
+    await Promise.all(ids.map((id) => get<Locality>(`/localities/${encodeURIComponent(id)}`).catch(missing)))
   ).filter((found) => found !== null);
   const joined = (hindi: boolean) => had.map((place) => placeLabel(place, hindi)).join(", ");
   const named = [joined(false), joined(true)].some((name) => name && name.toLowerCase() === typed.toLowerCase());
@@ -113,9 +105,9 @@ async function read(raw: Raw, lang: Language, get: Get) {
   if (typed && !named) {
     // "Civil Lines, Bilaspur" names the district too.
     const [name = "", district = ""] = typed.split(",").map((part) => part.trim().toLowerCase());
-    const found = await orNull(
-      get<{ items: Locality[] }>(`/localities?q=${encodeURIComponent((name.length > 1 ? name : typed).slice(0, 80))}`),
-    );
+    const found = await get<{ items: Locality[] }>(
+      `/localities?q=${encodeURIComponent((name.length > 1 ? name : typed).slice(0, 80))}`,
+    ).catch(missing);
     const items = found?.items ?? [];
     const meant = items.find((item) => [item.district, item.districtHi].some((d) => d && d.toLowerCase() === district));
     const best = meant ?? items[0];
@@ -157,7 +149,7 @@ function written(paise: string, lang: Language) {
 
 /** The filters that a search written in words stands for, as changes to the address. */
 async function fromWords(said: string, lang: Language, get: Get): Promise<Query> {
-  const found = await orNull(get<{ filters: Query }>(`/search/words?q=${encodeURIComponent(said)}`));
+  const found = await get<{ filters: Query }>(`/search/words?q=${encodeURIComponent(said)}`).catch(missing);
   // Without an answer all of it is looked for among the names.
   if (!found) return { words: said };
   const { minPrice, maxPrice, ...rest } = found.filters;

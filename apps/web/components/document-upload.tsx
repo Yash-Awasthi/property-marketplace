@@ -206,7 +206,7 @@ export function DocumentUpload({
             onChange={(event) => {
               const file = event.target.files?.[0];
               event.target.value = "";
-              if (file) send({ file });
+              if (file) void send({ file });
             }}
           />
         )}

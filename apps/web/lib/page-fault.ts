@@ -11,5 +11,7 @@ export function reportFault(error: unknown) {
     .slice(0, 5)
     .map((line) => line.trim().replace(/\?[^\s):]*/g, ""));
   const body = { type: "page-fault", name: error.name, stack, page: location.pathname, build: process.env.BUILD };
-  fetch("/page-report", { method: "POST", body: JSON.stringify(body), keepalive: true }).catch(() => {});
+  // Named as JSON, because behind HTTPS the website refuses plain text from a browser that does not say where it is from.
+  const headers = { "content-type": "application/json" };
+  fetch("/page-report", { method: "POST", headers, body: JSON.stringify(body), keepalive: true }).catch(() => {});
 }

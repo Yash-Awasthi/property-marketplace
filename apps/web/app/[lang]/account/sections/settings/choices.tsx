@@ -165,7 +165,7 @@ export function Consents({ lang }: { lang: Language }) {
             ]}
             onChange={(answer) => {
               if (busy) return;
-              run(async () => {
+              void run(async () => {
                 await api("/me/consents", {
                   method: "POST",
                   body: { purpose: item.purpose, given: answer === "yes" },

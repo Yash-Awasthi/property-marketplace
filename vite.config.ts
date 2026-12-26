@@ -66,12 +66,13 @@ export default defineConfig({
       "jsx-a11y/no-noninteractive-element-interactions": "warn",
       "no-misleading-character-class": "warn",
       "unicorn/no-useless-spread": "warn",
-      // The rules that read types only warn: their engine is a release candidate.
+      // A promise that nobody waits for is marked with void. Those in the code end in useAction, which shows what went wrong.
+      "typescript/no-floating-promises": "error",
+      // The other rules that read types only warn: their engine is a release candidate.
       "typescript/await-thenable": "warn",
       "typescript/no-array-delete": "warn",
       "typescript/no-base-to-string": "warn",
       "typescript/no-duplicate-type-constituents": "warn",
-      "typescript/no-floating-promises": "warn",
       "typescript/no-for-in-array": "warn",
       "typescript/no-implied-eval": "warn",
       "typescript/no-meaningless-void-operator": "warn",
@@ -87,7 +88,10 @@ export default defineConfig({
   },
   test: {
     projects: [
-      { test: { name: "web", root: "apps/web", include: ["**/*.test.ts"], exclude: ["**/node_modules/**", "e2e/**"] } },
+      {
+        resolve: { alias: { "@": join(import.meta.dirname, "apps/web") } },
+        test: { name: "web", root: "apps/web", include: ["**/*.test.ts"], exclude: ["**/node_modules/**", "e2e/**"] },
+      },
       {
         test: {
           name: "server",

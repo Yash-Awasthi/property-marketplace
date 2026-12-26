@@ -590,7 +590,7 @@ export function SecurityLog({ lang }: { lang: Language }) {
         className={ui.stack}
         onSubmit={(event) => {
           event.preventDefault();
-          load({ accountId: form.accountId?.trim(), reason: form.reason });
+          void load({ accountId: form.accountId?.trim(), reason: form.reason });
         }}
       >
         <div className={ui.two}>

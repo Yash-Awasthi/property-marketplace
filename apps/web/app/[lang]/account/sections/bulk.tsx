@@ -116,7 +116,7 @@ export function Bulk({ lang }: SectionProps) {
     const input = event.target;
     const file = input.files?.[0];
     if (!file) return;
-    action.run(async () => {
+    void action.run(async () => {
       const made = await api<{ id: string }>("/imports", {
         method: "POST",
         body: { fileName: file.name.slice(-200), file: await file.text() },
@@ -215,7 +215,7 @@ export function OneImport({ lang, id }: SectionProps) {
     const input = event.target;
     const file = input.files?.[0];
     if (!file) return;
-    action.run(async () => {
+    void action.run(async () => {
       try {
         await api(`/imports/${id}/archive`, { method: "POST", body: { bytes: file.size } });
         await upload("import", id, file, setSent);

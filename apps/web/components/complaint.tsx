@@ -181,7 +181,7 @@ export function ReportAdditions({
   const send = (event: FormEvent) => {
     event.preventDefault();
     setAdded(false);
-    run(async () => {
+    void run(async () => {
       await add({ body });
       setBody("");
     });

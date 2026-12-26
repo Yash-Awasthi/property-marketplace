@@ -185,7 +185,8 @@ for (const lang of LANGUAGES) {
     await page.getByRole("button", { name: words.ask, exact: true }).click();
     await confirmFresh(page, lang, phone);
     const confirmContact = page.getByRole("button", { name: words.confirmContact });
-    await expect(confirmContact).toBeVisible();
+    // After many new numbers from one address the browser first works out a small task.
+    await expect(confirmContact).toBeVisible({ timeout: 30_000 });
     await page
       .locator("#contacts")
       .getByLabel(words.code, { exact: true })

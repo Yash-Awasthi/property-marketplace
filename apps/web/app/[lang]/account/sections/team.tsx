@@ -149,7 +149,7 @@ function Open({ lang, opened }: { lang: Language; opened: () => void }) {
   const { busy, error, run } = useAction();
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    run(async () => {
+    void run(async () => {
       await api("/office", { method: "POST", body: { name: name.trim(), kind } });
       opened();
     });
@@ -375,7 +375,7 @@ function InviteForm({ lang, data, reload }: { lang: Language; data: OfficeData; 
   const submit = (event: FormEvent) => {
     event.preventDefault();
     setSent(false);
-    run(async () => {
+    void run(async () => {
       await api("/office/invites", { method: "POST", body: { contact, role } });
       setContact("");
       setSent(true);

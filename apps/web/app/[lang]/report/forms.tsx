@@ -371,7 +371,7 @@ export function AppealPanel({ lang }: { lang: Language }) {
   );
   const signedIn = Boolean(me.data);
   useEffect(() => {
-    if (signedIn) load();
+    if (signedIn) void load();
   }, [signedIn, load]);
 
   if (!me.data) return <Waiting error={me.error} lang={lang} retry={me.reload} />;

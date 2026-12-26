@@ -139,7 +139,7 @@ function Form({ lang, offer, onSaved }: { lang: Language; offer: SellerOffer; on
   };
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    if (!invalid) save(false);
+    if (!invalid) void save(false);
   };
   const corners = (next: Spot[]) => {
     setMatches(null);
@@ -318,7 +318,7 @@ function Form({ lang, offer, onSaved }: { lang: Language; offer: SellerOffer; on
             disabled={busy}
             onClick={() => {
               setMatches(null);
-              save(true);
+              void save(true);
             }}
           >
             {t("Mine is a different place: save", "मेरी जगह अलग है: सहेजें")}

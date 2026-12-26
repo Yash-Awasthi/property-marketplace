@@ -243,7 +243,7 @@ export function VisitBox({
           onSubmit={(event) => {
             event.preventDefault();
             const startsAt = typedTime(at);
-            act(upcoming ? `/visits/${upcoming.id}/change` : `/conversations/${chat.id}/visits`, { startsAt });
+            void act(upcoming ? `/visits/${upcoming.id}/change` : `/conversations/${chat.id}/visits`, { startsAt });
           }}
         >
           <label className={ui.stack}>

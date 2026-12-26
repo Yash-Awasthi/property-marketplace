@@ -121,7 +121,7 @@ function NoticeRow({ lang, item, changed }: { lang: Language; item: Notice; chan
     if (item.readAt) return;
     // Opened in a new tab: this page stays, so nothing has to wait.
     if (event.ctrlKey || event.metaKey || event.shiftKey) {
-      markRead().then(changed);
+      void markRead().then(changed);
       return;
     }
     // Leaving the page at once could cut off the request.

@@ -82,7 +82,7 @@ export function ProjectList({
       } else body[key] = type === "number" ? Number(value) : value;
     }
     setUnread(null);
-    send(open ? "PUT" : "POST", open!, body);
+    void send(open ? "PUT" : "POST", open!, body);
   };
 
   const form = (
@@ -193,7 +193,7 @@ export function ProjectList({
                     aria-label={t(`Remove ${item.title}`, `${item.title} हटाएँ`)}
                     disabled={busy}
                     onClick={() => {
-                      if (confirm(t(`Remove ${item.title}?`, `${item.title} हटाएँ?`))) send("DELETE", item.id);
+                      if (confirm(t(`Remove ${item.title}?`, `${item.title} हटाएँ?`))) void send("DELETE", item.id);
                     }}
                   >
                     {t("Remove", "हटाएँ")}

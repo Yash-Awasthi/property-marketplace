@@ -158,7 +158,7 @@ export function useKept<T>(
   useEffect(() => {
     const mine = slot.current;
     let gone = false;
-    draftOwner().then((id) => {
+    void draftOwner().then((id) => {
       if (gone || id === undefined || mine.closed) return;
       let found: unknown;
       try {

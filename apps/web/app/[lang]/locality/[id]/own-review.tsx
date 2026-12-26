@@ -41,13 +41,18 @@ function Mine({ lang, id }: { lang: Language; id: string }) {
   const path = `/localities/${id}/reviews/mine`;
   const { data, error, reload } = useLoad<{ review: Own | null }>(path);
   const [saved, setSaved] = useState("");
+  useEffect(() => {
+    const { said, ...rest } = history.state ?? {};
+    if (!said) return;
+    setSaved(said);
+    history.replaceState(rest, "");
+  }, []);
   if (!data) return <Waiting error={error} lang={lang} retry={reload} />;
   const { review } = data;
   const changed = (news: string) => {
-    setSaved(news);
-    reload();
-    // The list above still shows the earlier words.
-    if (review?.state === "shown") location.reload();
+    // The server makes the list above, so the page is asked for again. The news outlives that in the history.
+    history.replaceState({ ...history.state, said: news }, "");
+    location.reload();
   };
   return (
     <div className={ui.stack}>

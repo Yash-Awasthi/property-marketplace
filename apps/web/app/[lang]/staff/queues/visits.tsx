@@ -34,7 +34,7 @@ function VisitPhotos({ lang, id }: { lang: Language; id: string }) {
             onChange={(event) => {
               const files = [...(event.target.files ?? [])];
               event.target.value = "";
-              run(async () => {
+              void run(async () => {
                 for (const file of files) {
                   const made = await api<{ id: string }>(`/staff/site-visits/${id}/photos`, {
                     method: "POST",

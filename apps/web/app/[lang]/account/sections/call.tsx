@@ -678,7 +678,7 @@ export function CallWindow({ lang }: { lang: Language }) {
     recorder.onstop = () => {
       const file = URL.createObjectURL(new Blob(chunks, { type: recorder.mimeType }));
       setFiles((old) => [...old, file]);
-      context.close();
+      void context.close();
     };
     recorder.start(1000);
     return () => {

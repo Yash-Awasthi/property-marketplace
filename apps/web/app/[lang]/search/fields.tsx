@@ -7,7 +7,7 @@ import { pick, ROLES, roleName, typeChoices } from "@/lib/text";
 import { inDistrict, type Shown } from "./read";
 import styles from "./search.module.css";
 
-// The parts of the search page that need no script. Both websites draw them.
+// The parts of the search page that need no script.
 
 interface Props {
   shown: Shown;
