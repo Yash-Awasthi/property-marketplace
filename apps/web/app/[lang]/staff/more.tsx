@@ -670,7 +670,9 @@ function PartnerForm({ lang, partner, done }: { lang: Language; partner?: Partne
         {field("name", t("Name", "नाम"))}
         {field("licence", t("Licence number", "लाइसेंस नंबर"))}
         {field("licenceEndsAt", t("Licence ends on", "लाइसेंस कब खत्म होगा"), { type: "date" })}
-        {field("contact", t("Mobile number or email", "मोबाइल नंबर या ईमेल"), { required: !partner })}
+        {field("contact", t("Mobile number or email", "मोबाइल नंबर या ईमेल"), {
+          required: !partner || !!partner.contact,
+        })}
         {field("states", t("State codes", "राज्य कोड"), { help: t("With commas", "कॉमा के साथ") })}
         {field("languages", t("Language codes", "भाषा कोड"), {
           help: t("With commas, such as hi, en", "कॉमा के साथ, जैसे hi, en"),

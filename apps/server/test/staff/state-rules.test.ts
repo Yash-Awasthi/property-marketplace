@@ -46,6 +46,15 @@ test("state rules change as new versions with a source and start date", async ()
   expect((await admin.get("/staff/audit?action=state_rules")).body.items).toHaveLength(2);
 });
 
+test("a note on a source is kept", async () => {
+  const sources = [
+    { title: "Gazette", url: "https://example.in/act", checkedOn: "2026-12-01", note: "Only the schedule was read" },
+  ];
+  expect((await save("SK", { sources })).status).toBeLessThan(300);
+  const { items } = (await admin.get("/staff/state-rules")).body;
+  expect(items.find((item: { stateCode: string }) => item.stateCode === "SK").sources).toEqual(sources);
+});
+
 test("a state opens only with places and a second person", async () => {
   expect((await save("ML", { openToPublic: true })).body.code).toBe("PLACES_NEEDED");
   await t.owner.query(

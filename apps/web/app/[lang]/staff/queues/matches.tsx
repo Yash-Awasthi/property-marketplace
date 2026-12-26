@@ -3,7 +3,7 @@
 import { useState } from "react";
 import type { Spot } from "@/components/map";
 import ui from "@/components/ui.module.css";
-import { area } from "@/lib/format";
+import { sizeOf } from "@/lib/format";
 import type { Language } from "@/lib/site";
 import { pick, typeName } from "@/lib/text";
 import { Decide } from "../decide";
@@ -28,7 +28,7 @@ export function MatchRow({ lang, row, done }: { lang: Language; row: Row; done: 
               rows={[
                 [t("Type", "प्रकार"), typeName(lang, side.type)],
                 [t("Address", "पता"), side.typedAddress],
-                [t("Area", "क्षेत्रफल"), area(side.areaSqft, lang)],
+                [t("Area", "क्षेत्रफल"), sizeOf(side, lang)],
                 [t("Numbers", "नंबर"), side.keys.map((key: string) => key.split("|").slice(2).join(" ")).join("; ")],
               ]}
             />

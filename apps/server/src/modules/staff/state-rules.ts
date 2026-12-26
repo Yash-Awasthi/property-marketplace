@@ -12,7 +12,16 @@ const version = z.object({
   stateCode: z.string().regex(/^[A-Z]{2}$/),
   openToPublic: z.boolean(),
   rules: stateRules,
-  sources: z.array(z.object({ title: z.string().min(3), url: z.url(), checkedOn: z.iso.date() })).min(1),
+  sources: z
+    .array(
+      z.object({
+        title: z.string().min(3),
+        url: z.url(),
+        checkedOn: z.iso.date(),
+        note: z.string().max(1000).optional(),
+      }),
+    )
+    .min(1),
   reviewedBy: z.string().trim().min(3).max(200),
   effectiveFrom: z.iso.date(),
 });

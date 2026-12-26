@@ -188,6 +188,7 @@ function Entry({ lang, lead }: { lang: Language; lead: Lead }) {
   const [state, setState] = useState(lead.state);
   const [reason, setReason] = useState(lead.closedReason ?? "");
   const [open, setOpen] = useState(false);
+  const [notes, setNotes] = useState({ count: lead.notes, remindAt: lead.remindAt });
   const { busy, error, run } = useAction();
   const changed = state !== saved.state || (state === "closed" && reason !== saved.closedReason);
   const save = (event: FormEvent) => {
@@ -213,9 +214,9 @@ function Entry({ lang, lead }: { lang: Language; lead: Lead }) {
         {lead.pricePaise && `, ${priceRange(lead.pricePaise, lead.pricePaise, lang, lead.intent === "rent")}`}
         {`. ${lead.sellerName}`}
       </p>
-      {lead.remindAt && (
+      {notes.remindAt && (
         <p className={ui.help}>
-          {t("Reminder:", "रिमाइंडर:")} {dayTime(lead.remindAt, lang)}
+          {t("Reminder:", "रिमाइंडर:")} {dayTime(notes.remindAt, lang)}
         </p>
       )}
       <form className={ui.row} onSubmit={save}>
@@ -271,21 +272,34 @@ function Entry({ lang, lead }: { lang: Language; lead: Lead }) {
       <Problem error={error} lang={lang} />
       <details onToggle={(event) => event.currentTarget.open && setOpen(true)}>
         <summary>
-          {lead.notes ? t(`Notes (${lead.notes})`, `नोट (${lead.notes})`) : t("Notes and reminder", "नोट और रिमाइंडर")}
+          {notes.count
+            ? t(`Notes (${notes.count})`, `नोट (${notes.count})`)
+            : t("Notes and reminder", "नोट और रिमाइंडर")}
           <span className={ui.hidden}> {lead.buyerName}</span>
         </summary>
-        {open && <Notes lang={lang} id={lead.id} />}
+        {open && <Notes lang={lang} id={lead.id} onLoaded={setNotes} />}
       </details>
     </li>
   );
 }
 
-function Notes({ lang, id }: { lang: Language; id: string }) {
+interface NotesProps {
+  lang: Language;
+  id: string;
+  onLoaded: (now: Pick<Lead, "remindAt"> & { count: number }) => void;
+}
+
+function Notes({ lang, id, onLoaded }: NotesProps) {
   const t = pick(lang);
   const { data, error, reload } = useLoad<{ items: Note[] }>(`/leads/${id}/notes`);
   const [body, setBody] = useState("");
   const [remind, setRemind] = useState("");
   const action = useAction();
+  useEffect(() => {
+    if (!data) return;
+    const waiting = data.items.flatMap((note) => (note.remindAt && !note.doneAt ? [note.remindAt] : []));
+    onLoaded({ count: data.items.length, remindAt: waiting.sort()[0] ?? null });
+  }, [data, onLoaded]);
   if (!data) return <Waiting error={error} lang={lang} retry={reload} />;
   const change = (path: string, method: "POST" | "DELETE") =>
     action.run(async () => {

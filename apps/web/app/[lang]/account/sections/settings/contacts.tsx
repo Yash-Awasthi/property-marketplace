@@ -5,7 +5,7 @@ import { Field, Problem } from "@/components/forms";
 import ui from "@/components/ui.module.css";
 import { useAction } from "@/components/use";
 import { ApiError, api } from "@/lib/api";
-import { dayTime } from "@/lib/format";
+import { dayTime, latin } from "@/lib/format";
 import type { Language } from "@/lib/site";
 import { pick } from "@/lib/text";
 import type { Me } from "@/lib/types";
@@ -163,7 +163,7 @@ export function Contacts({ lang, me, reload }: { lang: Language; me: Me; reload:
                 required
                 pattern="[0-9]{6}"
                 value={code}
-                onChange={(event) => setCode(event.target.value.trim())}
+                onChange={(event) => setCode(latin(event.target.value).trim())}
               />
             )}
           </Field>

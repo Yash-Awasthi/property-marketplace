@@ -306,7 +306,7 @@ function Form({ lang, offer, onSaved }: { lang: Language; offer: SellerOffer; on
             <ul>
               {matches.items.map((item) => (
                 <li key={item.id}>
-                  {item.typedAddress}, {area(item.areaSqft, lang)}
+                  {item.typedAddress}, {area(item.areaSqft, lang, offer.type === "farmland")}
                   {item.metres !== undefined && t(`, ${item.metres} m away`, `, ${item.metres} मी. दूर`)}
                 </li>
               ))}

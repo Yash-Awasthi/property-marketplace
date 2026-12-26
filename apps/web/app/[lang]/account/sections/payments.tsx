@@ -326,14 +326,19 @@ function PayForm({ lang, id }: { lang: Language; id: string }) {
 
 function Campaigns({ lang, changed }: { lang: Language; changed: (paymentId: string) => void }) {
   const t = pick(lang);
-  const { data, reload } = useLoad<{ open: boolean; items: Campaign[]; viewPaise?: number }>("/campaigns");
+  const {
+    data,
+    error: fault,
+    reload,
+  } = useLoad<{ open: boolean; items: Campaign[]; viewPaise?: number }>("/campaigns");
   const offers = useLoad<{ items: { id: string; status: string; typedAddress: string }[] }>("/me/offers");
   const empty = { offerId: "", budget: "", daily: "", from: "", to: "" };
   const [form, setForm] = useState(empty);
   const [place, setPlace] = useState<Locality | null>(null);
   const { busy, error, run } = useAction();
   const adverts = useShown(lang, data?.items);
-  if (!data?.open) return null;
+  if (!data) return fault && <Waiting error={fault} lang={lang} retry={reload} />;
+  if (!data.open) return null;
   const live = offers.data?.items.filter((offer) => offer.status === "live") ?? [];
   const save = async (event: FormEvent) => {
     event.preventDefault();
@@ -348,6 +353,7 @@ function Campaigns({ lang, changed }: { lang: Language; changed: (paymentId: str
     await run(async () => {
       const { payment } = await api<{ payment: { id: string } }>("/campaigns", { method: "POST", body });
       setForm(empty);
+      setPlace(null);
       reload();
       changed(payment.id);
     });

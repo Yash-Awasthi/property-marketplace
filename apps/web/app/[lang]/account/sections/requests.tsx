@@ -18,6 +18,8 @@ interface Request {
   result: string;
   grantedBy: string | null;
   revokedAt: string | null;
+  /** The owner's own no, not that of a check. */
+  refused: boolean;
   createdAt: string;
   offerId: string;
   propertyId: string;
@@ -81,7 +83,9 @@ export function Requests({ lang }: SectionProps) {
                         ? t("You said yes", "आपने हाँ कहा")
                         : item.revokedAt
                           ? t("You withdrew", "आपने वापस लिया")
-                          : t("You said no", "आपने मना किया")}
+                          : item.refused
+                            ? t("You said no", "आपने मना किया")
+                            : t("Closed", "बंद")}
                   </Badge>
                 </div>
                 <p>

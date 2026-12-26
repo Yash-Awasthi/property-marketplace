@@ -1,6 +1,6 @@
 "use client";
 
-import { Badge, Problem } from "@/components/forms";
+import { Badge, Problem, Waiting } from "@/components/forms";
 import ui from "@/components/ui.module.css";
 import { useAction, useLoad } from "@/components/use";
 import { api } from "@/lib/api";
@@ -10,7 +10,11 @@ import { pick } from "@/lib/text";
 
 export function Sessions({ lang }: { lang: Language }) {
   const t = pick(lang);
-  const { data, reload } = useLoad<{
+  const {
+    data,
+    error: fault,
+    reload,
+  } = useLoad<{
     items: { id: string; device: string | null; createdAt: string; current: boolean }[];
   }>("/auth/sessions");
   const { busy, error, run } = useAction();
@@ -31,6 +35,7 @@ export function Sessions({ lang }: { lang: Language }) {
     <section className={ui.section}>
       <h2>{t("Where you are signed in", "आप कहाँ साइन इन हैं")}</h2>
       <Problem error={error} lang={lang} />
+      {!data && <Waiting error={fault} lang={lang} retry={reload} />}
       <ul className={ui.items}>
         {data?.items.map((item) => (
           <li key={item.id}>

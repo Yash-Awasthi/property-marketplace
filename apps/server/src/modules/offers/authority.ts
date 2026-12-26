@@ -278,6 +278,7 @@ export async function authority(app: FastifyInstance) {
             "property.typedAddress",
             "broker.displayName as broker",
           ])
+          .select(sql<boolean>`authority.note is not distinct from 'owner_refused'`.as("refused"))
           .select(requestEnds.as("endsAt"))
           .orderBy("authority.createdAt", "desc")
           .limit(100)

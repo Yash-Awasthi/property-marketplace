@@ -13,10 +13,11 @@ import type { Me } from "@/lib/types";
 /** Shown only to people whose data was in an incident, in the words written for them. */
 export function IncidentNotes({ lang }: { lang: Language }) {
   const t = pick(lang);
-  const { data } = useLoad<{ items: { number: number; toldAt: string; messageEn: string; messageHi: string }[] }>(
-    "/me/incidents",
-  );
-  if (!data?.items.length) return null;
+  const { data, error, reload } = useLoad<{
+    items: { number: number; toldAt: string; messageEn: string; messageHi: string }[];
+  }>("/me/incidents");
+  if (!data) return error && <Waiting error={error} lang={lang} retry={reload} />;
+  if (!data.items.length) return null;
   return (
     <section className={ui.section}>
       <h2>{t("About the safety of your data", "आपके डेटा की सुरक्षा के बारे में")}</h2>
