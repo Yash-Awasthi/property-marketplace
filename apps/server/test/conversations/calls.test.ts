@@ -104,13 +104,12 @@ test("calls need permission, proof of who calls and a waking hour", async () => 
   expect((await seller.post(`/calls/${made.body.id}/answer`)).body.outcome).toBe("answered");
 
   a.send({ type: "call.signal", callId: made.body.id, signal: { sdp: '"'.repeat(9000) } });
-  await expect.poll(() => b.events.filter((event) => event.type === "call.signal").length).toBeGreaterThan(1);
-  const parts = b.events.filter((event) => event.type === "call.signal").map((event) => event.data);
-  const joined = parts
-    .sort((x, y) => x.part - y.part)
-    .map((part) => part.text)
-    .join("");
-  expect(JSON.parse(joined).sdp).toHaveLength(9000);
+  const joined = () => {
+    const parts = b.events.filter((event) => event.type === "call.signal").map((event) => event.data);
+    parts.sort((x, y) => x.part - y.part);
+    return parts.map((part) => part.text).join("");
+  };
+  await expect.poll(joined).toBe(JSON.stringify({ sdp: '"'.repeat(9000) }));
 
   const consent = (who: Client, agree: boolean) => who.put(`/calls/${made.body.id}/recording-consent`, { agree });
   expect((await consent(buyer, true)).body.recording).toBe(false);

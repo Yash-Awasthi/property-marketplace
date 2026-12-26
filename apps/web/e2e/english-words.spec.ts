@@ -18,7 +18,7 @@ const NAMES = new Set([
   ...["PDF", "JPEG", "PNG", "WebP", "GLB", "CSV", "MB", "GB"],
   ...["MP4", "MOV", "WebM", "PLY", "SPZ", "SPLAT"],
   // Browsers and systems a person signed in with, and the number of the paper P-II.
-  ...["Chrome", "Linux", "II"],
+  ...["Chrome", "Android", "Linux", "II"],
   // Keys of a keyboard, the program a browser runs, the authority that issues Aadhaar.
   ...["Enter", "Backspace", "JavaScript", "UIDAI"],
   // State codes, language codes, and the two halves of a day as Indian Hindi writes them.

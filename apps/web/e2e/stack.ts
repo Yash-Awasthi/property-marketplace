@@ -64,6 +64,9 @@ async function query(text: string, values: unknown[]) {
   }
 }
 
+/** A full run asks for more codes than one address may in an hour. */
+export const forgetAddress = () => query("delete from rate_limit where bucket like 'code:from:%'", []);
+
 /** Moves a booked time to now, for what may only happen near it. */
 export const bringForward = (offerPath: string) =>
   query("update live_video_check set scheduled_at = now() where offer_id = $1 and accepted_at is not null", [

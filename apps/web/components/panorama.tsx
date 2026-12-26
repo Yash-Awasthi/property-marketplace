@@ -57,6 +57,7 @@ export function Panorama({ rooms, video, lang }: { rooms: Room[]; video?: boolea
       gl.compileShader(shader);
       gl.attachShader(program, shader);
     }
+    gl.bindAttribLocation(program, 0, "p");
     gl.linkProgram(program);
     if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
       setUnsupported(true);
@@ -64,11 +65,11 @@ export function Panorama({ rooms, video, lang }: { rooms: Room[]; video?: boolea
     }
     // biome-ignore lint/correctness/useHookAtTopLevel: a WebGL call, not a React hook
     gl.useProgram(program);
-    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+    const corners = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, corners);
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
     gl.enableVertexAttribArray(0);
-    gl.bindAttribLocation(program, 0, "p");
-    gl.vertexAttribPointer(gl.getAttribLocation(program, "p"), 2, gl.FLOAT, false, 0, 0);
+    gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
     const texture = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, texture);
     for (const [name, value] of [
@@ -175,6 +176,8 @@ export function Panorama({ rooms, video, lang }: { rooms: Room[]; video?: boolea
       stop();
       // The next room makes its own, and a large one fills the memory of a phone.
       gl.deleteTexture(texture);
+      gl.deleteBuffer(corners);
+      gl.deleteProgram(program);
     };
   }, [room.src, video]);
 

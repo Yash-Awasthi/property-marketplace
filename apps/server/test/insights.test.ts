@@ -76,6 +76,7 @@ test("an estimate multiplies the same rates by the area", async () => {
   const { body } = await viewer.get(`/estimate?locality=${full.id}&type=home&intent=sale&area=500`);
   expect(body).toEqual({
     records: 30,
+    least: 30,
     low: 15_000_000,
     middle: 27_500_000,
     high: 40_000_000,

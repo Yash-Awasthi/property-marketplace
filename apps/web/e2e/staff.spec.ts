@@ -1,6 +1,7 @@
 import { type Browser, expect, type Page, test } from "@playwright/test";
 import { inspect } from "./inspect";
 import { stateOf, type Who } from "./people";
+import { forgetAddress } from "./stack";
 
 const LANGUAGES = ["en", "hi"] as const;
 const PATHS = [
@@ -97,6 +98,7 @@ async function sendHouse(browser: Browser) {
   const name = `Owner ${digits(6)}`;
   const house = digits(6);
   const address = `House ${house}, Canal road, Tatibandh, Raipur`;
+  await forgetAddress();
   await page.goto("/en/sign-in?next=/en/account");
   await page.getByLabel(/mobile/i).fill(phone);
   await page.getByRole("button", { name: /code/i }).click();

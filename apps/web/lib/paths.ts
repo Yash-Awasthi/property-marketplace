@@ -100,7 +100,11 @@ export function homeName(
       ? `${sizeOf(home, lang)} ${small}`
       : home.bedrooms
         ? `${home.bedrooms} BHK ${small}`
-        : kind;
+        : home.bedrooms === 0 && home.type === "flat"
+          ? lang === "hi"
+            ? "स्टूडियो फ़्लैट"
+            : "Studio flat"
+          : kind;
   const sale = intents.includes("sale");
   const rent = intents.includes("rent");
   if (lang === "hi") {

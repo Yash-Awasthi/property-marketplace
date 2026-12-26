@@ -1,7 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
 import { inspect } from "./inspect";
 import { stateOf } from "./people";
-import { endFreshCheck, startFreshCheck } from "./stack";
+import { endFreshCheck, forgetAddress, startFreshCheck } from "./stack";
 
 const LANGUAGES = ["en", "hi"] as const;
 const PATHS = [
@@ -136,6 +136,7 @@ const newPhone = () =>
     .padStart(9, "0")}`;
 
 async function signIn(page: Page, phone: string, name?: string) {
+  await forgetAddress();
   await page.goto("/en/sign-in?next=/en/account");
   await page.getByLabel(/mobile/i).fill(phone);
   await page.getByRole("button", { name: /code/i }).click();

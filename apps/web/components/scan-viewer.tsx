@@ -233,7 +233,9 @@ export function ScanViewer({
     };
     load().catch(() => {
       // Half a room is worth more than a message.
-      if (!stop.signal.aborted && !count) fail();
+      if (stop.signal.aborted) return;
+      if (count) setShare(1);
+      else fail();
     });
 
     const fingers = new Map<number, [number, number]>();
@@ -276,6 +278,7 @@ export function ScanViewer({
       watch.disconnect();
       cancelAnimationFrame(frame);
       gl.deleteTexture(texture);
+      gl.deleteProgram(program);
     };
   }, [src, done, fail]);
 

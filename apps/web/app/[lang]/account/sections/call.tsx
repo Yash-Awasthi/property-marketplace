@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Problem } from "@/components/forms";
 import ui from "@/components/ui.module.css";
-import { useAction, useLoad } from "@/components/use";
+import { leaving, useAction, useLoad } from "@/components/use";
 import { ApiError, api } from "@/lib/api";
 import { type CallStart, connect, type LiveMessage, type Medium, setCallDesk, startCall } from "@/lib/live";
 import type { Language } from "@/lib/site";
@@ -362,7 +362,7 @@ export function CallWindow({ lang }: { lang: Language }) {
     const now = current.current;
     if (type === "session.ended") {
       hangUp();
-      if (/\/(account|staff|list)(\/|$)/.test(location.pathname)) location.assign(`/${lang}/sign-in`);
+      if (!leaving.now && /\/(account|staff|list)(\/|$)/.test(location.pathname)) location.assign(`/${lang}/sign-in`);
     } else if (type === "call.signal") {
       if (!now?.taken || data.callId !== now.id || s.done.has(data.batch)) return;
       const list = s.parts.get(data.batch) ?? [];

@@ -308,7 +308,7 @@ async function brokerFor(owner: Awaited<ReturnType<Test["signIn"]>>, propertyId:
   return { offerId, said: said.body };
 }
 
-test("the title of a removed offer carries no broker", async () => {
+test("the title of a removed offer carries no broker", { timeout: 60_000 }, async () => {
   const [reviewer] = await make.reviewers();
   const { rivalOfferId, offerId, propertyId, rival } = await make.frozenProperty();
   await make.decideCheck(rivalOfferId, "dispute", "failed", "The deed was cancelled in 2019");

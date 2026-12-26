@@ -8,6 +8,10 @@ import type { PageData } from "./shown";
 
 export const isLand = (type: string) => type === "plot" || type === "farmland";
 
+/** A seller writes 0 for a studio. */
+const bedroomsOf = ({ type, bedrooms }: PageData, lang: Language) =>
+  bedrooms ? String(bedrooms) : bedrooms === 0 && type === "flat" ? pick(lang)("Studio", "स्टूडियो") : null;
+
 export function KeyFacts({
   property,
   lang,
@@ -31,7 +35,9 @@ export function KeyFacts({
       ] as const)
     : []) {
     for (const rate of price ? ratesOf(price, property.areaSqft, property.details) : []) {
-      const each = (paise: number) => money(Math.round(paise / 100) * 100, lang, true);
+      // A rent of 45.50 a foot is not 46: on a large floor the difference is thousands a month.
+      const step = rent ? 1 : 100;
+      const each = (paise: number) => money(Math.round(paise / step) * step, lang, true);
       const on = rate.kind ? factValue(lang, rate.kind) : t("kind of area not given", "क्षेत्रफल का प्रकार नहीं बताया");
       keyFacts.push([
         rent
@@ -48,7 +54,8 @@ export function KeyFacts({
       low === high ? perSqft(low) : `${perSqft(low)} - ${perSqft(high)}`,
     ]);
   }
-  if (property.bedrooms) keyFacts.push([t("Bedrooms", "बेडरूम"), String(property.bedrooms)]);
+  const bedrooms = bedroomsOf(property, lang);
+  if (bedrooms) keyFacts.push([t("Bedrooms", "बेडरूम"), bedrooms]);
   for (const key of ["floor", "facing", "furnishing", "readyBy"]) {
     const value = property.details[key];
     if (value === undefined || value === null || value === "") continue;
@@ -69,6 +76,7 @@ export function KeyFacts({
 export function Facts({ property, lang }: { property: PageData; lang: Language }) {
   const t = pick(lang);
   const land = isLand(property.type);
+  const bedrooms = bedroomsOf(property, lang);
   const notGiven = t("Not given", "नहीं बताया");
   const { demonstration: _demonstration, area: _area, ...details } = property.details;
   const { landUse, roadWidthFt, ...rest } = details;
@@ -95,7 +103,7 @@ export function Facts({ property, lang }: { property: PageData; lang: Language }
   const facts: [string, string][] = [
     [t("Area", "क्षेत्रफल"), sizeOf(property, lang)],
     ...ofLand,
-    ...(property.bedrooms ? ([[t("Bedrooms", "बेडरूम"), String(property.bedrooms)]] as [string, string][]) : []),
+    ...(bedrooms ? ([[t("Bedrooms", "बेडरूम"), bedrooms]] as [string, string][]) : []),
     ...(
       [
         [t("Khasra number", "खसरा नंबर"), property.identity.khasra],
