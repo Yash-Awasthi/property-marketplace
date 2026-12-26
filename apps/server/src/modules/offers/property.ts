@@ -180,13 +180,15 @@ export async function changeProperty(
   if (moved) {
     // What was seen on the ground was seen at the old place.
     for (const table of ["liveVideoCheck", "siteVisit"] as const) {
-      await trx
-        .updateTable(table)
-        .set({ cancelledAt: now, cancelledBy: person.id, expiresAt: sql<Date>`least(expires_at, now())` })
-        .where("offerId", "in", own)
-        .where("result", "=", "passed")
-        .where("cancelledAt", "is", null)
-        .execute();
+      await asSystem(() =>
+        trx
+          .updateTable(table)
+          .set({ cancelledAt: now, cancelledBy: person.id, expiresAt: sql<Date>`least(expires_at, now())` })
+          .where("offerId", "in", own)
+          .where("result", "=", "passed")
+          .where("cancelledAt", "is", null)
+          .execute(),
+      );
     }
   }
   if (possible.length) {

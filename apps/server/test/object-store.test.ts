@@ -5,6 +5,7 @@ import { dirname, join } from "node:path";
 import { buffer } from "node:stream/consumers";
 import pg from "pg";
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vitest";
+import { asSystem } from "../src/acting.ts";
 import { backup, makeBackupKeys, restore } from "../src/backup.ts";
 import { sweepFiles } from "../src/clock/files.ts";
 import { encryptFile } from "../src/crypto.ts";
@@ -249,7 +250,9 @@ test("a removal while the store is down is finished later, and the edge is asked
     const id = await storedPhoto(who, offerId);
 
     fake.state.down = true;
-    const after = await asAccount(t.db, who.id, (trx) => hideMedia(trx, id, { by: who.id, reason: "Shows a face" }));
+    const after = await asAccount(t.db, who.id, (trx) =>
+      asSystem(() => hideMedia(trx, id, { by: who.id, reason: "Shows a face" })),
+    );
     await after();
     fake.state.down = false;
     expect(fake.open.has(`public/${id}/480.webp`)).toBe(true);

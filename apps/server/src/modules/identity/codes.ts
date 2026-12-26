@@ -80,8 +80,10 @@ export async function weigh(db: Db, request: FastifyRequest, to: string, isNew: 
 
 /** The account of this contact, and whether this browser has signed in to it. */
 export async function knownTo(db: Db, request: FastifyRequest, to: string) {
-  const account = await db.transaction().execute((trx) => accountOf(trx, to));
-  return { account, ours: !!account && browserKnows(request, account) };
+  return db.transaction().execute(async (trx) => {
+    const account = await accountOf(trx, to);
+    return { account, ours: !!account && (await browserKnows(trx, request, [account])).has(account) };
+  });
 }
 
 /** Refuses before anything is saved, when no message could leave. */

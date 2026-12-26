@@ -81,8 +81,9 @@ async function browserOf(trx: Trx, request: FastifyRequest, me: string, locality
       .orderBy("createdAt")
       .execute(),
   );
-  const linked = others.find((row) => row.browser && browserKnows(request, row.authorId));
-  const value = linked?.browser ?? (browserKnows(request, me) ? keyedHash(`review-browser:${me}`) : null);
+  const known = await browserKnows(trx, request, [me, ...others.map((row) => row.authorId)]);
+  const linked = others.find((row) => row.browser && known.has(row.authorId));
+  const value = linked?.browser ?? (known.has(me) ? keyedHash(`review-browser:${me}`) : null);
   const same = value ? others.filter((row) => row.browser?.equals(value)).length : 0;
   return { browser: value, tooMany: same >= settings.placeReviews.perBrowser };
 }

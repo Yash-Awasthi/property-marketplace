@@ -20,7 +20,7 @@ Working document for the privacy assessment, incident plan and lawyer review. Th
 | Visits and shared links     | Safety                              | The two people and the chosen trusted person             | One year. The link ends after the visit                                                                  |
 | Payments and invoices       | Tax and refunds                     | The person and finance staff                             | As tax law requires                                                                                      |
 | Device and access logs | Security and legal duties | Security staff | One year |
-| Known browser cookie | Tells a new device from a known one at sign-in | Only a hash is stored | While the browser keeps it |
+| Known browser cookie | Tells a new device from a known one at sign-in | Only a hash is stored | While the browser keeps it, or until the phone number or email of the account changes |
 | Security events             | Security and legal duties           | Administrators, with a recorded reason                   | One year                                                                                                 |
 | Nominee's name and contact  | Acting for a person who cannot      | The person. Support, with a recorded reason              | With the account                                                                                         |
 | Records under a legal order | Legal duty                          | Reviewers                                                | Until the hold ends                                                                                      |

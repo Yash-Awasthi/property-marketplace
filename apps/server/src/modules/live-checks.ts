@@ -1,3 +1,4 @@
+import { bySystem } from "../acting.ts";
 import type { Trx } from "../db.ts";
 import { findCall, finishCall, stopOutcome } from "./calls.ts";
 
@@ -54,15 +55,17 @@ export const shown = (kind: Kind, { offerId, staffId, note, ...check }: Check) =
   reason: note,
 });
 
-export const openCall = (trx: Trx, checkId: string) =>
+// Only the seller and the reviewer of a check see its calls. That there is one also matters to whoever calls it off.
+export const openCall = bySystem((trx: Trx, checkId: string) =>
   trx
     .selectFrom("callRecord")
     .where("liveVideoCheckId", "=", checkId)
     .where("endedAt", "is", null)
     .select(["id", "medium", "startedAt", "startedBy"])
-    .executeTakeFirst();
+    .executeTakeFirst(),
+);
 
-export async function wasAnswered(trx: Trx, checkId: string): Promise<boolean> {
+export const wasAnswered = bySystem(async (trx: Trx, checkId: string): Promise<boolean> => {
   const call = await trx
     .selectFrom("callRecord")
     .where("liveVideoCheckId", "=", checkId)
@@ -72,14 +75,16 @@ export async function wasAnswered(trx: Trx, checkId: string): Promise<boolean> {
     .limit(1)
     .executeTakeFirst();
   return Boolean(call);
-}
+});
 
-export async function endCheckCalls(trx: Trx, sellerId: string, by: string, checkId: string): Promise<void> {
-  const open = await openCall(trx, checkId);
-  if (!open) return;
-  const call = await findCall(trx, sellerId, open.id, true);
-  await finishCall(trx, call, stopOutcome(call, by));
-}
+export const endCheckCalls = bySystem(
+  async (trx: Trx, sellerId: string, by: string, checkId: string): Promise<void> => {
+    const open = await openCall(trx, checkId);
+    if (!open) return;
+    const call = await findCall(trx, sellerId, open.id, true);
+    await finishCall(trx, call, stopOutcome(call, by));
+  },
+);
 
 export function mayJoin(check: Check): boolean {
   if (!check.acceptedAt || !check.scheduledAt) return false;

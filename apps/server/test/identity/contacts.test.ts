@@ -60,6 +60,8 @@ test("a second contact waits 72 hours, is told to the old one, and then signs in
 
   await waitOver(id);
   expect((await person.get("/me")).body.contacts[1]).toMatchObject({ kind: "email", change: null });
+  const { rows } = await t.owner.query("select browser_epoch from account where id = $1", [person.id]);
+  expect(rows[0].browser_epoch).toBe(1);
   expect((await signInWith(email)).body.id).toBe(person.id);
   expect((await signInWith(person.phone)).body.id).toBe(person.id);
 });

@@ -65,11 +65,13 @@ async function isEmpty(trx: Trx, id: string): Promise<boolean> {
 async function closeEmpty(trx: Trx, request: FastifyRequest, id: string) {
   await lock(trx, id);
   if (!(await isEmpty(trx, id))) throw new AppError("WRONG_STEP");
-  await trx
-    .updateTable("account")
-    .set({ status: "deleted", deletedAt: now, displayName: "Deleted user", phoneHash: null, emailHash: null })
-    .where("id", "=", id)
-    .execute();
+  await asSystem(() =>
+    trx
+      .updateTable("account")
+      .set({ status: "deleted", deletedAt: now, displayName: "Deleted user", phoneHash: null, emailHash: null })
+      .where("id", "=", id)
+      .execute(),
+  );
   await trx.updateTable("session").set({ revokedAt: now }).where("accountId", "=", id).execute();
   await trx.deleteFrom("nominee").where("accountId", "=", id).execute();
   await recordSecurity(trx, request, "account_deleted", id, { by: "empty_account" });
