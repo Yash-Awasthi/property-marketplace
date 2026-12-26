@@ -1,9 +1,10 @@
-import { stat } from "node:fs/promises";
+import { mkdir, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { afterAll, beforeAll, expect, test, vi } from "vitest";
 import { asAccount, type Trx } from "../src/db.ts";
 import { env } from "../src/env.ts";
 import { stores } from "../src/files.ts";
+import { processMedia } from "../src/processing.ts";
 import {
   type AfterCommit,
   bringBackMedia,
@@ -14,7 +15,7 @@ import {
   settleFiles,
 } from "../src/take-down.ts";
 import { type Client, startTest, type Test } from "./help.ts";
-import { maker } from "./make.ts";
+import { maker, picture } from "./make.ts";
 
 let t: Test;
 let make: ReturnType<typeof maker>;
@@ -142,4 +143,31 @@ test("under a hold the file is kept aside instead", async () => {
   expect(await there(`public/${id}`)).toBe(false);
   expect(await there(`held/${id}`)).toBe(true);
   expect((await row(id)).rejected_reason).toBe("kept_aside");
+});
+
+test.each(["deleted", "leaving"])("a picture whose seller %s while it was made does not stay public", async (how) => {
+  const { seller, id } = await published(`Seller ${how} meanwhile`);
+  const settle = async () => {
+    const { rows } = await t.owner.query(
+      "delete from pgboss.job where name = 'files.settle' and data ->> 'mediaId' = $1 returning data",
+      [id],
+    );
+    for (const { data } of rows) await settleFiles(make.worker, data);
+  };
+  await t.owner.query("update media set state = 'checking', screening = null where id = $1", [id]);
+  await mkdir(join(env.FILES_DIR, "incoming"), { recursive: true });
+  await writeFile(join(env.FILES_DIR, "incoming", id), await picture());
+  const { put } = stores.local;
+  const save = vi.spyOn(stores.local, "put").mockImplementationOnce(async (...file) => {
+    await put(...file);
+    // The files are looked for now, before the larger sizes are saved.
+    if (how === "deleted") await run((trx) => removeMedia(trx, id));
+    else await t.owner.query("update account set delete_after = now() + interval '1 day' where id = $1", [seller.id]);
+    await settle();
+  });
+  await processMedia(make.worker, id);
+  save.mockRestore();
+  await settle();
+  expect(await there(`public/${id}`)).toBe(false);
+  expect(await there(`leaving/${id}`)).toBe(how === "leaving");
 });
