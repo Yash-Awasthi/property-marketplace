@@ -7,11 +7,12 @@ import { Decide } from "../decide";
 import { Facts, type Row } from "./complaints";
 
 /** Bans and their end, roles and passkeys are decided by an administrator only. */
-const ADMIN_ONLY = /^(account|role|passkey)\./;
+const ADMIN_ONLY = /^(account|role|passkey|order)\./;
 
 const ACTIONS: Record<string, [en: string, hi: string]> = {
   "account.suspend": ["Ban a person", "किसी व्यक्ति पर रोक लगाएँ"],
-  "account.restore": ["Lift a ban", "रोक हटाएँ"],
+  "account.restore": ["Lift a ban or restriction", "रोक या सीमा हटाएँ"],
+  "order.lift": ["Lift a removal order", "हटाने का आदेश समाप्त करें"],
   "account.restrict": ["Restrict a person", "किसी व्यक्ति को सीमित करें"],
   "role.grant.support": ["Give the support role", "सहायता की भूमिका दें"],
   "role.grant.reviewer": ["Give the reviewer role", "जाँचकर्ता की भूमिका दें"],

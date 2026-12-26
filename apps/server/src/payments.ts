@@ -1,7 +1,7 @@
 /** Money that arrives and goes back: each step once, whoever tells us of it and however often. */
 import { type Db, lock, now, sql, type Trx } from "./db.ts";
 import { AppError } from "./errors.ts";
-import { notify } from "./notify.ts";
+import { notify, tellAdmins } from "./notify.ts";
 import { company, dayList, type Entry, paymentState, refundState, sendRefund } from "./payment-company.ts";
 import { settings } from "./settings.ts";
 
@@ -227,13 +227,6 @@ export async function settlePayment(trx: Trx, id: string, news: PaymentNews): Pr
   if (!(await begin(trx, payment))) {
     await askRefund(trx, id, payment.amountPaise, "The order was cancelled before the money arrived");
   }
-}
-
-/** Tells every admin, once for each case. */
-export async function tellAdmins(trx: Trx, template: string, dedupe: string, data: Record<string, unknown> = {}) {
-  const { rows } = await sql<{ id: string }>`select a.id from account_role r join account a on a.id = r.account_id
-    where r.role = 'admin' and a.status = 'active'`.execute(trx);
-  for (const { id } of rows) await notify(trx, id, "offers", template, dedupe, data);
 }
 
 const TRIES = 5;

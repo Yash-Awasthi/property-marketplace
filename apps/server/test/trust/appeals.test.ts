@@ -221,6 +221,38 @@ test("repeated confirmed warnings about payments restrict the sender, who can ap
   expect(await statusOf(seller.id)).toBe("active");
 });
 
+test("confirmed warnings about staff go to the administrators, and an appeal of staff needs two of them", async () => {
+  const [one, two] = await make.reviewers();
+  const seller = await make.staffMember("support", "Colleague who sells");
+  const { offerId } = await make.live(seller);
+  for (let i = 0; i < 3; i++) {
+    const buyer = await t.signIn("Asked by staff");
+    const chat = await buyer.post(`/offers/${offerId}/conversations`, {
+      message: { id: crypto.randomUUID(), body: "Is it free to see?" },
+    });
+    const id = crypto.randomUUID();
+    await seller.post(`/conversations/${chat.body.id}/messages`, { id, body: "Send the token amount first" });
+    const report = { category: "fraud", subjectType: "message", subjectId: id, description: "Money was asked" };
+    const { number } = (await buyer.post("/complaints", report)).body;
+    await one.post(`/staff/complaints/${number}/decision`, { outcome: "upheld", reason: "It was asked" });
+  }
+  expect(await statusOf(seller.id)).toBe("active");
+  expect(await notices(admin.id)).toContain("staff_warned");
+
+  const second = await make.staffMember("admin", "Second admin");
+  if (env.STAFF_PASSKEY === "on") await make.passkeySession(second);
+  const asked = await act(admin, seller.id, "restrict");
+  expect((await approve(second, asked.body.id)).status).toBe(200);
+  const { number } = (await seller.post("/me/appeal", { reason: "That is our usual booking step" })).body;
+  expect((await decide(two, number)).body.code).toBe("NOT_ALLOWED");
+  const third = await make.staffMember("admin", "Third admin");
+  if (env.STAFF_PASSKEY === "on") await make.passkeySession(third);
+  const { approvalId } = (await decide(third, number)).body;
+  expect(await statusOf(seller.id)).toBe("restricted");
+  expect((await approve(second, approvalId)).status).toBe(200);
+  expect(await statusOf(seller.id)).toBe("active");
+});
+
 const APPEAL = { reason: "This is my own home and the facts are right." };
 
 /** Staff decide, the person told appeals, and another reviewer changes it. Returns what that person reads. */

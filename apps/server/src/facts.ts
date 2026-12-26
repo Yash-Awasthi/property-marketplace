@@ -157,10 +157,10 @@ async function settle(trx: Trx, offer: Offer): Promise<boolean> {
   await trx.updateTable("propertySubmission").set({ usedAt: now }).where("id", "=", mine.id).execute();
   const columns = columnsOf(input, offer.sellerId);
   const { rows: changed } = await sql`
-    select 1 from property where id = ${offer.propertyId} and (latitude, longitude, typed_address, area_sqft, pin_code, details)
-      is distinct from (${columns.latitude}::float8, ${columns.longitude}::float8, ${columns.typedAddress}, ${columns.areaSqft}::numeric, ${columns.pinCode}, ${columns.details}::jsonb)`.execute(
-    trx,
-  );
+    select 1 from property where id = ${offer.propertyId}
+      and (latitude, longitude, typed_address, area_sqft, pin_code, details, bedrooms, boundary_geojson, project_name)
+      is distinct from (${columns.latitude}::float8, ${columns.longitude}::float8, ${columns.typedAddress}, ${columns.areaSqft}::numeric, ${columns.pinCode}, ${columns.details}::jsonb,
+        ${columns.bedrooms}::int, ${columns.boundaryGeojson}::jsonb, ${columns.projectName}::text)`.execute(trx);
   if (!changed.length) return false;
   await trx
     .updateTable("property")

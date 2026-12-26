@@ -146,6 +146,8 @@ interface Order {
   dueAt: string;
   action: string | null;
   outcome: string | null;
+  liftReference: string | null;
+  liftedAt: string | null;
   holds: { accountId: string; name: string }[];
 }
 
@@ -248,6 +250,12 @@ export function Orders({ lang }: { lang: Language }) {
               {order.holds.map((hold) => (
                 <Hold key={hold.accountId} lang={lang} order={order.id} hold={hold} done={reload} />
               ))}
+              {order.liftedAt && (
+                <p>
+                  {t("Lifted by", "समाप्त, आदेश")} {order.liftReference}, {dayTime(order.liftedAt, lang)}
+                </p>
+              )}
+              {order.action === "removed" && !order.liftedAt && <Lift lang={lang} order={order.id} />}
               {!order.action && (
                 <Decide
                   lang={lang}
@@ -289,6 +297,46 @@ export function Orders({ lang }: { lang: Language }) {
         </button>
       </form>
     </>
+  );
+}
+
+/** What the order removed stays blocked until an administrator approves this. */
+function Lift({ lang, order }: { lang: Language; order: string }) {
+  const t = pick(lang);
+  const [reference, setReference] = useState("");
+  const [asked, setAsked] = useState(false);
+  if (asked) {
+    return (
+      <p role="status">{t("Asked. An administrator has to approve it.", "अनुरोध भेजा गया। प्रशासक की मंज़ूरी चाहिए।")}</p>
+    );
+  }
+  return (
+    <details>
+      <summary>{t("Lift this order", "इस आदेश को समाप्त करें")}</summary>
+      <Field label={t("Number of the new order", "नए आदेश का नंबर")}>
+        {(props) => (
+          <input
+            {...props}
+            className={ui.input}
+            maxLength={200}
+            value={reference}
+            onChange={(event) => setReference(event.target.value)}
+          />
+        )}
+      </Field>
+      <Decide
+        lang={lang}
+        path={`/staff/orders/${order}/lift`}
+        done={() => setAsked(true)}
+        choices={[
+          {
+            label: t("Ask to lift it", "समाप्त करने का अनुरोध करें"),
+            body: { reference: reference.trim() },
+            disabled: !reference.trim(),
+          },
+        ]}
+      />
+    </details>
   );
 }
 

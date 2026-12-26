@@ -80,6 +80,45 @@ test("an order has three hours, removes the offer and keeps the evidence", async
   expect(await there(`held/${photos[0].id}`)).toBe(false);
 });
 
+test("a removal order blocks the property for every seller until two people lift it", async () => {
+  const seller = await t.signIn("Ordered owner");
+  const { offerId, propertyId } = await make.live(seller);
+  await seller.post(`/offers/${offerId}/close`, { reason: "withdrawn" });
+  const made = await one.post("/staff/orders", order("property", propertyId, { secret: true }));
+  const decision = { action: "removed", outcome: "Removed as the court asked" };
+  await two.post(`/staff/orders/${made.body.id}/decision`, decision);
+  expect(await make.statusOf(offerId)).toBe("removed");
+
+  const list = (who: Client) =>
+    who.post("/offers", {
+      publicPlace: "1",
+      intent: "sale",
+      sellerRole: "owner",
+      propertyId,
+      terms: make.SALE,
+    });
+  const refused = await list(seller);
+  expect(refused).toMatchObject({ status: 409, body: { code: "WRONG_STEP" } });
+  expect(JSON.stringify(refused.body)).not.toMatch(/order|court/i);
+  // One that was closed or a draft some other way is not opened again either.
+  await t.owner.query("update offer set status = 'closed' where id = $1", [offerId]);
+  expect((await seller.post(`/offers/${offerId}/reopen`)).body.code).toBe("WRONG_STEP");
+  await t.owner.query("update offer set status = 'draft' where id = $1", [offerId]);
+  expect((await seller.post(`/offers/${offerId}/submit`)).body.code).toBe("WRONG_STEP");
+
+  const lift = `/staff/orders/${made.body.id}/lift`;
+  const asked = await one.post(lift, { reference: "Case 40 of 2026", reason: "The court took it back" });
+  expect(asked.status).toBe(201);
+  const approval = `/staff/approvals/${asked.body.id}`;
+  expect((await two.post(approval, { decision: "approved" })).body.code).toBe("NOT_ALLOWED");
+  expect((await seller.post(`/offers/${offerId}/submit`)).body.code).toBe("WRONG_STEP");
+  expect((await admin.post(approval, { decision: "approved" })).status).toBe(200);
+  expect((await one.post(lift, { reference: "Case 41", reason: "Asked again" })).body.code).toBe("WRONG_STEP");
+  // Nothing came back by itself.
+  expect(await make.statusOf(offerId)).toBe("draft");
+  expect((await seller.post(`/offers/${offerId}/submit`)).status).toBe(200);
+});
+
 test("a hold keeps papers and contacts past their time, and a secret order tells nobody", async () => {
   const person = await t.signIn("Held person");
   const paper = await make.document(person);

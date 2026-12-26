@@ -206,7 +206,10 @@ async function authority(trx: Trx, offer: Loaded): Promise<Outcome> {
   if (offer.sellerRole !== "broker" || outcome.result !== "passed") return outcome;
 
   // A yes is worth something only from a person who proved to be the owner.
-  const owner = rows.find((row) => row.kind === "owner_consent" && row.result === "passed")?.grantedBy;
+  const owners = rows.flatMap((row) =>
+    row.kind === "owner_consent" && row.result === "passed" && !row.ended && row.grantedBy ? [row.grantedBy] : [],
+  );
+  if (!owners.length) return waiting("owner_title_needed");
   const title = await trx
     .selectFrom("authority")
     .innerJoin("offer", "offer.id", "authority.offerId")
@@ -215,16 +218,18 @@ async function authority(trx: Trx, offer: Loaded): Promise<Outcome> {
     .where("authority.revokedAt", "is", null)
     .where(sql<boolean>`coalesce(authority.expires_at > now(), true)`)
     .where("offer.propertyId", "=", offer.propertyId)
+    .where("offer.status", "!=", "removed")
     .where((eb) =>
       eb.or([
-        eb.and([eb("authority.offerId", "=", offer.id), owner ? eb("authority.grantedBy", "=", owner) : eb.lit(true)]),
-        eb.and([eb("offer.sellerRole", "=", "owner"), owner ? eb("offer.sellerId", "=", owner) : eb.lit(true)]),
+        eb.and([eb("authority.offerId", "=", offer.id), eb("authority.grantedBy", "in", owners)]),
+        eb.and([eb("offer.sellerRole", "=", "owner"), eb("offer.sellerId", "in", owners)]),
       ]),
     )
-    .select("authority.id")
+    .select("authority.expiresAt as until")
+    .orderBy(sql`authority.expires_at desc nulls first`)
     .limit(1)
     .executeTakeFirst();
-  return title ? outcome : waiting("owner_title_needed");
+  return title ? allOf([outcome, { ...passed, until: title.until }]) : waiting("owner_title_needed");
 }
 
 /** Which live checks the state wants for land, and how each one stands. */
@@ -442,12 +447,26 @@ export async function setStatus(trx: Trx, offerId: string, status: OfferStatus, 
       version: eb("version", "+", 1),
     }))
     .where("id", "=", offerId)
-    .returning(["propertyId", "sellerId", "pricePaise"])
+    .returning(["propertyId", "sellerId", "sellerRole", "pricePaise"])
     .executeTakeFirstOrThrow();
   await announce(trx, { type: "offer.changed", property: row.propertyId, data: { offerId, status } });
   await publicChanged(trx, [row.propertyId]);
+  // The offers of brokers can rest on the title of this owner.
+  if (status === "removed" && row.sellerRole === "owner") await evaluateBrokers(trx, row.propertyId);
   return row;
 }
+
+const evaluateBrokers = bySystem(async (trx: Trx, propertyId: string): Promise<void> => {
+  const rows = await trx
+    .selectFrom("offer")
+    .where("propertyId", "=", propertyId)
+    .where("sellerRole", "=", "broker")
+    .where("status", "in", ["checking", "live"])
+    .orderBy("id")
+    .select("id")
+    .execute();
+  for (const { id } of rows) await evaluateOffer(trx, id);
+});
 
 /** Two proven owners: new contact stops for everybody until staff have decided. */
 async function freeze(trx: Trx, offer: Loaded, owners: string[]) {

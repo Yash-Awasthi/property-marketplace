@@ -245,10 +245,8 @@ test("small plots cut from one survey number are held together", { timeout: 60_0
     offers.push((await make.live(seller, { property })).offerId);
   }
   const { rows } = await sql("select id::text, status::text from offer where id = any($1)", [offers]);
-  const held = rows.filter((row) => row.status === "checking").length;
-  expect([0, plots.length]).toContain(held);
-  const last = await reasonOf(offers.at(-1)!, "rera");
-  expect(held ? last.reason : last.result).toBe(held ? "many_small_plots" : "passed");
+  expect(rows.map((row) => row.status)).toEqual(plots.map(() => "checking"));
+  expect((await reasonOf(offers.at(-1)!, "rera")).reason).toBe("many_small_plots");
 });
 
 test("a claim without proof hides nothing", async () => {
@@ -295,6 +293,51 @@ test("a lost dispute removes the offer and names who decided", async () => {
     [rivalOfferId],
   );
   expect(rows).toEqual([{ actor: reviewer.id }]);
+});
+
+/** A broker names this owner, who says yes. Every other check of the offer passes. */
+async function brokerFor(owner: Awaited<ReturnType<Test["signIn"]>>, propertyId: string) {
+  const broker = await t.signIn("Broker of a loser");
+  const { offerId } = await make.live(broker, { role: "broker", propertyId });
+  await sql("delete from authority where offer_id = $1", [offerId]);
+  await broker.post(`/offers/${offerId}/authority`, { kind: "owner_consent", ownerContact: owner.phone });
+  const { items } = (await owner.get("/me/consent-requests")).body;
+  const asked = items.find((item: { offerId: string }) => item.offerId === offerId);
+  const said = await owner.post(`/me/consent-requests/${asked.id}`, { allow: true });
+  await make.evaluate(offerId);
+  return { offerId, said: said.body };
+}
+
+test("the title of a removed offer carries no broker", async () => {
+  const [reviewer] = await make.reviewers();
+  const { rivalOfferId, offerId, propertyId, rival } = await make.frozenProperty();
+  await make.decideCheck(rivalOfferId, "dispute", "failed", "The deed was cancelled in 2019");
+  await make.decideCheck(offerId, "dispute");
+  const lost = await brokerFor(rival, propertyId);
+  expect(lost.said).toEqual({ allowed: true, ownershipChecked: false });
+  expect(await make.statusOf(lost.offerId)).toBe("checking");
+
+  // An offer of a broker that already rests on the title goes with it.
+  const owner = await t.signIn("Owner with a broker");
+  const own = await make.live(owner);
+  const resting = await brokerFor(owner, own.propertyId);
+  expect(resting.said.ownershipChecked).toBe(true);
+  expect(await make.statusOf(resting.offerId)).toBe("live");
+  await reviewer.post(`/staff/offers/${own.offerId}/decision`, { action: "remove", reason: "Forged deed" });
+  expect(await make.statusOf(resting.offerId)).toBe("checking");
+});
+
+test("an ended consent hides no valid one, and a consent without a giver counts for nothing", async () => {
+  const broker = await t.signIn("Broker with two consents");
+  const { offerId } = await make.live(broker, { role: "broker" });
+  await sql(
+    `insert into authority (offer_id, kind, granted_by, result, checked_at, expires_at)
+     select $1, 'owner_consent', $2, 'passed', now(), now() - interval '1 hour'`,
+    [offerId, (await t.signIn("Earlier owner")).id],
+  );
+  expect(await make.evaluate(offerId)).toBe("live");
+  await sql("update authority set granted_by = null where offer_id = $1 and kind = 'owner_consent'", [offerId]);
+  expect(await make.evaluate(offerId)).toBe("checking");
 });
 
 test("a closed state and a restricted seller pause the offer, which comes back by itself", async () => {

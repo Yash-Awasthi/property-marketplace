@@ -134,6 +134,83 @@ test("an expired identity check hides the offer and the badge", async () => {
   expect((await seller.get(`/offers/${offerId}`)).body.status).toBe("live");
 });
 
+const project = async (reraNumber: string) => ({
+  ...(await make.home()),
+  type: "project",
+  bedrooms: undefined,
+  projectName: `Project ${reraNumber}`,
+  identity: { reraNumber },
+});
+
+test("each project ends with its own registration", async () => {
+  const builder = await t.signIn("Builder of two");
+  const first = await make.live(builder, { role: "builder", property: await project("PCGRERA010120000101") });
+  const second = await make.live(builder, { role: "builder", property: await project("PCGRERA010120000102") });
+  expect([first.status, second.status]).toEqual(["live", "live"]);
+  await t.owner.query(
+    "update verification set expires_at = now() - interval '1 minute' where account_id = $1 and reference = 'PCGRERA010120000101'",
+    [builder.id],
+  );
+  await clock.endOldChecks(make.worker);
+  expect((await state(first.offerId)).status).toBe("checking");
+  expect((await state(second.offerId)).status).toBe("live");
+});
+
+test("a registration of the office that a colleague renewed counts", async () => {
+  const broker = await t.signIn("Broker in an office");
+  const colleague = await t.signIn("Renewing colleague");
+  const { offerId } = await make.live(broker, { role: "broker" });
+  const { rows } = await t.owner.query(
+    "insert into organisation (name, kind, created_by) values ('Renewed Homes', 'broker', $1) returning id",
+    [broker.id],
+  );
+  const office = rows[0].id;
+  await t.owner.query("update offer set organisation_id = $2 where id = $1", [offerId, office]);
+  await t.owner.query(
+    `update verification set organisation_id = $2, expires_at = now() - interval '1 minute'
+     where account_id = $1 and kind = 'rera_agent'`,
+    [broker.id, office],
+  );
+  await t.owner.query(
+    `insert into verification (account_id, organisation_id, kind, provider, result, checked_at, reference, expires_at)
+     values ($1, $2, 'rera_agent', 'document_review', 'passed', now(), 'TEST-0001', now() + interval '1 year')`,
+    [colleague.id, office],
+  );
+  const { rows: before } = await t.owner.query("select version from offer where id = $1", [offerId]);
+  await clock.endOldChecks(make.worker);
+  expect((await state(offerId)).status).toBe("live");
+  const { rows: after } = await t.owner.query("select version from offer where id = $1", [offerId]);
+  expect(after).toEqual(before);
+});
+
+test("a power of attorney or an owner's title that ends takes the offer back, after a reminder", async () => {
+  const son = await t.signIn("Representative");
+  const helped = await make.live(son, { role: "representative" });
+  const broker = await t.signIn("Broker on a title");
+  const listed = await make.live(broker, { role: "broker" });
+  const end = async (when: string) => {
+    for (const [id, kind] of [
+      [helped.offerId, "power_of_attorney"],
+      [listed.offerId, "title"],
+    ]) {
+      await t.owner.query(
+        `update authority set expires_at = now() + interval '${when}' where offer_id = $1 and kind = $2`,
+        [id, kind],
+      );
+      await t.owner.query(
+        "update offer_check set expires_at = (select min(expires_at) from authority where offer_id = $1) where offer_id = $1 and kind = 'authority'",
+        [id],
+      );
+    }
+    await clock.checkLandAppointments(make.worker);
+  };
+  await end("10 days");
+  for (const who of [son, broker]) expect(await notices(who)).toContain("check_ends_soon");
+  for (const { offerId } of [helped, listed]) expect((await state(offerId)).status).toBe("live");
+  await end("-1 minute");
+  for (const { offerId } of [helped, listed]) expect((await state(offerId)).status).toBe("checking");
+});
+
 test("a late report reaches an administrator once", async () => {
   const { number } = (
     await t.client().post("/complaints", { category: "service", subjectType: "service", description: "No reply yet" })

@@ -78,6 +78,16 @@ test("a colleague is restricted only by two administrators, and enough administr
   expect(await statusOf(helper.id)).toBe("restricted");
   expect((await helper.get("/staff/access")).status).not.toBe(200);
 
+  const restore = (who: typeof one) =>
+    who.post(`/staff/accounts/${helper.id}/action`, { action: "restore", reason: "It was a mistake" });
+  expect((await restore(one)).body.code).toBe("NOT_ALLOWED");
+  const back = await restore(a);
+  expect(back.body.action).toBe("account.restore");
+  expect(await statusOf(helper.id)).toBe("restricted");
+  expect((await approve(a, back.body.id)).body.code).toBe("SECOND_PERSON");
+  expect((await approve(b, back.body.id)).status).toBe(200);
+  expect(await statusOf(helper.id)).toBe("active");
+
   // Two requests at once must not leave fewer than two administrators.
   const first = await restrict(a, c.id);
   const second = await restrict(a, b.id);

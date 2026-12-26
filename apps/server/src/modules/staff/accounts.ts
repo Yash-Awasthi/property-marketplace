@@ -94,15 +94,18 @@ export function accounts(app: FastifyInstance) {
       if (body.action === "suspend") return askSecondPerson(trx, person, "account.suspend", "account", id, body.reason);
 
       const change = { actor: person.id, reason: body.reason };
+      const roles = await staffRoles(trx, id);
+      // A restriction takes staff access away at once, so no reviewer decides alone about a colleague.
+      if (roles.length && !person.roles.includes("admin")) throw new AppError("NOT_ALLOWED");
       if (body.action === "restore") {
+        if (roles.length && account.status === "restricted") {
+          return askSecondPerson(trx, person, "account.restore", "account", id, body.reason);
+        }
         if (!(await lift(trx, id, change))) throw new AppError("WRONG_STEP");
         return { status: "active" };
       }
       if (account.status === "active") {
-        const roles = await staffRoles(trx, id);
         if (roles.length) {
-          // A restriction takes staff access away at once, so no reviewer decides alone that a colleague loses it.
-          if (!person.roles.includes("admin")) throw new AppError("NOT_ALLOWED");
           if (roles.includes("admin")) await keepEnoughAdmins(trx, id);
           return askSecondPerson(trx, person, "account.restrict", "account", id, body.reason);
         }

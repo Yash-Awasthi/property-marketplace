@@ -4,7 +4,8 @@ import { evaluateOffer } from "../publishing.ts";
 import { settings } from "../settings.ts";
 import { BATCH } from "./shared.ts";
 
-const LAND_CHECKS = ["live_video", "site_visit"] as const;
+/** Checks with an end of their own for each offer. That of a broker's authority is also the end of the owner's title. */
+const ENDING = ["live_video", "site_visit", "authority"] as const;
 const soon = sql<Date>`now() + interval '3 hours'`;
 
 /** Reminds both sides of an accepted live check. */
@@ -51,7 +52,7 @@ async function warnEndingChecks(db: Db): Promise<void> {
   const rows = await db
     .selectFrom("offerCheck")
     .innerJoin("offer", "offer.id", "offerCheck.offerId")
-    .where("offerCheck.kind", "in", LAND_CHECKS)
+    .where("offerCheck.kind", "in", ENDING)
     .where("offerCheck.result", "=", "passed")
     .where("offerCheck.expiresAt", ">", now)
     .where("offerCheck.expiresAt", "<", sql<Date>`now() + make_interval(days => ${settings.checkReminderDays})`)
@@ -74,12 +75,12 @@ async function warnEndingChecks(db: Db): Promise<void> {
   }
 }
 
-/** Hides land whose live check has ended. */
-async function endLandChecks(db: Db): Promise<void> {
+/** Hides offers whose live check or authority has ended. */
+async function endOfferChecks(db: Db): Promise<void> {
   const rows = await db
     .selectFrom("offerCheck")
     .innerJoin("offer", "offer.id", "offerCheck.offerId")
-    .where("offerCheck.kind", "in", LAND_CHECKS)
+    .where("offerCheck.kind", "in", ENDING)
     .where("offerCheck.result", "=", "passed")
     .where("offerCheck.expiresAt", "<=", now)
     .where("offer.status", "=", "live")
@@ -93,5 +94,5 @@ async function endLandChecks(db: Db): Promise<void> {
 export async function checkLandAppointments(db: Db): Promise<void> {
   await remindAppointments(db);
   await warnEndingChecks(db);
-  await endLandChecks(db);
+  await endOfferChecks(db);
 }

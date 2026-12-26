@@ -1,5 +1,7 @@
 "use client";
 
+import { useState } from "react";
+import { Field } from "@/components/forms";
 import ui from "@/components/ui.module.css";
 import { useLoad } from "@/components/use";
 import type { Language } from "@/lib/site";
@@ -12,6 +14,8 @@ export function AuthorityRow({ lang, row, done }: { lang: Language; row: Row; do
   const t = pick(lang);
   const passFail = passFailChoices(t);
   const consent = row.kind === "owner_consent";
+  const attorney = row.kind === "power_of_attorney";
+  const [expiresOn, setExpiresOn] = useState("");
   const { data } = useLoad<{ ownerTitlePassed: boolean | null }>(consent ? `/staff/authority/${row.id}` : null);
   const early = consent && data?.ownerTitlePassed === false;
   return (
@@ -35,15 +39,42 @@ export function AuthorityRow({ lang, row, done }: { lang: Language; row: Row; do
           )}
         </p>
       )}
+      {(attorney || row.kind === "title") && (
+        <Field
+          label={t("Ends on", "अंतिम तारीख")}
+          help={
+            attorney
+              ? t("The last day of the power of attorney", "मुख्तारनामे का आखिरी दिन")
+              : t("Only if the paper names an end, as a lease does", "केवल तब, जब कागज़ में अंतिम तारीख हो, जैसे पट्टे में")
+          }
+        >
+          {(field) => (
+            <input
+              {...field}
+              className={ui.input}
+              type="date"
+              value={expiresOn}
+              onChange={(event) => setExpiresOn(event.target.value)}
+            />
+          )}
+        </Field>
+      )}
       <Decide
         lang={lang}
         path={`/staff/authority/${row.id}/decision`}
         done={done}
-        choices={passFail.map((choice) => ({
-          ...choice,
-          disabled: early && choice.body.result === "passed",
-          body: { ...choice.body, ...(row.documentId && { documentId: row.documentId }) },
-        }))}
+        choices={passFail.map((choice) => {
+          const passing = choice.body.result === "passed";
+          return {
+            ...choice,
+            disabled: passing && (early || (attorney && !expiresOn)),
+            body: {
+              ...choice.body,
+              ...(row.documentId && { documentId: row.documentId }),
+              ...(passing && expiresOn && { expiresOn }),
+            },
+          };
+        })}
       />
     </>
   );

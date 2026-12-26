@@ -13,6 +13,7 @@ import { setStatus } from "../publishing.ts";
 import { recordSecurity } from "../security.ts";
 import { settings } from "../settings.ts";
 import { type AfterCommit, keepForOrder } from "../take-down.ts";
+import { askSecondPerson } from "./staff.ts";
 
 const SECURITY_PAGE = 200;
 const reason = z.string().trim().min(5).max(2000);
@@ -222,7 +223,7 @@ export async function duties(app: FastifyInstance) {
           const offers = await trx
             .selectFrom("offer")
             .where(order.subjectType === "offer" ? "id" : "propertyId", "=", subject)
-            .where("status", "in", ["draft", "checking", "live", "paused"])
+            .where("status", "!=", "removed")
             .select(["id", "sellerId"])
             .orderBy("id")
             .execute();
@@ -249,6 +250,31 @@ export async function duties(app: FastifyInstance) {
     });
     await moveFiles();
     return decided;
+  });
+
+  /** What it removed stays away until an administrator approves this. Nothing comes back by itself. */
+  app.post("/staff/orders/:id/lift", async (request, reply) => {
+    staff(request, "reviewer");
+    const { id } = idParam.parse(request.params);
+    const body = z.strictObject({ reference: z.string().trim().min(1).max(200), reason }).parse(request.body);
+    const asked = await change(request, async (trx, person) => {
+      const order = await openOrder(trx, id);
+      if (await isAbout(trx, person, order)) throw new AppError("NOT_ALLOWED");
+      if (order.action !== "removed" || order.liftedAt) throw new AppError("WRONG_STEP");
+      const waiting = await trx
+        .selectFrom("staffApproval")
+        .where("action", "=", "order.lift")
+        .where("subjectId", "=", id)
+        .where("decision", "is", null)
+        .where("endsAt", ">", now)
+        .select("id")
+        .executeTakeFirst();
+      if (waiting) throw new AppError("WRONG_STEP");
+      await trx.updateTable("legalOrder").set({ liftReference: body.reference }).where("id", "=", id).execute();
+      // The administrator reads the reason, so it names the new order.
+      return askSecondPerson(trx, person, "order.lift", "order", id, `${body.reference}: ${body.reason}`);
+    });
+    return reply.status(201).send(asked);
   });
 
   app.post("/staff/orders/:id/holds", async (request, reply) => {

@@ -432,6 +432,9 @@ export interface LegalOrder {
   escalatedAt: Timestamp | null;
   id: Generated<string>;
   kind: string;
+  liftedAt: Timestamp | null;
+  liftedBy: string | null;
+  liftReference: string | null;
   number: Generated<number>;
   outcome: string | null;
   receivedAt: Timestamp;

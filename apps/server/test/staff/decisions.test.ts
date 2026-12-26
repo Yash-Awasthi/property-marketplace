@@ -82,6 +82,28 @@ test("every pass has an end date", async () => {
   );
 });
 
+test("a power of attorney needs its last day, and a title may have one", async () => {
+  const [reviewer] = await make.reviewers();
+  const seller = await t.signIn("Attorney");
+  const made = await seller.post("/offers", {
+    publicPlace: "1",
+    intent: "sale",
+    sellerRole: "representative",
+    property: await make.home(),
+  });
+  const paper = async (kind: string) => (await make.paper(seller, made.body.id, kind)).id;
+  const decide = (id: string, expiresOn?: string) =>
+    reviewer.post(`/staff/authority/${id}/decision`, { ...PASS, ...(expiresOn && { expiresOn }) });
+  const attorney = await paper("power_of_attorney");
+  expect((await decide(attorney)).body.problems.expiresOn.code).toBe("needed");
+  expect((await decide(attorney, day(-2))).body.problems.expiresOn.code).toBe("time_past");
+  expect((await decide(attorney, day(90))).status).toBe(200);
+  expect((await row("authority", attorney)).expires_at).not.toBeNull();
+  const title = await paper("title");
+  expect((await decide(title)).status).toBe(200);
+  expect((await row("authority", title)).expires_at).toBeNull();
+});
+
 test("a revoked identity takes both live offers out of view", async () => {
   const [reviewer] = await make.reviewers();
   const seller = await t.signIn("Forger");

@@ -258,6 +258,14 @@ const TEXTS: Record<string, [english: string, hindi: string]> = {
     "Staff: one person opened many private chats or papers in an hour. Look at the security log.",
     "कर्मचारी: एक व्यक्ति ने एक घंटे में कई निजी चैट या कागज़ खोले। सुरक्षा लॉग देखें।",
   ],
+  staff_warned: [
+    "Staff: a colleague has several confirmed warnings about payments. An administrator decides what follows.",
+    "कर्मचारी: एक सहकर्मी पर भुगतान की कई पक्की चेतावनियाँ हैं। आगे क्या हो, प्रशासक तय करेंगे।",
+  ],
+  work_set_aside: [
+    "Staff: something failed three times and was set aside. A person has to look at it.",
+    "कर्मचारी: एक काम तीन बार पूरा नहीं हुआ और अलग रख दिया गया। किसी को देखना है।",
+  ],
   job_late: ["Staff: a scheduled job is late.", "कर्मचारी: एक तय काम देर से चल रहा है।"],
   data_incident: ["Important: a security notice about your account.", "ज़रूरी: आपके खाते के बारे में सुरक्षा सूचना।"],
 };

@@ -1,7 +1,7 @@
 import { asSystem, bySystem } from "./acting.ts";
 import { audit } from "./audit.ts";
 import { asAccount, type Db, sql, type Trx } from "./db.ts";
-import { notify } from "./notify.ts";
+import { notify, tellAdmins } from "./notify.ts";
 import { evaluateSeller } from "./publishing.ts";
 import { settings } from "./settings.ts";
 
@@ -109,6 +109,18 @@ export async function restrictForWarnings(db: Db, complaintNumber: number): Prom
     if (confirmed < settings.restriction.warnings) return;
     const found = await trx.selectFrom("account").where("id", "=", sender).select("status").executeTakeFirst();
     if (found?.status !== "active") return;
+    // About a colleague only administrators decide.
+    const staff = await trx
+      .selectFrom("accountRole")
+      .where("accountId", "=", sender)
+      .where("role", "in", ["reviewer", "support", "admin"])
+      .select("role")
+      .limit(1)
+      .executeTakeFirst();
+    if (staff) {
+      const key = `staff-warned:${sender}:${report.subjectId}`;
+      return tellAdmins(trx, "staff_warned", key, { accountId: sender }, sender);
+    }
     await restrict(trx, sender, {
       actor: report.decidedBy!,
       reason: "payment_requests",

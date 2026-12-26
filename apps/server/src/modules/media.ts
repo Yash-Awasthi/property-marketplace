@@ -721,18 +721,13 @@ export async function media(app: FastifyInstance) {
         .where("kind", "=", body.kind)
         .where(sql<boolean>`organisation_id is not distinct from ${organisationId}::uuid`)
         .where("result", "=", "pending")
-        .select(["id", "documentId", "level", "note", "supplierReference"])
+        .select(["id", "documentId", "reference", "level", "note", "supplierReference"])
         .forUpdate()
         .executeTakeFirst();
-      if (waiting?.documentId === document.id) {
-        await trx
-          .updateTable("verification")
-          .set({ reference: body.reference ?? null })
-          .where("id", "=", waiting.id)
-          .execute();
+      if (waiting?.documentId === document.id && waiting.reference === (body.reference ?? null)) {
         return { id: waiting.id, kind: body.kind, result: "pending" };
       }
-      // Another paper is another case: a decision on the old one must not pass the new one.
+      // Another paper or number is another case: a decision on the old one must not pass the new one.
       if (waiting) {
         await trx
           .updateTable("verification")

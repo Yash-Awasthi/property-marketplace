@@ -5,6 +5,7 @@ import { keepFacts } from "../../facts.ts";
 import type { Person } from "../../http.ts";
 import { checkProject, joinOrCreate, type PropertyInput } from "../../matching.ts";
 import { officeFor } from "../../office.ts";
+import { refuseOrdered } from "../../removal-orders.ts";
 import { settings } from "../../settings.ts";
 import { visibility } from "../../visibility.ts";
 import { OPEN, type terms } from "./shared.ts";
@@ -57,6 +58,15 @@ export async function saveOffer(trx: Trx, person: Person, yes: ReturnType<typeof
   if (property) target = await joinOrCreate(trx, person, property, different);
   else if (!(await mayJoin(trx, person, listing.propertyId!))) throw new AppError("NOT_FOUND");
   else if (listing.projectId) await checkProject(trx, listing.propertyId!, listing.projectId);
+  // An order about a removed offer of this seller holds against a new one for the same place too.
+  const removed = await trx
+    .selectFrom("offer")
+    .where("propertyId", "=", target.propertyId)
+    .where("sellerId", "=", person.id)
+    .where("status", "=", "removed")
+    .select("id")
+    .execute();
+  await refuseOrdered(trx, [target.propertyId, ...removed.map(({ id }) => id)]);
   await lock(trx, `offer|${target.propertyId}|${person.id}|${intent}`);
   const already = await trx
     .selectFrom("offer")
