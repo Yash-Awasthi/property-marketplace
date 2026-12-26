@@ -14,7 +14,7 @@ import { pageData } from "@/lib/page-data";
 import { propertyPath } from "@/lib/paths";
 import { load, loadOrNull } from "@/lib/server-api";
 import { isLanguage, type Language, SITE_CENTER } from "@/lib/site";
-import { factValue, pick, ROLES, roleName, TYPES, typeName } from "@/lib/text";
+import { factValue, pick, ROLES, roleName, TYPES, typeChoices, typeName } from "@/lib/text";
 import type { Locality, SearchReply } from "@/lib/types";
 import { Facets } from "./facets";
 import { FilterToggle, KeptLink, SaveSearch, SearchMap } from "./parts";
@@ -485,8 +485,8 @@ export default async function Search({ params, searchParams }: PageProps<"/[lang
               <select {...field} defaultValue={chosen.type ?? "any"}>
                 {options(
                   [
-                    ["any", search.types.any],
-                    ...Object.keys(TYPES).map((type) => [type, typeName(lang, type)]),
+                    ["any", search.anyType],
+                    ...typeChoices(lang),
                     // Words may name two kinds, such as "flat or house".
                     ...(chosen.type?.includes(",") ? [[chosen.type, types(chosen.type)]] : []),
                   ] as [string, string][],

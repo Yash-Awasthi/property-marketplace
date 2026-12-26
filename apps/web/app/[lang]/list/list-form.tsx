@@ -12,7 +12,7 @@ import { ApiError, api, looksSignedIn } from "@/lib/api";
 import { area, latin } from "@/lib/format";
 import { FACTS, factsOf, NUMBERS, OPTIONS, YES_NO } from "@/lib/listing-facts";
 import type { Language } from "@/lib/site";
-import { factName, factValue, pick, ROLES, roleName, TYPES, typeName } from "@/lib/text";
+import { factName, factValue, pick, ROLES, roleName, typeChoices } from "@/lib/text";
 import type { Intent, Locality } from "@/lib/types";
 import { PinStep } from "./pin-step";
 import { ProjectPick } from "./project-pick";
@@ -240,7 +240,7 @@ export function ListForm({ lang }: { lang: Language }) {
           <Choices
             label={t("Type", "प्रकार")}
             value={form.type}
-            options={Object.keys(TYPES).map((key) => [key, typeName(lang, key)] as const)}
+            options={typeChoices(lang)}
             onChange={(type) =>
               change({ type, details: {}, identity: {}, boundary: [], projectName: "", bedrooms: "" })
             }
