@@ -8,7 +8,8 @@ export type AccountState = "active" | "restricted" | "leaving" | "suspended";
 /**
  * Who may still use a route. Each step lets in one more state than the one before:
  * active, restricted, leaving, and a banned person in a session for the appeal.
- * "anyone" needs no account, so a banned person is only a visitor there.
+ * "anyone" needs no account, so a banned person is only a visitor there: their session for the appeal
+ * is refused with APPEAL_ONLY.
  */
 export type Who = "active" | "restricted" | "leaving" | "appeal" | "anyone";
 
@@ -40,6 +41,7 @@ const TABLE: Record<Who, string[]> = {
     "POST /offers/:id/appeal",
     "POST /complaints/:number/appeal",
     "DELETE /auth/sessions/:id",
+    "DELETE /me/push-subscriptions",
     "POST /auth/fresh/codes",
     "POST /auth/fresh",
     "POST /auth/fresh/passkey/new",

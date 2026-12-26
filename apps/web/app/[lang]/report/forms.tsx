@@ -7,6 +7,7 @@ import ui from "@/components/ui.module.css";
 import { signInPath, useAction, useKept, useLoad } from "@/components/use";
 import { api, looksSignedIn } from "@/lib/api";
 import { day, dayTime, latin } from "@/lib/format";
+import { signOut } from "@/lib/push";
 import { type Language, SITE_NAME } from "@/lib/site";
 import { CATEGORIES, categoryName, pick, restrictionReason, statusName } from "@/lib/text";
 import type { Me } from "@/lib/types";
@@ -389,7 +390,7 @@ export function AppealPanel({ lang }: { lang: Language }) {
   );
   const download = () => run(async () => save("my-data.json", JSON.stringify(await api("/me/data"), null, 2)));
   const leave = async () => {
-    if (await run(() => api("/auth/sessions/current", { method: "DELETE" }).then(() => true)))
+    if (await run(() => signOut().then(() => true)))
       location.assign(`/${lang}`);
   };
 

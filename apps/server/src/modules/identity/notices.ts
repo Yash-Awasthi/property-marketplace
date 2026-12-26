@@ -83,7 +83,11 @@ export function notices(app: FastifyInstance) {
         choices: z
           .array(z.object({ topic: z.enum(TOPICS), channel: z.enum(CHANNELS), enabled: z.boolean() }))
           .min(1)
-          .max(TOPICS.length * CHANNELS.length),
+          .max(TOPICS.length * CHANNELS.length)
+          .refine(
+            (all) => new Set(all.map(({ topic, channel }) => `${topic}:${channel}`)).size === all.length,
+            "Name each choice once",
+          ),
       })
       .parse(request.body);
     if (choices.some((choice) => choice.topic === "security" && choice.channel === "site" && !choice.enabled)) {

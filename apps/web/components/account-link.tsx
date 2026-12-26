@@ -26,6 +26,10 @@ export function AccountState({ lang, children }: { lang: Language; children: Rea
   const [seen, setSeen] = useState({ signedIn: false, onNotices: false });
   useEffect(() => setSeen({ signedIn: looksSignedIn(), onNotices: location.pathname === `/${lang}/account` }), [lang]);
   const me = useLoad<Me>(seen.signedIn ? "/me" : null);
+  const id = me.data?.id;
+  useEffect(() => {
+    if (id && "Notification" in window) void import("@/lib/push").then(({ keepPush }) => keepPush(id));
+  }, [id]);
   // The page of notices marks all of them read, so a number there would be out of date at once.
   const notices = useLoad<{ unread: number }>(seen.signedIn && !seen.onNotices ? "/me/notifications" : null);
   return (

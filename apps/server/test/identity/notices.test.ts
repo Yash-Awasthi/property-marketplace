@@ -1,4 +1,6 @@
 import { afterAll, beforeAll, expect, test } from "vitest";
+import { env } from "../../src/env.ts";
+import { SESSION_COOKIE } from "../../src/http.ts";
 import { startTest, type Test } from "../help.ts";
 
 let t: Test;
@@ -83,6 +85,41 @@ test("the eleventh browser takes the place of the oldest", async () => {
   expect((await add(11)).status).toBe(204);
   const { rows } = await t.owner.query("select endpoint from push_subscription where account_id = $1", [person.id]);
   expect(rows.map((row) => row.endpoint).sort()).toEqual([1, 3, 4, 5, 6, 7, 8, 9, 10, 11].map(endpoint).sort());
+});
+
+test("a browser belongs to the session that registered it last, until it is taken back", async () => {
+  const [one, two] = [await t.signIn("First here"), await t.signIn("Second here")];
+  const body = { endpoint: "https://fcm.googleapis.com/fcm/send/shared", keys: { p256dh: "a", auth: "b" } };
+  const kept = async () =>
+    (
+      await t.owner.query(
+        `select p.account_id, s.account_id as session_of from push_subscription p join session s on s.id = p.session_id
+         where p.endpoint = $1`,
+        [body.endpoint],
+      )
+    ).rows;
+  expect((await one.post("/me/push-subscriptions", body)).status).toBe(204);
+  expect((await two.post("/me/push-subscriptions", body)).status).toBe(204);
+  expect(await kept()).toEqual([{ account_id: two.id, session_of: two.id }]);
+  const back = (who: typeof one) =>
+    t.app.inject({
+      method: "DELETE",
+      url: "/v1/me/push-subscriptions",
+      headers: { origin: env.SITE_URL, cookie: `${SESSION_COOKIE}=${who.cookie}`, "idempotency-key": crypto.randomUUID() },
+      payload: { endpoint: body.endpoint },
+    });
+  // Another account cannot take it away.
+  expect((await back(one)).statusCode).toBe(204);
+  expect(await kept()).toHaveLength(1);
+  expect((await back(two)).statusCode).toBe(204);
+  expect(await kept()).toEqual([]);
+});
+
+test("the same choice twice in one request is refused", async () => {
+  const person = await t.signIn("Repeats");
+  const choice = { topic: "messages", channel: "browser", enabled: false };
+  const reply = await person.put("/me/notification-choices", { choices: [choice, { ...choice, enabled: true }] });
+  expect(reply.status).toBe(400);
 });
 
 test("notices can go only to real browser services", async () => {

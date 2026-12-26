@@ -24,9 +24,11 @@ export function push(app: FastifyInstance) {
       await asSystem(() =>
         trx
           .insertInto("pushSubscription")
-          .values({ endpoint: body.endpoint, accountId: person.id, keys })
+          .values({ endpoint: body.endpoint, accountId: person.id, sessionId: person.sessionId, keys })
           .onConflict((conflict) =>
-            conflict.column("endpoint").doUpdateSet({ accountId: person.id, keys, createdAt: now }),
+            conflict
+              .column("endpoint")
+              .doUpdateSet({ accountId: person.id, sessionId: person.sessionId, keys, createdAt: now }),
           )
           .execute(),
       );
@@ -47,6 +49,19 @@ export function push(app: FastifyInstance) {
           )
           .execute();
       }
+    });
+    return reply.status(204).send();
+  });
+
+  /** The browser no longer wants notices, or its person signs out. */
+  app.delete("/me/push-subscriptions", async (request, reply) => {
+    const { endpoint } = z.object({ endpoint: z.string().max(1000) }).parse(request.body);
+    await change(request, async (trx, person) => {
+      await trx
+        .deleteFrom("pushSubscription")
+        .where("endpoint", "=", endpoint)
+        .where("accountId", "=", person.id)
+        .execute();
     });
     return reply.status(204).send();
   });

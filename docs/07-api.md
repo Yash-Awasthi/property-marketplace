@@ -67,7 +67,8 @@ Status: draft 2, 24 December 2026. Matches the code in `apps/server/src/modules`
 | GET `/features` | Anyone | Which optional parts are on, and the public key for browser notices |
 | GET `/me/invoices/{id}/document` | Signed in | Tax invoice of a payment with its credit notes, as a page to print |
 | GET `/me/invoices` | Signed in | Own payments, invoices and refunds |
-| POST `/me/push-subscriptions` | Signed in | Allow notices in this browser |
+| DELETE `/me/push-subscriptions` | Signed in | No more notices in this browser. Signing out sends it first |
+| POST `/me/push-subscriptions` | Signed in | Allow notices in this browser. They end with the session |
 | GET `/me/referrals` | Signed in | Own requests to lawyers and surveyors, with their answers |
 | GET `/me/subscriptions` | Signed in | Own plans and their payments |
 | POST `/page-faults` | Anyone | The website says that a browser had a fault. It is only counted |

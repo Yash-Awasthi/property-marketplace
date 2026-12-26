@@ -21,6 +21,44 @@ export async function pushState(): Promise<PushState> {
   return (await registration?.pushManager.getSubscription()) ? "on" : "off";
 }
 
+const current = async () => (await navigator.serviceWorker?.getRegistration())?.pushManager?.getSubscription();
+const send = (subscription: PushSubscription) => {
+  const { endpoint, keys } = subscription.toJSON();
+  return api("/me/push-subscriptions", { method: "POST", body: { endpoint, keys } });
+};
+
+const KEPT = "push-kept";
+/** A new session has to name this browser again. */
+export const forgetPush = () => {
+  try {
+    sessionStorage.removeItem(KEPT);
+  } catch {}
+};
+
+/** Notices belong to a session, so a browser that allowed them says so again, once in each tab. */
+export async function keepPush(accountId: string): Promise<void> {
+  try {
+    if (Notification.permission !== "granted" || sessionStorage.getItem(KEPT) === accountId) return;
+    const subscription = await current();
+    if (!subscription) return;
+    await send(subscription);
+    sessionStorage.setItem(KEPT, accountId);
+  } catch {}
+}
+
+/** Notices end with the session. A fault with them never stops the signing out. */
+export async function signOut(): Promise<void> {
+  const subscription = await current().catch(() => null);
+  if (subscription) {
+    await api("/me/push-subscriptions", { method: "DELETE", body: { endpoint: subscription.endpoint } }).catch(
+      () => {},
+    );
+  }
+  await api("/auth/sessions/current", { method: "DELETE" });
+  forgetPush();
+  await subscription?.unsubscribe().catch(() => {});
+}
+
 /** Call it from a click, because browsers ask only then. */
 export async function allowPush(pushKey: string): Promise<PushState> {
   if ((await Notification.requestPermission()) !== "granted") return "refused";
@@ -31,8 +69,7 @@ export async function allowPush(pushKey: string): Promise<PushState> {
       userVisibleOnly: true,
       applicationServerKey: pushKey,
     });
-    const { endpoint, keys } = subscription.toJSON();
-    await api("/me/push-subscriptions", { method: "POST", body: { endpoint, keys } });
+    await send(subscription);
     return "on";
   } catch (problem) {
     if (problem instanceof ApiError) throw problem;

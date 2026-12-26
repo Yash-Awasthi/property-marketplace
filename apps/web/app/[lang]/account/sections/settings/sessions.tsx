@@ -4,7 +4,9 @@ import { Badge, Problem, Waiting } from "@/components/forms";
 import ui from "@/components/ui.module.css";
 import { useAction, useLoad } from "@/components/use";
 import { api } from "@/lib/api";
+import { deviceName } from "@/lib/device";
 import { day } from "@/lib/format";
+import { signOut } from "@/lib/push";
 import type { Language } from "@/lib/site";
 import { pick } from "@/lib/text";
 
@@ -20,17 +22,14 @@ export function Sessions({ lang }: { lang: Language }) {
   const { busy, error, run } = useAction();
   const end = (id: string) =>
     run(async () => {
-      await api(`/auth/sessions/${id}`, { method: "DELETE" });
-      if (id === "current") location.assign(`/${lang}`);
-      else reload();
+      if (id === "current") {
+        await signOut();
+        location.assign(`/${lang}`);
+      } else {
+        await api(`/auth/sessions/${id}`, { method: "DELETE" });
+        reload();
+      }
     });
-  const short = (device: string | null) =>
-    [
-      /Edg|Chrome|Firefox|Safari/.exec(device ?? "")?.[0],
-      /Android|iPhone|iPad|Windows|Mac OS|Linux/.exec(device ?? "")?.[0],
-    ]
-      .filter(Boolean)
-      .join(", ") || t("Unknown device", "अनजान उपकरण");
   return (
     <section className={ui.section}>
       <h2>{t("Where you are signed in", "आप कहाँ साइन इन हैं")}</h2>
@@ -41,7 +40,7 @@ export function Sessions({ lang }: { lang: Language }) {
           <li key={item.id}>
             <div className={`${ui.row} ${ui.between}`}>
               <span>
-                {short(item.device)}, {day(item.createdAt, lang)}{" "}
+                {deviceName(item.device) || t("Unknown device", "अनजान उपकरण")}, {day(item.createdAt, lang)}{" "}
                 {item.current && <Badge tone="good">{t("This one", "यही")}</Badge>}
               </span>
               <button

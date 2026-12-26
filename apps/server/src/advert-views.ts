@@ -39,7 +39,7 @@ async function chooseAdvert(
   const { from, where, localities = null } = matching;
   const { rows } = await sql<Found>`
     select c.id, p.id as property_id, o.price_paise, p.typed_address,
-      coalesce((select g.name from organisation g where g.id = o.organisation_id), a.display_name) as advertiser
+      coalesce(office_name(o.organisation_id), a.display_name) as advertiser
     from ${from} join campaign c on c.offer_id = o.id join account a on a.id = c.account_id
     where ${where} and ${hasRoom} and ${registered}
       and (${localities}::text[] is null or c.area -> 'localities' ?| ${localities}::text[])

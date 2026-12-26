@@ -115,7 +115,15 @@ test("calls need permission, proof of who calls and a waking hour", async () => 
   const consent = (who: Client, agree: boolean) => who.put(`/calls/${made.body.id}/recording-consent`, { agree });
   expect((await consent(buyer, true)).body.recording).toBe(false);
   expect((await consent(seller, true)).body.recording).toBe(true);
+  // Whoever has used up their messages can still take the yes back.
+  await t.owner.query(
+    `insert into rate_limit (bucket, hits, resets_at) values ($1, 100000, now() + interval '1 minute')
+     on conflict (bucket) do update set hits = 100000`,
+    [`message:${buyer.id}`],
+  );
+  expect((await consent(buyer, true)).status).toBe(429);
   expect((await consent(buyer, false)).body.recording).toBe(false);
+  await t.owner.query("delete from rate_limit where bucket = $1", [`message:${buyer.id}`]);
   const { rows } = await t.owner.query("select stopped_at from recording where call_id = $1", [made.body.id]);
   expect(rows[0].stopped_at).toBeTruthy();
 
