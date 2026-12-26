@@ -362,6 +362,12 @@ test("files the database names and nobody has are listed, and the result is note
     "insert into document (account_id, kind, storage_key, state) values ($1, 'title', 'private/lost', 'ready') returning id",
     [accountId],
   );
+  await ask(
+    source,
+    `insert into listing_import (account_id, file_name, file_hash, rows_total, archive_key, archive_ready)
+     values ($1, 'a.csv', 'a', 1, 'private/imports/lost', true), ($1, 'b.csv', 'b', 1, 'private/imports/waits', false)`,
+    [accountId],
+  );
   // Kept for an open case after the account was deleted.
   const [kept] = await ask(
     source,
@@ -377,6 +383,8 @@ test("files the database names and nobody has are listed, and the result is note
   );
   const made = await run();
   expect(made.missing).toContain("private/lost");
+  expect(made.missing).toContain("private/imports/lost");
+  expect(made.missing).not.toContain("private/imports/waits");
   expect(made.missing).toContain(`public/${kept.id}/480.webp`);
   expect(made.missing).not.toContain("private/deed");
   const good = await noted();
@@ -400,6 +408,7 @@ test("files the database names and nobody has are listed, and the result is note
   expect(failed).toMatchObject({ error: "the disk is gone", details: { id: made.id, result: "failed" } });
   await expect(stat(join(files, MARKER))).rejects.toThrow();
   await ask(source, "delete from document where id = $1", [lost.id]);
+  await ask(source, "delete from listing_import");
   await ask(source, "delete from media where id = $1", [kept.id]);
 });
 
