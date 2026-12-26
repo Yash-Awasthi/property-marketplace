@@ -208,6 +208,8 @@ test("the seller cannot take away a mark for editing that we set", async () => {
   const id = await make.photo(seller, offerId);
   await t.owner.query("update media set altered = true, altered_found = true where id = $1", [id]);
   expect((await seller.patch(`/media/${id}`, { altered: false })).body.altered).toBe(true);
+  const plain = await make.photo(seller, offerId);
+  expect((await seller.patch(`/media/${plain}`, {})).status).toBe(400);
 });
 
 test("a phone number in the label of a photo takes the listing out of public view", async () => {

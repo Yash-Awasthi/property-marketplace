@@ -1,6 +1,7 @@
+import { readdir } from "node:fs/promises";
 import { deflateRawSync } from "node:zlib";
 import { afterAll, beforeAll, expect, test } from "vitest";
-import { replace } from "../src/files.ts";
+import { pathOf, replace } from "../src/files.ts";
 import { runImports } from "../src/modules/bulk-import.ts";
 import { processMedia } from "../src/processing.ts";
 import { settings } from "../src/settings.ts";
@@ -384,6 +385,39 @@ test("a harmful archive is refused and removed", async () => {
   await run();
   expect((await seen(who, id)).rows[0]).toMatchObject({ state: "refused", problems: [{ code: "archive" }] });
   expect(await offersOf(who)).toBe(0);
+});
+
+test("two pictures whose names differ only in capitals are no single picture", async () => {
+  const who = await t.signIn("Same names");
+  const { id } = (await send(who, csv([await home({ pictures: "Front.jpg" })]))).body;
+  const [one, two] = [await picture(), await picture()];
+  await sendArchive(
+    who,
+    id,
+    zip([
+      { name: "Front.jpg", data: one },
+      { name: "front.JPG", data: two },
+    ]),
+  );
+  expect((await seen(who, id)).rows[0].problems[0]).toMatchObject({ code: "picture_missing" });
+});
+
+test("a damaged picture leaves none of the others of its row behind", async () => {
+  const who = await t.signIn("Half a row");
+  const { id } = (await send(who, csv([await home({ pictures: "a.jpg|b.jpg" })]))).body;
+  await sendArchive(
+    who,
+    id,
+    zip([
+      { name: "a.jpg", data: await picture() },
+      { name: "b.jpg", data: Buffer.alloc(100_000), deflate: true, size: 100 },
+    ]),
+  );
+  await start(who, id);
+  const before = new Set(await readdir(pathOf("incoming")));
+  await run();
+  expect((await seen(who, id)).rows[0].state).toBe("refused");
+  expect((await readdir(pathOf("incoming"))).filter((name) => !before.has(name))).toEqual([]);
 });
 
 test("a possible match waits for the seller, who says it is the same place or another", async () => {
