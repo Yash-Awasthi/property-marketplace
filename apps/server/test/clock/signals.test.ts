@@ -162,13 +162,49 @@ test("a text that very many sellers use links nobody, and one of a few still doe
   expect(await cases(one, two)).toMatchObject([{ score: 40, details: { reasons: ["device", "text"] } }]);
 });
 
+test("a picture that very many sellers use links nobody, and one of a few still does", async () => {
+  const [one, two] = [await t.signIn("Plan one"), await t.signIn("Plan two")];
+  const offers: string[] = [];
+  for (const person of [one, two]) {
+    await signedInFrom(person, "198.51.100.6");
+    offers.push((await make.live(person)).offerId);
+  }
+  await t.owner.query("update document set content_hash = sha256(id::text::bytea) where account_id = any($1)", [
+    [one.id, two.id],
+  ]);
+  const show = (words: string) =>
+    t.owner.query("update media set sha256 = sha256($2::text::bytea), created_at = now() where offer_id = any($1)", [
+      offers,
+      words,
+    ]);
+
+  await show("The plan of the builder");
+  await t.owner.query(
+    `with people as (insert into account (display_name, email_hash) select 'Crowd', sha256(gen_random_uuid()::text::bytea) from generate_series(1, $2::int) returning id),
+       places as (insert into property select (jsonb_populate_record(null::property, to_jsonb(p) || jsonb_build_object('id', people.id))).*
+         from property p, people where p.id = (select property_id from offer where id = $1) returning id),
+       copies as (insert into offer select (jsonb_populate_record(null::offer, to_jsonb(o) ||
+         jsonb_build_object('id', places.id, 'seller_id', places.id, 'property_id', places.id))).*
+         from offer o, places where o.id = $1 returning id)
+     insert into media (offer_id, kind, state, position, sha256)
+     select id, 'photo', 'ready', 0, sha256('The plan of the builder') from copies`,
+    [offers[0], settings.linked.picture.sellers - 2],
+  );
+  await findLinkedAccounts(make.worker);
+  expect(await cases(one, two)).toEqual([]);
+
+  await show("Our own kitchen");
+  await findLinkedAccounts(make.worker);
+  expect(await cases(one, two)).toMatchObject([{ score: 45, details: { reasons: ["device", "picture"] } }]);
+});
+
 test("the look every three months shows what was wrong, and is noted", async () => {
   const admin = await t.signIn("Admin");
   await t.makeStaff(admin.id, "admin");
   const { body } = await admin.get("/staff/signals/review");
   expect(body.due).toBe(true);
   expect(body.kinds.find((row: { kind: string }) => row.kind === "linked_accounts")).toMatchObject({
-    raised: 2,
+    raised: 3,
     decided: 1,
     wrong: 1,
   });

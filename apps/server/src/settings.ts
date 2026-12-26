@@ -66,6 +66,8 @@ export const settings = {
     mostOnDevice: 10,
     /** A text that so many sellers use is copied from somewhere. Of one text no more offers than this are looked at. */
     text: { sellers: 50, offers: 5000 },
+    /** The same for a picture, such as the plan or the brochure of a builder. */
+    picture: { sellers: 50, offers: 5000 },
   },
   /** A copy further behind than this is not read. A change is read from the main database for longer. */
   readCopy: { behindSeconds: 5, ownChangeSeconds: 20 },
