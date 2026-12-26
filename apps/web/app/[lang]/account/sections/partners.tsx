@@ -298,7 +298,7 @@ function TeamSignIn({ lang, owner }: { lang: Language; owner: boolean }) {
   const change = (method: "POST" | "PUT" | "DELETE", path: string, body?: object) =>
     action.run(async () => {
       await api(path, { method, body });
-      setForm(EMPTY);
+      if (method === "PUT") setForm(EMPTY);
       reload();
     });
   const submit = (event: FormEvent) => {

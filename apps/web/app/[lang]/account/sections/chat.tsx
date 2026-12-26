@@ -10,7 +10,7 @@ import { connect, type LiveMessage } from "@/lib/live";
 import { pick } from "@/lib/text";
 import type { Conversation, Me, Message } from "@/lib/types";
 import type { SectionProps } from "../[[...path]]/page";
-import { type CallEvent, CallPanel } from "./call";
+import { CallPanel } from "./call";
 import { Composer } from "./chat/composer";
 import { MessageList, type Unsent } from "./chat/list";
 import { VisitBox } from "./chat/visit-card";
@@ -30,7 +30,6 @@ export function Chat({ lang, id }: SectionProps) {
   // The other person can have blocked this one, which only a refused message tells.
   const [stopped, setStopped] = useState(false);
   const [asked, setAsked] = useState<boolean>();
-  const onCall = useRef<(event: CallEvent) => void>(() => {});
   const last = useRef(0);
   const list = useRef<HTMLOListElement>(null);
   const live = useRef<ReturnType<typeof connect> | null>(null);
@@ -107,12 +106,9 @@ export function Chat({ lang, id }: SectionProps) {
       else if (type === "conversation.read" && data.conversationId === id)
         setReadTo((old) => Math.max(old, data.readTo));
       else if (type === "visit.changed" && data.conversationId === id) reloadChat();
-      else if (type === "call.changed" || type === "call.signal") {
-        if (type === "call.changed" && data.conversationId === id && "permission" in data) reloadChat();
-        onCall.current({ type, data });
-      } else if (type === "error" && data.id) {
-        fail(data.id, data.code, data.message);
-      } else if (type === "session.ended") location.assign(`/${lang}/sign-in`);
+      else if (type === "call.changed" && data.conversationId === id && "permission" in data) reloadChat();
+      else if (type === "error" && data.id) fail(data.id, data.code, data.message);
+      else if (type === "session.ended") location.assign(`/${lang}/sign-in`);
     };
     const connection = connect({
       onEvent,
@@ -158,7 +154,13 @@ export function Chat({ lang, id }: SectionProps) {
     return () => document.removeEventListener("visibilitychange", seen);
   }, [newest, unsent.length, id]);
 
-  if (!chat.data || !me.data) return <Waiting error={chat.error ?? me.error} lang={lang} retry={chat.reload} />;
+  if (!chat.data || !me.data) {
+    const retry = () => {
+      chat.reload();
+      me.reload();
+    };
+    return <Waiting error={chat.error ?? me.error} lang={lang} retry={retry} />;
+  }
   const data = chat.data;
   const buying = data.buyerId === myId;
   /** Another person of the office is the seller of this chat. Calls are between the buyer and them. */
@@ -232,11 +234,8 @@ export function Chat({ lang, id }: SectionProps) {
         <CallPanel
           lang={lang}
           conversationId={id}
-          myId={me.data.id}
           otherName={otherName}
           canCall={theyAllow && !data.blocked && !closed && !helping}
-          events={onCall}
-          send={(event) => live.current?.send(event) ?? false}
         />
         <MessageList
           lang={lang}

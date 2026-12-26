@@ -102,7 +102,13 @@ function ChatList({ lang, query, filtered, news }: { lang: Language; query: stri
     if (fresh) setSeen((old) => merge(old, fresh));
   }, [first.data]);
 
-  if (!(first.data && me.data)) return <Waiting error={first.error ?? me.error} lang={lang} retry={reload} />;
+  if (!(first.data && me.data)) {
+    const retry = () => {
+      reload();
+      me.reload();
+    };
+    return <Waiting error={first.error ?? me.error} lang={lang} retry={retry} />;
+  }
   const myId = me.data.id;
   const chats = merge(seen, first.data.items);
   const after = next === undefined ? first.data.next : next;

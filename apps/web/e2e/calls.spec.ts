@@ -238,3 +238,46 @@ test("a recording can still be saved while the next call rings", async ({ browse
   await expect(saved).toHaveCount(0);
   await close(buyer, seller);
 });
+
+test("an answer about recording that comes after the call does not reach the next call", async ({ browser }) => {
+  const { buyer, seller } = await both(browser, chatPath);
+  await callAndAnswer(buyer, seller);
+  await seller.getByRole("button", { name: "I agree to record" }).click();
+  await expect(seller.getByRole("button", { name: "Stop agreeing to recording" })).toBeVisible();
+  let release = () => {};
+  const ended = new Promise<void>((done) => {
+    release = done;
+  });
+  await buyer.route("**/v1/calls/*/recording-consent", async (route) => {
+    const response = await route.fetch();
+    await ended;
+    await route.fulfill({ response });
+  });
+  await buyer.getByRole("button", { name: "I agree to record" }).click();
+  await expect(seller.getByText("Recording.")).toBeVisible();
+  await buyer.getByRole("button", { name: "End the call" }).click();
+  await expect(onCall(seller)).toHaveCount(0);
+  const late = buyer.waitForResponse("**/recording-consent");
+  release();
+  await late;
+  await callAndAnswer(buyer, seller);
+  await expect(buyer.getByRole("button", { name: "I agree to record" })).toBeVisible();
+  await expect(buyer.getByText("Recording.")).toHaveCount(0);
+  await buyer.getByRole("button", { name: "End the call" }).click();
+  await close(buyer, seller);
+});
+
+test("the note about a weak connection goes with the call", async ({ browser }) => {
+  const { buyer, seller } = await both(browser, chatPath);
+  await callAndAnswer(buyer, seller);
+  await buyer.evaluate(() => {
+    const report = new Map([["one", { type: "remote-inbound-rtp", fractionLost: 0.5 }]]);
+    RTCPeerConnection.prototype.getStats = async () => report as unknown as RTCStatsReport;
+  });
+  const note = buyer.getByText("The connection is weak, so your picture is off.");
+  await expect(note).toBeVisible({ timeout: 20_000 });
+  await buyer.getByRole("button", { name: "End the call" }).click();
+  await expect(onCall(buyer)).toHaveCount(0);
+  await expect(note).toHaveCount(0);
+  await close(buyer, seller);
+});
