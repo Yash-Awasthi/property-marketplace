@@ -11,5 +11,11 @@
       "suspicious": { "noExplicitAny": "error" },
       "performance": { "noImgElement": "off" }
     }
-  }
+  },
+  "overrides": [
+    {
+      "includes": ["**/*.astro"],
+      "linter": { "rules": { "correctness": { "noUnusedImports": "off", "noUnusedVariables": "off" } } }
+    }
+  ]
 }

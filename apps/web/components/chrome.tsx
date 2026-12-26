@@ -5,7 +5,15 @@ import { AccountLink, AccountMark, AccountState } from "./account-link";
 import styles from "./chrome.module.css";
 import { LanguageLink } from "./language-link";
 
-export function Header({ copy, lang, path = "" }: { copy: Copy; lang: Language; path?: string }) {
+interface Heading {
+  copy: Copy;
+  lang: Language;
+  path?: string;
+  /** Given where the header runs in the browser, which does not know the setting. */
+  name?: string;
+}
+
+export function Header({ copy, lang, path = "", name: site = SITE_NAME }: Heading) {
   const other = lang === "en" ? "hi" : "en";
   const t = pick(lang);
   const links: [string, string][] = [
@@ -29,7 +37,7 @@ export function Header({ copy, lang, path = "" }: { copy: Copy; lang: Language; 
             <path d="m15 2.500 11 4-4 9-4-1Z" fill="#f2bb30" />
             <path d="m7 20.500 11.500-6.500 7 3-4 9-12-1Z" fill="#0b5d57" />
           </svg>
-          {SITE_NAME}
+          {site}
         </a>
         <nav className={styles.nav} aria-label={copy.nav.label}>
           {links.map(([href, name]) => (
