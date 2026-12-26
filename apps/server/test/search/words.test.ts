@@ -286,6 +286,11 @@ test("there are 214 search texts", () => {
   expect(CASES).toHaveLength(214);
 });
 
+test("a joiner inside a Hindi word does not split it", async () => {
+  expect(clean("शक्\u200dति नगर")).toBe("शक्ति नगर");
+  expect(await understand("शक्\u200dति विहार", find)).toEqual({ words: "शक्ति विहार" });
+});
+
 test.each(CASES)("understands %j", async (text, expected) => {
   expect(await understand(text, find)).toEqual(expected);
 });
