@@ -161,3 +161,13 @@ test("the last day of a plan reads right in Hindi", async ({ page }) => {
   await page.goto("/hi/account/payments");
   await expect(page.getByText(/2026 तक।/)).toBeVisible();
 });
+
+test("notices on this device can be switched on when the browser does not say how they stand", async ({ page }) => {
+  await page.addInitScript(() => {
+    ServiceWorkerContainer.prototype.getRegistration = () => Promise.reject(new DOMException("no", "SecurityError"));
+    Object.defineProperty(Notification, "permission", { get: () => "default" });
+  });
+  await paths(page, { "/features": { pushKey: "key" } });
+  await page.goto("/en/account/settings");
+  await expect(page.getByRole("button", { name: "Allow notices in this browser" })).toBeVisible();
+});
