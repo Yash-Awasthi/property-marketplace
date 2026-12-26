@@ -86,12 +86,14 @@ export function People(props: { lang: Language; admin: boolean; reviewer: boolea
   const { lang, admin, reviewer, myId } = props;
   const t = pick(lang);
   const [form, setForm] = useState({ who: "", reason: "" });
-  const [found, setFound] = useState<Account | null>(null);
+  /** `askedFor`: the reason of the search, whatever is typed in the form since. */
+  const [found, setFound] = useState<(Account & { askedFor: string }) | null>(null);
   const [news, setNews] = useState("");
   const { busy, error, run } = useAction();
-  const find = () =>
+  const find = (who: string, reason: string) =>
     run(async () => {
-      setFound(await api<Account>("/staff/accounts/find", { method: "POST", body: form }));
+      const account = await api<Account>("/staff/accounts/find", { method: "POST", body: { who, reason } });
+      setFound({ ...account, askedFor: reason });
     });
   return (
     <>
@@ -102,7 +104,9 @@ export function People(props: { lang: Language; admin: boolean; reviewer: boolea
         onSubmit={(event) => {
           event.preventDefault();
           setNews("");
-          find();
+          // Whoever was found before must not stand under a search that fails.
+          setFound(null);
+          find(form.who, form.reason);
         }}
       >
         <Field label={t("Mobile number, email or account id", "मोबाइल नंबर, ईमेल या खाते की आईडी")}>
@@ -165,7 +169,7 @@ export function People(props: { lang: Language; admin: boolean; reviewer: boolea
               account={found}
               done={(text) => {
                 setNews(text);
-                find();
+                find(found.id, found.askedFor);
               }}
             />
           ) : (
