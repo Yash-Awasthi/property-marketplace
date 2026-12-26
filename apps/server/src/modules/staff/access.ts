@@ -3,10 +3,11 @@ import { z } from "zod";
 import { audit } from "../../audit.ts";
 import { asAccount, sql, type Trx } from "../../db.ts";
 import { AppError } from "../../errors.ts";
-import { change, idParam, staff } from "../../http.ts";
+import { change, idParam, type Person, staff } from "../../http.ts";
 import { notify } from "../../notify.ts";
 import { recordSecurity } from "../../security.ts";
 import { settings } from "../../settings.ts";
+import { isAbout } from "../duties.ts";
 import { refuseAboutReader } from "./shared.ts";
 
 export function access(app: FastifyInstance) {
@@ -32,9 +33,9 @@ export function access(app: FastifyInstance) {
     }
     const saved = await change(request, async (trx, person) => {
       // Without a number the database looks for a waiting check of this paper.
-      const complaint = body.complaint && (await idOf(trx, "complaint", body.complaint));
+      const complaint = body.complaint && (await complaintOf(trx, body.complaint));
       if (complaint) await refuseAboutReader(trx, complaint);
-      const order = !complaint && body.order && (await idOf(trx, "legalOrder", body.order));
+      const order = !complaint && body.order && (await orderFor(trx, person, body.order));
       const row = await trx
         .insertInto("staffAccess")
         .values({
@@ -80,9 +81,20 @@ export function access(app: FastifyInstance) {
   });
 }
 
-async function idOf(trx: Trx, table: "complaint" | "legalOrder", number: number): Promise<string> {
-  const row = await trx.selectFrom(table).where("number", "=", number).select("id").executeTakeFirst();
+async function complaintOf(trx: Trx, number: number): Promise<string> {
+  const row = await trx.selectFrom("complaint").where("number", "=", number).select("id").executeTakeFirst();
   if (!row) throw new AppError("NOT_FOUND");
+  return row.id;
+}
+
+async function orderFor(trx: Trx, person: Person, number: number): Promise<string> {
+  const row = await trx
+    .selectFrom("legalOrder")
+    .where("number", "=", number)
+    .select(["id", "subjectType", "subjectId"])
+    .executeTakeFirst();
+  if (!row) throw new AppError("NOT_FOUND");
+  if (await isAbout(trx, person, row)) throw new AppError("NOT_ALLOWED");
   return row.id;
 }
 

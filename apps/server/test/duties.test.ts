@@ -150,6 +150,47 @@ test("a photo stays where it is when the order cannot be saved", async () => {
   expect(await there(`held/${rows[0].id}`)).toBe(true);
 });
 
+test("an order about a staff member is hidden from them, and they cannot add to it", async () => {
+  const chief = await t.signIn("Ordered chief");
+  await t.makeStaff(chief.id, "reviewer");
+  await t.makeStaff(chief.id, "admin");
+  const { offerId } = await make.live(chief);
+  const record = async (...what: Parameters<typeof order>) =>
+    (await one.post("/staff/orders", order(...what))).body as { id: string; number: number };
+  const own = await record("account", chief.id);
+  const listing = await record("offer", offerId, { keepSafe: false });
+  const other = await record("other", null);
+  const held = await record("other", null);
+  await one.post(`/staff/orders/${held.id}/holds`, { accountId: chief.id, reason: "Keep the records" });
+
+  const all = [own, listing, other, held].map(({ id }) => id);
+  const seen = async (who: Client) =>
+    (await who.get("/staff/orders")).body.items
+      .map((row: { id: string }) => row.id)
+      .filter((id: string) => all.includes(id));
+  expect((await seen(one)).sort()).toEqual([...all].sort());
+  expect(await seen(chief)).toEqual([other.id]);
+
+  const add = async (id: string, accountId: string) =>
+    (await chief.post(`/staff/orders/${id}/holds`, { accountId, reason: "Keep these records" })).status;
+  expect(await add(own.id, two.id)).toBe(403);
+  expect(await add(listing.id, two.id)).toBe(403);
+  expect(await add(other.id, chief.id)).toBe(403);
+  expect(await add(other.id, two.id)).toBe(201);
+  const opened = await chief.post("/staff/access", {
+    subjectType: "document",
+    subjectId: crypto.randomUUID(),
+    order: own.number,
+    reason: "Reading the papers of the order",
+  });
+  expect(opened.status).toBe(403);
+
+  const holdsOn = async (who: Client) =>
+    (await who.get(`/staff/audit?subject=${chief.id}&action=hold.`)).body.items.length;
+  expect(await holdsOn(admin)).toBe(2);
+  expect(await holdsOn(chief)).toBe(0);
+});
+
 test("each look at orders and incidents is recorded", async () => {
   await one.get("/staff/orders");
   await admin.get("/staff/incidents");
