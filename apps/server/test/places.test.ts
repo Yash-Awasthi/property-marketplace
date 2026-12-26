@@ -1,6 +1,9 @@
 import { afterAll, beforeAll, expect, test } from "vitest";
+import { connect } from "../src/db.ts";
+import { renewNameKeys } from "../src/name-keys.ts";
 import { type Client, startTest, type Test } from "./help.ts";
 import { maker } from "./make.ts";
+import { DATABASE, PORT } from "./setup.ts";
 
 let t: Test;
 let make: ReturnType<typeof maker>;
@@ -186,4 +189,35 @@ test("twenty thousand places go in at once", { timeout: 180_000 }, async () => {
     { n: 20_000 },
   ]);
   expect((await admin.post(`/staff/place-imports/${sent.body.id}/undo`, { reason: why })).status).toBe(200);
+});
+
+test("keys saved under an older reading of Hindi letters are made again", async () => {
+  const name = "चाँपा";
+  const [place] = await rows(
+    `insert into locality (official_code, state_code, district, name_en, name_hi, latitude, longitude, search_keys)
+     values ('OLD-KEYS', 'CG', 'Raipur', 'Zzhampa', $1, 21.4, 81.8, 'jmp knp') returning id`,
+    [name],
+  );
+  const [property] = await rows(
+    `insert into property (type, state_code, locality_id, typed_address, pin_code, latitude, longitude, location_from, area_sqft, details)
+     values ('flat', 'CG', $1, 'Station Road, Champa', '492001', 21.4, 81.8, 'map', 900, $2) returning id`,
+    [place.id, { identity: { building: name, unit: "301" } }],
+  );
+  await rows("insert into property_identity (property_id, kind, key) values ($1, 'unit', 'unit|OLD-KEYS|knp|||301')", [
+    property.id,
+  ]);
+  const owner = connect(`postgres://owner:dev-only@localhost:${PORT}/${DATABASE}`, 1);
+  await renewNameKeys(owner);
+  await renewNameKeys(owner);
+  await owner.destroy();
+  expect(await rows("select search_keys from locality where id = $1", [place.id])).toEqual([
+    { search_keys: "jmp cmp" },
+  ]);
+  expect(await rows("select key from property_identity where property_id = $1 order by key", [property.id])).toEqual([
+    { key: "unit|OLD-KEYS|cmp|||301" },
+    { key: "unit|OLD-KEYS|knp|||301" },
+  ]);
+  await rows("delete from property_identity where property_id = $1", [property.id]);
+  await rows("delete from property where id = $1", [property.id]);
+  await rows("delete from locality where id = $1", [place.id]);
 });

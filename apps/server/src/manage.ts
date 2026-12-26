@@ -11,6 +11,7 @@ import { prepareJobs } from "./jobs.ts";
 import { migrate } from "./migrate.ts";
 import { contact } from "./modules/identity.ts";
 import { moveFiles } from "./move-files.ts";
+import { renewNameKeys } from "./name-keys.ts";
 import { partnerKeysLeft, rotate } from "./rotate.ts";
 import { prepare } from "./seed.ts";
 import { settings } from "./settings.ts";
@@ -107,6 +108,7 @@ if (command === "keys") {
   await prepareJobs(ownerUrl());
   // A server never starts with a half-filled search.
   const db = connect(ownerUrl(), 1);
+  await renewNameKeys(db);
   await buildAllSearch(db);
   await db.destroy();
   console.log(`New migrations: ${applied.join(", ") || "none"}`);

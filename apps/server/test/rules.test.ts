@@ -17,6 +17,8 @@ test.each([
   ["Raigarh", "Raygarh", "रायगढ़", "Raigadh".replace("dh", "rh")],
   ["Ambikapur", "Ambika Pur", "अंबिकापुर", "Ambikapoor"],
   ["Amlidih", "Amli Dih", "अमलीडीह", "Amlidi"],
+  ["Champa", "Chaampa", "चाँपा", "चांपा"],
+  ["Chhattisgarh", "Chattisgarh", "छत्तीसगढ़"],
 ])("%s is the same place however it is spelled", (...names) => {
   expect(new Set(names.map(soundKey)).size).toBe(1);
 });

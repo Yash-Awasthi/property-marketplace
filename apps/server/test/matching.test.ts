@@ -61,6 +61,7 @@ test.each([
   ["Shankar", "शंकर", true],
   ["Om Residency", "ओम रेसिडेंसी", true],
   ["Sai Residency", "Sai Residency Apartments", true],
+  ["Shankar Residency", "शंकर रेसि\u200dडेंसी", true],
 ])("%s and %s are one name: %s", (one, two, same) => {
   expect(oneName(one, two)).toBe(same);
   expect(oneName(two, one)).toBe(same);
