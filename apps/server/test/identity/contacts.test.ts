@@ -239,3 +239,44 @@ test("the own account says where each check stands", async () => {
   ]);
   expect(body.status).toBe("active");
 });
+
+test("an account that somebody reported is not closed as empty", async () => {
+  const reported = await t.signIn("Reported");
+  const report = { category: "fraud", subjectType: "account", subjectId: reported.id, description: "Asked for money" };
+  expect((await t.client().post("/complaints", report)).status).toBe(201);
+  const person = await t.signIn("Has both");
+  const { id, reply } = await add(person, reported.phone);
+  expect(reply.body).toMatchObject({ code: "CONTACT_USED", close: "this" });
+  const closed = await person.post(`/me/contacts/changes/${id}/close-empty`, { close: "other" });
+  expect(closed.body.code).toBe("WRONG_STEP");
+  expect((await reported.get("/me")).status).toBe(200);
+});
+
+test("no account is closed for a change that does not begin", async () => {
+  const empty = await t.signIn("Held");
+  const person = await t.signIn("Two requests");
+  const { id } = await add(person, empty.phone);
+  const holding = await t.owner.connect();
+  try {
+    await holding.query("begin");
+    await holding.query("select 1 from account where id = $1 for update", [empty.id]);
+    const closing = person.post(`/me/contacts/changes/${id}/close-empty`, { close: "other" });
+    await expect
+      .poll(async () => (await t.owner.query("select 1 from pg_locks where not granted")).rowCount)
+      .toBeGreaterThan(0);
+    // Asking for another contact ends the first change, unless its closing goes first.
+    const asking = person.post("/me/contacts", { contact: newPhone() });
+    await Promise.race([asking, new Promise((done) => setTimeout(done, 1000))]);
+    await holding.query("commit");
+    const reply = await closing;
+    await asking;
+    const { rows } = await t.owner.query(
+      "select status::text, (select stopped_at from contact_change where id = $2) as stopped from account where id = $1",
+      [empty.id, id],
+    );
+    expect(reply.status).toBe(200);
+    expect(rows).toEqual([{ status: "deleted", stopped: null }]);
+  } finally {
+    holding.release();
+  }
+});

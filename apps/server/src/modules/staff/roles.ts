@@ -64,9 +64,16 @@ export function roles(app: FastifyInstance) {
   app.post("/staff/roles", async (request) => {
     staff(request, "admin");
     const body = z.object({ accountId: z.uuid(), role: staffRole, reason }).parse(request.body);
-    return change(request, (trx, person) =>
-      askSecondPerson(trx, person, `role.grant.${body.role}`, "account", body.accountId, body.reason),
-    );
+    return change(request, async (trx, person) => {
+      const account = await trx
+        .selectFrom("account")
+        .where("id", "=", body.accountId)
+        .where("status", "!=", "deleted")
+        .select("id")
+        .executeTakeFirst();
+      if (!account) throw new AppError("NOT_FOUND");
+      return askSecondPerson(trx, person, `role.grant.${body.role}`, "account", body.accountId, body.reason);
+    });
   });
 
   app.post("/staff/roles/remove", async (request) => {

@@ -3,7 +3,7 @@ import { z } from "zod";
 import { hideAccount } from "../../account-end.ts";
 import { sql, type Trx } from "../../db.ts";
 import { AppError } from "../../errors.ts";
-import { change, requireFresh } from "../../http.ts";
+import { change, limit, requireFresh, signedIn } from "../../http.ts";
 import { notify } from "../../notify.ts";
 import { recordSecurity } from "../../security.ts";
 import { settings } from "../../settings.ts";
@@ -16,6 +16,9 @@ import { forget } from "./shared.ts";
 /** What staff can correct. Everything else the person changes themselves, or has its own request. */
 const FIELDS = ["name", "rera_agent_number", "business_number"] as const;
 const CHECK_KIND = { rera_agent_number: "rera_agent", business_number: "business" } as const;
+
+/** Each of these waits for a person. */
+const FOR_STAFF_PER_DAY = 10;
 
 const asked = z
   .object({
@@ -55,6 +58,9 @@ export function deletion(app: FastifyInstance) {
     const body = asked.parse(request.body);
     if (body.kind === "delete") requireFresh(request);
     let files: AfterCommit | undefined;
+    if (body.kind === "correct" || body.kind === "nominate") {
+      await limit(app.db, `data-request:${signedIn(request).id}`, FOR_STAFF_PER_DAY, 86_400);
+    }
     const saved = await change(request, async (trx, person) => {
       if (body.kind === "delete" && person.roles.includes("admin")) await keepEnoughAdmins(trx, person.id);
       const open =
