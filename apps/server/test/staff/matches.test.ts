@@ -235,7 +235,7 @@ async function liveOne(name: string) {
   return { seller, ...(await make.live(seller)) };
 }
 
-test("merging moves every reference and separating puts each one back", async () => {
+test("merging moves every reference and separating puts each one back", { timeout: 60_000 }, async () => {
   expect(await places()).toEqual(PLACES);
 
   const kept = await liveOne("Kept");

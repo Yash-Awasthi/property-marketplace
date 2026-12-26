@@ -159,15 +159,17 @@ test("a lost answer is asked for again with the same id", async () => {
 });
 
 test("both sides need a phone", async () => {
-  const { buyer, call } = await chat("Only an email");
-  await t.owner.query(
-    `update account set email_hash = phone_hash, email_encrypted = phone_encrypted, phone_hash = null, phone_encrypted = null
-     where id = $1`,
-    [buyer.id],
-  );
-  expect((await call()).body.code).toBe("CALLS_OFF");
+  const { id } = await chat("Buyer with a phone");
+  const swap = (from: string, to: string) =>
+    t.owner.query(
+      `update account set ${to}_hash = ${from}_hash, ${to}_encrypted = ${from}_encrypted, ${from}_hash = null, ${from}_encrypted = null
+       where id = $1`,
+      [seller.id],
+    );
+  await swap("phone", "email");
+  expect((await seller.post(`/conversations/${id}/phone-calls`)).body.code).toBe("CALLS_OFF");
+  await swap("email", "phone");
 });
-
 test("a call that is too long ends, and a forged message changes nothing", async () => {
   const { call } = await chat("Long talker");
   const { id } = (await call()).body;

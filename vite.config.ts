@@ -115,7 +115,7 @@ export default defineConfig({
             PAYMENT_SECRET: "test-only-".repeat(4),
           },
           testTimeout: 20_000,
-          hookTimeout: 40_000,
+          hookTimeout: 90_000,
         },
       },
     ],

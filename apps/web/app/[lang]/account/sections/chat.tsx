@@ -291,6 +291,7 @@ export function Chat({ lang, id }: SectionProps) {
               <input
                 type="checkbox"
                 checked={iAllow}
+                disabled={busy}
                 onChange={(event) =>
                   act(`/conversations/${id}/call-permission`, "PUT", { allow: event.target.checked })
                 }
@@ -335,6 +336,7 @@ export function Chat({ lang, id }: SectionProps) {
           <button
             type="button"
             className={`${ui.button} ${ui.danger}`}
+            disabled={busy}
             onClick={() => act(`/me/blocks/${otherId}`, data.blocked ? "DELETE" : "PUT")}
           >
             {data.blocked

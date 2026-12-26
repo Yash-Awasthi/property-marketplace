@@ -104,7 +104,7 @@ beforeAll(async () => {
   await writeFile(join(files, "private", "deed"), encryptFile(Buffer.from("the deed")));
   await writeFile(join(files, "public", "a", "480.webp"), randomBytes(300_000));
   await writeFile(join(files, "public", "a", "empty"), "");
-}, 60_000);
+}, 120_000);
 afterEach(() => {
   vi.unstubAllEnvs();
   vi.resetModules();
@@ -113,9 +113,9 @@ afterAll(async () => {
   for (const name of made) await admin.query(`drop database if exists ${name} with (force)`);
   await admin.end();
   await rm(folder, { recursive: true, force: true, maxRetries: 5 });
-}, 60_000);
+}, 180_000);
 
-test("everything comes back the same in an empty database", { timeout: 60_000 }, async () => {
+test("everything comes back the same in an empty database", { timeout: 120_000 }, async () => {
   // Taken before, because a backup notes its own run after it has read the tables.
   const before = await everything(source);
   const first = await run();

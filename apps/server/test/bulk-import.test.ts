@@ -499,6 +499,20 @@ test("undo closes what is public, keeps its chats and deletes the drafts", async
   expect((await who.post(`/imports/${id}/undo`)).body.code).toBe("WRONG_STEP");
 });
 
+test("undo closes the draft of a seller whose data an order holds", async () => {
+  const who = await t.signIn("Held seller");
+  const id = await imported(who, [await home()]);
+  await t.owner.query(
+    `with o as (insert into legal_order (kind, authority, reference, demand, subject_type, subject_id, received_at, due_at, recorded_by)
+       values ('court', 'High Court', 'X/50', 'Keep everything', 'account', $1, now(), now() + interval '3 hours', $1) returning id)
+     insert into legal_hold (order_id, account_id) select id, $1 from o`,
+    [who.id],
+  );
+  expect((await who.post(`/imports/${id}/undo`)).status).toBe(200);
+  const { rows } = await t.owner.query("select status::text from offer where seller_id = $1", [who.id]);
+  expect(rows).toEqual([{ status: "closed" }]);
+});
+
 test("listings of an office need the right for them, also while the file waits", async () => {
   const boss = await t.signIn("Boss");
   await m.verify(boss);

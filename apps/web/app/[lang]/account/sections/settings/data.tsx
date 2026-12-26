@@ -3,7 +3,7 @@
 import { type FormEvent, useEffect, useState } from "react";
 import { Field, Problem, Waiting } from "@/components/forms";
 import ui from "@/components/ui.module.css";
-import { useAction, useLoad } from "@/components/use";
+import { leaving, useAction, useLoad } from "@/components/use";
 import { api } from "@/lib/api";
 import { day, dayTime } from "@/lib/format";
 import type { Language } from "@/lib/site";
@@ -253,9 +253,11 @@ function Deletion({ lang }: { lang: Language }) {
   const [sure, setSure] = useState(false);
   const [deleteAfter, setDeleteAfter] = useState<string | null>(null);
   const remove = async () => {
+    leaving.now = true;
     const saved = await run(() =>
       api<{ deleteAfter: string }>("/me/data-requests", { method: "POST", body: { kind: "delete" } }),
     );
+    leaving.now = Boolean(saved);
     if (saved) setDeleteAfter(saved.deleteAfter);
   };
   return (

@@ -35,10 +35,10 @@ test("a call rings in the browsers of the other person, and a stopped one gives 
   const id = chat.body.id as string;
   for (const who of [buyer, seller]) {
     await who.put(`/conversations/${id}/call-permission`, { allow: true });
-    await t.owner.query("insert into push_subscription (endpoint, account_id, keys) values ($1, $2, '{}')", [
-      `https://push.example.com/${who.id}`,
-      who.id,
-    ]);
+    await t.owner.query(
+      "insert into push_subscription (endpoint, account_id, keys, session_id) select $1, $2, '{}', id from session where account_id = $2",
+      [`https://push.example.com/${who.id}`, who.id],
+    );
   }
   const call = async () => (await buyer.post(`/conversations/${id}/calls`, { medium: "browser_voice" })).body.id;
 

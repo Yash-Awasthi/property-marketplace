@@ -391,7 +391,13 @@ test("unusual behaviour is shown to a reviewer once, and changes nothing by itse
   );
   await findSignals(make.worker);
   await findSignals(make.worker);
-  const items = (await reviewer!.get("/staff/queues/signals")).body.items as Record<string, unknown>[];
+  const items: Record<string, unknown>[] = [];
+  for (let after = ""; ; ) {
+    const { body } = await reviewer!.get(`/staff/queues/signals${after}`);
+    items.push(...body.items);
+    if (!body.next) break;
+    after = `?after=${encodeURIComponent(body.next)}`;
+  }
   expect(items.filter((item) => item.kind === "same_paper" && item.accountId === twin.id)).toHaveLength(1);
   const odd = items.filter((item) => item.kind === "odd_price" && item.offerId === offerId);
   expect(odd).toHaveLength(1);

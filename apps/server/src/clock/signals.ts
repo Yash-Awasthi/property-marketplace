@@ -152,17 +152,21 @@ const common = (fresh: Fresh) => sql`
  * It only asks a reviewer to look: nothing is hidden, slowed or blocked by it.
  */
 export async function findLinkedAccounts(db: Db): Promise<void> {
-  const { weights, raise: least } = settings.linked;
   const { rows: recent } = await slowly(
     db,
     (trx) =>
       sql<{ account: string }>`
-    select distinct a as account from (${common((made) => sql`${sql.raw(made)} > ${LINKED_SINCE} - interval '2 days'`)}) seen
-    limit 2000`.execute(trx),
+    select distinct a as account from (${common((made) => sql`${sql.raw(made)} > ${LINKED_SINCE} - interval '2 days'`)}) seen`.execute(
+        trx,
+      ),
     120,
   );
-  if (!recent.length) return;
   const accounts = recent.map(({ account }) => account);
+  for (let from = 0; from < accounts.length; from += 2000) await linkAmong(db, accounts.slice(from, from + 2000));
+}
+
+async function linkAmong(db: Db, accounts: string[]): Promise<void> {
+  const { weights, raise: least } = settings.linked;
   // Everything the new ones have in common with anybody, also what is older.
   const found = sql`
     select greatest(a, b) as newer, least(a, b) as older, array_agg(distinct why order by why) as reasons

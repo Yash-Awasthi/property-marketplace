@@ -16,7 +16,9 @@ async function takeBack(trx: Trx, person: Person, offerId: string, files: AfterC
     throw new AppError("OFFICE_RIGHT");
   });
   if (!(OPEN as readonly string[]).includes(offer.status)) return;
-  if (offer.status === "draft" && !offer.publishedAt) {
+  const { rows: held } = await sql`select 1 where is_held(${offer.sellerId})`.execute(trx);
+  // What a legal hold keeps, or staff paused, is closed and not deleted.
+  if (offer.status === "draft" && !offer.publishedAt && !offer.staffHold && !held.length) {
     const pictures = await trx
       .selectFrom("media")
       .where("offerId", "=", offerId)

@@ -100,9 +100,11 @@ test("a visit that a colleague asked for waits for the buyer", async () => {
 });
 
 test("a colleague sees the name of the seller and of the office in the preview", async () => {
+  await owner.patch(`/office/members/${helper.id}`, { mayList: true });
   const [seen] = (await helper.get(`/offers/${offerId}/preview`)).body.sellers;
   expect(seen).toMatchObject({ sellerId: owner.id, name: "Office owner" });
   expect(seen).toHaveProperty("office");
+  await owner.patch(`/office/members/${helper.id}`, { mayList: false });
 });
 
 test("a listing goes to a colleague with its chats, and a block of the buyer goes along", async () => {

@@ -555,7 +555,7 @@ export function Professionals({ lang }: { lang: Language }) {
   const t = pick(lang);
   const { data, error, reload } = useLoad<{ items: Partner[] }>("/staff/professionals");
   const kinds: Record<string, string> = { lawyer: t("Lawyer", "वकील"), surveyor: t("Surveyor", "सर्वेयर") };
-  const today = new Date().toISOString().slice(0, 10);
+  const today = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
   return (
     <>
       {!data ? (

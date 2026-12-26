@@ -316,6 +316,7 @@ async function restoreSubmissions(trx: Trx, moved: Moved, from: string, into: st
 /** Joins two records of one place. Chats and visits hang on offers, so they move with them. */
 export const mergeProperties = bySystem(merge);
 async function merge(trx: Trx, from: string, into: string, approvalId: string, actor: string) {
+  if (from === into) throw new AppError("WRONG_STEP");
   const others = (await waitingFor(trx, from)).flatMap((row) => [row.propertyId, row.candidateId]);
   const rows = await lockAll(trx, [...new Set([from, into, ...others])]);
   const old = rows.find((row) => row.id === from);

@@ -186,13 +186,18 @@
     overflow-y: auto;
   }
 
+  /* Open, it is tall enough to cover the map beside the results. */
+  .bar:has(.more[open]) {
+    position: static;
+  }
+
   .split {
     grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
   }
 
   .side {
     position: sticky;
-    top: 110px;
+    top: 180px;
     grid-column: 2;
     grid-row: 1;
     align-self: start;

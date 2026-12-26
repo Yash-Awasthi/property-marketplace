@@ -13,7 +13,11 @@ export function useLoad<T>(path: string | null) {
   const [round, setRound] = useState(0);
   // biome-ignore lint/correctness/useExhaustiveDependencies: a new round asks for a fresh copy
   useEffect(() => {
-    if (!path) return;
+    if (!path) {
+      setData(null);
+      setError(null);
+      return;
+    }
     const stop = new AbortController();
     api<T>(path, { signal: stop.signal }).then(
       (value) => {
@@ -33,6 +37,9 @@ export function useLoad<T>(path: string | null) {
 export function useConsent() {
   return useLoad<{ publicPlace: { version: string; en: string; hi: string } }>("/features");
 }
+
+/** True while this page asks for the end of the account: it stays and says when, though its session is over. */
+export const leaving = { now: false };
 
 /** Runs one action at a time and keeps its error for the page to show. */
 export function useAction() {

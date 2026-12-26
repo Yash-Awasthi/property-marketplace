@@ -93,10 +93,10 @@ test("a promise waits while the owner has to answer, and one refund that fails s
   const buy = async (name: string, role: "broker" | "owner") => {
     const person = await t.signIn(name);
     const { payment } = (await person.post("/subscriptions", { planId: plan.id })).body;
-    await t.owner.query("update payment set status = 'paid', paid_at = now(), provider_reference = $2 where id = $1", [
-      payment.id,
-      `paid-${payment.id}`,
-    ]);
+    await t.owner.query(
+      "update payment set status = 'paid', paid_at = now(), provider_reference = $2, invoice_number = $2 where id = $1",
+      [payment.id, `paid-${payment.id}`],
+    );
     await t.owner.query(
       `update subscription set starts_at = ${days(9)}, ends_at = now() + interval '20 days' where account_id = $1`,
       [person.id],

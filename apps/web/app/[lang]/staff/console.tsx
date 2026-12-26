@@ -286,8 +286,11 @@ function Claim({
   const mine = row.claimedBy === myId;
   const held = Boolean(row.claimedBy) && !mine;
   const send = async (method: "POST" | "DELETE", body?: object) => {
-    await run(() => api(`/staff/queues/${queue}/${row.caseId}/claim`, { method, body }));
-    done();
+    const sent = await run(async () => {
+      await api(`/staff/queues/${queue}/${row.caseId}/claim`, { method, body });
+      return true;
+    });
+    if (sent) done();
   };
   const button = (label: string, click: () => void) => (
     <button type="button" className={`${ui.button} ${ui.quiet}`} disabled={busy} onClick={click}>
