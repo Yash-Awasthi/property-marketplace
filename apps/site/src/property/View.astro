@@ -1,0 +1,349 @@
+---
+import { Facts, isLand, KeyFacts } from "@/app/[lang]/property/[id]/facts";
+import { Compare, LiveNote, MyPlace, PropertyMap, Save } from "@/app/[lang]/property/[id]/parts";
+import styles from "@/app/[lang]/property/[id]/property.module.css";
+import type { PageData } from "@/app/[lang]/property/[id]/shown";
+import { type Distances, type History, isClosed, placeOf, titleOf } from "@/app/[lang]/property/[id]/view";
+import { Gallery } from "@/components/gallery";
+import { Scroll } from "@/components/scroll";
+import { Share } from "@/components/share";
+import ui from "@/components/ui.module.css";
+import { askedPrice, day, distance, money, sizeOf } from "@/lib/format";
+import { homeName, type Intent, placeName } from "@/lib/paths";
+import type { Language } from "@/lib/site";
+import { pick, roleName, statusName } from "@/lib/text";
+import Land from "./Land.astro";
+import SellerRow from "./SellerRow.astro";
+
+interface Props {
+  property: PageData;
+  lang: Language;
+  history: History | null;
+  distances: Distances | null;
+}
+const { property, lang, history, distances } = Astro.props;
+const ROUGH = "approximate position, to be checked";
+const byRoad = (lang: Language, travel: NonNullable<Distances["items"][number]["travel"]>[number]) => {
+  const t = pick(lang);
+  const way = {
+    car: t("by car", "कार से"),
+    two_wheeler: t("by two-wheeler", "दोपहिया से"),
+    bus: t("by bus", "बस से"),
+  }[travel.way];
+  return t(
+    `By road ${way}: ${distance(travel.metres, lang)}, about ${travel.minutes} min (map supplier, ${day(travel.askedAt, lang)})`,
+    `सड़क से ${way}: ${distance(travel.metres, lang)}, लगभग ${travel.minutes} मिनट (नक्शे की सेवा, ${day(travel.askedAt, lang)})`,
+  );
+};
+const t = pick(lang);
+const closed = isClosed(property);
+const { preview } = property;
+const exact = property.exactPlace !== false;
+const Title = preview ? "h2" : "h1";
+const { demonstration } = property.details;
+const sellers = closed ? [] : property.sellers;
+const groups = (["sale", "rent"] as const)
+  .map((intent) => ({ intent, sellers: sellers.filter((seller) => seller.intent === intent) }))
+  .filter((group) => group.sellers.length);
+const latest = sellers
+  .flatMap((seller) => seller.availabilityConfirmedAt ?? [])
+  .sort()
+  .at(-1);
+const reminders = property.rules?.reminders;
+const prices = groups.flatMap(({ intent, sellers }) => {
+  const all = sellers.flatMap((seller) => seller.pricePaise ?? []);
+  if (!all.length) return [];
+  const low = Math.min(...all);
+  const high = Math.max(...all);
+  const text = askedPrice(property.type, low, high, lang, intent === "rent");
+  return [{ intent, low, high, text }];
+});
+const forSale = prices.find((price) => price.intent === "sale");
+const forRent = prices.find((price) => price.intent === "rent");
+const hasHistory = !closed && history !== null && history.prices.length + history.events.length > 0;
+const only = sellers.length === 1 ? sellers[0] : undefined;
+---
+    <>
+      {demonstration === true && (
+        <p class={ui.note}>
+          <strong>{t("Demonstration only. This property does not exist.", "केवल नमूना। यह संपत्ति असल में नहीं है।")}</strong>
+        </p>
+      )}
+      <header class={styles.head}>
+        <div class={styles.title}>
+          <Title>{titleOf(property, lang)}</Title>
+          {!closed && <p>{property.typedAddress}</p>}
+          <p class={ui.help}>
+            {sizeOf(property, lang)}
+            {latest && t(`. Confirmed available ${day(latest, lang)}`, `। उपलब्धता की पुष्टि ${day(latest, lang)}`)}
+          </p>
+        </div>
+        {!closed && (
+          <div class={styles.summary}>
+            {prices.map(({ intent, text }) => (
+              <p class={styles.price}>
+                {text}
+                <span>{intent === "sale" ? t("for sale", "बिक्री के लिए") : t("for rent", "किराए के लिए")}</span>
+              </p>
+            ))}
+            {forSale && !preview && (
+              <p class={styles.links}>
+                <a href={`/${lang}/tools#emi`}>{t("EMI calculator", "ईएमआई कैलकुलेटर")}</a>
+                <a href={`/${lang}/tools#cost`}>{t("Cost of buying", "खरीदने का खर्च")}</a>
+              </p>
+            )}
+            {!preview && (
+              <div class={ui.row}>
+                <Save client:load lang={lang} id={property.id} saved={property.saved} />
+                <Compare client:load lang={lang} id={property.id} />
+                <Share client:load
+                  lang={lang}
+                  title={titleOf(property, lang)}
+                  text={[titleOf(property, lang), sizeOf(property, lang), prices[0]?.text]
+                    .filter(Boolean)
+                    .join(", ")}
+                />
+              </div>
+            )}
+          </div>
+        )}
+      </header>
+      {closed && (
+        <div class={ui.note}>
+          <p>
+            <strong>{t("This property is no longer available.", "यह संपत्ति अब उपलब्ध नहीं है।")}</strong>
+          </p>
+          <p class={styles.links}>
+            <a href={`/${lang}/search?locality=${property.localityId}`}>
+              {t("See others nearby", "आस-पास की दूसरी देखें")}
+            </a>
+            <a href={`/${lang}/locality/${property.localityId}`}>
+              {t(`About ${placeOf(property, lang)}`, `${placeOf(property, lang)} के बारे में`)}
+            </a>
+          </p>
+        </div>
+      )}
+      {!preview && <LiveNote client:load lang={lang} id={property.id} />}
+      {!closed && property.project && (
+        <p>
+          <a href={`/${lang}/projects/${property.project.id}`}>
+            {property.project.id === property.id
+              ? t("Compare unit types, prices and building work", "यूनिट के प्रकार, कीमतें और निर्माण कार्य देखें")
+              : t(`Part of the project ${property.project.name}`, `${property.project.name} प्रोजेक्ट का हिस्सा`)}
+          </a>
+        </p>
+      )}
+      {!closed && property.media.length > 0 && (
+        <div class={styles.photos}>
+          <Gallery client:load media={property.media} title={titleOf(property, lang)} lang={lang} />
+        </div>
+      )}
+
+      <div class={prices.length && !preview ? styles.body : styles.alone}>
+        <div class={styles.main}>
+          <KeyFacts property={property} lang={lang} forSale={forSale} forRent={forRent} />
+          {closed ? (
+            <p>
+              <a href={`/${lang}/report?type=property&id=${property.id}`}>
+                {t("Report this property", "इस संपत्ति की शिकायत करें")}
+              </a>
+            </p>
+          ) : (
+            <>
+              {!preview && (
+                <nav class={styles.jump} aria-label={t("On this page", "इस पेज पर")}>
+                  <a href="#overview">{t("Overview", "सारांश")}</a>
+                  <a href="#sellers">{t("Sellers", "विक्रेता")}</a>
+                  <a href="#facts">{t("Facts", "जानकारी")}</a>
+                  <a href="#place">{t("Map and nearby", "नक्शा और आस-पास")}</a>
+                  <a href="#papers">{t("Land record", "भूमि रिकॉर्ड")}</a>
+                  {hasHistory && <a href="#history">{t("History", "इतिहास")}</a>}
+                  <a href="#before-paying">{t("Before paying", "पैसे देने से पहले")}</a>
+                </nav>
+              )}
+              <section class={ui.section} id="sellers">
+                <h2>{t("Sellers of this property", "इस संपत्ति के विक्रेता")}</h2>
+                <p class={ui.lead}>
+                  {t(
+                    "Ordered by checks passed, then by the latest confirmation. Nobody can pay to be higher. Only the seller you choose gets your message.",
+                    "क्रम: जितनी जाँचें सही, फिर सबसे नई पुष्टि। पैसे देकर कोई ऊपर नहीं आ सकता। आपका संदेश केवल चुने हुए विक्रेता को जाता है।",
+                  )}
+                </p>
+                {property.frozen && (
+                  <p class={ui.note}>
+                    {t(
+                      "New contact is paused while we check a question about this property. Earlier chats still work.",
+                      "इस संपत्ति से जुड़े एक सवाल की जाँच तक नया संपर्क रोका गया है। पुरानी बातचीत चलती रहेगी।",
+                    )}
+                  </p>
+                )}
+                <noscript>
+                  <p class={ui.note}>
+                    {t(
+                      "To send a message, turn on JavaScript in your browser.",
+                      "संदेश भेजने के लिए अपने ब्राउज़र में JavaScript चालू करें।",
+                    )}
+                  </p>
+                </noscript>
+                <ul class={styles.sellers}>
+                  {sellers.map((seller) => (
+                    <SellerRow seller={seller} lang={lang} property={property} />
+                  ))}
+                </ul>
+              </section>
+
+              <Facts property={property} lang={lang} />
+
+              <section class={ui.section} id="place">
+                <h2>{exact ? t("Exact place", "सही जगह") : t("Locality on the map", "नक्शे पर इलाका")}</h2>
+                {!exact && (
+                  <p class={ui.note}>
+                    {t(
+                      `The exact place is not shown. The pin is in the middle of ${placeOf(property, lang)}, not on the property.`,
+                      `सही जगह नहीं दिखाई गई है। निशान ${placeOf(property, lang)} के बीच में है, संपत्ति पर नहीं।`,
+                    )}
+                  </p>
+                )}
+                <PropertyMap client:load
+                  place={placeName(lang, property)}
+                  lang={lang}
+                  exact={exact}
+                  at={[property.longitude, property.latitude]}
+                  shape={property.boundaryGeojson?.coordinates[0]?.slice(0, -1) ?? []}
+                />
+                <p class={ui.help}>
+                  {exact &&
+                    (property.locationFrom === "site_visit"
+                      ? t("Our staff confirmed this place on site.", "हमारे कर्मचारी ने मौके पर इस जगह की पुष्टि की।")
+                      : t(
+                          "The seller placed this pin. Nobody from our side has visited.",
+                          "यह निशान विक्रेता ने लगाया है। हमारी ओर से कोई मौके पर नहीं गया।",
+                        ))}{" "}
+                  {t(
+                    "Flat and door numbers are shared after a visit is confirmed.",
+                    "फ़्लैट या दरवाज़े का नंबर विज़िट पक्की होने पर मिलता है।",
+                  )}
+                </p>
+                {exact && distances && distances.items.length > 0 && (
+                  <>
+                    <p class={ui.help}>
+                      {t(
+                        "From a short list of places, so a nearer one may be missing. The way by road is longer.",
+                        "यह जगहों की छोटी सूची से है, इसलिए कोई पास की जगह छूट सकती है। सड़क का रास्ता लंबा होता है।",
+                      )}
+                    </p>
+                    <dl class={ui.facts}>
+                      {distances.items.map((item) => (
+                        <div>
+                          <dt>{(lang === "hi" && item.nameHi) || item.nameEn}</dt>
+                          <dd>
+                            {t(
+                              `${distance(item.metres, lang)} in a straight line`,
+                              `सीधी रेखा में ${distance(item.metres, lang)}`,
+                            )}
+                            {item.travel?.map((travel) => (
+                              <div>{byRoad(lang, travel)}</div>
+                            ))}
+                            <div class={ui.help}>
+                              {t("Place from:", "जगह का स्रोत:")}{" "}
+                              {item.source === ROUGH ? t(ROUGH, "अनुमानित जगह, जाँच बाकी") : item.source}
+                              {item.seenOn && `, ${day(item.seenOn, lang)}`}
+                            </div>
+                          </dd>
+                        </div>
+                      ))}
+                    </dl>
+                  </>
+                )}
+                {exact && !preview && <MyPlace client:load lang={lang} id={property.id} />}
+                <a href={`/${lang}/locality/${property.localityId}`}>
+                  {t(`About ${placeOf(property, lang)}`, `${placeOf(property, lang)} के बारे में`)}
+                </a>
+              </section>
+
+              <Land property={property} lang={lang} />
+
+              {history && hasHistory && (
+                <section class={ui.section} id="history">
+                  <h2>{t("Price and status history", "कीमत और स्थिति का इतिहास")}</h2>
+                  <Scroll label={t("Price and status history", "कीमत और स्थिति का इतिहास")}>
+                    <table class={ui.table}>
+                      <thead>
+                        <tr>
+                          <th scope="col">{t("Date", "तारीख")}</th>
+                          <th scope="col">{t("Seller", "विक्रेता")}</th>
+                          <th scope="col">{t("What changed", "क्या बदला")}</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {[
+                          ...history.prices.map((row) => ({ ...row, text: money(row.pricePaise, lang, true) })),
+                          ...history.events.map((row) => ({ ...row, text: statusName(lang, row.status) })),
+                        ]
+                          .sort((a, b) => b.recordedAt.localeCompare(a.recordedAt))
+                          .slice(0, 40)
+                          .map((row, index) => (
+                            <tr>
+                              <td>{day(row.recordedAt, lang)}</td>
+                              <td>
+                                {roleName(lang, row.sellerRole)},{" "}
+                                {row.intent === "sale" ? t("sale", "बिक्री") : t("rent", "किराया")}
+                              </td>
+                              <td>{row.text}</td>
+                            </tr>
+                          ))}
+                      </tbody>
+                    </table>
+                  </Scroll>
+                </section>
+              )}
+
+              <section class={ui.section} id="before-paying">
+                <h2>{t("Before you pay anyone", "किसी को पैसे देने से पहले")}</h2>
+                <ul class={styles.advice}>
+                  <li>
+                    {t(
+                      "Visit the place first. Never pay for a visit, gate pass or token.",
+                      "पहले जगह देखें। विज़िट, गेट पास या टोकन के लिए पैसे न दें।",
+                    )}
+                  </li>
+                  {[
+                    ...(isLand(property.type) ? (reminders?.land[lang] ?? []) : []),
+                    ...groups.flatMap(({ intent }) => reminders?.[intent][lang] ?? []),
+                  ].map((text) => (
+                    <li>{text}</li>
+                  ))}
+                </ul>
+                {!preview && (
+                  <p>
+                    <a href={`/${lang}/report?type=property&id=${property.id}`}>
+                      {t("Report this property", "इस संपत्ति की शिकायत करें")}
+                    </a>
+                  </p>
+                )}
+              </section>
+            </>
+          )}
+        </div>
+        {prices.length > 0 && !preview && (
+          <aside class={styles.side} aria-label={t("Price and contact", "कीमत और संपर्क")}>
+            <div>
+              {prices.map(({ intent, text }) => (
+                <p class={styles.amount}>
+                  {text}
+                  <span> {intent === "sale" ? t("for sale", "बिक्री के लिए") : t("for rent", "किराए के लिए")}</span>
+                </p>
+              ))}
+            </div>
+            {/* With one seller this opens the message box, so contact takes two taps. */}
+            <a class={ui.button} href={only && !property.frozen ? `#contact-${only.offerId}` : "#sellers"}>
+              {property.frozen
+                ? t("See sellers", "विक्रेता देखें")
+                : only
+                  ? t("Contact the seller", "विक्रेता से संपर्क करें")
+                  : t("See sellers and contact", "विक्रेता देखें और संपर्क करें")}
+            </a>
+          </aside>
+        )}
+      </div>
+    </>

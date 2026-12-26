@@ -1,0 +1,330 @@
+import type { ReactNode } from "react";
+import { cardOf, PropertyCard } from "@/components/property-card";
+import ui from "@/components/ui.module.css";
+import { COPY } from "@/lib/copy";
+import { priceRange } from "@/lib/format";
+import { pick, ROLES, roleName, typeChoices } from "@/lib/text";
+import { inDistrict, type Shown } from "./read";
+import styles from "./search.module.css";
+
+// The parts of the search page that need no script. Both websites draw them.
+
+interface Props {
+  shown: Shown;
+}
+
+function Filter({
+  name,
+  label,
+  fault,
+  wide,
+  children,
+}: {
+  name: string;
+  label: string;
+  fault: string | undefined;
+  wide?: boolean;
+  children: (props: { id: string; name: string; "aria-invalid"?: true; "aria-describedby"?: string }) => ReactNode;
+}) {
+  const id = `search-${name}`;
+  const about = `${id}-fault`;
+  return (
+    <div className={wide ? styles.wide : styles.field}>
+      <label htmlFor={id}>
+        <span>{label}</span>
+        {children({ id, name, ...(fault && { "aria-invalid": true, "aria-describedby": about }) })}
+      </label>
+      {fault && (
+        <p id={about} className={ui.fault}>
+          {fault}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** A value from the address that is not among the options stays chosen, so that it is not lost. */
+const options = (list: [string, string][], current: string | undefined) =>
+  (current && !list.some(([value]) => value === current) ? [...list, [current, current]] : list).map(
+    ([value, name]) => (
+      <option key={value} value={value}>
+        {name}
+      </option>
+    ),
+  );
+
+export function Words({ shown: { lang, chosen, faults } }: Props) {
+  const t = pick(lang);
+  return (
+    <div className={ui.field}>
+      <label htmlFor="search-q">{t("Search in words", "शब्दों में खोजें")}</label>
+      <div className={ui.row}>
+        <input
+          id="search-q"
+          name="q"
+          type="search"
+          form="search-filters"
+          className={ui.input}
+          defaultValue={chosen.words}
+          key={chosen.words}
+          placeholder={t("2 bhk Shankar Nagar under 40 lakh", "शंकर नगर में 40 लाख तक 2 बीएचके")}
+          maxLength={200}
+          {...(faults.words && { "aria-invalid": true, "aria-describedby": "search-q-fault" })}
+        />
+        <button type="submit" form="search-filters" className={ui.button}>
+          {t("Find", "ढूँढें")}
+        </button>
+      </div>
+      {faults.words && (
+        <p id="search-q-fault" className={ui.fault}>
+          {faults.words}
+        </p>
+      )}
+    </div>
+  );
+}
+
+export function MainFields({ shown }: Props) {
+  const { lang, chosen, faults, rent, placeName, unknownPlace, types, filterNames, text } = shown;
+  const t = pick(lang);
+  const { search } = COPY[lang];
+  return (
+    <>
+      <Filter name="intent" label={search.intent} fault={faults.intent}>
+        {(field) => (
+          <select {...field} defaultValue={rent ? "rent" : "buy"}>
+            <option value="buy">{search.buy}</option>
+            <option value="rent">{search.rent}</option>
+          </select>
+        )}
+      </Filter>
+      <Filter
+        name="place"
+        label={search.place}
+        wide
+        fault={unknownPlace ? t("We do not know this place", "यह जगह हमें नहीं मिली") : undefined}
+      >
+        {(field) => (
+          <input {...field} type="search" defaultValue={placeName} placeholder={search.example} maxLength={200} />
+        )}
+      </Filter>
+      <Filter name="type" label={search.type} fault={faults.type}>
+        {(field) => (
+          <select {...field} defaultValue={chosen.type ?? "any"}>
+            {options(
+              [
+                ["any", search.anyType],
+                ...typeChoices(lang),
+                // Words may name two kinds, such as "flat or house".
+                ...(chosen.type?.includes(",") ? [[chosen.type, types(chosen.type)]] : []),
+              ] as [string, string][],
+              chosen.type,
+            )}
+          </select>
+        )}
+      </Filter>
+      {(["minPrice", "maxPrice"] as const).map((key, index) => (
+        <Filter key={key} name={key} label={filterNames[key]!} fault={faults[key]}>
+          {(field) => (
+            <input
+              {...field}
+              defaultValue={text(key)}
+              placeholder={
+                index ? (rent ? "25,000" : t("60 lakh", "60 लाख")) : rent ? "10,000" : t("20 lakh", "20 लाख")
+              }
+            />
+          )}
+        </Filter>
+      ))}
+      <Filter name="bedrooms" label={filterNames.bedrooms!} fault={faults.bedrooms}>
+        {(field) => (
+          <select {...field} defaultValue={chosen.bedrooms ?? ""}>
+            {options(
+              [
+                ["", t("Any", "कोई भी")],
+                ...[1, 2, 3, 4, 5].map((count): [string, string] => [
+                  String(count),
+                  t(`${count} or more`, `${count} या अधिक`),
+                ]),
+              ],
+              chosen.bedrooms,
+            )}
+          </select>
+        )}
+      </Filter>
+      <button type="submit" className={ui.button}>
+        {search.submit}
+      </button>
+    </>
+  );
+}
+
+export function MoreFields({ shown: { lang, chosen, faults, filterNames } }: Props) {
+  const t = pick(lang);
+  return (
+    <>
+      <Filter name="seller" label={filterNames.seller!} fault={faults.seller}>
+        {(field) => (
+          <select {...field} defaultValue={chosen.seller ?? ""}>
+            {options(
+              [
+                ["", t("Anyone", "कोई भी")],
+                ...Object.keys(ROLES).map((role): [string, string] => [role, roleName(lang, role)]),
+              ],
+              chosen.seller,
+            )}
+          </select>
+        )}
+      </Filter>
+      {(["minArea", "maxArea"] as const).map((key) => (
+        <Filter key={key} name={key} label={`${filterNames[key]} (${t("sq ft", "वर्ग फुट")})`} fault={faults[key]}>
+          {(field) => <input {...field} inputMode="decimal" defaultValue={chosen[key]} />}
+        </Filter>
+      ))}
+    </>
+  );
+}
+
+/** What the address holds and no field shows, so that the form sends it along. */
+export function Held({ shown: { chosen, reply } }: Props) {
+  // With results, the order and the map give theirs themselves.
+  return ["locality", "box", "shape", "near", "within", "saved", ...(reply ? [] : ["sort", "view", "at"])].map(
+    (name) => chosen[name] && <input key={name} type="hidden" name={name} value={chosen[name]} />,
+  );
+}
+
+export function PlaceNotes({ shown: { lang, places, others, typed, unknownPlace, address } }: Props) {
+  const t = pick(lang);
+  return (
+    <>
+      {places[0] && others.length > 0 && (
+        <p className={ui.note}>
+          {t("Did you mean", "क्या आपका मतलब था")}{" "}
+          {others.map((other, index) => (
+            <span key={other.id}>
+              {index > 0 && ", "}
+              <a href={address({ locality: other.id })}>{inDistrict(other, lang)}</a>
+            </span>
+          ))}
+          ?
+        </p>
+      )}
+
+      {unknownPlace && (
+        <div className={ui.note}>
+          <p>
+            <strong>{t(`We do not know a place called “${typed}”.`, `हमें “${typed}” नाम की जगह नहीं मिली।`)}</strong>
+          </p>
+          <p>
+            {t(
+              "Check the spelling, or leave the place empty to see everything.",
+              "वर्तनी जाँचें, या सब देखने के लिए जगह खाली छोड़ें।",
+            )}
+          </p>
+          <a href={address({})}>{t("Search everywhere", "हर जगह खोजें")}</a>
+        </div>
+      )}
+    </>
+  );
+}
+
+export function NoAnswer({ shown: { lang, minutes, page, address } }: Props) {
+  const t = pick(lang);
+  return (
+    <div className={`${ui.note} ${ui.alarm}`} role="alert">
+      <p>
+        <strong>
+          {minutes
+            ? t(
+                `Too many searches from here. Try again in ${minutes} ${minutes === 1 ? "minute" : "minutes"}.`,
+                `यहाँ से बहुत बार खोज हुई। ${minutes} मिनट बाद फिर कोशिश करें।`,
+              )
+            : t("The search is not answering just now.", "खोज अभी जवाब नहीं दे रही है।")}
+        </strong>
+      </p>
+      <a href={address(page ? { after: page } : {})}>{t("Try again", "फिर कोशिश करें")}</a>
+    </div>
+  );
+}
+
+export function Count({ shown: { lang, reply } }: Props) {
+  const t = pick(lang);
+  if (!reply) return null;
+  return (
+    <p role="status">
+      {reply.total === 0
+        ? t("Nothing matches this search yet.", "अभी इस खोज से कुछ मेल नहीं खाता।")
+        : t(
+            `${reply.total}${reply.more ? "+" : ""} ${reply.total === 1 ? "property" : "properties"}`,
+            `${reply.total}${reply.more ? "+" : ""} ${reply.total === 1 ? "संपत्ति" : "संपत्तियाँ"}`,
+          )}{" "}
+      <a href={`/${lang}/legal/ranking`}>{t("How the order works", "क्रम कैसे तय होता है")}</a>
+    </p>
+  );
+}
+
+export function Order({ shown: { lang, chosen, faults, sorts } }: Props) {
+  const t = pick(lang);
+  return (
+    <>
+      <Filter name="sort" label={t("Order", "क्रम")} fault={faults.sort}>
+        {(field) => (
+          <select {...field} form="search-filters" defaultValue={chosen.sort ?? "best"}>
+            {options(sorts, chosen.sort)}
+          </select>
+        )}
+      </Filter>
+      <button type="submit" form="search-filters" className={`${ui.button} ${ui.quiet}`}>
+        {t("Sort", "क्रम लगाएँ")}
+      </button>
+    </>
+  );
+}
+
+export function Results({ shown: { lang, reply, rent } }: Props) {
+  const t = pick(lang);
+  return (
+    <div className={styles.results}>
+      {reply?.items.map((item, index) => (
+        <div key={item.id}>
+          <PropertyCard {...cardOf(lang, item, rent)} first={index === 0} />
+          {(item.allSellers > item.sellers || item.allLow !== item.low || item.allHigh !== item.high) && (
+            <p className={styles.note}>
+              {t(
+                `All ${item.allSellers} ${item.allSellers === 1 ? "seller" : "sellers"}: `,
+                `सभी ${item.allSellers} विक्रेता: `,
+              )}
+              {priceRange(item.allLow, item.allHigh, lang, rent)}
+            </p>
+          )}
+          {!item.exactPlace && (
+            <p className={styles.note}>{t("The map shows only the locality", "नक्शे पर सिर्फ़ इलाका दिखता है")}</p>
+          )}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+export function LastNote({ shown: { lang, reply, chips, filterNames } }: Props) {
+  const t = pick(lang);
+  if (!reply || reply.next !== null || !reply.items.length || !(reply.more || chips.length)) return null;
+  return (
+    <p className={ui.note}>
+      {!reply.more
+        ? t(
+            "That is everything that matches. To see more, remove a filter or choose a larger area.",
+            "मेल खाने वाली सब संपत्तियाँ यही हैं। और देखने के लिए कोई शर्त हटाएँ या बड़ा इलाका चुनें।",
+          )
+        : reply.suggest
+          ? t(
+              `Only the first ${reply.most} are listed. To see the rest, set “${filterNames[reply.suggest]}”.`,
+              `सिर्फ़ पहली ${reply.most} दिखाई जाती हैं। बाकी देखने के लिए “${filterNames[reply.suggest]}” चुनें।`,
+            )
+          : t(
+              `Only the first ${reply.most} are listed. To see the rest, narrow the price or the map area.`,
+              `सिर्फ़ पहली ${reply.most} दिखाई जाती हैं। बाकी देखने के लिए कीमत या नक्शे का हिस्सा छोटा करें।`,
+            )}
+    </p>
+  );
+}

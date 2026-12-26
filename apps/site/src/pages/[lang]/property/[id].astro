@@ -1,0 +1,55 @@
+---
+import type { PageData } from "@/app/[lang]/property/[id]/shown";
+import { structured } from "@/app/[lang]/property/[id]/structured";
+import { type Distances, type History, isClosed, placeOf, titleOf } from "@/app/[lang]/property/[id]/view";
+import { JsonLd } from "@/components/json-ld";
+import { RememberSeen } from "@/components/recent";
+import { Similar, type SimilarReply } from "@/components/similar";
+import { askedPrice, sizeOf } from "@/lib/format";
+import { pageData, pageUrl } from "@/lib/page-data";
+import { districtName, idAtEnd, propertyPath } from "@/lib/paths";
+import { isLanguage } from "@/lib/site";
+import { pick, typeName } from "@/lib/text";
+import Layout from "~/Layout.astro";
+import View from "~/property/View.astro";
+import { load, missing } from "~/server-api";
+
+const { lang = "", id: slug = "" } = Astro.params;
+if (!isLanguage(lang)) return new Response(null, { status: 404 });
+const id = idAtEnd(slug);
+const from = [lang, Astro.request.headers, Astro.clientAddress] as const;
+const property = id ? await load<PageData>(`/properties/${id}`, ...from).catch(missing) : null;
+if (!property) return new Response(null, { status: 404 });
+if (property.movedTo) return Astro.redirect(`/${lang}/property/${property.movedTo}`, 307);
+if (property.page === "closed") Astro.response.status = 410;
+const closed = isClosed(property);
+const own = `/properties/${property.id}`;
+const [similar, history, distances] = await Promise.all([
+  load<SimilarReply>(`${own}/similar`, ...from).catch(() => null),
+  closed ? null : load<History>(`${own}/history`, ...from).catch(() => null),
+  closed || property.exactPlace === false ? null : load<Distances>(`${own}/distances`, ...from).catch(() => null),
+]);
+const t = pick(lang);
+const title = titleOf(property, lang);
+const path = propertyPath(lang, property).slice(lang.length + 1);
+const real = !closed && property.details.demonstration !== true;
+const prices = closed ? [] : property.sellers.flatMap((one) => (one.intent === "sale" ? (one.pricePaise ?? []) : []));
+const asked = prices.length ? askedPrice(property.type, Math.min(...prices), Math.max(...prices), lang) : "";
+const size = sizeOf(property, lang);
+const told = await pageData({
+  lang,
+  path: property.project?.id === property.id ? `/projects/${property.id}` : (to) => propertyPath(to, property),
+  title,
+  description: `${typeName(lang, property.type)}, ${placeOf(property, lang)}, ${districtName(lang, property)}. ${size}.${
+    asked && t(` ${asked} for sale.`, ` बिक्री के लिए ${asked}।`)
+  }`,
+  index: real,
+  picture: { property: property.id },
+});
+---
+<Layout lang={lang} path={path} told={told}>
+  <View property={property} lang={lang} history={history} distances={distances} />
+  <Similar lang={lang} data={similar} />
+  {!closed && <RememberSeen client:load id={property.id} path={path} name={title} />}
+  {real && <JsonLd data={structured(property, lang, title, pageUrl(lang, path))} />}
+</Layout>
