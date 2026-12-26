@@ -1,8 +1,8 @@
 import ui from "@/components/ui.module.css";
 import { BUSINESS_FACTS, isBusiness, ratesOf } from "@/lib/commercial";
-import { area, day, money } from "@/lib/format";
+import { money, sizeOf } from "@/lib/format";
 import type { Language } from "@/lib/site";
-import { factName, factValue, pick } from "@/lib/text";
+import { factName, factText, factValue, pick } from "@/lib/text";
 import styles from "./property.module.css";
 import type { PageData } from "./shown";
 
@@ -21,9 +21,7 @@ export function KeyFacts({
 }) {
   const t = pick(lang);
   const perSqft = (paise: number) => money(Math.round(paise / property.areaSqft / 100) * 100, lang, true);
-  const keyFacts: [string, string][] = [
-    [t("Area", "क्षेत्रफल"), area(property.areaSqft, lang, property.type === "farmland")],
-  ];
+  const keyFacts: [string, string][] = [[t("Area", "क्षेत्रफल"), sizeOf(property, lang)]];
   // A project has one starting price and the area of the whole site.
   const business = isBusiness(property.type);
   for (const [price, rent] of business
@@ -54,7 +52,7 @@ export function KeyFacts({
   for (const key of ["floor", "facing", "furnishing", "readyBy"]) {
     const value = property.details[key];
     if (value === undefined || value === null || value === "") continue;
-    keyFacts.push([factName(lang, key), key === "readyBy" ? day(String(value), lang) : factValue(lang, String(value))]);
+    keyFacts.push([factName(lang, key), factText(lang, key, value)]);
   }
   return (
     <dl className={styles.strip} id="overview">
@@ -76,7 +74,6 @@ export function Facts({ property, lang }: { property: PageData; lang: Language }
   const { landUse, roadWidthFt, ...rest } = details;
   const business = isBusiness(property.type);
   const missing = business ? BUSINESS_FACTS.filter((key) => details[key] === undefined) : [];
-  const feet = (value: unknown) => `${value} ${t("ft", "फुट")}`;
   // Land always shows these three in this order, so that a gap is seen.
   const ofLand: [string, string][] = land
     ? [
@@ -96,7 +93,7 @@ export function Facts({ property, lang }: { property: PageData; lang: Language }
       ]
     : [];
   const facts: [string, string][] = [
-    [t("Area", "क्षेत्रफल"), area(property.areaSqft, lang, property.type === "farmland")],
+    [t("Area", "क्षेत्रफल"), sizeOf(property, lang)],
     ...ofLand,
     ...(property.bedrooms ? ([[t("Bedrooms", "बेडरूम"), String(property.bedrooms)]] as [string, string][]) : []),
     ...(
@@ -111,11 +108,7 @@ export function Facts({ property, lang }: { property: PageData; lang: Language }
     ).flatMap(([name, value]) => (value ? [[name, value] as [string, string]] : [])),
     ...Object.entries(land ? rest : details).map(([key, value]): [string, string] => [
       factName(lang, key),
-      key === "readyBy"
-        ? day(String(value), lang)
-        : key === "roadWidthFt"
-          ? feet(value)
-          : factValue(lang, String(value)),
+      factText(lang, key, value),
     ]),
     // A business sees every gap, because each of these can stop it from using the place.
     ...missing.map((key): [string, string] => [factName(lang, key), notGiven]),

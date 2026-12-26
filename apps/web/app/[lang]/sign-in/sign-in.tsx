@@ -5,6 +5,7 @@ import { Field, Problem } from "@/components/forms";
 import ui from "@/components/ui.module.css";
 import { useAction } from "@/components/use";
 import { ApiError, api } from "@/lib/api";
+import { latin } from "@/lib/format";
 import type { Language } from "@/lib/site";
 import { pick } from "@/lib/text";
 
@@ -196,7 +197,7 @@ export function SignIn({
                     autoComplete="one-time-code"
                     pattern="[0-9 ]{6,7}"
                     value={code}
-                    onChange={(event) => setCode(event.target.value)}
+                    onChange={(event) => setCode(latin(event.target.value))}
                   />
                 )}
               </Field>

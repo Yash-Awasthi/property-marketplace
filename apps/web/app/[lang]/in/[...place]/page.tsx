@@ -3,11 +3,11 @@ import { notFound, permanentRedirect } from "next/navigation";
 import { cache } from "react";
 import { JsonLd } from "@/components/json-ld";
 import { Page } from "@/components/page";
-import { PropertyCard } from "@/components/property-card";
+import { cardOf, PropertyCard } from "@/components/property-card";
 import ui from "@/components/ui.module.css";
 import { distance, money, month, priceRange } from "@/lib/format";
 import { pageData, pageUrl } from "@/lib/page-data";
-import { idAtEnd, kindFor, placeHeading, placeKind, placeName, placePath, propertyPath } from "@/lib/paths";
+import { idAtEnd, kindFor, placeHeading, placeKind, placeName, placePath } from "@/lib/paths";
 import { load, loadOrNull } from "@/lib/server-api";
 import { isLanguage, type Language } from "@/lib/site";
 import { pick } from "@/lib/text";
@@ -68,6 +68,7 @@ export default async function PlacePage({ params }: PageProps<"/[lang]/in/[...pl
     () => null,
   );
   const named = (item: { nameEn: string; nameHi: string | null }) => (lang === "hi" && item.nameHi) || item.nameEn;
+  const monthly = intent === "rent" ? t(" a month", " प्रति माह") : "";
   const heading = placeHeading(lang, type, intent, place);
   const search = `/${lang}/search?intent=${intent === "rent" ? "rent" : "buy"}&type=${type}&locality=${place.id}`;
   const above = [...found.above].reverse();
@@ -89,8 +90,8 @@ export default async function PlacePage({ params }: PageProps<"/[lang]/in/[...pl
       {found.price && (
         <p>
           {t(
-            `Middle asking price in ${month(found.price.month, lang)}: ${money(found.price.medianPaisePerSqft, lang, true)} for each square foot, from ${found.price.recordCount} records. This is not a sale price.`,
-            `${month(found.price.month, lang)} में बीच की माँगी गई कीमत: ${money(found.price.medianPaisePerSqft, lang, true)} प्रति वर्ग फुट, ${found.price.recordCount} रिकॉर्ड से। यह असली बिक्री की कीमत नहीं है।`,
+            `Middle asking price in ${month(found.price.month, lang)}: ${money(found.price.medianPaisePerSqft, lang, true)} for each square foot${monthly}, from ${found.price.recordCount} records. This is not a sale price.`,
+            `${month(found.price.month, lang)} में बीच की माँगी गई कीमत: ${money(found.price.medianPaisePerSqft, lang, true)} प्रति वर्ग फुट${monthly}, ${found.price.recordCount} रिकॉर्ड से। यह असली बिक्री की कीमत नहीं है।`,
           )}
         </p>
       )}
@@ -110,24 +111,7 @@ export default async function PlacePage({ params }: PageProps<"/[lang]/in/[...pl
       {list && list.items.length > 0 && (
         <div className={styles.results}>
           {list.items.map((item, at) => (
-            <PropertyCard
-              key={item.id}
-              lang={lang}
-              href={propertyPath(lang, item)}
-              type={item.type}
-              address={item.typedAddress}
-              place={named(item)}
-              areaSqft={item.areaSqft}
-              bedrooms={item.bedrooms}
-              prices={[{ low: item.low, high: item.high, rent: intent === "rent" }]}
-              sellers={item.sellers}
-              confirmed={item.confirmed}
-              frozen={item.frozen}
-              photo={item.photo}
-              photos={item.photos}
-              photoCount={item.photoCount}
-              first={at === 0}
-            />
+            <PropertyCard key={item.id} {...cardOf(lang, item, intent === "rent")} first={at === 0} />
           ))}
         </div>
       )}

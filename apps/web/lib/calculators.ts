@@ -1,3 +1,5 @@
+import { latin } from "./format";
+
 // Money is in paise. Every function returns null for input it cannot use.
 
 const valid = (...values: number[]) => values.every((value) => Number.isFinite(value) && value >= 0);
@@ -81,8 +83,11 @@ export function convertArea(value: number, from: AreaUnit, to: AreaUnit): number
   return Number.isFinite(result) ? result : null;
 }
 
+/** For the server: null when left empty, and what is no number goes as typed, so that it is refused and not lost. */
+export const numberOrText = (text: string) => (text.trim() ? (readNumber(text) ?? text) : null);
+
 /** A plain number as typed, commas allowed. */
 export function readNumber(text: string): number | null {
-  const plain = text.replace(/[०-९]/g, (digit) => String("०१२३४५६७८९".indexOf(digit))).replace(/[,\s]/g, "");
+  const plain = latin(text).replace(/[,\s]/g, "");
   return /^(\d+(\.\d*)?|\.\d+)$/.test(plain) && Number.isFinite(Number(plain)) ? Number(plain) : null;
 }

@@ -1,8 +1,8 @@
-import { area, day, money, priceRange } from "@/lib/format";
-import { homeName } from "@/lib/paths";
+import { askedPrice, day, money, sizeOf } from "@/lib/format";
+import { homeName, propertyPath } from "@/lib/paths";
 import type { Language } from "@/lib/site";
 import { pick } from "@/lib/text";
-import type { Variant } from "@/lib/types";
+import type { Card, Variant } from "@/lib/types";
 import styles from "./property-card.module.css";
 
 interface Props {
@@ -26,6 +26,24 @@ interface Props {
   /** Only adverts have this. */
   mark?: string;
 }
+
+/** What a card shows of a property from a list of the API. */
+export const cardOf = (lang: Language, item: Card & { district?: string }, rent: boolean): Props => ({
+  lang,
+  href: propertyPath(lang, item),
+  type: item.type,
+  address: item.typedAddress,
+  place: (lang === "hi" && item.nameHi) || item.nameEn,
+  areaSqft: item.areaSqft,
+  bedrooms: item.bedrooms,
+  prices: [{ low: item.low, high: item.high, rent }],
+  sellers: item.sellers,
+  confirmed: item.confirmed,
+  frozen: item.frozen,
+  photo: item.photo,
+  photos: item.photos,
+  photoCount: item.photoCount,
+});
 
 export function PropertyCard(props: Props) {
   const { lang, sellers, prices, layout = "row" } = props;
@@ -90,16 +108,14 @@ export function PropertyCard(props: Props) {
           <div>
             {prices.map((price) => (
               <p key={String(price.rent)} className={styles.price}>
-                {props.type === "project"
-                  ? t(`From ${money(price.low, lang)}`, `${money(price.low, lang)} से शुरू`)
-                  : priceRange(price.low, price.high, lang, price.rent)}
+                {askedPrice(props.type, price.low, price.high, lang, price.rent)}
               </p>
             ))}
             {!prices.length && <p className={styles.price}>{t("Not available now", "अभी उपलब्ध नहीं")}</p>}
             {perSqft && <p className={styles.small}>{t(`${perSqft} per sq ft`, `${perSqft} प्रति वर्ग फुट`)}</p>}
           </div>
           <Heading>{what}</Heading>
-          <p className={styles.area}>{area(props.areaSqft, lang, props.type === "farmland")}</p>
+          <p className={styles.area}>{sizeOf(props, lang)}</p>
           <p className={styles.address}>{props.address}</p>
           <div className={styles.foot}>
             <span>{t(`${sellers} ${sellers === 1 ? "seller" : "sellers"}`, `${sellers} विक्रेता`)}</span>

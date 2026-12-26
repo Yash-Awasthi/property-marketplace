@@ -5,7 +5,7 @@ import { Problem, Waiting } from "@/components/forms";
 import ui from "@/components/ui.module.css";
 import { useAction } from "@/components/use";
 import { api } from "@/lib/api";
-import { area, day } from "@/lib/format";
+import { day, sizeOf } from "@/lib/format";
 import type { Language } from "@/lib/site";
 import { pick, typeName } from "@/lib/text";
 
@@ -88,7 +88,7 @@ export function ExpertRequest({ lang }: { lang: Language }) {
           <div>
             <dt>{t("Property", "संपत्ति")}</dt>
             <dd>
-              {typeName(lang, facts.property.type)}, {area(facts.property.areaSqft, lang)},{" "}
+              {typeName(lang, facts.property.type)}, {sizeOf(facts.property, lang)},{" "}
               {(lang === "hi" && facts.property.localityHi) || facts.property.locality},{" "}
               {(lang === "hi" && facts.property.districtHi) || facts.property.district}
             </dd>

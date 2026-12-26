@@ -38,8 +38,16 @@ export function useConsent() {
 export function useAction() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
+  const from = useRef<Element | null>(null);
+  // A button that is off while it works, or a dialog on top of it, loses the focus of the keyboard.
+  useEffect(() => {
+    if (busy) return;
+    if (document.activeElement === document.body) (from.current as HTMLElement | null)?.focus({ preventScroll: true });
+    from.current = null;
+  }, [busy]);
   const run = useCallback(async <T>(work: () => Promise<T>): Promise<T | undefined> => {
     const signedIn = looksSignedIn();
+    from.current = document.activeElement;
     setBusy(true);
     setError(null);
     try {

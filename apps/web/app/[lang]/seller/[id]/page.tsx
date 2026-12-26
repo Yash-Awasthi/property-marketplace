@@ -1,13 +1,14 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { cache } from "react";
 import { SellerBlocked } from "@/components/blocked";
 import { Page } from "@/components/page";
 import ui from "@/components/ui.module.css";
 import { answerTime } from "@/lib/answer-time";
-import { area, day, priceRange } from "@/lib/format";
+import { askedPrice, day, sizeOf } from "@/lib/format";
 import { pageData } from "@/lib/page-data";
 import { loadOrNull } from "@/lib/server-api";
-import { isLanguage } from "@/lib/site";
+import { isLanguage, type Language } from "@/lib/site";
 import { checkLimit, checkName, pick, roleName, typeName } from "@/lib/text";
 
 interface SellerPage {
@@ -30,11 +31,14 @@ interface SellerPage {
   reviews: { id: string; rating: number; body: string; reply: string | null; createdAt: string; author: string }[];
 }
 
+/** The title and the page need the same answer, which is not kept between visits. */
+const find = cache((id: string, lang: Language) => loadOrNull<SellerPage>(`/sellers/${encodeURIComponent(id)}`, lang));
+
 /** Brokers and builders are offered to search engines. A private owner is not. */
 export async function generateMetadata({ params }: PageProps<"/[lang]/seller/[id]">): Promise<Metadata> {
   const { lang, id } = await params;
   if (!isLanguage(lang)) return {};
-  const seller = await loadOrNull<SellerPage>(`/sellers/${encodeURIComponent(id)}`, lang);
+  const seller = await find(id, lang);
   if (!seller) return { robots: { index: false } };
   return pageData({
     lang,
@@ -48,7 +52,7 @@ export async function generateMetadata({ params }: PageProps<"/[lang]/seller/[id
 export default async function Seller({ params }: PageProps<"/[lang]/seller/[id]">) {
   const { lang, id } = await params;
   if (!isLanguage(lang)) notFound();
-  const seller = await loadOrNull<SellerPage>(`/sellers/${encodeURIComponent(id)}`, lang);
+  const seller = await find(id, lang);
   if (!seller) notFound();
   const t = pick(lang);
   const roles = [...new Set(seller.offers.map((offer) => offer.sellerRole))];
@@ -87,8 +91,10 @@ export default async function Seller({ params }: PageProps<"/[lang]/seller/[id]"
           {seller.offers.map((offer) => (
             <li key={offer.id}>
               <a href={`/${lang}/property/${offer.propertyId}`}>
-                <strong>{priceRange(offer.pricePaise, offer.pricePaise, lang, offer.intent === "rent")}</strong>,{" "}
-                {typeName(lang, offer.type)}, {area(offer.areaSqft, lang)}
+                <strong>
+                  {askedPrice(offer.type, offer.pricePaise, offer.pricePaise, lang, offer.intent === "rent")}
+                </strong>
+                , {typeName(lang, offer.type)}, {sizeOf(offer, lang)}
               </a>
               <p className={ui.help}>{offer.typedAddress}</p>
               <p className={ui.help}>

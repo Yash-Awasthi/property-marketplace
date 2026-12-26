@@ -6,7 +6,7 @@ import { Field, Problem, Waiting } from "@/components/forms";
 import ui from "@/components/ui.module.css";
 import { signInPath, useAction, useKept, useLoad } from "@/components/use";
 import { api, looksSignedIn } from "@/lib/api";
-import { day, dayTime } from "@/lib/format";
+import { day, dayTime, latin } from "@/lib/format";
 import { type Language, SITE_NAME } from "@/lib/site";
 import { CATEGORIES, categoryName, pick, restrictionReason, statusName } from "@/lib/text";
 import type { Me } from "@/lib/types";
@@ -238,7 +238,7 @@ export function FollowForm({ lang }: { lang: Language }) {
                 inputMode="numeric"
                 required
                 value={number}
-                onChange={(event) => setNumber(event.target.value)}
+                onChange={(event) => setNumber(latin(event.target.value))}
               />
             )}
           </Field>

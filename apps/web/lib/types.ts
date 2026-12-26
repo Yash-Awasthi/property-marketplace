@@ -255,13 +255,6 @@ export interface LiveCheck {
   expiresAt: string | null;
 }
 
-export interface OwnerRequest {
-  id: string;
-  askedAt: string | null;
-  endsAt: string | null;
-  result: string;
-}
-
 export interface SaleReport {
   id: string;
   offerId: string;
@@ -305,15 +298,6 @@ export interface Workspace {
   corrections: { id: string; proposed: Record<string, unknown>; result: string; createdAt: string }[];
   history: { before: Record<string, unknown>; after: Record<string, unknown>; recordedAt: string }[];
   audit: { action: string; actor: string | null; reason: string | null; recordedAt: string }[];
-}
-
-export interface PlaceImport {
-  id: number;
-  fileName: string;
-  createdAt: string;
-  createdBy: string;
-  approvedBy: string | null;
-  differences: { added: number; changed: number; missing: number };
 }
 
 export interface Conversation {

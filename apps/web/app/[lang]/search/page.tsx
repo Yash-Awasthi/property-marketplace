@@ -3,17 +3,17 @@ import { notFound, redirect } from "next/navigation";
 import type { ReactNode } from "react";
 import { AdvertLine } from "@/components/advert";
 import { Page } from "@/components/page";
-import { PropertyCard } from "@/components/property-card";
+import { cardOf, PropertyCard } from "@/components/property-card";
 import ui from "@/components/ui.module.css";
 import { ApiError } from "@/lib/api";
+import { numberOrText } from "@/lib/calculators";
 import { COPY } from "@/lib/copy";
 import { type FieldProblem, fieldText } from "@/lib/field-text";
 import { parseMoney, priceRange } from "@/lib/format";
 import { pageData } from "@/lib/page-data";
-import { propertyPath } from "@/lib/paths";
 import { load, loadOrNull } from "@/lib/server-api";
 import { isLanguage, type Language, SITE_CENTER } from "@/lib/site";
-import { factValue, pick, ROLES, roleName, TYPES, typeName } from "@/lib/text";
+import { factValue, pick, ROLES, roleName, TYPES, typeChoices, typeName } from "@/lib/text";
 import type { Locality, SearchReply } from "@/lib/types";
 import { Facets } from "./facets";
 import { FilterToggle, KeptLink, SaveSearch, SearchMap } from "./parts";
@@ -144,6 +144,9 @@ async function read(raw: Raw, lang: Language) {
       faults[key] = t("Write an amount, like 20 lakh or 25,000", "राशि लिखें, जैसे 20 लाख या 25,000");
       delete asked[key];
     } else asked[key] = String(paise);
+  }
+  for (const key of ["minArea", "maxArea"] as const) {
+    if (asked[key]) asked[key] = String(numberOrText(asked[key]));
   }
   if (one("after") && one("after") !== "0") asked.after = one("after");
   return { chosen, asked, faults, typed, places, others, text: one };
@@ -481,8 +484,8 @@ export default async function Search({ params, searchParams }: PageProps<"/[lang
               <select {...field} defaultValue={chosen.type ?? "any"}>
                 {options(
                   [
-                    ["any", search.types.any],
-                    ...Object.keys(TYPES).map((type) => [type, typeName(lang, type)]),
+                    ["any", search.anyType],
+                    ...typeChoices(lang),
                     // Words may name two kinds, such as "flat or house".
                     ...(chosen.type?.includes(",") ? [[chosen.type, types(chosen.type)]] : []),
                   ] as [string, string][],
@@ -685,23 +688,7 @@ export default async function Search({ params, searchParams }: PageProps<"/[lang
               <div className={styles.results}>
                 {reply.items.map((item, index) => (
                   <div key={item.id}>
-                    <PropertyCard
-                      lang={lang}
-                      href={propertyPath(lang, item)}
-                      type={item.type}
-                      address={item.typedAddress}
-                      place={(lang === "hi" && item.nameHi) || item.nameEn}
-                      areaSqft={item.areaSqft}
-                      bedrooms={item.bedrooms}
-                      prices={[{ low: item.low, high: item.high, rent }]}
-                      sellers={item.sellers}
-                      confirmed={item.confirmed}
-                      frozen={item.frozen}
-                      photo={item.photo}
-                      photos={item.photos}
-                      photoCount={item.photoCount}
-                      first={index === 0}
-                    />
+                    <PropertyCard {...cardOf(lang, item, rent)} first={index === 0} />
                     {(item.allSellers > item.sellers || item.allLow !== item.low || item.allHigh !== item.high) && (
                       <p className={styles.note}>
                         {t(

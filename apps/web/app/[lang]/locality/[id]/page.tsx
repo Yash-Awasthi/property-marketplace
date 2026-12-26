@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { cache } from "react";
 import { Page } from "@/components/page";
 import { type Registered, RegisteredPrices } from "@/components/registered-prices";
 import { Scroll } from "@/components/scroll";
@@ -8,7 +9,7 @@ import { money, month } from "@/lib/format";
 import { pageData } from "@/lib/page-data";
 import { kindFor, placeName, placePath } from "@/lib/paths";
 import { load, loadOrNull } from "@/lib/server-api";
-import { isLanguage } from "@/lib/site";
+import { isLanguage, type Language } from "@/lib/site";
 import { pick, typeName } from "@/lib/text";
 import type { Locality } from "@/lib/types";
 import type { Listings } from "../../in/[...place]/listings";
@@ -20,13 +21,15 @@ interface Prices {
   items: { month: string; type: string; intent: string; recordCount: number; medianPaisePerSqft: number }[];
 }
 
+/** Asked once for the title and the page, also when answers are not kept. */
+const find = cache((id: string, lang: Language) =>
+  loadOrNull<Locality & { live: { sale?: number; rent?: number } }>(`/localities/${encodeURIComponent(id)}`, lang),
+);
+
 export async function generateMetadata({ params }: PageProps<"/[lang]/locality/[id]">): Promise<Metadata> {
   const { lang, id } = await params;
   if (!isLanguage(lang)) return {};
-  const place = await loadOrNull<Locality & { live: { sale?: number; rent?: number } }>(
-    `/localities/${encodeURIComponent(id)}`,
-    lang,
-  );
+  const place = await find(id, lang);
   if (!place) return {};
   const title = placeName(lang, place);
   const { sale = 0, rent = 0 } = place.live;
@@ -45,10 +48,7 @@ export async function generateMetadata({ params }: PageProps<"/[lang]/locality/[
 export default async function LocalityPage({ params }: PageProps<"/[lang]/locality/[id]">) {
   const { lang, id } = await params;
   if (!isLanguage(lang)) notFound();
-  const place = await loadOrNull<Locality & { live: { sale?: number; rent?: number } }>(
-    `/localities/${encodeURIComponent(id)}`,
-    lang,
-  );
+  const place = await find(id, lang);
   if (!place) notFound();
   const [prices, pages] = await Promise.all([
     load<Prices>(`/localities/${place.id}/prices`, lang),

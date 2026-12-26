@@ -9,9 +9,10 @@ import { PlaceInput } from "@/components/place-input";
 import ui from "@/components/ui.module.css";
 import { signInPath, useAction, useConsent, useKept } from "@/components/use";
 import { ApiError, api, looksSignedIn } from "@/lib/api";
-import { area } from "@/lib/format";
+import { latin, sizeOf } from "@/lib/format";
+import { FACTS, factsOf, NUMBERS, OPTIONS, YES_NO } from "@/lib/listing-facts";
 import type { Language } from "@/lib/site";
-import { factName, factValue, pick, ROLES, roleName, TYPES, typeName } from "@/lib/text";
+import { factName, factValue, pick, ROLES, roleName, typeChoices } from "@/lib/text";
 import type { Intent, Locality } from "@/lib/types";
 import { PinStep } from "./pin-step";
 import { ProjectPick } from "./project-pick";
@@ -85,32 +86,6 @@ interface Match {
   items: Candidate[];
 }
 
-const NUMBERS = ["roadWidthFt", "bathrooms", "floor", "totalFloors", "builtYear", "parking", "totalUnits"];
-const YES_NO = ["diverted", "partOfKhasra", "electricity"];
-const OPTIONS: Record<string, string[]> = {
-  landUse: ["residential", "commercial", "industrial", "agricultural"],
-  facing: ["n", "ne", "e", "se", "s", "sw", "w", "nw"],
-  water: ["municipal", "borewell", "both", "none"],
-  furnishing: ["none", "part", "full"],
-  areaKind: ["carpet", "built_up", "super_built_up"],
-  fitOut: ["bare_shell", "warm_shell", "fitted"],
-  formerUse: ["shop", "office", "food", "clinic", "school", "storage", "workshop", "never_used"],
-};
-const AREAS = ["areaKind", "carpetSqft", "builtUpSqft", "floorPlateSqft"];
-const BUSINESS = ["powerKw", "lifts", "fireApproval", "fitOut", "formerUse"];
-const FACTS: Record<string, string[]> = {
-  plot: ["landUse", "diverted", "partOfKhasra", "roadWidthFt", "facing", "water", "electricity"],
-  farmland: ["landUse", "diverted", "partOfKhasra", "roadWidthFt", "water", "electricity"],
-  project: ["totalUnits", "readyBy", "noReraReason"],
-  home: ["bathrooms", "totalFloors", "furnishing", "builtYear", "parking", "facing", "water", "electricity"],
-  flat: ["bathrooms", "floor", "totalFloors", "furnishing", "builtYear", "parking", "facing", "water"],
-  building: [...AREAS, "totalFloors", "builtYear", "parking", ...BUSINESS, "water", "electricity"],
-  commercial_unit: [...AREAS, "floor", "totalFloors", "furnishing", "builtYear", "parking", ...BUSINESS, "electricity"],
-};
-
-/** Digits typed on a Hindi keyboard, as the server reads them. */
-const latin = (text: string) => text.replace(/[०-९]/g, (digit) => String(digit.charCodeAt(0) - 0x0966));
-
 export function ListForm({ lang }: { lang: Language }) {
   const t = pick(lang);
   const [form, setForm, forget] = useKept<Form>("listing", EMPTY, stored);
@@ -149,12 +124,6 @@ export function ListForm({ lang }: { lang: Language }) {
   };
 
   const property = () => {
-    const details: Record<string, unknown> = {};
-    for (const key of FACTS[form.type ?? ""] ?? []) {
-      const value = form.details[key]?.trim();
-      if (!value) continue;
-      details[key] = NUMBERS.includes(key) ? Number(value) : YES_NO.includes(key) ? value === "true" : value;
-    }
     const identity = Object.fromEntries(Object.entries(form.identity).filter(([, value]) => value.trim()));
     return {
       type: form.type,
@@ -169,7 +138,7 @@ export function ListForm({ lang }: { lang: Language }) {
       ...(unit && form.projectId && { projectId: form.projectId }),
       ...(bedrooms && form.bedrooms && { bedrooms: Number(form.bedrooms) }),
       ...(land && form.boundary.length > 2 && { boundary: form.boundary }),
-      details,
+      details: factsOf(form.type ?? "", form.details),
       identity,
     };
   };
@@ -271,7 +240,7 @@ export function ListForm({ lang }: { lang: Language }) {
           <Choices
             label={t("Type", "प्रकार")}
             value={form.type}
-            options={Object.keys(TYPES).map((key) => [key, typeName(lang, key)] as const)}
+            options={typeChoices(lang)}
             onChange={(type) =>
               change({ type, details: {}, identity: {}, boundary: [], projectName: "", bedrooms: "" })
             }
@@ -579,6 +548,7 @@ export function ListForm({ lang }: { lang: Language }) {
                         {...field}
                         className={ui.input}
                         type={key === "readyBy" ? "date" : NUMBERS.includes(key) ? "number" : "text"}
+                        step={NUMBERS.includes(key) ? "any" : undefined}
                         value={value}
                         onChange={(event) => set(event.target.value)}
                       />
@@ -648,7 +618,7 @@ export function ListForm({ lang }: { lang: Language }) {
                 {matches.items.map((item) => (
                   <li key={item.id}>
                     <p>
-                      {item.typedAddress}, {area(item.areaSqft, lang)}
+                      {item.typedAddress}, {sizeOf({ type: form.type ?? "", areaSqft: item.areaSqft }, lang)}
                       {item.metres !== undefined && t(`, ${item.metres} m away`, `, ${item.metres} मी. दूर`)}
                     </p>
                     <button

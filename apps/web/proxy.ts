@@ -40,11 +40,12 @@ export async function proxy(request: NextRequest) {
   return answer;
 }
 
-// Pages only. Files and the API answer with what next.config.ts says.
+// Pages only. Files are named one by one: a page whose address ends like a file still needs the policy.
 export const config = {
   matcher: [
     {
-      source: "/((?!v1/|_next/static/|fonts/|refresh$|page-report$|.*\\.[a-z0-9]{2,5}$).*)",
+      source:
+        "/((?!v1/|_next/static/|fonts/|icons/|offline/|sitemaps/|(?:refresh|page-report|robots\\.txt|sitemap\\.xml|sw\\.js|icon\\.svg)$).*)",
       missing: [{ type: "header", key: "next-router-prefetch" }],
     },
   ],

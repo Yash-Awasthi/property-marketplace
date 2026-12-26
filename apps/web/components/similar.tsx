@@ -1,8 +1,7 @@
-import { propertyPath } from "@/lib/paths";
 import type { Language } from "@/lib/site";
 import { pick } from "@/lib/text";
 import type { Card } from "@/lib/types";
-import { PropertyCard } from "./property-card";
+import { cardOf, PropertyCard } from "./property-card";
 import styles from "./similar.module.css";
 import ui from "./ui.module.css";
 
@@ -53,23 +52,7 @@ export function Similar({ lang, data }: { lang: Language; data: SimilarReply | n
       <ul className={styles.list}>
         {data.items.map((item) => (
           <li key={item.id}>
-            <PropertyCard
-              layout="tile"
-              lang={lang}
-              href={propertyPath(lang, item)}
-              type={item.type}
-              address={item.typedAddress}
-              place={(lang === "hi" && item.nameHi) || item.nameEn}
-              areaSqft={item.areaSqft}
-              bedrooms={item.bedrooms}
-              prices={[{ low: item.low, high: item.high, rent: data.intent === "rent" }]}
-              sellers={item.sellers}
-              confirmed={item.confirmed}
-              frozen={item.frozen}
-              photo={item.photo}
-              photos={item.photos}
-              photoCount={item.photoCount}
-            />
+            <PropertyCard layout="tile" {...cardOf(lang, item, data.intent === "rent")} />
             <p className={ui.help}>{reason(lang, item)}</p>
           </li>
         ))}

@@ -5,11 +5,11 @@ import { Page } from "@/components/page";
 import { Scroll } from "@/components/scroll";
 import ui from "@/components/ui.module.css";
 import { confirmedOn } from "@/lib/compare";
-import { area, day, priceRange } from "@/lib/format";
+import { day, priceRange, sizeOf } from "@/lib/format";
 import { propertyPath } from "@/lib/paths";
 import { loadOrNull } from "@/lib/server-api";
 import { isLanguage } from "@/lib/site";
-import { factName, factValue, pick, typeName } from "@/lib/text";
+import { factName, factText, pick, typeName } from "@/lib/text";
 import type { CompareCard } from "@/lib/types";
 import { Remove } from "./remove";
 
@@ -78,7 +78,7 @@ export default async function ComparePage({ params, searchParams }: PageProps<"/
                     t("To rent", "किराया"),
                     (item) => (item.page === "closed" ? gone : price(item.rentLow, item.rentHigh, true)),
                   ],
-                  [t("Area", "क्षेत्रफल"), (item) => area(item.areaSqft, lang, item.type === "farmland")],
+                  [t("Area", "क्षेत्रफल"), (item) => sizeOf(item, lang)],
                   [t("Bedrooms", "बेडरूम"), (item) => item.bedrooms ?? unknown],
                   [t("Address", "पता"), (item) => item.typedAddress || gone],
                   [t("Sellers", "विक्रेता"), (item) => (item.page === "closed" ? gone : item.sellers)],
@@ -88,7 +88,7 @@ export default async function ComparePage({ params, searchParams }: PageProps<"/
                       [
                         factName(lang, key),
                         (item: CompareCard) =>
-                          item.details[key] === undefined ? unknown : factValue(lang, String(item.details[key])),
+                          item.details[key] === undefined ? unknown : factText(lang, key, item.details[key]),
                       ] as const,
                   ),
                 ] as (readonly [string, (item: CompareCard) => React.ReactNode])[]

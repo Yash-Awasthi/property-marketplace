@@ -17,7 +17,7 @@ const en = {
     buy: "Buy",
     rent: "Rent",
     type: "Property type",
-    types: { any: "Any type", home: "House", flat: "Flat", building: "Building", plot: "Plot", farmland: "Farmland" },
+    anyType: "Any type",
     place: "Locality or village",
     example: "Shankar Nagar",
     submit: "Search",
@@ -120,7 +120,6 @@ const en = {
       "Photos, and any video, 360 views or 3D models",
     ],
   },
-  notFound: { heading: "This page does not exist", back: "Go to the first page" },
 };
 
 export type Copy = typeof en;
@@ -141,7 +140,7 @@ const hi: Copy = {
     buy: "खरीदें",
     rent: "किराया",
     type: "संपत्ति का प्रकार",
-    types: { any: "सभी प्रकार", home: "मकान", flat: "फ़्लैट", building: "इमारत", plot: "प्लॉट", farmland: "खेती की ज़मीन" },
+    anyType: "सभी प्रकार",
     place: "मोहल्ला या गाँव",
     example: "शंकर नगर",
     submit: "खोजें",
@@ -244,7 +243,6 @@ const hi: Copy = {
       "फ़ोटो, और वीडियो, 360 व्यू या 3D मॉडल, यदि हों",
     ],
   },
-  notFound: { heading: "यह पेज मौजूद नहीं है", back: "पहले पेज पर जाएँ" },
 };
 
 export const COPY: Record<Language, Copy> = { en, hi };
