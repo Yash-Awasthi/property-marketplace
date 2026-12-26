@@ -28,6 +28,9 @@ What was measured on a full database, and what was not. The scripts and how to r
 Searches alone, 20 visits a second for 60 seconds, met their target too: the slowest kind, the map, took 186 ms (95th).
 
 **The same run just before missed three targets**: property 395 ms, list of chats 455 ms, home 313 ms (95th). In that minute the worker counted the figures of the month (48 s) and the trust report (16 s) on the same laptop. No search missed its target. On a real server, measure during these two tasks as well.
+
+Since then the six tasks that read whole tables run one after another, also with several workers. Old and new were compared with a quarter of the market (225,104 search rows), 30 visits a second for 40 seconds, twice each, with all six tasks due. Every request met its target in all four runs and none failed, and the times of old and new do not differ: property 23 to 25 ms, home 11 to 14 ms, map 83 to 85 ms (95th). So a quarter is too small to show what this saves. It has to be seen with the full market on staging.
+
 ## One search at a time
 
 The best of four, first page. Most kinds take 5 to 85 ms.
@@ -68,6 +71,7 @@ The very first search of a kind reads from the disk and took up to 2.8 s; counti
 | A search with a highest price read every property with several sellers | 643 ms (95th, in the country) | 115 ms |
 | A search for a plot with bedrooms read a whole order to find nothing | 506 ms | less than 1 ms |
 | Prices, trust report and signals ran into the limit of 10 s and never ended | failed | 10 to 19 s each, with a limit of 120 s |
+| What a partner was last told about a listing was looked for among all events, with 150,000 of them | 3.9 s for 250 changed listings | 39 ms for 5,000 |
 
 Of 672 kinds of search in the whole country, each asked once, 74 took more than 500 ms before and 11 after. Those 11 have a highest price and were slow only while they read from the disk; their second page took 50 to 350 ms.
 
@@ -88,7 +92,7 @@ The database guessed twice as many rows for each word as there are, because it w
 
 ## First limits, still open
 
-1. The search for linked accounts ran into its limit of 10 s. The test data has 14 texts for 2.9 million offers, so every seller seems linked to every other, and real data will be far easier. But a text that thousands of sellers copy would do the same. A text shared by very many should then not count, as a device shared by many does not.
+1. The search for linked accounts ran into its limit of 10 s, also with a quarter of the market. Now a text that 50 or more sellers use links nobody, and it takes 2.4 s there. Not yet run at full size.
 2. Far pages of a search by seller, newest first: 490 ms for page 50. The best-first order is prepared now.
 3. Building all search rows took 16 minutes, about 900 a second. It runs once a day in the background.
 4. Live connections: 2,000 on one process, 95% of events within 2.2 ms. 20,000 were not tried.

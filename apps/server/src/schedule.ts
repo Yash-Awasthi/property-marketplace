@@ -8,6 +8,8 @@ export interface Task {
   limit: number;
   run: (db: Db) => Promise<unknown>;
   on?: () => boolean;
+  /** Reads whole tables. Two of these at once make people wait, so the next one begins when the last has ended. */
+  heavy?: boolean;
 }
 
 /** After a failure a rare task comes again sooner than its usual time. */
@@ -23,6 +25,9 @@ interface Last {
   ended: boolean;
   failed: boolean;
 }
+
+const isRunning = (task: Task, last: Last | undefined) =>
+  last !== undefined && last.age !== null && !last.ended && last.age <= task.limit;
 
 function isDue(task: Task, last: Last | undefined): boolean {
   if (!last || last.age === null) return true;
@@ -84,12 +89,16 @@ export function schedule(db: Db, tasks: readonly Task[], together = 4) {
           coalesce(finished_at >= started_at, false) as ended, error is not null as failed
         from system_run`.execute(db);
       const last = new Map(rows.map((row) => [row.name, row]));
+      // Also one of another worker.
+      let busy = tasks.some((task) => task.heavy && (running.has(task.name) || isRunning(task, last.get(task.name))));
       for (const task of tasks) {
         if (running.size >= together) break;
         if (placesFor(task) <= 0 || running.has(task.name)) continue;
         if (task.on?.() === false || !isDue(task, last.get(task.name))) continue;
+        if (task.heavy && busy) continue;
         const mark = await claim(db, task, last.get(task.name)?.mark ?? null);
         if (!mark) continue;
+        busy ||= task.heavy === true;
         const work = runOnce(db, task, mark)
           .catch((error) => console.error(`task ${task.name} not saved`, error))
           .finally(() => running.delete(task.name));

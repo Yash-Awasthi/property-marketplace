@@ -1,6 +1,6 @@
 /** What a sale or a letting does to the other offers, and the question to the owner who agreed. */
 import { bySystem } from "./acting.ts";
-import { now, sql, type Trx } from "./db.ts";
+import { lock, now, sql, type Trx } from "./db.ts";
 import type { OfferIntent } from "./db-types.ts";
 import { notify } from "./notify.ts";
 import { setStatus } from "./publishing.ts";
@@ -12,6 +12,13 @@ interface Sold {
   propertyId: string;
   intent: OfferIntent;
 }
+
+/**
+ * Whoever ends a sale waits here before locking any row. Otherwise one holds an offer and wants the question about it,
+ * while another holds the question and wants the offer.
+ */
+export const lockSale = (trx: Trx, { propertyId, intent }: Omit<Sold, "id">) =>
+  lock(trx, `sale|${propertyId}|${intent}`);
 
 /** The owner whose yes this offer stands on, if there is one. */
 export async function consentingOwner(trx: Trx, offerId: string): Promise<string | null> {

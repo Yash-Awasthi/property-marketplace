@@ -7,7 +7,7 @@ import { change, idParam, type Person, signedIn } from "../../http.ts";
 import { announce } from "../../live.ts";
 import { notify } from "../../notify.ts";
 import { evaluateOffer, loadOffer, missingTerms, refuseUnlawful, setStatus } from "../../publishing.ts";
-import { askOwner, closeOthers, consentingOwner, type SaleReason } from "../../sales.ts";
+import { askOwner, closeOthers, consentingOwner, lockSale, type SaleReason } from "../../sales.ts";
 import { settings } from "../../settings.ts";
 import { preview } from "./preview.ts";
 import { changeProperty, propertyChange } from "./property.ts";
@@ -117,6 +117,8 @@ export async function confirmAvailability(trx: Trx, person: Person, id: string) 
 }
 
 export async function closeOffer(trx: Trx, person: Person, id: string, reason: "sold" | "let" | "withdrawn") {
+  const sale = await trx.selectFrom("offer").where("id", "=", id).select(["propertyId", "intent"]).executeTakeFirst();
+  if (sale) await lockSale(trx, sale);
   const offer = await ownOffer(trx, person, id);
   if (!(OPEN as readonly string[]).includes(offer.status)) throw new AppError("WRONG_STEP");
   if ((reason === "sold") !== (offer.intent === "sale") && reason !== "withdrawn") throw new AppError("WRONG_STEP");
@@ -215,6 +217,14 @@ export async function lifecycle(app: FastifyInstance) {
     const { id } = idParam.parse(request.params);
     const { answer } = z.object({ answer: z.enum(["yes", "no"]) }).parse(request.body);
     return change(request, async (trx, person) => {
+      const sale = await trx
+        .selectFrom("saleReport")
+        .innerJoin("offer", "offer.id", "saleReport.offerId")
+        .where("saleReport.id", "=", id)
+        .where("saleReport.ownerId", "=", person.id)
+        .select(["offer.propertyId", "offer.intent"])
+        .executeTakeFirst();
+      if (sale) await lockSale(trx, sale);
       const report = await trx
         .selectFrom("saleReport")
         .innerJoin("offer", "offer.id", "saleReport.offerId")

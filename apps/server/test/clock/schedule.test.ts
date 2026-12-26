@@ -57,6 +57,35 @@ test("a run that was given up does not end the one after it", async () => {
   expect((await lastOf(task.name)).ended).toBe(true);
 });
 
+test("tasks that read whole tables never run together, also in two workers", async () => {
+  const ends: (() => void)[] = [];
+  const run = () => new Promise<void>((done) => ends.push(done));
+  const tasks = ["test-heavy-1", "test-heavy-2"].map((name) => counting(name, { heavy: true, run }).task);
+  const { task: light, runs } = counting("test-light");
+  const [first, second] = [schedule(make.worker, [...tasks, light]), schedule(make.worker, tasks)];
+  await first.look();
+  await second.look();
+  expect(ends).toHaveLength(1);
+  expect(runs.count).toBe(1);
+  ends[0]!();
+  await first.settled();
+  await second.look();
+  expect(ends).toHaveLength(2);
+  ends[1]!();
+  await second.settled();
+  // One that was lost holds the others up only until its limit.
+  await t.owner.query("update system_run set finished_at = null where name = 'test-heavy-1'");
+  await age("test-heavy-2", "61 seconds");
+  await first.look();
+  expect(ends).toHaveLength(2);
+  await age("test-heavy-1", "31 seconds");
+  await t.owner.query("update system_run set finished_at = null where name = 'test-heavy-1'");
+  await second.look();
+  expect(ends).toHaveLength(3);
+  ends[2]!();
+  await second.settled();
+});
+
 test("a task runs at its own time, once, whichever of two workers looks first", async () => {
   const { task, runs } = counting("test-once");
   const workers = [schedule(make.worker, [task]), schedule(make.worker, [task])];

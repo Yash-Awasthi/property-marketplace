@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { findLinkedAccounts, findSignals } from "../../src/clock/signals.ts";
+import { settings } from "../../src/settings.ts";
 import { startTest, type Test } from "../help.ts";
 import { maker } from "../make.ts";
 
@@ -124,13 +125,50 @@ test("sellers of the same property may share its text and its deed", async () =>
   expect(await cases(one, two)).toEqual([]);
 });
 
+test("a text that very many sellers use links nobody, and one of a few still does", async () => {
+  const text = (words: string) => `${TEXT} ${words}`;
+  const [one, two] = [await t.signIn("Copies one"), await t.signIn("Copies two")];
+  const offers: string[] = [];
+  for (const person of [one, two]) {
+    await signedInFrom(person, "198.51.100.5");
+    offers.push((await make.live(person)).offerId);
+  }
+  // The papers and photos of the test people are all the same files.
+  await t.owner.query("update document set content_hash = sha256(id::text::bytea) where account_id = any($1)", [
+    [one.id, two.id],
+  ]);
+  await t.owner.query("update media set sha256 = sha256(id::text::bytea) where offer_id = any($1)", [offers]);
+  const { sellers } = settings.linked.text;
+  const crowd = (count: number) =>
+    t.owner.query(
+      `with people as (insert into account (display_name, email_hash) select 'Crowd', sha256(gen_random_uuid()::text::bytea) from generate_series(1, $2::int) returning id),
+         places as (insert into property select (jsonb_populate_record(null::property, to_jsonb(p) || jsonb_build_object('id', people.id))).*
+           from property p, people where p.id = (select property_id from offer where id = $1) returning id)
+       insert into offer select (jsonb_populate_record(null::offer, to_jsonb(o) ||
+         jsonb_build_object('id', uuidv7(), 'seller_id', places.id, 'property_id', places.id))).*
+       from offer o, places where o.id = $1`,
+      [offers[0], count],
+    );
+  const say = (words: string) =>
+    t.owner.query("update offer set description = $2, updated_at = now() where id = any($1)", [offers, text(words)]);
+
+  await say("From the paper.");
+  await crowd(sellers - 2);
+  await findLinkedAccounts(make.worker);
+  expect(await cases(one, two)).toEqual([]);
+
+  await say("Ours alone.");
+  await findLinkedAccounts(make.worker);
+  expect(await cases(one, two)).toMatchObject([{ score: 40, details: { reasons: ["device", "text"] } }]);
+});
+
 test("the look every three months shows what was wrong, and is noted", async () => {
   const admin = await t.signIn("Admin");
   await t.makeStaff(admin.id, "admin");
   const { body } = await admin.get("/staff/signals/review");
   expect(body.due).toBe(true);
   expect(body.kinds.find((row: { kind: string }) => row.kind === "linked_accounts")).toMatchObject({
-    raised: 1,
+    raised: 2,
     decided: 1,
     wrong: 1,
   });
