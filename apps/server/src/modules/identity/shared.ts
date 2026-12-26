@@ -55,6 +55,12 @@ export async function ownContact(trx: Trx) {
   };
 }
 
+/** Every form their own phone and email may be stored in. */
+export async function ownHashes(trx: Trx) {
+  const own = await ownContact(trx);
+  return [own.phone, own.email].flatMap((value) => (value ? keyedHashes(value) : []));
+}
+
 /** A person is asked again when the privacy notice has a new version. */
 export const noticeNeeded = bySystem(lacksNotice);
 async function lacksNotice(db: Db, accountId: string): Promise<boolean> {

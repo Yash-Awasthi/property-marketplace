@@ -1,7 +1,6 @@
 /** Listings and chats of an office go from one colleague to another, so that nothing leaves with a person. */
 import { asPerson, bySystem } from "../../acting.ts";
 import { audit } from "../../audit.ts";
-import { keyedHashes } from "../../crypto.ts";
 import { lock, now, sql, type Trx } from "../../db.ts";
 import { AppError } from "../../errors.ts";
 import { notify } from "../../notify.ts";
@@ -9,7 +8,7 @@ import { sellerChanged } from "../../public-change.ts";
 import { evaluateOffer, evaluateSeller, setStatus } from "../../publishing.ts";
 import { recountStorage } from "../../storage.ts";
 import { endChatCalls } from "../calls.ts";
-import { ownContact } from "../identity.ts";
+import { ownHashes } from "../identity.ts";
 import { OPEN } from "../offers.ts";
 import { identityChecked, membersOf } from "./shared.ts";
 
@@ -108,8 +107,7 @@ async function close(trx: Trx, officeId: string, accountId: string) {
 
 /** Who left invites nobody any more, and an invitation from before does not bring them back. */
 async function dropInvites(trx: Trx, officeId: string, accountId: string) {
-  const own = await asPerson(accountId, () => ownContact(trx));
-  const hashes = [own.phone, own.email].flatMap((value) => (value ? keyedHashes(value) : []));
+  const hashes = await asPerson(accountId, () => ownHashes(trx));
   await trx
     .deleteFrom("organisationInvite")
     .where("organisationId", "=", officeId)
