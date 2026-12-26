@@ -216,7 +216,8 @@ export function visits(app: FastifyInstance) {
         }
         const late = visit.saidAt && Date.now() - visit.saidAt.getTime() > settings.visits.objectHours * 3_600_000;
         if (visit.status !== "confirmed" || !begun || visit[mine] || late) return null;
-        if (!visit[theirs]) return { [mine]: answer, saidAt: new Date() };
+        // The seller of this day is the one the buyer met.
+        if (!visit[theirs]) return { [mine]: answer, saidAt: new Date(), sellerId: conversation.sellerId };
         const agreed = answer === "yes" ? "completed" : "no_show";
         return { [mine]: answer, status: visit[theirs] === answer ? agreed : "disputed" };
       };

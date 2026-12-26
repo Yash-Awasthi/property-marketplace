@@ -101,6 +101,8 @@ export async function submitOffer(trx: Trx, person: Person, id: string) {
   const left = await missing(trx, id);
   if (left.length) throw new AppError("INCOMPLETE", { extra: { missing: left } });
   await refuseUnlawful(trx, (await loadOffer(trx, id))!);
+  // Whoever sends it in says that it is available.
+  await trx.updateTable("offer").set({ availabilityConfirmedAt: now }).where("id", "=", id).execute();
   await setStatus(trx, id, "checking");
   await evaluateOffer(trx, id);
   return fullOffer(trx, person, id);

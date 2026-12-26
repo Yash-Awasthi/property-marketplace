@@ -45,6 +45,8 @@ const waiting = (reason: string): Outcome => ({ result: "pending", reason });
 const evidenceOf = (facts: unknown) => sha256(JSON.stringify(facts));
 /** Offers paused for one of these come back by themselves when it is over. */
 const HELD = ["state_closed", "account_restricted"];
+/** The dedupe key of the question whether an offer is still available: one for each confirmation of the seller. */
+export const confirmKey = sql<string>`'confirm:' || offer.id || ':' || floor(extract(epoch from offer.availability_confirmed_at) * 1000)::bigint`;
 /** Starts the reason of a pause by staff, so it is told apart from the other pauses. */
 export const BY_STAFF = "staff:";
 
@@ -643,6 +645,11 @@ async function move(
     return status;
   }
 
+  // An offer that comes back is asked about again and has its two days, or it would be paused at once.
+  await sql`update notification n set dedupe_key = n.dedupe_key || ':' || extract(epoch from now())
+    from offer where offer.id = ${offer.id} and n.account_id = offer.seller_id and n.dedupe_key = ${confirmKey}`.execute(
+    trx,
+  );
   await trx
     .updateTable("offer")
     .set((eb) => ({
@@ -651,7 +658,8 @@ async function move(
       ruleSetId: set!.id,
       authorityCheckedAt: now,
       publishedAt: sql<Date>`coalesce(published_at, now())`,
-      availabilityConfirmedAt: now,
+      // Only the seller says that it is still available. The first publication follows from their own sending in.
+      availabilityConfirmedAt: sql<Date>`case when published_at is null then now() else coalesce(availability_confirmed_at, now()) end`,
       updatedAt: now,
       version: eb("version", "+", 1),
     }))

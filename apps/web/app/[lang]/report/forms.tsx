@@ -390,8 +390,7 @@ export function AppealPanel({ lang }: { lang: Language }) {
   );
   const download = () => run(async () => save("my-data.json", JSON.stringify(await api("/me/data"), null, 2)));
   const leave = async () => {
-    if (await run(() => signOut().then(() => true)))
-      location.assign(`/${lang}`);
+    if (await run(() => signOut().then(() => true))) location.assign(`/${lang}`);
   };
 
   return (

@@ -2,10 +2,12 @@
 
 import { type FormEvent, useEffect, useState } from "react";
 import { Field, Problem } from "@/components/forms";
+import { PrivacyNotice } from "@/components/privacy-notice";
 import ui from "@/components/ui.module.css";
 import { useAction } from "@/components/use";
 import { ApiError, api } from "@/lib/api";
 import { latin } from "@/lib/format";
+import { forgetPush } from "@/lib/push";
 import type { Language } from "@/lib/site";
 import { pick } from "@/lib/text";
 
@@ -62,20 +64,11 @@ export function SignIn({
   useEffect(() => setPasskeys("PublicKeyCredential" in window), []);
 
   const done = ({ appealOnly, noticeNeeded }: Entered) => {
+    forgetPush();
     if (appealOnly) location.replace(`/${lang}/appeal`);
     else if (noticeNeeded) setStep("notice");
     else location.replace(next);
   };
-  const agree = () =>
-    run(async () => {
-      await api("/me/consents", { method: "POST", body: { purpose: "service", given: true } });
-      location.replace(next);
-    });
-  const leave = () =>
-    run(async () => {
-      await api("/auth/sessions/current", { method: "DELETE" });
-      setStep("contact");
-    });
 
   const ask = async (event?: FormEvent) => {
     event?.preventDefault();
@@ -158,22 +151,7 @@ export function SignIn({
         </form>
       )}
       {step === "notice" && (
-        <div className={`${ui.stack} ${ui.section}`}>
-          <p>
-            {t("Our privacy notice has changed. Please read it:", "हमारी निजता सूचना बदल गई है। कृपया पढ़ें:")}{" "}
-            <a href={`/${lang}/legal/privacy`} target="_blank" rel="noopener">
-              {t("privacy notice", "निजता सूचना")}
-            </a>
-            .
-          </p>
-          <Problem error={error} lang={lang} />
-          <button type="button" className={ui.button} disabled={busy} onClick={agree}>
-            {t("I have read it and agree", "मैंने पढ़ लिया और सहमत हूँ")}
-          </button>
-          <button type="button" className={`${ui.button} ${ui.quiet}`} disabled={busy} onClick={leave}>
-            {t("Sign out", "साइन आउट")}
-          </button>
-        </div>
+        <PrivacyNotice lang={lang} agreed={() => location.replace(next)} left={() => setStep("contact")} />
       )}
       {(step === "code" || step === "details") && (
         <form className={`${ui.stack} ${ui.section}`} onSubmit={enter}>

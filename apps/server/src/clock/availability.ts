@@ -1,15 +1,12 @@
 import { type Db, sql, type Trx } from "../db.ts";
 import { notify } from "../notify.ts";
-import { setStatus } from "../publishing.ts";
+import { confirmKey, setStatus } from "../publishing.ts";
 import { settings } from "../settings.ts";
 import { BATCH } from "./shared.ts";
 
-/** The dedupe key of the question: one for each confirmation the seller has given. */
-const KEY = sql<string>`'confirm:' || offer.id || ':' || floor(extract(epoch from offer.availability_confirmed_at) * 1000)::bigint`;
-
 /** The saved question of this round that also meets the condition on its age. */
 const reminder = (age = sql`true`) =>
-  sql<boolean>`exists (select 1 from notification n where n.account_id = offer.seller_id and n.dedupe_key = ${KEY} and ${age})`;
+  sql<boolean>`exists (select 1 from notification n where n.account_id = offer.seller_id and n.dedupe_key = ${confirmKey} and ${age})`;
 
 const olderThan = (days: number) => sql<Date>`now() - make_interval(days => ${days})`;
 
@@ -64,7 +61,7 @@ async function askGroup(db: Db): Promise<number> {
     .where("status", "=", "live")
     .where("availabilityConfirmedAt", "<", olderThan(settings.reconfirmDays - 2))
     .where(sql<boolean>`not ${reminder()}`)
-    .select(["id", "sellerId", KEY.as("key")])
+    .select(["id", "sellerId", confirmKey.as("key")])
     .orderBy("availabilityConfirmedAt")
     .limit(BATCH)
     .execute();

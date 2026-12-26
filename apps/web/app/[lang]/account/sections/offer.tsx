@@ -105,7 +105,9 @@ export function Offer({ lang, id }: SectionProps) {
           {!offer.publishedAt && (
             <EditProperty lang={lang} offer={offer} onSaved={(next) => setData(next as SellerOffer)} />
           )}
-          {offer.status !== "draft" && <Correction key={factsOf(offer)} lang={lang} offer={offer} />}
+          {offer.status !== "draft" && me.data?.id === offer.sellerId && (
+            <Correction key={factsOf(offer)} lang={lang} offer={offer} />
+          )}
         </>
       )}
 

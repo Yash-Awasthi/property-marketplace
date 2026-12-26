@@ -105,7 +105,11 @@ test("a browser belongs to the session that registered it last, until it is take
     t.app.inject({
       method: "DELETE",
       url: "/v1/me/push-subscriptions",
-      headers: { origin: env.SITE_URL, cookie: `${SESSION_COOKIE}=${who.cookie}`, "idempotency-key": crypto.randomUUID() },
+      headers: {
+        origin: env.SITE_URL,
+        cookie: `${SESSION_COOKIE}=${who.cookie}`,
+        "idempotency-key": crypto.randomUUID(),
+      },
       payload: { endpoint: body.endpoint },
     });
   // Another account cannot take it away.

@@ -12,6 +12,7 @@ let helper: SignedIn;
 let buyer: SignedIn;
 let offerId: string;
 let chatId: string;
+let visitId: string;
 
 const officeOf = async (who: Client) => (await who.get("/office")).body;
 const row = async (text: string, values: unknown[]) => (await t.owner.query(text, values)).rows[0];
@@ -92,6 +93,16 @@ test("a visit that a colleague asked for waits for the buyer", async () => {
   expect(visit.status).toBe(201);
   expect((await owner.post(`/visits/${visit.body.id}/confirm`)).body.code).toBe("WRONG_STEP");
   expect((await buyer.post(`/visits/${visit.body.id}/confirm`)).body.status).toBe("confirmed");
+  visitId = visit.body.id;
+  await t.owner.query("update visit set starts_at = now() - interval '1 minute' where id = $1", [visitId]);
+  await buyer.post(`/visits/${visitId}/complete`);
+  expect((await owner.post(`/visits/${visitId}/complete`)).body.status).toBe("completed");
+});
+
+test("a colleague sees the name of the seller and of the office in the preview", async () => {
+  const [seen] = (await helper.get(`/offers/${offerId}/preview`)).body.sellers;
+  expect(seen).toMatchObject({ sellerId: owner.id, name: "Office owner" });
+  expect(seen).toHaveProperty("office");
 });
 
 test("a listing goes to a colleague with its chats, and a block of the buyer goes along", async () => {
@@ -104,6 +115,15 @@ test("a listing goes to a colleague with its chats, and a block of the buyer goe
   expect((await write(helper, "Hello again")).body.code).toBe("BLOCKED");
   for (const seller of [from, to]) await buyer.delete(`/me/blocks/${seller}`);
   expect((await write(helper, "Hello again")).status).toBe(201);
+});
+
+test("a review after the hand-over is about the seller who met the buyer", async () => {
+  await make.verify(buyer);
+  const review = { rating: 4, body: "Showed us everything." };
+  expect((await helper.post(`/visits/${visitId}/review`, review)).body.code).toBe("NOT_ALLOWED");
+  const written = await buyer.post(`/visits/${visitId}/review`, review);
+  expect(written.status).toBe(201);
+  expect((await row("select subject_id from review where id = $1", [written.body.id])).subject_id).toBe(owner.id);
 });
 
 test("a member who left can open nothing, and the office keeps all of it", async () => {
