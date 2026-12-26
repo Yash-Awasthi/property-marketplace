@@ -77,11 +77,32 @@ export async function findSignals(db: Db): Promise<void> {
   );
 }
 
+type Fresh = (made: string, account: string) => RawBuilder<unknown>;
+
+/**
+ * Pairs of sellers who use the same picture or text for different properties. One that very many use is copied from
+ * somewhere and links nobody. Otherwise the pairs would grow with the square of its sellers.
+ */
+const alike = (why: "picture" | "text", keys: RawBuilder<unknown>, uses: RawBuilder<unknown>, fresh: Fresh) => sql`
+  select a, b, ${sql.lit(why)} from (
+    with keys as materialized (${keys}), sellers as materialized (
+      select keys.key, used.*, count(*) over (partition by keys.key) as many
+      from keys cross join lateral (
+        select seller_id, min(property_id::text) as first, max(property_id::text) as last,
+          bool_or(${fresh("made", "seller_id")}) as fresh
+        from (${uses} limit ${settings.linked[why].offers}) found group by seller_id) used
+    )
+    select x.seller_id as a, y.seller_id as b from sellers x join sellers y on y.key = x.key and y.seller_id <> x.seller_id
+    where x.fresh and x.many < ${settings.linked[why].sellers}
+      -- Not when both offer only one and the same property.
+      and not (x.first = x.last and y.first = y.last and x.first = y.first)
+  ) pairs`;
+
 /**
  * What two accounts have in common, one row for each pair and reason. Papers, pictures, texts and owners'
  * contacts count only between different properties, because several sellers of one property share them rightly.
  */
-const common = (fresh: (made: string, account: string) => RawBuilder<unknown>) => sql`
+const common = (fresh: Fresh) => sql`
   select v.account_id as a, w.account_id as b, 'identity' as why
   from verification v join verification w on w.supplier_reference = v.supplier_reference and w.account_id <> v.account_id
   where v.kind = 'identity' and w.kind = 'identity' and v.level is not null and w.level is not null
@@ -95,30 +116,23 @@ const common = (fresh: (made: string, account: string) => RawBuilder<unknown>) =
       join offer q on q.property_id = o.property_id join authority y on y.offer_id = q.id
       where x.document_id = d.id and y.document_id = e.id)
   union
-  select o.seller_id, q.seller_id, 'picture'
-  from media m join offer o on o.id = m.offer_id
-    join media n on n.sha256 = m.sha256 and n.offer_id <> m.offer_id
-    join offer q on q.id = n.offer_id and q.seller_id <> o.seller_id and q.property_id <> o.property_id
-  where m.sha256 is not null and ${fresh("m.created_at", "o.seller_id")}
+  ${alike(
+    "picture",
+    sql`select distinct m.sha256 as key from media m join offer o on o.id = m.offer_id
+      where m.sha256 is not null and ${fresh("m.created_at", "o.seller_id")}`,
+    sql`select q.seller_id, q.property_id, n.created_at as made from media n join offer q on q.id = n.offer_id
+      where n.sha256 = keys.key`,
+    fresh,
+  )}
   union
-  select a, b, 'text' from (
-    with words as materialized (
-      select distinct md5(o.description) as text from offer o
-      where length(o.description) >= 80 and ${fresh("o.updated_at", "o.seller_id")}
-    ), sellers as materialized (
-      select words.text, used.*, count(*) over (partition by words.text) as many
-      from words cross join lateral (
-        select seller_id, min(property_id::text) as first, max(property_id::text) as last,
-          bool_or(${fresh("updated_at", "seller_id")}) as fresh
-        from (select seller_id, property_id, updated_at from offer q
-          where md5(q.description) = words.text and length(q.description) >= 80 limit ${settings.linked.text.offers}) alike
-        group by seller_id) used
-    )
-    select x.seller_id as a, y.seller_id as b from sellers x join sellers y on y.text = x.text and y.seller_id <> x.seller_id
-    where x.fresh and x.many < ${settings.linked.text.sellers}
-      -- Not when both offer only one and the same property.
-      and not (x.first = x.last and y.first = y.last and x.first = y.first)
-  ) texts
+  ${alike(
+    "text",
+    sql`select distinct md5(o.description) as key from offer o
+      where length(o.description) >= 80 and ${fresh("o.updated_at", "o.seller_id")}`,
+    sql`select seller_id, property_id, updated_at as made from offer q
+      where md5(q.description) = keys.key and length(q.description) >= 80`,
+    fresh,
+  )}
   union
   select o.seller_id, q.seller_id, 'contact'
   from authority x join offer o on o.id = x.offer_id
