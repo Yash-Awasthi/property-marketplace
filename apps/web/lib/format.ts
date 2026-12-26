@@ -34,6 +34,18 @@ export function area(sqft: number, lang: Language, land = false): string {
   return `${number(Math.round(sqft))} ${lang === "hi" ? "वर्ग फुट" : "sq ft"}`;
 }
 
+/** The size of one property as every page says it. */
+export const sizeOf = (property: { type: string; areaSqft: number }, lang: Language) =>
+  area(property.areaSqft, lang, property.type === "farmland");
+
+/** What is asked for one property. A project has only the price it starts at. */
+export const askedPrice = (type: string, low: number, high: number, lang: Language, rent = false) =>
+  type === "project"
+    ? lang === "hi"
+      ? `${money(low, lang)} से शुरू`
+      : `From ${money(low, lang)}`
+    : priceRange(low, high, lang, rent);
+
 const date = (value: string | Date, lang: Language, options: Intl.DateTimeFormatOptions) =>
   new Intl.DateTimeFormat(LOCALE[lang], { timeZone: ZONE, ...options }).format(new Date(value));
 

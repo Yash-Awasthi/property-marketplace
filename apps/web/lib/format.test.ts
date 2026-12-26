@@ -1,6 +1,18 @@
 import { afterEach, expect, test, vi } from "vitest";
 import { ApiError, api } from "./api";
-import { area, dayTime, duration, englishWords, fieldTime, money, parseMoney, priceRange, typedTime } from "./format";
+import {
+  area,
+  askedPrice,
+  dayTime,
+  duration,
+  englishWords,
+  fieldTime,
+  money,
+  parseMoney,
+  priceRange,
+  sizeOf,
+  typedTime,
+} from "./format";
 
 test("a wait is rounded up in both languages", () => {
   expect(duration(1, "en")).toBe("1 second");
@@ -53,6 +65,16 @@ test("sizes and times are shown for India", () => {
   expect(area(87_120, "en", true)).toBe("2 acre");
   expect(area(1450, "hi")).toBe("1,450 वर्ग फुट");
   expect(dayTime("2026-01-01T20:00:00Z", "en")).toContain("2 Jan");
+});
+
+test("farmland is in acres, and a plot of the same size is not", () => {
+  expect(sizeOf({ type: "farmland", areaSqft: 87_120 }, "en")).toBe("2 acre");
+  expect(sizeOf({ type: "plot", areaSqft: 87_120 }, "hi")).toBe("87,120 वर्ग फुट");
+});
+
+test("a project shows the price it starts at", () => {
+  expect(askedPrice("project", 30_00_000_00, 45_00_000_00, "en")).toBe("From ₹30 lakh");
+  expect(askedPrice("flat", 30_00_000_00, 45_00_000_00, "hi")).toBe("₹30 लाख से ₹45 लाख");
 });
 
 afterEach(() => vi.unstubAllGlobals());

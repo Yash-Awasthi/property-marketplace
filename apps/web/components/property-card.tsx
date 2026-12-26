@@ -1,4 +1,4 @@
-import { area, day, money, priceRange } from "@/lib/format";
+import { askedPrice, day, money, sizeOf } from "@/lib/format";
 import { homeName, propertyPath } from "@/lib/paths";
 import type { Language } from "@/lib/site";
 import { pick } from "@/lib/text";
@@ -108,16 +108,14 @@ export function PropertyCard(props: Props) {
           <div>
             {prices.map((price) => (
               <p key={String(price.rent)} className={styles.price}>
-                {props.type === "project"
-                  ? t(`From ${money(price.low, lang)}`, `${money(price.low, lang)} से शुरू`)
-                  : priceRange(price.low, price.high, lang, price.rent)}
+                {askedPrice(props.type, price.low, price.high, lang, price.rent)}
               </p>
             ))}
             {!prices.length && <p className={styles.price}>{t("Not available now", "अभी उपलब्ध नहीं")}</p>}
             {perSqft && <p className={styles.small}>{t(`${perSqft} per sq ft`, `${perSqft} प्रति वर्ग फुट`)}</p>}
           </div>
           <Heading>{what}</Heading>
-          <p className={styles.area}>{area(props.areaSqft, lang, props.type === "farmland")}</p>
+          <p className={styles.area}>{sizeOf(props, lang)}</p>
           <p className={styles.address}>{props.address}</p>
           <div className={styles.foot}>
             <span>{t(`${sellers} ${sellers === 1 ? "seller" : "sellers"}`, `${sellers} विक्रेता`)}</span>

@@ -1,5 +1,5 @@
 /** Readable addresses with the id at the end. Only the kind and the locality go into the words, never the address. */
-import { area } from "./format";
+import { sizeOf } from "./format";
 import type { Language } from "./site";
 import { typeName } from "./text";
 
@@ -97,7 +97,7 @@ export function homeName(
   const small = kind.toLowerCase();
   const what =
     home.type === "plot" || home.type === "farmland"
-      ? `${area(home.areaSqft, lang, home.type === "farmland")} ${small}`
+      ? `${sizeOf(home, lang)} ${small}`
       : home.bedrooms
         ? `${home.bedrooms} BHK ${small}`
         : kind;

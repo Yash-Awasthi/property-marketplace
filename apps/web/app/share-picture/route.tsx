@@ -5,7 +5,7 @@
 import { join } from "node:path";
 import sharp from "sharp";
 import { COPY } from "@/lib/copy";
-import { priceRange } from "@/lib/format";
+import { askedPrice, priceRange } from "@/lib/format";
 import { homeName, type Intent, idAtEnd, type Kind, PLACE_KINDS, placeHeading, placeName } from "@/lib/paths";
 import { loadOrNull } from "@/lib/server-api";
 import { LANGUAGES, type Language, SITE_NAME } from "@/lib/site";
@@ -109,7 +109,7 @@ async function ofProperty(id: string, lang: Language): Promise<Words | null> {
       .filter((seller) => seller.intent === intent)
       .flatMap((seller) => seller.pricePaise ?? []);
     if (!all.length) return [];
-    const range = priceRange(Math.min(...all), Math.max(...all), lang, intent === "rent");
+    const range = askedPrice(property.type, Math.min(...all), Math.max(...all), lang, intent === "rent");
     return [`${range} ${intent === "sale" ? t("for sale", "बिक्री के लिए") : t("for rent", "किराए के लिए")}`];
   });
   const intents = property.sellers.map((seller) => seller.intent as Intent);

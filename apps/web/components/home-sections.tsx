@@ -1,6 +1,6 @@
 import { cardOf, PropertyCard } from "@/components/property-card";
 import { projectTitle } from "@/lib/copy";
-import { money, month } from "@/lib/format";
+import { askedPrice, money, month } from "@/lib/format";
 import { propertyPath } from "@/lib/paths";
 import { load } from "@/lib/server-api";
 import type { Language } from "@/lib/site";
@@ -70,7 +70,7 @@ export async function HomeSections({ lang }: { lang: Language }) {
                   <strong>
                     {projectTitle(project)}
                     {project.projectName && <span>{project.typedAddress}</span>}
-                    <span>{t(`From ${money(project.low, lang)}`, `${money(project.low, lang)} से शुरू`)}</span>
+                    <span>{askedPrice(project.type, project.low, project.high, lang)}</span>
                   </strong>
                   <dl>
                     {project.builder && (
