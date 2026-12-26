@@ -100,6 +100,25 @@ async function asking(broker: Client, propertyId?: string) {
 }
 const ask = (broker: Client, offer: { id: string }, ownerContact: string) =>
   broker.post(`/offers/${offer.id}/authority`, { kind: "owner_consent", ownerContact });
+
+test("an owner's own no is told apart from that of a check", async () => {
+  const [broker, owner] = [await t.signIn("Asks twice"), await t.signIn("Answers twice")];
+  for (const allow of [false, true]) {
+    await ask(broker, await asking(broker), owner.phone);
+    const { items } = (await owner.get("/me/consent-requests")).body;
+    const open = items.find((item: { result: string }) => item.result === "pending");
+    await owner.post(`/me/consent-requests/${open.id}`, { allow });
+  }
+  await sql("update authority set result = 'failed', note = 'name_differs' where granted_by = $1 and note = $2", [
+    owner.id,
+    "owner_agreed",
+  ]);
+  const { items } = (await owner.get("/me/consent-requests")).body;
+  expect(items.map((item: { result: string; refused: boolean }) => [item.result, item.refused])).toEqual([
+    ["failed", false],
+    ["failed", true],
+  ]);
+});
 const authorityCheck = async (broker: Client, offerId: string) =>
   (await broker.get(`/offers/${offerId}`)).body.checks.find((check: { kind: string }) => check.kind === "authority");
 

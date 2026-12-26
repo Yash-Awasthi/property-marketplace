@@ -1,6 +1,6 @@
 "use client";
 
-import { Problem } from "@/components/forms";
+import { Problem, Waiting } from "@/components/forms";
 import ui from "@/components/ui.module.css";
 import { useAction, useLoad } from "@/components/use";
 import { api } from "@/lib/api";
@@ -10,7 +10,11 @@ import { pick } from "@/lib/text";
 
 export function Passkeys({ lang }: { lang: Language }) {
   const t = pick(lang);
-  const { data, reload } = useLoad<{ items: { id: string; name: string; createdAt: string }[] }>("/auth/passkeys");
+  const {
+    data,
+    error: fault,
+    reload,
+  } = useLoad<{ items: { id: string; name: string; createdAt: string }[] }>("/auth/passkeys");
   const { busy, error, run } = useAction();
   const add = () =>
     run(async () => {
@@ -34,6 +38,7 @@ export function Passkeys({ lang }: { lang: Language }) {
           "फ़िंगरप्रिंट, चेहरे या स्क्रीन लॉक से साइन इन करें। नकली साइट इसे चुरा नहीं सकती।",
         )}
       </p>
+      {!data && <Waiting error={fault} lang={lang} retry={reload} />}
       <ul className={ui.items}>
         {data?.items.map((item) => (
           <li key={item.id}>

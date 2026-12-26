@@ -5,7 +5,7 @@ import { Badge, Choices, Field, Problem, toneOf, Waiting } from "@/components/fo
 import ui from "@/components/ui.module.css";
 import { useAction, useLoad } from "@/components/use";
 import { api } from "@/lib/api";
-import { area, day, dayTime, money } from "@/lib/format";
+import { day, dayTime, money, sizeOf } from "@/lib/format";
 import type { Language } from "@/lib/site";
 import { actionName, propertyPart } from "@/lib/staff-text";
 import {
@@ -238,7 +238,7 @@ export function Workspace({
       <Facts
         rows={[
           [t("Type", "प्रकार"), typeName(lang, property.type)],
-          [t("Area", "क्षेत्रफल"), area(property.areaSqft, lang)],
+          [t("Area", "क्षेत्रफल"), sizeOf(property, lang)],
           [t("PIN code", "पिन कोड"), property.pinCode],
           [t("Khasra", "खसरा"), property.identity.khasra],
           [t("RERA number", "रेरा नंबर"), property.identity.reraNumber],

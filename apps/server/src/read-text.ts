@@ -80,11 +80,9 @@ export async function readAnyWay(picture: Buffer, enough: (text: string) => bool
 
 const digits = (text: string) => text.replace(/[०-९]/g, (digit) => String(digit.charCodeAt(0) - 0x966));
 
+/** True when a phone number, email or web address was read. */
 export const showsContact = (readings: Reading[]) =>
   readings.some(({ text, confidence }) => confidence > 40 && textProblems(digits(text)).includes("contact_details"));
-
-/** True when a phone number, email or web address can be read in the picture. */
-export const numbersIn = async (picture: Buffer): Promise<boolean> => showsContact(await readText(picture));
 
 export async function stopReading(): Promise<void> {
   for (const mine of readers.values()) for (const reader of await mine) await reader.terminate();

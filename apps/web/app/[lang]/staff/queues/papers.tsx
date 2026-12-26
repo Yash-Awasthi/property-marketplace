@@ -51,11 +51,12 @@ export function Paper({ lang, id, report }: { lang: Language; id: string | null;
           )}
         </p>
       )}
-      {link && !pages.length ? (
+      {link && !pages.length && (
         <a href={link.url} target="_blank" rel="noreferrer">
           {t("Open the paper (5 minutes)", "कागज़ खोलें (5 मिनट)")}
         </a>
-      ) : link && !failed ? null : (
+      )}
+      {(!pages.length || failed) && (
         <button
           type="button"
           className={`${ui.button} ${ui.quiet}`}
@@ -76,7 +77,7 @@ export function Paper({ lang, id, report }: { lang: Language; id: string | null;
             })
           }
         >
-          {t("Ask to see the paper", "कागज़ देखने की अनुमति लें")}
+          {link ? t("Ask again", "फिर अनुमति लें") : t("Ask to see the paper", "कागज़ देखने की अनुमति लें")}
         </button>
       )}
       {link && !report && <RefuseFile lang={lang} id={id} />}

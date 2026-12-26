@@ -5,7 +5,7 @@ import { Badge, Problem, toneOf, Waiting } from "@/components/forms";
 import ui from "@/components/ui.module.css";
 import { useAction, useLoad } from "@/components/use";
 import { api } from "@/lib/api";
-import { area } from "@/lib/format";
+import { sizeOf } from "@/lib/format";
 import { pick, statusName, typeName } from "@/lib/text";
 import type { Me } from "@/lib/types";
 import type { SectionProps } from "../[[...path]]/page";
@@ -23,6 +23,10 @@ import { Terms } from "./offer/terms";
 import { Appointments } from "./offer/video-check";
 import type { SellerOffer } from "./offer/why";
 import { Checklist, Correction, OpeningNotice } from "./offer-extras";
+
+/** What a correction starts from. A half-typed one stays while these stay. */
+const factsOf = (offer: SellerOffer) =>
+  [offer.typedAddress, offer.pinCode, offer.latitude, offer.longitude, offer.areaSqft].join("|");
 
 export function Offer({ lang, id }: SectionProps) {
   const t = pick(lang);
@@ -61,7 +65,7 @@ export function Offer({ lang, id }: SectionProps) {
         <Badge tone={toneOf(offer.status)}>{statusName(lang, offer.status)}</Badge>
       </div>
       <p className={ui.lead}>
-        {offer.typedAddress}, {area(offer.areaSqft, lang)},{" "}
+        {offer.typedAddress}, {sizeOf(offer, lang)},{" "}
         {offer.intent === "sale" ? t("for sale", "बिक्री के लिए") : t("for rent", "किराए के लिए")}
       </p>
       <Problem error={fault} lang={lang} />
@@ -101,7 +105,7 @@ export function Offer({ lang, id }: SectionProps) {
           {!offer.publishedAt && (
             <EditProperty lang={lang} offer={offer} onSaved={(next) => setData(next as SellerOffer)} />
           )}
-          {offer.status !== "draft" && <Correction key={offer.version} lang={lang} offer={offer} />}
+          {offer.status !== "draft" && <Correction key={factsOf(offer)} lang={lang} offer={offer} />}
         </>
       )}
 

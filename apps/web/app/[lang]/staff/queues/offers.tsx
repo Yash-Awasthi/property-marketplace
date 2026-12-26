@@ -3,7 +3,7 @@
 import dynamic from "next/dynamic";
 import { useState } from "react";
 import ui from "@/components/ui.module.css";
-import { area, day, distance } from "@/lib/format";
+import { day, distance, sizeOf } from "@/lib/format";
 import type { Language } from "@/lib/site";
 import { checkName, pick, reasonText, typeName } from "@/lib/text";
 import { Decide } from "../decide";
@@ -23,7 +23,10 @@ export function OfferRow({ lang, row, done }: { lang: Language; row: Row; done: 
       </h2>
       <Facts
         rows={[
-          [t("Property", "संपत्ति"), `${typeName(lang, row.type)}, ${area(row.areaSqft, lang)}`],
+          [
+            t("Property", "संपत्ति"),
+            `${typeName(lang, row.type)}, ${sizeOf({ type: row.type, areaSqft: row.areaSqft }, lang)}`,
+          ],
           [t("Address", "पता"), row.typedAddress],
           [t("Seller", "विक्रेता"), row.seller],
           [t("Description", "विवरण"), row.description],

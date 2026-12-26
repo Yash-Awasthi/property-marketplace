@@ -159,7 +159,7 @@ export function toVersion(draft: Draft) {
       registrationFormat: { agent: draft.agentPattern || null, project: draft.projectPattern || null },
       officialLinks: draft.links.map(({ row: _, ...link }) => link),
     },
-    sources: draft.sources.map(({ title, url, checkedOn }) => ({ title, url, checkedOn })),
+    sources: draft.sources.map(({ title, url, checkedOn, note }) => ({ title, url, checkedOn, ...(note && { note }) })),
     reviewedBy: draft.reviewedBy,
     effectiveFrom: draft.effectiveFrom,
   };
