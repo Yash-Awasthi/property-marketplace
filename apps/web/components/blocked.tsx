@@ -18,7 +18,7 @@ export function useBlocked(sellerId: string): boolean {
       (reply) => reply.items,
       () => [],
     );
-    asked.then((ids) => setBlocked(ids.includes(sellerId)));
+    void asked.then((ids) => setBlocked(ids.includes(sellerId)));
   }, [sellerId]);
   return blocked;
 }

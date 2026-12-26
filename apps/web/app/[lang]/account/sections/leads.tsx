@@ -193,7 +193,7 @@ function Entry({ lang, lead }: { lang: Language; lead: Lead }) {
   const changed = state !== saved.state || (state === "closed" && reason !== saved.closedReason);
   const save = (event: FormEvent) => {
     event.preventDefault();
-    run(async () => {
+    void run(async () => {
       const body = { state, ...(state === "closed" && { closedReason: reason }) };
       setSaved(await api<typeof saved>(`/leads/${lead.id}/state`, { method: "PUT", body }));
       setByHand(true);
@@ -308,7 +308,7 @@ function Notes({ lang, id, onLoaded }: NotesProps) {
     });
   const add = (event: FormEvent) => {
     event.preventDefault();
-    action.run(async () => {
+    void action.run(async () => {
       await api(`/leads/${id}/notes`, {
         method: "POST",
         body: { body, ...(remind && { remindAt: typedTime(remind) }) },

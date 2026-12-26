@@ -68,3 +68,31 @@ test("a visitor cannot choose what may run, and reports are taken", async ({ req
   expect((await request.post("/page-report", { data: report })).status()).toBe(204);
   expect((await request.post("/page-report", { data: "nothing" })).status()).toBe(400);
 });
+
+test("files get no page policy, keep their type and are named for good by the build", async ({ request }) => {
+  for (const path of [
+    "/sw.js",
+    "/icon.svg",
+    "/icons/apple-180.png",
+    "/robots.txt",
+    "/sitemap.xml",
+    "/en/site.webmanifest",
+  ]) {
+    const answer = await request.get(path);
+    expect(answer.status(), path).toBe(200);
+    expect(policyOf(answer.headers()), path).toBe("");
+    expect(answer.headers()["x-content-type-options"], path).toBe("nosniff");
+  }
+  const page = await request.get("/en");
+  expect(page.headers()["cache-control"]).toContain("no-store");
+  const file = /\/_astro\/[^"]+\.js/.exec(await page.text())![0];
+  for (const path of [file, "/fonts/anek-latin-1.woff2"])
+    expect((await request.get(path)).headers()["cache-control"], path).toContain("immutable");
+});
+
+test("one address for each page", async ({ request }) => {
+  const moved = await request.get("/en/search/", { maxRedirects: 0 });
+  expect([moved.status(), moved.headers().location]).toEqual([301, "/en/search"]);
+  expect((await request.get("/fr/search")).status()).toBe(404);
+  expect((await request.post("/refresh", { data: { names: ["lists"] } })).status()).toBe(404);
+});

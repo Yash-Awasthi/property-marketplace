@@ -106,7 +106,7 @@ export function People(props: { lang: Language; admin: boolean; reviewer: boolea
           setNews("");
           // Whoever was found before must not stand under a search that fails.
           setFound(null);
-          find(form.who, form.reason);
+          void find(form.who, form.reason);
         }}
       >
         <Field label={t("Mobile number, email or account id", "मोबाइल नंबर, ईमेल या खाते की आईडी")}>
@@ -169,7 +169,7 @@ export function People(props: { lang: Language; admin: boolean; reviewer: boolea
               account={found}
               done={(text) => {
                 setNews(text);
-                find(found.id, found.askedFor);
+                void find(found.id, found.askedFor);
               }}
             />
           ) : (

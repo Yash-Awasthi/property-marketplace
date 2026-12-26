@@ -181,7 +181,7 @@ export function MediaManager({
     refocus.current = button ? `${id}:${button}` : null;
     setMoved(ids);
     setSaid(t("Saving the order", "क्रम सहेजा जा रहा है"));
-    run(async () => {
+    void run(async () => {
       await api(`/offers/${offer.id}/media/order`, { method: "PUT", body: { ids } });
       return true;
     }).then((saved) => {

@@ -1,6 +1,7 @@
 "use client";
 
 import type { ComponentType } from "react";
+import { Guard } from "@/components/guard";
 import dynamic from "@/lib/dynamic";
 import type { Language } from "@/lib/site";
 
@@ -43,5 +44,9 @@ const PARTS: Record<string, { view: Part; one?: Part }> = {
 export function Section({ name, ...props }: SectionProps & { name: string }) {
   const parts = PARTS[name]!;
   const Shown = props.id ? parts.one! : parts.view;
-  return <Shown {...props} />;
+  return (
+    <Guard lang={props.lang}>
+      <Shown {...props} />
+    </Guard>
+  );
 }

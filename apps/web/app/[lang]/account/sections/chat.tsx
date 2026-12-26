@@ -116,7 +116,7 @@ export function Chat({ lang, id }: SectionProps) {
       onState: setConnected,
       onOpen: () => {
         // Whatever was not confirmed goes again. The server keeps only one copy.
-        for (const message of waiting.current) if (!message.problem || message.retry) send(message);
+        for (const message of waiting.current) if (!message.problem || message.retry) void send(message);
         catchUp().catch(() => {});
         // Permissions and visits can change in the moment before this connection.
         reloadChat();
@@ -182,7 +182,7 @@ export function Chat({ lang, id }: SectionProps) {
 
   const queue = (message: Unsent) => {
     setUnsent((old) => [...old, message]);
-    send(message);
+    void send(message);
   };
   const submit = (event: FormEvent) => {
     event.preventDefault();

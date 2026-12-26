@@ -42,7 +42,7 @@ export function ExpertRequest({ lang }: { lang: Language }) {
   useEffect(() => {
     const key = location.hash.slice(1);
     setToken(key);
-    if (key) open(key);
+    if (key) void open(key);
   }, [open]);
   const answer = (accept: boolean) =>
     run(async () => setData(await api<Asked>("/referrals/answer", { method: "POST", body: { token, accept } })));

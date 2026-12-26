@@ -112,7 +112,7 @@ function Keys({ lang }: { lang: Language }) {
   if (!data) return <Waiting error={error} lang={lang} retry={reload} />;
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    action.run(async () => {
+    void action.run(async () => {
       const saved = await api<{ key: string }>("/office/keys", {
         method: "POST",
         body: { name: name.trim(), rights, days },
@@ -214,7 +214,7 @@ function Events({ lang }: { lang: Language }) {
   if (!data) return <Waiting error={error} lang={lang} retry={reload} />;
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    action.run(async () => {
+    void action.run(async () => {
       const saved = await api<{ secret: string }>("/office/addresses", {
         method: "POST",
         body: { url: url.trim(), events },
@@ -303,7 +303,7 @@ function TeamSignIn({ lang, owner }: { lang: Language; owner: boolean }) {
     });
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    change("PUT", "/office/sign-in", form);
+    void change("PUT", "/office/sign-in", form);
   };
   const field = (name: keyof typeof EMPTY, text: string, type = "text") => (
     <Field label={text} fault={action.error?.fields?.[name]}>

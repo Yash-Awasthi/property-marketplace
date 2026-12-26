@@ -2,6 +2,7 @@
 
 import { type ReactNode, useMemo, useState } from "react";
 import { Badge, Problem, Waiting } from "@/components/forms";
+import { Guard } from "@/components/guard";
 import ui from "@/components/ui.module.css";
 import { useAction, useLoad } from "@/components/use";
 import { api } from "@/lib/api";
@@ -31,7 +32,19 @@ import { SignalReview, SignalRow } from "./queues/signals";
 import { DisputedVisits, VisitRow } from "./queues/visits";
 import { propertyPath, Workspace } from "./workspace";
 
-export function Console({ lang, name, id }: { lang: Language; name: string; id: string }) {
+interface Asked {
+  lang: Language;
+  name: string;
+  id: string;
+}
+
+export const Console = (props: Asked) => (
+  <Guard lang={props.lang}>
+    <Work {...props} />
+  </Guard>
+);
+
+function Work({ lang, name, id }: Asked) {
   const t = pick(lang);
   const me = useLoad<Me>("/me");
   const queues = useLoad<{ items: { name: string; waiting: number }[] }>("/staff/queues");
