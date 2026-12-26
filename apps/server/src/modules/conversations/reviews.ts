@@ -21,10 +21,10 @@ export function reviews(app: FastifyInstance) {
       const visit = await trx.selectFrom("visit").where("id", "=", id).selectAll().executeTakeFirst();
       if (!visit) throw new AppError("NOT_FOUND");
       const conversation = await member(trx, person, visit.conversationId);
-      refuseColleague(conversation);
-      if (visit.status !== "completed") throw new AppError("WRONG_STEP");
-      // The listing may have gone to a colleague since the visit.
+      // The listing may have gone to a colleague since the visit. Who met the buyer still reviews them.
       const metBy = visit.sellerId ?? conversation.sellerId;
+      if (metBy !== person.id) refuseColleague(conversation);
+      if (visit.status !== "completed") throw new AppError("WRONG_STEP");
       if (!conversation.mine && metBy !== person.id) throw new AppError("NOT_ALLOWED");
       const subjectId = conversation.mine ? metBy : conversation.buyerId;
       const row = await trx

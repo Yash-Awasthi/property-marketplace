@@ -123,6 +123,7 @@ test("a review after the hand-over is about the seller who met the buyer", async
   await make.verify(buyer);
   const review = { rating: 4, body: "Showed us everything." };
   expect((await helper.post(`/visits/${visitId}/review`, review)).body.code).toBe("NOT_ALLOWED");
+  expect((await owner.post(`/visits/${visitId}/review`, review)).status).toBe(201);
   const written = await buyer.post(`/visits/${visitId}/review`, review);
   expect(written.status).toBe(201);
   expect((await row("select subject_id from review where id = $1", [written.body.id])).subject_id).toBe(owner.id);

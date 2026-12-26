@@ -155,7 +155,7 @@ takes_away() {
     awk '/(^| )(drop|rename) / || /(^| )delete from / || /^ *(truncate|update|create or replace|do [$]) ?/ ||
          /set not null/ || /^ *alter table .* alter (column )?[^ ]+ (set data )?type / ||
          /^ *alter table .* add (constraint|unique|check|primary key|foreign key|exclude)/ ||
-         /^ *create unique index/ || /disable row level security/ || /^ *alter policy / || /^ *revoke / { print; next }
+         /^ *create unique index/ || /^ *create (constraint )?trigger / || /disable row level security/ || /^ *alter policy / || /^ *revoke / { print; next }
          /^ *alter table .* add .*not null/ && !/default/ { print }'
 }
 

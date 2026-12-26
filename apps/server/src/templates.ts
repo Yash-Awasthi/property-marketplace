@@ -96,14 +96,6 @@ const TEXTS: Record<string, [english: string, hindi: string]> = {
     "कर्मचारी: भुगतान की दैनिक तुलना में अंतर मिला।",
   ],
   campaign_stopped: ["Your advert was stopped. See the reason.", "आपका विज्ञापन रोका गया। कारण देखें।"],
-  partner_key_ends: [
-    "A key of your office for its own program ends soon.",
-    "आपके दफ़्तर के प्रोग्राम की एक कुंजी जल्द खत्म होगी।",
-  ],
-  partner_event_failed: [
-    "Your office’s program does not take our messages. Check its address.",
-    "आपके दफ़्तर का प्रोग्राम हमारे संदेश नहीं ले रहा। उसका पता जाँचें।",
-  ],
   saved_closed: ["A property you saved is no longer available.", "आपकी सहेजी हुई एक संपत्ति अब उपलब्ध नहीं है।"],
   search_match: ["New properties match your saved search.", "आपकी सहेजी हुई खोज से मेल खाती नई संपत्तियाँ हैं।"],
   broker_request: [
@@ -171,10 +163,6 @@ const TEXTS: Record<string, [english: string, hindi: string]> = {
     "One of your checks ends soon. Renew it so that your offers stay public.",
     "आपकी एक जाँच जल्द समाप्त होगी। प्रस्ताव दिखते रहें, इसके लिए उसे फिर कराएँ।",
   ],
-  check_ended: [
-    "One of your checks has ended. Your offers are hidden until you renew it.",
-    "आपकी एक जाँच समाप्त हो गई। फिर कराने तक आपके प्रस्ताव छिपे रहेंगे।",
-  ],
   check_revoked: [
     "A passed check on your account was withdrawn. Open it to see why.",
     "आपके खाते की एक सही मानी गई जाँच वापस ली गई। कारण देखने के लिए खोलें।",
@@ -195,10 +183,6 @@ const TEXTS: Record<string, [english: string, hindi: string]> = {
   visit_disputed: [
     "You two gave different answers about a visit. Our staff will look at it.",
     "एक विज़िट के बारे में आप दोनों के जवाब अलग हैं। हमारे कर्मचारी इसे देखेंगे।",
-  ],
-  sale_say: [
-    "A broker says your property is sold or let. Answer within 7 days, or we close all its offers.",
-    "एक ब्रोकर कहता है कि आपकी संपत्ति बिक गई या किराए पर चली गई। 7 दिन में जवाब दें, नहीं तो हम उसके सभी प्रस्ताव बंद कर देंगे।",
   ],
   owner_request_ended: [
     "The owner did not answer your request in time. You can ask again.",
@@ -252,7 +236,6 @@ const TEXTS: Record<string, [english: string, hindi: string]> = {
     "The expert has not answered. You can choose another one.",
     "विशेषज्ञ ने जवाब नहीं दिया। आप किसी और को चुन सकते हैं।",
   ],
-  sms_budget: ["Staff: the daily limit for text messages is reached.", "कर्मचारी: एसएमएस की दैनिक सीमा पूरी हो गई।"],
   disk_low: ["Staff: the disk is nearly full. New uploads are stopped.", "कर्मचारी: डिस्क लगभग भर गई है। नए अपलोड रुके हैं।"],
   many_openings: [
     "Staff: one person opened many private chats or papers in an hour. Look at the security log.",
@@ -266,7 +249,6 @@ const TEXTS: Record<string, [english: string, hindi: string]> = {
     "Staff: something failed three times and was set aside. A person has to look at it.",
     "कर्मचारी: एक काम तीन बार पूरा नहीं हुआ और अलग रख दिया गया। किसी को देखना है।",
   ],
-  job_late: ["Staff: a scheduled job is late.", "कर्मचारी: एक तय काम देर से चल रहा है।"],
   data_incident: ["Important: a security notice about your account.", "ज़रूरी: आपके खाते के बारे में सुरक्षा सूचना।"],
 };
 

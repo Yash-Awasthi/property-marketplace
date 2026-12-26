@@ -72,7 +72,7 @@ deploy/release.sh release-<id>.tar.gz
 deploy/roll-back.sh                                       # back to the release before
 ```
 
-It checks each server, asks for a backup younger than a day, builds once, refuses a migration that drops, renames, changes a type, adds a rule the running program may break or takes a right away (`ALLOW_CHANGE="021_name.sql"` lets a named file through), then takes one server after the other out of turn, swaps, tries it and puts it back. At the first problem it stops and leaves that server out of turn. The database is never taken back. Try `roll-back.sh` with every release on the test servers. After a release, watch the figures for 30 minutes.
+It checks each server, asks for a backup younger than a day, builds once, refuses a migration that drops, renames, changes a type, adds a rule or trigger the running program may break or takes a right away (`ALLOW_CHANGE="021_name.sql"` lets a named file through), then takes one server after the other out of turn, swaps, tries it and puts it back. At the first problem it stops and leaves that server out of turn. The database is never taken back. Try `roll-back.sh` with every release on the test servers. After a release, watch the figures for 30 minutes.
 
 ## Restore on another machine
 
