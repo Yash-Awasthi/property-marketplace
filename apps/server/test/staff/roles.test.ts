@@ -203,7 +203,7 @@ test("from an empty database to a team, a removed role and a lost passkey", { ti
   expect(nobody.body.code).toBe("NOT_FOUND");
   // An account that is no longer active takes no role.
   const early = await one.post("/staff/roles", { accountId: third.id, role: "reviewer", reason: WHY });
-  const standing = (set: string) => t.owner.query(`update account set ${set} where id = $1`, [third.id]);
+  const standing = (set: string) => owner.query(`update account set ${set} where id = $1`, [third.id]);
   for (const [away, back] of [
     ["status = 'restricted'", "status = 'active'"],
     ["delete_after = now() + interval '7 days'", "delete_after = null"],

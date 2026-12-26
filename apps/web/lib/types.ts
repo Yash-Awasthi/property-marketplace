@@ -171,6 +171,8 @@ export interface Me {
   noticeLanguage?: string;
   status?: "active" | "restricted" | "suspended" | "leaving";
   restriction?: { reason: string; until: string | null } | null;
+  /** The privacy notice has changed since this person last agreed to it. */
+  noticeNeeded?: boolean;
   /** Set while a deletion can still be stopped. */
   deleteAfter?: string | null;
   contacts?: OwnContact[];

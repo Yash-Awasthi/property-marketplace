@@ -9,10 +9,21 @@ import { answerTime } from "../leads.ts";
 interface Check {
   kind: string;
   reference: string | null;
+  organisationId: string | null;
+}
+interface About {
+  sellerRole: string;
+  type: string;
+  reraNumber: string | null;
+  organisationId: string | null;
 }
 
-/** Whether a check of the account says something about this offer: its role, and for a project its own number. */
-function belongs(check: Check, offer: { sellerRole: string; type: string; reraNumber: string | null }) {
+/**
+ * Whether a check of the account or its office says something about this offer: the same office, the role, and for a
+ * project its own number.
+ */
+function belongs(check: Check, offer: About) {
+  if (check.organisationId && check.organisationId !== offer.organisationId) return false;
   if (check.kind === "identity") return true;
   if (offer.sellerRole === "broker") return check.kind === "rera_agent";
   if (offer.sellerRole !== "builder") return false;
@@ -68,7 +79,7 @@ export function sellers(app: FastifyInstance) {
         .where("result", "=", "passed")
         .where("revokedAt", "is", null)
         .where((eb) => eb.or([eb("expiresAt", "is", null), eb("expiresAt", ">", now)]))
-        .select(["kind", "provider", "checkedAt", "expiresAt", "reference"])
+        .select(["kind", "provider", "checkedAt", "expiresAt", "reference", "organisationId"])
         .orderBy("kind")
         .orderBy("createdAt", "desc")
         .execute(),
@@ -78,7 +89,7 @@ export function sellers(app: FastifyInstance) {
       passed
         .filter(wanted)
         .filter((check, at, all) => all.findIndex((other) => other.kind === check.kind) === at)
-        .map(({ reference: _, ...check }) => check);
+        .map(({ reference: _, organisationId: __, ...check }) => check);
     const visible = db
       .selectFrom("review")
       .where("review.subjectId", "=", id)
@@ -102,9 +113,9 @@ export function sellers(app: FastifyInstance) {
       .executeTakeFirstOrThrow();
     return {
       ...account,
-      offers: offers.map(({ reraNumber, organisationId: _, ...offer }) => ({
+      offers: offers.map(({ reraNumber, organisationId, ...offer }) => ({
         ...offer,
-        checks: badges((check) => belongs(check, { ...offer, reraNumber })),
+        checks: badges((check) => belongs(check, { ...offer, reraNumber, organisationId })),
       })),
       checks: badges((check) => offers.some((offer) => belongs(check, offer))),
       reviews,

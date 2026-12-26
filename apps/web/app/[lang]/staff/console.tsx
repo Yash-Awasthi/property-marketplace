@@ -3,6 +3,7 @@
 import { type ReactNode, useMemo, useState } from "react";
 import { Badge, Problem, Waiting } from "@/components/forms";
 import { Guard } from "@/components/guard";
+import { NoticeFirst } from "@/components/privacy-notice";
 import ui from "@/components/ui.module.css";
 import { useAction, useLoad } from "@/components/use";
 import { api } from "@/lib/api";
@@ -40,7 +41,9 @@ interface Asked {
 
 export const Console = (props: Asked) => (
   <Guard lang={props.lang}>
-    <Work {...props} />
+    <NoticeFirst lang={props.lang}>
+      <Work {...props} />
+    </NoticeFirst>
   </Guard>
 );
 

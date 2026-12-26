@@ -22,6 +22,11 @@
   gap: 8px;
 }
 
+/* The grid above would win over the attribute. */
+.videos[hidden] {
+  display: none;
+}
+
 .videos video {
   width: 100%;
   border-radius: 6px;

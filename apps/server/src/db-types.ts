@@ -1087,6 +1087,7 @@ export interface PushSubscription {
   createdAt: Generated<Timestamp>;
   endpoint: string;
   keys: Json;
+  sessionId: string | null;
 }
 
 export interface QueueClaim {
@@ -1510,6 +1511,7 @@ export interface Visit {
   id: Generated<string>;
   proposedBy: string;
   saidAt: Timestamp | null;
+  sellerId: string | null;
   sellerSaid: string | null;
   startsAt: Timestamp;
   status: Generated<string>;

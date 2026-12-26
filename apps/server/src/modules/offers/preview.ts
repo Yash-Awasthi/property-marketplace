@@ -64,6 +64,12 @@ export async function preview(db: Db, person: Person, offerId: string) {
     .orderBy("id")
     .execute();
   const set = await db.transaction().execute((trx) => rulesFor(trx, offer.stateCode));
+  // A colleague may be the one who looks.
+  const seller = await db
+    .selectFrom("account")
+    .where("id", "=", offer.sellerId)
+    .select(["displayName as name", sql<string | null>`office_name(${offer.organisationId}::uuid)`.as("office")])
+    .executeTakeFirstOrThrow();
   const land = offer.type === "plot" || offer.type === "farmland";
   return {
     preview: true,
@@ -99,7 +105,7 @@ export async function preview(db: Db, person: Person, offerId: string) {
       {
         offerId,
         sellerId: offer.sellerId,
-        name: person.name,
+        ...seller,
         role: offer.sellerRole,
         intent: offer.intent,
         pricePaise: offer.pricePaise,

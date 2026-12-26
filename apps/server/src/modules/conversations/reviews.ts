@@ -23,12 +23,16 @@ export function reviews(app: FastifyInstance) {
       const conversation = await member(trx, person, visit.conversationId);
       refuseColleague(conversation);
       if (visit.status !== "completed") throw new AppError("WRONG_STEP");
+      // The listing may have gone to a colleague since the visit.
+      const metBy = visit.sellerId ?? conversation.sellerId;
+      if (!conversation.mine && metBy !== person.id) throw new AppError("NOT_ALLOWED");
+      const subjectId = conversation.mine ? metBy : conversation.buyerId;
       const row = await trx
         .insertInto("review")
         .values({
           visitId: id,
           authorId: person.id,
-          subjectId: conversation.otherId,
+          subjectId,
           rating: body.rating,
           body: body.body,
         })
@@ -36,7 +40,7 @@ export function reviews(app: FastifyInstance) {
         .returning(["id", "rating", "body", "createdAt"])
         .executeTakeFirst();
       if (!row) throw new AppError("WRONG_STEP");
-      await sellerChanged(trx, conversation.otherId);
+      await sellerChanged(trx, subjectId);
       return row;
     });
     return reply.status(201).send(saved);

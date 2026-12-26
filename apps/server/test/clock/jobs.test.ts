@@ -121,6 +121,27 @@ test("the clock neither ends nor brings back an offer that staff or a restrictio
     expect(await state(offerId)).toEqual({ status: "paused", closed_reason: reason });
   }
 });
+test("an offer that comes back keeps the date its seller gave, and is asked about before it is paused", async () => {
+  const seller = await t.signIn("Returning");
+  const { offerId } = await make.live(seller);
+  await t.owner.query("update offer set availability_confirmed_at = now() - interval '60 days' where id = $1", [
+    offerId,
+  ]);
+  await clock.reviewAvailability(make.worker);
+  await t.owner.query("update notification set created_at = now() - interval '9 days' where account_id = $1", [
+    seller.id,
+  ]);
+  await t.owner.query("update offer set status = 'checking' where id = $1", [offerId]);
+  await make.verify(seller);
+  const { rows } = await t.owner.query(
+    "select status::text, availability_confirmed_at < now() - interval '59 days' as kept from offer where id = $1",
+    [offerId],
+  );
+  expect(rows[0]).toEqual({ status: "live", kept: true });
+  await clock.reviewAvailability(make.worker);
+  expect((await state(offerId)).status).toBe("live");
+});
+
 test("an expired identity check hides the offer and the badge", async () => {
   const seller = await t.signIn("Expired");
   const { offerId, propertyId } = await make.live(seller);
@@ -176,11 +197,17 @@ test("a registration of the office that a colleague renewed counts", async () =>
      values ($1, $2, 'rera_agent', 'document_review', 'passed', now(), 'TEST-0001', now() + interval '1 year')`,
     [colleague.id, office],
   );
+  const badges = async () =>
+    (await t.client().get(`/sellers/${broker.id}`)).body.checks.map((check: { kind: string }) => check.kind);
+  expect(await badges()).toContain("rera_agent");
   const { rows: before } = await t.owner.query("select version from offer where id = $1", [offerId]);
   await clock.endOldChecks(make.worker);
   expect((await state(offerId)).status).toBe("live");
   const { rows: after } = await t.owner.query("select version from offer where id = $1", [offerId]);
   expect(after).toEqual(before);
+  // The registration of an office says nothing about an offer outside it.
+  await t.owner.query("update offer set organisation_id = null where id = $1", [offerId]);
+  expect(await badges()).not.toContain("rera_agent");
 });
 
 test("a power of attorney or an owner's title that ends takes the offer back, after a reminder", async () => {

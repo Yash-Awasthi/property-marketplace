@@ -50,6 +50,7 @@ export {
   applyStateRules,
   buildSearch,
   checkFilesAgain,
+  checkLandAppointments,
   closeUnansweredSales,
   countOldData,
   deleteOldData,
