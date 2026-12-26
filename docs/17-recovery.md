@@ -145,7 +145,7 @@ Then follow [data incident](10-testing-operations.md#data-incident): the reporti
 Run it once on the recovered database, before any service starts. It deletes again the accounts whose owners left after the chosen minute, and names files that the database expects and the store does not have.
 
 ```sh
-sudo systemd-run --pty --uid=marketplace --working-directory=/srv/marketplace/apps/server \
+sudo systemd-run --pty --uid=marketplace-backup --gid=marketplace --working-directory=/srv/marketplace/apps/server \
   -p EnvironmentFile=/etc/marketplace/site.env -p EnvironmentFile=/etc/marketplace/owner.env \
   /usr/bin/node src/recovered.ts
 ```

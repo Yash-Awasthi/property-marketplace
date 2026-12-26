@@ -21,6 +21,18 @@ stop() {
   exit 1
 }
 
+# Both go into commands and folder names on the servers.
+good_id() {
+  local LC_ALL=C
+  [[ $1 =~ ^[0-9a-f]{12}$ ]] || stop "not the id of a release: $1"
+}
+good_names() {
+  local name LC_ALL=C
+  for name in $1; do
+    [[ $name =~ ^[0-9]{3}_[a-z0-9_]+\.sql$ ]] || stop "not the name of a migration in ALLOW_CHANGE: $name"
+  done
+}
+
 # ---- On your own computer ----
 
 pack() {
@@ -52,6 +64,8 @@ send_script() {
 release() {
   local package=$1 id first server
   id=$(tar -xzOf "$package" BUILD_ID) || stop "$package has no BUILD_ID"
+  good_id "$id"
+  good_names "${ALLOW_CHANGE:-}"
   [[ $(tar -xzOf "$package" TESTS_PASSED) == "$id" ]] || stop "$package was not packed after passing checks"
   send_script
   first=${SERVERS%% *}
@@ -134,10 +148,14 @@ build() {
 
 # Prints the statements of a SQL file that take away or change what the running program uses.
 takes_away() {
-  sed 's/--.*//' "$1" | tr '\n\t\r' '   ' | tr '[:upper:]' '[:lower:]' |
+  # Comments go first, also those inside each other. Texts in quotes stay as they are.
+  perl -0777 -pe 's{(\x27(?:[^\x27]|\x27\x27)*\x27)|--[^\n]*|(/\*(?:[^*/]++|\*(?!/)|/(?!\*)|(?2))*\*/)}{$1 // " "}ge' "$1" |
+    tr '\n\t\r' '   ' | tr '[:upper:]' '[:lower:]' |
     sed -E 's/, *add /; alter table x add /g; s/is not null//g' | tr ';' '\n' |
     awk '/(^| )(drop|rename) / || /(^| )delete from / || /^ *(truncate|update|create or replace|do [$]) ?/ ||
-         /set not null/ || /^ *alter table .* alter (column )?[^ ]+ (set data )?type / { print; next }
+         /set not null/ || /^ *alter table .* alter (column )?[^ ]+ (set data )?type / ||
+         /^ *alter table .* add (constraint|unique|check|primary key|foreign key|exclude)/ ||
+         /^ *create unique index/ || /disable row level security/ || /^ *alter policy / || /^ *revoke / { print; next }
          /^ *alter table .* add .*not null/ && !/default/ { print }'
 }
 
@@ -193,7 +211,7 @@ publish() {
 migrate() {
   local secret=/etc/credstore.encrypted/marketplace.secrets extra=()
   [[ ! -e $secret ]] || extra=(-p "LoadCredentialEncrypted=marketplace.secrets:$secret")
-  systemd-run --wait --pipe --collect --quiet --uid=marketplace --working-directory="$(folder "$1")/apps/server" \
+  systemd-run --wait --pipe --collect --quiet --uid=marketplace-backup --gid=marketplace --working-directory="$(folder "$1")/apps/server" \
     -p EnvironmentFile=/etc/marketplace/site.env -p EnvironmentFile=/etc/marketplace/owner.env "${extra[@]}" \
     /usr/bin/node src/manage.ts migrate
 }
@@ -222,6 +240,8 @@ in_turn() {
 swap_to() {
   local new=$1 old
   old=$(running)
+  good_id "$new"
+  good_id "$old"
   [[ -d $RELEASES/$new ]] || stop "$RELEASES/$new is not there"
   mkdir -p "$(dirname "$DRAIN")"
   touch "$DRAIN"
@@ -261,7 +281,11 @@ step() {
   local name=$1
   shift
   case $name in
-    ready | backup | build | changes | give | take | publish | migrate | switch) "$name" "$@" ;;
+    ready | backup) "$name" ;;
+    build | changes | give | take | publish | migrate | switch)
+      good_id "${1:-}"
+      "$name" "$@"
+      ;;
     back) go_back ;;
     *) stop "no step called $name" ;;
   esac

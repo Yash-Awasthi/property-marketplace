@@ -41,6 +41,12 @@ test("the two kinds of worker share the queues and leave none out", () => {
   ]);
 });
 
+test.each(["../../etc", "abc", "0123456789ab; reboot", "0123456789AB"])("a step refuses %j as a release", (id) => {
+  expect(() => execFileSync(bash, [release, "step", "build", id], { stdio: "pipe" })).toThrow(
+    /not the id of a release/,
+  );
+});
+
 test.each([
   ["alter table offer add column note text;", true],
   ["alter table offer add column seen int not null default 0;", true],
@@ -63,6 +69,18 @@ test.each([
   ["create trigger seen before update or delete on note for each row execute function kept();", true],
   ["create table note (offer uuid references offer on delete cascade on update cascade);", true],
   ["grant select, update, delete, truncate on note to marketplace_app;", true],
+  ["/* we drop nothing\n here */ alter table note add column x int;", true],
+  ["insert into note (body) values ('no -- comment /* here');", true],
+  ["alter table offer add constraint one_price check (price > 0);", false],
+  ["alter table offer add unique (property_id);", false],
+  ["alter table offer add column a int, add check (a > 0);", false],
+  ["create unique index offer_one on offer (property_id);", false],
+  ["alter table offer disable row level security;", false],
+  ["alter policy own on offer using (true);", false],
+  ["revoke insert on offer from marketplace_app;", false],
+  ["/* a /* b */ c */ update offer set price = 0;", false],
+  ["/* a -- b */\nupdate offer set price = 0; /* c */", false],
+  ["-- a /* b\nupdate offer set price = 0; -- */", false],
 ])("a release lets %j through: %s", async (text, passes) => {
   const folder = await mkdtemp(join(tmpdir(), "change-"));
   await writeFile(join(folder, "020_change.sql"), text);

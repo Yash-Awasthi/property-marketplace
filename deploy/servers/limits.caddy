@@ -8,12 +8,12 @@ map {header.User-Agent} {visitor} {
 	default person
 }
 
-# Many people share one address in a mobile network, and one page is many requests.
+# Many people share one address in a mobile network, and one page is many requests. Scripts and styles do not count.
 rate_limit {
 	zone person {
 		match {
 			vars {visitor} person
-			not path /_next/static/*
+			not path /_astro/* /v1/partner/* /v1/payments/notices /v1/phone-calls/notices /v1/identity-supplier/callback
 		}
 		key {client_ip}
 		events 1500
@@ -22,7 +22,7 @@ rate_limit {
 	zone search {
 		match {
 			vars {visitor} search
-			not path /_next/static/*
+			not path /_astro/* /v1/partner/* /v1/payments/notices /v1/phone-calls/notices /v1/identity-supplier/callback
 		}
 		key {client_ip}
 		events 1200
@@ -31,9 +31,19 @@ rate_limit {
 	zone robot {
 		match {
 			vars {visitor} robot
+			not path /v1/partner/* /v1/payments/notices /v1/phone-calls/notices /v1/identity-supplier/callback
 		}
 		key {client_ip}
 		events 60
+		window 1m
+	}
+	# Programs of offices and the signed messages of suppliers. The API still counts each key.
+	zone program {
+		match {
+			path /v1/partner/* /v1/payments/notices /v1/phone-calls/notices /v1/identity-supplier/callback
+		}
+		key {client_ip}
+		events 600
 		window 1m
 	}
 }
