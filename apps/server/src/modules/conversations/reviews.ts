@@ -4,19 +4,8 @@ import { sql } from "../../db.ts";
 import { AppError } from "../../errors.ts";
 import { change, idParam, signedIn } from "../../http.ts";
 import { sellerChanged } from "../../public-change.ts";
-import { textProblems } from "../../words.ts";
+import { checkName } from "../identity.ts";
 import { member, refuseColleague } from "./shared.ts";
-
-/** A review and a reply are public, so they pass the same word check as an offer. */
-function checkWords(field: "body" | "reply", text: string) {
-  const [problem] = textProblems(text);
-  if (!problem) return;
-  const contact = problem === "contact_details";
-  throw new AppError("BAD_REQUEST", {
-    fields: { [field]: contact ? "Leave out phone numbers, emails and links" : "Change the marked words" },
-    problems: { [field]: { code: contact ? "contact_in_text" : "words" } },
-  });
-}
 
 export function reviews(app: FastifyInstance) {
   const { db } = app;
@@ -26,7 +15,8 @@ export function reviews(app: FastifyInstance) {
     const body = z
       .object({ rating: z.int().min(1).max(5), body: z.string().trim().min(10).max(2000) })
       .parse(request.body);
-    checkWords("body", body.body);
+    // A review and a reply are public, so they pass the same word check as a name.
+    checkName("body", body.body);
     const saved = await change(request, async (trx, person) => {
       const visit = await trx.selectFrom("visit").where("id", "=", id).selectAll().executeTakeFirst();
       if (!visit) throw new AppError("NOT_FOUND");
@@ -88,7 +78,7 @@ export function reviews(app: FastifyInstance) {
   app.post("/reviews/:id/reply", async (request) => {
     const { id } = idParam.parse(request.params);
     const { reply: text } = z.object({ reply: z.string().trim().min(1).max(2000) }).parse(request.body);
-    checkWords("reply", text);
+    checkName("reply", text);
     return change(request, async (trx, person) => {
       const row = await trx
         .updateTable("review")
