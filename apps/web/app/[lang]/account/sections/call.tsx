@@ -212,6 +212,8 @@ export function CallWindow({ lang }: { lang: Language }) {
   const [again, setAgain] = useState<CallStart | null>(null);
   const [recording, setRecording] = useState(false);
   const [agreed, setAgreed] = useState(false);
+  /** What comes from the other side. It can come after the recording was agreed. */
+  const [other, setOther] = useState<MediaStream | null>(null);
   /** Recordings not saved yet. They exist only on this page, so only the person puts them away. */
   const [files, setFiles] = useState<string[]>([]);
   const { busy, error, run, clear } = useAction();
@@ -241,6 +243,7 @@ export function CallWindow({ lang }: { lang: Language }) {
     setSilent(false);
     setRecording(false);
     setAgreed(false);
+    setOther(null);
   }, [setCall]);
 
   const post = (s: Session, callId: string, signal: object) => {
@@ -282,6 +285,7 @@ export function CallWindow({ lang }: { lang: Language }) {
       showMine(s.stream);
       peer.ontrack = ({ streams }) => {
         if (theirs.current) theirs.current.srcObject = streams[0]!;
+        if (s === session.current) setOther(streams[0]!);
       };
       peer.onicecandidate = ({ candidate }) => {
         if (candidate && s === session.current) post(s, callId, { candidate: candidate.toJSON() });
@@ -634,7 +638,7 @@ export function CallWindow({ lang }: { lang: Language }) {
     if (!watched || call?.medium !== "browser_video") return;
     let bad = 0;
     const timer = setInterval(async () => {
-      const stats = await session.current.peer?.getStats();
+      const stats = await session.current.peer?.getStats().catch(() => undefined);
       let loss = 0;
       stats?.forEach((entry) => {
         if (entry.type === "remote-inbound-rtp") loss = Math.max(loss, entry.fractionLost ?? 0);
@@ -656,8 +660,7 @@ export function CallWindow({ lang }: { lang: Language }) {
   // Both agreed: each browser keeps its own copy. Nothing is stored on the server.
   useEffect(() => {
     const local = session.current.stream;
-    const other = theirs.current?.srcObject;
-    if (!recording || !local || !(other instanceof MediaStream)) return;
+    if (!recording || !local || !other) return;
     const context = new AudioContext();
     const mix = context.createMediaStreamDestination();
     const wire = (stream: MediaStream) => {
@@ -685,7 +688,7 @@ export function CallWindow({ lang }: { lang: Language }) {
       rewire.current = null;
       recorder.stop();
     };
-  }, [recording]);
+  }, [recording, other]);
 
   const agree = (value: boolean) =>
     run(async () => {

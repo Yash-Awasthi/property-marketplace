@@ -45,13 +45,17 @@ async function boxes(file: FileHandle, from: number, to: number): Promise<Box[] 
   return list;
 }
 
+const zeros = Buffer.alloc(2 ** 20);
+async function clear(file: FileHandle, from: number, length: number) {
+  for (let done = 0; done < length; done += zeros.length) {
+    await file.write(zeros, 0, Math.min(zeros.length, length - done), from + done);
+  }
+}
+
 /** Turns a box into free space of the same length, so nothing else in the file moves. */
 async function blank(file: FileHandle, box: Box) {
   await file.write(Buffer.from("free"), 0, 4, box.at + 4);
-  const zeros = Buffer.alloc(Math.min(2 ** 20, box.size - box.header));
-  for (let at = box.at + box.header; at < box.at + box.size; at += zeros.length) {
-    await file.write(zeros, 0, Math.min(zeros.length, box.at + box.size - at), at);
-  }
+  await clear(file, box.at + box.header, box.size - box.header);
 }
 
 const HIDDEN = new Set(["udta", "meta", "uuid"]);
@@ -79,18 +83,34 @@ async function wipe(file: FileHandle, track: Box, data: Box[]) {
   const [sizes, offsets, runs] = [await table(file, stsz), await table(file, stco), await table(file, stsc)];
   const wide = stco.type === "co64";
   const each = sizes.readUInt32BE(4);
+  const samples = sizes.readUInt32BE(8);
+  const chunks = offsets.readUInt32BE(4);
+  const groups = runs.readUInt32BE(4);
+  // A count that its table cannot hold would keep the worker busy for nothing.
+  if (
+    (!each && 12 + samples * 4 > sizes.length) ||
+    8 + chunks * (wide ? 8 : 4) > offsets.length ||
+    8 + groups * 12 > runs.length
+  ) {
+    throw new RangeError("count too large");
+  }
+  let left = data.reduce((sum, box) => sum + box.size, 0);
   let sample = 0;
   let run = 0;
-  for (let chunk = 0; chunk < offsets.readUInt32BE(4); chunk++) {
-    while (run + 1 < runs.readUInt32BE(4) && runs.readUInt32BE(8 + (run + 1) * 12) <= chunk + 1) run++;
-    let length = 0;
-    for (let i = runs.readUInt32BE(12 + run * 12); i > 0 && sample < sizes.readUInt32BE(8); i--, sample++) {
-      length += each || sizes.readUInt32BE(12 + sample * 4);
-    }
+  for (let chunk = 0; chunk < chunks; chunk++) {
+    while (run + 1 < groups && runs.readUInt32BE(8 + (run + 1) * 12) <= chunk + 1) run++;
+    const last = Math.min(samples, sample + runs.readUInt32BE(12 + run * 12));
+    let length = each * (last - sample);
+    if (!each) for (let i = sample; i < last; i++) length += sizes.readUInt32BE(12 + i * 4);
+    sample = last;
     const at = wide ? Number(offsets.readBigUInt64BE(8 + chunk * 8)) : offsets.readUInt32BE(8 + chunk * 4);
     // Only inside the media data, so a false table cannot damage the rest.
     const inside = data.some((box) => at >= box.at + box.header && at + length <= box.at + box.size);
-    if (inside && length) await file.write(Buffer.alloc(length), 0, length, at);
+    if (!inside || !length) continue;
+    // Chunks that lie over each other could be written for ever.
+    left -= length;
+    if (left < 0) throw new RangeError("samples lie over each other");
+    await clear(file, at, length);
   }
 }
 

@@ -1,7 +1,18 @@
-import { afterAll, beforeAll, expect, test } from "vitest";
+import { afterAll, beforeAll, expect, test, vi } from "vitest";
 import { applyStateRules } from "../../src/clock/states.ts";
 import { type Client, startTest, type Test } from "../help.ts";
 import { maker } from "../make.ts";
+
+/** Offers whose next decision fails. */
+const broken = vi.hoisted(() => new Set<string>());
+vi.mock("../../src/publishing.ts", async (original) => {
+  const real = await original<typeof import("../../src/publishing.ts")>();
+  const evaluateOffer: typeof real.evaluateOffer = (trx, id) => {
+    if (broken.has(id)) throw new Error("this offer is broken");
+    return real.evaluateOffer(trx, id);
+  };
+  return { ...real, evaluateOffer };
+});
 
 let t: Test;
 let make: ReturnType<typeof maker>;
@@ -116,4 +127,28 @@ test("closing pauses the offers of a state, and opening brings them back and tel
   await open();
   await applyStateRules(make.worker);
   expect(await make.statusOf(offerId)).toBe("live");
+});
+
+test("an offer that fails under a new version is tried three times and then left to a person", async () => {
+  const seller = await t.signIn("Broken offer");
+  const { offerId } = await make.live(seller);
+  await t.owner.query(
+    `update state_rule_set set applied_at = null, applied_upto = null
+     where state_code = (select p.state_code from offer o join property p on p.id = o.property_id where o.id = $1)`,
+    [offerId],
+  );
+  broken.add(offerId);
+  const told = async () =>
+    (
+      await t.owner.query("select 1 from notification where template = 'work_set_aside' and data ->> 'offerId' = $1", [
+        offerId,
+      ])
+    ).rows.length;
+  for (let tries = 0; tries < 3; tries++) {
+    expect(await told()).toBe(0);
+    await expect(applyStateRules(make.worker)).rejects.toThrow("not decided again");
+  }
+  expect(await told()).toBeGreaterThan(0);
+  await applyStateRules(make.worker);
+  broken.clear();
 });

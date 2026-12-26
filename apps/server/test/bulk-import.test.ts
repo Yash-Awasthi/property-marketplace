@@ -644,3 +644,23 @@ test("a flat names its project by the RERA number, however that is written", asy
   );
   expect(facts.rows.map((row) => row.project)).toEqual([propertyId, propertyId, null]);
 });
+
+test("a row that keeps failing is given up after three tries, and the rest goes on", async () => {
+  const who = await t.signIn("One bad row");
+  await t.owner.query(`create function break_row() returns trigger language plpgsql as $$
+    begin raise exception 'a fault of our own'; end $$;
+    create trigger break_row before insert on offer for each row when (new.price_paise = 123456700) execute function break_row()`);
+  const sent = await send(who, csv([await home({ price: 1234567 }), await home()]));
+  expect((await start(who, sent.body.id)).status).toBe(200);
+  for (let tries = 0; tries < 2; tries++) await expect(run()).rejects.toThrow("could not be brought in");
+  await run();
+  const { rows } = await t.owner.query(
+    "select state::text, problems -> 0 ->> 'code' as code from listing_import_row where import_id = $1 order by line",
+    [sent.body.id],
+  );
+  expect(rows).toEqual([
+    { state: "refused", code: "failed" },
+    { state: "made", code: null },
+  ]);
+  await t.owner.query("drop trigger break_row on offer");
+});

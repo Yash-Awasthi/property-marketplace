@@ -5,8 +5,9 @@
 import { decrypt, decryptFile, encryptFile } from "./crypto.ts";
 import { asAccount, type Db, now, type RawBuilder, sql, type Trx } from "./db.ts";
 import type { DB } from "./db-types.ts";
-import { load, remove, save } from "./files.ts";
+import { load, remove, save, size } from "./files.ts";
 import { notify } from "./notify.ts";
+import { isMissing } from "./object-store.ts";
 import { tableName } from "./retention.ts";
 
 type Condition = RawBuilder<unknown>;
@@ -381,6 +382,10 @@ const TOO_LARGE: Words = {
   en: "Some papers are too large to put inside. Open them under your papers.",
   hi: "कुछ कागज़ इतने बड़े हैं कि अंदर नहीं रखे जा सकते। उन्हें अपने कागज़ों में खोलें।",
 };
+const UNREADABLE: Words = {
+  en: "Some papers could not be read and are not inside. Ask support about them.",
+  hi: "कुछ कागज़ पढ़े नहीं जा सके और अंदर नहीं हैं। उनके बारे में सहायता से पूछें।",
+};
 
 const leftOut = (full: boolean): Words[] => [
   ...new Set(Object.values(DOWNLOAD).flatMap((part) => ("left" in part ? [part.left] : []))),
@@ -460,28 +465,49 @@ type Paper = { id: string; state: string; storageKey?: string; file?: string };
 /** The most that all papers together may weigh inside one copy. */
 const PAPER_BYTES = 50 * 1024 * 1024;
 
-async function addPapers(papers: Paper[]): Promise<boolean> {
+/** What the encryption adds to a file, and more. */
+const SEAL_BYTES = 1024;
+
+/** The paper, or what keeps it out. A store that does not answer still stops the copy, which is then tried again. */
+async function readPaper(key: string, room: number): Promise<Buffer | Words> {
+  let sealed: Buffer;
+  try {
+    if ((await size(key)) > room + SEAL_BYTES) return TOO_LARGE;
+    sealed = await load(key);
+  } catch (error) {
+    if (isMissing(error)) return UNREADABLE;
+    throw error;
+  }
+  try {
+    const data = decryptFile(sealed);
+    return data.length > room ? TOO_LARGE : data;
+  } catch {
+    return UNREADABLE;
+  }
+}
+
+/** Puts the papers inside and answers with what had to stay out. */
+async function addPapers(papers: Paper[]): Promise<Set<Words>> {
   let room = PAPER_BYTES;
-  let all = true;
+  const out = new Set<Words>();
   for (const paper of papers) {
     const key = paper.storageKey;
     delete paper.storageKey;
     if (!key || paper.state !== "ready") continue;
-    const data = decryptFile(await load(key));
-    if (data.length > room) all = false;
-    else {
+    const data = await readPaper(key, room);
+    if (Buffer.isBuffer(data)) {
       room -= data.length;
       paper.file = data.toString("base64");
-    }
+    } else out.add(data);
   }
-  return all;
+  return out;
 }
 
 export const COPY_DAYS = 7;
 
 async function make(db: Db, id: string, accountId: string): Promise<void> {
   const copy = await asAccount(db, null, (trx) => collect(trx, accountId, true));
-  if (!(await addPapers((copy as unknown as { papers: Paper[] }).papers))) copy.leftOut.push(TOO_LARGE);
+  copy.leftOut.push(...(await addPapers((copy as unknown as { papers: Paper[] }).papers)));
   const key = `private/exports/${id}`;
   await save(key, encryptFile(Buffer.from(JSON.stringify(copy, null, 2))));
   const given = await db.transaction().execute(async (trx) => {

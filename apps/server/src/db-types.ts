@@ -473,6 +473,7 @@ export interface ListingImportRow {
   pictures: Generated<string[]>;
   problems: Generated<Json>;
   state: Generated<string>;
+  tries: Generated<number>;
 }
 
 export interface LiveVideoCheck {
@@ -1412,6 +1413,7 @@ export interface StateRuleSet {
   approvedAt: Timestamp | null;
   approvedBy: string | null;
   effectiveFrom: string;
+  failedOffers: Generated<Json>;
   id: Generated<string>;
   openToPublic: Generated<boolean>;
   proposedBy: string | null;

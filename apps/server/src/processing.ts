@@ -340,9 +340,25 @@ async function lookAt(path: string, type: string, data: Buffer) {
   return { text: "", count: 1, pages: [page], unread: false };
 }
 
+/** The most pixels one side of a WebP picture can have. */
+const WEBP_SIDE = 16_383;
+
 /** Pages below each other in one picture. */
-async function joined(pages: Buffer[]): Promise<Buffer> {
+export async function joined(pages: Buffer[]): Promise<Buffer> {
   const sizes = await Promise.all(pages.map((page) => sharp(page).metadata()));
+  const share = WEBP_SIDE / sizes.reduce((sum, size) => sum + size.height, 0);
+  if (share < 1) {
+    const height = (i: number) => Math.max(1, Math.floor(sizes[i]!.height * share));
+    return joined(
+      await Promise.all(
+        pages.map((page, i) =>
+          sharp(page)
+            .resize({ height: height(i) })
+            .toBuffer(),
+        ),
+      ),
+    );
+  }
   let top = 0;
   const placed = pages.map((input, i) => {
     const place = { input, left: 0, top };

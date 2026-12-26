@@ -183,6 +183,19 @@ test("the copy holds all of 30,000 messages, both sides of a chat, and the paper
   for (const words of data.leftOut) expect(words).toMatchObject({ en: expect.any(String), hi: expect.any(String) });
 });
 
+test("a lost and a damaged paper are left out with a note, and the copy is still made", async () => {
+  const person = await t.signIn("Lost papers");
+  for (let i = 0; i < 3; i++) await make.document(person);
+  const { rows } = await t.owner.query("select storage_key from document where account_id = $1 order by created_at", [
+    person.id,
+  ]);
+  await stores.local.remove(rows[0].storage_key);
+  await stores.local.put(rows[1].storage_key, Buffer.from("not what was written"));
+  const { data } = await copyOf(person);
+  expect(data.papers.filter((paper: { file?: string }) => paper.file)).toHaveLength(1);
+  expect(data.leftOut.filter((words: { en: string }) => words.en.includes("could not be read"))).toHaveLength(1);
+});
+
 test("a copy is for its owner only, and ends after some days", async () => {
   const person = await t.signIn("Copy owner");
   const other = await t.signIn("Somebody else");

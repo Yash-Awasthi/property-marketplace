@@ -47,6 +47,8 @@ export async function readText(picture: Buffer, job: "papers" | "photos" = "pape
   if (!mine) {
     mine = start();
     readers.set(job, mine);
+    // One that did not start is not kept, so the next picture starts another.
+    mine.catch(() => readers.delete(job));
   }
   const found: Reading[] = [];
   for (const reader of await mine) found.push((await reader.recognize(picture)).data);

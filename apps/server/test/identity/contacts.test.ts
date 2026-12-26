@@ -83,6 +83,21 @@ test("a change that was saved and not told is told by the clock, and is not vali
   expect(await shown()).toBe(`******${next.slice(-4)}`);
 });
 
+test("two workers at once tell the old contact once", async () => {
+  const person = await t.signIn("Told once");
+  const { id } = await add(person, newPhone());
+  await t.owner.query(
+    "update contact_change set told_at = null, tell_tries = 0, confirmed_at = now() - interval '2 hours' where id = $1",
+    [id],
+  );
+  await Promise.all([clock.finishContactChanges(make.worker), clock.finishContactChanges(make.worker)]);
+  const { rows } = await t.owner.query(
+    "select tell_tries, told_at is not null as told from contact_change where id = $1",
+    [id],
+  );
+  expect(rows).toEqual([{ tell_tries: 1, told: true }]);
+});
+
 test("an open session alone cannot change a contact, and the old contact stops a change by its link", async () => {
   const person = await t.signIn("Owner");
   await aged(person.id);
