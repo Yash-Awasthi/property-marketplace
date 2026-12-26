@@ -1,7 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { audit } from "../../audit.ts";
-import { now, sql } from "../../db.ts";
+import { lock, now, sql } from "../../db.ts";
 import { AppError } from "../../errors.ts";
 import { change, idParam, signedIn, staff } from "../../http.ts";
 import { isOn, needOn } from "./features.ts";
@@ -34,7 +34,8 @@ export function plans(app: FastifyInstance) {
     if (!plan) throw new AppError("NOT_FOUND");
     const priced = withTax(plan);
     const saved = await change(request, async (trx, person) => {
-      // A second press must not make a second order.
+      // A second press must not make a second order, also when both arrive at once.
+      await lock(trx, `order|${person.id}`);
       const open = await trx
         .selectFrom("subscription")
         .innerJoin("payment", "payment.subscriptionId", "subscription.id")
