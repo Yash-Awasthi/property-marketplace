@@ -110,6 +110,18 @@ interface Count {
   ends: number;
 }
 const counts = new Map<string, Count>();
+const MANY = 5000;
+const MOST = 50_000;
+let cleanedAt = 0;
+
+/** Looks through all of them at most once a second. A count that is dropped early goes on from the database. */
+function clean() {
+  if (counts.size > MANY && Date.now() - cleanedAt >= 1000) {
+    cleanedAt = Date.now();
+    for (const [old, { ends }] of counts) if (ends < cleanedAt) counts.delete(old);
+  }
+  if (counts.size >= MOST) counts.delete(counts.keys().next().value!);
+}
 
 /**
  * Counts here first and tells the database now and then, so a limit holds for all
@@ -121,7 +133,7 @@ async function addRead(db: Db, name: string, most: number) {
   const key = `${name}:${slot}`;
   let count = counts.get(key);
   if (!count) {
-    if (counts.size > 5000) for (const [old, { ends }] of counts) if (ends < Date.now()) counts.delete(old);
+    clean();
     count = { waiting: 0, known: 0, ends: (slot + 1) * WINDOW };
     counts.set(key, count);
   }

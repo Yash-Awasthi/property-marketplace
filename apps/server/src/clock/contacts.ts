@@ -6,19 +6,21 @@ import { REACHABLE } from "../restriction.ts";
 import { settings } from "../settings.ts";
 import { BATCH } from "./shared.ts";
 
+const { tellTries } = settings.contactStop;
+const timeToTell = sql<boolean>`confirmed_at <= now() - (tell_tries + 1) * (interval '24 hours' / ${tellTries})`;
+
 /**
  * Changes whose old contact has not heard yet, because the program stopped or no message left.
  * One more try for each share of a day, each with a new link, and then the change is stopped.
  */
 async function tellAgain(db: Db): Promise<void> {
-  const { tellTries } = settings.contactStop;
   const due = await db
     .selectFrom("contactChange")
     .where("waitingUntil", "is not", null)
     .where("toldAt", "is", null)
     .where("stoppedAt", "is", null)
     .where("doneAt", "is", null)
-    .where(sql<boolean>`confirmed_at <= now() - (tell_tries + 1) * (interval '24 hours' / ${tellTries})`)
+    .where(timeToTell)
     .select("id")
     .orderBy("confirmedAt")
     .limit(BATCH)
@@ -31,7 +33,10 @@ async function tellAgain(db: Db): Promise<void> {
       .whereRef("account.id", "=", "contactChange.accountId")
       .set((eb) => ({ stopHash: sha256(token), tellTries: eb("contactChange.tellTries", "+", 1) }))
       .where("contactChange.id", "=", id)
+      .where("toldAt", "is", null)
       .where("stoppedAt", "is", null)
+      .where("doneAt", "is", null)
+      .where(timeToTell)
       .returning([
         "accountId",
         "account.phoneEncrypted",
@@ -53,8 +58,15 @@ async function tellAgain(db: Db): Promise<void> {
     if (told) await db.transaction().execute((trx) => markTold(trx, id));
     else if (row.last) {
       await db.transaction().execute(async (trx) => {
-        await trx.updateTable("contactChange").set({ stoppedAt: now }).where("id", "=", id).execute();
-        await notify(trx, row.accountId, "security", "contact_not_told", `${id}:not-told`);
+        const stopped = await trx
+          .updateTable("contactChange")
+          .set({ stoppedAt: now })
+          .where("id", "=", id)
+          .where("toldAt", "is", null)
+          .where("doneAt", "is", null)
+          .returning("id")
+          .executeTakeFirst();
+        if (stopped) await notify(trx, row.accountId, "security", "contact_not_told", `${id}:not-told`);
       });
     }
   }

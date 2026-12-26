@@ -10,7 +10,8 @@ import { remove, save, withCopy } from "../../files.ts";
 import type { Person } from "../../http.ts";
 import { today } from "../../india.ts";
 import { enqueue, mediaJob } from "../../jobs.ts";
-import { notify } from "../../notify.ts";
+import { notify, tellAdmins } from "../../notify.ts";
+import { StoreDown } from "../../object-store.ts";
 import { officeFor } from "../../office.ts";
 import { stateOf } from "../../restriction.ts";
 import { settings } from "../../settings.ts";
@@ -22,6 +23,8 @@ import { BadArchive, FAULTS, withArchive } from "./zip.ts";
 
 /** Rows of one file in one run. */
 export const BATCH = 25;
+/** After so many faults of our own a row is given up. */
+const TRIES = 3;
 /** What ends by itself, so the run waits and tries again. */
 const WAITS = new Set(["TOO_MANY", "ACCOUNT_FULL", "TRY_LATER"]);
 
@@ -157,6 +160,31 @@ const refused = (db: Db, run: Run, line: number, state: "match" | "refused", pro
       .execute(),
   );
 
+const FAULT: Problem = {
+  field: "",
+  code: "failed",
+  en: "This row could not be brought in because of a fault on our side. Add the listing by hand.",
+  hi: "हमारी ओर की गड़बड़ी से यह पंक्ति नहीं जुड़ सकी। लिस्टिंग हाथ से जोड़ें।",
+};
+
+/** Counts a fault that says nothing about the row. True when it was the last try. */
+const giveUp = (db: Db, run: Run, line: number): Promise<boolean> =>
+  asSystem(() =>
+    db.transaction().execute(async (trx) => {
+      const row = await trx
+        .updateTable("listingImportRow")
+        .set((eb) => ({ tries: eb("tries", "+", 1) }))
+        .where("importId", "=", run.id)
+        .where("line", "=", line)
+        .where("state", "=", "waiting")
+        .returning("tries")
+        .executeTakeFirst();
+      if (!row || row.tries < TRIES) return false;
+      await tellAdmins(trx, "work_set_aside", `import:${run.id}:${line}`, { importId: run.id, line });
+      return true;
+    }),
+  );
+
 /** False when this file has nothing more to do now. */
 async function nextRow(db: Db, run: Run): Promise<boolean> {
   const found = await asSystem(() =>
@@ -190,7 +218,12 @@ async function nextRow(db: Db, run: Run): Promise<boolean> {
       await refused(db, run, found.line, "refused", [{ field: "pictures", code: "archive", en, hi }]);
       return true;
     }
-    if (!(error instanceof AppError)) throw error;
+    if (!(error instanceof AppError)) {
+      if (error instanceof StoreDown || !(await giveUp(db, run, found.line))) throw error;
+      console.error("import", run.id, found.line, error);
+      await refused(db, run, found.line, "refused", [FAULT]);
+      return true;
+    }
     if (WAITS.has(error.code)) await stopped(db, run, error.code);
     else if (error.code === "OFFICE_RIGHT") await stopped(db, run, error.code, true);
     else {

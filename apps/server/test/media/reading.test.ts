@@ -7,7 +7,7 @@ import { connect } from "../../src/db.ts";
 import { env } from "../../src/env.ts";
 import { hasAadhaarNumber, isAadhaarCard, isMasked, verhoeff } from "../../src/identity-number.ts";
 import { cleanGlb, cleanMovie } from "../../src/media-formats.ts";
-import { processDocument } from "../../src/processing.ts";
+import { joined, processDocument } from "../../src/processing.ts";
 import { coverCodes } from "../../src/qr-code.ts";
 import { readText, showsContact, stopReading } from "../../src/read-text.ts";
 import { switches } from "../../src/settings.ts";
@@ -177,26 +177,47 @@ const numbers = (...values: number[]) => {
   return out;
 };
 
-test("an unknown track is blanked together with its data, and the video is kept", async () => {
-  const flight = "flight path 21.2514";
-  const ftyp = box("ftyp", "isom");
-  const mdat = box("mdat", "pictures", flight);
-  const extra = box(
+/** A track of another kind with these tables: sizes, runs and places of its samples. */
+const other = (stsz: number[], stsc: number[], stco: number[]) =>
+  box(
     "trak",
     box(
       "mdia",
       box("hdlr", Buffer.alloc(8), "meta", Buffer.alloc(12)),
       box(
         "minf",
-        box(
-          "stbl",
-          box("stsz", numbers(0, flight.length, 1)),
-          box("stsc", numbers(0, 1, 1, 1, 1)),
-          box("stco", numbers(0, 1, ftyp.length + 8 + "pictures".length)),
-        ),
+        box("stbl", box("stsz", numbers(...stsz)), box("stsc", numbers(...stsc)), box("stco", numbers(...stco))),
       ),
     ),
   );
+
+test("tables that count more than they hold, or name one place many times, are refused", async () => {
+  const ftyp = box("ftyp", "isom");
+  const mdat = box("mdat", "pictures and more");
+  const at = ftyp.length + 8;
+  const refused = async (extra: Buffer) =>
+    (await clean(cleanMovie, Buffer.concat([ftyp, mdat, box("moov", track("vide"), extra)]))).problem;
+  const many = 4_000_000_000;
+  expect(await refused(other([0, 1, many], [0, 1, 1, many, 1], [0, many, at]))).toBe("damaged");
+  expect(await refused(other([0, 0, many], [0, 1, 1, 1, 1], [0, 1, at]))).toBe("damaged");
+  expect(await refused(other([0, 9, 9], [0, 1, 1, 1, 1], [0, 9, ...Array(9).fill(at)]))).toBe("damaged");
+});
+
+test("many pages in one picture are made to fit the format", async () => {
+  const page = await sharp({ create: { width: 40, height: 2000, channels: 3, background: "#fff" } })
+    .png()
+    .toBuffer();
+  const one = await sharp(await joined(Array(10).fill(page))).metadata();
+  expect(one.format).toBe("webp");
+  expect(one.height).toBeLessThanOrEqual(16_383);
+  expect(one.height).toBeGreaterThan(16_000);
+});
+
+test("an unknown track is blanked together with its data, and the video is kept", async () => {
+  const flight = "flight path 21.2514";
+  const ftyp = box("ftyp", "isom");
+  const mdat = box("mdat", "pictures", flight);
+  const extra = other([0, flight.length, 1], [0, 1, 1, 1, 1], [0, 1, ftyp.length + 8 + "pictures".length]);
   const original = Buffer.concat([ftyp, mdat, box("moov", track("vide"), extra)]);
   const { problem, data } = await clean(cleanMovie, original);
   expect(problem).toBeNull();

@@ -144,8 +144,11 @@ export function MediaManager({
         await sendBytes("media", job.id, job.file, (share) => change(job.key, { share }), waits);
         drop(job.key);
       } catch (problem) {
-        if (!(problem instanceof ApiError)) throw problem;
-        change(job.key, { error: problem });
+        // Every fault is kept here, or the files behind this one would never start.
+        const message = t("The file could not be sent. Try again.", "फ़ाइल नहीं भेजी जा सकी। फिर कोशिश करें।");
+        change(job.key, {
+          error: problem instanceof ApiError ? problem : new ApiError(0, { code: "FAILED", message }),
+        });
       }
       stored();
     });

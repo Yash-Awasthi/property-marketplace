@@ -1,23 +1,28 @@
 import { type Db, slowly, sql, type Trx } from "../db.ts";
-import { notify } from "../notify.ts";
+import { notify, tellAdmins } from "../notify.ts";
 import { evaluateOffer } from "../publishing.ts";
 
 const GROUP = 500;
+/** After so many failures an offer is left to a person. */
+const TRIES = 3;
 
 /** The rule set that counts today, one for each state. */
-const current = sql`(select distinct on (state_code) id, state_code, open_to_public, applied_at, applied_upto
+const current = sql`(select distinct on (state_code) id, state_code, open_to_public, applied_at, applied_upto, failed_offers
   from state_rule_set where effective_from <= (now() at time zone 'Asia/Kolkata')::date
   order by state_code, version desc)`;
 
-/** Each offer in a transaction of its own, so one that fails holds nothing else up. */
-async function decideAgain(db: Db, offers: { id: string }[], failures: unknown[]) {
+/** Each offer in a transaction of its own, so one that fails holds nothing else up. Answers with those that failed. */
+async function decideAgain(db: Db, offers: { id: string }[], failures: unknown[]): Promise<string[]> {
+  const failed: string[] = [];
   for (const { id } of offers) {
     try {
       await db.transaction().execute((trx) => evaluateOffer(trx, id));
     } catch (error) {
       failures.push(error);
+      failed.push(id);
     }
   }
+  return failed;
 }
 
 /**
@@ -49,18 +54,49 @@ async function followOpening(db: Db, failures: unknown[]) {
     order by o.id limit ${GROUP}`.execute(db);
   await decideAgain(db, rows, failures);
 }
+/** Once more for the offers that failed under this version. The last try sets an offer aside for a person. */
+async function tryAgain(db: Db, setId: string, before: Record<string, number>, failures: unknown[]) {
+  const ids = Object.keys(before);
+  if (!ids.length) return;
+  const failed = await decideAgain(
+    db,
+    ids.map((id) => ({ id })),
+    failures,
+  );
+  const left = failed.map((id) => [id, before[id]! + 1] as const);
+  const again = Object.fromEntries(left.filter(([, tries]) => tries < TRIES));
+  await db.transaction().execute(async (trx) => {
+    await sql`update state_rule_set set failed_offers = ${JSON.stringify(again)}::jsonb where id = ${setId}::uuid`.execute(
+      trx,
+    );
+    for (const [offerId, tries] of left) {
+      if (tries >= TRIES) await tellAdmins(trx, "work_set_aside", `rules:${setId}:${offerId}`, { offerId });
+    }
+  });
+}
+
 /** After a new version starts, the offers it may move are checked again, a group at a time. */
 async function checkNewRules(db: Db, failures: unknown[]) {
-  const { rows: sets } = await sql<{ id: string; stateCode: string; appliedUpto: string | null }>`
-    select id, state_code, applied_upto from ${current} c where applied_at is null`.execute(db);
+  const { rows: sets } = await sql<{
+    id: string;
+    stateCode: string;
+    appliedUpto: string | null;
+    done: boolean;
+    failedOffers: Record<string, number>;
+  }>`
+    select id, state_code, applied_upto, applied_at is not null as done, failed_offers from ${current} c
+    where applied_at is null or failed_offers <> '{}'`.execute(db);
   for (const set of sets) {
+    await tryAgain(db, set.id, set.failedOffers, failures);
+    if (set.done) continue;
     const { rows } = await sql<{ id: string }>`
       select o.id from offer o join property p on p.id = o.property_id
       where p.state_code = ${set.stateCode} and o.status in ('checking', 'live')
         and (${set.appliedUpto}::uuid is null or o.id > ${set.appliedUpto}::uuid)
       order by o.id limit ${GROUP}`.execute(db);
-    await decideAgain(db, rows, failures);
+    const failed = Object.fromEntries((await decideAgain(db, rows, failures)).map((id) => [id, 1]));
     await sql`update state_rule_set set applied_upto = ${rows.at(-1)?.id ?? set.appliedUpto}::uuid,
+      failed_offers = failed_offers || ${JSON.stringify(failed)}::jsonb,
       applied_at = case when ${rows.length < GROUP} then now() end where id = ${set.id}::uuid`.execute(db);
   }
 }

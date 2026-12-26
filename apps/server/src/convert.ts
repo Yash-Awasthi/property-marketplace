@@ -103,7 +103,12 @@ function start(job: Job, most: { seconds: number; bytes: number }): Promise<unkn
       // It never ran, so this says nothing about the file.
       if (lines[0] !== "ready") return fail(new Error(`the converter did not start: ${errors}`));
       const result = lines.find((line) => line.startsWith("result "))?.slice(7);
-      const said = !ended && result ? JSON.parse(result) : null;
+      let said = null;
+      try {
+        if (!ended && result) said = JSON.parse(result);
+      } catch {
+        return fail(new Error("the answer of the converter was cut off"));
+      }
       if (said?.made) return done(said.made);
       if (said?.fault) return fail(new Error(said.fault));
       if (!said) console.error("converter", ended ?? `stopped with ${code}`);
