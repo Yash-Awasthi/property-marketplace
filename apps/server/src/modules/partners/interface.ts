@@ -130,8 +130,10 @@ async function differences(trx: Trx, offerId: string, sent: z.infer<typeof listi
     .where("id", "=", offer.propertyId)
     .selectAll()
     .executeTakeFirstOrThrow();
-  const { area, details, identity, ...facts }: Partial<NonNullable<typeof sent.property>> = sent.property ?? {};
+  const { area, details, identity, boundary, ...facts }: Partial<NonNullable<typeof sent.property>> =
+    sent.property ?? {};
   const kept = property.details as Record<string, unknown> & { area?: unknown; identity?: Record<string, unknown> };
+  const outline = property.boundaryGeojson as { coordinates: number[][][] } | null;
   const plain = (value: unknown) =>
     value instanceof Date
       ? value.toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" })
@@ -146,6 +148,8 @@ async function differences(trx: Trx, offerId: string, sent: z.infer<typeof listi
     ...differs({ intent: sent.intent, sellerRole: sent.sellerRole, ...sent.terms }, offer),
     ...(sent.propertyId && sent.propertyId !== offer.propertyId ? ["propertyId"] : []),
     ...differs(facts, property, "property."),
+    // Kept as a closed ring, which ends with its first corner again.
+    ...differs({ boundary }, { boundary: outline?.coordinates[0]?.slice(0, -1) }, "property."),
     ...differs(area ?? {}, (kept.area ?? {}) as Record<string, unknown>, "property.area."),
     ...differs(details ?? {}, kept, "property.details."),
     ...differs(identity ?? {}, kept.identity ?? {}, "property.identity."),

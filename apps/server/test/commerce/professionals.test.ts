@@ -65,6 +65,7 @@ test("a partner whose licence ended is not listed and gets no request", async ()
   expect(lastText(phone)).toBeUndefined();
   await admin.patch(`/staff/professionals/${id}`, { licenceEndsAt: "2099-01-01", reason: "Licence renewed" });
   expect((await listed("GJ")).available).toBe(true);
+  expect((await admin.patch(`/staff/professionals/${id}`, { reason: "Nothing at all" })).status).toBe(400);
 });
 
 test("a professional who pays us is disclosed before a request is made", async () => {
