@@ -132,6 +132,8 @@ export async function authority(app: FastifyInstance) {
       .parse(request.body);
     const person = signedIn(request);
     await limit(db, `authority:${person.id}`, 20, 86_400);
+    // A repeated request gets the first answer and sends nothing again: the limit for each owner counted it once.
+    let made = false;
     const { row, message } = await change(request, async (trx) => {
       const offer = await ownOffer(trx, person, id);
       if (!isOpen(offer.status)) throw new AppError("WRONG_STEP");
@@ -213,10 +215,17 @@ export async function authority(app: FastifyInstance) {
       if (ownerId)
         await notify(trx, ownerId, "offers", "broker_request", `authority:${row.id}`, { authorityId: row.id });
       await evaluateOffer(trx, id);
+      made = true;
       return { row, message };
     });
     if (body.kind !== "owner_consent") return reply.status(201).send(row);
 
+    if (!made) {
+      const asked = await asAccount(db, person.id, (trx) =>
+        trx.selectFrom("authority").where("id", "=", row.id).select("askedAt").executeTakeFirst(),
+      );
+      return reply.status(201).send({ ...row, ownerTold: Boolean(asked?.askedAt) });
+    }
     const to = body.ownerContact.value;
     // The request is saved. The broker is told when the owner could not be reached and must be asked in person.
     const ownerTold = canReach(to)

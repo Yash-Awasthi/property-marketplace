@@ -82,6 +82,8 @@ export function invites(app: FastifyInstance) {
       .extend({ contact, role: z.enum(["manager", "member"]).default("member") })
       .parse(request.body);
     const { value } = body.contact;
+    // A repeated request gets the first answer and sends nothing again.
+    let made = false;
     const { saved, text } = await change(request, async (trx, person) => {
       const place = await placeOf(trx, person);
       needLeader(place);
@@ -118,12 +120,13 @@ export function invites(app: FastifyInstance) {
           invite: saved.id,
           role: body.role,
         });
+        made = true;
         const text = inviteText(spoken(place.name), value.includes("@"), person.language === "hi");
         // Whether the contact has an account stays unknown to the office, so both get the same answer.
         return { saved, text: { text, language: person.language === "hi" ? "hi" : "en" } };
       });
     });
-    if (canReach(value)) {
+    if (made && canReach(value)) {
       sendText(value, text.text, "office_invited", text.language).catch((error) =>
         request.log.error({ err: error }, "invited person not told"),
       );
