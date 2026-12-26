@@ -408,7 +408,7 @@ Before real users join, money is also needed for legal review, SMS registration 
 
 | Question                                 | Test                                               | Pass                                     |
 | ---------------------------------------- | -------------------------------------------------- | ---------------------------------------- |
-| Which map finds Raipur addresses?        | 200 real addresses with three providers            | Best result within 100 m on at least 85% |
+| Which map finds local addresses?        | 200 real addresses with three providers            | Best result within 100 m on at least 85% |
 | Do browser calls work on local networks? | 50 calls across Jio, Airtel, Vi and home broadband | 95% connect, with clear audio            |
 | Is search fast enough?                   | 1 million generated properties                     | 95% within 500 ms                        |
 | Does likely-match find repeats?          | 500 labelled pairs, including Hindi and English    | 95% found, with under 5% false alarms    |
@@ -439,8 +439,8 @@ The crash test in `apps/server/test/crash.test.ts` runs the real programs. While
 | Registered prices | Built and switched off, tried against a stand-in | A licence for sums of registered sales |
 | RERA registers | Numbers are compared with a register when one is added. None is | A way in that the owner of a register allows |
 | Land records | Staff enter a record with its source and date | A provider whose terms allow it |
-| Village and ward codes | Import with a trial run, approval and way back. Raipur places have provisional codes | The official list |
-| State rules | Chhattisgarh rules, marked as not reviewed | A lawyer. A state opens only when two administrators agree |
+| Village and ward codes | Import with a trial run, approval and way back. Places of the first city have provisional codes | The official list |
+| State rules | Rules of the first state, marked as not reviewed | A lawyer. A state opens only when two administrators agree |
 | Map | Mappls behind one file, tried with a plain grid only | A key, and pictures of the border |
 | Distances | Straight line, and labelled so | A routing service for travel distance |
 | Legal pages | English drafts, which production does not show | A lawyer's text in both languages |

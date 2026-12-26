@@ -132,4 +132,4 @@ Settings in the account also hold the nominee and any message about an incident.
 
 ## 7. Usability test
 
-Five buyers and five sellers in Raipur try a clickable version on their own phones, in the language they choose. Tasks: find a flat, list a plot, join an existing property, book a visit and report a fake. A task passes when four of five finish without help.
+Five buyers and five sellers try a clickable version on their own phones, in the language they choose. Tasks: find a flat, list a plot, join an existing property, book a visit and report a fake. A task passes when four of five finish without help.

@@ -1,6 +1,6 @@
 # Property marketplace
 
-A website to buy, sell and rent homes, buildings and land. It starts in Raipur and expands across India. Each real property has one page that shows all of its approved sellers.
+A website to buy, sell and rent homes, buildings and land. It starts in one city and expands across India. Each real property has one page that shows all of its approved sellers.
 
 The website, API, background worker and staff console work on a developer's machine in English and Hindi. Nothing is hosted. [Section 17 of the architecture](docs/04-architecture.md) lists what waits for a supplier, a lawyer or hosting. "Naksha" is a working name, changed with `SITE_NAME`.
 
@@ -68,7 +68,7 @@ The [deploy folder](deploy/README.md) has the files for two application servers 
 | [17 Recovery](docs/17-recovery.md) | What to do when something is lost |
 | [18 Speed](docs/18-speed.md) | What was measured on a full database |
 | [03 Listing](docs/03-requirements.md) and [05 Platform requirements](docs/05-platform-requirements.md) | Scope, features, compliance and rules |
-| [01 User research](docs/01-user-research.md) | What people like and dislike, fraud, Raipur |
+| [01 User research](docs/01-user-research.md) | What people like and dislike, fraud, land |
 
 ### Legal drafts, not for publication
 

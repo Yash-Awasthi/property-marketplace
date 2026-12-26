@@ -98,17 +98,17 @@ Evidence is thin and mostly from the US. Nothing useful was found on Indian comm
 
 Implication: the same fixes apply, namely expiry, plain pricing and easy cancellation. Interview commercial brokers before designing anything specific.
 
-## 8. Raipur
+## 8. Local fraud and records
 
 These points come from news and commercial guides, read mostly as search summaries. Fraud cases are allegations unless a regulator's order is named.
 
-- **Impersonated and dead owners.** In Tekari village, records suggest a dead person was presented as living for a sale, and the land was resold two weeks later ([Patrika](https://www.patrika.com/raipur-news/land-sold-twice-in-two-weeks-registry-in-the-name-of-the-deceased-20363657), February 2026). A Bhanpuri case alleges that a man posed as his dead brother to sell a plot ([People's Update](https://peoplesupdate.com/raipur-bhanpuri-land-fraud-case-fake-property-registry-174509), December 2026).
-- **Unregistered plot schemes.** The state regulator fined two landowners ₹5 lakh in January 2026 ([CG Khabar](https://cgkhabar.com/news/cgrera-fines-raipur-landowners-5-lakh-for-selling-plots-without-rera-registration-20260113)) and a developer ₹8 lakh in October 2026.
-- **Illegal plotting.** The city cleared sites in Jarwai in March ([Amar Ujala](https://www.amarujala.com/chhattisgarh/bulldozer-runs-on-illegal-plotting-in-raipur-construction-built-on-1-acre-of-land-in-jarwai-demolished-2026-03-08)) and acted on 5 acres in Boriyakhurd in July 2026. Buyers of such plots can lose what they built.
-- **Market.** 99acres shows about 1,787 plots in Raipur and 171 in Naya Raipur, so rivals are present and the market leans towards plots. No reliable sales volumes were found.
-- **Prices.** Naya Raipur plots are advertised at roughly ₹500 to ₹1,850 per sq ft. Government guideline values rose sharply in November 2025 and were partly eased for rural land in January 2026.
-- **Records.** Bhuiyan provides khasra, khatauni, map and mutation records online, but no public interface for software was found.
-- **Renting.** Research in Delhi found that Muslim renters are more likely to be refused, with other factors held constant ([IGC](https://www.theigc.org/collections/discrimination-and-segregation-rental-housing-market)). No Raipur evidence was found.
+- **Impersonated and dead owners.** Reported cases include a dead person presented as living for a sale, land resold two weeks later, and a man posing as his dead brother to sell a plot.
+- **Unregistered plot schemes.** State regulators fine landowners and developers who sell plots without a registration.
+- **Illegal plotting.** Cities clear unapproved sites. Buyers of such plots can lose what they built.
+- **Market.** Rival portals are present in smaller cities, and the market there leans towards plots. No reliable sales volumes were found.
+- **Prices.** Government guideline values can rise sharply from one year to the next, so an old value misleads.
+- **Records.** States provide khasra, khatauni, map and mutation records online, but no public interface for software was found.
+- **Renting.** Research in Delhi found that Muslim renters are more likely to be refused, with other factors held constant ([IGC](https://www.theigc.org/collections/discrimination-and-segregation-rental-housing-market)).
 
 On duplicates: Idealista in Spain reportedly groups adverts for one home, while Bayut relies on agencies to avoid repeats. No example was found of an Indian portal showing all sellers of one property together. That makes it a possible advantage, but also an unproven idea to test with brokers.
 
