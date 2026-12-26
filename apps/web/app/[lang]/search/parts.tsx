@@ -176,11 +176,18 @@ function position(at: string | undefined, locality = "") {
   return { center: [numbers[0]!, numbers[1]!] as Spot, zoom: numbers[2]! };
 }
 
+/** The numbers of a list with commas, or none when a part of it is not a number. */
+const numbersIn = (list: string) => {
+  const numbers = list.split(",").map((part) => (part.trim() ? Number(part) : Number.NaN));
+  return numbers.every(Number.isFinite) ? numbers : [];
+};
+
 const corners = (shape: string) =>
   shape
     .split(";")
     .filter(Boolean)
-    .map((pair) => pair.split(",").map(Number) as unknown as Spot);
+    .map(numbersIn)
+    .filter((pair) => pair.length === 2) as unknown as Spot[];
 
 /** Puts a choice of the map into the address without loading the page again. */
 function keep(key: string, value: string) {
@@ -214,10 +221,11 @@ export function SearchMap({
   const [at, setAt] = useState(firstAt);
   const [open, setOpen] = useState(firstView === "map" || (firstView !== "list" && Boolean(query.box || query.shape)));
   const startFrom = (kept: string | undefined) => {
-    const [west, south, east, north] = (query.box ?? "").split(",").map(Number);
+    const [west, south, east, north] = numbersIn(query.box ?? "");
     return (
       position(kept, query.locality) ?? {
-        center: corners(query.shape ?? "")[0] ?? (north ? [(west! + east!) / 2, (south! + north) / 2] : center),
+        center:
+          corners(query.shape ?? "")[0] ?? (north !== undefined ? [(west! + east!) / 2, (south! + north) / 2] : center),
         zoom: query.locality || query.box || query.shape ? 14 : 12,
       }
     );

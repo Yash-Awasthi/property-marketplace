@@ -135,7 +135,12 @@ export async function market(app: FastifyInstance) {
       where r.type = ${type}::property_type and r.locality_id in ${insideOf(locality)}`.execute(db);
     const { records, rates } = rows[0]!;
     // Asking prices of whole properties of this area in square feet, not sale records.
-    const meaning = { basis: "asking", unit: intent === "rent" ? "paise_per_month" : "paise", areaUnit: "sqft" };
+    const meaning = {
+      basis: "asking",
+      unit: intent === "rent" ? "paise_per_month" : "paise",
+      areaUnit: "sqft",
+      least: MINIMUM,
+    };
     if (records < MINIMUM) return { records, low: null, middle: null, high: null, ...meaning };
     const [low, middle, high] = rates!.map((rate) => Math.round(rate * area));
     return { records, low, middle, high, ...meaning };

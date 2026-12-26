@@ -166,14 +166,17 @@ test("landmarks are added the same way", async () => {
     [
       "kind,name_en,name_hi,latitude,longitude,source",
       'school,"Unit 1 School, Bhubaneswar",,20.27,85.84,State list',
+      "airport,Biju Patnaik Airport,,20.25,85.81,State list",
+      "market,Unit 1 Market,,20.26,85.83,State list",
+      "park,Ekamra Kanan,,20.3,85.81,State list",
     ].join("\n"),
     "landmark",
   );
-  expect(sent.body.counts.added).toBe(1);
+  expect(sent.body.counts.added).toBe(4);
   await approve(sent.body.id);
-  expect(await rows("select kind from place where name_en = 'Unit 1 School, Bhubaneswar'")).toEqual([
-    { kind: "school" },
-  ]);
+  expect(await rows("select kind from place where source = 'State list' order by kind")).toEqual(
+    ["airport", "market", "park", "school"].map((kind) => ({ kind })),
+  );
 });
 
 test("twenty thousand places go in at once", { timeout: 180_000 }, async () => {

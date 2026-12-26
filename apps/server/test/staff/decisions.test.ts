@@ -186,7 +186,7 @@ test("the yes of an owner waits for the owner's own title", async () => {
 });
 
 test("a refused paper is deleted and nothing keeps waiting for it", async () => {
-  const [reviewer] = await make.reviewers();
+  const [reviewer, colleague] = await make.reviewers();
   const person = await t.signIn("Full number");
   const check = await ask(person);
   const path = `/staff/documents/${check.documentId}/refuse`;
@@ -199,6 +199,10 @@ test("a refused paper is deleted and nothing keeps waiting for it", async () => 
     reason: "Looking first",
   });
   const link = (await reviewer.get(`/documents/${check.documentId}/link`)).body.url.replace("/v1", "");
+  const claim = `/staff/queues/verifications/${check.id}/claim`;
+  expect((await colleague.post(claim, {})).status).toBe(200);
+  expect((await reviewer.post(path, why)).body.code).toBe("CLAIMED");
+  expect((await colleague.delete(claim)).status).toBe(204);
   expect((await reviewer.post(path, why)).status).toBe(200);
   const { rows } = await t.owner.query("select state, rejected_reason from document where id = $1", [check.documentId]);
   expect(rows[0]).toEqual({ state: "rejected", rejected_reason: why.reason });

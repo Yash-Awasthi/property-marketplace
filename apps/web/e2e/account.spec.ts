@@ -41,21 +41,9 @@ for (const lang of LANGUAGES) {
   });
 }
 
-test("a nominee is saved, shown again and removed", async ({
-  browser,
-  contextOptions,
-  isMobile,
-  viewport,
-  userAgent,
-}) => {
-  const context = await browser.newContext({
-    ...contextOptions,
-    isMobile,
-    viewport,
-    userAgent,
-    storageState: stateOf("buyer"),
-  });
-  const page = await context.newPage();
+test("a nominee is saved, shown again and removed", async ({ page }) => {
+  // A person of its own, because the phone and the desktop run at the same time.
+  await signIn(page, newPhone(), "Names a Nominee");
   await page.goto("/en/account/settings");
   await startFreshCheck(page);
   await page.getByLabel("Nominee’s name").fill("Asha");
@@ -67,7 +55,6 @@ test("a nominee is saved, shown again and removed", async ({
   await expect(page.getByLabel("Their mobile number or email")).toHaveValue("+919222222222");
   await page.getByRole("button", { name: "Remove the nominee" }).click();
   await expect(page.getByRole("button", { name: "Save the nominee" })).toBeVisible();
-  await context.close();
 });
 
 const WORDS = {
@@ -143,6 +130,11 @@ const lastText = async (page: Page, to: string): Promise<string> =>
   (await (await page.request.get(`/v1/dev/last-text?to=${encodeURIComponent(to)}`)).json()).text;
 const codeIn = async (page: Page, to: string) => /\b\d{6}\b/.exec(await lastText(page, to))![0];
 
+const newPhone = () =>
+  `9${Math.floor(Math.random() * 1e9)
+    .toString()
+    .padStart(9, "0")}`;
+
 async function signIn(page: Page, phone: string, name?: string) {
   await page.goto("/en/sign-in?next=/en/account");
   await page.getByLabel(/mobile/i).fill(phone);
@@ -173,9 +165,7 @@ for (const lang of LANGUAGES) {
     test.setTimeout(240_000);
     const words = WORDS[lang];
     // A new person each time, because the last step deletes the account.
-    const phone = `9${Math.floor(Math.random() * 1e9)
-      .toString()
-      .padStart(9, "0")}`;
+    const phone = newPhone();
     const email = `rights-${phone}@example.com`;
     await signIn(page, phone, "Rights Person");
     await page.goto(`/${lang}/account/settings`);

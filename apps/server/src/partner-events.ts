@@ -220,7 +220,7 @@ export async function sendPartnerEvents(db: Db): Promise<void> {
     join partner_address a on a.id = e.address_id and a.ended_at is null
     where e.delivered_at is null and e.given_up_at is null and e.next_try_at <= now()`.execute(db);
   const waiting = rows.map((row) => row.id);
-  // To one address one after the other, so that its events keep their order.
+  // To one address one after the other. An event that is sent again can still come after a newer one.
   const lane = async () => {
     for (let address = waiting.pop(); address; address = waiting.pop()) await sendTo(db, address);
   };

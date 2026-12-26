@@ -164,6 +164,18 @@ test("a removed offer does not come back beside another open one", async () => {
   expect((await decide(two, appeal.body.number, "kept")).status).toBe(200);
 });
 
+test("an offer that lost a dispute stays when the appeal is won", async () => {
+  const [, two] = await make.reviewers();
+  const { rivalOfferId, offerId, rival } = await make.frozenProperty();
+  await make.decideCheck(rivalOfferId, "dispute", "failed", "The deed was cancelled in 2019");
+  await make.decideCheck(offerId, "dispute");
+  const appeal = await rival.post(`/offers/${rivalOfferId}/appeal`, { reason: "The court has upheld the deed" });
+  expect((await decide(two, appeal.body.number)).status).toBe(200);
+  expect(await make.statusOf(rivalOfferId)).toBe("draft");
+  expect((await rival.post(`/offers/${rivalOfferId}/submit`)).status).toBe(200);
+  expect(await make.statusOf(rivalOfferId)).toBe("checking");
+});
+
 test("a restriction is looked at by a second person", async () => {
   const [one, two] = await make.reviewers();
   const person = await t.signIn("To review");

@@ -94,11 +94,11 @@ test("who changed something reads from the main database for a while", async () 
       method: "PATCH",
       url: "/v1/me",
       headers: { origin: env.SITE_URL, cookie: `session=${person.cookie}` },
-      payload: { displayName: "New name" },
+      payload: { name: "New name" },
     });
     const cookies = [reply.headers["set-cookie"] ?? []].flat().join(";");
-    if (reply.statusCode < 400) expect(cookies).toContain(OWN_CHANGE);
-    else expect(cookies).not.toContain(OWN_CHANGE);
+    expect(reply.statusCode).toBe(200);
+    expect(cookies).toContain(OWN_CHANGE);
     const read = await t.app.inject({ method: "GET", url: "/v1/home" });
     expect([read.headers["set-cookie"] ?? []].flat().join(";")).not.toContain(OWN_CHANGE);
   } finally {

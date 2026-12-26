@@ -64,12 +64,22 @@ function fault({ name, stack, page, build }: Record<string, unknown>) {
   fetch(`${process.env.API_URL ?? "http://127.0.0.1:4320"}/v1/page-faults`, { method: "POST" }).catch(() => {});
 }
 
+/** The body, or nothing when it is too long. Its length may not be named, so it is counted while it comes. */
+async function bodyOf(request: Request): Promise<string> {
+  const parts: Uint8Array[] = [];
+  let length = 0;
+  for await (const part of request.body ?? []) {
+    length += part.length;
+    if (length > MOST_BYTES) return "";
+    parts.push(part);
+  }
+  return Buffer.concat(parts).toString();
+}
+
 export const POST: APIRoute = async ({ request }) => {
-  const text =
-    Number(request.headers.get("content-length") ?? 0) > MOST_BYTES ? "" : await request.text().catch(() => "");
   let sent: unknown;
   try {
-    sent = JSON.parse(text.slice(0, MOST_BYTES));
+    sent = JSON.parse(await bodyOf(request));
   } catch {
     return new Response(null, { status: 400 });
   }

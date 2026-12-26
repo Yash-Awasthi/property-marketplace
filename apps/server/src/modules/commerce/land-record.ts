@@ -1,11 +1,24 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { audit } from "../../audit.ts";
-import { asAccount, now } from "../../db.ts";
+import { asAccount, now, type Trx } from "../../db.ts";
 import { AppError } from "../../errors.ts";
-import { change, idParam, staff } from "../../http.ts";
+import { change, idParam, type Person, staff } from "../../http.ts";
 import { differencesOf, foundShape, landSupplier } from "../../land-record-supplier.ts";
 import { LAND } from "../../settings.ts";
+import { refuseClaimed } from "../staff.ts";
+
+/** A new record takes the place of the open case, so it waits while a colleague holds that. */
+async function refuseHeld(trx: Trx, person: Person, propertyId: string) {
+  const open = await trx
+    .selectFrom("landRecord")
+    .where("propertyId", "=", propertyId)
+    .where("differences", "is not", null)
+    .where("lookedAt", "is", null)
+    .select("id")
+    .execute();
+  for (const { id } of open) await refuseClaimed(trx, person, "land-records", id);
+}
 
 export function landRecord(app: FastifyInstance) {
   app.post("/staff/properties/:id/land-record", async (request, reply) => {
@@ -17,6 +30,7 @@ export function landRecord(app: FastifyInstance) {
     const saved = await change(request, async (trx, person) => {
       const property = await trx.selectFrom("property").where("id", "=", id).select("id").executeTakeFirst();
       if (!property) throw new AppError("NOT_FOUND");
+      await refuseHeld(trx, person, id);
       const row = await trx
         .insertInto("landRecord")
         .values({ propertyId: id, source: body.source, record: JSON.stringify(body.record) })
@@ -35,8 +49,9 @@ export function landRecord(app: FastifyInstance) {
     const from = landSupplier.get();
     if (!from) throw new AppError("SWITCHED_OFF");
 
-    const property = await asAccount(app.db, person.id, (trx) =>
-      trx
+    const property = await asAccount(app.db, person.id, async (trx) => {
+      await refuseHeld(trx, person, id);
+      return trx
         .selectFrom("property")
         .innerJoin("locality", "locality.id", "property.localityId")
         .where("property.id", "=", id)
@@ -54,8 +69,8 @@ export function landRecord(app: FastifyInstance) {
             .limit(1)
             .as("ulpinKey"),
         ])
-        .executeTakeFirst(),
-    );
+        .executeTakeFirst();
+    });
     if (!property) throw new AppError("NOT_FOUND");
     const details = property.details as {
       identity?: { khasra?: string };

@@ -23,7 +23,7 @@ Status: draft 2, 24 December 2026. Matches the code in `apps/server/src/modules`
 }
 ```
 
-`message` is in the user's language. `code` never changes. No internal details are returned. Sign-in can answer `NO_SMS` or `NO_EMAIL` when that sender is switched off, and `NOT_SENT` when the code could not be sent.
+`message` is in the user's language. `code` never changes. No internal details are returned. A restricted account gets `RESTRICTED` for what it may not do now, and a suspended one gets `APPEAL_ONLY` for everything but its appeal and its own data. Sign-in can answer `NO_SMS` or `NO_EMAIL` when that sender is switched off, and `NOT_SENT` when the code could not be sent.
 
 | Status | Meaning                                                  |
 | ------ | -------------------------------------------------------- |

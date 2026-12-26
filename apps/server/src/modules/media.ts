@@ -123,7 +123,7 @@ async function knownFormat(db: Db, kind: string, number: string) {
   });
 }
 
-/** A new file of a listing: within the number the listing may have and the room of the seller. */
+/** A new file of a listing: within the number the listing may have and the room of whoever sends it. */
 export async function addFile(
   trx: Trx,
   offer: { id: string; sellerId: string },
@@ -140,7 +140,8 @@ export async function addFile(
     ])
     .executeTakeFirstOrThrow();
   if (count >= mostFiles) throw new AppError("FILE_REFUSED", { extra: { mostFiles } });
-  if (!file.hostedUrl) await reserve(trx, offer.sellerId, Number(file.bytes));
+  const sender = (file.addedBy as string | null | undefined) ?? offer.sellerId;
+  if (!file.hostedUrl) await reserve(trx, sender, Number(file.bytes));
   return trx
     .insertInto("media")
     .values({ ...file, kind, offerId: offer.id, position: last + 1 })

@@ -628,7 +628,7 @@ export function queues(app: FastifyInstance) {
   app.addHook("preHandler", async (request) => {
     const { person, method, routeOptions } = request;
     if (method !== "POST" || !person?.roles.length) return;
-    const name = routeOptions.url?.match(/\/staff\/([a-z-]+)\/:id(\/[a-z]+)?$/)?.[1];
+    const name = routeOptions.url?.match(/\/staff\/([a-z-]+)\/:id(\/[a-z-]+)?$/)?.[1];
     if (!name || !queueOf(name)) return;
     const { id } = z.object({ id: z.uuid() }).parse(request.params);
     const claim = await activeClaim(db as unknown as Trx, name, id);

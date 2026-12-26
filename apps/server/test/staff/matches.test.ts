@@ -92,6 +92,11 @@ test("a seller who joined the wrong property gets their own, and both are live a
   expect(joined.propertyId).toBe(first.propertyId);
   expect((await t.client().get(`/properties/${first.propertyId}`)).body.frozen).toBe(true);
 
+  const claim = `/staff/queues/offers/${joined.offerId}/claim`;
+  expect((await two.post(claim, {})).status).toBe(200);
+  const early = await one.post(`/staff/offers/${joined.offerId}/own-property`, { reason: "Two houses, one gate" });
+  expect(early.body.code).toBe("CLAIMED");
+  await two.delete(claim);
   const asked = await one.post(`/staff/offers/${joined.offerId}/own-property`, { reason: "Two houses, one gate" });
   const separated = await two.post(`/staff/approvals/${asked.body.id}`, { decision: "approved" });
   expect(separated.status).toBe(200);

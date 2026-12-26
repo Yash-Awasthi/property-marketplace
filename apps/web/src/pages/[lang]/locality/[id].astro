@@ -13,7 +13,7 @@ const get = reader(Astro, lang);
 const place = await get<Place>(`/localities/${encodeURIComponent(id)}`).catch(missing);
 if (!place) return new Response(null, { status: 404 });
 const [prices, pages, reviews] = await Promise.all([
-  get<Prices>(`/localities/${place.id}/prices`),
+  get<Prices>(`/localities/${place.id}/prices`).catch(none),
   // Any one type and intent gives the list of all of them that have a page.
   get<Listings>(`/localities/${place.id}/listings?type=flat&intent=sale`).catch(none),
   get<Reviews>(`/localities/${place.id}/reviews`).catch(none),

@@ -70,6 +70,7 @@ async function picture(both: Words[]) {
 
 const KEPT = 200;
 const AT_ONCE = 2;
+const MOST_WAITING = 50;
 const drawn = new Map<string, Promise<Buffer>>();
 let drawing = 0;
 const waiting: (() => void)[] = [];
@@ -88,10 +89,11 @@ async function inTurn<T>(work: () => Promise<T>): Promise<T> {
 }
 
 /** One picture for the same words, whatever else the address says. The oldest goes first. */
-function kept(both: Words[]) {
+function kept(both: Words[]): Promise<Buffer> | null {
   const key = JSON.stringify(both);
   let made = drawn.get(key);
   if (!made) {
+    if (waiting.length >= MOST_WAITING) return null;
     made = inTurn(() => picture(both));
     made.catch(() => drawn.delete(key));
     drawn.set(key, made);
@@ -146,9 +148,12 @@ export const GET: APIRoute = async (visit) => {
     return { heading: COPY[lang].title };
   };
   const both = await Promise.all(LANGUAGES.map(words)).catch(() => null);
-  if (!both) return new Response(null, { status: 503, headers: { "retry-after": "600" } });
+  const later = (seconds: number) => new Response(null, { status: 503, headers: { "retry-after": String(seconds) } });
+  if (!both) return later(600);
   if (both.some((found) => !found)) return new Response(null, { status: 404 });
-  return new Response(new Uint8Array(await kept(both as Words[])), {
+  const made = kept(both as Words[]);
+  if (!made) return later(60);
+  return new Response(new Uint8Array(await made), {
     headers: { "content-type": "image/png", "cache-control": "public, max-age=3600" },
   });
 };
