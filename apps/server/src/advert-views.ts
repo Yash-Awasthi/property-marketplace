@@ -5,7 +5,7 @@ import { keyedHash, same } from "./crypto.ts";
 import { type Db, type RawBuilder, sql, type Trx } from "./db.ts";
 import { AppError } from "./errors.ts";
 import { today } from "./india.ts";
-import { addressOf, limit } from "./limits.ts";
+import { addressOf, today as dayName, limit } from "./limits.ts";
 import { notify } from "./notify.ts";
 import { settings } from "./settings.ts";
 import { isRobot } from "./views.ts";
@@ -19,7 +19,6 @@ const hasRoom = sql`(c.status = 'running' and now() between c.starts_at and c.en
   and (c.daily_paise is null or ${cost} + coalesce((select d.spent_paise from campaign_day d
     where d.campaign_id = c.id and d.day = ${today}), 0) <= c.daily_paise))`;
 
-const dayName = () => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
 /** Shows that a search of today gave this advert. */
 const tokenOf = (id: string) => keyedHash(`advert|${dayName()}|${id}`).subarray(0, 16);
 

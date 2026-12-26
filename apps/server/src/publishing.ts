@@ -1,7 +1,7 @@
 import { bySystem } from "./acting.ts";
 import { audit } from "./audit.ts";
 import { sha256 } from "./crypto.ts";
-import { type Db, now, sql, type Trx } from "./db.ts";
+import { now, sql, type Trx } from "./db.ts";
 import type { CheckResult, OfferStatus } from "./db-types.ts";
 import { AppError } from "./errors.ts";
 import { settleFacts } from "./facts.ts";
@@ -655,26 +655,6 @@ async function move(
     propertyId: offer.propertyId,
   });
   return "live";
-}
-
-/** Which public offers these rules would move. Nothing is saved. For a look before a release. */
-export async function countChanges(db: Db): Promise<{ id: string; status: string }[]> {
-  const changed: { id: string; status: string }[] = [];
-  const undo = new Error("only counting");
-  const live = await db.selectFrom("offer").where("status", "=", "live").orderBy("id").select("id").execute();
-  for (const { id } of live) {
-    await db
-      .transaction()
-      .execute(async (trx) => {
-        const status = await evaluateOffer(trx, id);
-        if (status && status !== "live") changed.push({ id, status });
-        throw undo;
-      })
-      .catch((error) => {
-        if (error !== undo) throw error;
-      });
-  }
-  return changed;
 }
 
 /** Checks again every open offer that one person's new evidence can change, also those of an office. */
