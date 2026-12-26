@@ -31,6 +31,7 @@ const isAdmin = async (trx: Trx, accountId: string) =>
 /** Each removed offer gets its own record, so that each can be appealed. */
 async function ban(trx: Trx, approval: { subjectId: string; requestedBy: string; reason: string }, approvedBy: string) {
   const { subjectId: id, requestedBy, reason: why } = approval;
+  await keepEnoughAdmins(trx, id);
   const banned = await trx
     .updateTable("account")
     .set({ status: "suspended", restrictedReason: why, restrictedUntil: null })
@@ -119,6 +120,8 @@ export function approvals(app: FastifyInstance) {
           throw new AppError("WRONG_STEP");
         }
       }
+      // Nor may they refuse what a colleague asked about them.
+      if (approval.subjectType === "account") await refuseOwnCase(trx, person, approval.subjectId);
       await trx
         .updateTable("staffApproval")
         .set({ decision: body.decision, approvedBy: person.id, decidedAt: now })
@@ -159,10 +162,8 @@ export function approvals(app: FastifyInstance) {
         await refuseOwnCase(trx, person, null, propertyId);
         return { propertyId: await separateOffer(trx, approval.subjectId, approval, person.id) };
       } else if (approval.action === "account.suspend") {
-        await refuseOwnCase(trx, person, approval.subjectId);
         await ban(trx, approval, person.id);
       } else if (approval.action === "account.restore" || approval.action === "account.restrict") {
-        await refuseOwnCase(trx, person, approval.subjectId);
         const account = await trx
           .selectFrom("account")
           .where("id", "=", approval.subjectId)
@@ -190,10 +191,8 @@ export function approvals(app: FastifyInstance) {
           .execute();
       } else if (approval.action.startsWith("role.revoke.")) {
         const role = approval.action.slice("role.revoke.".length) as StaffRole;
-        await refuseOwnCase(trx, person, approval.subjectId);
         await takeRole(trx, person.id, approval.subjectId, role, approval.reason);
       } else if (approval.action === "passkey.reset") {
-        await refuseOwnCase(trx, person, approval.subjectId);
         await asSystem(async () => {
           await trx.deleteFrom("passkey").where("accountId", "=", approval.subjectId).execute();
           await trx.deleteFrom("passkeyChallenge").where("accountId", "=", approval.subjectId).execute();

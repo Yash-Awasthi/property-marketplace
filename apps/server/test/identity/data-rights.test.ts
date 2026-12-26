@@ -338,3 +338,17 @@ test("consent is yes, no or not asked, and not asked means no", async () => {
   await person.post("/me/consents", { purpose: "alerts", given: false });
   expect(await alerts()).toMatchObject({ given: false, answer: "no" });
 });
+
+test("a correction asked for before the account ended does not bring its name back", async () => {
+  const person = await t.signIn("Leaves a request");
+  const support = await t.signIn("Support after the end");
+  await t.makeStaff(support.id, "support");
+  const asked = await person.post("/me/data-requests", { kind: "correct", field: "name", value: "Real Name" });
+  await person.post("/me/data-requests", { kind: "delete" });
+  await make.finishDeletion(person.id);
+  const complete = (result: string) =>
+    support.post(`/staff/data-requests/${asked.body.id}/complete`, { reason: "Seen on the paper", result });
+  expect((await complete("applied")).body.code).toBe("WRONG_STEP");
+  expect((await accountOf(person.id)).display_name).toBe("Deleted user");
+  expect((await complete("refused")).status).toBe(200);
+});
