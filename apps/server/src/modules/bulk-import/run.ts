@@ -65,21 +65,22 @@ interface Picture {
   bytes: number;
 }
 
-/** Puts the pictures where an upload of them would lie. Nothing names them until the row is saved. */
-async function stage(db: Db, key: string, names: string[]): Promise<Picture[]> {
+/**
+ * Puts the pictures where an upload of them would lie. Nothing names them until the row is saved. They are added to
+ * `staged` one by one, so that the caller can remove those that came before a fault.
+ */
+async function stage(db: Db, key: string, names: string[], staged: Picture[]): Promise<void> {
   await ensureRoom(db);
-  return withCopy(key, (path) =>
+  await withCopy(key, (path) =>
     withArchive(path, async (archive) => {
-      const staged: Picture[] = [];
       for (const name of names.slice(0, settings.upload.photo.count)) {
         const whole = archive.find(name);
         if (!whole) throw new BadArchive("damaged");
         const data = await archive.read(whole);
         const id = randomUUID();
-        await save(`incoming/${id}`, data);
         staged.push({ id, bytes: data.length });
+        await save(`incoming/${id}`, data);
       }
-      return staged;
     }),
   );
 }
@@ -176,9 +177,9 @@ async function nextRow(db: Db, run: Run): Promise<boolean> {
     await stopped(db, run, "DAY_FULL");
     return false;
   }
-  let pictures: Picture[] = [];
+  const pictures: Picture[] = [];
   try {
-    if (found.pictures.length) pictures = await stage(db, found.archiveKey!, found.pictures);
+    if (found.pictures.length) await stage(db, found.archiveKey!, found.pictures, pictures);
     await asAccount(db, run.accountId, (trx) => make(trx, run, found.line, pictures));
     return true;
   } catch (error) {

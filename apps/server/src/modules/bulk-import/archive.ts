@@ -6,16 +6,11 @@ import { asAccount, type Db, type Trx } from "../../db.ts";
 import { AppError } from "../../errors.ts";
 import { remove, size, stores, TooLarge, withOwnCopy, writePart } from "../../files.ts";
 import { change, idParam, limit, signedIn } from "../../http.ts";
-import { StoreDown } from "../../object-store.ts";
 import { settings } from "../../settings.ts";
 import { ensureRoom } from "../../storage.ts";
+import { later } from "../media.ts";
 import { type Problem, pictureProblems } from "./check.ts";
 import { type Archive, BadArchive, FAULTS, withArchive } from "./zip.ts";
-
-const later = (error: unknown): never => {
-  if (error instanceof StoreDown) throw new AppError("TRY_LATER", { extra: { retryAfter: 60 } });
-  throw error;
-};
 
 const wrong = (fault: keyof typeof FAULTS) =>
   new AppError("BAD_REQUEST", {
