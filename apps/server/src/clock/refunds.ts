@@ -1,10 +1,14 @@
 import { type Db, sql } from "../db.ts";
 import { notify } from "../notify.ts";
+import { askRefund, endPlan } from "../payments.ts";
 import { BATCH } from "./shared.ts";
 
 const REASON = "A check took longer than the plan promised";
 
-/** Refunds a plan by itself when a check took longer than the plan promised: what was not given back before. */
+/**
+ * Refunds a plan by itself when a check took longer than the plan promised: what was not given back before.
+ * All of its money is then on the way back, so the plan ends.
+ */
 export async function refundBrokenPromises(db: Db): Promise<void> {
   const { rows } = await sql<{ paymentId: string; accountId: string; amount: number }>`
     select distinct on (p.id) p.id as payment_id, s.account_id, left_over.paise::float8 as amount
@@ -25,16 +29,8 @@ export async function refundBrokenPromises(db: Db): Promise<void> {
     limit ${BATCH}`.execute(db);
   for (const row of rows) {
     await db.transaction().execute(async (trx) => {
-      await trx
-        .insertInto("refund")
-        .values({
-          paymentId: row.paymentId,
-          amountPaise: row.amount,
-          reason: REASON,
-          automatic: true,
-          dueAt: sql`now() + interval '7 days'`,
-        })
-        .execute();
+      await askRefund(trx, row.paymentId, row.amount, REASON);
+      await endPlan(trx, row.paymentId);
       await notify(trx, row.accountId, "offers", "refund_started", `refund:${row.paymentId}`, {
         paymentId: row.paymentId,
       });
