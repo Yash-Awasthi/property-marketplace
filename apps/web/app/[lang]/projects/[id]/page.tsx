@@ -53,7 +53,6 @@ export default async function ProjectPage({ params }: PageProps<"/[lang]/project
       {!project.demonstration && (
         <JsonLd
           data={{
-            "@context": "https://schema.org",
             "@type": "ApartmentComplex",
             name: project.name,
             url: pageUrl(lang, `/projects/${project.id}`),
