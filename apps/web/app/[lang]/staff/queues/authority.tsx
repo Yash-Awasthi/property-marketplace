@@ -30,7 +30,7 @@ export function AuthorityRow({ lang, row, done }: { lang: Language; row: Row; do
           [t("Note", "टिप्पणी"), row.note && reasonText(lang, row.note)],
         ]}
       />
-      <Paper key={row.documentId} lang={lang} id={row.documentId} />
+      <Paper key={row.documentId} lang={lang} id={row.documentId} refused={done} />
       {early && (
         <p className={`${ui.note} ${ui.alarm}`}>
           {t(

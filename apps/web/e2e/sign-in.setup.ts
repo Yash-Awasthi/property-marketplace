@@ -4,6 +4,8 @@ import { PEOPLE, stateOf, type Who } from "./people";
 for (const who of Object.keys(PEOPLE) as Who[]) {
   test(`${who} signs in with a code`, async ({ page }) => {
     await page.goto("/en/sign-in?next=/en/account");
+    // Shown by the first script of the form. A click before it does nothing.
+    await expect(page.getByRole("button", { name: /passkey/i })).toBeVisible();
     await page.getByLabel(/mobile/i).fill(PEOPLE[who]);
     await page.getByRole("button", { name: /code/i }).click();
     const code = page.getByLabel(/code/i);

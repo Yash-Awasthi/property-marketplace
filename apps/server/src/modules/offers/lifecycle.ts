@@ -8,6 +8,7 @@ import { announce } from "../../live.ts";
 import { notify } from "../../notify.ts";
 import { evaluateOffer, loadOffer, missingTerms, refuseUnlawful, setStatus } from "../../publishing.ts";
 import { refuseOrderedOffer } from "../../removal-orders.ts";
+import { lockSubject, regroup } from "../../report-groups.ts";
 import { askOwner, closeOthers, consentingOwner, lockSale, type SaleReason } from "../../sales.ts";
 import { settings } from "../../settings.ts";
 import { preview } from "./preview.ts";
@@ -226,8 +227,10 @@ export async function lifecycle(app: FastifyInstance) {
         .innerJoin("offer", "offer.id", "saleReport.offerId")
         .where("saleReport.id", "=", id)
         .where("saleReport.ownerId", "=", person.id)
-        .select(["offer.propertyId", "offer.intent"])
+        .select(["offer.id", "offer.propertyId", "offer.intent"])
         .executeTakeFirst();
+      // The reports first, as staff who decide about one lock them.
+      if (sale && answer === "no") await lockSubject(trx, sale.id);
       if (sale) await lockSale(trx, sale);
       const report = await trx
         .selectFrom("saleReport")
@@ -256,6 +259,7 @@ export async function lifecycle(app: FastifyInstance) {
           resolveBy: sql<Date>`now() + make_interval(hours => ${hours})`,
         })
         .execute();
+      await regroup(trx, "offer", report.id);
       return { closed: [] };
     });
   });

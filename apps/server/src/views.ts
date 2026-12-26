@@ -7,6 +7,8 @@ const ROBOTS = /bot|crawl|spider|slurp|facebookexternalhit|headless|preview|curl
 export const isRobot = (agent: string | undefined) => !agent || ROBOTS.test(agent);
 
 const waiting = new Map<string, { offerId: string; visitor: string }>();
+/** Views go back after a failed write only up to here, so that a long fault does not fill the memory. */
+const MOST_WAITING = 100_000;
 
 /** Notes a view in memory. One visitor counts once a day for each offer, and sellers not for their own. */
 export function countViews(request: FastifyRequest, offers: { offerId: string; sellerId: string }[]) {
@@ -23,7 +25,8 @@ export function countViews(request: FastifyRequest, offers: { offerId: string; s
 
 export async function writeViews(db: Db) {
   if (!waiting.size) return;
-  const views = [...waiting.values()];
+  const taken = [...waiting];
+  const views = taken.map(([, view]) => view);
   waiting.clear();
   // Ordered, so that two servers writing at once do not block each other for good.
   await sql`
@@ -37,5 +40,10 @@ export async function writeViews(db: Db) {
     )
     insert into offer_day (offer_id, views)
     select offer_id, count(*)::int from fresh group by offer_id order by offer_id
-    on conflict (offer_id, day) do update set views = offer_day.views + excluded.views`.execute(db);
+    on conflict (offer_id, day) do update set views = offer_day.views + excluded.views`
+    .execute(db)
+    .catch((error) => {
+      for (const [key, view] of taken) if (waiting.size < MOST_WAITING) waiting.set(key, view);
+      throw error;
+    });
 }

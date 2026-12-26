@@ -9,10 +9,11 @@ import { AppError } from "../../errors.ts";
 import { change, limit, type Person, signedIn, staff } from "../../http.ts";
 import { addressOf } from "../../limits.ts";
 import { notify } from "../../notify.ts";
+import { lockSubject, regroup } from "../../report-groups.ts";
 import { settings } from "../../settings.ts";
 import { restrictForWarnings } from "../../standing.ts";
 import { refuseAboutReader, refuseClaimed, wasUndone } from "../staff.ts";
-import { APPEALS, findOwn, lockSubject, numberParam, regroup } from "./shared.ts";
+import { APPEALS, findOwn, numberParam } from "./shared.ts";
 
 const hours = settings.complaint;
 const usualHours = hours.resolveDays * 24;

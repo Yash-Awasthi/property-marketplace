@@ -23,7 +23,18 @@ interface Link {
 
 /** Opens one paper for one stated reason. The server writes both down. */
 /** `report`: the number of the report that the paper belongs to. */
-export function Paper({ lang, id, report }: { lang: Language; id: string | null; report?: number }) {
+/** `refused`: the file was deleted, and the case that waited on it is decided. */
+export function Paper({
+  lang,
+  id,
+  report,
+  refused,
+}: {
+  lang: Language;
+  id: string | null;
+  report?: number;
+  refused?: () => void;
+}) {
   const t = pick(lang);
   const { busy, error, run } = useAction();
   const [link, setLink] = useState<Link | null>(null);
@@ -80,7 +91,7 @@ export function Paper({ lang, id, report }: { lang: Language; id: string | null;
           {link ? t("Ask again", "फिर अनुमति लें") : t("Ask to see the paper", "कागज़ देखने की अनुमति लें")}
         </button>
       )}
-      {link && !report && <RefuseFile lang={lang} id={id} />}
+      {link && !report && <RefuseFile lang={lang} id={id} done={refused} />}
       {error?.code === "NOT_FOUND" ? (
         <p role="status">
           {t(
@@ -96,7 +107,7 @@ export function Paper({ lang, id, report }: { lang: Language; id: string | null;
 }
 
 /** For a file that must not be kept, for example one that shows a full identity number. */
-function RefuseFile({ lang, id }: { lang: Language; id: string }) {
+function RefuseFile({ lang, id, done }: { lang: Language; id: string; done?: () => void }) {
   const t = pick(lang);
   const [refused, setRefused] = useState(false);
   if (refused) return <p role="status">{t("The file was refused and deleted.", "फ़ाइल अस्वीकार करके मिटा दी गई।")}</p>;
@@ -112,7 +123,10 @@ function RefuseFile({ lang, id }: { lang: Language; id: string }) {
       <Decide
         lang={lang}
         path={`/staff/documents/${id}/refuse`}
-        done={() => setRefused(true)}
+        done={() => {
+          setRefused(true);
+          done?.();
+        }}
         reasonLabel={t("Why the file cannot be accepted", "फ़ाइल क्यों स्वीकार नहीं")}
         choices={[{ label: t("Delete the file", "फ़ाइल मिटाएँ"), body: {}, danger: true }]}
       />
@@ -133,7 +147,7 @@ export function PaperRow({ lang, row, done }: { lang: Language; row: Row; done: 
           [t("Khasra", "खसरा"), row.details?.identity?.khasra],
         ]}
       />
-      <Paper key={row.documentId} lang={lang} id={row.documentId} />
+      <Paper key={row.documentId} lang={lang} id={row.documentId} refused={done} />
       <Decide
         lang={lang}
         path={`/staff/papers/${row.id}/decision`}
