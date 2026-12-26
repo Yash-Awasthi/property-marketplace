@@ -62,7 +62,7 @@ function start(name: string, args: string[], cwd: string, own: NodeJS.ProcessEnv
   child.on("exit", (code) => {
     if (stopping) return;
     console.error(`${name} stopped (${code})`);
-    stop(1);
+    void stop(1);
   });
   children.push(child);
 }

@@ -279,6 +279,47 @@ test("seven days of silence close the others, also when the broker was the only 
   expect(rows).toEqual([{ answer: "yes" }, { answer: "yes" }]);
 });
 
+test("an owner who closes and answers about the same sale at once is never stuck", async () => {
+  const [broker, owner] = await Promise.all([t.signIn("Quick broker"), t.signIn("Quick owner")]);
+  const { offerId, propertyId } = await make.live(broker, { role: "broker" });
+  await t.owner.query("update authority set granted_by = $2 where offer_id = $1 and granted_by is not null", [
+    offerId,
+    owner.id,
+  ]);
+  const own = (await make.live(owner, { propertyId, role: "owner" })).offerId;
+  const other = (await make.live(await t.signIn("Third seller"), { propertyId, role: "representative" })).offerId;
+  await broker.post(`/offers/${offerId}/close`, { reason: "sold" });
+  const [report] = (await owner.get("/me/sale-reports")).body.items;
+
+  const number = async (text: string) => Number((await t.owner.query(text)).rows[0].n);
+  const deadlocks = () => number("select deadlocks as n from pg_stat_database where datname = current_database()");
+  const waiting = () =>
+    number(
+      "select count(*) as n from pg_stat_activity where wait_event_type = 'Lock' and datname = current_database()",
+    );
+  const before = await deadlocks();
+  const holder = await t.owner.connect();
+  try {
+    // Both have begun before either can end the last offer.
+    await holder.query("begin");
+    await holder.query("select 1 from offer where id = $1 for update", [other]);
+    const closing = owner.post(`/offers/${own}/close`, { reason: "sold" });
+    await expect.poll(waiting, { timeout: 10_000 }).toBe(1);
+    const answering = owner.post(`/me/sale-reports/${report.id}`, { answer: "yes" });
+    await expect.poll(waiting, { timeout: 10_000 }).toBe(2);
+    await holder.query("commit");
+    expect((await closing).status).toBe(200);
+    // The first of the two settles the question too.
+    expect([200, 409]).toContain((await answering).status);
+  } finally {
+    holder.release();
+  }
+  for (const id of [own, other]) expect(await make.statusOf(id)).toBe("closed");
+  // The database tells of a deadlock up to a second later.
+  await new Promise((done) => setTimeout(done, 1500));
+  expect(await deadlocks()).toBe(before);
+});
+
 test("nobody can see or change another person's offer", async () => {
   const [a, b] = await Promise.all([t.signIn("Mine"), t.signIn("Not mine")]);
   const made = await a.post("/offers", {

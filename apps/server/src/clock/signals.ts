@@ -101,9 +101,24 @@ const common = (fresh: (made: string, account: string) => RawBuilder<unknown>) =
     join offer q on q.id = n.offer_id and q.seller_id <> o.seller_id and q.property_id <> o.property_id
   where m.sha256 is not null and ${fresh("m.created_at", "o.seller_id")}
   union
-  select o.seller_id, q.seller_id, 'text'
-  from offer o join offer q on md5(q.description) = md5(o.description) and q.seller_id <> o.seller_id and q.property_id <> o.property_id
-  where length(o.description) >= 80 and length(q.description) >= 80 and ${fresh("o.updated_at", "o.seller_id")}
+  select a, b, 'text' from (
+    with words as materialized (
+      select distinct md5(o.description) as text from offer o
+      where length(o.description) >= 80 and ${fresh("o.updated_at", "o.seller_id")}
+    ), sellers as materialized (
+      select words.text, used.*, count(*) over (partition by words.text) as many
+      from words cross join lateral (
+        select seller_id, min(property_id::text) as first, max(property_id::text) as last,
+          bool_or(${fresh("updated_at", "seller_id")}) as fresh
+        from (select seller_id, property_id, updated_at from offer q
+          where md5(q.description) = words.text and length(q.description) >= 80 limit ${settings.linked.text.offers}) alike
+        group by seller_id) used
+    )
+    select x.seller_id as a, y.seller_id as b from sellers x join sellers y on y.text = x.text and y.seller_id <> x.seller_id
+    where x.fresh and x.many < ${settings.linked.text.sellers}
+      -- Not when both offer only one and the same property.
+      and not (x.first = x.last and y.first = y.last and x.first = y.first)
+  ) texts
   union
   select o.seller_id, q.seller_id, 'contact'
   from authority x join offer o on o.id = x.offer_id
@@ -124,9 +139,14 @@ const common = (fresh: (made: string, account: string) => RawBuilder<unknown>) =
  */
 export async function findLinkedAccounts(db: Db): Promise<void> {
   const { weights, raise: least } = settings.linked;
-  const { rows: recent } = await sql<{ account: string }>`
+  const { rows: recent } = await slowly(
+    db,
+    (trx) =>
+      sql<{ account: string }>`
     select distinct a as account from (${common((made) => sql`${sql.raw(made)} > ${LINKED_SINCE} - interval '2 days'`)}) seen
-    limit 2000`.execute(db);
+    limit 2000`.execute(trx),
+    120,
+  );
   if (!recent.length) return;
   const accounts = recent.map(({ account }) => account);
   // Everything the new ones have in common with anybody, also what is older.
@@ -136,7 +156,11 @@ export async function findLinkedAccounts(db: Db): Promise<void> {
     where not exists (select 1 from organisation_member m join organisation_member n on n.organisation_id = m.organisation_id
       where m.account_id = a and n.account_id = b)
     group by 1, 2`;
-  const { rows } = await sql<{ newer: string; older: string; reasons: (keyof typeof weights)[] }>`${found}`.execute(db);
+  const { rows } = await slowly(
+    db,
+    (trx) => sql<{ newer: string; older: string; reasons: (keyof typeof weights)[] }>`${found}`.execute(trx),
+    120,
+  );
   const cases = rows
     .map((row) => ({
       ...row,
