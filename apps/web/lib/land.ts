@@ -31,8 +31,6 @@ export interface View {
   originY: number;
 }
 
-export const SKY = "#dcebef";
-
 const TURN = (24 * Math.PI) / 180;
 const COS = Math.cos(TURN);
 const SIN = Math.sin(TURN);

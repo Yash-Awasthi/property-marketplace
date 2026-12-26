@@ -31,7 +31,6 @@ export async function PlaceReviews({ lang, id, name }: { lang: Language; id: str
         <>
           <JsonLd
             data={{
-              "@context": "https://schema.org",
               "@type": "Place",
               name,
               url: pageUrl(lang, `/locality/${id}`),

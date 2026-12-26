@@ -69,7 +69,8 @@ export function Panorama({ rooms, video, lang }: { rooms: Room[]; video?: boolea
     gl.enableVertexAttribArray(0);
     gl.bindAttribLocation(program, 0, "p");
     gl.vertexAttribPointer(gl.getAttribLocation(program, "p"), 2, gl.FLOAT, false, 0, 0);
-    gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+    const texture = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, texture);
     for (const [name, value] of [
       [gl.TEXTURE_MIN_FILTER, gl.LINEAR],
       [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE],
@@ -172,6 +173,8 @@ export function Panorama({ rooms, video, lang }: { rooms: Room[]; video?: boolea
       size.disconnect();
       cancelAnimationFrame(frame);
       stop();
+      // The next room makes its own, and a large one fills the memory of a phone.
+      gl.deleteTexture(texture);
     };
   }, [room.src, video]);
 
