@@ -9,8 +9,8 @@
     "dev": "pnpm --filter server dev",
     "build": "pnpm -r build",
     "typecheck": "pnpm -r typecheck",
-    "lint": "biome check .",
-    "test": "vitest run",
+    "lint": "vp lint && biome check .",
+    "test": "vp test run",
     "check:borders": "node scripts/check-borders.mjs",
     "check:docs": "node scripts/check-docs.mjs",
     "check": "pnpm lint && pnpm check:borders && pnpm check:docs && pnpm typecheck && pnpm test && pnpm build"
@@ -19,6 +19,7 @@
     "@biomejs/biome": "^2.6.11",
     "@types/autocannon": "^7.12.7",
     "autocannon": "^9.0.0",
-    "vitest": "^5.1.2"
+    "vite-plus": "1.11.1",
+    "vitest": "5.1.2"
   }
 }
