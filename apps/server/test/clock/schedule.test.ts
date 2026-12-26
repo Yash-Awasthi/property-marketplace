@@ -94,6 +94,23 @@ test("a slow or failing task holds up only itself", async () => {
   await worker.settled();
 });
 
+test("rare tasks that take long leave room for the others", async () => {
+  const ends: (() => void)[] = [];
+  const run = () => new Promise<void>((done) => ends.push(done));
+  const daily = [1, 2, 3, 4].map((at) => counting(`test-daily-${at}`, { every: 86_400, run }).task);
+  const quick = counting("test-quick");
+  const worker = schedule(make.worker, [...daily, quick.task]);
+  await worker.look();
+  await expect.poll(() => quick.runs.count).toBe(1);
+  expect(ends).toHaveLength(2);
+  for (const end of ends) end();
+  await worker.settled();
+  await worker.look();
+  expect(ends).toHaveLength(4);
+  for (const end of ends) end();
+  await worker.settled();
+});
+
 test("a run that takes too long is named, and the next worker may start it", async () => {
   const stuck = counting("test-stuck", { limit: 0.05, run: () => new Promise(() => {}) });
   const worker = schedule(make.worker, [stuck.task]);
