@@ -1,0 +1,16 @@
+---
+import { about, CommercialView } from "@/app/[lang]/commercial/view";
+import { none, reader } from "@/lib/server-api";
+import { isLanguage } from "@/lib/site";
+import type { SearchReply } from "@/lib/types";
+import Layout from "~/Layout.astro";
+
+const { lang = "" } = Astro.params;
+if (!isLanguage(lang)) return new Response(null, { status: 404 });
+const get = reader(Astro, lang);
+const find = (intent: string) => get<SearchReply>(`/search?intent=${intent}&type=commercial_unit,building`).catch(none);
+const [rent, sale] = await Promise.all([find("rent"), find("sale")]);
+---
+<Layout lang={lang} path="/commercial" about={about(lang)}>
+  <CommercialView lang={lang} rent={rent} sale={sale} />
+</Layout>

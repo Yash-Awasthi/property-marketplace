@@ -111,3 +111,42 @@ Messages and notices stay whole, because splitting them made things worse. Three
 A chat can be in any month, so every part is searched. The database could then also no longer refuse a message or a notice that is sent twice, because such a rule must hold within one part.
 
 **A search engine of its own.** Not now. With a million properties every kind of search met its target. Copies take load off the search but do not make one search faster, so this has to be measured again on the real server before the choice is made.
+
+## The size of each page
+
+On 26 December 2026 the website moved from Next.js 16 to Astro 7. Both were measured the same day with the demonstration data: a first visit in English on a phone, in thousands of bytes after gzip. The small script for early typing (`apps/web/src/early.ts`) came after this and adds less than one.
+
+| Page | JavaScript before | JavaScript now | Less | HTML before | HTML now |
+| --- | --- | --- | --- | --- | --- |
+| Home | 156.4 | 88.7 | 43% | 14.7 | 10.6 |
+| Search | 160.9 | 94.3 | 41% | 16.5 | 12.6 |
+| Property | 165.8 | 101.0 | 39% | 10.5 | 10.4 |
+| Kind in a place | 152.4 | 84.1 | 45% | 6.4 | 6.9 |
+| Locality | 168.0 | 102.1 | 39% | 4.8 | 4.4 |
+| Projects | 152.4 | 84.1 | 45% | 5.6 | 5.2 |
+| One project | 152.4 | 84.1 | 45% | 5.3 | 4.9 |
+| Commercial | 152.4 | 84.1 | 45% | 6.2 | 6.3 |
+| Seller | 152.6 | 84.6 | 45% | 6.2 | 5.1 |
+| Compare | 164.6 | 97.1 | 41% | 5.2 | 4.6 |
+| Prices | 152.4 | 84.1 | 45% | 5.2 | 4.8 |
+| Guides | 152.4 | 84.1 | 45% | 5.6 | 5.0 |
+| Legal text | 152.4 | 84.1 | 45% | 7.5 | 6.5 |
+| Trust report | 152.4 | 84.1 | 45% | 6.1 | 5.0 |
+| RERA | 152.4 | 84.1 | 45% | 5.6 | 5.3 |
+| Tools | 169.0 | 103.0 | 39% | 5.7 | 5.5 |
+| List a property | 176.1 | 112.9 | 36% | 5.2 | 6.1 |
+| Report a problem | 170.4 | 105.0 | 38% | 4.9 | 4.8 |
+| Appeal | 170.4 | 105.0 | 38% | 4.1 | 4.0 |
+| Expert request | 165.4 | 98.2 | 41% | 4.1 | 4.0 |
+| Sign in | 166.3 | 99.3 | 40% | 4.3 | 4.3 |
+| Shared visit | 152.4 | 84.1 | 45% | 4.1 | 4.0 |
+| Stop a change | 165.1 | 97.8 | 41% | 4.2 | 4.1 |
+| Not found | 149.5 | 79.7 | 47% | 2.7 | 3.2 |
+| Account, notices | 179.0 | 106.6 | 40% | 4.4 | 6.9 |
+| Account, messages | 179.2 | 106.7 | 40% | 4.6 | 7.1 |
+| Account, settings | 189.3 | 116.8 | 38% | 4.4 | 6.8 |
+| Staff | 225.1 | 145.8 | 35% | 4.1 | 4.5 |
+
+With a processor slowed four times, pages blocked the reader for 233 ms (property) and 88 ms (search) before, and for 0 ms now. The largest part of the page appears as soon as before. With 20 visitors at once the server answers 112 property pages and 100 searches a second, before 101 and 69. This needs `NODE_ENV=production`, which `start.mjs` sets.
+
+What is left is mostly React itself, about 65, which every page loads for the header and the ringing of calls.

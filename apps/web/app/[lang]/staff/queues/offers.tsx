@@ -1,8 +1,8 @@
 "use client";
 
-import dynamic from "next/dynamic";
 import { useState } from "react";
 import ui from "@/components/ui.module.css";
+import dynamic from "@/lib/dynamic";
 import { day, distance, sizeOf } from "@/lib/format";
 import type { Language } from "@/lib/site";
 import { checkName, pick, reasonText, typeName } from "@/lib/text";

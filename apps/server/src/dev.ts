@@ -72,9 +72,9 @@ start("api", [...watch, "src/api.ts"], join(root, "apps/server"));
 start("worker", [...watch, "src/worker.ts"], join(root, "apps/server"));
 start(
   "website",
-  ["node_modules/next/dist/bin/next", built ? "start" : "dev", "--port", String(webPort)],
+  built ? ["start.mjs"] : ["node_modules/astro/bin/astro.mjs", "dev", "--port", String(webPort)],
   join(root, "apps/web"),
-  { ...env, NODE_ENV: given },
+  { ...env, NODE_ENV: given, PORT: String(webPort) },
 );
 
 process.on("SIGINT", () => stop());

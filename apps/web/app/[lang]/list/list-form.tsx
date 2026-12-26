@@ -1,6 +1,5 @@
 "use client";
 
-import dynamic from "next/dynamic";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { PropertyMap } from "@/app/[lang]/property/[id]/parts";
 import { Choices, Field, Problem, Waiting } from "@/components/forms";
@@ -9,6 +8,7 @@ import { PlaceInput } from "@/components/place-input";
 import ui from "@/components/ui.module.css";
 import { signInPath, useAction, useConsent, useKept } from "@/components/use";
 import { ApiError, api, looksSignedIn } from "@/lib/api";
+import dynamic from "@/lib/dynamic";
 import { latin, sizeOf } from "@/lib/format";
 import { FACTS, factsOf, NUMBERS, OPTIONS, YES_NO } from "@/lib/listing-facts";
 import type { Language } from "@/lib/site";

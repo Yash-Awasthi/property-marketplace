@@ -56,7 +56,7 @@ http://:8080 {
 		respond @draining 503
 
 		# Old and new builds lie side by side here, so a page from either server finds its files.
-		handle_path /_next/static/* {
+		handle_path /_astro/* {
 			header Cache-Control "public, max-age=31536000, immutable"
 			header Strict-Transport-Security "max-age=63072000; includeSubDomains"
 			header X-Content-Type-Options nosniff

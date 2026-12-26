@@ -9,9 +9,9 @@ WorkingDirectory=/srv/marketplace/apps/web
 # The website gets no database address and none of the server's keys.
 # web.env (only root reads it) holds SITE_URL, SITE_NAME and what the build also needs.
 # The two providers are named as in site.env, so that the sign-in page offers only what works.
-Environment=NODE_ENV=production API_URL=http://127.0.0.1:4300
+Environment=NODE_ENV=production API_URL=http://127.0.0.1:4300 HOST=127.0.0.1 PORT=4311
 EnvironmentFile=/etc/marketplace/web.env
-ExecStart=/usr/bin/node node_modules/next/dist/bin/next start --port 4311 --hostname 127.0.0.1
+ExecStart=/usr/bin/node start.mjs
 Restart=always
 RestartSec=2
 MemoryHigh=1G
@@ -22,7 +22,6 @@ NoNewPrivileges=yes
 ProtectSystem=strict
 ProtectHome=yes
 PrivateTmp=yes
-ReadWritePaths=/srv/marketplace/apps/web/.next
 
 [Install]
 WantedBy=multi-user.target

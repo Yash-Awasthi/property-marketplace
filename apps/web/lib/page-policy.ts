@@ -4,20 +4,22 @@ import { SITE_URL } from "./site";
 export const REPORT_ONLY = process.env.PAGE_POLICY === "report";
 
 const dev = process.env.NODE_ENV === "development";
-// Both are set while building, see next.config.ts.
+// Both are set while building, see astro.config.mjs.
 const MAP = process.env.MAP_SUPPLIER === "mappls" ? "https://*.mappls.com" : "";
 const EDGE = process.env.STORE_PUBLIC_ORIGIN ?? "";
 const STORE = process.env.STORE_ORIGIN ?? "";
 const LIVE = dev ? "ws: wss:" : new URL(SITE_URL).origin.replace(/^http/, "ws");
 
-/** What a page may load. A script or style inside a page runs only with the number that the page got. */
-export function pagePolicy(number: string): string {
-  const own = `'nonce-${number}'`;
+/**
+ * What a page may load. A script or style inside a page runs only when `own` names its hash. The hashes are
+ * fixed when the site is built, so a script that somebody inserts has none.
+ */
+export function pagePolicy(own: { script: string; style: string }): string {
   return Object.entries({
     "default-src": ["'self'"],
-    "script-src": ["'self'", own, dev && "'unsafe-eval'", MAP],
-    // The map draws with styles of its own, and beside a number the browser ignores 'unsafe-inline'.
-    "style-src": ["'self'", MAP ? "'unsafe-inline'" : own, MAP],
+    "script-src": ["'self'", own.script, dev && "'unsafe-eval'", MAP],
+    // The map draws with styles of its own, and beside a hash the browser ignores 'unsafe-inline'.
+    "style-src": ["'self'", MAP ? "'unsafe-inline'" : own.style, MAP],
     "style-src-attr": ["'unsafe-inline'"],
     "img-src": ["'self'", "data:", "blob:", MAP, EDGE],
     "media-src": ["'self'", "blob:", EDGE],

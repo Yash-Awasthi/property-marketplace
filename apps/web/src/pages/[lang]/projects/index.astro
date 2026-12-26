@@ -1,0 +1,16 @@
+---
+import { about, askedOf, ProjectsView } from "@/app/[lang]/projects/view";
+import { none, queryOf, reader } from "@/lib/server-api";
+import { isLanguage } from "@/lib/site";
+import type { ProjectCard } from "@/lib/types";
+import Layout from "~/Layout.astro";
+
+const { lang = "" } = Astro.params;
+if (!isLanguage(lang)) return new Response(null, { status: 404 });
+const asked = askedOf(queryOf(Astro.url), lang);
+const wanted = asked.href(asked.ready, asked.after).slice(lang.length + 1);
+const data = await reader(Astro, lang)<{ items: ProjectCard[]; more: boolean }>(wanted).catch(none);
+---
+<Layout lang={lang} path="/projects" about={about(lang, !Astro.url.search)}>
+  <ProjectsView lang={lang} asked={asked} data={data} />
+</Layout>

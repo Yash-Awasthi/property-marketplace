@@ -47,7 +47,7 @@ const local = (user: string) => `postgres://${user}:dev-only@localhost:${databas
 export default defineConfig({
   // Biome runs its own rules after this (see biome.json), so a rule that both have is off here.
   lint: {
-    plugins: ["typescript", "unicorn", "oxc", "react", "jsx-a11y", "nextjs"],
+    plugins: ["typescript", "unicorn", "oxc", "react", "jsx-a11y"],
     categories: { correctness: "error" },
     options: { typeAware: true },
     rules: {
@@ -58,10 +58,6 @@ export default defineConfig({
       "jsx-a11y/no-noninteractive-tabindex": "off",
       "jsx-a11y/prefer-tag-over-role": "off",
       "react/exhaustive-deps": "off",
-      // Pictures do not go through next/image.
-      "nextjs/no-img-element": "off",
-      // Next.js rule that also reads the server, where `module` is a fine name.
-      "nextjs/no-assign-module-variable": "off",
       // Only for the React compiler, which is not used.
       "react/immutability": "off",
       "react/purity": "off",

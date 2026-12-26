@@ -1,0 +1,64 @@
+---
+import { about } from "@/app/[lang]/property/[id]/about";
+import { Compare, Contact, LandRecord, LiveNote, MyPlace, PropertyMap, Save } from "@/app/[lang]/property/[id]/parts";
+import type { PageData } from "@/app/[lang]/property/[id]/shown";
+import { structured } from "@/app/[lang]/property/[id]/structured";
+import {
+  type Distances,
+  type History,
+  isClosed,
+  mapOf,
+  PropertyView,
+  sharedAs,
+  titleOf,
+} from "@/app/[lang]/property/[id]/view";
+import { Gallery } from "@/components/gallery";
+import { JsonLd } from "@/components/json-ld";
+import { RememberSeen } from "@/components/recent";
+import { Share } from "@/components/share";
+import { Similar, type SimilarReply } from "@/components/similar";
+import { pageUrl } from "@/lib/page-data";
+import { idAtEnd, propertyPath } from "@/lib/paths";
+import { missing, none, reader } from "@/lib/server-api";
+import { isLanguage } from "@/lib/site";
+import Layout from "~/Layout.astro";
+
+const { lang = "", id: slug = "" } = Astro.params;
+const wanted = idAtEnd(slug);
+if (!isLanguage(lang) || !wanted) return new Response(null, { status: 404 });
+const get = reader(Astro, lang);
+const property = await get<PageData>(`/properties/${wanted}`).catch(missing);
+if (!property) return new Response(null, { status: 404 });
+// Temporary: staff can separate a merge again.
+if (property.movedTo) return Astro.redirect(`/${lang}/property/${property.movedTo}`, 307);
+if (property.page === "closed") Astro.response.status = 410;
+const closed = isClosed(property);
+const { id } = property;
+const [similar, history, distances] = await Promise.all([
+  get<SimilarReply>(`/properties/${id}/similar`).catch(none),
+  closed ? null : get<History>(`/properties/${id}/history`).catch(none),
+  closed || property.exactPlace === false ? null : get<Distances>(`/properties/${id}/distances`).catch(none),
+]);
+const title = titleOf(property, lang);
+const path = propertyPath(lang, property).slice(lang.length + 1);
+---
+<Layout lang={lang} path={path} about={about(property, lang)}>
+  <PropertyView property={property} lang={lang} history={history} distances={distances}>
+    <LiveNote slot="live" client:load lang={lang} id={id} />
+    {!closed && <Save slot="save" client:load lang={lang} id={id} saved={property.saved} />}
+    {!closed && <Compare slot="compare" client:load lang={lang} id={id} />}
+    {!closed && <Share slot="share" client:load lang={lang} {...sharedAs(property, lang)} />}
+    {!closed && property.media.length > 0 && <Gallery slot="gallery" client:load media={property.media} title={title} lang={lang} />}
+    {!closed && <PropertyMap slot="map" client:load lang={lang} {...mapOf(property, lang)} />}
+    {!closed && <MyPlace slot="mine" client:load lang={lang} id={id} />}
+    {!closed && <LandRecord slot="record" client:load lang={lang} id={id} />}
+    {!closed && property.sellers.map(({ offerId, sellerId, name }, index) => (
+      <Contact slot={`contact${index}`} client:load lang={lang} offerId={offerId} sellerId={sellerId} name={name} />
+    ))}
+  </PropertyView>
+  <Similar lang={lang} data={similar} />
+  {!closed && <RememberSeen client:load id={id} path={path} name={title} />}
+  {!closed && property.details.demonstration !== true && (
+    <JsonLd data={structured(property, lang, title, pageUrl(lang, path))} />
+  )}
+</Layout>

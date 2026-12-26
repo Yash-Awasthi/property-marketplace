@@ -33,7 +33,7 @@ These are targets until load and recovery tests on real hosting prove them. [18-
 ```mermaid
 flowchart TB
   U[Browser: Hindi and English] --> E[CDN and web firewall]
-  E --> W[Website: Next.js, no database access]
+  E --> W[Website: Astro, no database access]
   E --> A[API and live connections]
   U <-->|Encrypted audio and video, through a relay| L[Call relay]
   U -->|Direct resumable upload| Q[(Quarantine files)]
@@ -70,7 +70,7 @@ API and workers are built from one codebase with strict modules. They share one 
 | ------------------------------ | ------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Language | TypeScript 7.0, strict mode | One language for browser and server, shared types and a large hiring pool |
 | Runtime                        | Node.js 26 LTS                                                                                          | [Security support to April 2029](https://endoflife.date/nodejs)                                                                                      |
-| Website | Next.js 16.5, React 19.3.1 or later, plain CSS Modules | Fast server-rendered pages that search engines can read, and very little CSS |
+| Website | Astro 7.5, React 19.3.1 or later, plain CSS Modules | Server-rendered pages that search engines can read. Only the parts that need it run in the browser, which takes about 40% less JavaScript than Next.js did ([18-speed.md](18-speed.md)) |
 | API, realtime and workers | Fastify 5, run by Node.js directly from TypeScript | Small, fast and without a build step. Each area is one plugin |
 | Validation                     | Zod 4                                                                                                   | The same rules in browser and server                                                                                                                 |
 | Database                       | PostgreSQL 18, with only the standard pg_trgm extension                                                 | Works on nearly every host. Its built-in shapes handle map search and overlapping plots                                                              |
@@ -243,7 +243,7 @@ Backups count only when restored. A restore is tested every month, and the regio
 - `load/run.ts` compares the times of a filled database with the targets. Page size is not checked by the build.
 - The load test ends with a sudden jump to ten times the usual visits.
 
-Next.js image optimisation is not used on the server. Images are prepared by the workers, which removes work and one source of recent security flaws.
+The website does not resize images. Images are prepared by the workers, which removes work and one source of recent security flaws.
 
 ## 8. Security
 
@@ -265,7 +265,7 @@ Next.js image optimisation is not used on the server. Images are prepared by the
 
 ### Code and suppliers
 
-- A page runs only our own scripts, and those written into it only with a number that is new for each visit (`apps/web/proxy.ts`). Browsers report what they refused, without personal data.
+- A page runs only our own scripts, and those written into it only when their hash was named at the build (`apps/web/src/middleware.ts`). Browsers report what they refused, without personal data.
 - The website program has no database password, storage keys or supplier secrets. This matters: [CVE-2026-126187](https://github.com/advisories/GHSA-xqc2-xf4c-x3h3), a critical flaw in React server packages, let strangers run code on affected servers. Fixed React packages start at 19.3.1 on the current line.
 - Critical security updates are applied within 48 hours, others within 14 days.
 - New package versions wait 7 days before use, except security fixes. Install scripts are blocked but for two, both for Linux, versions are locked, and builds hold no production secrets.
@@ -351,7 +351,7 @@ Personal data is stored in India. SMS, email, identity, video and call suppliers
 
 ```text
 apps/
-  web/                 website: pages in app/, shared parts in components/ and lib/
+  web/                 website: pages in src/pages/, what they show in app/, shared parts in components/ and lib/
     e2e/               browser tests against the whole running system
   server/              one codebase, two programs
     src/api.ts         requests and live connections

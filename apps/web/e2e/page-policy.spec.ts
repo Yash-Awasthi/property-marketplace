@@ -1,10 +1,11 @@
+import { createHash } from "node:crypto";
 import { expect, type Page, test } from "@playwright/test";
 
 const INSERTED = `<script>window.hit = "inline"</script><img src="/none.png" onerror="window.hit = 'handler'">
   <script src="https://strange.example/x.js"></script><base href="https://strange.example/">`;
 
 const policyOf = (headers: Record<string, string>) => headers["content-security-policy"] ?? "";
-const numberIn = (policy: string) => /'nonce-([^']+)'/.exec(policy)?.[1];
+const scriptsOf = (policy: string) => /(?:^|; )script-src ([^;]*)/.exec(policy)?.[1] ?? "";
 
 /** One page of each kind. */
 async function kinds(page: Page): Promise<string[]> {
@@ -29,20 +30,16 @@ test("our own scripts run on every kind of page and nothing is refused", async (
   page.on("console", (message) => {
     if (/Content Security Policy/i.test(message.text())) refused.push(`${page.url()} ${message.text()}`);
   });
-  const numbers = new Set<string>();
   for (const path of await kinds(page)) {
     const answer = await page.goto(path, { waitUntil: "networkidle" });
-    const number = numberIn(policyOf(answer!.headers()));
-    expect(number, path).toBeTruthy();
-    numbers.add(number!);
-    expect(policyOf(answer!.headers())).not.toMatch(/script-src[^;]*'unsafe-(inline|eval)'/);
-    const bare = [...(await answer!.text()).matchAll(/<script(?![^>]*\bnonce=)([^>]*)>/g)];
-    expect(
-      bare.filter(([, given]) => !/src=|application\/ld\+json/.test(given!)),
-      path,
-    ).toEqual([]);
+    const allowed = scriptsOf(policyOf(answer!.headers()));
+    expect(allowed, path).not.toMatch(/'unsafe-|\*|https?:/);
+    // Every script written into the page is one that the policy names.
+    for (const [, given, text] of (await answer!.text()).matchAll(/<script([^>]*)>([\s\S]*?)<\/script>/g)) {
+      if (/src=|application\/ld\+json/.test(given!)) continue;
+      expect(allowed, path).toContain(`'sha256-${createHash("sha256").update(text!).digest("base64")}'`);
+    }
   }
-  expect(numbers.size).toBe(10);
   expect(refused).toEqual([]);
 });
 
@@ -64,9 +61,9 @@ test("a script that somebody inserted does not run", async ({ page }) => {
   }
 });
 
-test("a visitor cannot choose the number, and reports are taken", async ({ request }) => {
+test("a visitor cannot choose what may run, and reports are taken", async ({ request }) => {
   const answer = await request.get("/en", { headers: { "content-security-policy": "script-src 'nonce-mine'" } });
-  expect(await answer.text()).not.toContain('nonce="mine"');
+  expect(policyOf(answer.headers())).not.toContain("nonce");
   const report = { "csp-report": { "document-uri": "https://x.example/en", "effective-directive": "script-src-elem" } };
   expect((await request.post("/page-report", { data: report })).status()).toBe(204);
   expect((await request.post("/page-report", { data: "nothing" })).status()).toBe(400);

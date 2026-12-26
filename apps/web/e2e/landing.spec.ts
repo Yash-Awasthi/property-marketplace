@@ -1,10 +1,11 @@
+import { gzipSync } from "node:zlib";
 import { AxeBuilder } from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
 /** Photos have their own limit. Everything else keeps the one it had before the page showed any. */
 const LIMITS = {
-  en: { script: 170_000, font: 50_000, page: 240_000, image: 150_000 },
-  hi: { script: 170_000, font: 220_000, page: 410_000, image: 150_000 },
+  en: { script: 100_000, font: 50_000, page: 170_000, image: 150_000 },
+  hi: { script: 100_000, font: 220_000, page: 340_000, image: 150_000 },
 };
 
 for (const lang of ["en", "hi"] as const) {
@@ -28,10 +29,14 @@ for (const lang of ["en", "hi"] as const) {
     test("stays inside the download limits", async ({ page }) => {
       const used = { script: 0, font: 0, page: 0, image: 0 };
       page.on("requestfinished", async (request) => {
-        const { responseBodySize } = await request.sizes();
         const kind = request.resourceType();
-        used[kind === "image" ? "image" : "page"] += responseBodySize;
-        if (kind === "script" || kind === "font") used[kind] += responseBodySize;
+        // Caddy compresses text on the real site.
+        const text = ["script", "document", "stylesheet"].includes(kind);
+        const size = text
+          ? gzipSync(await (await request.response())!.body()).length
+          : (await request.sizes()).responseBodySize;
+        used[kind === "image" ? "image" : "page"] += size;
+        if (kind === "script" || kind === "font") used[kind] += size;
       });
       await page.goto(`/${lang}`, { waitUntil: "networkidle" });
       console.log(lang, used);

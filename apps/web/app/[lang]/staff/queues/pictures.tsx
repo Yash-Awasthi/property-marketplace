@@ -1,10 +1,10 @@
 "use client";
 
-import dynamic from "next/dynamic";
 import { useCallback, useState } from "react";
 import { Waiting } from "@/components/forms";
 import ui from "@/components/ui.module.css";
 import { useLoad } from "@/components/use";
+import dynamic from "@/lib/dynamic";
 import { dayTime } from "@/lib/format";
 import type { Language } from "@/lib/site";
 import { fileKind, photoLabel, pick } from "@/lib/text";

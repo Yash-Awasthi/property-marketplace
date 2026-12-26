@@ -3,27 +3,30 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "next dev --port 4310",
-    "build": "next build",
-    "start": "next start --port 4311",
-    "typecheck": "next typegen && tsc --noEmit",
+    "dev": "astro dev --port 4310",
+    "build": "astro build",
+    "start": "node start.mjs",
+    "typecheck": "astro check --minimumSeverity error",
     "e2e": "playwright test"
   },
   "dependencies": {
+    "@astrojs/node": "^11.2.1",
+    "@astrojs/react": "^7.1.10",
     "@google/model-viewer": "^4.4.0",
     "@simplewebauthn/browser": "^14.2.0",
+    "astro": "^7.5.2",
     "marked": "^18.4.2",
-    "next": "~16.5.3",
     "react": "~19.3.1",
     "react-dom": "~19.3.1",
     "sharp": "^0.35.6"
   },
   "devDependencies": {
+    "@astrojs/check": "^0.9.12",
     "@axe-core/playwright": "^4.14.1",
     "@playwright/test": "~1.66.0",
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
-    "typescript": "^7.0.2"
+    "typescript": "^6.0.3"
   }
 }

@@ -1,0 +1,26 @@
+---
+import type { Listings } from "@/app/[lang]/in/[...place]/listings";
+import { about, PlaceView } from "@/app/[lang]/in/[...place]/view";
+import { idAtEnd, placeKind, placePath } from "@/lib/paths";
+import { missing, none, reader } from "@/lib/server-api";
+import { isLanguage } from "@/lib/site";
+import type { SearchReply } from "@/lib/types";
+import Layout from "~/Layout.astro";
+
+const { lang = "", place: rest = "" } = Astro.params;
+const [kind = "", last = "", ...more] = rest.split("/");
+const wanted = placeKind(kind);
+const id = idAtEnd(last);
+if (!isLanguage(lang) || !wanted || !id || more.length) return new Response(null, { status: 404 });
+const { type, intent } = wanted;
+const get = reader(Astro, lang);
+const found = await get<Listings>(`/localities/${id}/listings?type=${type}&intent=${intent}`).catch(missing);
+if (!found) return new Response(null, { status: 404 });
+const path = placePath(lang, type, intent, found.place);
+if (`/${lang}/in/${rest}` !== path) return Astro.redirect(path, 308);
+const page = { found, type, intent };
+const list = await get<SearchReply>(`/search?intent=${intent}&type=${type}&locality=${found.place.id}`).catch(none);
+---
+<Layout lang={lang} path={path.slice(lang.length + 1)} about={about(lang, page)}>
+  <PlaceView lang={lang} page={page} list={list} />
+</Layout>
