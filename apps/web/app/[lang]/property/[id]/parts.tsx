@@ -14,8 +14,8 @@ import { choose, comparing } from "@/lib/compare";
 import { distance } from "@/lib/format";
 import { landFact, recordDates } from "@/lib/land-text";
 import { connect } from "@/lib/live";
+import { pick } from "@/lib/pick";
 import type { Language } from "@/lib/site";
-import { pick } from "@/lib/text";
 import type { Locality } from "@/lib/types";
 import styles from "./property.module.css";
 

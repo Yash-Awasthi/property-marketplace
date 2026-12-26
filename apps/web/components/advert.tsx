@@ -3,8 +3,8 @@
 import { useEffect, useRef } from "react";
 import { api } from "@/lib/api";
 import { priceRange } from "@/lib/format";
+import { pick } from "@/lib/pick";
 import type { Language } from "@/lib/site";
-import { pick } from "@/lib/text";
 import type { Advert } from "@/lib/types";
 import styles from "./advert.module.css";
 

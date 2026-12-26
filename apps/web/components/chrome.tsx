@@ -1,6 +1,6 @@
 import type { Copy } from "@/lib/copy";
+import { pick } from "@/lib/pick";
 import { type Language, SITE_NAME } from "@/lib/site";
-import { pick } from "@/lib/text";
 import { AccountLink, AccountMark, AccountState } from "./account-link";
 import styles from "./chrome.module.css";
 import { LanguageLink } from "./language-link";

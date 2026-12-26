@@ -1,5 +1,5 @@
+import { pick } from "./pick";
 import type { Language } from "./site";
-import { pick } from "./text";
 
 /** Said only of a seller who answers quickly, so it is rounded up to whole hours. */
 export function answerTime(minutes: number, lang: Language): string {

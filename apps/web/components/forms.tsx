@@ -4,8 +4,8 @@ import { type FormEvent, type ReactNode, useEffect, useId, useRef, useState } fr
 import { createRoot } from "react-dom/client";
 import { type ApiError, api, onFreshCheck } from "@/lib/api";
 import { duration, latin } from "@/lib/format";
+import { pick } from "@/lib/pick";
 import type { Language } from "@/lib/site";
-import { pick } from "@/lib/text";
 import ui from "./ui.module.css";
 import { signInPath, useAction } from "./use";
 

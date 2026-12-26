@@ -4,12 +4,9 @@ import type { Language } from "./site";
 // What every page loads takes these from there, and not all the names below with them.
 export { type Pick, pick } from "./pick";
 
-export type Pair = readonly [en: string, hi: string];
-export const label = (table: Record<string, Pair>) => (lang: Language, key: string) => {
-  const pair = Object.hasOwn(table, key) ? table[key] : undefined;
-  return pair ? pair[lang === "hi" ? 1 : 0] : key;
-};
+import { label, type Pair, TYPES, typeName } from "./names";
 
+export { label, type Pair, photoLabel, TYPES, typeName } from "./names";
 export const fileKind = label({
   photo: ["Photo", "फ़ोटो"],
   video: ["Video", "वीडियो"],
@@ -21,22 +18,6 @@ export const fileKind = label({
   hosted_tour: ["Virtual tour", "वर्चुअल टूर"],
 });
 
-/** The server names the photos of a site visit in English. All other names are typed by people. */
-export function photoLabel(lang: Language, text: string): string {
-  const visit = lang === "hi" && /^Staff visit, (.+)$/.exec(text);
-  return visit ? `कर्मचारी की विज़िट, ${day(visit[1]!, lang)}` : text;
-}
-
-export const TYPES = {
-  home: ["House", "मकान"],
-  flat: ["Flat", "फ़्लैट"],
-  building: ["Whole building", "पूरी इमारत"],
-  commercial_unit: ["Shop or office", "दुकान या दफ़्तर"],
-  plot: ["Plot", "प्लॉट"],
-  farmland: ["Farmland", "खेती की ज़मीन"],
-  project: ["Project", "प्रोजेक्ट"],
-} as const satisfies Record<string, Pair>;
-export const typeName = label(TYPES);
 /** Every type with its name, for a list to choose from. */
 export const typeChoices = (lang: Language) => Object.keys(TYPES).map((type) => [type, typeName(lang, type)] as const);
 
