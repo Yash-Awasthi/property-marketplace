@@ -2,7 +2,7 @@
 
 What was measured on a full database, and what was not. The scripts and how to run them are in [load](../load/README.md).
 
-**The proof is not complete.** Everything below ran on one laptop on 25 December 2026: database, one API process, one worker and the visitors together, with nothing between them. A server like the real one, the hour at twice the peak, the sudden jump and 20,000 live connections are still to be done on staging.
+**The proof is not complete.** Everything below ran on one laptop on 25 and 26 December 2026: database, one API process, one worker and the visitors together, with nothing between them. A server like the real one, the hour at twice the peak, the sudden jump and 20,000 live connections are still to be done on staging.
 
 ## The database
 
@@ -10,21 +10,24 @@ What was measured on a full database, and what was not. The scripts and how to r
 
 ## Mixed use
 
-30 visits a second for 50 seconds: 70% reading, 25% searching, 4% chatting, 1% uploading. 2,732 requests, none refused or failed. Times in milliseconds.
+30 visits a second for 60 seconds, on 26 December: 70% reading, 25% searching, 4% chatting, 1% uploading. 3,272 requests, none refused or failed. Times in milliseconds.
 
 | Request | 50th | 95th | Target | |
 | --- | --- | --- | --- | --- |
-| Property | 20 | 49 | 300 | met |
-| Place | 10 | 24 | 300 | met |
-| Home | 13 | 17 | 300 | met, in a run of reading only (20 visits a second, 75 seconds) |
-| Chat: list, read, send | 5 to 20 | 11 to 36 | 300 | met |
-| Upload: begin, send, complete | 10 to 20 | 22 to 88 | 300 | met, 14 uploads |
-| Search in a place | 32 | 75 | 500 | met |
-| Search in the country | 22 | 363 | 500 | met |
-| Map | 9 | 380 | 500 | met |
-| Search by words | 84 | 517 | 500 | **missed** |
-| New photo processed | 1,019 | 2,022 | 120,000 | met, without the wait for a person |
+| Property | 22 | 38 | 300 | met |
+| Place | 7 | 18 | 300 | met |
+| Home | 10 | 19 | 300 | met; the first visits after a start took up to 2.5 s |
+| Chat: list, read, send | 5 to 16 | 8 to 35 | 300 | met |
+| Upload: begin, send, complete | 11 to 26 | 15 to 38 | 300 | met, 11 uploads |
+| Search in a place | 26 | 84 | 500 | met |
+| Search in the country | 14 | 107 | 500 | met |
+| Map | 12 | 203 | 500 | met |
+| Search by words | 71 | 120 | 500 | met |
+| New photo processed | 3,030 | 4,043 | 120,000 | met, without the wait for a person |
 
+Searches alone, 20 visits a second for 60 seconds, met their target too: the slowest kind, the map, took 186 ms (95th).
+
+**The same run just before missed three targets**: property 395 ms, list of chats 455 ms, home 313 ms (95th). In that minute the worker counted the figures of the month (48 s) and the trust report (16 s) on the same laptop. No search missed its target. On a real server, measure during these two tasks as well.
 ## One search at a time
 
 The best of four, first page. Most kinds take 5 to 85 ms.
@@ -61,6 +64,12 @@ The very first search of a kind reads from the disk and took up to 2.8 s; counti
 | A property's history read all offers, because closed ones had no index | 130 ms on a fiftieth of the data | 6 ms on all of it |
 | A search by seller sorted every row that matched in part | 1,784 ms | 464 ms |
 | The map of a city read whole rows | 257 ms | 15 ms |
+| The task that follows the opening of states read all offers every minute and ran into the time limit | 76 s | 0.2 s, and 2 s with a closed state of 200,000 properties |
+| A search with a highest price read every property with several sellers | 643 ms (95th, in the country) | 115 ms |
+| A search for a plot with bedrooms read a whole order to find nothing | 506 ms | less than 1 ms |
+| Prices, trust report and signals ran into the limit of 10 s and never ended | failed | 10 to 19 s each, with a limit of 120 s |
+
+Of 672 kinds of search in the whole country, each asked once, 74 took more than 500 ms before and 11 after. Those 11 have a highest price and were slow only while they read from the disk; their second page took 50 to 350 ms.
 
 ## Searches by words and between two prices, measured again
 
@@ -79,7 +88,7 @@ The database guessed twice as many rows for each word as there are, because it w
 
 ## First limits, still open
 
-1. Search by two or more common words missed its target with a million properties. The cause found above is mended, but the mixed run with a million was not repeated, so the target is not yet shown to be met.
+1. The search for linked accounts ran into its limit of 10 s. The test data has 14 texts for 2.9 million offers, so every seller seems linked to every other, and real data will be far easier. But a text that thousands of sellers copy would do the same. A text shared by very many should then not count, as a device shared by many does not.
 2. Far pages of a search by seller, newest first: 490 ms for page 50. The best-first order is prepared now.
 3. Building all search rows took 16 minutes, about 900 a second. It runs once a day in the background.
 4. Live connections: 2,000 on one process, 95% of events within 2.2 ms. 20,000 were not tried.
@@ -101,4 +110,4 @@ Messages and notices stay whole, because splitting them made things worse. Three
 
 A chat can be in any month, so every part is searched. The database could then also no longer refuse a message or a notice that is sent twice, because such a rule must hold within one part.
 
-**A search engine of its own.** Not now. The one target missed with a million properties is search by several common words. Copies take load off the search but do not make one search faster, so this has to be measured again on the real server before the choice is made.
+**A search engine of its own.** Not now. With a million properties every kind of search met its target. Copies take load off the search but do not make one search faster, so this has to be measured again on the real server before the choice is made.

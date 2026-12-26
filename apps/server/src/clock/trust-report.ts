@@ -1,4 +1,4 @@
-import { type Db, sql } from "../db.ts";
+import { type Db, slowly, sql, type Trx } from "../db.ts";
 
 const METHOD =
   "Counted from the live database on the first day of the next month. Times are medians in hours. Nothing is left out, including poor results. The fake listing rate is the reports of fake listings we agreed with for every 100 offers public in the month.";
@@ -7,7 +7,9 @@ const METHOD =
  * Publishes every month that has ended and keeps the running one up to date, unpublished.
  * A published month is never changed.
  */
-export async function publishTrustReport(db: Db): Promise<void> {
+export const publishTrustReport = (db: Db): Promise<void> => slowly(db, publish, 120);
+
+async function publish(trx: Trx): Promise<void> {
   await sql`
     with run as (
       select date_trunc('month', now() at time zone 'Asia/Kolkata') as this_month
@@ -58,5 +60,5 @@ export async function publishTrustReport(db: Db): Promise<void> {
     from span
     on conflict (month) do update
       set figures = excluded.figures, method = excluded.method, published_at = excluded.published_at
-      where trust_report.published_at is null`.execute(db);
+      where trust_report.published_at is null`.execute(trx);
 }
