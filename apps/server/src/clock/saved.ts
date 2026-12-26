@@ -1,4 +1,5 @@
 import { type Db, type RawBuilder, sql } from "../db.ts";
+import { today } from "../limits.ts";
 import { notify } from "../notify.ts";
 import { BATCH } from "./shared.ts";
 
@@ -94,10 +95,9 @@ export async function tellSavedChanges(db: Db): Promise<void> {
         .returning("propertyId")
         .executeTakeFirst();
       if (!mine || !row.tells || !(back || cheaper || added)) return;
-      const day = new Date().toISOString().slice(0, 10);
       for (const template of [back && "saved_back", cheaper && "saved_cheaper", added && "saved_added"] as const)
         if (template)
-          await notify(trx, accountId, "alerts", template, `${template}:${propertyId}:${day}`, { propertyId });
+          await notify(trx, accountId, "alerts", template, `${template}:${propertyId}:${today()}`, { propertyId });
     });
   }
 }

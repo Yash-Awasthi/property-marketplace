@@ -41,6 +41,22 @@ function counting(name: string, more: Partial<Task> = {}) {
   return { task, runs };
 }
 
+test("a run that was given up does not end the one after it", async () => {
+  const ends: (() => void)[] = [];
+  const { task } = counting("test-late", { run: () => new Promise<void>((done) => ends.push(done)) });
+  const [first, second] = [schedule(make.worker, [task]), schedule(make.worker, [task])];
+  await first.look();
+  await age(task.name, "31 seconds");
+  await second.look();
+  expect(ends).toHaveLength(2);
+  ends[0]!();
+  await first.settled();
+  expect((await lastOf(task.name)).ended).toBeNull();
+  ends[1]!();
+  await second.settled();
+  expect((await lastOf(task.name)).ended).toBe(true);
+});
+
 test("a task runs at its own time, once, whichever of two workers looks first", async () => {
   const { task, runs } = counting("test-once");
   const workers = [schedule(make.worker, [task]), schedule(make.worker, [task])];

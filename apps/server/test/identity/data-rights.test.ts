@@ -195,6 +195,21 @@ test("a copy is for its owner only, and ends after some days", async () => {
   expect((await person.get("/me/data-requests")).body.items[0]).toMatchObject({ ready: false });
 });
 
+test("a copy that is ready only after its account ended is not kept", async () => {
+  const person = await t.signIn("Leaves during the copy");
+  const { id } = (await person.post("/me/data-requests", { kind: "download" })).body;
+  const { put } = stores.local;
+  const save = vi.spyOn(stores.local, "put").mockImplementationOnce(async (...file) => {
+    await put(...file);
+    await t.owner.query("update data_request set completed_at = now() where id = $1", [id]);
+  });
+  await clock.makeCopies(make.worker);
+  save.mockRestore();
+  const { rows } = await t.owner.query("select file_key from data_request where id = $1", [id]);
+  expect(rows).toEqual([{ file_key: null }]);
+  await expect(stores.local.size(`private/exports/${id}`)).rejects.toThrow();
+});
+
 test("a correction names the field and value, and staff apply it or refuse it", async () => {
   const person = await t.signIn("Wrong Name");
   const support = await t.signIn("Support for corrections");

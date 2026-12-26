@@ -28,18 +28,18 @@ function isDue(task: Task, last: Last | undefined): boolean {
 }
 
 /** Of several workers only one gets the run, because each names the start it saw before. */
-async function claim(db: Db, task: Task, mark: string | null): Promise<boolean> {
-  const { rows } = await sql`
+async function claim(db: Db, task: Task, mark: string | null): Promise<string | undefined> {
+  const { rows } = await sql<{ mark: string }>`
     insert into system_run as r (name, started_at, details)
     values (${task.name}, now(), ${JSON.stringify({ every: task.every })}::jsonb)
     -- What a task counts from run to run stays.
     on conflict (name) do update set started_at = now(), details = r.details || excluded.details
     where r.started_at::text is not distinct from ${mark}::text
-    returning name`.execute(db);
-  return rows.length > 0;
+    returning r.started_at::text as mark`.execute(db);
+  return rows[0]?.mark;
 }
 
-async function runOnce(db: Db, task: Task): Promise<void> {
+async function runOnce(db: Db, task: Task, mark: string): Promise<void> {
   let timer: NodeJS.Timeout | undefined;
   const late = new Promise<never>((_, fail) => {
     timer = setTimeout(() => fail(new Error("took too long")), task.limit * 1000);
@@ -53,10 +53,10 @@ async function runOnce(db: Db, task: Task): Promise<void> {
   } finally {
     clearTimeout(timer);
   }
-  // ran_at is the last run that went well. What is late is counted from it.
+  // ran_at is the last run that went well. What is late is counted from it. A run that was given up says nothing about the next.
   await sql`
     update system_run set finished_at = now(), error = ${problem}, ran_at = case when ${problem}::text is null then now() else ran_at end
-    where name = ${task.name}`.execute(db);
+    where name = ${task.name} and started_at::text = ${mark}`.execute(db);
 }
 
 /**
@@ -79,8 +79,9 @@ export function schedule(db: Db, tasks: readonly Task[], together = 4) {
       for (const task of tasks) {
         if (running.size >= together) break;
         if (running.has(task.name) || task.on?.() === false || !isDue(task, last.get(task.name))) continue;
-        if (!(await claim(db, task, last.get(task.name)?.mark ?? null))) continue;
-        const work = runOnce(db, task)
+        const mark = await claim(db, task, last.get(task.name)?.mark ?? null);
+        if (!mark) continue;
+        const work = runOnce(db, task, mark)
           .catch((error) => console.error(`task ${task.name} not saved`, error))
           .finally(() => running.delete(task.name));
         running.set(task.name, work);
