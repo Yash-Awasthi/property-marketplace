@@ -6,6 +6,7 @@ import { Field } from "@/components/forms";
 import type { Spot } from "@/components/map";
 import ui from "@/components/ui.module.css";
 import { fieldText } from "@/lib/field-text";
+import { latin } from "@/lib/format";
 import type { Language } from "@/lib/site";
 import { pick } from "@/lib/text";
 
@@ -173,7 +174,7 @@ function Coordinate({
           required
           value={text}
           onChange={(event) => {
-            const next = event.target.value;
+            const next = latin(event.target.value);
             setText(next);
             const typed = Number(next);
             onValue(next.trim() && inIndia(axis, typed) ? typed : null);
