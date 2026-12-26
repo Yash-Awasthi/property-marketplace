@@ -267,7 +267,19 @@ export function Workspace({
         />
       )}
 
-      <Reports lang={lang} data={data} reviewer={reviewer} done={reload} />
+      {own ? (
+        <>
+          <h2>{t("Reports", "शिकायतें")}</h2>
+          <p>
+            {t(
+              "You sell this property, so a colleague answers the reports about it.",
+              "यह आपकी संपत्ति है, इसलिए इसके बारे में शिकायतों का जवाब कोई सहकर्मी देता है।",
+            )}
+          </p>
+        </>
+      ) : (
+        <Reports lang={lang} data={data} reviewer={reviewer} done={reload} />
+      )}
 
       <h2>{t("Offers", "प्रस्ताव")}</h2>
       <ul className={ui.items}>
