@@ -2,7 +2,7 @@ import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { now, sql } from "../../db.ts";
 import { AppError } from "../../errors.ts";
-import { change, idParam } from "../../http.ts";
+import { change, idParam, limit, signedIn } from "../../http.ts";
 import { announce } from "../../live.ts";
 import { settings } from "../../settings.ts";
 import { findCall, mayGoOn } from "../calls.ts";
@@ -13,6 +13,8 @@ export function recording(app: FastifyInstance) {
   app.put("/calls/:id/recording-consent", async (request) => {
     const { id } = idParam.parse(request.params);
     const { agree } = z.object({ agree: z.boolean() }).parse(request.body);
+    // Each answer is a message in the chat.
+    await limit(app.db, `message:${signedIn(request).id}`, settings.messagesPerMinute, 60);
     return change(request, async (trx, person) => {
       const call = await findCall(trx, person.id, id, true);
       // No video of a land check is kept.

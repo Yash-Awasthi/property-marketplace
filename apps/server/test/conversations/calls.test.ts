@@ -335,3 +335,17 @@ test("a second call in a chat with an open call is refused", async () => {
   await buyer.post(`/calls/${callId}/end`);
   await buyer.post(`/calls/${await ringing(call)}/end`);
 });
+
+test("words about calls and recording count as messages", async () => {
+  const { buyer, id, call } = await pair("Switches on and off");
+  const callId = await ringing(call);
+  await seller.post(`/calls/${callId}/answer`);
+  await t.owner.query("delete from rate_limit where bucket like 'message:%'");
+  for (let i = 0; i < 30; i++) await seller.post(`/conversations/${id}/messages`, text(`m${i}`));
+  const asked = await seller.put(`/conversations/${id}/call-permission`, { allow: true, identityNeeded: true });
+  const agreed = await seller.put(`/calls/${callId}/recording-consent`, { agree: true });
+  expect([asked.status, agreed.status]).toEqual([429, 429]);
+  // The permission alone writes nothing, so it can always be taken back.
+  expect((await seller.put(`/conversations/${id}/call-permission`, { allow: false })).status).toBe(204);
+  await buyer.post(`/calls/${callId}/end`);
+});

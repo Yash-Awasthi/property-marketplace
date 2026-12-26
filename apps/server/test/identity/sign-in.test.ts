@@ -371,3 +371,17 @@ test("sign-ins, wrong codes and refused staff access leave events without secret
   await clock.deleteOldData(make.worker);
   expect(await eventsOf(person.id)).toEqual([]);
 });
+
+test("two browsers that sign up with one number at once get one account", async () => {
+  for (let i = 0; i < 5; i++) {
+    const contact = newPhone();
+    const asked = [];
+    for (const visitor of [t.client(), t.client()]) {
+      await visitor.post("/auth/codes", { contact });
+      asked.push({ visitor, body: { contact, code: t.codeFor(contact), name: "Asha", adult: true } });
+    }
+    const replies = await Promise.all(asked.map(({ visitor, body }) => visitor.post("/auth/sessions", body)));
+    expect(replies.map((reply) => reply.status)).toEqual([201, 201]);
+    expect(replies[0]!.body.id).toBe(replies[1]!.body.id);
+  }
+});

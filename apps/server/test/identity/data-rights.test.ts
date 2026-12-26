@@ -367,3 +367,11 @@ test("an administrator does not delete the account while too few others stay", a
   const replies = await Promise.all([leave(first), leave(second)]);
   expect(replies.map((reply) => reply.status).sort()).toEqual([201, 409]);
 });
+
+test("requests that wait for staff are limited in a day", async () => {
+  const person = await t.signIn("Asks and asks");
+  const statuses: number[] = [];
+  for (let i = 0; i < 11; i++) statuses.push((await person.post("/me/data-requests", { kind: "nominate" })).status);
+  expect(statuses).toEqual([...Array(10).fill(201), 429]);
+  expect((await person.post("/me/data-requests", { kind: "download" })).status).toBe(201);
+});

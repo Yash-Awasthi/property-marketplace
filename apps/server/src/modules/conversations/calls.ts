@@ -89,6 +89,10 @@ export function calls(app: FastifyInstance) {
     const { allow, identityNeeded } = z
       .object({ allow: z.boolean(), identityNeeded: z.boolean().optional() })
       .parse(request.body);
+    // Each new word of the seller is a message in the chat.
+    if (identityNeeded !== undefined) {
+      await limit(db, `message:${signedIn(request).id}`, settings.messagesPerMinute, 60);
+    }
     await change(request, async (trx, person) => {
       const conversation = await member(trx, person, id);
       refuseColleague(conversation);

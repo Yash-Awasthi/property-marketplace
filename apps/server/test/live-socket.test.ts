@@ -185,3 +185,18 @@ test("two quick messages keep their order", async () => {
   tab.socket.terminate();
   await make.stop();
 });
+
+test("a reading mark that is refused is not kept", async () => {
+  const visitor = await live(null);
+  const conversationId = crypto.randomUUID();
+  const mark = (sequence: number) => visitor.send({ type: "conversation.read", conversationId, sequence });
+  mark(1);
+  await expect.poll(() => of(visitor, "error").length).toBe(1);
+  // The first of these two gives way to the second, as for a person who is signed in.
+  mark(2);
+  mark(3);
+  visitor.send({ type: "nothing" });
+  await expect.poll(() => of(visitor, "error").map((event) => event.data.code)).toContain("BAD_REQUEST");
+  expect(of(visitor, "error").map((event) => event.data.code)).toEqual(["SIGN_IN", "SIGN_IN", "BAD_REQUEST"]);
+  visitor.socket.terminate();
+});

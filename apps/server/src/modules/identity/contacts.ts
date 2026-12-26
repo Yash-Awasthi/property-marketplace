@@ -1,6 +1,6 @@
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { z } from "zod";
-import { asSystem } from "../../acting.ts";
+import { asPerson, asSystem } from "../../acting.ts";
 import { decrypt, encrypt, keyedHash, newToken, sha256 } from "../../crypto.ts";
 import { asAccount, type Db, now, sql, type Trx } from "../../db.ts";
 import { env } from "../../env.ts";
@@ -37,7 +37,9 @@ const lock = (trx: Trx, accountId: string) =>
 
 /** Nothing in it that anyone would miss, and nothing that closing would let a person escape. */
 async function isEmpty(trx: Trx, id: string): Promise<boolean> {
-  const { rows } = await sql`
+  // Reports and signals about the account are hidden from its owner.
+  const { rows } = await asSystem(() =>
+    sql`
     select 1 from account a where a.id = ${id} and a.status = 'active' and not is_held(a.id)
       and not exists (select 1 from account_role r where r.account_id = a.id and r.role <> 'member')
       and not exists (select 1 from organisation_member where account_id = a.id and left_at is null)
@@ -48,11 +50,14 @@ async function isEmpty(trx: Trx, id: string): Promise<boolean> {
       and not exists (select 1 from conversation where a.id in (buyer_id, seller_id))
       and not exists (select 1 from saved_property where account_id = a.id)
       and not exists (select 1 from saved_search where account_id = a.id)
-      and not exists (select 1 from complaint where raised_by = a.id)
+      and not exists (select 1 from complaint where raised_by = a.id or (subject_id = a.id and resolved_at is null))
+      and not exists (select 1 from fraud_signal where account_id = a.id and decided_at is null)
+      and not exists (select 1 from locality_review where author_id = a.id)
       and not exists (select 1 from referral where account_id = a.id)
       and not exists (select 1 from subscription where account_id = a.id)
       and not exists (select 1 from campaign where account_id = a.id)
-      and not exists (select 1 from payment where account_id = a.id)`.execute(trx);
+      and not exists (select 1 from payment where account_id = a.id)`.execute(trx),
+  );
   return rows.length > 0;
 }
 
@@ -257,10 +262,18 @@ export function contacts(app: FastifyInstance) {
       forget(reply);
       return { closed: close };
     }
-    await asAccount(db, holder, (trx) => closeEmpty(trx, request, holder));
+    // In one transaction, so that no account is closed for a change that then does not begin.
     const started = await asAccount(db, person.id, async (trx) => {
       await lock(trx, person.id);
+      const still = await open(trx)
+        .where("id", "=", id)
+        .where("waitingUntil", "is", null)
+        .select("id")
+        .forUpdate()
+        .executeTakeFirst();
+      if (!still) throw new AppError("WRONG_STEP");
       await refuseSecond(trx, person.id, proven.kind);
+      await asPerson(holder, () => closeEmpty(trx, request, holder));
       return startWaiting(trx, person.id, id);
     });
     return { closed: close, id, waitingUntil: await tell(request, person.id, started) };

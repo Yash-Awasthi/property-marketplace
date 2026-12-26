@@ -309,6 +309,11 @@ export async function liveSocket(app: FastifyInstance) {
           if (open.has(connection)) watch(connection, event.propertyId);
           return;
         }
+        if (event.type === "conversation.read") {
+          // A newer mark for the chat waits behind this one, and saves for both.
+          if (connection.reads.get(event.conversationId) !== event.sequence) return;
+          connection.reads.delete(event.conversationId);
+        }
         const { person } = connection;
         if (!person) throw new AppError("SIGN_IN");
         const refused = refusal(person.state, "restricted");
@@ -321,9 +326,6 @@ export async function liveSocket(app: FastifyInstance) {
           );
           send(connection, { type: "message.saved", data: { conversationId: event.conversationId, ...saved } });
         } else if (event.type === "conversation.read") {
-          // A newer mark for the chat waits behind this one, and saves for both.
-          if (connection.reads.get(event.conversationId) !== event.sequence) return;
-          connection.reads.delete(event.conversationId);
           await limit(db, `read:${person.id}`, READS_PER_MINUTE, 60);
           await asAccount(db, person.id, (trx) => markRead(trx, person, event.conversationId, event.sequence));
         } else {

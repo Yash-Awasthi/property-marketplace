@@ -2,7 +2,7 @@ import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { asSystem } from "../../acting.ts";
 import { encrypt, keyedHash } from "../../crypto.ts";
-import { now } from "../../db.ts";
+import { lock, now } from "../../db.ts";
 import { env } from "../../env.ts";
 import { AppError } from "../../errors.ts";
 import { limit } from "../../http.ts";
@@ -74,6 +74,8 @@ export function signIn(app: FastifyInstance) {
     const account = await asSystem(() =>
       db.transaction().execute(async (trx) => {
         const column = body.contact.kind === "phone" ? "phoneHash" : "emailHash";
+        // Two sign-ups with one number at once: the second finds the account of the first.
+        await lock(trx, `contact|${hash.toString("hex")}`);
         const found = await accountOf(trx, to);
         if (!found) await refuseBanned(trx, to);
         if (!found && !(body.name && body.adult)) throw new AppError("DETAILS_NEEDED");

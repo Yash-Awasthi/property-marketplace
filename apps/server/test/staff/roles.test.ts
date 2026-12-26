@@ -199,6 +199,8 @@ test("from an empty database to a team, a removed role and a lost passkey", { ti
     );
     expect((await two.post(`/staff/approvals/${asked.body.id}`, { decision: "approved" })).status).toBe(200);
   };
+  const nobody = await one.post("/staff/roles", { accountId: crypto.randomUUID(), role: "reviewer", reason: WHY });
+  expect(nobody.body.code).toBe("NOT_FOUND");
   await give(third.id, "reviewer");
   const reviewer = await twoPasskeys(phones[2]);
   expect((await reviewer.get("/staff/queues")).status).toBe(200);
