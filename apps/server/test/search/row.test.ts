@@ -2,6 +2,7 @@ import { afterAll, beforeAll, expect, test } from "vitest";
 import { buildSearch, rebuildSearch } from "../../src/clock.ts";
 import { addDemo } from "../../src/demo.ts";
 import { env } from "../../src/env.ts";
+import { spellings } from "../../src/modules/search/filters.ts";
 import { search } from "../../src/modules/search.ts";
 import { buildChanged, buildSearchRows, wordsOf } from "../../src/search-row.ts";
 import { startTest, type Test } from "../help.ts";
@@ -125,4 +126,21 @@ test("both spellings of a name have a word in common", () => {
   expect(both("Shankar Nagar", "shankarnagar")).toBe(true);
   expect(both("Shankar Nagar", "शंकर नगर")).toBe(true);
   expect(both("Shankar Nagar", "Tatibandh")).toBe(false);
+});
+
+test("what a search asks for a name is among the words of the row, in either script and with short words", () => {
+  for (const name of [
+    "Shankar Nagar",
+    "शंकर नगर",
+    "House 12/A, E Block, आ गली",
+    "Sector 7",
+    "शक्\u200dति नगर",
+    "ஆவடி 5",
+  ]) {
+    const row = wordsOf(name);
+    expect(spellings(name).length, name).toBeGreaterThan(1);
+    for (const word of spellings(name)) expect(row, name).toContain(word);
+  }
+  // A word that has no sound of its own is asked as it is written.
+  expect(spellings("E 7")).toEqual(["e", "7"]);
 });

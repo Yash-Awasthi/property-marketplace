@@ -138,13 +138,17 @@ export const splitWords = (text: string) =>
     .split(/[^\p{L}\p{M}\p{N}]+/u)
     .filter(Boolean);
 
-/** Each typed word as `search_row.words` may hold it: as written, or by its sound. */
-export const spellings = (text: string): string[][] =>
+/**
+ * Each typed word as `search_row.words` holds it: by its sound, or as written where it has none. A row holds the
+ * sound of every word it holds, so asking for the written word too would find nothing more. It would only make
+ * the database expect twice as many rows and choose a slow way to them.
+ */
+export const spellings = (text: string): string[] =>
   splitWords(text)
     .slice(0, 12)
     .map((word) => {
       const sound = soundKey(word);
-      return sound.length > 1 ? [word, `~${sound}`] : [word];
+      return sound.length > 1 ? `~${sound}` : word;
     });
 
 /**
@@ -246,7 +250,7 @@ export function conditions(input: Partial<Filters> & { intent: Filters["intent"]
   // The words of a property are only in its prepared row, also when everything else is read live.
   if (words.length) {
     parts.push(sql`exists (select 1 from search_row w where w.property_id = p.id and w.intent = o.intent
-      and ${and(words.map((any) => sql`w.words && ${any}::text[]`))})`);
+      and w.words @> ${words}::text[])`);
   }
   if (input.box) {
     const [west, south, east, north] = input.box;
