@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { PropertyCard } from "@/components/property-card";
 import { projectTitle } from "@/lib/copy";
 import { money, month } from "@/lib/format";
@@ -72,7 +71,7 @@ export async function HomeSections({ lang }: { lang: Language }) {
           <ul className={styles.rows}>
             {home.projects.map((project) => (
               <li key={project.id}>
-                <Link className={styles.project} href={propertyPath(lang, project)}>
+                <a className={styles.project} href={propertyPath(lang, project)}>
                   {project.photo?.[0] && (
                     <img
                       src={project.photo[0].url}
@@ -109,13 +108,13 @@ export async function HomeSections({ lang }: { lang: Language }) {
                       </div>
                     )}
                   </dl>
-                </Link>
+                </a>
               </li>
             ))}
           </ul>
-          <Link className={styles.more} href={`/${lang}/projects`}>
+          <a className={styles.more} href={`/${lang}/projects`}>
             {t("All projects", "सभी प्रोजेक्ट")}
-          </Link>
+          </a>
         </section>
       )}
 
@@ -127,10 +126,10 @@ export async function HomeSections({ lang }: { lang: Language }) {
               .filter((entry) => entry.count > 0)
               .map((entry) => (
                 <li key={entry.type}>
-                  <Link href={`/${lang}/search?intent=buy&type=${encodeURIComponent(entry.type)}`}>
+                  <a href={`/${lang}/search?intent=buy&type=${encodeURIComponent(entry.type)}`}>
                     <span>{typeName(lang, entry.type)}</span>
                     <span className={styles.soft}>{entry.count.toLocaleString("en-IN")}</span>
-                  </Link>
+                  </a>
                 </li>
               ))}
           </ul>
@@ -143,7 +142,7 @@ export async function HomeSections({ lang }: { lang: Language }) {
           <ul className={styles.localities}>
             {home.localities.map((locality) => (
               <li key={locality.id}>
-                <Link href={`/${lang}/locality/${locality.id}`}>
+                <a href={`/${lang}/locality/${locality.id}`}>
                   <strong>{place(locality)}</strong>
                   <span className={styles.soft}>
                     {t(
@@ -153,7 +152,7 @@ export async function HomeSections({ lang }: { lang: Language }) {
                     {locality.low !== null &&
                       t(`, from ${money(locality.low, lang)}`, `, ${money(locality.low, lang)} से शुरू`)}
                   </span>
-                </Link>
+                </a>
               </li>
             ))}
           </ul>
@@ -164,9 +163,9 @@ export async function HomeSections({ lang }: { lang: Language }) {
         <section className={`${styles.section} ${styles.tinted}`}>
           <h2>{t("Shops, offices and buildings", "दुकान, दफ़्तर और इमारतें")}</h2>
           {tiles(home.commercial)}
-          <Link className={styles.more} href={`/${lang}/commercial`}>
+          <a className={styles.more} href={`/${lang}/commercial`}>
             {t("All commercial property", "सभी व्यावसायिक संपत्ति")}
-          </Link>
+          </a>
         </section>
       )}
 
@@ -175,7 +174,7 @@ export async function HomeSections({ lang }: { lang: Language }) {
         <ul className={styles.tools}>
           {tools.map((tool) => (
             <li key={tool.href}>
-              <Link href={`/${lang}/${tool.href}`}>{tool.name}</Link>
+              <a href={`/${lang}/${tool.href}`}>{tool.name}</a>
             </li>
           ))}
         </ul>
