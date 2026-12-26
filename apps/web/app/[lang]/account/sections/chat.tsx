@@ -75,7 +75,8 @@ export function Chat({ lang, id }: SectionProps) {
       try {
         await api(`/conversations/${id}/messages`, { method: "POST", body: message });
         setStopped(false);
-        await catchUp();
+        // It is saved. If the list cannot be read now, the next look finds it.
+        await catchUp().catch(() => {});
       } catch (problem) {
         if (!(problem instanceof ApiError)) throw problem;
         fail(messageId, problem.code, problem.message);

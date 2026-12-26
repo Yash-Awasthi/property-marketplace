@@ -79,6 +79,43 @@ for (const { path, fails, replies, heading } of PAGES) {
   });
 }
 
+test("a saved message is not called unsent when the list cannot be read after it", async ({ page }) => {
+  // A live connection that never opens, so the message goes the ordinary way.
+  await page.addInitScript(() => {
+    class Never {
+      static CONNECTING = 0;
+      static OPEN = 1;
+      readyState = 0;
+      close() {}
+    }
+    window.WebSocket = Never as unknown as typeof WebSocket;
+  });
+  await paths(page, { [`/conversations/${ID}`]: CHAT });
+  let saved: { id: string; body: string } | undefined;
+  let reads = 0;
+  await page.route(
+    (url) => url.pathname === `/v1/conversations/${ID}/messages`,
+    (route) => {
+      if (route.request().method() === "POST") {
+        saved = route.request().postDataJSON();
+        return route.fulfill({ status: 201, json: {} });
+      }
+      if (!saved) return route.fulfill({ json: { items: [] } });
+      if (++reads === 1) return route.fulfill({ status: 500, json: { code: "BROKEN", message: "It broke." } });
+      const more = { sequence: 1, senderId: ID, senderName: "Ravi", kind: "text", details: {}, warning: null };
+      const after = new URL(route.request().url()).searchParams.get("afterSequence");
+      return route.fulfill({ json: { items: after === "0" ? [{ ...saved, ...more, sentAt: AT }] : [] } });
+    },
+  );
+  await page.goto(`/en/account/messages/${ID}`);
+  await page.getByLabel("Message", { exact: true }).fill("Still there?");
+  await page.getByRole("button", { name: "Send", exact: true }).click();
+  await expect.poll(() => reads).toBeGreaterThan(0);
+  await expect(page.getByText("It broke.")).toHaveCount(0);
+  await expect(page.getByText("sending", { exact: true })).toHaveCount(0, { timeout: 14_000 });
+  await expect(page.getByText("Still there?")).toBeVisible();
+});
+
 test("checking the record of the domain keeps what is typed in the form", async ({ page }) => {
   const record = { name: "_check.example.com", value: "abc" };
   await paths(page, {
