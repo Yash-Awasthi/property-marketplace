@@ -1,21 +1,15 @@
 import { defineMiddleware } from "astro:middleware";
 import { pagePolicy, REPORT_ONLY } from "@/lib/page-policy";
 
-const HEADERS = {
-  "Strict-Transport-Security": "max-age=63072000; includeSubDomains",
-  "X-Content-Type-Options": "nosniff",
-  "Referrer-Policy": "strict-origin-when-cross-origin",
-  "Permissions-Policy": "camera=(self), microphone=(self), geolocation=(self), payment=()",
-};
-
 const hashes = (policy: string, rule: string) =>
   (new RegExp(`(?:^|;)\\s*${rule} ([^;]*)`).exec(policy)?.[1]?.match(/'sha\d+-[^']+'/g) ?? []).join(" ");
 
 /** The page policy of the present website, with the hashes of the page's own scripts in place of the number. */
 export const onRequest = defineMiddleware(async (_context, next) => {
   const answer = await next();
-  for (const [name, value] of Object.entries(HEADERS)) answer.headers.set(name, value);
   if (!answer.headers.get("content-type")?.startsWith("text/html")) return answer;
+  answer.headers.set("content-type", "text/html; charset=utf-8");
+  answer.headers.set("cache-control", "private, no-cache, no-store, max-age=0, must-revalidate");
   const own = answer.headers.get("content-security-policy") ?? "";
   const policy = pagePolicy("own")
     .split("; ")

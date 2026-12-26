@@ -22,6 +22,7 @@ const define = Object.fromEntries(
 
 export default defineConfig({
   output: "server",
+  trailingSlash: "never",
   adapter: node({ mode: "standalone" }),
   integrations: [react()],
   publicDir: "../web/public",
@@ -29,6 +30,7 @@ export default defineConfig({
   // Only the hashes of Astro's own scripts and styles are used: src/middleware.ts puts them in the page policy.
   security: { csp: true },
   vite: {
+    server: { proxy: { "/v1": { target: env.API_URL ?? "http://127.0.0.1:4320", ws: true } } },
     define,
     // The rest of process.env is empty in the browser, as Next.js has it.
     environments: { client: { define: { "process.env": "({})", ...define } } },

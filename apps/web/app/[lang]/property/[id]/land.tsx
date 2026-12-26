@@ -1,10 +1,10 @@
+import type { ReactNode } from "react";
 import ui from "@/components/ui.module.css";
 import { pick } from "@/lib/pick";
 import type { Language } from "@/lib/site";
-import { LandRecord } from "./parts";
 import type { PageData } from "./shown";
 
-export function Land({ property, lang }: { property: PageData; lang: Language }) {
+export function Land({ property, lang, record }: { property: PageData; lang: Language; record: ReactNode }) {
   const t = pick(lang);
   return (
     <>
@@ -14,7 +14,7 @@ export function Land({ property, lang }: { property: PageData; lang: Language })
           <p>{property.rules.farmlandBuyers[lang]}</p>
         </section>
       )}
-      {!property.preview && <LandRecord lang={lang} id={property.id} />}
+      {!property.preview && record}
     </>
   );
 }

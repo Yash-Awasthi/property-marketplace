@@ -9,7 +9,7 @@ import { dayTime } from "@/lib/format";
 import type { Language } from "@/lib/site";
 import { pick } from "@/lib/text";
 import type { Me, Page } from "@/lib/types";
-import type { SectionProps } from "../[[...path]]/page";
+import type { SectionProps } from "../section";
 import { MoreButton } from "./more";
 
 interface Notice {

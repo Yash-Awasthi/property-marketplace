@@ -6,7 +6,7 @@ import { LANGUAGES, type Language, LOCALE, SITE_NAME, SITE_URL } from "./site";
 
 export const pageUrl = (lang: Language, path: string) => `${SITE_URL}/${lang}${path}`;
 
-interface Told {
+export interface About {
   lang: Language;
   /** After the language, or a whole address for each language. Left out for a page with no main address. */
   path?: string | ((lang: Language) => string);
@@ -17,7 +17,7 @@ interface Told {
   picture?: Record<string, string>;
 }
 
-export async function pageData({ lang, path, title, description, index = true, picture }: Told): Promise<Metadata> {
+export async function pageData({ lang, path, title, description, index = true, picture }: About): Promise<Metadata> {
   // The site's address is read when it starts, so no page with one is made during the build.
   await connection();
   const text = description ?? COPY[lang].description;

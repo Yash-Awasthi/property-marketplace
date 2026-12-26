@@ -1,0 +1,120 @@
+import { type Registered, RegisteredPrices } from "@/components/registered-prices";
+import { Scroll } from "@/components/scroll";
+import ui from "@/components/ui.module.css";
+import { money, month } from "@/lib/format";
+import { kindFor, placeName, placePath } from "@/lib/paths";
+import type { Language } from "@/lib/site";
+import { pick, typeName } from "@/lib/text";
+import type { Locality } from "@/lib/types";
+import type { Listings } from "../../in/[...place]/listings";
+import type { Reviews } from "./reviews";
+import { PlaceReviews } from "./reviews";
+export type Place = Locality & { live: { sale?: number; rent?: number } };
+
+import type { ReactNode } from "react";
+import type { About } from "@/lib/page-data";
+export interface Prices {
+  minimumRecords: number;
+  registered?: Registered[];
+  items: { month: string; type: string; intent: string; recordCount: number; medianPaisePerSqft: number }[];
+}
+
+export const about = (lang: Language, place: Place): About => {
+  const title = placeName(lang, place);
+  const { sale = 0, rent = 0 } = place.live;
+  return {
+    lang,
+    path: `/locality/${place.id}`,
+    title,
+    description: pick(lang)(
+      `Property in ${title}: ${sale} for sale, ${rent} for rent, and asking prices.`,
+      `${title} में संपत्ति: बिक्री के लिए ${sale}, किराए के लिए ${rent}, और माँगी गई कीमतें।`,
+    ),
+    index: sale + rent > 0,
+  };
+};
+
+export function LocalityView({
+  lang,
+  place,
+  prices,
+  pages,
+  reviews,
+  own,
+}: {
+  lang: Language;
+  place: Place;
+  prices: Prices;
+  pages: Listings | null;
+  reviews: Reviews | null;
+  own?: ReactNode;
+}) {
+  const t = pick(lang);
+  return (
+    <>
+      <h1>{placeName(lang, place)}</h1>
+      <div className={`${ui.row} ${ui.section}`}>
+        <a className={ui.button} href={`/${lang}/search?intent=buy&locality=${place.id}`}>
+          {t(`${place.live.sale ?? 0} for sale`, `बिक्री के लिए ${place.live.sale ?? 0}`)}
+        </a>
+        <a className={`${ui.button} ${ui.quiet}`} href={`/${lang}/search?intent=rent&locality=${place.id}`}>
+          {t(`${place.live.rent ?? 0} for rent`, `किराए के लिए ${place.live.rent ?? 0}`)}
+        </a>
+      </div>
+      {pages && pages.others.length > 0 && (
+        <p className={`${ui.row} ${ui.section}`}>
+          {pages.others.map(({ type, intent, count }) => (
+            <a key={`${type}-${intent}`} href={placePath(lang, type, intent, place)}>
+              {kindFor(lang, type, intent)} ({count})
+            </a>
+          ))}
+        </p>
+      )}
+      <section className={ui.section}>
+        <h2>{t("Asking prices", "माँगी जा रही कीमतें")}</h2>
+        <p className={ui.lead}>
+          {t(
+            `The middle asking price for each square foot. These are not sale prices. A month appears only with ${prices.minimumRecords} or more records.`,
+            `प्रति वर्ग फुट बीच की माँगी गई कीमत। यह असली बिक्री की कीमत नहीं है। महीना तभी दिखता है जब ${prices.minimumRecords} या अधिक रिकॉर्ड हों।`,
+          )}
+        </p>
+        {prices.items.length ? (
+          <Scroll label={t("Asking prices by month", "महीने के हिसाब से माँगी गई कीमतें")}>
+            <table className={ui.table}>
+              <thead>
+                <tr>
+                  <th scope="col">{t("Month", "महीना")}</th>
+                  <th scope="col">{t("Type", "प्रकार")}</th>
+                  <th scope="col">{t("Per sq ft", "प्रति वर्ग फुट")}</th>
+                  <th scope="col">{t("Records", "रिकॉर्ड")}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {prices.items.map((row) => (
+                  <tr key={`${row.month}${row.type}${row.intent}`}>
+                    <td>{month(row.month, lang)}</td>
+                    <td>
+                      {typeName(lang, row.type)},{" "}
+                      {row.intent === "sale" ? t("sale", "बिक्री") : t("rent a month", "किराया प्रति माह")}
+                    </td>
+                    <td>{money(row.medianPaisePerSqft, lang, true)}</td>
+                    <td>{row.recordCount}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </Scroll>
+        ) : (
+          <p>
+            {t(
+              "There are too few records here to show an asking price.",
+              "माँगी गई कीमत दिखाने के लिए यहाँ अभी बहुत कम रिकॉर्ड हैं।",
+            )}
+          </p>
+        )}
+      </section>
+      <RegisteredPrices lang={lang} rows={prices.registered ?? []} />
+      <PlaceReviews lang={lang} id={place.id} name={placeName(lang, place)} data={reviews} own={own} />
+    </>
+  );
+}

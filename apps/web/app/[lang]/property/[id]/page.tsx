@@ -1,19 +1,21 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { cache } from "react";
+import { Gallery } from "@/components/gallery";
 import { JsonLd } from "@/components/json-ld";
 import { Page } from "@/components/page";
 import { RememberSeen } from "@/components/recent";
+import { Share } from "@/components/share";
 import { Similar, type SimilarReply } from "@/components/similar";
-import { askedPrice, sizeOf } from "@/lib/format";
 import { pageData, pageUrl } from "@/lib/page-data";
-import { districtName, idAtEnd, propertyPath } from "@/lib/paths";
+import { idAtEnd, propertyPath } from "@/lib/paths";
 import { load, loadOrNull } from "@/lib/server-api";
 import { isLanguage, type Language } from "@/lib/site";
-import { pick, typeName } from "@/lib/text";
+import { about } from "./about";
+import { Compare, Contact, LandRecord, LiveNote, MyPlace, PropertyMap, Save } from "./parts";
 import type { PageData } from "./shown";
 import { structured } from "./structured";
-import { type Distances, type History, isClosed, PropertyView, placeOf, titleOf } from "./view";
+import { type Distances, type History, isClosed, mapOf, PropertyView, sharedAs, titleOf } from "./view";
 
 /** The last part of the address: words for people, then the id. */
 const find = cache((slug: string, lang: Language) => {
@@ -21,33 +23,12 @@ const find = cache((slug: string, lang: Language) => {
   return id ? loadOrNull<PageData>(`/properties/${id}`, lang) : Promise.resolve(null);
 });
 
-/** Only facts of the page, never the typed address or a seller's name. */
-function described(property: PageData, lang: Language) {
-  const t = pick(lang);
-  const place = placeOf(property, lang);
-  const size = sizeOf(property, lang);
-  const prices = property.sellers.flatMap((seller) => (seller.intent === "sale" ? (seller.pricePaise ?? []) : []));
-  const price = !isClosed(property) && prices.length;
-  const asked = price ? askedPrice(property.type, Math.min(...prices), Math.max(...prices), lang) : "";
-  return `${typeName(lang, property.type)}, ${place}, ${districtName(lang, property)}. ${size}.${
-    asked && t(` ${asked} for sale.`, ` बिक्री के लिए ${asked}।`)
-  }`;
-}
-
 export async function generateMetadata({ params }: PageProps<"/[lang]/property/[id]">): Promise<Metadata> {
   const { lang, id } = await params;
   if (!isLanguage(lang)) return {};
   const property = await find(id, lang);
   if (!property || property.movedTo) return { robots: { index: false } };
-  return pageData({
-    lang,
-    // A project has one address for search engines: that of its project page, when it has one.
-    path: property.project?.id === property.id ? `/projects/${property.id}` : (to) => propertyPath(to, property),
-    title: titleOf(property, lang),
-    description: described(property, lang),
-    index: !isClosed(property) && property.details.demonstration !== true,
-    picture: { property: property.id },
-  });
+  return pageData(about(property, lang));
 }
 
 export default async function PropertyPage({ params }: PageProps<"/[lang]/property/[id]">) {
@@ -70,7 +51,26 @@ export default async function PropertyPage({ params }: PageProps<"/[lang]/proper
   const path = propertyPath(lang, property);
   return (
     <Page lang={lang} path={path.slice(lang.length + 1)}>
-      <PropertyView property={property} lang={lang} history={history} distances={distances} />
+      <PropertyView
+        property={property}
+        lang={lang}
+        history={history}
+        distances={distances}
+        save={<Save lang={lang} id={property.id} saved={property.saved} />}
+        compare={<Compare lang={lang} id={property.id} />}
+        share={<Share lang={lang} {...sharedAs(property, lang)} />}
+        live={<LiveNote lang={lang} id={property.id} />}
+        gallery={<Gallery media={property.media} title={titleOf(property, lang)} lang={lang} />}
+        map={<PropertyMap lang={lang} {...mapOf(property, lang)} />}
+        mine={<MyPlace lang={lang} id={property.id} />}
+        record={<LandRecord lang={lang} id={property.id} />}
+        {...Object.fromEntries(
+          property.sellers.map(({ offerId, sellerId, name }, index) => [
+            `contact${index}`,
+            <Contact key={offerId} lang={lang} offerId={offerId} sellerId={sellerId} name={name} />,
+          ]),
+        )}
+      />
       <Similar lang={lang} data={similar} />
       {!isClosed(property) && (
         <RememberSeen id={property.id} path={path.slice(lang.length + 1)} name={titleOf(property, lang)} />

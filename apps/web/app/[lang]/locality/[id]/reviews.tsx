@@ -1,23 +1,29 @@
+import type { ReactNode } from "react";
 import { JsonLd } from "@/components/json-ld";
 import ui from "@/components/ui.module.css";
 import { day } from "@/lib/format";
 import { pageUrl } from "@/lib/page-data";
-import { load } from "@/lib/server-api";
 import type { Language } from "@/lib/site";
 import { pick } from "@/lib/text";
-import { OwnReview } from "./own-review";
 import { knownText, type Lived, livedText, RATED, type Ratings, ratingsText } from "./rated";
 
-interface Reviews {
+/** The answer of GET /localities/:id/reviews, refused while the switch is off. */
+export interface Reviews {
   count: number;
   leastForAverage: number;
   averages: Ratings;
   items: (Ratings & Lived & { id: string; author: string | null; body: string; createdAt: string })[];
 }
 
-export async function PlaceReviews({ lang, id, name }: { lang: Language; id: string; name: string }) {
-  // Nothing of it is shown while the switch is off.
-  const data = await load<Reviews>(`/localities/${id}/reviews`, lang).catch(() => null);
+interface Props {
+  lang: Language;
+  id: string;
+  name: string;
+  data: Reviews | null;
+  own: ReactNode;
+}
+
+export function PlaceReviews({ lang, id, name, data, own }: Props) {
   if (!data) return null;
   const t = pick(lang);
   const averages = RATED.flatMap(([key, en, hi]) => {
@@ -83,7 +89,7 @@ export async function PlaceReviews({ lang, id, name }: { lang: Language; id: str
       ) : (
         <p>{t("No reviews yet.", "अभी कोई समीक्षा नहीं।")}</p>
       )}
-      <OwnReview lang={lang} id={id} />
+      {own}
     </section>
   );
 }

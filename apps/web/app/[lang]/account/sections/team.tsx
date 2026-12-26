@@ -9,7 +9,7 @@ import { api } from "@/lib/api";
 import { day } from "@/lib/format";
 import type { Language } from "@/lib/site";
 import { checkName, pick } from "@/lib/text";
-import type { SectionProps } from "../[[...path]]/page";
+import type { SectionProps } from "../section";
 
 type Role = "owner" | "manager" | "member";
 type Kind = "broker" | "builder" | "company";

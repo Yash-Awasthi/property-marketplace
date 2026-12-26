@@ -9,7 +9,7 @@ import { day } from "@/lib/format";
 import type { Language } from "@/lib/site";
 import { STATE_NAMES } from "@/lib/states";
 import { pick, statusName } from "@/lib/text";
-import type { SectionProps } from "../[[...path]]/page";
+import type { SectionProps } from "../section";
 import { useShown } from "./more";
 
 interface Expert {

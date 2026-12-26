@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { Problem } from "@/components/forms";
 import ui from "@/components/ui.module.css";
 import { useAction } from "@/components/use";
@@ -23,14 +22,13 @@ export function Remove({
   name: string;
 }) {
   const t = pick(lang);
-  const router = useRouter();
   const { busy, error, run } = useAction();
   const remove = () =>
     run(async () => {
       await drop(id, fromAddress ? undefined : ids);
-      if (!fromAddress) return router.refresh();
+      if (!fromAddress) return location.reload();
       const left = ids.filter((other) => other !== id);
-      router.replace(`/${lang}/compare${left.length ? `?ids=${left.join(",")}` : ""}`);
+      location.replace(`/${lang}/compare${left.length ? `?ids=${left.join(",")}` : ""}`);
     });
   return (
     <>

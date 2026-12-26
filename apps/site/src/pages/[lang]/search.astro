@@ -13,33 +13,26 @@ import {
   Words,
 } from "@/app/[lang]/search/fields";
 import { FilterToggle, KeptLink, SaveSearch, SearchMap } from "@/app/[lang]/search/parts";
-import { about, type Raw, searchOf } from "@/app/[lang]/search/read";
+import { about, searchOf } from "@/app/[lang]/search/read";
 import styles from "@/app/[lang]/search/search.module.css";
 import { AdvertLine } from "@/components/advert";
 import ui from "@/components/ui.module.css";
-import { pageData } from "@/lib/page-data";
 import { isLanguage } from "@/lib/site";
 import { pick } from "@/lib/text";
 import Layout from "~/Layout.astro";
-import { load } from "~/server-api";
+import { queryOf, reader } from "~/server-api";
 
 const { lang = "" } = Astro.params;
 if (!isLanguage(lang)) return new Response(null, { status: 404 });
 const t = pick(lang);
-const given = Astro.url.searchParams;
-const raw: Raw = Object.fromEntries(
-  [...new Set(given.keys())].map((key) => {
-    const all = given.getAll(key);
-    return [key, all.length > 1 ? all : all[0]];
-  }),
-);
-const shown = await searchOf(raw, lang, (path) => load(path, lang, Astro.request.headers, Astro.clientAddress));
+const raw = queryOf(Astro.url);
+const shown = await searchOf(raw, lang, reader(Astro, lang));
 if (typeof shown === "string") return Astro.redirect(shown, 307);
 const { chosen, faults, address, reply, filters, after, rent, center, summary, filterNames } = shown;
 const { unfielded, facets, chips, without, panelFault } = shown;
 const refused = Object.keys(unfielded).filter((key) => faults[key]);
 ---
-<Layout lang={lang} path="/search" told={await pageData(about(raw, lang))}>
+<Layout lang={lang} path="/search" about={about(raw, lang)}>
   <div class={styles.bar}>
     <Words shown={shown} />
     <FilterToggle client:load label={t("Filters", "फ़िल्टर")} open={panelFault} />

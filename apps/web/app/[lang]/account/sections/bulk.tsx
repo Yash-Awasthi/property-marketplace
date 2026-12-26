@@ -9,7 +9,7 @@ import { type FieldProblem, fieldText } from "@/lib/field-text";
 import { day } from "@/lib/format";
 import type { Language } from "@/lib/site";
 import { pick } from "@/lib/text";
-import type { SectionProps } from "../[[...path]]/page";
+import type { SectionProps } from "../section";
 
 type State = "checked" | "running" | "done" | "failed" | "undone";
 type RowState = "wrong" | "waiting" | "made" | "match" | "refused" | "undone";

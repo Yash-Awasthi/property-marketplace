@@ -1,0 +1,12 @@
+---
+import { ExpertRequest } from "@/app/[lang]/expert-request/answer";
+import { isLanguage } from "@/lib/site";
+import { pick } from "@/lib/text";
+import Layout from "~/Layout.astro";
+
+const { lang = "" } = Astro.params;
+if (!isLanguage(lang)) return new Response(null, { status: 404 });
+---
+<Layout lang={lang} path="/expert-request" title={pick(lang)("A request for your help", "आपसे मदद का अनुरोध")} secret narrow>
+  <ExpertRequest client:load lang={lang} />
+</Layout>

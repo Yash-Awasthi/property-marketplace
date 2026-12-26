@@ -2,14 +2,12 @@ import { cardOf, PropertyCard } from "@/components/property-card";
 import { projectTitle } from "@/lib/copy";
 import { askedPrice, money, month } from "@/lib/format";
 import { propertyPath } from "@/lib/paths";
-import { load } from "@/lib/server-api";
 import type { Language } from "@/lib/site";
 import { pick, typeName } from "@/lib/text";
 import type { Card, HomeReply } from "@/lib/types";
 import styles from "./home-sections.module.css";
 
-export async function HomeSections({ lang }: { lang: Language }) {
-  const home = await load<HomeReply>("/home", lang).catch(() => null);
+export function HomeSections({ lang, home }: { lang: Language; home: HomeReply | null }) {
   if (!home) return null;
   const t = pick(lang);
   const place = (item: { nameEn: string; nameHi: string | null }) => (lang === "hi" && item.nameHi) || item.nameEn;

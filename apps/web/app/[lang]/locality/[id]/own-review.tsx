@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { type FormEvent, useEffect, useState } from "react";
 import { Choices, Field, Problem, Waiting } from "@/components/forms";
 import ui from "@/components/ui.module.css";
@@ -42,13 +41,13 @@ function Mine({ lang, id }: { lang: Language; id: string }) {
   const path = `/localities/${id}/reviews/mine`;
   const { data, error, reload } = useLoad<{ review: Own | null }>(path);
   const [saved, setSaved] = useState("");
-  const router = useRouter();
   if (!data) return <Waiting error={error} lang={lang} retry={reload} />;
   const { review } = data;
   const changed = (news: string) => {
     setSaved(news);
     reload();
-    router.refresh();
+    // The list above still shows the earlier words.
+    if (review?.state === "shown") location.reload();
   };
   return (
     <div className={ui.stack}>

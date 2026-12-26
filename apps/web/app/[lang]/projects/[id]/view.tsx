@@ -1,6 +1,8 @@
+import { JsonLd } from "@/components/json-ld";
 import { Scroll } from "@/components/scroll";
 import ui from "@/components/ui.module.css";
 import { area, day, money } from "@/lib/format";
+import { type About, pageUrl } from "@/lib/page-data";
 import { districtName } from "@/lib/paths";
 import type { Language } from "@/lib/site";
 import { pick, typeName } from "@/lib/text";
@@ -8,6 +10,21 @@ import styles from "../projects.module.css";
 import { type Project, stageName } from "./shown";
 
 export const placeOf = (project: Project, lang: Language) => (lang === "hi" && project.nameHi) || project.nameEn;
+
+export function about(lang: Language, project: Project): About {
+  const where = `${placeOf(project, lang)}, ${districtName(lang, project)}`;
+  return {
+    lang,
+    path: `/projects/${project.id}`,
+    title: `${project.name}, ${placeOf(project, lang)}`,
+    description: pick(lang)(
+      `${project.name}, a project in ${where}. Unit types, prices with their dates, building work and RERA registrations.`,
+      `${project.name}, ${where} में एक प्रोजेक्ट। यूनिट के प्रकार, तारीख के साथ कीमतें, निर्माण कार्य और रेरा पंजीकरण।`,
+    ),
+    index: !project.demonstration,
+    picture: { property: project.id },
+  };
+}
 
 export function ProjectView({ project, lang }: { project: Project; lang: Language }) {
   const t = pick(lang);
@@ -222,6 +239,21 @@ export function ProjectView({ project, lang }: { project: Project; lang: Languag
             ))}
           </ul>
         </section>
+      )}
+      {!project.demonstration && (
+        <JsonLd
+          data={{
+            "@type": "ApartmentComplex",
+            name: project.name,
+            url: pageUrl(lang, `/projects/${project.id}`),
+            address: {
+              "@type": "PostalAddress",
+              streetAddress: project.typedAddress,
+              addressLocality: placeOf(project, lang),
+              addressCountry: "IN",
+            },
+          }}
+        />
       )}
     </>
   );

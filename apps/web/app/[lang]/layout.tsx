@@ -40,7 +40,7 @@ export default async function Layout({ children, params }: LayoutProps<"/[lang]"
     preload(`/fonts/${font}.woff2`, { as: "font", type: "font/woff2", crossOrigin: "anonymous" });
   }
   return (
-    <html lang={lang}>
+    <html lang={lang} data-site={SITE_NAME}>
       <body>
         <FaultWatch />
         {children}

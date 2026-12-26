@@ -1,0 +1,20 @@
+---
+import ui from "@/components/ui.module.css";
+import { pick } from "@/lib/pick";
+import Layout from "~/Layout.astro";
+
+const lang = Astro.url.pathname.startsWith("/hi/") ? "hi" : "en";
+const t = pick(lang);
+---
+<Layout lang={lang} bare>
+  <main id="content" class={`${ui.page} ${ui.narrow}`}>
+    <h1>{t("This page does not exist", "यह पेज मौजूद नहीं है")}</h1>
+    <p class={ui.lead}>
+      {t("It may have been removed, or the address has a mistake.", "शायद इसे हटा दिया गया है, या पते में गलती है।")}
+    </p>
+    <p class={ui.row}>
+      <a class={ui.button} href={`/${lang}/search`}>{t("Search properties", "संपत्ति खोजें")}</a>
+      <a href={`/${lang}`}>{t("Go to the first page", "पहले पेज पर जाएँ")}</a>
+    </p>
+  </main>
+</Layout>

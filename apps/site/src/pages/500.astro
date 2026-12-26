@@ -1,0 +1,25 @@
+---
+import ui from "@/components/ui.module.css";
+import { pick } from "@/lib/pick";
+import Layout from "~/Layout.astro";
+
+const { error } = Astro.props as { error?: unknown };
+console.error(JSON.stringify({ msg: "page failed", name: error instanceof Error ? error.name : "unknown" }), error);
+const lang = /^\/hi(\/|$)/.test(Astro.url.pathname) ? "hi" : "en";
+const t = pick(lang);
+---
+<Layout lang={lang} bare>
+  <main id="content" class={`${ui.page} ${ui.narrow}`}>
+    <h1>{t("This page could not be shown", "यह पेज नहीं दिखाया जा सका")}</h1>
+    <p class={ui.lead}>
+      {t(
+        "The fault is on our side. Nothing you saved is lost. Please try again in a minute.",
+        "गड़बड़ी हमारी तरफ़ है। आपका सहेजा हुआ कुछ भी नहीं खोया। एक मिनट बाद फिर कोशिश करें।",
+      )}
+    </p>
+    <p class={ui.row}>
+      <a class={ui.button} href={`${Astro.url.pathname}${Astro.url.search}`}>{t("Try again", "फिर कोशिश करें")}</a>
+      <a href={`/${lang}`}>{t("Go to the first page", "पहले पेज पर जाएँ")}</a>
+    </p>
+  </main>
+</Layout>

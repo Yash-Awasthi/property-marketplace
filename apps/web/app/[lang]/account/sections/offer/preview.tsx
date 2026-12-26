@@ -2,12 +2,14 @@
 
 import { useState } from "react";
 import { Waiting } from "@/components/forms";
+import { Gallery } from "@/components/gallery";
 import ui from "@/components/ui.module.css";
 import { useLoad } from "@/components/use";
 import type { Language } from "@/lib/site";
 import { pick } from "@/lib/text";
+import { PropertyMap } from "../../../property/[id]/parts";
 import type { PageData } from "../../../property/[id]/shown";
-import { PropertyView } from "../../../property/[id]/view";
+import { mapOf, PropertyView, titleOf } from "../../../property/[id]/view";
 
 /** The page as a buyer would see it if this offer were public now. */
 export function Preview({ lang, id }: { lang: Language; id: string }) {
@@ -35,7 +37,12 @@ function Page({ lang, id }: { lang: Language; id: string }) {
   return (
     <div className={ui.note}>
       <p className={ui.help}>{t("A preview. Only you can see this.", "यह केवल झलक है। इसे सिर्फ़ आप देख सकते हैं।")}</p>
-      <PropertyView property={data} lang={lang} />
+      <PropertyView
+        property={data}
+        lang={lang}
+        gallery={<Gallery media={data.media} title={titleOf(data, lang)} lang={lang} />}
+        map={<PropertyMap lang={lang} {...mapOf(data, lang)} />}
+      />
     </div>
   );
 }
