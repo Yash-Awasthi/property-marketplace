@@ -10,14 +10,14 @@ const { group: GROUP, leastListings: LEAST, keepMinutes: KEEP } = settings.siteL
 
 /** Rows `s` of public pages. Demonstration properties are never offered to a search engine. */
 const REAL = sql`search_row s join property p on p.id = s.property_id
-  and p.status = 'open' and p.details ->> 'demonstration' is null`;
+  and p.status = 'open' and not p.details ? 'demonstration'`;
 
 /** A project with a page of its own is listed there, not as a property. */
 const OWN_PAGE = sql`p.type = 'project'`;
 
 /** Private owners are not put before search engines by name. */
 const BUSINESS = sql`o.status = 'live' and o.seller_role in ('broker', 'builder')
-  and exists (select 1 from property p where p.id = o.property_id and p.details ->> 'demonstration' is null)`;
+  and exists (select 1 from property p where p.id = o.property_id and not p.details ? 'demonstration')`;
 
 interface Listed {
   place: string;

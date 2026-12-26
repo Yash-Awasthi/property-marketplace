@@ -102,6 +102,24 @@ test("a card gives the price that matches the filter, then the range of all sell
   });
 });
 
+test("between two prices only a property with an offer there is listed and counted", async () => {
+  const id = made.cheap!.propertyId;
+  // Its offers are 30, 31 and 32 lakh rupees, here in paise. Sides: at an offer, between two, below all, above all, turned around.
+  for (const [least, most, found] of [
+    [300000000, 300000000, true],
+    [305000000, 315000000, true],
+    [310000001, 319999999, false],
+    [320000000, 330000000, true],
+    [200000000, 299999999, false],
+    [320000001, 400000000, false],
+    [320000000, 300000000, false],
+  ] as const) {
+    const { body } = await find(`bedrooms=2&type=home,flat&minPrice=${least}&maxPrice=${most}`);
+    const listed = ids({ body }).includes(id);
+    expect({ listed, total: body.total }, `${least} to ${most}`).toEqual({ listed: found, total: body.items.length });
+  }
+});
+
 test("the map groups points and shows single ones", async () => {
   const query = `locality=${localityId}&box=81.89,21.59,81.92,21.62`;
   const near = (await t.client().get(`/search/map?zoom=16&${query}`)).body.items;

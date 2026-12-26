@@ -106,7 +106,8 @@ export function rowConditions(input: Wanted, inSquares = false): RawBuilder<unkn
   if (input.maxArea !== undefined) parts.push(sql`s.area_sqft <= ${input.maxArea}`);
   if (input.bedrooms !== undefined) parts.push(sql`s.bedrooms >= ${input.bedrooms}`);
   parts.push(...Object.values(facetConditions(input, FACTS)));
-  for (const any of spellings(input.words ?? "")) parts.push(sql`s.words && ${any}::text[]`);
+  const words = spellings(input.words ?? "");
+  if (words.length) parts.push(sql`s.words @> ${words}::text[]`);
   const at = position();
   const area: RawBuilder<unknown>[] = [];
   if (input.box) {
@@ -234,7 +235,8 @@ export function rowPage(input: Filters, take: number, skip: number, extra: RawBu
   let found = whole;
   const ownOrder = orderOf(input);
   if (offer && ownOrder) {
-    const one = sql.ref(ownOrder);
+    // As in `sortKey`.
+    const one = few ? sql`(${sql.ref(ownOrder)} + 0)` : sql.ref(ownOrder);
     found = sql`select ${columns("m", one)} from ${rows} cross join lateral (${matching(offer)}) m
       where ${and([...where, sql`${one} is not null`])} order by ${one} desc, s.property_id desc limit ${take + skip}`;
   } else if (offer) {
@@ -256,11 +258,19 @@ export function rowPage(input: Filters, take: number, skip: number, extra: RawBu
     ${order}`;
 }
 
-export const rowCount = (input: Wanted) => sql<{ total: number }>`
-  select count(*)::int as total from (
-    select 1 from search_row s where ${and(rowConditions(input))} limit ${settings.searchMost + 1}
-  ) t`;
-
+/** Counts to one more than can be listed. */
+export function rowCount(input: Wanted) {
+  const { minPrice, maxPrice, seller, noBrokerage } = input;
+  const rows = (parts: RawBuilder<unknown>[]) => sql`select 1 from search_row s where ${and(parts)}`;
+  let found = rows(rowConditions(input));
+  // Between two prices most rows match by their lowest price, which one index holds. The rest have a cheaper offer too.
+  if (minPrice !== undefined && maxPrice !== undefined && !seller && !noBrokerage) {
+    const lowest = rowConditions({ ...input, minPrice: undefined, maxPrice: undefined });
+    found = sql`(${rows([...lowest, sql`s.low between ${minPrice} and ${maxPrice}`])})
+      union all (${rows([...rowConditions(input), sql`s.low < ${minPrice}`, sql`s.sellers > 1`])})`;
+  }
+  return sql<{ total: number }>`select count(*)::int as total from (${found} limit ${settings.searchMost + 1}) t`;
+}
 /** The number of a square as `map_square` in the database makes it: the bits of both numbers in turn. */
 function squareAt(x: number, y: number, level: number): bigint {
   let square = 0n;
