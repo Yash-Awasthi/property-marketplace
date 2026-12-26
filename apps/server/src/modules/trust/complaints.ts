@@ -11,8 +11,8 @@ import { addressOf } from "../../limits.ts";
 import { notify } from "../../notify.ts";
 import { settings } from "../../settings.ts";
 import { restrictForWarnings } from "../../standing.ts";
-import { refuseClaimed, wasUndone } from "../staff.ts";
-import { APPEALS, affectedBy, findOwn, lockSubject, numberParam, regroup } from "./shared.ts";
+import { refuseAboutReader, refuseClaimed, wasUndone } from "../staff.ts";
+import { APPEALS, findOwn, lockSubject, numberParam, regroup } from "./shared.ts";
 
 const hours = settings.complaint;
 const usualHours = hours.resolveDays * 24;
@@ -62,8 +62,13 @@ const filesOf = (trx: Trx, complaintId: string) =>
 
 /** The report, held for a decision, unless a colleague has claimed it. */
 async function openCase(trx: Trx, person: Person, number: number) {
-  const found = await trx.selectFrom("complaint").where("number", "=", number).select("subjectId").executeTakeFirst();
+  const found = await trx
+    .selectFrom("complaint")
+    .where("number", "=", number)
+    .select(["id", "subjectId"])
+    .executeTakeFirst();
   if (!found) throw new AppError("NOT_FOUND");
+  await refuseAboutReader(trx, found.id);
   await lockSubject(trx, found.subjectId);
   const row = await trx
     .selectFrom("complaint")
@@ -92,11 +97,6 @@ async function withSame(trx: Trx, person: Person, row: Awaited<ReturnType<typeof
     .execute();
   for (const other of same) await refuseClaimed(trx, person, "complaints", other.id);
   return [row, ...same];
-}
-
-async function refuseOwnReport(trx: Trx, person: Person, row: Awaited<ReturnType<typeof openCase>>) {
-  const affected = await affectedBy(trx, row.subjectType, row.subjectId);
-  if (row.raisedBy === person.id || affected.includes(person.id)) throw new AppError("NOT_ALLOWED");
 }
 
 export function complaints(app: FastifyInstance) {
@@ -338,6 +338,7 @@ export function complaints(app: FastifyInstance) {
     const { number } = numberParam.parse(request.params);
     const row = await db.selectFrom("complaint").where("number", "=", number).selectAll().executeTakeFirst();
     if (!row) throw new AppError("NOT_FOUND");
+    await refuseAboutReader(db, row.id);
     const { followHash: _, ...complaint } = row;
     const replies = await db
       .selectFrom("complaintReply")
@@ -410,7 +411,7 @@ export function complaints(app: FastifyInstance) {
     return change(request, async (trx, person) => {
       const row = await openCase(trx, person, number);
       if (!isUrgent(row.category) || row.urgentLoweredBy) throw new AppError("WRONG_STEP");
-      await refuseOwnReport(trx, person, row);
+      if (row.raisedBy === person.id) throw new AppError("NOT_ALLOWED");
       const cases = (await withSame(trx, person, row, body.withGroup)).filter((found) => !found.urgentLoweredBy);
       for (const found of cases) {
         await trx
@@ -444,7 +445,7 @@ export function complaints(app: FastifyInstance) {
       .parse(request.body);
     const decided = await change(request, async (trx, person) => {
       const row = await openCase(trx, person, number);
-      await refuseOwnReport(trx, person, row);
+      if (row.raisedBy === person.id) throw new AppError("NOT_ALLOWED");
       const cases = await withSame(trx, person, row, body.withGroup);
       for (const found of cases) {
         await trx

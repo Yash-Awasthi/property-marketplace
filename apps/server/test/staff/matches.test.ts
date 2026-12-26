@@ -345,7 +345,7 @@ test("the list of joined properties is for reviewers", async () => {
   expect((await reviewer!.get("/staff/merges")).body.items).toBeInstanceOf(Array);
 });
 
-test("a reviewer with an offer on a joined property neither asks nor agrees to take it apart", async () => {
+test("a reviewer with an offer on a joined property decides nothing about joining it or taking it apart", async () => {
   const [one, two] = await make.reviewers();
   const selling = await make.staffMember("reviewer", "Selling reviewer");
   const seller = await t.signIn("Kept property");
@@ -358,12 +358,20 @@ test("a reviewer with an offer on a joined property neither asks nor agrees to t
     [old.propertyId, kept.propertyId],
   );
   const asked = await one.post(`/staff/matches/${match.id}/decision`, { same: true, reason: "One and the same" });
-  const merged = await two.post(`/staff/approvals/${asked.body.id}`, { decision: "approved" });
+  const decide = (who: typeof one, id: string, decision: string) => who.post(`/staff/approvals/${id}`, { decision });
+  for (const decision of ["approved", "refused"]) {
+    expect((await decide(selling, asked.body.id, decision)).body.code).toBe("NOT_ALLOWED");
+  }
+  const merged = await decide(two, asked.body.id, "approved");
   expect(merged.status).toBe(200);
+  const apart = await one.post(`/staff/offers/${old.offerId}/own-property`, { reason: "Two houses, one gate" });
+  expect((await decide(selling, apart.body.id, "refused")).body.code).toBe("NOT_ALLOWED");
+  expect((await decide(two, apart.body.id, "refused")).status).toBe(200);
   const undo = `/staff/merges/${merged.body.mergeId}/undo`;
   expect((await selling.post(undo, { reason: "I want mine back" })).body.code).toBe("NOT_ALLOWED");
   const wanted = await one.post(undo, { reason: "They are two houses" });
-  const approve = (who: typeof one) => who.post(`/staff/approvals/${wanted.body.id}`, { decision: "approved" });
-  expect((await approve(selling)).body.code).toBe("NOT_ALLOWED");
-  expect((await approve(two)).status).toBe(200);
+  for (const decision of ["approved", "refused"]) {
+    expect((await decide(selling, wanted.body.id, decision)).body.code).toBe("NOT_ALLOWED");
+  }
+  expect((await decide(two, wanted.body.id, "approved")).status).toBe(200);
 });

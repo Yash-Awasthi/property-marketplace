@@ -504,3 +504,66 @@ test("the seller learns nothing of a secret order, and never reads what staff wr
     expect(JSON.stringify(seen)).not.toContain("court");
   }
 });
+
+test("of two reviewers who answer an appeal at once, one decides it", async () => {
+  const [one, two] = await make.reviewers();
+  const third = await make.staffMember("reviewer", "Reviewer Three");
+  if (env.STAFF_PASSKEY === "on") await make.passkeySession(third);
+  for (let i = 0; i < 5; i++) {
+    const person = await t.signIn("Restricted once");
+    await act(one, person.id, "restrict");
+    const { number } = (await person.post("/me/appeal", { reason: "These papers are my own" })).body;
+    const replies = await Promise.all([decide(two, number, "kept"), decide(third, number, "changed")]);
+    expect(replies.map((reply) => reply.status).sort()).toEqual([200, 409]);
+  }
+});
+
+test("staff neither read, answer nor decide a report about themselves", async () => {
+  const [one, two] = await make.reviewers();
+  const seller = await make.staffMember("reviewer", "Reviewer with a chat");
+  if (env.STAFF_PASSKEY === "on") await make.passkeySession(seller);
+  const { offerId, propertyId } = await make.live(seller);
+  const buyer = await t.signIn("Reports a message");
+  const chat = await buyer.post(`/offers/${offerId}/conversations`, {
+    message: { id: crypto.randomUUID(), body: "Is it free to see?" },
+  });
+  const messageId = crypto.randomUUID();
+  await seller.post(`/conversations/${chat.body.id}/messages`, { id: messageId, body: "Send the token amount first" });
+  const decision = { outcome: "not_upheld", reason: "Nothing was found" };
+  for (const [subjectType, subjectId] of [
+    ["message", messageId],
+    ["property", propertyId],
+  ]) {
+    const report = { category: "fraud", subjectType, subjectId, description: "Money was asked" };
+    const { number } = (await buyer.post("/complaints", report)).body;
+    const path = `/staff/complaints/${number}`;
+    const access = {
+      subjectType: "conversation",
+      subjectId: chat.body.id,
+      complaint: number,
+      reason: "Reading the case",
+    };
+    for (const reply of [
+      await seller.get(path),
+      await seller.post(`${path}/reply`, { body: "It was not me" }),
+      await seller.post(`${path}/decision`, decision),
+      await seller.post("/staff/access", access),
+    ]) {
+      expect(reply).toMatchObject({ status: 403, body: { code: "NOT_ALLOWED" } });
+    }
+    const listed = async (who: Client, list: string, key: string) =>
+      (await who.get(list)).body[key].some((item: { number: number }) => item.number === number);
+    const queue = ["/staff/queues/complaints", "items"] as const;
+    expect([await listed(one, ...queue), await listed(seller, ...queue)]).toEqual([true, false]);
+    if (subjectType === "property") {
+      const page = [`/staff/properties/${propertyId}`, "complaints"] as const;
+      expect([await listed(one, ...page), await listed(seller, ...page)]).toEqual([true, false]);
+    }
+    expect((await one.post(`/staff/complaints/${number}/decision`, decision)).status).toBe(200);
+    expect((await buyer.post(`/complaints/${number}/appeal`, APPEAL)).status).toBe(201);
+    const appeals = ["/staff/queues/appeals", "items"] as const;
+    expect([await listed(two, ...appeals), await listed(seller, ...appeals)]).toEqual([true, false]);
+    expect((await decide(seller, number)).body.code).toBe("NOT_ALLOWED");
+    expect((await decide(two, number)).status).toBe(200);
+  }
+});

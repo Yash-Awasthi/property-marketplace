@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { audit } from "../../audit.ts";
-import { now, sql, type Trx } from "../../db.ts";
+import { type Db, now, sql, type Trx } from "../../db.ts";
 import { AppError } from "../../errors.ts";
 import type { Person } from "../../http.ts";
 import { settings } from "../../settings.ts";
@@ -18,6 +18,30 @@ export async function refuseOwnCase(trx: Trx, person: Person, accountId: string 
     .where("sellerId", "=", person.id)
     .select("id")
     .limit(1)
+    .executeTakeFirst();
+  if (own) throw new AppError("NOT_ALLOWED");
+}
+
+const reader = sql`(select current_account())`;
+/**
+ * A report that somebody else made about the staff member who reads: about their account, their words, their chat or
+ * what they sell. They do not see it. Needs `complaint` in the query, and is false for the program itself.
+ */
+export const aboutReader = sql<boolean>`(complaint.raised_by is distinct from ${reader} and coalesce(
+  complaint.subject_id = ${reader}
+  or complaint.subject_id in (select id from offer where seller_id = ${reader})
+  or complaint.subject_id in (select property_id from offer where seller_id = ${reader})
+  or complaint.subject_id in (select m.id from media m join offer o on o.id = m.offer_id where o.seller_id = ${reader})
+  or complaint.subject_id in (select id from review where ${reader} in (author_id, subject_id))
+  or complaint.subject_id in (select id from locality_review where author_id = ${reader})
+  or complaint.conversation_id in (select id from conversation where ${reader} in (buyer_id, seller_id)), false))`;
+
+export async function refuseAboutReader(db: Db | Trx, complaintId: string) {
+  const own = await db
+    .selectFrom("complaint")
+    .where("id", "=", complaintId)
+    .where(aboutReader)
+    .select("id")
     .executeTakeFirst();
   if (own) throw new AppError("NOT_ALLOWED");
 }
