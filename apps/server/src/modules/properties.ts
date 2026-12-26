@@ -8,13 +8,13 @@ import { metresBetween } from "../geo.ts";
 import { change, idParam, limit, signedIn } from "../http.ts";
 import { withoutOwners } from "../land-record-supplier.ts";
 import { propertyFacts } from "../matching.ts";
-import { numberKey } from "../names.ts";
 import { switches } from "../settings.ts";
 import { rulesFor } from "../state-rules.ts";
 import { travelTimes } from "../travel-time.ts";
 import { countViews, writeViews } from "../views.ts";
 import { shownProperty, visibility } from "../visibility.ts";
 import { answerTime } from "./leads.ts";
+import { belongs } from "./offers.ts";
 
 /** Approved sellers. Order: number of checks passed, then latest confirmation. Payment has no effect. */
 export const sellersOf = bySystem(async (db: Db, propertyId: string) => {
@@ -60,6 +60,7 @@ export const sellersOf = bySystem(async (db: Db, propertyId: string) => {
       sql<{ kind: string; checkedAt: string }[]>`(
         select coalesce(json_agg(json_build_object('kind', a.kind, 'checkedAt', a.checked_at)), '[]')
         from authority a where a.offer_id = ${eb.ref("offer.id")} and a.result = 'passed' and a.revoked_at is null
+          and coalesce(a.expires_at > now(), true)
       )`.as("authority"),
       sql<
         string | null
@@ -99,16 +100,6 @@ interface Check {
   checkedAt: string;
   expiresAt: string | null;
   reference: string | null;
-}
-
-/** Only checks that say something about this role and this property are shown beside an offer. */
-function belongs(role: string, { kind, reference }: Check, projectNumber: string | undefined) {
-  if (kind === "identity") return true;
-  if (role === "broker") return kind === "rera_agent";
-  if (role !== "builder") return false;
-  if (kind === "business") return true;
-  if (kind !== "rera_project" || !projectNumber || !reference) return false;
-  return numberKey(reference) === numberKey(projectNumber);
 }
 
 /** The project page of this property: its own, or that of the project it is in. Only one that is public. */

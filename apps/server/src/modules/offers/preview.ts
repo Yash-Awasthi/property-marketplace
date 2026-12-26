@@ -2,10 +2,9 @@
 import { asSystem } from "../../acting.ts";
 import { asAccount, type Db, sql } from "../../db.ts";
 import type { Person } from "../../http.ts";
-import { numberKey } from "../../names.ts";
 import { switches } from "../../settings.ts";
 import { rulesFor } from "../../state-rules.ts";
-import { fullOffer } from "./shared.ts";
+import { belongs, fullOffer } from "./shared.ts";
 
 type Full = Awaited<ReturnType<typeof fullOffer>>;
 type Identity = {
@@ -35,16 +34,8 @@ async function checksOf(db: Db, offer: Full, projectNumber: string | undefined) 
       .orderBy("kind")
       .execute(),
   );
-  const role = offer.sellerRole;
   return rows
-    .filter(({ kind, reference }) => {
-      if (kind === "identity") return true;
-      if (role === "broker") return kind === "rera_agent";
-      if (role !== "builder") return false;
-      if (kind === "business") return true;
-      if (kind !== "rera_project" || !projectNumber || !reference) return false;
-      return numberKey(reference) === numberKey(projectNumber);
-    })
+    .filter((check) => belongs(offer.sellerRole, check, projectNumber))
     .map(({ reference: _, ...check }) => check);
 }
 
@@ -126,6 +117,7 @@ export async function preview(db: Db, person: Person, offerId: string) {
         checks: await checksOf(db, offer, identity.reraNumber),
         authority: offer.authority
           .filter((paper) => paper.result === "passed" && !paper.revokedAt)
+          .filter((paper) => !paper.expiresAt || paper.expiresAt.getTime() > Date.now())
           .map(({ kind }) => ({ kind })),
         papers: offer.checklist.flatMap(({ kind, result }) => (result ? [{ kind, result }] : [])),
       },
