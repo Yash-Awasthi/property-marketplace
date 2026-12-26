@@ -414,12 +414,12 @@ export async function askPayment(db: Db, row: { id: string; orderReference: stri
   return true;
 }
 
-/** For payments whose message never arrived. Those not asked about longest come first, so each has its turn. */
+/** For payments whose message never arrived, also when one that failed was paid after all. Those not asked about longest come first, so each has its turn. */
 export async function askPayments(db: Db): Promise<void> {
   if (!company()) return;
   const rows = await db
     .selectFrom("payment")
-    .where("status", "=", "pending")
+    .where("status", "in", ["pending", "failed"])
     .where("orderReference", "is not", null)
     .where(sql<boolean>`page_opened_at between now() - interval '3 days' and now() - interval '5 minutes'`)
     .select(["id", "orderReference"])

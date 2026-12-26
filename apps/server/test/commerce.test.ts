@@ -87,6 +87,67 @@ test("when fees are on, a payment counts once and a missed promise is refunded w
   expect(more.body.code).toBe("WRONG_STEP");
 });
 
+test("a promise waits while the owner has to answer, and one refund that fails stops no other", async () => {
+  const [plan] = (await t.client().get("/plans")).body.items;
+  const days = (count: number) => `now() - interval '${count} days'`;
+  const buy = async (name: string, role: "broker" | "owner") => {
+    const person = await t.signIn(name);
+    const { payment } = (await person.post("/subscriptions", { planId: plan.id })).body;
+    await t.owner.query("update payment set status = 'paid', paid_at = now(), provider_reference = $2 where id = $1", [
+      payment.id,
+      `paid-${payment.id}`,
+    ]);
+    await t.owner.query(
+      `update subscription set starts_at = ${days(9)}, ends_at = now() + interval '20 days' where account_id = $1`,
+      [person.id],
+    );
+    const { offerId } = await make.live(person, {
+      role,
+      ...(role === "owner" && { terms: { tribalLand: "unknown" } }),
+    });
+    return { person, offerId, paymentId: payment.id as string };
+  };
+  const late = (offerId: string) =>
+    t.owner.query(`update offer_check set updated_at = ${days(5)} where offer_id = $1`, [offerId]);
+  const refunds = async (paymentId: string) =>
+    (await t.owner.query("select 1 from refund where payment_id = $1", [paymentId])).rows.length;
+
+  const broker = await buy("Broker who waits", "broker");
+  const { rows } = await t.owner.query(
+    `update authority set result = 'pending', created_at = ${days(5)}
+     where offer_id = $1 and kind = 'owner_consent' returning granted_by`,
+    [broker.offerId],
+  );
+  const consent = (grantedBy: string | null) =>
+    t.owner.query("update authority set granted_by = $2 where offer_id = $1 and kind = 'owner_consent'", [
+      broker.offerId,
+      grantedBy,
+    ]);
+  await consent(null);
+  expect(await make.evaluate(broker.offerId)).toBe("checking");
+  await late(broker.offerId);
+  await clock.refundBrokenPromises(make.worker);
+  expect(await refunds(broker.paymentId)).toBe(0);
+
+  // The owner said yes and proved the title, so now it is the turn of staff.
+  await consent(rows[0].granted_by);
+  await t.owner.query(`update authority set checked_at = ${days(5)} where offer_id = $1 and kind = 'title'`, [
+    broker.offerId,
+  ]);
+  const other = await buy("Refund that fails", "owner");
+  await late(other.offerId);
+  await t.owner.query(`create function break_refund() returns trigger language plpgsql as $$
+    begin raise exception 'no refund today'; end $$;
+    create trigger break_refund before insert on refund for each row
+      when (new.payment_id = '${other.paymentId}') execute function break_refund()`);
+  await expect(clock.refundBrokenPromises(make.worker)).rejects.toThrow("1 plans could not be refunded");
+  await t.owner.query("drop trigger break_refund on refund");
+  expect(await refunds(broker.paymentId)).toBe(1);
+  expect(await refunds(other.paymentId)).toBe(0);
+  await clock.refundBrokenPromises(make.worker);
+  expect(await refunds(other.paymentId)).toBe(1);
+});
+
 const BROWSER = { "user-agent": "Mozilla/5.0 (Linux; Android 14)" };
 
 test("an advert is labelled, kept apart from results and never spends more than its budget", async () => {

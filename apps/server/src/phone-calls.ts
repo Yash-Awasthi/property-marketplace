@@ -58,9 +58,10 @@ async function connectPhones(db: Db, id: string, callerId: string, otherId: stri
   };
   const [caller, other] = [numberOf(callerId), numberOf(otherId)];
   const { mostSeconds } = settings.phoneCalls;
+  // The answer may be lost although the phones ring. Asked again with the same id, the supplier names that call.
   const made =
     by && caller && other
-      ? await phones.ask(connected, (signal) => by.connect({ ourId: id, caller, other, mostSeconds }, signal), 1)
+      ? await phones.ask(connected, (signal) => by.connect({ ourId: id, caller, other, mostSeconds }, signal), 2)
       : null;
   if (!made) return over(db, id, "failed", null);
   await db

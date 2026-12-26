@@ -142,6 +142,32 @@ test("the supplier is down: the call is over at once, and a number is asked back
   expect((await stateOf(id)).returned).toBe(true);
 });
 
+test("a lost answer is asked for again with the same id", async () => {
+  const { call } = await chat("Lost answer");
+  const ids: string[] = [];
+  use({
+    connect: async ({ ourId }) => {
+      ids.push(ourId);
+      if (ids.length === 1) throw new Error("no answer in time");
+      return { reference: `call-${ourId}` };
+    },
+  });
+  const { id } = (await call()).body;
+  await watchPhoneCalls(make.worker);
+  expect(ids).toEqual([id, id]);
+  expect(await stateOf(id)).toMatchObject({ over: false, state: "ringing" });
+});
+
+test("both sides need a phone", async () => {
+  const { buyer, call } = await chat("Only an email");
+  await t.owner.query(
+    `update account set email_hash = phone_hash, email_encrypted = phone_encrypted, phone_hash = null, phone_encrypted = null
+     where id = $1`,
+    [buyer.id],
+  );
+  expect((await call()).body.code).toBe("CALLS_OFF");
+});
+
 test("a call that is too long ends, and a forged message changes nothing", async () => {
   const { call } = await chat("Long talker");
   const { id } = (await call()).body;
