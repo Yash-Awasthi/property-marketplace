@@ -7,7 +7,14 @@ minimumReleaseAge: 10080
 allowBuilds:
   # Only marks the program as one that may run.
   "@ffmpeg-installer/linux-x64": true
+  "@ffmpeg-installer/linux-arm64": true
+  "@ffmpeg-installer/darwin-x64": true
+  "@ffmpeg-installer/darwin-arm64": true
+  # Makes the links between the files of PostgreSQL. Windows has none.
   "@embedded-postgres/linux-x64": true
+  "@embedded-postgres/linux-arm64": true
+  "@embedded-postgres/darwin-x64": true
+  "@embedded-postgres/darwin-arm64": true
   "@embedded-postgres/windows-x64": false
   tesseract.js: false
 
@@ -15,3 +22,6 @@ allowBuilds:
 overrides:
   vite@*: npm:@voidzero-dev/vite-plus-core@8.4.4001
   vitest@*: 5.1.2
+  # svgo asks for older ones with known weaknesses. Goes when svgo asks for these itself.
+  svgo>css-select: ^7.0.0
+  svgo>css-what: ^8.1.0
