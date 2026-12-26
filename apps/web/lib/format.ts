@@ -74,12 +74,14 @@ const SAME_IN_HINDI = new Set(["ULPIN", "RERA", "PIN", "SMS", "UPI", "GST", "Mat
 export const englishWords = (text: string): string[] =>
   (text.replace(/\S+@\S+|https?:\S+/g, "").match(/[A-Za-z]{2,}/g) ?? []).filter((word) => !SAME_IN_HINDI.has(word));
 
+/** Digits typed on a Hindi keyboard, as the server reads them. */
+export const latin = (text: string) => text.replace(/[\u0966-\u096f]/g, (digit) => String(digit.charCodeAt(0) - 0x966));
+
 /** Turns "45,00,000", "45 lakh" and "1.2 cr" into paise. */
 export function parseMoney(text: string): number | null {
-  const plain = text
+  const plain = latin(text)
     // A Hindi letter with a dot can be typed as one sign or as two. This makes them two.
     .normalize("NFC")
-    .replace(/[\u0966-\u096f]/g, (digit) => String(digit.charCodeAt(0) - 0x966))
     .replace(/[₹,\s]/g, "")
     .toLowerCase();
   const found =
