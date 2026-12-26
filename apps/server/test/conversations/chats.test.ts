@@ -409,3 +409,11 @@ test("many unread messages make one notice, without their text", async () => {
   expect(rows.map((row) => row.channel)).toEqual(["browser", "site", "sms"]);
   expect(JSON.stringify(rows)).not.toContain("private question");
 });
+
+test("messages sent by the address of the offer count with the others", async () => {
+  const buyer = await t.signIn("Writes too much");
+  await start(buyer);
+  const send = () => buyer.post(`/offers/${offerId}/conversations`, { message: text("Hello?") });
+  const statuses = (await Promise.all(Array.from({ length: 31 }, send))).map((reply) => reply.status);
+  expect(statuses.filter((status) => status === 429)).toHaveLength(2);
+});

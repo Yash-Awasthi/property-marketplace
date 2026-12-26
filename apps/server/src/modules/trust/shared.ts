@@ -4,6 +4,8 @@ import { bySystem } from "../../acting.ts";
 import { same, sha256 } from "../../crypto.ts";
 import { sql, type Trx } from "../../db.ts";
 import { AppError } from "../../errors.ts";
+import type { Person } from "../../http.ts";
+import { refuseOwnCase } from "../staff.ts";
 
 export const numberParam = z.object({ number: z.coerce.number().int().positive() });
 
@@ -38,6 +40,20 @@ export async function affectedBy(trx: Trx, type: string, id: string | null): Pro
     return row ? [row.authorId] : [];
   }
   return [];
+}
+
+/** Staff decide no report that they made, or that is about themselves, a chat of theirs or a property they sell. */
+export async function refuseOwnReport(
+  trx: Trx,
+  person: Person,
+  row: { raisedBy: string | null; subjectType: string; subjectId: string | null; conversationId: string | null },
+) {
+  const { rows } = await sql<{ id: string }>`select id from members_of(${row.conversationId}::uuid) as m(id)`.execute(
+    trx,
+  );
+  const sides = [row.raisedBy, ...rows.map(({ id }) => id), ...(await affectedBy(trx, row.subjectType, row.subjectId))];
+  if (sides.includes(person.id)) throw new AppError("NOT_ALLOWED");
+  if (row.subjectType === "property" && row.subjectId) await refuseOwnCase(trx, person, null, row.subjectId);
 }
 
 /** Cases that are themselves a second look, or lead to one. They have no report to appeal. */

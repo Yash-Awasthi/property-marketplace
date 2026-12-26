@@ -10,6 +10,15 @@ import { reason } from "./shared.ts";
 const CHECK_KIND: Record<string, string> = { rera_agent_number: "rera_agent", business_number: "business" };
 
 async function apply(trx: Trx, accountId: string, { field, value }: { field?: string; value?: string }) {
+  // The name of a deleted account stays away, and so do new checks of it.
+  const account = await trx
+    .selectFrom("account")
+    .where("id", "=", accountId)
+    .where("status", "!=", "deleted")
+    .select("id")
+    .forUpdate()
+    .executeTakeFirst();
+  if (!account) throw new AppError("WRONG_STEP");
   if (field === "name" && value) {
     await trx.updateTable("account").set({ displayName: value }).where("id", "=", accountId).execute();
     return;

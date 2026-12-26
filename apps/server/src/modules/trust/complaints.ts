@@ -12,7 +12,7 @@ import { notify } from "../../notify.ts";
 import { settings } from "../../settings.ts";
 import { restrictForWarnings } from "../../standing.ts";
 import { refuseClaimed, wasUndone } from "../staff.ts";
-import { APPEALS, affectedBy, findOwn, lockSubject, numberParam, regroup } from "./shared.ts";
+import { APPEALS, findOwn, lockSubject, numberParam, refuseOwnReport, regroup } from "./shared.ts";
 
 const hours = settings.complaint;
 const usualHours = hours.resolveDays * 24;
@@ -92,11 +92,6 @@ async function withSame(trx: Trx, person: Person, row: Awaited<ReturnType<typeof
     .execute();
   for (const other of same) await refuseClaimed(trx, person, "complaints", other.id);
   return [row, ...same];
-}
-
-async function refuseOwnReport(trx: Trx, person: Person, row: Awaited<ReturnType<typeof openCase>>) {
-  const affected = await affectedBy(trx, row.subjectType, row.subjectId);
-  if (row.raisedBy === person.id || affected.includes(person.id)) throw new AppError("NOT_ALLOWED");
 }
 
 export function complaints(app: FastifyInstance) {

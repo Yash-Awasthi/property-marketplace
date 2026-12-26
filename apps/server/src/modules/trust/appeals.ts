@@ -11,7 +11,7 @@ import { lift } from "../../standing.ts";
 import type { AfterCommit } from "../../take-down.ts";
 import { ownOffer } from "../offers.ts";
 import { askSecondPerson, refuseClaimed, undoDecision, wasUndone } from "../staff.ts";
-import { APPEALS, affectedBy, findOwn, numberParam } from "./shared.ts";
+import { APPEALS, findOwn, numberParam, refuseOwnReport } from "./shared.ts";
 
 export function appeals(app: FastifyInstance) {
   /** Whoever made a report without an account asks with its code. */
@@ -109,16 +109,19 @@ export function appeals(app: FastifyInstance) {
           "complaint.subjectType",
           "complaint.subjectId",
           "complaint.aboutDecision",
+          "complaint.conversationId",
           "complaint.raisedBy as reporterId",
           "complaintAppeal.firstReviewer",
           "complaintAppeal.raisedBy",
         ])
+        // Of two reviewers who answer at once, the second finds it decided.
+        .forUpdate("complaintAppeal")
         .executeTakeFirst();
       if (!row) throw new AppError("WRONG_STEP");
       await refuseClaimed(trx, person, "appeals", row.id);
       if (row.firstReviewer === person.id) throw new AppError("SECOND_PERSON");
-      const sides = [row.raisedBy, row.reporterId, ...(await affectedBy(trx, row.subjectType, row.subjectId))];
-      if (sides.includes(person.id)) throw new AppError("NOT_ALLOWED");
+      if (row.raisedBy === person.id) throw new AppError("NOT_ALLOWED");
+      await refuseOwnReport(trx, person, { ...row, raisedBy: row.reporterId });
       // Whoever approved a ban has decided it too.
       const approved = await trx
         .selectFrom("auditEvent")

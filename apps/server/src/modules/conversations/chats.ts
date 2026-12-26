@@ -3,7 +3,7 @@ import { z } from "zod";
 import { countContact } from "../../advert-views.ts";
 import { asAccount, lock, sql, type Trx } from "../../db.ts";
 import { AppError } from "../../errors.ts";
-import { change, idParam, type Person, signedIn } from "../../http.ts";
+import { change, idParam, limit, type Person, signedIn } from "../../http.ts";
 import { officeFor, sellsAs } from "../../office.ts";
 import { type Cursor, cursor, exactTime, page, search } from "../../pages.ts";
 import { settings } from "../../settings.ts";
@@ -66,6 +66,8 @@ export function chats(app: FastifyInstance) {
   app.post("/offers/:id/conversations", async (request, reply) => {
     const { id } = idParam.parse(request.params);
     const body = z.object({ message: messageInput }).parse(request.body);
+    // An existing chat takes the message too, so this counts with the others.
+    await limit(db, `message:${signedIn(request).id}`, settings.messagesPerMinute, 60);
     const saved = await change(request, async (trx, person) => {
       const offer = await trx
         .selectFrom("offer")

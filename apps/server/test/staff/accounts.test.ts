@@ -85,6 +85,11 @@ test("a colleague is restricted only by two administrators, and enough administr
   expect((await approve(b, second.body.id)).body.code).toBe("NOT_ALLOWED");
   expect((await restrict(a, b.id)).body.code).toBe("LAST_ADMIN");
 
+  // A ban keeps two as well, and nobody refuses a ban of their own.
+  const banB = await one.post(`/staff/accounts/${b.id}/action`, { action: "suspend", reason: "Shared their session" });
+  expect((await approve(a, banB.body.id)).body.code).toBe("LAST_ADMIN");
+  expect((await b.post(`/staff/approvals/${banB.body.id}`, { decision: "refused" })).body.code).toBe("NOT_ALLOWED");
+
   // Somebody who is no longer staff is an ordinary case again.
   const left = await make.staffMember("support", "Left us");
   const late = await restrict(a, left.id);
