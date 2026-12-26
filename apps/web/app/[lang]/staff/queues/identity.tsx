@@ -81,7 +81,7 @@ export function IdentityRow({ lang, row, myId, done }: { lang: Language; row: Ro
             : t("One person passed it. Yours is the second look.", "एक व्यक्ति ने इसे सही माना है। यह दूसरी जाँच है।")}
         </p>
       )}
-      <Paper key={row.documentId} lang={lang} id={row.documentId} />
+      <Paper key={row.documentId} lang={lang} id={row.documentId} refused={done} />
       <Field
         label={t("Ends on", "अंतिम तारीख")}
         help={

@@ -173,6 +173,10 @@ test("a visitor counts once a day, and neither robots nor the seller count", asy
   await visitor.get(`/properties/${propertyId}`);
   expect(await views()).toBe(before + 1);
   await t.client().get(`/properties/${propertyId}`);
+  // A write that fails keeps the view for the next one.
+  await t.owner.query("alter table offer_view rename to offer_view_away");
+  await expect(writeViews(t.db)).rejects.toThrow();
+  await t.owner.query("alter table offer_view_away rename to offer_view");
   expect(await views()).toBe(before + 2);
 });
 

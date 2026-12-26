@@ -3,8 +3,11 @@
  * choosing: a file is read into memory, never past the size it declares.
  */
 import { type FileHandle, open } from "node:fs/promises";
-import { inflateRawSync } from "node:zlib";
+import { promisify } from "node:util";
+import { inflateRaw } from "node:zlib";
 import { settings } from "../../settings.ts";
+
+const inflate = promisify(inflateRaw);
 
 export const MOST_FILES = 5000;
 const MOST_UNPACKED = 2 * settings.imports.archiveBytes;
@@ -109,7 +112,7 @@ async function content(file: FileHandle, entry: Entry): Promise<Buffer> {
   let data = packed;
   if (entry.method === 8) {
     try {
-      data = inflateRawSync(packed, { maxOutputLength: Math.max(1, entry.size) });
+      data = await inflate(packed, { maxOutputLength: Math.max(1, entry.size) });
     } catch {
       throw new BadArchive("damaged");
     }

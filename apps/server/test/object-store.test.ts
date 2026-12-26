@@ -118,6 +118,16 @@ test("a list longer than one page of the store is read to its end", async () => 
   fake.state.pageSize = 2;
   for (const name of ["a", "b", "c", "d", "e"]) await remote.put(`private/${name}`, Buffer.from(name));
   expect(await keys(remote)).toHaveLength(5);
+
+  for (const name of ["a", "b", "c", "d", "e"]) await remote.partAddress(`incoming/${name}`, 0, 10);
+  const left: string[] = [];
+  for await (const upload of remote.unfinished()) {
+    left.push(upload.key);
+    // As the clean-up does, while the list is still read.
+    await upload.abort();
+  }
+  expect(left).toEqual(["a", "b", "c", "d", "e"].map((name) => `incoming/${name}`));
+  expect(fake.uploads.size).toBe(0);
 });
 
 test("a signed address takes one part of the exact size for a short time", async () => {

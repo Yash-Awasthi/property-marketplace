@@ -57,9 +57,12 @@ export async function fakeStore() {
     const upload = uploads.get(id);
 
     if (request.method === "GET" && !key && query.has("uploads")) {
-      const found = [...uploads].filter(
-        ([, one]) => one.bucket === bucket && one.key.startsWith(query.get("prefix") ?? ""),
-      );
+      const after = query.get("key-marker") ?? "";
+      const all = [...uploads]
+        .filter(([, one]) => one.bucket === bucket && one.key.startsWith(query.get("prefix") ?? "") && one.key > after)
+        .sort(([, a], [, b]) => (a.key < b.key ? -1 : 1));
+      const found = all.slice(0, state.pageSize);
+      const last = all.length > found.length ? found.at(-1) : undefined;
       return xml(
         "ListMultipartUploadsResult",
         found
@@ -67,7 +70,9 @@ export async function fakeStore() {
             [tag("Key", one.key), tag("UploadId", uploadId), tag("Initiated", one.at.toISOString())].join(""),
           )
           .map((one) => `<Upload>${one}</Upload>`)
-          .join(""),
+          .join("") +
+          tag("IsTruncated", String(Boolean(last))) +
+          (last ? tag("NextKeyMarker", last[1].key) + tag("NextUploadIdMarker", last[0]) : ""),
       );
     }
     if (request.method === "GET" && !key) {

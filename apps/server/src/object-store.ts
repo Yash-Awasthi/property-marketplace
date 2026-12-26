@@ -16,6 +16,7 @@ import {
   GetObjectCommand,
   HeadObjectCommand,
   ListMultipartUploadsCommand,
+  type ListMultipartUploadsCommandOutput,
   ListObjectsV2Command,
   ListPartsCommand,
   PutObjectCommand,
@@ -361,22 +362,29 @@ export function s3Store(settings: StoreSettings): SharedStore {
     },
     async *unfinished() {
       const { client, bucket } = closed;
-      const page = await run("incoming", () =>
-        client.send(new ListMultipartUploadsCommand({ Bucket: bucket, Prefix: "incoming/" })),
-      );
-      for (const upload of page.Uploads ?? []) {
-        yield {
-          key: upload.Key!,
-          at: upload.Initiated!,
-          abort: async () => {
-            await run(upload.Key!, () =>
-              client.send(
-                new AbortMultipartUploadCommand({ Bucket: bucket, Key: upload.Key, UploadId: upload.UploadId }),
-              ),
-            );
-          },
+      let page: ListMultipartUploadsCommandOutput | undefined;
+      do {
+        const from: { KeyMarker?: string; UploadIdMarker?: string } = {
+          KeyMarker: page?.NextKeyMarker,
+          UploadIdMarker: page?.NextUploadIdMarker,
         };
-      }
+        page = await run("incoming", () =>
+          client.send(new ListMultipartUploadsCommand({ Bucket: bucket, Prefix: "incoming/", ...from })),
+        );
+        for (const upload of page.Uploads ?? []) {
+          yield {
+            key: upload.Key!,
+            at: upload.Initiated!,
+            abort: async () => {
+              await run(upload.Key!, () =>
+                client.send(
+                  new AbortMultipartUploadCommand({ Bucket: bucket, Key: upload.Key, UploadId: upload.UploadId }),
+                ),
+              );
+            },
+          };
+        }
+      } while (page.IsTruncated);
     },
   };
 }

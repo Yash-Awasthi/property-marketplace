@@ -1,6 +1,6 @@
 "use client";
 
-import { type FormEvent, useEffect, useState } from "react";
+import { type FormEvent, useEffect, useRef, useState } from "react";
 import { Field, Problem } from "@/components/forms";
 import { PrivacyNotice } from "@/components/privacy-notice";
 import ui from "@/components/ui.module.css";
@@ -55,6 +55,7 @@ export function SignIn({
   const way = CONTACT[ways.phone && ways.email ? "both" : ways.email ? "email" : "phone"];
   const [step, setStep] = useState<Step>("contact");
   const [contact, setContact] = useState("");
+  const field = useRef<HTMLInputElement>(null);
   const [code, setCode] = useState("");
   const [name, setName] = useState("");
   const [adult, setAdult] = useState(false);
@@ -72,14 +73,17 @@ export function SignIn({
 
   const ask = async (event?: FormEvent) => {
     event?.preventDefault();
-    const sent = await run(() => api<{ sent: boolean }>("/auth/codes", { method: "POST", body: { contact } }));
+    // What was typed before the scripts ran is in the field, and not always in the state yet.
+    const to = field.current?.value ?? contact;
+    const sent = await run(() => api<{ sent: boolean }>("/auth/codes", { method: "POST", body: { contact: to } }));
     if (!sent) return;
+    setContact(to);
     setCode("");
     setStep("code");
     if (development) {
-      const { text } = await api<{ text: string | null }>(`/dev/last-text?to=${encodeURIComponent(contact)}`).catch(
-        () => ({ text: null }),
-      );
+      const { text } = await api<{ text: string | null }>(`/dev/last-text?to=${encodeURIComponent(to)}`).catch(() => ({
+        text: null,
+      }));
       setTest(text);
     }
   };
@@ -122,9 +126,10 @@ export function SignIn({
             help={t("We send a one-time code. There is no password.", "हम एक बार का कोड भेजेंगे। पासवर्ड की ज़रूरत नहीं।")}
             fault={error?.fields.contact && t(...way.fault)}
           >
-            {(field) => (
+            {(props) => (
               <input
-                {...field}
+                {...props}
+                ref={field}
                 className={ui.input}
                 required
                 type={way.type}

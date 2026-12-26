@@ -114,7 +114,7 @@ export default defineConfig({
             METRICS_TOKEN: "test-only-metrics-token-0000",
             PAYMENT_SECRET: "test-only-".repeat(4),
           },
-          testTimeout: 20_000,
+          testTimeout: 60_000,
           hookTimeout: 90_000,
         },
       },

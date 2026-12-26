@@ -259,10 +259,19 @@ test("an owner who confirms a broker's sale closes the other offers", async () =
 test("a sale the owner denies leaves the others and opens a case", async () => {
   const sale = await brokerSale();
   const path = `/me/sale-reports/${sale.reportId}`;
+  const report = { category: "fraud", subjectType: "offer", subjectId: sale.offerId, description: "Asked for money" };
+  expect((await sale.owner.post("/complaints", report)).status).toBe(201);
   expect((await sale.owner.post(path, { answer: "no" })).body).toEqual({ closed: [] });
   expect(await make.statusOf(sale.other!)).toBe("live");
-  const { rows } = await t.owner.query("select raised_by from complaint where subject_id = $1", [sale.offerId]);
-  expect(rows).toEqual([{ raised_by: sale.owner.id }]);
+  const { rows } = await t.owner.query(
+    "select raised_by, category, group_id is null as head from complaint where subject_id = $1 order by number",
+    [sale.offerId],
+  );
+  // One case for staff, however many reports there are about the offer.
+  expect(rows).toEqual([
+    { raised_by: sale.owner.id, category: "fraud", head: true },
+    { raised_by: sale.owner.id, category: "wrong_details", head: false },
+  ]);
   expect((await sale.owner.post(path, { answer: "yes" })).body.code).toBe("WRONG_STEP");
 });
 
