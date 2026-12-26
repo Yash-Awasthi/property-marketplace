@@ -3,7 +3,7 @@
 import { type FormEvent, type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { type ApiError, api, onFreshCheck } from "@/lib/api";
-import { duration } from "@/lib/format";
+import { duration, latin } from "@/lib/format";
 import type { Language } from "@/lib/site";
 import { pick } from "@/lib/text";
 import ui from "./ui.module.css";
@@ -223,7 +223,7 @@ function FreshCheck({ lang, done }: { lang: Language; done: (confirmed: boolean)
                   autoComplete="one-time-code"
                   required
                   value={code}
-                  onChange={(event) => setCode(event.target.value.trim())}
+                  onChange={(event) => setCode(latin(event.target.value).trim())}
                 />
               )}
             </Field>

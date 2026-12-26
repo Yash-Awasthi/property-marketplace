@@ -6,6 +6,7 @@ import { Choices, Field, Problem, Waiting } from "@/components/forms";
 import ui from "@/components/ui.module.css";
 import { signInPath, useAction, useLoad } from "@/components/use";
 import { api, looksSignedIn } from "@/lib/api";
+import { numberOrText } from "@/lib/calculators";
 import type { Language } from "@/lib/site";
 import { pick, staffReason } from "@/lib/text";
 import { Appeal } from "../../account/sections/offer/removal";
@@ -96,7 +97,6 @@ function Form({
   const [fromYear, setFromYear] = useState(String(review?.fromYear ?? ""));
   const [toYear, setToYear] = useState(String(review?.toYear ?? ""));
   const { busy, error, run } = useAction();
-  const number = (value: string) => (value ? Number(value) : null);
 
   const send = async (event: FormEvent) => {
     event.preventDefault();
@@ -104,11 +104,11 @@ function Form({
       api(path, {
         method: "PUT",
         body: {
-          ...Object.fromEntries(Object.entries(ratings).map(([key, value]) => [key, number(value)])),
+          ...Object.fromEntries(Object.entries(ratings).map(([key, value]) => [key, numberOrText(value)])),
           body,
           lives,
-          fromYear: number(fromYear),
-          toYear: lives === "before" ? number(toYear) : null,
+          fromYear: numberOrText(fromYear),
+          toYear: lives === "before" ? numberOrText(toYear) : null,
         },
       }),
     );

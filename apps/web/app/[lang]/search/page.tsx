@@ -6,6 +6,7 @@ import { Page } from "@/components/page";
 import { PropertyCard } from "@/components/property-card";
 import ui from "@/components/ui.module.css";
 import { ApiError } from "@/lib/api";
+import { numberOrText } from "@/lib/calculators";
 import { COPY } from "@/lib/copy";
 import { type FieldProblem, fieldText } from "@/lib/field-text";
 import { parseMoney, priceRange } from "@/lib/format";
@@ -144,6 +145,9 @@ async function read(raw: Raw, lang: Language) {
       faults[key] = t("Write an amount, like 20 lakh or 25,000", "राशि लिखें, जैसे 20 लाख या 25,000");
       delete asked[key];
     } else asked[key] = String(paise);
+  }
+  for (const key of ["minArea", "maxArea"] as const) {
+    if (asked[key]) asked[key] = String(numberOrText(asked[key]));
   }
   if (one("after") && one("after") !== "0") asked.after = one("after");
   return { chosen, asked, faults, typed, places, others, text: one };

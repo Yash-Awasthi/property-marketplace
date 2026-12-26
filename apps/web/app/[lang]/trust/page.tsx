@@ -3,13 +3,14 @@ import { notFound } from "next/navigation";
 import { Page } from "@/components/page";
 import ui from "@/components/ui.module.css";
 import { month } from "@/lib/format";
+import { pageData } from "@/lib/page-data";
 import { loadOrNull } from "@/lib/server-api";
 import { isLanguage } from "@/lib/site";
 import { type Pick, pick } from "@/lib/text";
 
 export async function generateMetadata({ params }: PageProps<"/[lang]/trust">): Promise<Metadata> {
   const { lang } = await params;
-  return isLanguage(lang) ? { title: pick(lang)("Trust report", "भरोसा रिपोर्ट") } : {};
+  return isLanguage(lang) ? pageData({ lang, path: "/trust", title: pick(lang)("Trust report", "भरोसा रिपोर्ट") }) : {};
 }
 
 interface Report {

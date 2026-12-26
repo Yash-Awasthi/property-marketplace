@@ -618,7 +618,7 @@ export function ListForm({ lang }: { lang: Language }) {
                 {matches.items.map((item) => (
                   <li key={item.id}>
                     <p>
-                      {item.typedAddress}, {area(item.areaSqft, lang)}
+                      {item.typedAddress}, {area(item.areaSqft, lang, form.type === "farmland")}
                       {item.metres !== undefined && t(`, ${item.metres} m away`, `, ${item.metres} मी. दूर`)}
                     </p>
                     <button
