@@ -12,6 +12,9 @@ export interface Task {
 
 /** After a failure a rare task comes again sooner than its usual time. */
 const RETRY = 300;
+/** Tasks this rare may take long. They leave places free, so that notices and calls never wait for them. */
+const RARE = 3600;
+const KEPT_FREE = 2;
 
 interface Last {
   name: string;
@@ -65,6 +68,11 @@ async function runOnce(db: Db, task: Task, mark: string): Promise<void> {
  */
 export function schedule(db: Db, tasks: readonly Task[], together = 4) {
   const running = new Map<string, Promise<void>>();
+  const rare = new Set(tasks.filter((task) => task.every >= RARE).map((task) => task.name));
+  const placesFor = (task: Task) =>
+    rare.has(task.name)
+      ? Math.max(1, together - KEPT_FREE) - [...running.keys()].filter((name) => rare.has(name)).length
+      : together - running.size;
   let looking = false;
 
   async function look(): Promise<void> {
@@ -78,7 +86,8 @@ export function schedule(db: Db, tasks: readonly Task[], together = 4) {
       const last = new Map(rows.map((row) => [row.name, row]));
       for (const task of tasks) {
         if (running.size >= together) break;
-        if (running.has(task.name) || task.on?.() === false || !isDue(task, last.get(task.name))) continue;
+        if (placesFor(task) <= 0 || running.has(task.name)) continue;
+        if (task.on?.() === false || !isDue(task, last.get(task.name))) continue;
         const mark = await claim(db, task, last.get(task.name)?.mark ?? null);
         if (!mark) continue;
         const work = runOnce(db, task, mark)
