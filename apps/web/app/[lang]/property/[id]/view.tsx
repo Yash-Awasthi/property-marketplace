@@ -135,7 +135,11 @@ export function PropertyView({ property, lang, history = null, distances = null 
                 <Share
                   lang={lang}
                   title={titleOf(property, lang)}
-                  text={[titleOf(property, lang), area(property.areaSqft, lang, isLand(property.type)), prices[0]?.text]
+                  text={[
+                    titleOf(property, lang),
+                    area(property.areaSqft, lang, property.type === "farmland"),
+                    prices[0]?.text,
+                  ]
                     .filter(Boolean)
                     .join(", ")}
                 />

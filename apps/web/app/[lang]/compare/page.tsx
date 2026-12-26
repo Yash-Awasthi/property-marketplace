@@ -9,7 +9,7 @@ import { area, day, priceRange } from "@/lib/format";
 import { propertyPath } from "@/lib/paths";
 import { loadOrNull } from "@/lib/server-api";
 import { isLanguage } from "@/lib/site";
-import { factName, factValue, pick, typeName } from "@/lib/text";
+import { factName, factText, pick, typeName } from "@/lib/text";
 import type { CompareCard } from "@/lib/types";
 import { Remove } from "./remove";
 
@@ -88,7 +88,7 @@ export default async function ComparePage({ params, searchParams }: PageProps<"/
                       [
                         factName(lang, key),
                         (item: CompareCard) =>
-                          item.details[key] === undefined ? unknown : factValue(lang, String(item.details[key])),
+                          item.details[key] === undefined ? unknown : factText(lang, key, item.details[key]),
                       ] as const,
                   ),
                 ] as (readonly [string, (item: CompareCard) => React.ReactNode])[]

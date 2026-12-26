@@ -120,7 +120,6 @@ const en = {
       "Photos, and any video, 360 views or 3D models",
     ],
   },
-  notFound: { heading: "This page does not exist", back: "Go to the first page" },
 };
 
 export type Copy = typeof en;
@@ -244,7 +243,6 @@ const hi: Copy = {
       "फ़ोटो, और वीडियो, 360 व्यू या 3D मॉडल, यदि हों",
     ],
   },
-  notFound: { heading: "यह पेज मौजूद नहीं है", back: "पहले पेज पर जाएँ" },
 };
 
 export const COPY: Record<Language, Copy> = { en, hi };

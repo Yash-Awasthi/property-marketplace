@@ -88,7 +88,7 @@ export default async function Seller({ params }: PageProps<"/[lang]/seller/[id]"
             <li key={offer.id}>
               <a href={`/${lang}/property/${offer.propertyId}`}>
                 <strong>{priceRange(offer.pricePaise, offer.pricePaise, lang, offer.intent === "rent")}</strong>,{" "}
-                {typeName(lang, offer.type)}, {area(offer.areaSqft, lang)}
+                {typeName(lang, offer.type)}, {area(offer.areaSqft, lang, offer.type === "farmland")}
               </a>
               <p className={ui.help}>{offer.typedAddress}</p>
               <p className={ui.help}>

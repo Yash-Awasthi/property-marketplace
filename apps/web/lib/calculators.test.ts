@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { AREA_UNITS, type AreaUnit, buyingCost, convertArea, loan, readNumber } from "./calculators";
+import { AREA_UNITS, type AreaUnit, buyingCost, convertArea, loan, numberOrText, readNumber } from "./calculators";
 
 test("a loan with no interest is split evenly and ends at zero", () => {
   const result = loan(1_000_000, 0, 1)!;
@@ -62,4 +62,14 @@ test("typed numbers", () => {
   expect(readNumber("1,200.5")).toBe(1200.5);
   expect(readNumber("१,२००")).toBe(1200);
   for (const text of ["", "-3", "1e5", "abc", "1.2.3"]) expect(readNumber(text)).toBeNull();
+});
+
+test("a typed number that cannot be read is never dropped", () => {
+  expect([" ", "2015", "\u0968\u0966\u0967\u096b", "1,200", "about 2015"].map(numberOrText)).toEqual([
+    null,
+    2015,
+    2015,
+    1200,
+    "about 2015",
+  ]);
 });

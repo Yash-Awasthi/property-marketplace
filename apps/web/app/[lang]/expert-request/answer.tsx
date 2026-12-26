@@ -88,7 +88,8 @@ export function ExpertRequest({ lang }: { lang: Language }) {
           <div>
             <dt>{t("Property", "संपत्ति")}</dt>
             <dd>
-              {typeName(lang, facts.property.type)}, {area(facts.property.areaSqft, lang)},{" "}
+              {typeName(lang, facts.property.type)},{" "}
+              {area(facts.property.areaSqft, lang, facts.property.type === "farmland")},{" "}
               {(lang === "hi" && facts.property.localityHi) || facts.property.locality},{" "}
               {(lang === "hi" && facts.property.districtHi) || facts.property.district}
             </dd>
