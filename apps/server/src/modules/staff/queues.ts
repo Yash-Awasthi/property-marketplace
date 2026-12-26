@@ -6,7 +6,7 @@ import { asAccount, now, sql, type Trx } from "../../db.ts";
 import type { RoleName } from "../../db-types.ts";
 import { AppError } from "../../errors.ts";
 import { change, type Person, staff } from "../../http.ts";
-import { activeClaim, claimCase, claimedByOther } from "./shared.ts";
+import { aboutReader, activeClaim, claimCase, claimedByOther } from "./shared.ts";
 
 /**
  * Every row of a queue names its case, which is what is claimed. The queue is read by
@@ -302,6 +302,7 @@ const QUEUES: Record<string, Queue> = {
         // Reports about one thing are one case: the first one due.
         .where("groupId", "is", null)
         .where("resolvedAt", "is", null)
+        .where(sql<boolean>`not ${aboutReader}`)
         .select([
           "number",
           "category",
@@ -327,6 +328,7 @@ const QUEUES: Record<string, Queue> = {
         .selectFrom("complaintAppeal")
         .innerJoin("complaint", "complaint.id", "complaintAppeal.complaintId")
         .where("complaintAppeal.decidedAt", "is", null)
+        .where(sql<boolean>`not ${aboutReader}`)
         .select([
           "complaint.number",
           "complaint.category",

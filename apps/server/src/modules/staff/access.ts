@@ -7,6 +7,7 @@ import { change, idParam, staff } from "../../http.ts";
 import { notify } from "../../notify.ts";
 import { recordSecurity } from "../../security.ts";
 import { settings } from "../../settings.ts";
+import { refuseAboutReader } from "./shared.ts";
 
 export function access(app: FastifyInstance) {
   const { db } = app;
@@ -32,6 +33,7 @@ export function access(app: FastifyInstance) {
     const saved = await change(request, async (trx, person) => {
       // Without a number the database looks for a waiting check of this paper.
       const complaint = body.complaint && (await idOf(trx, "complaint", body.complaint));
+      if (complaint) await refuseAboutReader(trx, complaint);
       const order = !complaint && body.order && (await idOf(trx, "legalOrder", body.order));
       const row = await trx
         .insertInto("staffAccess")

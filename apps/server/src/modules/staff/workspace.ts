@@ -10,7 +10,7 @@ import { sellerChanged } from "../../public-change.ts";
 import { BY_STAFF, evaluateOffer, setStatus } from "../../publishing.ts";
 import { rulesFor } from "../../state-rules.ts";
 import { type AfterCommit, bringBackMedia, hideMedia, removeMedia } from "../../take-down.ts";
-import { refuseOwnCase } from "./shared.ts";
+import { aboutReader, refuseOwnCase } from "./shared.ts";
 
 /** The website has the words for each, and the person concerned reads them. */
 const CODES = [
@@ -251,6 +251,7 @@ async function workspaceOf(trx: Trx, id: string) {
   const complaints = await trx
     .selectFrom("complaint")
     .where("subjectId", "=", among([...things, ...sellers]))
+    .where(sql<boolean>`not ${aboutReader}`)
     .select([
       "id",
       "number",
