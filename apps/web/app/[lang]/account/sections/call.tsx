@@ -1,6 +1,6 @@
 "use client";
 
-import { type RefObject, useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Problem } from "@/components/forms";
 import ui from "@/components/ui.module.css";
 import { useAction, useLoad } from "@/components/use";
@@ -10,8 +10,6 @@ import type { Language } from "@/lib/site";
 import { pick } from "@/lib/text";
 import type { Conversation } from "@/lib/types";
 import styles from "./call.module.css";
-
-export type CallEvent = LiveMessage;
 
 interface Buttons {
   lang: Language;
@@ -59,9 +57,6 @@ interface Props {
   conversationId: string;
   otherName: string;
   canCall: boolean;
-  myId?: string;
-  events?: RefObject<(event: CallEvent) => void>;
-  send?: (event: object) => boolean;
 }
 
 /** The call buttons of a chat. */
@@ -241,6 +236,7 @@ export function CallWindow({ lang }: { lang: Language }) {
     stop(s.stream);
     s.peer?.close();
     setCall(null);
+    setNote("");
     setLink("connecting");
     setSilent(false);
     setRecording(false);
@@ -694,10 +690,13 @@ export function CallWindow({ lang }: { lang: Language }) {
   const agree = (value: boolean) =>
     run(async () => {
       if (!call) return;
+      const s = session.current;
       const reply = await api<{ recording: boolean }>(`/calls/${call.id}/recording-consent`, {
         method: "PUT",
         body: { agree: value },
       });
+      // The call can end before the answer comes, and the next one starts without a yes.
+      if (s !== session.current) return;
       setAgreed(value);
       setRecording(reply.recording);
     });

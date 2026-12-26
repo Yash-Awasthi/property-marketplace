@@ -50,7 +50,7 @@ export function Experts({ lang }: SectionProps) {
         )}
       </p>
       <div className={ui.section}>
-        {!data && <Waiting error={error} lang={lang} retry={reload} />}
+        {(!data || error) && <Waiting error={error} lang={lang} retry={reload} />}
         {data && data.states.length === 0 && <p>{t("Nobody is listed yet.", "अभी सूची में कोई नहीं है।")}</p>}
         {data && data.states.length > 0 && (
           <Field label={t("State", "राज्य")}>
@@ -66,11 +66,11 @@ export function Experts({ lang }: SectionProps) {
           </Field>
         )}
         <ul className={ui.items}>
-          {experts.shown.map((expert) => (
+          {(error ? [] : experts.shown).map((expert) => (
             <ExpertRow key={expert.id} lang={lang} expert={expert} onAsked={mine.reload} />
           ))}
         </ul>
-        {experts.more}
+        {!error && experts.more}
       </div>
       <section className={ui.section}>
         <h2>{t("Your requests", "आपके अनुरोध")}</h2>
