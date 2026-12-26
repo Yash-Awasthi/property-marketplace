@@ -287,6 +287,8 @@ test("the facts of the first proven seller win, and what a second one says goes 
   expect(rows).toEqual([{ proposed: { areaSqft: 4000 }, by: second.id }]);
 });
 
+/** Letters only. Digits by chance can look like a phone number, which keeps a listing from the public. */
+const ownName = () => crypto.randomUUID().replace(/\d/g, (digit) => "ghjkmnpqrs"[Number(digit)]!);
 /** A flat with a building of its own, so that it matches no other. */
 const flatOf = async (more: object = {}) => ({
   type: "flat",
@@ -296,7 +298,7 @@ const flatOf = async (more: object = {}) => ({
   locationFrom: "map",
   area: { value: 1100, unit: "sqft" },
   bedrooms: 2,
-  identity: { building: `Private ${crypto.randomUUID()}`, tower: "C", floor: "7", unit: "7031" },
+  identity: { building: `Private ${ownName()}`, tower: "C", floor: "7", unit: "7031" },
   ...more,
 });
 const centreOf = async () => {
