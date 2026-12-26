@@ -55,8 +55,16 @@ export function Status({ lang, offer }: { lang: Language; offer: OwnOffer }) {
           {byStaff && <Appeal lang={lang} path={`/decisions/${offer.id}/appeal`} />}
         </div>
       )}
-      {["draft", "closed", "expired"].includes(offer.status) && reason && (
+      {["draft", "closed", "expired"].includes(offer.status) && reason && reason !== offer.staffHold && (
         <p className={`${ui.note} ${ui.section}`}>{why(lang, reason)}</p>
+      )}
+      {["draft", "closed", "expired"].includes(offer.status) && offer.staffHold && (
+        <div className={`${ui.note} ${ui.section}`}>
+          <p>
+            {t("Our staff paused it:", "हमारे कर्मचारी ने रोका है:")} {why(lang, offer.staffHold)}
+          </p>
+          <Appeal lang={lang} path={`/decisions/${offer.id}/appeal`} />
+        </div>
       )}
     </>
   );
@@ -116,7 +124,7 @@ export function Submit({
       <button
         type="button"
         className={ui.button}
-        disabled={busy || offer.missing.length > 0}
+        disabled={busy || offer.missing.length > 0 || offer.staffHold !== null}
         onClick={() => act("submit")}
       >
         {t("Send for checks", "जाँच के लिए भेजें")}
@@ -172,7 +180,7 @@ export function Availability({
 }) {
   const t = pick(lang);
   // What staff paused, only staff bring back.
-  const confirmable = ["live", "paused"].includes(offer.status) && !offer.closedReason?.startsWith("staff:");
+  const confirmable = ["live", "paused"].includes(offer.status) && !offer.staffHold;
   return (
     <section className={ui.section}>
       <h2>{t("Is it still available?", "क्या यह अभी उपलब्ध है?")}</h2>
@@ -207,7 +215,7 @@ export function Availability({
             </button>
           </>
         )}
-        {(offer.status === "closed" || offer.status === "expired") && (
+        {(offer.status === "closed" || offer.status === "expired") && !offer.staffHold && (
           <button type="button" className={ui.button} disabled={busy} onClick={() => act("reopen")}>
             {t("Open it again", "फिर खोलें")}
           </button>

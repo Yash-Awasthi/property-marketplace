@@ -220,6 +220,8 @@ export interface OwnOffer {
   description: string;
   tribalLand: string | null;
   closedReason: string | null;
+  /** Why staff paused it. It stays when the seller closes the offer meanwhile. */
+  staffHold: string | null;
   availabilityConfirmedAt: string | null;
   checks: { kind: string; result: string; reason: string | null }[];
   media: (MediaItem & { state: string; bytes: number; uploadedBytes: number; rejectedReason: string | null })[];

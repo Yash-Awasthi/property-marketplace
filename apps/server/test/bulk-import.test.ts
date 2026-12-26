@@ -1,5 +1,6 @@
 import { deflateRawSync } from "node:zlib";
 import { afterAll, beforeAll, expect, test } from "vitest";
+import { replace } from "../src/files.ts";
 import { runImports } from "../src/modules/bulk-import.ts";
 import { processMedia } from "../src/processing.ts";
 import { settings } from "../src/settings.ts";
@@ -514,6 +515,18 @@ test("a place of a common name is found by its district", async () => {
   const sent = await send(who, csv([await home({ place: "Rampur", district: "District 25" })]));
   const [row] = (await seen(who, sent.body.id)).rows;
   expect(row.problems.map((problem: { field: string }) => problem.field)).not.toContain("property.localityId");
+});
+
+test("a row whose picture left the archive after the check is refused, and the next one goes on", async () => {
+  const who = await t.signIn("Archive changed");
+  const { id } = (await send(who, csv([await home({ pictures: "front.jpg" }), await home()]))).body;
+  await sendArchive(who, id, zip([{ name: "front.jpg", data: await picture() }]));
+  await replace(`incoming/${id}`, zip([{ name: "other.jpg", data: await picture() }]));
+  await start(who, id);
+  await run();
+  const { rows } = await seen(who, id);
+  expect(rows.map((row: { state: string }) => row.state)).toEqual(["refused", "made"]);
+  expect(rows[0].problems[0]).toMatchObject({ field: "pictures", code: "archive" });
 });
 
 test("a second word that the archive is complete changes nothing once the file runs", async () => {

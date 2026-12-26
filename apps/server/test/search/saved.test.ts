@@ -184,7 +184,7 @@ test("a lower rent of a saved property is told while it is also for sale", async
   const told = async () => {
     await tellSavedChanges(make.worker);
     const { rows } = await t.owner.query(
-      "delete from notification where account_id = $1 and template in ('saved_cheaper', 'saved_back') and channel = 'site' returning template",
+      "delete from notification where account_id = $1 and template in ('saved_cheaper', 'saved_back', 'saved_added') and channel = 'site' returning template",
       [buyer.id],
     );
     // One notice a day for each kind, so the others of the same day are taken away too.
@@ -215,4 +215,10 @@ test("a lower rent of a saved property is told while it is also for sale", async
   expect(await known()).toEqual({ known_state: "rent", low: 18_000_00 });
   await price(rent.offerId, 15_000_00);
   expect(await told()).toEqual(["saved_cheaper"]);
+
+  // A sale beside the rent is news once.
+  await t.owner.query("update offer set status = 'live', updated_at = now() where id = $1", [sale.offerId]);
+  expect(await told()).toEqual(["saved_added"]);
+  expect(await told()).toEqual([]);
+  expect(await known()).toEqual({ known_state: "sale,rent:1500000", low: 40_00_000_00 });
 });

@@ -80,6 +80,9 @@ export async function tellSavedChanges(db: Db): Promise<void> {
     const back = row.knownState === "gone" && (sale !== null || rent !== null);
     const lower = (now: number | null, before: number | null) => now !== null && before !== null && now < before;
     const cheaper = lower(sale, knownSale) || lower(rent, knownRent);
+    const added =
+      (knownSale === null && knownRent !== null && sale !== null) ||
+      (knownRent === null && knownSale !== null && rent !== null);
     await db.transaction().execute(async (trx) => {
       const mine = await trx
         .updateTable("savedProperty")
@@ -90,10 +93,11 @@ export async function tellSavedChanges(db: Db): Promise<void> {
         .where(sql<boolean>`known_low_paise is not distinct from ${row.knownLowPaise}::bigint`)
         .returning("propertyId")
         .executeTakeFirst();
-      if (!mine || !row.tells || !(back || cheaper)) return;
+      if (!mine || !row.tells || !(back || cheaper || added)) return;
       const day = new Date().toISOString().slice(0, 10);
-      const template = back ? "saved_back" : "saved_cheaper";
-      await notify(trx, accountId, "alerts", template, `${template}:${propertyId}:${day}`, { propertyId });
+      for (const template of [back && "saved_back", cheaper && "saved_cheaper", added && "saved_added"] as const)
+        if (template)
+          await notify(trx, accountId, "alerts", template, `${template}:${propertyId}:${day}`, { propertyId });
     });
   }
 }

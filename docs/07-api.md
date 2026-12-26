@@ -245,7 +245,7 @@ Status: draft 2, 24 December 2026. Matches the code in `apps/server/src/modules`
 | POST `/documents` | Signed in | Start the upload of a private paper |
 | GET `/me/documents` | Signed in | Own papers and their state |
 | GET `/me/verifications` | Signed in | Own checks |
-| POST `/me/verifications` | Signed in | Ask for a check of identity or registration, with a paper |
+| POST `/me/verifications` | Signed in | Ask for a check of identity or registration, with a paper. A corrected number opens a new check, and the passed one keeps its own |
 | DELETE `/media/{id}` | Signed in | Remove a photo or file |
 | PATCH `/media/{id}` | Signed in | Change its label, or say that it was edited |
 | PUT `/offers/{id}/media/order` | Signed in | Put the photos in order |
@@ -432,7 +432,7 @@ Status: draft 2, 24 December 2026. Matches the code in `apps/server/src/modules`
 | POST `/staff/merges/{id}/undo` | Reviewer | Take joined properties apart, with a second person |
 | GET `/staff/merges` | Reviewer | Joined properties |
 | POST `/staff/offers/{id}/action` | Reviewer | Pause, resume or remove an offer |
-| POST `/staff/offers/{id}/decision` | Reviewer | Decide one check of an offer, or remove it |
+| POST `/staff/offers/{id}/decision` | Reviewer | Decide one check of an offer, or remove it. A check needs the `mark` of its queue row, and an old mark is refused with `CHANGED` |
 | POST `/staff/offers/{id}/own-property` | Reviewer | Give an offer a property of its own, with a second person |
 | POST `/staff/papers/{id}/decision` | Reviewer | Pass or refuse a paper of the checklist |
 | POST `/staff/papers/{id}/revoke` | Reviewer | Withdraw a passed one |

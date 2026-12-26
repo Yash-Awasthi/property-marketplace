@@ -28,7 +28,7 @@ interface Candidate {
   id: string;
   typedAddress: string;
   areaSqft: number;
-  metres: number;
+  metres?: number;
 }
 interface RowProblem extends FieldProblem {
   field: string;
@@ -386,8 +386,8 @@ function Match({
       {candidates.map((candidate) => (
         <div key={candidate.id} className={`${ui.row} ${ui.between}`}>
           <span>
-            {candidate.typedAddress}, {candidate.areaSqft.toLocaleString("en-IN")} {t("sq ft", "वर्ग फ़ुट")},{" "}
-            {t(`${candidate.metres} m away`, `${candidate.metres} मीटर दूर`)}
+            {candidate.typedAddress}, {candidate.areaSqft.toLocaleString("en-IN")} {t("sq ft", "वर्ग फ़ुट")}
+            {candidate.metres !== undefined && t(`, ${candidate.metres} m away`, `, ${candidate.metres} मीटर दूर`)}
           </span>
           <button
             type="button"
