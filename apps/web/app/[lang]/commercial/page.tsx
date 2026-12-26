@@ -1,10 +1,9 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Page } from "@/components/page";
-import { PropertyCard } from "@/components/property-card";
+import { cardOf, PropertyCard } from "@/components/property-card";
 import ui from "@/components/ui.module.css";
 import { pageData } from "@/lib/page-data";
-import { propertyPath } from "@/lib/paths";
 import { load } from "@/lib/server-api";
 import { isLanguage, type Language } from "@/lib/site";
 import { pick } from "@/lib/text";
@@ -24,24 +23,7 @@ function Listings({ lang, data, rent }: { lang: Language; data: SearchReply | nu
   return (
     <div className={styles.list}>
       {data.items.map((item) => (
-        <PropertyCard
-          layout="tile"
-          key={item.id}
-          lang={lang}
-          href={propertyPath(lang, item)}
-          type={item.type}
-          address={item.typedAddress}
-          place={(lang === "hi" && item.nameHi) || item.nameEn}
-          areaSqft={item.areaSqft}
-          bedrooms={item.bedrooms}
-          prices={[{ low: item.low, high: item.high, rent }]}
-          sellers={item.sellers}
-          confirmed={item.confirmed}
-          frozen={item.frozen}
-          photo={item.photo}
-          photos={item.photos}
-          photoCount={item.photoCount}
-        />
+        <PropertyCard layout="tile" key={item.id} {...cardOf(lang, item, rent)} />
       ))}
     </div>
   );

@@ -3,11 +3,11 @@ import { notFound, permanentRedirect } from "next/navigation";
 import { cache } from "react";
 import { JsonLd } from "@/components/json-ld";
 import { Page } from "@/components/page";
-import { PropertyCard } from "@/components/property-card";
+import { cardOf, PropertyCard } from "@/components/property-card";
 import ui from "@/components/ui.module.css";
 import { distance, money, month, priceRange } from "@/lib/format";
 import { pageData, pageUrl } from "@/lib/page-data";
-import { idAtEnd, kindFor, placeHeading, placeKind, placeName, placePath, propertyPath } from "@/lib/paths";
+import { idAtEnd, kindFor, placeHeading, placeKind, placeName, placePath } from "@/lib/paths";
 import { load, loadOrNull } from "@/lib/server-api";
 import { isLanguage, type Language } from "@/lib/site";
 import { pick } from "@/lib/text";
@@ -111,24 +111,7 @@ export default async function PlacePage({ params }: PageProps<"/[lang]/in/[...pl
       {list && list.items.length > 0 && (
         <div className={styles.results}>
           {list.items.map((item, at) => (
-            <PropertyCard
-              key={item.id}
-              lang={lang}
-              href={propertyPath(lang, item)}
-              type={item.type}
-              address={item.typedAddress}
-              place={named(item)}
-              areaSqft={item.areaSqft}
-              bedrooms={item.bedrooms}
-              prices={[{ low: item.low, high: item.high, rent: intent === "rent" }]}
-              sellers={item.sellers}
-              confirmed={item.confirmed}
-              frozen={item.frozen}
-              photo={item.photo}
-              photos={item.photos}
-              photoCount={item.photoCount}
-              first={at === 0}
-            />
+            <PropertyCard key={item.id} {...cardOf(lang, item, intent === "rent")} first={at === 0} />
           ))}
         </div>
       )}
