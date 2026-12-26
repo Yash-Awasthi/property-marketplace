@@ -1,4 +1,4 @@
-import { PropertyCard } from "@/components/property-card";
+import { cardOf, PropertyCard } from "@/components/property-card";
 import { projectTitle } from "@/lib/copy";
 import { money, month } from "@/lib/format";
 import { propertyPath } from "@/lib/paths";
@@ -18,23 +18,7 @@ export async function HomeSections({ lang }: { lang: Language }) {
     <ul className={styles.tiles}>
       {items.map((item) => (
         <li key={`${item.id}-${item.rent}`}>
-          <PropertyCard
-            layout="tile"
-            lang={lang}
-            href={propertyPath(lang, item)}
-            type={item.type}
-            address={item.typedAddress}
-            place={place(item)}
-            areaSqft={item.areaSqft}
-            bedrooms={item.bedrooms}
-            prices={[{ low: item.low, high: item.high, rent: item.rent ?? rent }]}
-            sellers={item.sellers}
-            confirmed={item.confirmed}
-            frozen={item.frozen}
-            photo={item.photo}
-            photos={item.photos}
-            photoCount={item.photoCount}
-          />
+          <PropertyCard layout="tile" {...cardOf(lang, item, item.rent ?? rent)} />
         </li>
       ))}
     </ul>

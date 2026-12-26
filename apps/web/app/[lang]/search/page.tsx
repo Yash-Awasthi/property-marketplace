@@ -3,7 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import type { ReactNode } from "react";
 import { AdvertLine } from "@/components/advert";
 import { Page } from "@/components/page";
-import { PropertyCard } from "@/components/property-card";
+import { cardOf, PropertyCard } from "@/components/property-card";
 import ui from "@/components/ui.module.css";
 import { ApiError } from "@/lib/api";
 import { numberOrText } from "@/lib/calculators";
@@ -11,7 +11,6 @@ import { COPY } from "@/lib/copy";
 import { type FieldProblem, fieldText } from "@/lib/field-text";
 import { parseMoney, priceRange } from "@/lib/format";
 import { pageData } from "@/lib/page-data";
-import { propertyPath } from "@/lib/paths";
 import { load, loadOrNull } from "@/lib/server-api";
 import { isLanguage, type Language, SITE_CENTER } from "@/lib/site";
 import { factValue, pick, ROLES, roleName, TYPES, typeChoices, typeName } from "@/lib/text";
@@ -689,23 +688,7 @@ export default async function Search({ params, searchParams }: PageProps<"/[lang
               <div className={styles.results}>
                 {reply.items.map((item, index) => (
                   <div key={item.id}>
-                    <PropertyCard
-                      lang={lang}
-                      href={propertyPath(lang, item)}
-                      type={item.type}
-                      address={item.typedAddress}
-                      place={(lang === "hi" && item.nameHi) || item.nameEn}
-                      areaSqft={item.areaSqft}
-                      bedrooms={item.bedrooms}
-                      prices={[{ low: item.low, high: item.high, rent }]}
-                      sellers={item.sellers}
-                      confirmed={item.confirmed}
-                      frozen={item.frozen}
-                      photo={item.photo}
-                      photos={item.photos}
-                      photoCount={item.photoCount}
-                      first={index === 0}
-                    />
+                    <PropertyCard {...cardOf(lang, item, rent)} first={index === 0} />
                     {(item.allSellers > item.sellers || item.allLow !== item.low || item.allHigh !== item.high) && (
                       <p className={styles.note}>
                         {t(

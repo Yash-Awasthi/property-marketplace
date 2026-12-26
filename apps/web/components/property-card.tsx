@@ -1,8 +1,8 @@
 import { area, day, money, priceRange } from "@/lib/format";
-import { homeName } from "@/lib/paths";
+import { homeName, propertyPath } from "@/lib/paths";
 import type { Language } from "@/lib/site";
 import { pick } from "@/lib/text";
-import type { Variant } from "@/lib/types";
+import type { Card, Variant } from "@/lib/types";
 import styles from "./property-card.module.css";
 
 interface Props {
@@ -26,6 +26,24 @@ interface Props {
   /** Only adverts have this. */
   mark?: string;
 }
+
+/** What a card shows of a property from a list of the API. */
+export const cardOf = (lang: Language, item: Card & { district?: string }, rent: boolean): Props => ({
+  lang,
+  href: propertyPath(lang, item),
+  type: item.type,
+  address: item.typedAddress,
+  place: (lang === "hi" && item.nameHi) || item.nameEn,
+  areaSqft: item.areaSqft,
+  bedrooms: item.bedrooms,
+  prices: [{ low: item.low, high: item.high, rent }],
+  sellers: item.sellers,
+  confirmed: item.confirmed,
+  frozen: item.frozen,
+  photo: item.photo,
+  photos: item.photos,
+  photoCount: item.photoCount,
+});
 
 export function PropertyCard(props: Props) {
   const { lang, sellers, prices, layout = "row" } = props;
