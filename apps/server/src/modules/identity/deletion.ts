@@ -2,6 +2,7 @@ import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { hideAccount } from "../../account-end.ts";
 import { sql, type Trx } from "../../db.ts";
+import { env } from "../../env.ts";
 import { AppError } from "../../errors.ts";
 import { change, limit, requireFresh, signedIn } from "../../http.ts";
 import { notify } from "../../notify.ts";
@@ -56,7 +57,11 @@ async function checkCorrection(trx: Trx, accountId: string, field: (typeof FIELD
 export function deletion(app: FastifyInstance) {
   app.post("/me/data-requests", async (request, reply) => {
     const body = asked.parse(request.body);
-    if (body.kind === "delete") requireFresh(request);
+    if (body.kind === "delete") {
+      const { roles, withPasskey } = requireFresh(request);
+      const works = roles.some((role) => role !== "member");
+      if (works && env.STAFF_PASSKEY === "on" && !withPasskey) throw new AppError("PASSKEY_NEEDED");
+    }
     let files: AfterCommit | undefined;
     if (body.kind === "correct" || body.kind === "nominate") {
       await limit(app.db, `data-request:${signedIn(request).id}`, FOR_STAFF_PER_DAY, 86_400);

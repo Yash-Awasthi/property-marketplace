@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { asRequest, asSystem } from "../src/acting.ts";
-import { asAccount, type Db, sql } from "../src/db.ts";
+import { asAccount, type Db, sql, type Trx } from "../src/db.ts";
 import { startTest, type Test } from "./help.ts";
 import { fillTables, STAFF, STRANGER, tablesByKind, VICTIM } from "./row-rules.ts";
 
@@ -94,4 +94,16 @@ test("a query that fails leaves nothing behind for the next one on its connectio
   await expect(failing).rejects.toThrow("division by zero");
   const next = await Promise.all(Array.from({ length: 25 }, () => told(t.db)));
   for (const row of next) expect(row).toEqual({ id: null, system: false });
+});
+
+test("a person cannot give themself the answer of a check, and the program can", async () => {
+  const person = await t.signIn("Would pass");
+  const { rows } = await t.owner.query(
+    "insert into verification (account_id, kind, provider) values ($1, 'identity', 'staff') returning id",
+    [person.id],
+  );
+  const pass = (trx: Trx) => sql`update verification set level = 'clear' where id = ${rows[0].id}`.execute(trx);
+  await expect(asAccount(t.db, person.id, pass)).rejects.toThrow("a person does not decide this in verification");
+  const { numAffectedRows } = await asAccount(t.db, person.id, (trx) => asSystem(() => pass(trx)));
+  expect(numAffectedRows).toBe(1n);
 });

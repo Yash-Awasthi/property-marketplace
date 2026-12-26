@@ -310,16 +310,26 @@ test("nobody can end another person's session", async () => {
   expect((await a.get("/me")).status).toBe(200);
 });
 
-test("a new device is announced to an existing account, a known one is not", async () => {
+test("a browser without the mark of the account is announced, a known one is not", async () => {
   const phone = newPhone();
   await t.signIn("Devices", phone);
   const again = await t.signIn("Devices", phone, { "user-agent": "Another phone" });
   const announced = async () =>
     (await again.get("/me/notifications")).body.items.map((item: { template: string }) => item.template);
   expect(await announced()).toEqual(["new_sign_in"]);
-  await again.post("/auth/codes", { contact: phone });
-  expect((await again.post("/auth/sessions", { contact: phone, code: t.codeFor(phone) })).status).toBe(201);
-  expect(await announced()).toEqual(["new_sign_in"]);
+  const comesBack = async () => {
+    await t.owner.query("delete from rate_limit");
+    await again.post("/auth/codes", { contact: phone });
+    expect((await again.post("/auth/sessions", { contact: phone, code: t.codeFor(phone) })).status).toBe(201);
+    return (await announced()).length;
+  };
+  // The test keeps the marks of a browser from its second request on.
+  expect(await comesBack()).toBe(2);
+  expect(await comesBack()).toBe(2);
+  // What a change of the phone number does. The mark of the earlier number counts no more.
+  await t.owner.query("update account set browser_epoch = browser_epoch + 1 where id = $1", [again.id]);
+  expect(await comesBack()).toBe(3);
+  expect(await comesBack()).toBe(3);
 });
 
 test("another site cannot act for a signed-in person", async () => {

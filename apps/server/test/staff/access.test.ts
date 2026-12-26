@@ -38,6 +38,9 @@ test("staff work opens only in a session started with a passkey", async () => {
     expect((await person.post("/auth/passkeys/new")).body.code).toBe("PASSKEY_NEEDED");
     const key = Buffer.from(person.id).toString("base64url");
     expect((await person.delete(`/auth/passkeys/${key}`)).body.code).toBe("PASSKEY_NEEDED");
+    // An open session of staff cannot end the account either.
+    const leave = await person.post("/me/data-requests", { kind: "delete" });
+    expect(leave.body.code).toBe("PASSKEY_NEEDED");
     await t.owner.query("update session set with_passkey = true where account_id = $1", [person.id]);
     expect((await person.get("/staff/queues")).status).toBe(200);
   } finally {

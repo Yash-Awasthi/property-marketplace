@@ -290,23 +290,24 @@ test("when the text messages of the day are used up, a notice goes by email or w
   await t.owner.query("delete from rate_limit where bucket like 'sms:%'");
 });
 
-test("a sign-in notice is made only for a new device", async () => {
+test("a sign-in notice is made for each browser the account does not know", async () => {
   const person = await t.signIn("Two browsers");
-  const again = async (device: string) => {
+  const again = async (visitor: ReturnType<typeof t.client>) => {
     await t.owner.query("delete from rate_limit");
-    const visitor = t.client();
     await visitor.post("/auth/codes", { contact: person.phone });
     const body = { contact: person.phone, code: t.codeFor(person.phone) };
-    await visitor.post("/auth/sessions", body, { "user-agent": device });
+    await visitor.post("/auth/sessions", body);
     const { rows } = await t.owner.query(
       "select count(distinct dedupe_key)::int as notices from notification where account_id = $1 and template = 'new_sign_in'",
       [person.id],
     );
     return rows[0].notices;
   };
-  expect(await again("lightMyRequest")).toBe(0);
-  expect(await again("another browser")).toBe(1);
-  expect(await again("another browser")).toBe(1);
+  const [one, two] = [t.client(), t.client()];
+  // A second browser of the same kind describes itself alike and is announced all the same.
+  expect(await again(one)).toBe(1);
+  expect(await again(two)).toBe(2);
+  expect(await again(one)).toBe(2);
 });
 
 test("no browser notice goes to an account that is banned or deleted", async () => {

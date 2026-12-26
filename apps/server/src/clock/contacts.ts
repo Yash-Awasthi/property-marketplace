@@ -107,6 +107,8 @@ export async function finishContactChanges(db: Db): Promise<void> {
         await trx
           .updateTable("account")
           .set({
+            // The browsers of whoever had the old contact are strangers again.
+            browserEpoch: sql<number>`browser_epoch + 1`,
             [phone ? "phoneHash" : "emailHash"]: row.newHash,
             [phone ? "phoneEncrypted" : "emailEncrypted"]: row.newEncrypted,
           })

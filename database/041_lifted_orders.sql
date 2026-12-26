@@ -14,3 +14,6 @@ with dated as (
   returning offer_id)
 update offer_check set expires_at = now() + interval '30 days'
   where kind = 'authority' and result = 'passed' and offer_id in (select offer_id from dated);
+
+-- The program asks for one while a seller saves, who may not see it.
+create policy program_reads on legal_order for select to marketplace_app using ((select acting_system()));

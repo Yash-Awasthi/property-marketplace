@@ -37,15 +37,6 @@ export const quietNow = (account: string) => {
     else ${hour} >= ${from} or ${hour} < ${to} end`;
 };
 
-/** The dedupe key of a sign-in notice is the new session. The device is the browser's own description. */
-async function knownDevice(trx: Trx, session: string): Promise<boolean> {
-  const { rows } = await sql`
-    select 1 from session mine join session old
-      on old.account_id = mine.account_id and old.id <> mine.id and old.device is not distinct from mine.device
-    where mine.id = ${session} limit 1`.execute(trx);
-  return rows.length > 0;
-}
-
 /**
  * Saves a notice for each chosen channel. The worker sends the ones that leave the site.
  * The same dedupe key never makes a second notice. Never put private text in data.
@@ -65,7 +56,6 @@ async function saveNotice(
     .where("topic", "=", topic)
     .select(["channel", "enabled"])
     .execute();
-  if (template === "new_sign_in" && (await knownDevice(trx, dedupe))) return;
   const choice = (channel: Channel) => choices.find((found) => found.channel === channel)?.enabled;
   let chosen = CHANNELS.filter((channel) => choice(channel) ?? DEFAULT_CHANNELS[topic].includes(channel));
   if (oneMessage(template)) {

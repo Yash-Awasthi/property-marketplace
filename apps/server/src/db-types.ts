@@ -56,6 +56,10 @@ export type Timestamp = ColumnType<Date, Date | string, Date | string>;
 
 export interface Account {
   adultConfirmedAt: Timestamp | null;
+  /**
+   * Part of the mark of a known browser. One more ends every mark.
+   */
+  browserEpoch: Generated<number>;
   createdAt: Generated<Timestamp>;
   /**
    * The person asked to be deleted. Signing in before this time stops it.

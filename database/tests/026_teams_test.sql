@@ -38,7 +38,7 @@ set app.account_id = '00000000-0000-7000-8000-000000002302';
 select expect('a colleague with both rights sees the listing and its chats', pg_temp.opens() = 'chat words lead files registration');
 select expect_refused('a colleague writes only in the own name', $$insert into message (conversation_id, sequence, id, sender_id, kind, body) values ('00000000-0000-7000-8000-0000000000e1', 901, '00000000-0000-7000-8000-000000002621', '00000000-0000-7000-8000-000000000001', 'text', 'Forged')$$, 'new row violates row-level security policy for table "message"');
 insert into message (conversation_id, sequence, id, sender_id, kind, body) values ('00000000-0000-7000-8000-0000000000e1', 902, '00000000-0000-7000-8000-000000002622', '00000000-0000-7000-8000-000000002302', 'text', 'I help here');
-select expect_refused('nobody gives a listing to another office', $$update offer set organisation_id = '00000000-0000-7000-8000-000000002312' where id = '00000000-0000-7000-8000-0000000000d1'$$, 'new row violates row-level security policy for table "offer"');
+select expect_refused('nobody gives a listing to another office', $$update offer set organisation_id = '00000000-0000-7000-8000-000000002312' where id = '00000000-0000-7000-8000-0000000000d1'$$, 'a person does not decide this in offer');
 
 set app.account_id = '00000000-0000-7000-8000-000000000003';
 select expect('the buyer sees the chat and nothing of the office', pg_temp.opens() = 'chat words');

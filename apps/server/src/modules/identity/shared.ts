@@ -1,7 +1,7 @@
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 import { bySystem } from "../../acting.ts";
-import { decrypt, keyedHash, keyedHashes, newToken, sha256 } from "../../crypto.ts";
+import { decrypt, keyedHashes, newToken, sha256 } from "../../crypto.ts";
 import { type Db, sql, type Trx } from "../../db.ts";
 import { env } from "../../env.ts";
 import { AppError } from "../../errors.ts";
@@ -75,20 +75,29 @@ async function lacksNotice(db: Db, accountId: string): Promise<boolean> {
   return !last?.given || last.noticeVersion !== NOTICE_VERSION;
 }
 
+const marksIn = (request: FastifyRequest) => (request.cookies[KNOWN] ?? "").split(".").filter(Boolean);
+/** The first is made with the key of today. A change of contact raises the epoch, which ends the earlier marks. */
+const marksOf = (accountId: string, epoch: number) =>
+  keyedHashes(epoch ? `known:${accountId}:${epoch}` : `known:${accountId}`).map((hash) => hash.toString("base64url"));
+
 /** Marks this browser as known to the account. Without the mark a sign-in is announced as a new device. */
-function rememberBrowser(request: FastifyRequest, reply: FastifyReply, accountId: string): boolean {
-  const marks = (request.cookies[KNOWN] ?? "").split(".").filter(Boolean);
-  const mine = keyedHashes(`known:${accountId}`).map((hash) => hash.toString("base64url"));
+function rememberBrowser(request: FastifyRequest, reply: FastifyReply, accountId: string, epoch: number): boolean {
+  const marks = marksIn(request);
+  const mine = marksOf(accountId, epoch);
   const others = marks.filter((mark) => !mine.includes(mark));
-  const value = [keyedHash(`known:${accountId}`).toString("base64url"), ...others].slice(0, 5).join(".");
-  reply.setCookie(KNOWN, value, { ...cookie, httpOnly: true, maxAge: 365 * DAY });
+  reply.setCookie(KNOWN, [mine[0], ...others].slice(0, 5).join("."), { ...cookie, httpOnly: true, maxAge: 365 * DAY });
   return others.length < marks.length;
 }
 
-/** Whether this account has signed in with this browser. */
-export function browserKnows(request: FastifyRequest, accountId: string): boolean {
-  const marks = (request.cookies[KNOWN] ?? "").split(".");
-  return keyedHashes(`known:${accountId}`).some((hash) => marks.includes(hash.toString("base64url")));
+/** Which of these accounts signed in with this browser since their contact last changed. */
+export const browserKnows = bySystem(knownHere);
+async function knownHere(trx: Trx, request: FastifyRequest, accountIds: string[]): Promise<Set<string>> {
+  const marks = marksIn(request);
+  if (!marks.length) return new Set();
+  const rows = await trx.selectFrom("account").where("id", "in", accountIds).select(["id", "browserEpoch"]).execute();
+  return new Set(
+    rows.filter((row) => marksOf(row.id, row.browserEpoch).some((mark) => marks.includes(mark))).map((row) => row.id),
+  );
 }
 
 /**
@@ -111,6 +120,7 @@ async function openSession(
       "status",
       "displayName as name",
       "language",
+      "browserEpoch",
       eb.exists(eb.selectFrom("session").where("accountId", "=", accountId).select("session.id")).as("returning"),
     ])
     .executeTakeFirstOrThrow();
@@ -131,7 +141,7 @@ async function openSession(
     .returning("id")
     .executeTakeFirstOrThrow();
   await recordSecurity(trx, request, "sign_in", accountId, { withPasskey, session: session.id, appealOnly });
-  const known = rememberBrowser(request, reply, accountId);
+  const known = rememberBrowser(request, reply, accountId, account.browserEpoch);
   if (account.returning && !known) await notify(trx, accountId, "security", "new_sign_in", session.id);
   reply.setCookie(SESSION_COOKIE, token, { ...cookie, httpOnly: true, maxAge: days * DAY });
   // Readable by pages, so they know to ask for the account. It proves nothing.
