@@ -1,4 +1,7 @@
 import { afterAll, beforeAll, expect, test } from "vitest";
+import { tellSavedChanges } from "../../src/clock/saved.ts";
+import * as clock from "../../src/clock.ts";
+import { filtersOff } from "../../src/settings.ts";
 import { type Client, startTest, type Test } from "../help.ts";
 import { maker } from "../make.ts";
 
@@ -88,4 +91,128 @@ test("only a public property can be saved or compared, and a closed one shows li
   expect((await buyer.put("/me/comparison", { properties: [open.propertyId] })).status).toBe(404);
   await buyer.delete(`/me/saved/${open.propertyId}`);
   expect((await buyer.put(`/me/saved/${open.propertyId}`)).status).toBe(404);
+});
+
+/** The counts of the alerts of a search, each time after a day has gone by for it and for every offer. */
+async function watch(name: string, filters: object) {
+  const buyer = await t.signIn(name);
+  await buyer.post("/me/consents", { purpose: "alerts", given: true });
+  expect((await buyer.post("/me/searches", { name, filters })).status).toBe(201);
+  return async () => {
+    await t.owner.query(
+      `update saved_search set created_at = created_at - interval '25 hours', last_sent_at = last_sent_at - interval '25 hours',
+         seen_until = seen_until - interval '25 hours' where account_id = $1`,
+      [buyer.id],
+    );
+    await t.owner.query("update offer set published_at = published_at - interval '25 hours'");
+    await clock.buildSearch(make.worker);
+    await clock.sendSearchAlerts(make.worker);
+    const { rows } = await t.owner.query(
+      "select (data ->> 'count')::int as count from notification where account_id = $1 and template = 'search_match' and channel = 'site' order by created_at",
+      [buyer.id],
+    );
+    return rows.map((row) => row.count as number);
+  };
+}
+
+test("an alert is for a new offer that itself meets the price and the seller of the search", async () => {
+  const owner = await t.signIn("First offer");
+  const at = await make.home({ localityId, latitude: 21.78, longitude: 81.9 });
+  const { propertyId } = await make.live(owner, { property: at, terms: { pricePaise: 45_00_000_00 } });
+  const under = await watch("Under 50 lakh", { locality: localityId, maxPrice: "500000000", minPrice: "400000000" });
+  const owners = await watch("Owners", { locality: localityId, seller: "owner", minPrice: "440000000" });
+  const all = await watch("Everything", { locality: localityId, minArea: "1300", maxArea: "1450" });
+  for (const look of [under, owners, all]) await look();
+  const before = [await under(), await owners(), await all()];
+
+  const broker = { role: "broker", propertyId };
+  await make.live(await t.signIn("Dear broker"), { ...broker, terms: { pricePaise: 90_00_000_00 } });
+  expect(await under()).toEqual(before[0]);
+  expect(await owners()).toEqual(before[1]);
+  await make.live(await t.signIn("Fair broker"), { ...broker, terms: { pricePaise: 48_00_000_00 } });
+  expect(await under()).toEqual([...before[0]!, 1]);
+  expect(await owners()).toEqual(before[1]);
+});
+
+test("a new seller of a known property is news where no price or seller is asked for", async () => {
+  const at = await make.home({ localityId, latitude: 21.79, longitude: 81.88, bedrooms: 6 });
+  const { propertyId } = await make.live(await t.signIn("Six rooms"), { property: at });
+  const look = await watch("Six rooms", { locality: localityId, bedrooms: "6" });
+  await look();
+  const before = (await look()).length;
+  await make.live(await t.signIn("Second of six"), { role: "broker", propertyId });
+  expect(await look()).toHaveLength(before + 1);
+});
+
+test("a filter that is switched off no longer narrows the alerts of a saved search", async () => {
+  const look = await watch("Facing east", { locality: localityId, facing: "e", bedrooms: "8" });
+  await look();
+  const at = await make.home({ localityId, latitude: 21.8, longitude: 81.93, bedrooms: 8 });
+  await make.live(await t.signIn("Faces nowhere"), { property: at });
+  expect(await look()).toEqual([]);
+  filtersOff.add("facing");
+  try {
+    const more = await make.home({ localityId, latitude: 21.82, longitude: 81.89, bedrooms: 8 });
+    await make.live(await t.signIn("Faces nowhere either"), { property: more });
+    expect(await look()).toEqual([1]);
+  } finally {
+    filtersOff.delete("facing");
+  }
+});
+
+test("a lower rent of a saved property is told while it is also for sale", async () => {
+  const both = await t.signIn("Sells or lets");
+  const at = await make.home({ localityId, latitude: 21.83, longitude: 81.9 });
+  const sale = await make.live(both, { property: at });
+  const rent = await make.live(both, { intent: "rent", propertyId: sale.propertyId });
+  const buyer = await t.signIn("Would rent");
+  await buyer.post("/me/consents", { purpose: "alerts", given: true });
+  await buyer.put(`/me/saved/${sale.propertyId}`);
+  const price = (offer: string, paise: number, age = "0 hours") =>
+    t.owner.query("update offer set price_paise = $2, updated_at = now() - $3::interval where id = $1", [
+      offer,
+      paise,
+      age,
+    ]);
+  const known = async () =>
+    (
+      await t.owner.query(
+        "select known_state, known_low_paise::float8 as low from saved_property where account_id = $1",
+        [buyer.id],
+      )
+    ).rows[0];
+  const told = async () => {
+    await tellSavedChanges(make.worker);
+    const { rows } = await t.owner.query(
+      "delete from notification where account_id = $1 and template in ('saved_cheaper', 'saved_back') and channel = 'site' returning template",
+      [buyer.id],
+    );
+    // One notice a day for each kind, so the others of the same day are taken away too.
+    await t.owner.query("delete from notification where account_id = $1", [buyer.id]);
+    return rows.map((row) => row.template);
+  };
+  expect(await told()).toEqual([]);
+  expect(await known()).toEqual({ known_state: "sale,rent:2000000", low: 45_00_000_00 });
+  await price(rent.offerId, 18_000_00);
+  expect(await told()).toEqual(["saved_cheaper"]);
+  expect(await told()).toEqual([]);
+  await price(sale.offerId, 40_00_000_00);
+  expect(await told()).toEqual(["saved_cheaper"]);
+  expect(await known()).toEqual({ known_state: "sale,rent:1800000", low: 40_00_000_00 });
+
+  // A rent that goes up and comes down on one day is no news.
+  await price(rent.offerId, 19_000_00);
+  expect(await told()).toEqual([]);
+  await price(rent.offerId, 18_000_00);
+  expect(await told()).toEqual([]);
+
+  // The sale ends for good. The rent is still watched.
+  await t.owner.query("update offer set status = 'closed', updated_at = now() - interval '2 days' where id = $1", [
+    sale.offerId,
+  ]);
+  await price(rent.offerId, 18_000_00, "2 days");
+  expect(await told()).toEqual([]);
+  expect(await known()).toEqual({ known_state: "rent", low: 18_000_00 });
+  await price(rent.offerId, 15_000_00);
+  expect(await told()).toEqual(["saved_cheaper"]);
 });

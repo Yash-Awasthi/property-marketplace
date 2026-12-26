@@ -11,7 +11,7 @@ import { lift } from "../../standing.ts";
 import type { AfterCommit } from "../../take-down.ts";
 import { ownOffer } from "../offers.ts";
 import { askSecondPerson, refuseClaimed, undoDecision, wasUndone } from "../staff.ts";
-import { APPEALS, findOwn, numberParam } from "./shared.ts";
+import { APPEALS, affectedBy, findOwn, numberParam } from "./shared.ts";
 
 export function appeals(app: FastifyInstance) {
   /** Whoever made a report without an account asks with its code. */
@@ -23,8 +23,9 @@ export function appeals(app: FastifyInstance) {
     if (!body.code) signedIn(request);
     await limit(app.db, `follow:${addressOf(request)}`, 60, 3600);
     const save = async (trx: Trx) => {
-      const { row } = await findOwn(trx, request, number, body.code);
+      const { row, against } = await findOwn(trx, request, number, body.code);
       if (!row.resolvedAt || !row.decidedBy || APPEALS.includes(row.category)) throw new AppError("WRONG_STEP");
+      if (!against) throw new AppError("NOT_ALLOWED");
       const raisedBy = request.person?.id ?? null;
       const saved = await trx
         .insertInto("complaintAppeal")
@@ -52,7 +53,7 @@ export function appeals(app: FastifyInstance) {
           .where("subjectId", "=", id)
           .where("action", "=", "offer.remove")
           .orderBy("id", "desc")
-          .select(["actorId", "reason", "recordedAt"])
+          .select(["actorId", "reason", "recordedAt", "details"])
           .executeTakeFirst(),
       );
       if (offer.status !== "removed" || !removal?.actorId) throw new AppError("WRONG_STEP");
@@ -61,7 +62,8 @@ export function appeals(app: FastifyInstance) {
         category: "removal",
         type: "offer",
         id,
-        decision: { ...removal, actorId: removal.actorId },
+        // What staff wrote about an order is not for the seller, who may not even learn that there is one.
+        decision: { ...removal, actorId: removal.actorId, reason: orderIn(removal.details) ? null : removal.reason },
         reason: body.reason,
       });
     });
@@ -107,6 +109,7 @@ export function appeals(app: FastifyInstance) {
           "complaint.subjectType",
           "complaint.subjectId",
           "complaint.aboutDecision",
+          "complaint.raisedBy as reporterId",
           "complaintAppeal.firstReviewer",
           "complaintAppeal.raisedBy",
         ])
@@ -114,7 +117,8 @@ export function appeals(app: FastifyInstance) {
       if (!row) throw new AppError("WRONG_STEP");
       await refuseClaimed(trx, person, "appeals", row.id);
       if (row.firstReviewer === person.id) throw new AppError("SECOND_PERSON");
-      if (row.raisedBy === person.id) throw new AppError("NOT_ALLOWED");
+      const sides = [row.raisedBy, row.reporterId, ...(await affectedBy(trx, row.subjectType, row.subjectId))];
+      if (sides.includes(person.id)) throw new AppError("NOT_ALLOWED");
       // Whoever approved a ban has decided it too.
       const approved = await trx
         .selectFrom("auditEvent")
@@ -214,6 +218,30 @@ async function openAppeal(
   return { number: complaint.number };
 }
 
+const orderIn = (details: unknown) => (details as { orderId?: string } | null)?.orderId;
+
+/**
+ * What an order removed stays away, whatever an appeal says. The records of the removal are asked too, because
+ * an offer can have moved to another property since.
+ */
+async function refuseOrdered(trx: Trx, offerId: string, propertyId: string) {
+  const removals = await trx
+    .selectFrom("auditEvent")
+    .where("subjectType", "=", "offer")
+    .where("subjectId", "=", offerId)
+    .where("action", "=", "offer.remove")
+    .select("details")
+    .execute();
+  const order = await trx
+    .selectFrom("legalOrder")
+    .where("subjectId", "in", [offerId, propertyId])
+    .where("action", "=", "removed")
+    .select("id")
+    .limit(1)
+    .executeTakeFirst();
+  if (order || removals.some(({ details }) => orderIn(details))) throw new AppError("WRONG_STEP");
+}
+
 /** A removed offer goes back to a draft, so every check runs again before it is public. */
 async function bringBack(trx: Trx, offerId: string) {
   const offer = await trx
@@ -224,6 +252,7 @@ async function bringBack(trx: Trx, offerId: string) {
     .forUpdate()
     .executeTakeFirst();
   if (!offer) return;
+  await asSystem(() => refuseOrdered(trx, offerId, offer.propertyId));
   const other = await trx
     .selectFrom("offer")
     .where("propertyId", "=", offer.propertyId)

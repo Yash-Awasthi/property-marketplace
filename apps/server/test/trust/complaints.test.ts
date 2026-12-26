@@ -242,3 +242,18 @@ test("only the two people in a chat can report its messages, and the report name
   expect(seen.body.conversationId).toBe(conversationId);
   expect((await reviewer!.get(`/staff/conversations/${conversationId}/messages`)).status).toBe(404);
 });
+
+test("whoever reported signed out adds words with the code after signing in, but no files", async () => {
+  const [reviewer] = await make.reviewers();
+  const { number, code } = (await report(t.client())).body;
+  const person = await t.signIn("Signed in later");
+  const path = `/complaints/${number}/additions`;
+  expect((await person.post(path, { code, body: "I found the address" })).status).toBe(201);
+  expect((await person.post(path, { body: "Without the code" })).status).toBe(404);
+  const documentIds = [await make.document(person, "other")];
+  expect((await person.post(path, { code, documentIds })).body.code).toBe("NOT_ALLOWED");
+  const seen = (await person.get(`/complaints/${number}?code=${code}`)).body;
+  expect(seen.replies).toMatchObject([{ body: "I found the address", fromStaff: false }]);
+  await reviewer.post(`/staff/complaints/${number}/decision`, { outcome: "not_upheld", reason: "The house is real" });
+  expect((await person.post(path, { code, body: "Too late" })).body.code).toBe("WRONG_STEP");
+});

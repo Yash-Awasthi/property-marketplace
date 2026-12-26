@@ -2,12 +2,13 @@ import type { FastifyInstance, FastifyRequest } from "fastify";
 import { z } from "zod";
 import { asSystem } from "../../acting.ts";
 import { audit } from "../../audit.ts";
-import { keyedHash, keyedHashes, newToken } from "../../crypto.ts";
+import { keyedHashes, newToken, sha256 } from "../../crypto.ts";
 import { asAccount, type Db, lock, now, sql, type Trx } from "../../db.ts";
 import { AppError } from "../../errors.ts";
 import { idParam, limit, type Person, requireFresh, signedIn } from "../../http.ts";
 import { addressOf } from "../../limits.ts";
 import { leads, officeFor } from "../../office.ts";
+import { PARTNER_KEY_SHOWN } from "../../partner-events.ts";
 import { stateOf } from "../../restriction.ts";
 
 const REQUESTS_PER_HOUR = 1000;
@@ -29,6 +30,12 @@ export interface Key {
   officeId: string;
 }
 
+/**
+ * A key is 256 random bits, so a plain hash is enough and no change of our own keys ends it. Older ones were hashed
+ * with HASH_KEY. They are written again when they are used, and are known by showing one letter less.
+ */
+const kept = (key: string) => ({ keyHash: sha256(key), shown: key.slice(0, PARTNER_KEY_SHOWN) });
+
 /** Who a request with a key is from. Everything is looked up each time, so an ended key stops at once. */
 async function useKey(db: Db, request: FastifyRequest, right: KeyRight): Promise<Key> {
   const token = /^Bearer (pk_[\w-]{20,100})$/.exec(request.headers.authorization ?? "")?.[1];
@@ -38,7 +45,7 @@ async function useKey(db: Db, request: FastifyRequest, right: KeyRight): Promise
           .selectFrom("partnerKey")
           .innerJoin("organisation", "organisation.id", "partnerKey.organisationId")
           .innerJoin("account", "account.id", "partnerKey.createdBy")
-          .where("partnerKey.keyHash", "in", keyedHashes(token))
+          .where("partnerKey.keyHash", "in", [sha256(token), ...keyedHashes(token)])
           .where("partnerKey.endedAt", "is", null)
           .where("partnerKey.endsAt", ">", now)
           .where("organisation.closedAt", "is", null)
@@ -64,7 +71,13 @@ async function useKey(db: Db, request: FastifyRequest, right: KeyRight): Promise
   if ((await db.transaction().execute((trx) => leads(trx, found.createdBy))) !== found.organisationId) {
     throw new AppError("OFFICE_RIGHT");
   }
-  await asSystem(() => db.updateTable("partnerKey").set({ lastUsedAt: now }).where("id", "=", found.id).execute());
+  await asSystem(() =>
+    db
+      .updateTable("partnerKey")
+      .set({ lastUsedAt: now, ...kept(token!) })
+      .where("id", "=", found.id)
+      .execute(),
+  );
   return { id: found.id, personId: found.createdBy, officeId: found.organisationId };
 }
 
@@ -144,8 +157,7 @@ export function keys(app: FastifyInstance) {
           .values({
             organisationId: office,
             name: body.name,
-            shown: key.slice(0, 9),
-            keyHash: keyedHash(key),
+            ...kept(key),
             rights: [...new Set(body.rights)],
             createdBy: person.id,
             endsAt: sql<Date>`now() + make_interval(days => ${body.days})`,

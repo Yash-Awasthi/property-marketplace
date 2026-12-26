@@ -12,7 +12,7 @@ const ADMIN_ONLY = /^(account|role|passkey)\./;
 const ACTIONS: Record<string, [en: string, hi: string]> = {
   "account.suspend": ["Ban a person", "किसी व्यक्ति पर रोक लगाएँ"],
   "account.restore": ["Lift a ban", "रोक हटाएँ"],
-  "account.restrict": ["Turn a ban into a restriction", "रोक को सीमा में बदलें"],
+  "account.restrict": ["Restrict a person", "किसी व्यक्ति को सीमित करें"],
   "role.grant.support": ["Give the support role", "सहायता की भूमिका दें"],
   "role.grant.reviewer": ["Give the reviewer role", "जाँचकर्ता की भूमिका दें"],
   "role.grant.admin": ["Give the administrator role", "प्रशासक की भूमिका दें"],

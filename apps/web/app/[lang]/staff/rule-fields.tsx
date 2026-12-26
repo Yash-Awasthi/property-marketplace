@@ -30,6 +30,8 @@ export interface RuleSet {
     boundaryNeeded?: string[];
     registrationFormat?: { agent: string | null; project: string | null };
     officialLinks?: { for: string; en: string; hi: string; url: string }[];
+    /** Set outside this page, with the leave of the register. */
+    registerLook?: boolean;
   };
   sources: Source[];
   reviewedBy: string | null;
@@ -43,6 +45,8 @@ type Row<T> = T & { row: string };
 const row = <T,>(value: T): Row<T> => ({ ...value, row: crypto.randomUUID() });
 
 export type Draft = Record<ReminderKey, string> & {
+  /** The rules the draft was started from, so that one without a field here is not lost. */
+  started: RuleSet["rules"];
   stateCode: string;
   open: boolean;
   nameEn: string;
@@ -80,6 +84,7 @@ export function toDraft(set?: RuleSet): Draft {
   ) as Record<ReminderKey, string>;
   return {
     ...reminders,
+    started: rules,
     stateCode: set?.stateCode ?? "",
     open: set?.openToPublic ?? false,
     nameEn: rules.name?.en ?? "",
@@ -126,6 +131,7 @@ export function toVersion(draft: Draft) {
     stateCode: draft.stateCode.trim().toUpperCase(),
     openToPublic: draft.open,
     rules: {
+      ...draft.started,
       name: { en: draft.nameEn.trim(), hi: draft.nameHi.trim() },
       deposit: draft.depositMonths
         ? {
@@ -197,6 +203,7 @@ function labels(t: Pick) {
     boundary: t("Land that needs a drawn boundary", "जिस ज़मीन की सीमा खींचना ज़रूरी है"),
     agentPattern: t("Pattern of an agent's RERA number", "एजेंट के रेरा नंबर का पैटर्न"),
     projectPattern: t("Pattern of a project's RERA number", "प्रोजेक्ट के रेरा नंबर का पैटर्न"),
+    registerLook: t("The program may ask the state's register", "प्रोग्राम राज्य के रजिस्टर से पूछ सकता है"),
     links: t("Official places to look up a record", "रिकॉर्ड देखने के सरकारी पते"),
     sources: t("Sources and the date each was checked", "स्रोत और हर एक की जाँच की तारीख"),
   };
@@ -213,6 +220,7 @@ export function ruleLines(set: RuleSet, lang: Language): [string, string][] {
     open: yes(draft.open),
     tribal: yes(draft.tribal),
     landChecks: picks.landChecks[draft.landChecks],
+    registerLook: yes(draft.started.registerLook ?? false),
     boundary: [draft.boundaryPlot && t("Plot", "प्लॉट"), draft.boundaryFarm && t("Farmland", "खेती की ज़मीन")]
       .filter(Boolean)
       .join(", "),

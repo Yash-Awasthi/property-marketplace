@@ -1,6 +1,6 @@
 import { afterEach, expect, test, vi } from "vitest";
 import { ApiError, api } from "./api";
-import { area, dayTime, duration, englishWords, money, parseMoney, priceRange } from "./format";
+import { area, dayTime, duration, englishWords, fieldTime, money, parseMoney, priceRange, typedTime } from "./format";
 
 test("a wait is rounded up in both languages", () => {
   expect(duration(1, "en")).toBe("1 second");
@@ -78,4 +78,11 @@ test("a change without an answer is repeated with the same key", async () => {
   expect(await api("/offers", { method: "POST", body: {} })).toEqual({ id: 1 });
   expect(keys).toHaveLength(2);
   expect(keys[0]).toBe(keys[1]);
+});
+
+test("a date and time field is in India time, also across midnight", () => {
+  expect(typedTime("2026-01-02T10:00")).toBe("2026-01-02T04:30:00.000Z");
+  expect(typedTime("2026-01-01T03:00")).toBe("2025-12-31T21:30:00.000Z");
+  expect(fieldTime(new Date("2025-12-31T21:30:00Z"))).toBe("2026-01-01T03:00");
+  expect(dayTime(typedTime("2026-01-02T10:00"), "en")).toContain("10:00");
 });

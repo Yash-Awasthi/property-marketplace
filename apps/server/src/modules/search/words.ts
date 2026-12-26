@@ -115,7 +115,7 @@ const PRICE_WORDS = set("price cost rent budget कीमत दाम किर
 const BETWEEN_AFTER = phrases("के_बीच के_बिच ke_beech ke_bich ke_bech");
 
 const RENT = phrases(
-  "for_rent on_rent rent rental rentals lease per_month monthly bhada bhade भाड़ा भाड़े kiraya kiraye kiraaye किराया किराए किराये किराय प्रति_माह महीना महीने mahina",
+  "for_rent on_rent rent rental rentals lease per_month a_month every_month month monthly bhada bhade भाड़ा भाड़े kiraya kiraye kiraaye किराया किराए किराये किराय प्रति_माह प्रति_महीना हर_महीने महीना महीने mahina mahine per_mahina har_mahine",
 );
 const SALE = phrases(
   "for_sale sale buy buying purchase resale kharid kharidna kharidne bikri bikau खरीद खरीदना खरीदनी खरीदने खरीदें खरीदनी_है बिक्री बिकाऊ",
@@ -328,6 +328,18 @@ function amountAt(all: Token[], at: number, units: [number, string[][]][], money
   return { from: at, to, value, times: first?.times ?? null, currency, word: number.word };
 }
 
+/**
+ * The first number of a range in the unit of the second. "80 to 1 crore" means 80 lakh, so where that unit makes it
+ * the larger one, a smaller unit is taken if it brings the two closer together. "50 to 40 lakh" stays as it is.
+ */
+function borrowed(value: number, second: Amount, units: [number, string[][]][]): number {
+  const same = value * second.times!;
+  if (same <= second.value) return same;
+  const smaller = units.map(([times]) => value * times).filter((amount) => amount <= second.value);
+  const closest = Math.max(...smaller);
+  return second.value / closest < same / second.value ? closest : same;
+}
+
 /** Sets the least and most of a price or an area from amounts, ranges and words like "under". */
 function limits(all: Token[], units: [number, string[][]][], money: boolean) {
   let least: number | undefined;
@@ -350,7 +362,7 @@ function limits(all: Token[], units: [number, string[][]][], money: boolean) {
     }
     const times = second?.times ?? first.times;
     // The first of a range takes the unit of the second: "20 to 30 lakh".
-    const low = first.times === null && second?.times ? first.value * second.times : first.value;
+    const low = first.times === null && second?.times ? borrowed(first.value, second, units) : first.value;
     const high = second ? second.value * (second.times === null ? (first.times ?? 1) : 1) : undefined;
 
     let start = at;

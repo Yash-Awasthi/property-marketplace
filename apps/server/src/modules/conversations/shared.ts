@@ -64,6 +64,12 @@ async function stopIfBlocked(trx: Trx, a: string, b: string) {
   if (row) throw new AppError("BLOCKED");
 }
 
+/** Who blocked the seller hears nothing through a colleague either. */
+export async function refuseBlockedChat(trx: Trx, person: Person, chat: Awaited<ReturnType<typeof member>>) {
+  await refuseBlocked(trx, person.id, chat.otherId);
+  if (chat.colleague) await refuseBlocked(trx, chat.sellerId, chat.buyerId);
+}
+
 /** Calls and visits need an identity check from both sides. */
 export const needIdentity = bySystem(checkIdentity);
 async function checkIdentity(trx: Trx, ...accounts: string[]) {
@@ -93,9 +99,7 @@ export interface NewMessage {
  */
 export async function saveMessage(trx: Trx, person: Person, conversationId: string, message: NewMessage) {
   const conversation = await member(trx, person, conversationId);
-  await refuseBlocked(trx, person.id, conversation.otherId);
-  // Who blocked the seller hears nothing through a colleague.
-  if (conversation.colleague) await refuseBlocked(trx, conversation.sellerId, conversation.buyerId);
+  await refuseBlockedChat(trx, person, conversation);
   await lock(trx, `message|${message.id}`);
   const earlier = await trx
     .selectFrom("message")

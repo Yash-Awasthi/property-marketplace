@@ -79,7 +79,7 @@ No system can promise zero duplicates, because false addresses and unrecorded un
 | R-SEL-1 | Show each approved seller's role, checks passed, price, terms, date updated and contact button | Given three approved offers, then all three appear on one page                                                                                 |
 | R-SEL-2 | An offer stays hidden until authority is checked                                               | Given a broker without the owner's consent, then the offer is not public                                                                       |
 | R-SEL-3 | A verified owner can see and withdraw consent for any broker offer                             | Given consent is withdrawn, then that offer is hidden at once and the broker is told                                                           |
-| R-SEL-4 | Order is by checks passed, then date updated. Payment never changes it                         | Given a paying seller, then their position here is unchanged. The order rule is published                                                      |
+| R-SEL-4 | Order is by checks passed, then latest confirmation of availability. Payment never changes it   | Given a paying seller, then their position here is unchanged. The order rule is published                                                      |
 | R-SEL-5 | The buyer chooses whom to contact                                                              | Given one enquiry, then only the chosen seller receives it                                                                                     |
 | R-SEL-6 | Search shows the property once, with lowest and highest price and number of sellers            | Given three offers, then one search result appears                                                                                             |
 | R-SEL-7 | Competing ownership claims freeze the property                                                 | Given two people claim sole ownership, then new contact is paused, both are asked for evidence and a reviewer decides whether it returns       |
@@ -114,7 +114,7 @@ All media types are welcome. Only location, price and the other items in section
 | R-MED-8 | Every tour has a plain alternative                                   | Given a browser without 3D support, then photos are shown instead                                           |
 | R-MED-9 | Media belongs to the seller who uploaded it                          | Given that seller leaves, then their media goes and other offers remain                                     |
 
-Starting limits per offer: 50 photos of 25 MB, 5 videos of 1 GB, 30 panoramas of 50 MB, 3 models of 200 MB. Storage and streaming are likely to be the largest running cost while the service is free, so usage is measured from day one.
+Starting limits per offer: 50 photos of 25 MB, 5 videos of 300 MB, 30 panoramas of 50 MB, 3 models of 200 MB. Storage and streaming are likely to be the largest running cost while the service is free, so usage is measured from day one.
 
 Not allowed: illegal or sexual content, identifiable people without permission, identity documents, and media the seller has no right to use.
 

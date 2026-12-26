@@ -20,6 +20,7 @@ export function signals(app: FastifyInstance) {
         .where("id", "=", id)
         .where("decidedAt", "is", null)
         .select("accountId")
+        .forUpdate()
         .executeTakeFirst();
       if (!row) throw new AppError("WRONG_STEP");
       await refuseOwnCase(trx, person, row.accountId);

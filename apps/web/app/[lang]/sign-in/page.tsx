@@ -14,10 +14,11 @@ export default async function SignInPage({ params, searchParams }: PageProps<"/[
   const { lang } = await params;
   if (!isLanguage(lang)) notFound();
   const { next } = await searchParams;
-  // Only a path on this site. "//other.example" and "/\other.example" would leave it.
+  // Only a path on this site. "//other.example" and "/\other.example" would leave it. The language may
+  // have been changed on this page, and the reader goes on in that one.
   const safe =
     typeof next === "string" && /^\/(?:en|hi)(?:\/[\w\-/]*)?(?:\?[\w\-=&%.,;+]*)?$/.test(next)
-      ? next
+      ? next.replace(/^\/(?:en|hi)/, `/${lang}`)
       : `/${lang}/account`;
   // The settings the server reads. The page is made for each visit, so they are those of now.
   const ways = { phone: process.env.SMS_PROVIDER !== "off", email: process.env.EMAIL_PROVIDER !== "off" };

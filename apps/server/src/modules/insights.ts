@@ -2,7 +2,7 @@ import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { sql } from "../db.ts";
 import { PROPERTY_TYPES } from "../matching.ts";
-import { registeredPrices } from "../registered-prices.ts";
+import { registeredByPlace } from "../registered-prices.ts";
 import { settings, switches } from "../settings.ts";
 
 /** A project is left out: its first price is for one unit and its area is the whole site. */
@@ -23,8 +23,13 @@ export async function insights(app: FastifyInstance) {
 
   /** Asking prices per square foot by locality. Too few records give no figure. */
   app.get("/prices", async (request) => {
-    const { intent, type } = z
-      .strictObject({ intent: z.enum(["sale", "rent"]), type: z.enum(RATED) })
+    const { intent, type, page } = z
+      .strictObject({
+        intent: z.enum(["sale", "rent"]),
+        type: z.enum(RATED),
+        /** Of the registered sales. */
+        page: z.coerce.number().int().min(1).max(1000).default(1),
+      })
       .parse(request.query);
     const { rows } = await sql<{
       id: string;
@@ -45,7 +50,7 @@ export async function insights(app: FastifyInstance) {
     });
     // Apart from the asking prices, and only of sales.
     const registered =
-      switches.registeredPrices && intent === "sale" ? await registeredPrices(db, { type }) : undefined;
-    return { items, minimum: MINIMUM, registered };
+      switches.registeredPrices && intent === "sale" ? await registeredByPlace(db, type, page) : undefined;
+    return { items, minimum: MINIMUM, registered: registered?.items, moreRegistered: registered?.more };
   });
 }

@@ -289,7 +289,7 @@ function Events({ lang }: { lang: Language }) {
 
 const EMPTY = { issuer: "", clientId: "", clientSecret: "", domain: "" };
 
-function TeamSignIn({ lang }: { lang: Language }) {
+function TeamSignIn({ lang, owner }: { lang: Language; owner: boolean }) {
   const t = pick(lang);
   const { data, error, reload } = useLoad<SignIn>("/office/sign-in");
   const action = useAction();
@@ -377,17 +377,23 @@ function TeamSignIn({ lang }: { lang: Language }) {
           </button>
         </div>
       )}
-      <form className={ui.stack} onSubmit={submit}>
-        {field("issuer", t("Issuer address", "जारीकर्ता का पता"), "url")}
-        {field("clientId", t("Client id", "क्लाइंट आईडी"))}
-        {field("clientSecret", t("Client secret", "क्लाइंट सीक्रेट"), "password")}
-        {field("domain", t("Email domain", "ईमेल डोमेन"))}
-        <div>
-          <button type="submit" className={ui.button} disabled={action.busy}>
-            {t("Save", "सहेजें")}
-          </button>
-        </div>
-      </form>
+      {owner ? (
+        <form className={ui.stack} onSubmit={submit}>
+          {field("issuer", t("Issuer address", "जारीकर्ता का पता"), "url")}
+          {field("clientId", t("Client id", "क्लाइंट आईडी"))}
+          {field("clientSecret", t("Client secret", "क्लाइंट सीक्रेट"), "password")}
+          {field("domain", t("Email domain", "ईमेल डोमेन"))}
+          <div>
+            <button type="submit" className={ui.button} disabled={action.busy}>
+              {t("Save", "सहेजें")}
+            </button>
+          </div>
+        </form>
+      ) : (
+        <p>
+          {t("Only the owner of the office can set this up or change it.", "इसे केवल दफ़्तर के मालिक लगा या बदल सकते हैं।")}
+        </p>
+      )}
     </section>
   );
 }
@@ -415,7 +421,7 @@ export function Partners({ lang }: SectionProps) {
           </p>
           <Keys lang={lang} />
           <Events lang={lang} />
-          <TeamSignIn lang={lang} />
+          <TeamSignIn lang={lang} owner={role === "owner"} />
         </>
       ) : (
         <p>{t("Only the owner or a manager of an office sets this up.", "इसे केवल दफ़्तर के मालिक या प्रबंधक लगाते हैं।")}</p>

@@ -315,7 +315,7 @@ export function OneImport({ lang, id }: SectionProps) {
               <strong>{t(`Row ${row.line}`, `पंक्ति ${row.line}`)}</strong>{" "}
               <Badge tone={rowTone(row.state)}>{rowName(lang, row.state)}</Badge>
               {row.address && <p>{row.address}</p>}
-              {row.state === "match" ? (
+              {row.state === "match" && (data.state === "running" || data.state === "done") ? (
                 <Match
                   lang={lang}
                   row={row}

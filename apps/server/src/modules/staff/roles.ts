@@ -22,7 +22,7 @@ async function endAll(trx: Trx, accountId: string) {
 }
 
 /** Two removals at the same time must not both count the same administrators. The server command takes it too. */
-async function keepEnoughAdmins(trx: Trx, leaving: string) {
+export async function keepEnoughAdmins(trx: Trx, leaving: string) {
   await sql`select pg_advisory_xact_lock(492002)`.execute(trx);
   const active = await trx
     .selectFrom("accountRole")

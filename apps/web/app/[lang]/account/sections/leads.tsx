@@ -5,7 +5,7 @@ import { Badge, Field, Problem, Waiting } from "@/components/forms";
 import ui from "@/components/ui.module.css";
 import { useAction, useLoad } from "@/components/use";
 import { api } from "@/lib/api";
-import { day, dayTime, priceRange } from "@/lib/format";
+import { day, dayTime, priceRange, typedTime } from "@/lib/format";
 import type { Language } from "@/lib/site";
 import { pick, typeName } from "@/lib/text";
 import type { SectionProps } from "../[[...path]]/page";
@@ -297,7 +297,7 @@ function Notes({ lang, id }: { lang: Language; id: string }) {
     action.run(async () => {
       await api(`/leads/${id}/notes`, {
         method: "POST",
-        body: { body, ...(remind && { remindAt: new Date(remind).toISOString() }) },
+        body: { body, ...(remind && { remindAt: typedTime(remind) }) },
       });
       setBody("");
       setRemind("");
@@ -345,7 +345,11 @@ function Notes({ lang, id }: { lang: Language; id: string }) {
             <textarea {...props} required maxLength={2000} value={body} onChange={(e) => setBody(e.target.value)} />
           )}
         </Field>
-        <Field label={t("Remind me on (optional)", "याद दिलाएँ (वैकल्पिक)")} fault={action.error?.fields.remindAt}>
+        <Field
+          label={t("Remind me on (optional)", "याद दिलाएँ (वैकल्पिक)")}
+          help={t("In India time", "भारतीय समय में")}
+          fault={action.error?.fields.remindAt}
+        >
           {(props) => (
             <input
               {...props}
