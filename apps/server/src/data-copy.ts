@@ -475,13 +475,16 @@ async function readPaper(key: string, room: number): Promise<Buffer | Words> {
     if ((await size(key)) > room + SEAL_BYTES) return TOO_LARGE;
     sealed = await load(key);
   } catch (error) {
-    if (isMissing(error)) return UNREADABLE;
-    throw error;
+    if (!isMissing(error)) throw error;
+    console.error("paper missing in a data copy", key);
+    return UNREADABLE;
   }
   try {
     const data = decryptFile(sealed);
     return data.length > room ? TOO_LARGE : data;
-  } catch {
+  } catch (error) {
+    // A key that is not listed any more looks like this too, for every paper.
+    console.error("paper unreadable in a data copy", key, error);
     return UNREADABLE;
   }
 }

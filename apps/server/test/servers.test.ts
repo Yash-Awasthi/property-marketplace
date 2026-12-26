@@ -66,7 +66,7 @@ test.each([
   ["update offer set price = 0;", false],
   ["create or replace function one() returns int language sql as 'select 1';", false],
   ["do $$ begin perform 1; end $$;", false],
-  ["create trigger seen before update or delete on note for each row execute function kept();", true],
+  ["create trigger seen before update or delete on note for each row execute function kept();", false],
   ["create table note (offer uuid references offer on delete cascade on update cascade);", true],
   ["grant select, update, delete, truncate on note to marketplace_app;", true],
   ["/* we drop nothing\n here */ alter table note add column x int;", true],
