@@ -9,6 +9,7 @@ import { recordSecurity } from "../../security.ts";
 import { settings } from "../../settings.ts";
 import type { AfterCommit } from "../../take-down.ts";
 import { leaveAnyOffice } from "../organisations.ts";
+import { keepEnoughAdmins } from "../staff.ts";
 import { checkName } from "./profile.ts";
 import { forget } from "./shared.ts";
 
@@ -55,6 +56,7 @@ export function deletion(app: FastifyInstance) {
     if (body.kind === "delete") requireFresh(request);
     let files: AfterCommit | undefined;
     const saved = await change(request, async (trx, person) => {
+      if (body.kind === "delete" && person.roles.includes("admin")) await keepEnoughAdmins(trx, person.id);
       const open =
         (body.kind === "delete" || body.kind === "download") &&
         (await trx

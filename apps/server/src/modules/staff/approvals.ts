@@ -6,7 +6,7 @@ import { now, type Trx } from "../../db.ts";
 import type { RoleName } from "../../db-types.ts";
 import { AppError } from "../../errors.ts";
 import { change, idParam, staff } from "../../http.ts";
-import { mergeProperties, separable, separableOffer, separateOffer, undoMerge } from "../../merging.ts";
+import { mergeProperties, separateOffer, undoMerge } from "../../merging.ts";
 import { notify } from "../../notify.ts";
 import { worksInOffice } from "../../office.ts";
 import { setStatus } from "../../publishing.ts";
@@ -74,6 +74,29 @@ async function restrictStaff(
   await restrict(trx, id, { actor: requestedBy, reason: why, details: { approvedBy }, review: false });
 }
 
+/** The properties that a merge or a separation is about. */
+async function propertiesOf(trx: Trx, { action, subjectId }: { action: string; subjectId: string }) {
+  if (action === "property.merge") {
+    const row = await trx
+      .selectFrom("matchDecision")
+      .where("id", "=", subjectId)
+      .select(["propertyId", "candidateId"])
+      .executeTakeFirst();
+    return row ? [row.propertyId, row.candidateId] : [];
+  }
+  if (action === "property.unmerge") {
+    const row = await trx
+      .selectFrom("propertyMerge")
+      .where("id", "=", subjectId)
+      .select(["fromProperty", "intoProperty"])
+      .executeTakeFirst();
+    return row ? [row.fromProperty, row.intoProperty] : [];
+  }
+  if (action !== "offer.separate") return [];
+  const row = await trx.selectFrom("offer").where("id", "=", subjectId).select("propertyId").executeTakeFirst();
+  return row ? [row.propertyId] : [];
+}
+
 export function approvals(app: FastifyInstance) {
   /** For a staff member who lost their passkeys and so cannot remove them. */
   app.post("/staff/passkey-resets", async (request) => {
@@ -120,8 +143,9 @@ export function approvals(app: FastifyInstance) {
           throw new AppError("WRONG_STEP");
         }
       }
-      // Nor may they refuse what a colleague asked about them.
+      // Nobody approves or refuses what is about themselves or a property they sell.
       if (approval.subjectType === "account") await refuseOwnCase(trx, person, approval.subjectId);
+      for (const propertyId of await propertiesOf(trx, approval)) await refuseOwnCase(trx, person, null, propertyId);
       await trx
         .updateTable("staffApproval")
         .set({ decision: body.decision, approvedBy: person.id, decidedAt: now })
@@ -149,17 +173,11 @@ export function approvals(app: FastifyInstance) {
           .returning(["propertyId", "candidateId"])
           .executeTakeFirst();
         if (!match) throw new AppError("WRONG_STEP");
-        await refuseOwnCase(trx, person, null, match.propertyId);
-        await refuseOwnCase(trx, person, null, match.candidateId);
         return { mergeId: await mergeProperties(trx, match.propertyId, match.candidateId, id, person.id) };
       }
       if (approval.action === "property.unmerge") {
-        const { fromProperty, intoProperty } = await separable(trx, approval.subjectId);
-        for (const propertyId of [fromProperty, intoProperty]) await refuseOwnCase(trx, person, null, propertyId);
         await undoMerge(trx, approval.subjectId, person.id);
       } else if (approval.action === "offer.separate") {
-        const { propertyId } = await separableOffer(trx, approval.subjectId);
-        await refuseOwnCase(trx, person, null, propertyId);
         return { propertyId: await separateOffer(trx, approval.subjectId, approval, person.id) };
       } else if (approval.action === "account.suspend") {
         await ban(trx, approval, person.id);

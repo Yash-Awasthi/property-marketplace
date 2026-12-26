@@ -352,3 +352,18 @@ test("a correction asked for before the account ended does not bring its name ba
   expect((await accountOf(person.id)).display_name).toBe("Deleted user");
   expect((await complete("refused")).status).toBe(200);
 });
+
+test("an administrator does not delete the account while too few others stay", async () => {
+  const names = ["First admin", "Second admin", "Third admin"];
+  const [first, second, third] = (await Promise.all(names.map((name) => t.signIn(name)))) as [Client, Client, Client];
+  const leave = (who: Client) => who.post("/me/data-requests", { kind: "delete" });
+  for (const who of [first, second]) await t.makeStaff(who.id, "admin");
+  expect(await leave(first)).toMatchObject({ status: 409, body: { code: "LAST_ADMIN" } });
+  expect((await accountOf(first.id)).delete_after).toBeNull();
+  expect((await first.get("/me/data-requests")).body.items).toEqual([]);
+
+  await t.makeStaff(third.id, "admin");
+  // Of two who leave at once, one stays.
+  const replies = await Promise.all([leave(first), leave(second)]);
+  expect(replies.map((reply) => reply.status).sort()).toEqual([201, 409]);
+});
