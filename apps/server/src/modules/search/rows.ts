@@ -168,17 +168,19 @@ const DIRECTION = {
 /**
  * A partly matching row can beat the last of `take` wholly matching ones only if its column of all offers reaches
  * that far. The offers that match are never cheaper, dearer, confirmed later or newer than all offers together.
+ * Each has two ends, because the database expects a third of all rows from one unknown end and then reads another index.
  */
 function reachable(input: Filters, take: number): RawBuilder<unknown> | null {
   const last = (value: RawBuilder<unknown>) => sql`(select ${value} from whole having count(*) = ${take})`;
   const most = Number.MAX_SAFE_INTEGER;
-  if (input.sort === "price_low") return sql`s.low <= coalesce(${last(sql`max(key)`)}, ${most})`;
-  if (input.sort === "price_high") return sql`s.high >= coalesce(${last(sql`min(key)`)}, 0)`;
+  if (input.sort === "price_low") return sql`s.low between 0 and coalesce(${last(sql`max(key)`)}, ${most})`;
+  if (input.sort === "price_high") return sql`s.high between coalesce(${last(sql`min(key)`)}, 0) and ${most}`;
   if (input.sort === "area_low") return sql`s.area_sqft <= coalesce(${last(sql`max(key)`)}, ${most})`;
   if (input.sort === "area_high") return sql`s.area_sqft >= coalesce(${last(sql`min(key)`)}, 0)`;
-  if (input.sort === "newest") return sql`s.latest >= coalesce(${last(sql`min(key)`)}, '-infinity')`;
+  if (input.sort === "newest")
+    return sql`s.latest between coalesce(${last(sql`min(key)`)}, '-infinity') and 'infinity'`;
   if (input.near) return null;
-  return sql`s.order_most >= coalesce(${last(sql`min(key) - 0.001`)}, '-infinity')`;
+  return sql`s.order_most between coalesce(${last(sql`min(key) - 0.001`)}, '-infinity') and 'infinity'`;
 }
 
 /** What a row is sorted by. `m` holds the values of the offers that match, `s` of all offers. */

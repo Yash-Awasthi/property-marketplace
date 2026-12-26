@@ -1,4 +1,4 @@
-import { type Db, type RawBuilder, sql } from "../db.ts";
+import { type Db, type RawBuilder, slowly, sql } from "../db.ts";
 import { settings } from "../settings.ts";
 import { BATCH } from "./shared.ts";
 
@@ -9,12 +9,17 @@ const LINKED_SINCE = sql`coalesce((select ran_at from system_run where name = 'l
 
 /** Known cases are left out before the limit, or they would fill it for ever. */
 const raise = (db: Db, found: RawBuilder<unknown>) =>
-  sql`
+  slowly(
+    db,
+    (trx) =>
+      sql`
     insert into fraud_signal (kind, account_id, offer_id, details, fingerprint)
     select * from (${found}) found
     where not exists (select 1 from fraud_signal s where s.fingerprint = found.fingerprint)
     limit ${BATCH}
-    on conflict (fingerprint) do nothing`.execute(db);
+    on conflict (fingerprint) do nothing`.execute(trx),
+    120,
+  );
 
 /**
  * Finds unusual behaviour for a reviewer. Each case is written once, and nothing

@@ -53,7 +53,7 @@ async function retried<T>(run: () => Promise<T>): Promise<T> {
   }
 }
 
-/** One transaction with more time than usual. For deleting old data in groups, and nothing else. */
+/** One transaction with more time than usual. For the worker only: deleting old data in groups, and counts that read every offer. */
 export function slowly<T>(db: Db, work: (trx: Trx) => Promise<T>, seconds = 60): Promise<T> {
   return retried(() =>
     db.transaction().execute(async (trx) => {

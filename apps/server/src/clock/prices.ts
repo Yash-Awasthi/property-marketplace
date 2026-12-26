@@ -1,4 +1,4 @@
-import { type Db, sql } from "../db.ts";
+import { type Db, slowly, sql, type Trx } from "../db.ts";
 
 /**
  * Middle asking price for each place and kind in a month. A property counts once, whoever sells it, and a disputed
@@ -9,7 +9,9 @@ import { type Db, sql } from "../db.ts";
  *
  * A month cannot hold zero, so an emptied group is marked with one paisa and its row then goes.
  */
-export async function measurePrices(db: Db): Promise<void> {
+export const measurePrices = (db: Db): Promise<void> => slowly(db, measure, 120);
+
+async function measure(trx: Trx): Promise<void> {
   await sql`
     with run as (
       select date_trunc('month', now() at time zone 'Asia/Kolkata') as this_month,
@@ -52,6 +54,6 @@ export async function measurePrices(db: Db): Promise<void> {
     where (c.missed and c.records > 0) or ((c.missed or c.disputed) and exists (select 1 from locality_price l
       where l.locality_id = c.locality_id and l.month = c.month and l.type = c.type and l.intent = c.intent))
     on conflict (locality_id, month, type, intent) do update
-      set record_count = excluded.record_count, median_paise_per_sqft = excluded.median_paise_per_sqft`.execute(db);
-  await db.deleteFrom("localityPrice").where("recordCount", "=", 1).where("medianPaisePerSqft", "=", 1).execute();
+      set record_count = excluded.record_count, median_paise_per_sqft = excluded.median_paise_per_sqft`.execute(trx);
+  await trx.deleteFrom("localityPrice").where("recordCount", "=", 1).where("medianPaisePerSqft", "=", 1).execute();
 }
