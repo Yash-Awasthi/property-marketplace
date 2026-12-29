@@ -1,4 +1,5 @@
 /**
+ * Written into the page itself: alone in its script tag it is small enough, and it must run before any file loads.
  * On a slow phone people type and tap before the parts of a page run. React then puts back the empty
  * field it knows, and a tap is lost. So what happens to such a part is kept and done again once it runs.
  */

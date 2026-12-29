@@ -203,8 +203,7 @@ async function call<T>(
   }
 }
 
-/** True when this browser has a session cookie. The server still decides what it allows. */
-export const looksSignedIn = () => document.cookie.split("; ").includes("signed_in=1");
+export { looksSignedIn } from "./signed-in";
 
 const CHUNK = 4 * 2 ** 20;
 

@@ -1,8 +1,5 @@
 ---
 import { Footer, Header } from "@/components/chrome";
-import { FaultWatch } from "@/components/fault-watch";
-import { InstallHint } from "@/components/install-hint";
-import { Ringer } from "@/components/ringer";
 import ui from "@/components/ui.module.css";
 import { COPY } from "@/lib/copy";
 import { type About, pageData } from "@/lib/page-data";
@@ -74,19 +71,19 @@ const fonts = lang === "hi" ? ["anek-devanagari-650-1", "anek-devanagari-400-1",
     <script>
       import "~/early";
     </script>
+    <script>
+      import "~/page";
+    </script>
   </head>
   <body>
-    <FaultWatch client:load />
     {bare ? (
       <slot />
     ) : (
       <Fragment>
-        <Header client:load copy={{ nav: copy.nav, skip: copy.skip } as typeof copy} lang={lang} path={path} />
+        <Header copy={copy} lang={lang} path={path} />
         <main id="content" class={`${ui.page} ${narrow ? ui.narrow : ""}`}><slot /></main>
         <Footer copy={copy} lang={lang} />
       </Fragment>
     )}
-    <InstallHint client:load lang={lang} />
-    <Ringer client:load lang={lang} />
   </body>
 </html>

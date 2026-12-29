@@ -1,10 +1,10 @@
 import type { Copy } from "@/lib/copy";
 import { pick } from "@/lib/pick";
 import { type Language, SITE_NAME } from "@/lib/site";
-import { AccountLink, AccountMark, AccountState } from "./account-link";
 import styles from "./chrome.module.css";
-import { LanguageLink } from "./language-link";
+import ui from "./ui.module.css";
 
+/** Plain HTML. src/page.ts puts the account and the other language right in the browser. */
 export function Header({ copy, lang, path = "" }: { copy: Copy; lang: Language; path?: string }) {
   const other = lang === "en" ? "hi" : "en";
   const t = pick(lang);
@@ -18,7 +18,7 @@ export function Header({ copy, lang, path = "" }: { copy: Copy; lang: Language; 
     ["list", copy.nav.list],
   ];
   return (
-    <AccountState lang={lang}>
+    <>
       <a className={styles.skip} href="#content">
         {copy.skip}
       </a>
@@ -37,10 +37,12 @@ export function Header({ copy, lang, path = "" }: { copy: Copy; lang: Language; 
               {name}
             </a>
           ))}
-          <AccountLink lang={lang} />
-          <LanguageLink to={other} path={path}>
+          <a href={`/${lang}/sign-in`} data-account={styles.account} data-count={styles.count} data-hidden={ui.hidden}>
+            {t("Sign in", "साइन इन")}
+          </a>
+          <a href={`/${other}${path}`} hrefLang={other} lang={other} data-other-language="">
             {copy.nav.otherLanguage}
-          </LanguageLink>
+          </a>
           <details className={styles.menu}>
             <summary>{t("Menu", "मेन्यू")}</summary>
             <div>
@@ -52,9 +54,9 @@ export function Header({ copy, lang, path = "" }: { copy: Copy; lang: Language; 
             </div>
           </details>
         </nav>
-        <AccountMark lang={lang} />
+        <div className={styles.holder} data-restriction="" />
       </header>
-    </AccountState>
+    </>
   );
 }
 

@@ -74,6 +74,10 @@
   text-align: center;
 }
 
+.holder {
+  display: contents;
+}
+
 .mark {
   display: flex;
   flex: 1 1 100%;
