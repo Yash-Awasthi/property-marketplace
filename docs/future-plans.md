@@ -457,7 +457,7 @@ The present stack stays: Astro, React, Node.js and PostgreSQL. Nothing that is b
 
 The work is in the browser:
 
-1. **Less JavaScript in forms.** Public pages send under 10 kB. Sign-in, listing and account pages still send 97 to 146, of which about 65 is React. Preact, a smaller library for the same components, is taken only if every browser test passes with it. Target: under 40 kB (start).
+1. **Less JavaScript in forms.** Public pages send under 10 kB. Sign-in, listing and account pages still send 97 to 146, of which about 65 is React. Preact was tried and refused ([18-speed.md](18-speed.md)), so what is left is to load the rarer steps of a form later. Target: under 85 kB (start).
 2. **Photos from India.** They are WebP in three sizes already. What is missing is a content network. A free Cloudflare plan is not taken for granted: [one test on Airtel](https://deepakness.com/blog/cloudflare-india-routing/) was served from France, with 133 ms against 36 ms. Cloudflare and Bunny are both measured on Jio, Airtel and BSNL before the choice.
 3. The largest part of a page appears within 2.5 s on a mid-range phone, checked on each change.
 
@@ -629,7 +629,6 @@ A trial answers one question. One bullet is one branch, started from the newest 
 
 **Only if needed**
 
-- `trial/preact`: only if pages still send more than 40 kB after the public pages became light, which holds for forms and accounts. Expected: under 40 kB, and every browser test passes unchanged.
 - `trial/bun`: only if the processor is the limit in the load test. Expected: at least 25% more requests a second, the job queue works, and memory does not grow in three days.
 
 The expected values are first guesses (start). They are set before a trial begins and are not changed after its result is known. A trial that deletes data runs only on a copy.
