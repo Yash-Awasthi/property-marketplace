@@ -16,7 +16,7 @@ const home = await reader(Astro, lang)<HomeReply>("/home").catch(none);
 ---
 <Layout lang={lang} about={about(lang)} bare>
   <HomeView lang={lang} home={home}>
-    <Header slot="header" client:load copy={{ nav: copy.nav, skip: copy.skip } as typeof copy} lang={lang} />
+    <Header slot="header" copy={copy} lang={lang} />
     <LandMap slot="map" client:load text={copy.map} locale={LOCALE[lang]} />
     <Recent slot="recent" client:load lang={lang} />
   </HomeView>

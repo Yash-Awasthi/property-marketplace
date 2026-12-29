@@ -5,6 +5,7 @@ import { api } from "@/lib/api";
 import { pick } from "@/lib/pick";
 import { allowPush, isApplePhone, isInstalled, pushState } from "@/lib/push";
 import type { Language } from "@/lib/site";
+import { INSTALL_LATER } from "@/lib/useful";
 import styles from "./install-hint.module.css";
 import ui from "./ui.module.css";
 
@@ -13,60 +14,37 @@ interface InstallEvent extends Event {
   userChoice: Promise<{ outcome: string }>;
 }
 
-const DONE = "useful-act";
-const LATER = "install-later";
-const DAYS = 60;
+interface Props {
+  lang: Language;
+  /** What the browser gave to install the site with. */
+  offered: InstallEvent | null;
+  close: () => void;
+}
 
-/** Say this after something the person will want to hear about, such as a saved search. */
-export const usefulAct = () => dispatchEvent(new Event(DONE));
-
-const waits = () => {
-  try {
-    return Date.now() - Number(localStorage.getItem(LATER)) < DAYS * 86_400_000;
-  } catch {
-    return true;
-  }
-};
-
-/** Nobody is asked on arrival. After a useful act this offers the home screen and notices, once in a while. */
-export function InstallHint({ lang }: { lang: Language }) {
+/** Offers the home screen and notices. src/page.ts says when. */
+export function InstallHint({ lang, offered, close: closed }: Props) {
   const t = pick(lang);
-  const [prompt, setPrompt] = useState<InstallEvent | null>(null);
+  const [prompt, setPrompt] = useState(offered);
   const [open, setOpen] = useState(false);
   const [apple, setApple] = useState(false);
   const [pushKey, setPushKey] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    if (isInstalled()) navigator.serviceWorker?.register("/sw.js").catch(() => {});
-    const offered = (event: Event) => {
-      event.preventDefault();
-      setPrompt(event as InstallEvent);
-    };
-    const useful = async () => {
-      if (waits()) return;
-      const [state, features] = await Promise.all([
-        pushState(),
-        api<{ pushKey: string | null }>("/features").catch(() => null),
-      ]);
-      setPushKey(state === "off" ? (features?.pushKey ?? null) : null);
+    const features = api<{ pushKey: string | null }>("/features").catch(() => null);
+    void Promise.all([pushState(), features]).then(([state, given]) => {
+      setPushKey(state === "off" ? (given?.pushKey ?? null) : null);
       setApple(isApplePhone() && !isInstalled());
       setOpen(true);
-    };
-    addEventListener("beforeinstallprompt", offered);
-    addEventListener(DONE, useful);
-    return () => {
-      removeEventListener("beforeinstallprompt", offered);
-      removeEventListener(DONE, useful);
-    };
+    });
   }, []);
 
   if (!open || !(prompt || apple || pushKey)) return null;
   const close = () => {
-    setOpen(false);
     try {
-      localStorage.setItem(LATER, String(Date.now()));
+      localStorage.setItem(INSTALL_LATER, String(Date.now()));
     } catch {}
+    closed();
   };
   const install = async () => {
     await prompt!.prompt();

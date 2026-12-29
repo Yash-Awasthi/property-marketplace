@@ -3,7 +3,6 @@
 import { useEffect, useRef, useState } from "react";
 import { BlockedNote, useBlocked } from "@/components/blocked";
 import { Field, Problem } from "@/components/forms";
-import { usefulAct } from "@/components/install-hint";
 import type { Spot } from "@/components/map";
 import { PlaceInput } from "@/components/place-input";
 import ui from "@/components/ui.module.css";
@@ -17,6 +16,7 @@ import { connect } from "@/lib/live";
 import { pick } from "@/lib/pick";
 import type { Language } from "@/lib/site";
 import type { Locality } from "@/lib/types";
+import { usefulAct } from "@/lib/useful";
 import styles from "./property.module.css";
 
 const PlaceMap = dynamic(() => import("@/components/map").then((module) => module.PlaceMap), { ssr: false });

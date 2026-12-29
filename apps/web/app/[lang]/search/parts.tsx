@@ -2,7 +2,6 @@
 
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { Problem } from "@/components/forms";
-import { usefulAct } from "@/components/install-hint";
 import type { MapPoint, Spot } from "@/components/map";
 import ui from "@/components/ui.module.css";
 import { signInPath, useAction } from "@/components/use";
@@ -13,6 +12,7 @@ import { money } from "@/lib/format";
 import { boxAround } from "@/lib/map-supplier";
 import { pick } from "@/lib/pick";
 import type { Language } from "@/lib/site";
+import { usefulAct } from "@/lib/useful";
 import styles from "./search.module.css";
 
 const PlaceMap = dynamic(() => import("@/components/map").then((module) => module.PlaceMap), { ssr: false });
