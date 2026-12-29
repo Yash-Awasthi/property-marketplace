@@ -5,7 +5,7 @@
  */
 import { type RawBuilder, sql } from "../../db.ts";
 import { settings, switches } from "../../settings.ts";
-import { and, type Filters, facetConditions, reach, spellings } from "./filters.ts";
+import { and, type Filters, facetConditions, reach, wordConditions } from "./filters.ts";
 import { FACTORS, FULL, settled } from "./order.ts";
 
 export type Wanted = Partial<Filters> & { intent: Filters["intent"] };
@@ -106,8 +106,7 @@ export function rowConditions(input: Wanted, inSquares = false): RawBuilder<unkn
   if (input.maxArea !== undefined) parts.push(sql`s.area_sqft <= ${input.maxArea}`);
   if (input.bedrooms !== undefined) parts.push(sql`s.bedrooms >= ${input.bedrooms}`);
   parts.push(...Object.values(facetConditions(input, FACTS)));
-  const words = spellings(input.words ?? "");
-  if (words.length) parts.push(sql`s.words @> ${words}::text[]`);
+  parts.push(...wordConditions(input.words ?? "", sql`s.words`));
   const at = position();
   const area: RawBuilder<unknown>[] = [];
   if (input.box) {

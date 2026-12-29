@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { clean, type Find, type Named, type Understood, understand } from "../../src/modules/search/words.ts";
-import { soundKey } from "../../src/names.ts";
+import { soundsOf } from "../../src/names.ts";
 
 const LANDMARKS = [
   { id: "aiims", at: [81.579, 21.2562], names: ["AIIMS Raipur", "एम्स रायपुर", "AIIMS", "एम्स"] },
@@ -31,7 +31,7 @@ const PLACES: [id: string, kind: Named["kind"], above: string[], ...names: strin
 const find: Find = async (names, sounds) => {
   const at = { latitude: 21, longitude: 81 };
   const places = PLACES.flatMap(([id, kind, above, ...all]) => {
-    const sounding = all.some((name) => sounds.includes(soundKey(name)));
+    const sounding = all.some((name) => soundsOf(name).some((sound) => sounds.includes(sound)));
     return all
       .filter((name) => sounding || names.includes(clean(name)))
       .map((name) => ({ id, kind, above, name, ...at }));

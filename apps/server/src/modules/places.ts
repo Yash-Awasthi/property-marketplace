@@ -6,7 +6,7 @@ import { AppError } from "../errors.ts";
 import { change, idParam } from "../http.ts";
 import { addressOf, countMap } from "../limits.ts";
 import { holdsProperties } from "../matching.ts";
-import { plain, soundKey } from "../names.ts";
+import { plain, soundsOf } from "../names.ts";
 import { registeredPrices } from "../registered-prices.ts";
 import { settings, switches } from "../settings.ts";
 import { stateRules } from "../state-rules.ts";
@@ -27,15 +27,16 @@ async function countIn(db: Db, id: string): Promise<Record<string, number>> {
 /** Exact names first, then the start of a name, then the same sound, then what only resembles it. */
 function placeSearch(q: string) {
   const text = plain(q).toLowerCase();
-  const sound = soundKey(q);
+  const sounds = soundsOf(q);
   const starts = `${text.replace(/[\\%_]/g, "\\$&")}%`;
   // Each branch can use an index. Two sounds are too few for one unless they start a word.
-  const sounding =
+  const sounding = sounds.flatMap((sound) =>
     sound.length > 2
       ? [sql<boolean>`search_keys like ${`%${sound}%`}`, sql<boolean>`${sound} <% search_keys`]
       : sound.length > 1
         ? [sql<boolean>`search_keys like ${`${sound}%`}`, sql<boolean>`search_keys like ${`% ${sound}%`}`]
-        : [];
+        : [],
+  );
   const matches = [
     sql<boolean>`name_en ilike ${starts}`,
     sql<boolean>`name_hi ilike ${starts}`,
@@ -48,12 +49,12 @@ function placeSearch(q: string) {
       or exists (select 1 from unnest(aliases) a where lower(a) = ${text}) then 0
     when name_en ilike ${starts} or name_hi ilike ${starts}
       or exists (select 1 from unnest(aliases) a where a ilike ${starts}) then 1
-    when ${sound} <> '' and ' ' || search_keys || ' ' like ${`% ${sound} %`} then 2
-    when ${sound} <> '' and ' ' || search_keys like ${`% ${sound}%`} then 3
+    when ' ' || search_keys || ' ' like any(${sounds.map((sound) => `% ${sound} %`)}::text[]) then 2
+    when ' ' || search_keys like any(${sounds.map((sound) => `% ${sound}%`)}::text[]) then 3
     else 4 end`;
   const size = sql`case kind when 'city' then 0 when 'locality' then 1 when 'district' then 2 else 3 end`;
   const likeness = sql`greatest(similarity(name_en, ${text}), similarity(coalesce(name_hi, ''), ${text}),
-    word_similarity(${sound}, search_keys))`;
+    word_similarity(${sounds[0] ?? ""}, search_keys))`;
   return { matches, tier, size, likeness };
 }
 

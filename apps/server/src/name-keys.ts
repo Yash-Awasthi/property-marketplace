@@ -4,13 +4,14 @@ import { identityKeys, type PropertyInput } from "./matching.ts";
 import { searchKeys } from "./place-file.ts";
 
 /**
- * Keys saved before names.ts read ँ like ं, and च and छ like "ch". Places are found by the new ones only. A property keeps its old key too:
+ * The sounds of places as `searchKeys` gives them now, so a new rule for spelling holds for every place at once.
+ * Property keys saved before names.ts read ँ like ं, and च and छ like "ch", get the new one beside the old:
  * after a merge that may be the key of another record. The search rows are built again by themselves.
  */
 export async function renewNameKeys(db: Db): Promise<void> {
   const { rows: places } = await sql<{ id: string; names: (string | null)[]; keys: string }>`
     select id, array[name_en, name_hi] || aliases as names, search_keys as keys from locality
-    where concat_ws(' ', name_hi, array_to_string(aliases, ' ')) ~ '[ँचछ]'`.execute(db);
+    `.execute(db);
   for (const { id, names, keys } of places) {
     const renewed = searchKeys(names);
     if (renewed !== keys) await db.updateTable("locality").set({ searchKeys: renewed }).where("id", "=", id).execute();

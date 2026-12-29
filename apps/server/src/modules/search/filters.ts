@@ -2,7 +2,7 @@ import { z } from "zod";
 import { type RawBuilder, sql } from "../../db.ts";
 import { areaSqft, isSimple, type Point, polygonText, SQFT } from "../../geo.ts";
 import { PROPERTY_TYPES } from "../../matching.ts";
-import { plain, soundKey } from "../../names.ts";
+import { plain, soundsOf } from "../../names.ts";
 import { switches } from "../../settings.ts";
 import { insideOf } from "../places.ts";
 
@@ -138,15 +138,25 @@ export const splitWords = (text: string) =>
 /**
  * Each typed word as `search_row.words` holds it: by its sound, or as written where it has none. A row holds the
  * sound of every word it holds, so asking for the written word too would find nothing more. It would only make
- * the database expect twice as many rows and choose a slow way to them.
+ * the database expect twice as many rows and choose a slow way to them. A word with two sounds is met by either.
  */
-export const spellings = (text: string): string[] =>
+export const spellings = (text: string): string[][] =>
   splitWords(text)
     .slice(0, 12)
     .map((word) => {
-      const sound = soundKey(word);
-      return sound.length > 1 ? `~${sound}` : word;
+      const sounds = soundsOf(word).filter((sound) => sound.length > 1);
+      return sounds.length ? sounds.map((sound) => `~${sound}`) : [word];
     });
+
+/** What the column with the words of a property must hold. */
+export function wordConditions(text: string, column: RawBuilder<unknown>): RawBuilder<unknown>[] {
+  const words = spellings(text);
+  const single = words.filter((word) => word.length === 1).flat();
+  return [
+    ...(single.length ? [sql`${column} @> ${single}::text[]`] : []),
+    ...words.filter((word) => word.length > 1).map((word) => sql`${column} && ${word}::text[]`),
+  ];
+}
 
 /**
  * Offers `o` of properties `p`, with `seen`: the place the public may see. It is the rule of
@@ -243,11 +253,11 @@ export function conditions(input: Partial<Filters> & { intent: Filters["intent"]
       }),
     ),
   );
-  const words = spellings(input.words ?? "");
+  const words = wordConditions(input.words ?? "", sql`w.words`);
   // The words of a property are only in its prepared row, also when everything else is read live.
   if (words.length) {
     parts.push(sql`exists (select 1 from search_row w where w.property_id = p.id and w.intent = o.intent
-      and w.words @> ${words}::text[])`);
+      and ${and(words)})`);
   }
   if (input.box) {
     const [west, south, east, north] = input.box;
