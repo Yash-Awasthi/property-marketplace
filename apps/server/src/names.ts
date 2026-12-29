@@ -69,6 +69,18 @@ export function soundKey(name: string): string {
   return latin.replace(/([a-z])\1+/g, "$1");
 }
 
+/**
+ * Every sound a search should know a name by. The dotted letters of गुढ़ियारी are written with "r" or "d" in English, and
+ * a village is a "gaon", "gaav" or "gao". `soundKey` stays as it is, because the keys of properties are made of it.
+ */
+export function soundsOf(name: string): string[] {
+  const text = plain(name)
+    .toLowerCase()
+    .replace(/ग\u093e[\u0901\u0902]?व(?![\p{L}\p{M}])/gu, "गन")
+    .replace(/g(?:aa?(?:on?|un|n?[vw])|oan)(?!\p{L})/gu, "gn");
+  return [...new Set([text, text.replace(/([डढ])\u093c/g, "$1")].map(soundKey))].filter(Boolean);
+}
+
 const VOWELS: Record<string, string> = {
   अ: "a",
   आ: "a",

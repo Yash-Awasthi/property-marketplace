@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import { AppError, ERROR_CODES } from "../src/errors.ts";
 import { areaSqft, contains, isSimple, metresBetween, type Point } from "../src/geo.ts";
-import { buildingKey, numberKey, soundKey } from "../src/names.ts";
+import { buildingKey, numberKey, soundKey, soundsOf } from "../src/names.ts";
 import { chhattisgarh } from "../src/seed.ts";
 import { stateRules } from "../src/state-rules.ts";
 import { DIRECT, noticeText, TEMPLATES } from "../src/templates.ts";
@@ -21,6 +21,19 @@ test.each([
   ["Chhattisgarh", "Chattisgarh", "छत्तीसगढ़"],
 ])("%s is the same place however it is spelled", (...names) => {
   expect(new Set(names.map(soundKey)).size).toBe(1);
+});
+
+test.each([
+  ["गुढ़ियारी", "Gudhiyari", "Gudiyari"],
+  ["पचपेड़ी नाका", "Pachpedi Naka", "Pachperi Naka"],
+  ["भाटागांव", "Bhatagaon", "Bhatagao", "Bhatagaav", "भाटागाँव"],
+  ["रायगढ़", "Raigarh", "Raigad"],
+])("a search knows %s by each of its spellings", (hindi, ...spellings) => {
+  for (const name of spellings)
+    expect(
+      soundsOf(hindi).some((sound) => soundsOf(name).includes(sound)),
+      name,
+    ).toBe(true);
 });
 
 test("different places keep different sounds", () => {

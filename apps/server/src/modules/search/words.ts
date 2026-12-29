@@ -4,7 +4,7 @@
  * The only look into the database is `findNamed`.
  */
 import type { Db } from "../../db.ts";
-import { plain, soundKey } from "../../names.ts";
+import { plain, soundsOf } from "../../names.ts";
 import { splitWords } from "./filters.ts";
 
 export interface Named {
@@ -444,7 +444,7 @@ async function places(all: Token[], found: Understood, find: Find) {
     }
   }
   if (!spans.length) return;
-  const sounds = spans.map((span) => soundKey(span.name)).filter((sound) => sound.length > 2);
+  const sounds = spans.flatMap((span) => soundsOf(span.name)).filter((sound) => sound.length > 2);
   const named = await find(
     spans.map((span) => span.name),
     sounds,
@@ -453,11 +453,11 @@ async function places(all: Token[], found: Understood, find: Find) {
   for (const exact of [true, false]) {
     for (const span of spans) {
       if (all.slice(span.from, span.to).some((token) => token.used)) continue;
-      const sound = soundKey(span.name);
+      const heard = soundsOf(span.name).filter((sound) => sound.length > 2);
       const hits = named.filter((place) =>
         exact
           ? clean(place.name) === span.name
-          : place.kind !== "landmark" && sound.length > 2 && soundKey(place.name) === sound,
+          : place.kind !== "landmark" && soundsOf(place.name).some((sound) => heard.includes(sound)),
       );
       if (!hits.length) continue;
       const best = Math.min(...hits.map((place) => RANK[place.kind]));
@@ -569,7 +569,7 @@ async function readNames(db: Db): Promise<Names> {
       if (!name) continue;
       const named = { ...place, name, above } as Named;
       add(names.spelled, clean(name), named);
-      add(names.sounding, soundKey(name), named);
+      for (const sound of soundsOf(name)) add(names.sounding, sound, named);
     }
   }
   for (const { nameEn, nameHi, ...place } of landmarks) {

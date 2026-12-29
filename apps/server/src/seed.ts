@@ -1,5 +1,5 @@
 import pg from "pg";
-import { soundKey } from "./names.ts";
+import { searchKeys } from "./place-file.ts";
 import type { StateRules } from "./state-rules.ts";
 
 type Row = [english: string, hindi: string, latitude: number, longitude: number, radiusKm: number, aliases?: string[]];
@@ -192,7 +192,7 @@ function startingPlaces(): Seeded[] {
 async function addPlace(client: pg.Client, { code, kind, district, parent, row }: Seeded, ids: Map<string, string>) {
   const [english, hindi, latitude, longitude, radius, aliases = []] = row;
   const also = english === "Nava Raipur" ? [...aliases, "नया रायपुर"] : aliases;
-  const keys = [...new Set([english, hindi, ...also].map(soundKey))].join(" ");
+  const keys = searchKeys([english, hindi, ...also]);
   const { rows } = await client.query(
     `update locality set aliases = $5, search_keys = $6, kind = $7, parent_id = $8
      where official_code = $1 or (state_code = 'CG' and district = $2 and name_en = $3 and kind = $4)

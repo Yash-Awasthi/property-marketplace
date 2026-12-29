@@ -11,7 +11,7 @@ import {
   splitWords,
   withTimes,
 } from "./modules/search.ts";
-import { soundKey } from "./names.ts";
+import { soundsOf } from "./names.ts";
 import { rowsChanged } from "./public-change.ts";
 
 const INTENTS = ["sale", "rent"] as const;
@@ -26,8 +26,7 @@ export function wordsOf(...texts: (string | null | undefined)[]): string[] {
     for (const word of words) found.add(word);
     // The whole name too, because people write "Shankarnagar" for "Shankar Nagar".
     for (const word of [...words, words.join("")]) {
-      const sound = soundKey(word);
-      if (sound.length > 1) found.add(`~${sound}`);
+      for (const sound of soundsOf(word)) if (sound.length > 1) found.add(`~${sound}`);
     }
   }
   return [...found];

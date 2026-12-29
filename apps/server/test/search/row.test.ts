@@ -139,8 +139,8 @@ test("what a search asks for a name is among the words of the row, in either scr
   ]) {
     const row = wordsOf(name);
     expect(spellings(name).length, name).toBeGreaterThan(1);
-    for (const word of spellings(name)) expect(row, name).toContain(word);
+    for (const word of spellings(name)) expect(row, name).toEqual(expect.arrayContaining(word));
   }
   // A word that has no sound of its own is asked as it is written.
-  expect(spellings("E 7")).toEqual(["e", "7"]);
+  expect(spellings("E 7")).toEqual([["e"], ["7"]]);
 });

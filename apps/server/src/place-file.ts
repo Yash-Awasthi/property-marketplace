@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { AppError } from "./errors.ts";
-import { plain, soundKey } from "./names.ts";
+import { soundsOf } from "./names.ts";
 
 export const MOST_ROWS = 30_000;
 
@@ -177,4 +177,4 @@ export function readPlaces(kind: "locality" | "landmark", text: string): (Locali
 
 /** Every name of a place as the sounds shared by Hindi and English spellings. */
 export const searchKeys = (names: (string | null)[]) =>
-  [...new Set(names.filter(Boolean).map((text) => soundKey(plain(text!))))].filter(Boolean).join(" ");
+  [...new Set(names.flatMap((text) => (text ? soundsOf(text) : [])))].join(" ");
