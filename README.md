@@ -58,10 +58,11 @@ The [deploy folder](deploy/README.md) has the files for two application servers 
 
 | Document | Read it for |
 | --- | --- |
+| [29 Product plan](docs/29-product-plan.md) | What is to be built next, and why |
 | [04 Architecture](docs/04-architecture.md) | Technology, storage, failure handling, speed, security, law, what waits |
 | [06 Data model](docs/06-data-model.md) | Every table, and who may see its rows |
 | [07 Interface](docs/07-api.md) | Every request, errors and live events |
-| [08 Screens](docs/08-screens.md) | Pages, journeys and states |
+| [08 Screens](docs/08-screens.md) | The site today: roles, what each may do, all pages, menus, options and limits |
 | [09 Privacy and security](docs/09-privacy-security.md) | Personal data, risks, incident plan |
 | [10 Testing and operations](docs/10-testing-operations.md) | Tests, releases, alerts, keys |
 | [16 Runbooks](docs/16-runbooks.md) | One page for each alarm |

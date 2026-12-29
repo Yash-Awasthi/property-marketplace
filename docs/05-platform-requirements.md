@@ -99,7 +99,7 @@ These complete the features above.
 
 | ID       | Feature | Requirement                                         | Acceptance test                                                                                                                               |
 | -------- | ------- | --------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| R-ADV-1  | A7      | Live video check for vacant land and remote sellers | Given vacant land, then it cannot go live until a trained reviewer completes the video check                                                  |
+| R-ADV-1  | A7      | Live video check for vacant land and remote sellers | Given vacant land, then it cannot go live until a trained reviewer completes the video check and staff have visited, unless the state's rules name only one of the two                                                  |
 | R-ADV-2  | B9      | Staff site visit                                    | Given a completed visit, then dated photos taken near the pin appear with the visitor's staff reference                                       |
 | R-ADV-3  | D5      | Referral to a lawyer or surveyor                    | Given a referral, then any payment to us is disclosed and the user can choose someone else                                                    |
 | R-ADV-4  | D6      | Land record lookup                                  | Given a result, then source and date are shown with a warning that it is not a certified copy                                                 |

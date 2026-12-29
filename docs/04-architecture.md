@@ -123,7 +123,7 @@ Production refuses to start with a development key, password or inbox, or withou
 | PostGIS                                            | PostgreSQL's built-in shapes passed the overlap and map tests. Map code sits in one module, so PostGIS can be added if accuracy requires it                                                                                                                     |
 | Supplier-only cloud functions, queues or databases | They make moving away slow and costly                                                                                                                                                                                                                           |
 | Separate microservices                             | More failure points and more to run, with no benefit at this size                                                                                                                                                                                               |
-| Kubernetes                                         | Too much upkeep for this team size                                                                                                                                                                                                                              |
+| Kubernetes                                         | Too much upkeep for this team size. Planned for a later size in [29](29-product-plan.md)                                                                                                                                                                                                                              |
 | MongoDB or another document database               | Duplicate prevention and offers depend on strict relations and constraints                                                                                                                                                                                      |
 | Go or Rust for everything                          | Faster in raw computing, but waiting on the database and network dominates here. Use either later for one measured bottleneck                                                                                                                                   |
 | Separate search engine                             | Measured, not assumed: PostgreSQL answered 95% of map and price searches within 19 ms, with 300,000 properties and 20 people searching at once on a laptop. A second store would add delay and mismatch. Revisit if text search or national scale misses 500 ms |
@@ -238,7 +238,7 @@ Backups count only when restored. A restore is tested every month, and the regio
 - Property pages are rendered on the server and made for each visit. The website keeps the answers it asks the API for five minutes, and a price or status change clears them at once.
 - Private pages and exact unit numbers are never cached publicly.
 - Maps, 360 views and 3D models load only when they are needed.
-- Images are resized and served as AVIF or WebP, with space reserved so the page does not jump.
+- Images are resized and served as WebP, with space reserved so the page does not jump.
 - Search reads one prepared row for each public property (`search_row`), with indexes for place, map, price and words.
 - `load/run.ts` compares the times of a filled database with the targets. Page size is not checked by the build.
 - The load test ends with a sudden jump to ten times the usual visits.

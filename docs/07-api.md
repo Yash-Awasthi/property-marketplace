@@ -1,6 +1,6 @@
 # Interface between website and server
 
-Status: draft 2, 24 December 2026. Matches the code in `apps/server/src/modules`. Every request is checked there with a schema.
+Status: draft 3, 30 December 2026. The list in section 2 is compared with the code in `apps/server/src/modules` by `node scripts/check-docs.mjs`. Every request is checked there with a schema.
 
 ## 1. General rules
 
@@ -38,6 +38,8 @@ Status: draft 2, 24 December 2026. Matches the code in `apps/server/src/modules`
 
 ## 2. Requests
 
+"Who" names the least that is needed. Restricted and leaving accounts may also read whatever a signed-in person may read. An administrator may do everything that a reviewer or support may. What each role can do on the site is in [08](08-screens.md).
+
 <!-- list: requests. Written by scripts/check-docs.mjs, only the last column by hand -->
 
 ### Bulk import
@@ -67,8 +69,8 @@ Status: draft 2, 24 December 2026. Matches the code in `apps/server/src/modules`
 | GET `/features` | Anyone | Which optional parts are on, and the public key for browser notices |
 | GET `/me/invoices/{id}/document` | Signed in | Tax invoice of a payment with its credit notes, as a page to print |
 | GET `/me/invoices` | Signed in | Own payments, invoices and refunds |
-| DELETE `/me/push-subscriptions` | Signed in | No more notices in this browser. Signing out sends it first |
-| POST `/me/push-subscriptions` | Signed in | Allow notices in this browser. They end with the session |
+| DELETE `/me/push-subscriptions` | Signed in, also banned | No more notices in this browser. Signing out sends it first |
+| POST `/me/push-subscriptions` | Signed in, also restricted | Allow notices in this browser. They end with the session |
 | GET `/me/referrals` | Signed in | Own requests to lawyers and surveyors, with their answers |
 | GET `/me/subscriptions` | Signed in | Own plans and their payments |
 | POST `/page-faults` | Anyone | The website says that a browser had a fault. It is only counted |
@@ -93,7 +95,7 @@ Status: draft 2, 24 December 2026. Matches the code in `apps/server/src/modules`
 | POST `/staff/properties/{id}/land-record/ask` | Reviewer | Ask the land record supplier by khasra or ULPIN |
 | POST `/staff/properties/{id}/land-record` | Reviewer | Save an official land record with its source |
 | POST `/staff/refunds/{id}/again` | Admin | Sends a refused refund again |
-| DELETE `/subscriptions/{id}` | Signed in | Cancel a plan, as easily as it was bought |
+| DELETE `/subscriptions/{id}` | Signed in, also restricted | Cancel a plan, as easily as it was bought |
 | POST `/subscriptions` | Signed in | Buy a plan |
 | GET `/trust-report` | Anyone | Published trust figures |
 
@@ -101,15 +103,15 @@ Status: draft 2, 24 December 2026. Matches the code in `apps/server/src/modules`
 
 | Request | Who | Purpose |
 | --- | --- | --- |
-| POST `/calls/{id}/{action}` | Signed in | Answer, decline or end a call, or say that it failed |
-| PUT `/calls/{id}/recording-consent` | Signed in | Agree to a recording or take the yes back |
+| POST `/calls/{id}/{action}` | Signed in, also restricted | Answer, decline or end a call, or say that it failed |
+| PUT `/calls/{id}/recording-consent` | Signed in, also restricted | Agree to a recording or take the yes back |
 | GET `/calls/{id}` | Signed in | How a call stands, for a page that waits for the phones to ring |
-| PUT `/conversations/{id}/call-permission` | Signed in | Allow or stop calls in this chat |
+| PUT `/conversations/{id}/call-permission` | Signed in, also restricted | Allow or stop calls in this chat |
 | POST `/conversations/{id}/calls` | Signed in | Ring the other person |
 | GET `/conversations/{id}/messages` | Signed in | Messages, after or before an order number |
-| POST `/conversations/{id}/messages` | Signed in | Send a message, also with an uploaded file. The same id is saved once |
+| POST `/conversations/{id}/messages` | Signed in, also restricted | Send a message, also with an uploaded file. The same id is saved once |
 | POST `/conversations/{id}/phone-calls` | Signed in | Rings the ordinary phones of both. No number is shown |
-| PUT `/conversations/{id}/read` | Signed in | Read up to this message |
+| PUT `/conversations/{id}/read` | Signed in, also restricted | Read up to this message |
 | POST `/conversations/{id}/visits` | Signed in | Propose a visit |
 | GET `/conversations/{id}` | Signed in | One chat with its offer and visits |
 | GET `/conversations` | Signed in | Own chats, by state and words |
@@ -123,9 +125,9 @@ Status: draft 2, 24 December 2026. Matches the code in `apps/server/src/modules`
 | GET `/shared-visits/{token}` | Anyone | A planned visit, by its safety link |
 | POST `/staff/visits/{id}/decision` | Reviewer | Say whether a disputed visit took place |
 | GET `/staff/visits` | Reviewer | Visits where buyer and seller say different things |
-| POST `/visits/{id}/{action}` | Signed in | Accept, change or cancel a visit, or say whether it took place |
+| POST `/visits/{id}/{action}` | Signed in, also restricted | Accept, change or cancel a visit, or say whether it took place |
 | POST `/visits/{id}/review` | Signed in | Review a seller after a visit |
-| POST `/visits/{id}/share` | Signed in | Make a safety link for a trusted person |
+| POST `/visits/{id}/share` | Signed in, also restricted | Make a safety link for a trusted person |
 
 ### Duties
 
@@ -152,37 +154,37 @@ Status: draft 2, 24 December 2026. Matches the code in `apps/server/src/modules`
 | Request | Who | Purpose |
 | --- | --- | --- |
 | POST `/auth/codes` | Anyone | Send a one-time code. After several tries the browser first solves a small task |
-| POST `/auth/fresh/codes` | Signed in | Send a code to confirm it is still the same person |
-| POST `/auth/fresh` | Signed in | Confirm with that code. Needed for sensitive changes |
-| DELETE `/auth/sessions/{id}` | Signed in | End a session |
+| POST `/auth/fresh/codes` | Signed in, also banned | Send a code to confirm it is still the same person |
+| POST `/auth/fresh` | Signed in, also banned | Confirm with that code. Needed for sensitive changes |
+| DELETE `/auth/sessions/{id}` | Signed in, also banned | End a session |
 | GET `/auth/sessions` | Signed in | Where one is signed in |
 | POST `/auth/sessions` | Anyone | Sign in or join with a code |
 | POST `/contact-changes/stop` | Anyone | Stop a change of contact, by the link sent to the old one |
 | GET `/dev/last-text` | Anyone | The last message to a number. Exists only in development |
-| DELETE `/me/blocks/{id}` | Signed in | Unblock a person |
-| PUT `/me/blocks/{id}` | Signed in | Block a person. Open calls with them end |
+| DELETE `/me/blocks/{id}` | Signed in, also restricted | Unblock a person |
+| PUT `/me/blocks/{id}` | Signed in, also restricted | Block a person. Open calls with them end |
 | GET `/me/blocks` | Signed in | The people the person has blocked |
 | GET `/me/consents` | Signed in | Each purpose with yes, no or not asked |
-| POST `/me/consents` | Signed in | Say yes or no to a purpose |
-| POST `/me/contacts/changes/{id}/close-empty` | Signed in, with a fresh code | When the contact belongs to another account and one of the two is empty, close that one |
+| POST `/me/consents` | Signed in, also leaving | Say yes or no to a purpose |
+| POST `/me/contacts/changes/{id}/close-empty` | Signed in, also restricted, with a fresh code | When the contact belongs to another account and one of the two is empty, close that one |
 | DELETE `/me/contacts/changes/{id}` | Signed in, also leaving | Take back a change of contact that waits |
 | POST `/me/contacts/changes/{id}` | Signed in, also restricted | Confirm the new contact with its code. It counts after 72 hours |
-| POST `/me/contacts` | Signed in, with a fresh code | Ask for a new number or email |
+| POST `/me/contacts` | Signed in, also restricted, with a fresh code | Ask for a new number or email |
 | GET `/me/data-requests/{id}/file` | Signed in | The copy of one's data, by its short link |
 | GET `/me/data-requests/{id}/link` | Signed in | A link to that copy, for a few minutes |
 | GET `/me/data-requests` | Signed in | Own requests with their state |
-| POST `/me/data-requests` | Signed in, with a fresh code | Ask for a copy, a correction or the end of the account. An administrator cannot end theirs while fewer than two others would stay |
-| GET `/me/data` | Signed in | The earlier way to the copy of one's data |
-| DELETE `/me/nominee` | Signed in, with a fresh code | Take the nominee back |
+| POST `/me/data-requests` | Signed in, also banned, with a fresh code | Ask for a copy, a correction or the end of the account. An administrator cannot end theirs while fewer than two others would stay |
+| GET `/me/data` | Signed in, also banned | The earlier way to the copy of one's data |
+| DELETE `/me/nominee` | Signed in, also restricted, with a fresh code | Take the nominee back |
 | GET `/me/nominee` | Signed in | Who may act for this person |
-| PUT `/me/nominee` | Signed in, with a fresh code | Name who may act for this person |
+| PUT `/me/nominee` | Signed in, also restricted, with a fresh code | Name who may act for this person |
 | GET `/me/notification-choices` | Signed in | Which notices come how |
-| PUT `/me/notification-choices` | Signed in | Change one of those choices |
+| PUT `/me/notification-choices` | Signed in, also restricted | Change one of those choices |
 | POST `/me/notifications/{id}/read` | Signed in, also leaving | One notice is read |
-| POST `/me/notifications/read` | Signed in | All notices are read |
-| GET `/me/notifications` | Signed in | Notices, newest first |
-| GET `/me` | Signed in | Profile, checks, contacts and what is restricted |
-| PATCH `/me` | Signed in | Change name, languages and quiet hours |
+| POST `/me/notifications/read` | Signed in, also leaving | All notices are read |
+| GET `/me/notifications` | Signed in, also banned | Notices, newest first |
+| GET `/me` | Signed in, also banned | Profile, checks, contacts and what is restricted |
+| PATCH `/me` | Signed in, also restricted | Change name, languages and quiet hours |
 
 ### Identity check
 
@@ -248,13 +250,13 @@ Status: draft 2, 24 December 2026. Matches the code in `apps/server/src/modules`
 | GET `/me/documents` | Signed in | Own papers and their state |
 | GET `/me/verifications` | Signed in | Own checks |
 | POST `/me/verifications` | Signed in | Ask for a check of identity or registration, with a paper. A corrected number opens a new check, and the passed one keeps its own |
-| DELETE `/media/{id}` | Signed in | Remove a photo or file |
+| DELETE `/media/{id}` | Signed in, also restricted | Remove a photo or file |
 | PATCH `/media/{id}` | Signed in | Change its label, or say that it was edited |
 | PUT `/offers/{id}/media/order` | Signed in | Put the photos in order |
 | POST `/offers/{id}/media` | Signed in | Start the upload of a photo, video, tour or model |
-| POST `/partner/uploads/{table}/{id}/complete` | Signed in | Say that the whole photo has arrived, with a key |
-| GET `/partner/uploads/{table}/{id}` | Signed in | How many bytes of a photo arrived, with a key |
-| PATCH `/partner/uploads/{table}/{id}` | Signed in | Send the next part of a photo, with a key |
+| POST `/partner/uploads/{table}/{id}/complete` | A key of an office | Say that the whole photo has arrived, with a key |
+| GET `/partner/uploads/{table}/{id}` | A key of an office | How many bytes of a photo arrived, with a key |
+| PATCH `/partner/uploads/{table}/{id}` | A key of an office | Send the next part of a photo, with a key |
 | GET `/staff/media/{id}/file` | Reviewer | A photo that waits or is hidden |
 | POST `/staff/media/{id}/look` | Reviewer | Say whether a waiting photo is suitable |
 | GET `/staff/pictures` | Reviewer | Photos and videos that wait for a person |
@@ -267,13 +269,13 @@ Status: draft 2, 24 December 2026. Matches the code in `apps/server/src/modules`
 | Request | Who | Purpose |
 | --- | --- | --- |
 | POST `/me/consent-requests/{id}/title` | Signed in | Send one's own ownership paper with the yes |
-| POST `/me/consent-requests/{id}` | Signed in | Say yes or no to a broker |
+| POST `/me/consent-requests/{id}` | Signed in, also restricted | Say yes or no to a broker |
 | GET `/me/consent-requests` | Signed in | Brokers who name this person as the owner |
-| GET `/me/offers` | Signed in | Own offers with what is missing |
+| GET `/me/offers` | Signed in, also banned | Own offers with what is missing |
 | POST `/me/sale-reports/{id}` | Signed in, also restricted | Say whether the property is sold, as the broker reported |
 | GET `/me/sale-reports` | Signed in | Those questions |
 | POST `/offers/{id}/authority` | Signed in | Send an ownership paper, or ask the owner for a yes |
-| POST `/offers/{id}/close` | Signed in | Sold, let or withdrawn |
+| POST `/offers/{id}/close` | Signed in, also restricted | Sold, let or withdrawn |
 | POST `/offers/{id}/confirm-availability` | Signed in | Still available |
 | GET `/offers/{id}/live-checks` | Signed in | The video check and site visit of an offer for land |
 | POST `/offers/{id}/live-video/call` | Signed in | Call the reviewer at the agreed time |
@@ -287,10 +289,10 @@ Status: draft 2, 24 December 2026. Matches the code in `apps/server/src/modules`
 | POST `/offers/{id}/site-visits/cancel` | Signed in, also restricted | Cancel the visit of staff |
 | POST `/offers/{id}/site-visits` | Signed in | Offer times for the visit of staff |
 | POST `/offers/{id}/submit` | Signed in | Send for checks |
-| GET `/offers/{id}` | Signed in | An own offer with checks, papers and photos |
+| GET `/offers/{id}` | Signed in, also banned | An own offer with checks, papers and photos |
 | PATCH `/offers/{id}` | Signed in | Change price, terms or description |
 | POST `/offers` | Signed in | Create a draft. It joins the property if that is known |
-| DELETE `/properties/{id}/broker-consents/{offerId}` | Signed in | Take back one's yes to a broker |
+| DELETE `/properties/{id}/broker-consents/{offerId}` | Signed in, also restricted | Take back one's yes to a broker |
 | POST `/properties/match` | Signed in | Look whether the property is known already |
 
 ### Organisations
@@ -314,38 +316,38 @@ Status: draft 2, 24 December 2026. Matches the code in `apps/server/src/modules`
 | --- | --- | --- |
 | GET `/auth/office/callback` | Anyone | Return from the office's own account system. Signs in a member or invited person of that office only |
 | GET `/auth/office/start` | Anyone | Sends the browser to the account system of the office with this proved domain |
-| DELETE `/office/addresses/{id}` | Signed in, with a fresh code | Stop events to an address. Owner or manager |
+| DELETE `/office/addresses/{id}` | Signed in, also restricted, with a fresh code | Stop events to an address. Owner or manager |
 | GET `/office/addresses` | Signed in | Addresses for events and the events that failed. Owner or manager |
 | POST `/office/addresses` | Signed in, with a fresh code | Add an address after it answers our test message. The signing secret is shown once |
-| DELETE `/office/keys/{id}` | Signed in, with a fresh code | End a key at once. Owner or manager |
+| DELETE `/office/keys/{id}` | Signed in, also restricted, with a fresh code | End a key at once. Owner or manager |
 | GET `/office/keys` | Signed in | Keys of the office. Owner or manager |
 | POST `/office/keys` | Signed in, with a fresh code | Make a key with rights and an end date. Shown once. Owner or manager |
 | POST `/office/sign-in/proof` | Signed in, with a fresh code | Look for the DNS record that proves the domain |
-| DELETE `/office/sign-in` | Signed in, with a fresh code | Remove the team sign-in |
+| DELETE `/office/sign-in` | Signed in, also restricted, with a fresh code | Remove the team sign-in |
 | GET `/office/sign-in` | Signed in | The team sign-in of the office. Owner or manager |
 | PUT `/office/sign-in` | Signed in, with a fresh code | Set the issuer, client and domain. Owner |
-| GET `/partner/leads` | Anyone | With a key. Enquiries of the office, names and states only. See 28 |
-| POST `/partner/listings/{id}/close` | Anyone | Close a listing as sold, let or withdrawn |
-| POST `/partner/listings/{id}/confirm` | Anyone | Say that a listing is still available |
-| POST `/partner/listings/{id}/photos` | Anyone | Start the upload of a photo |
-| POST `/partner/listings/{id}/submit` | Anyone | Send a draft for checking and publication |
-| PATCH `/partner/listings/{id}` | Anyone | Change the price, terms or facts of a listing |
-| GET `/partner/listings/{reference}` | Anyone | With a key. One listing by the partner's reference |
-| GET `/partner/listings` | Anyone | With a key. Listings of the office |
-| POST `/partner/listings` | Anyone | With a key. A draft listing, once for each reference, checked as on the site |
+| GET `/partner/leads` | A key of an office | With a key. Enquiries of the office, names and states only. See 28 |
+| POST `/partner/listings/{id}/close` | A key of an office | Close a listing as sold, let or withdrawn |
+| POST `/partner/listings/{id}/confirm` | A key of an office | Say that a listing is still available |
+| POST `/partner/listings/{id}/photos` | A key of an office | Start the upload of a photo |
+| POST `/partner/listings/{id}/submit` | A key of an office | Send a draft for checking and publication |
+| PATCH `/partner/listings/{id}` | A key of an office | Change the price, terms or facts of a listing |
+| GET `/partner/listings/{reference}` | A key of an office | With a key. One listing by the partner's reference |
+| GET `/partner/listings` | A key of an office | With a key. Listings of the office |
+| POST `/partner/listings` | A key of an office | With a key. A draft listing, once for each reference, checked as on the site |
 
 ### Passkeys
 
 | Request | Who | Purpose |
 | --- | --- | --- |
-| POST `/auth/fresh/passkey/new` | Signed in | A question to the passkey, to confirm it is the same person |
-| POST `/auth/fresh/passkey` | Signed in | The answer to it |
+| POST `/auth/fresh/passkey/new` | Signed in, also banned | A question to the passkey, to confirm it is the same person |
+| POST `/auth/fresh/passkey` | Signed in, also banned | The answer to it |
 | POST `/auth/passkey-sessions/new` | Anyone | A question to a passkey, for sign-in |
 | POST `/auth/passkey-sessions` | Anyone | Sign in with the answer |
-| DELETE `/auth/passkeys/{id}` | Signed in, with a fresh code | Remove a passkey |
-| POST `/auth/passkeys/new` | Signed in, with a fresh code | Begin a new passkey |
+| DELETE `/auth/passkeys/{id}` | Signed in, also leaving, with a fresh code | Remove a passkey |
+| POST `/auth/passkeys/new` | Signed in, also leaving, with a fresh code | Begin a new passkey |
 | GET `/auth/passkeys` | Signed in | Own passkeys |
-| POST `/auth/passkeys` | Signed in, with a fresh code | Save the new passkey |
+| POST `/auth/passkeys` | Signed in, also leaving, with a fresh code | Save the new passkey |
 
 ### Places
 
@@ -355,7 +357,7 @@ Status: draft 2, 24 December 2026. Matches the code in `apps/server/src/modules`
 | GET `/localities/{id}` | Anyone | A place with its counts and neighbours |
 | GET `/localities` | Anyone | Suggestions of places, in Hindi, English and mixed spelling |
 | POST `/map-loads` | Anyone | Ask whether the map may be opened. Counts towards the month's limit |
-| POST `/states/{code}/interest` | Signed in | Tell me when this state opens |
+| POST `/states/{code}/interest` | Signed in, also restricted | Tell me when this state opens |
 | GET `/states` | Anyone | Which states are open, with their rules for the listing form |
 
 ### Projects
@@ -387,14 +389,14 @@ Status: draft 2, 24 December 2026. Matches the code in `apps/server/src/modules`
 | --- | --- | --- |
 | GET `/localities/{id}/listings` | Anyone | What a page such as flats for sale in a place says: count, prices, near places and landmarks |
 | GET `/me/comparison` | Signed in | Properties one compares |
-| PUT `/me/comparison` | Signed in | Set up to four properties to compare |
-| DELETE `/me/saved/{id}` | Signed in | Remove a saved property |
-| PUT `/me/saved/{id}` | Signed in | Save a property |
+| PUT `/me/comparison` | Signed in, also restricted | Set up to four properties to compare |
+| DELETE `/me/saved/{id}` | Signed in, also restricted | Remove a saved property |
+| PUT `/me/saved/{id}` | Signed in, also restricted | Save a property |
 | GET `/me/saved` | Signed in | Saved properties |
-| DELETE `/me/searches/{id}` | Signed in | Delete a saved search |
-| PATCH `/me/searches/{id}` | Signed in | Rename it or change how often news come |
+| DELETE `/me/searches/{id}` | Signed in, also restricted | Delete a saved search |
+| PATCH `/me/searches/{id}` | Signed in, also restricted | Rename it or change how often news come |
 | GET `/me/searches` | Signed in | Saved searches |
-| POST `/me/searches` | Signed in | Save a search |
+| POST `/me/searches` | Signed in, also restricted | Save a search |
 | GET `/properties/{id}/similar` | Anyone | Up to six public homes close in place, type, size and price, each with the reason |
 | GET `/properties` | Anyone | Cards of up to a few named properties, for comparing without an account |
 | GET `/search/facets` | Anyone | How many results each choice of the further filters would leave, up to the most a search lists |
@@ -477,12 +479,12 @@ Status: draft 2, 24 December 2026. Matches the code in `apps/server/src/modules`
 | Request | Who | Purpose |
 | --- | --- | --- |
 | POST `/complaints/{number}/additions` | Anyone | Add words or files to a report until the decision |
-| POST `/complaints/{number}/appeal` | Signed in | Ask for a second look at the decision. Only for the side the decision went against. A reporter without an account sends the report code |
-| GET `/complaints/{number}` | Anyone | Follow a report, with its number and code or signed in |
+| POST `/complaints/{number}/appeal` | Anyone with its code, or signed in, also banned | Ask for a second look at the decision. Only for the side the decision went against. A reporter without an account sends the report code |
+| GET `/complaints/{number}` | Anyone with its code, or signed in, also banned | Follow a report, with its number and code or signed in |
 | POST `/complaints` | Anyone. About a message: signed in | Report something |
 | POST `/me/appeal` | Signed in, also banned | Ask for a second look at a ban or restriction |
-| GET `/me/complaints` | Signed in | Own reports |
-| POST `/offers/{id}/appeal` | Signed in | Ask for a second look at the removal of an own offer |
+| GET `/me/complaints` | Signed in, also banned | Own reports |
+| POST `/offers/{id}/appeal` | Signed in, also banned | Ask for a second look at the removal of an own offer |
 | POST `/staff/complaints/{number}/appeal-decision` | Reviewer | Decide an appeal. Not by the first reviewer, nor by a person the report concerns. What an order removed stays removed |
 | POST `/staff/complaints/{number}/decision` | Reviewer | Decide a report, also for others that say the same. Not one about oneself |
 | POST `/staff/complaints/{number}/lower` | Reviewer | Say that a report was marked as too urgent. Not one about oneself |
