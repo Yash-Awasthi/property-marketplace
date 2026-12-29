@@ -39,7 +39,17 @@ export default defineConfig({
   output: "server",
   trailingSlash: "never",
   adapter: node({ mode: "standalone" }),
-  integrations: [parts(), { name: "legal-texts", hooks: { "astro:build:start": () => checkLegalTexts() } }],
+  integrations: [
+    parts(),
+    {
+      name: "wanted",
+      hooks: {
+        "astro:config:setup": ({ addClientDirective }) =>
+          addClientDirective({ name: "wanted", entrypoint: here("./src/wanted.ts") }),
+      },
+    },
+    { name: "legal-texts", hooks: { "astro:build:start": () => checkLegalTexts() } },
+  ],
   session: false,
   // Only the hashes of Astro's own scripts and styles are used: src/middleware.ts puts them in the page policy.
   security: { csp: true },

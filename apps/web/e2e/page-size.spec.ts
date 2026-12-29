@@ -3,20 +3,22 @@ import { expect, type Page, test } from "@playwright/test";
 
 /** The most JavaScript a first visit on a phone may load, in thousands of bytes after gzip (docs/18-speed.md). */
 const LIMITS: [name: string, limit: number, address: (page: Page) => Promise<string> | string][] = [
-  ["home", 105, () => "/en"],
-  ["search", 105, () => "/en/search?intent=buy"],
+  ["home", 12, () => "/en"],
+  ["search", 15, () => "/en/search?intent=buy"],
   [
     "property",
-    110,
+    15,
     async (page) => {
       await page.goto("/en/search?intent=buy&type=home");
       return (await page.locator("article a[href*='/property/']").first().getAttribute("href"))!;
     },
   ],
-  ["legal", 90, () => "/en/legal/terms"],
+  ["legal", 8, () => "/en/legal/terms"],
   ["sign-in", 105, () => "/en/sign-in"],
   ["list", 120, () => "/en/list"],
 ];
+
+test.use({ viewport: { width: 412, height: 839 } });
 
 for (const [name, limit, address] of LIMITS) {
   test(`the ${name} page stays light`, async ({ page }) => {

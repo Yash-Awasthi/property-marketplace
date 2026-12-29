@@ -39,6 +39,19 @@ test("a sum typed before the page runs is worked out", async ({ page }) => {
   await expect(page.getByLabel("Loan amount")).toHaveValue("25 lakh");
 });
 
+test("a button whose part is not loaded yet works at the first tap", async ({ page }) => {
+  const loaded: string[] = [];
+  page.on("request", (request) => request.resourceType() === "script" && loaded.push(request.url()));
+  await page.setViewportSize({ width: 412, height: 839 });
+  await page.goto("/en/search?intent=sale&type=home", { waitUntil: "networkidle" });
+  const before = loaded.length;
+  await page.getByRole("button", { name: "Show the map" }).click();
+  await expect(page.getByRole("button", { name: "Show the list only" })).toBeVisible();
+  expect(loaded.length).toBeGreaterThan(before);
+  await page.getByRole("button", { name: "Save this search" }).click();
+  await expect(page).toHaveURL(/\/en\/sign-in\?next=/);
+});
+
 test("a part that does not load says so and offers another try", async ({ page, context, baseURL }) => {
   await context.addCookies([{ name: "signed_in", value: "1", url: baseURL! }]);
   const reported = page.waitForRequest("**/page-report");
