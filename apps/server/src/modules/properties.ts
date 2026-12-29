@@ -8,6 +8,7 @@ import { metresBetween } from "../geo.ts";
 import { change, idParam, limit, signedIn } from "../http.ts";
 import { withoutOwners } from "../land-record-supplier.ts";
 import { propertyFacts } from "../matching.ts";
+import { saleWaits } from "../sales.ts";
 import { switches } from "../settings.ts";
 import { rulesFor } from "../state-rules.ts";
 import { travelTimes } from "../travel-time.ts";
@@ -247,7 +248,8 @@ export async function properties(app: FastifyInstance) {
       available: sellers.length > 0,
       postedAt:
         sellers.flatMap((offer) => offer.publishedAt ?? []).sort((a, b) => a.getTime() - b.getTime())[0] ?? null,
-      frozen: property.status === "frozen",
+      // Also while the owners are asked whether it is sold.
+      frozen: property.status === "frozen" || (await db.transaction().execute((trx) => saleWaits(trx, id))),
       sellers,
       media,
       saved: Boolean(saved),

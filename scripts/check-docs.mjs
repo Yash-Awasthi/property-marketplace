@@ -160,9 +160,9 @@ const titled = (name) => name.replace(/^./, (letter) => letter.toUpperCase());
 function staffPages() {
   const code = read("apps/web/app/[lang]/staff/console.tsx");
   const roles = new Map(
-    [...read("apps/server/src/modules/staff/queues.ts").matchAll(/^ {2}"?([\w-]+)"?: \{\n {4}roles: \[([^\]]+)\]/gm)].map(
-      ([, name, list]) => [name, list.replaceAll('"', "").split(", ").map(titled).join(", ")],
-    ),
+    [
+      ...read("apps/server/src/modules/staff/queues.ts").matchAll(/^ {2}"?([\w-]+)"?: \{\n {4}roles: \[([^\]]+)\]/gm),
+    ].map(([, name, list]) => [name, list.replaceAll('"', "").split(", ").map(titled).join(", ")]),
   );
   const lists = code.slice(code.indexOf("const names:"), code.indexOf("const waiting"));
   const tools = code.slice(code.indexOf("const tools:"), code.indexOf("const open:"));

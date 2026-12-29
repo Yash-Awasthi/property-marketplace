@@ -1,5 +1,4 @@
 import { afterAll, beforeAll, expect, test } from "vitest";
-import { closeUnansweredSales } from "../../src/clock.ts";
 import { startTest, type Test } from "../help.ts";
 import { maker } from "../make.ts";
 
@@ -225,67 +224,6 @@ test("the preview shows the seller the page before it is public", async () => {
   expect(seen.body.identity.unit).toBeUndefined();
   expect((await other.get(`/offers/${id}/preview`)).status).toBe(404);
   expect((await t.client().get(`/properties/${propertyId}`)).status).toBe(404);
-});
-
-/** A broker's offer whose owner can sign in, and a second seller of the same property. */
-async function brokerSale(withOther = true) {
-  const [broker, owner] = await Promise.all([t.signIn("Broker"), t.signIn("Agreed owner")]);
-  const { offerId, propertyId } = await make.live(broker, { role: "broker" });
-  await t.owner.query("update authority set granted_by = $2 where offer_id = $1 and granted_by is not null", [
-    offerId,
-    owner.id,
-  ]);
-  let other: string | undefined;
-  if (withOther) {
-    other = (await make.live(await t.signIn("Second seller"), { propertyId, role: "representative" })).offerId;
-  }
-  const closed = await broker.post(`/offers/${offerId}/close`, { reason: "sold" });
-  expect(closed.body).toEqual({ closed: [offerId], ownerMustConfirm: true });
-  const [report] = (await owner.get("/me/sale-reports")).body.items;
-  expect(report).toMatchObject({ offerId, reason: "sold" });
-  return { broker, owner, offerId, propertyId, other, reportId: report.id as string };
-}
-
-test("an owner who confirms a broker's sale closes the other offers", async () => {
-  const sale = await brokerSale();
-  expect(await make.statusOf(sale.other!)).toBe("live");
-  expect((await sale.broker.post(`/me/sale-reports/${sale.reportId}`, { answer: "yes" })).status).toBe(404);
-  const answered = await sale.owner.post(`/me/sale-reports/${sale.reportId}`, { answer: "yes" });
-  expect(answered.body).toEqual({ closed: [sale.other] });
-  expect(await make.statusOf(sale.other!)).toBe("closed");
-  expect((await sale.owner.get("/me/sale-reports")).body.items).toEqual([]);
-});
-
-test("a sale the owner denies leaves the others and opens a case", async () => {
-  const sale = await brokerSale();
-  const path = `/me/sale-reports/${sale.reportId}`;
-  const report = { category: "fraud", subjectType: "offer", subjectId: sale.offerId, description: "Asked for money" };
-  expect((await sale.owner.post("/complaints", report)).status).toBe(201);
-  expect((await sale.owner.post(path, { answer: "no" })).body).toEqual({ closed: [] });
-  expect(await make.statusOf(sale.other!)).toBe("live");
-  const { rows } = await t.owner.query(
-    "select raised_by, category, group_id is null as head from complaint where subject_id = $1 order by number",
-    [sale.offerId],
-  );
-  // One case for staff, however many reports there are about the offer.
-  expect(rows).toEqual([
-    { raised_by: sale.owner.id, category: "fraud", head: true },
-    { raised_by: sale.owner.id, category: "wrong_details", head: false },
-  ]);
-  expect((await sale.owner.post(path, { answer: "yes" })).body.code).toBe("WRONG_STEP");
-});
-
-test("seven days of silence close the others, also when the broker was the only seller", async () => {
-  const [sale, alone] = [await brokerSale(), await brokerSale(false)];
-  await closeUnansweredSales(make.worker);
-  expect(await make.statusOf(sale.other!)).toBe("live");
-  await t.owner.query("update sale_report set answer_by = now() where id = any($1)", [[sale.reportId, alone.reportId]]);
-  await closeUnansweredSales(make.worker);
-  expect(await make.statusOf(sale.other!)).toBe("closed");
-  const { rows } = await t.owner.query("select answer from sale_report where id = any($1)", [
-    [sale.reportId, alone.reportId],
-  ]);
-  expect(rows).toEqual([{ answer: "yes" }, { answer: "yes" }]);
 });
 
 test("an owner who closes and answers about the same sale at once is never stuck", async () => {

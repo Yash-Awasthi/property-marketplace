@@ -272,7 +272,7 @@ Status: draft 3, 30 December 2026. The list in section 2 is compared with the co
 | POST `/me/consent-requests/{id}` | Signed in, also restricted | Say yes or no to a broker |
 | GET `/me/consent-requests` | Signed in | Brokers who name this person as the owner |
 | GET `/me/offers` | Signed in, also banned | Own offers with what is missing |
-| POST `/me/sale-reports/{id}` | Signed in, also restricted | Say whether the property is sold, as the broker reported |
+| POST `/me/sale-reports/{id}` | Signed in, also restricted | Say whether the property is sold or let. While other owners have not answered the reply has `ownersMustConfirm`, and the offers close with the last yes |
 | GET `/me/sale-reports` | Signed in | Those questions |
 | POST `/offers/{id}/authority` | Signed in | Send an ownership paper, or ask the owner for a yes |
 | POST `/offers/{id}/close` | Signed in, also restricted | Sold, let or withdrawn |
@@ -292,7 +292,7 @@ Status: draft 3, 30 December 2026. The list in section 2 is compared with the co
 | GET `/offers/{id}` | Signed in, also banned | An own offer with checks, papers and photos |
 | PATCH `/offers/{id}` | Signed in | Change price, terms or description |
 | POST `/offers` | Signed in | Create a draft. It joins the property if that is known |
-| DELETE `/properties/{id}/broker-consents/{offerId}` | Signed in, also restricted | Take back one's yes to a broker |
+| DELETE `/properties/{id}/broker-consents/{offerId}` | Signed in, also restricted | Take a broker's offer down: any broker as the proven owner, otherwise one's own yes |
 | POST `/properties/match` | Signed in | Look whether the property is known already |
 
 ### Organisations

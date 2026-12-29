@@ -217,7 +217,9 @@ export function Availability({
         )}
         {(offer.status === "closed" || offer.status === "expired") && !offer.staffHold && (
           <button type="button" className={ui.button} disabled={busy} onClick={() => act("reopen")}>
-            {t("Open it again", "फिर खोलें")}
+            {offer.closedReason === "sold"
+              ? t("The sale fell through, open it again", "बिक्री पूरी नहीं हुई, फिर खोलें")
+              : t("Open it again", "फिर खोलें")}
           </button>
         )}
       </div>

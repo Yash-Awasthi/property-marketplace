@@ -73,7 +73,7 @@ export const DOWNLOAD: Record<keyof DB, Part> = {
   auditEvent: give("actions", "r.action, r.subject_type, r.recorded_at", own("actor_id")),
   authority: give(
     "authorities",
-    "r.id, r.offer_id, r.kind, r.result, r.note, r.checked_at, r.expires_at, r.revoked_at, r.revoke_reason, r.created_at",
+    "r.id, r.offer_id, r.kind, r.result, r.note, r.checked_at, r.expires_at, r.revoked_at, r.revoke_reason, r.sold_at, r.says_joint, r.joint, r.created_at",
     (me) => sql`(${ofMyOffer(me)} or r.granted_by = ${me})`,
   ),
   bannedContact: left(

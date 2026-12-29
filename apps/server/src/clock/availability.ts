@@ -1,4 +1,5 @@
 import { type Db, sql, type Trx } from "../db.ts";
+import type { OfferIntent } from "../db-types.ts";
 import { notify } from "../notify.ts";
 import { confirmKey, setStatus } from "../publishing.ts";
 import { settings } from "../settings.ts";
@@ -86,6 +87,20 @@ async function ask(trx: Trx, offer: { id: string; sellerId: string; key: string 
     })
     .onConflict((conflict) => conflict.doNothing())
     .execute();
+}
+
+/** Asks every public seller of a property before the usual day, because somebody said that it is gone. */
+export async function askAbout(trx: Trx, propertyId: string, intent: OfferIntent) {
+  const offers = await trx
+    .selectFrom("offer")
+    .where("propertyId", "=", propertyId)
+    .where("intent", "=", intent)
+    .where("status", "=", "live")
+    .where(sql<boolean>`not ${reminder()}`)
+    .select(["id", "sellerId", confirmKey.as("key")])
+    .orderBy("id")
+    .execute();
+  for (const offer of offers) await ask(trx, offer);
 }
 
 async function move(

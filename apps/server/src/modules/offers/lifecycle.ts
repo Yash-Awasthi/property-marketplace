@@ -6,10 +6,11 @@ import { AppError } from "../../errors.ts";
 import { change, idParam, type Person, signedIn } from "../../http.ts";
 import { announce } from "../../live.ts";
 import { notify } from "../../notify.ts";
+import { publicChanged } from "../../public-change.ts";
 import { evaluateOffer, loadOffer, missingTerms, refuseUnlawful, setStatus } from "../../publishing.ts";
 import { refuseOrderedOffer } from "../../removal-orders.ts";
 import { lockSubject, regroup } from "../../report-groups.ts";
-import { askOwner, closeOthers, consentingOwner, lockSale, type SaleReason } from "../../sales.ts";
+import { askAgain, askOwner, consentingOwner, lockSale, ownerSays, type SaleReason } from "../../sales.ts";
 import { settings } from "../../settings.ts";
 import { preview } from "./preview.ts";
 import { changeProperty, propertyChange } from "./property.ts";
@@ -132,7 +133,8 @@ export async function closeOffer(trx: Trx, person: Person, id: string, reason: "
   if (reason === "withdrawn" || !wasPublic) return { closed: [id] };
 
   if (await checkedOwnerOf(trx, offer)) {
-    return { closed: [id, ...(await closeOthers(trx, offer, reason, person.id))] };
+    const said = await ownerSays(trx, offer, reason, person.id);
+    return { ...said, closed: [id, ...said.closed] };
   }
   const owner = offer.sellerRole === "broker" ? await consentingOwner(trx, id) : null;
   if (owner && owner !== person.id) await askOwner(trx, id, person.id, owner, reason);
@@ -207,6 +209,7 @@ export async function lifecycle(app: FastifyInstance) {
         "saleReport.reason",
         "saleReport.answerBy",
         "saleReport.createdAt",
+        "saleReport.byOwner",
         "account.displayName as sellerName",
         "offer.propertyId",
         "property.type",
@@ -237,14 +240,21 @@ export async function lifecycle(app: FastifyInstance) {
         .innerJoin("offer", "offer.id", "saleReport.offerId")
         .where("saleReport.id", "=", id)
         .where("saleReport.ownerId", "=", person.id)
-        .select(["offer.id", "offer.propertyId", "offer.intent", "saleReport.reason", "saleReport.answer"])
+        .select([
+          "offer.id",
+          "offer.propertyId",
+          "offer.intent",
+          "saleReport.reason",
+          "saleReport.answer",
+          "saleReport.byOwner",
+        ])
         .forUpdate("saleReport")
         .executeTakeFirst();
       if (!report) throw new AppError("NOT_FOUND");
       if (report.answer !== null) throw new AppError("WRONG_STEP");
       await trx.updateTable("saleReport").set({ answer, answeredAt: now }).where("id", "=", id).execute();
       if (answer === "yes") {
-        return { closed: await closeOthers(trx, report, report.reason as SaleReason, person.id) };
+        return ownerSays(trx, report, report.reason as SaleReason, person.id);
       }
       const hours = settings.complaint.resolveDays * 24;
       await trx
@@ -260,6 +270,7 @@ export async function lifecycle(app: FastifyInstance) {
         })
         .execute();
       await regroup(trx, "offer", report.id);
+      await publicChanged(trx, [report.propertyId]);
       return { closed: [] };
     });
   });
@@ -282,6 +293,7 @@ export async function lifecycle(app: FastifyInstance) {
         .select("id")
         .executeTakeFirst();
       if (other) throw new AppError("ALREADY_LISTED", { extra: { offerId: other.id } });
+      if (offer.closedReason === "sold") await askAgain(trx, id);
       await setStatus(trx, id, "draft");
       return fullOffer(trx, person, id);
     });

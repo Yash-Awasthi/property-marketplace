@@ -78,6 +78,8 @@ function Paper({
   const project = kind === "rera_project";
   const [reference, setReference] = useState(offer.details.identity?.reraNumber ?? "");
   const needed = project && !offer.details.noReraReason;
+  const [joint, setJoint] = useState(false);
+  const owner = kind === "title" && offer.sellerRole === "owner";
   return (
     <>
       {project && (
@@ -97,6 +99,17 @@ function Paper({
           )}
         </Field>
       )}
+      {owner && (
+        <label className={ui.tick}>
+          <input type="checkbox" checked={joint} onChange={(event) => setJoint(event.target.checked)} />
+          <span>
+            {t(
+              "I own it together with somebody, such as my husband, wife or brother",
+              "मैं इसका मालिक किसी और के साथ हूँ, जैसे पति, पत्नी या भाई",
+            )}
+          </span>
+        </label>
+      )}
       {(!needed || reference.trim()) && (
         <DocumentUpload
           lang={lang}
@@ -113,7 +126,12 @@ function Paper({
           onUploaded={async (documentId) => {
             await api(`/offers/${offer.id}/authority`, {
               method: "POST",
-              body: { kind, documentId, ...(project && reference.trim() && { reference: reference.trim() }) },
+              body: {
+                kind,
+                documentId,
+                ...(project && reference.trim() && { reference: reference.trim() }),
+                ...(owner && joint && { joint }),
+              },
             });
             reload();
           }}
