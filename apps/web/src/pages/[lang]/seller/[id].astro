@@ -12,6 +12,6 @@ if (!seller) return new Response(null, { status: 404 });
 ---
 <Layout lang={lang} path={`/seller/${id}`} about={about(lang, id, seller)}>
   <SellerView lang={lang} id={id} seller={seller}>
-    <SellerBlocked slot="blocked" client:load lang={lang} sellerId={id} />
+    <SellerBlocked slot="blocked" client:wanted={{ signedIn: true }} lang={lang} sellerId={id} />
   </SellerView>
 </Layout>

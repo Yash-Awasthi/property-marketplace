@@ -12,7 +12,6 @@ import { choose, comparing } from "@/lib/compare";
 import dynamic from "@/lib/dynamic";
 import { distance } from "@/lib/format";
 import { landFact, recordDates } from "@/lib/land-text";
-import { connect } from "@/lib/live";
 import { pick } from "@/lib/pick";
 import type { Language } from "@/lib/site";
 import type { Locality } from "@/lib/types";
@@ -21,7 +20,7 @@ import styles from "./property.module.css";
 
 const PlaceMap = dynamic(() => import("@/components/map").then((module) => module.PlaceMap), { ssr: false });
 
-/** Each map load is paid for, so it waits until the reader is near or asks for it. */
+/** Each map load is paid for, so the page starts this only when the reader is near. */
 export function PropertyMap({
   lang,
   at,
@@ -38,23 +37,13 @@ export function PropertyMap({
   place?: string;
 }) {
   const t = pick(lang);
-  const ref = useRef<HTMLDivElement>(null);
   const [mounted, setMounted] = useState(false);
-  const [wanted, setWanted] = useState(false);
-  useEffect(() => {
-    setMounted(true);
-    if (typeof IntersectionObserver === "undefined") return;
-    const watch = new IntersectionObserver(([entry]) => entry?.isIntersecting && setWanted(true), {
-      rootMargin: "300px",
-    });
-    watch.observe(ref.current!);
-    return () => watch.disconnect();
-  }, []);
+  useEffect(() => setMounted(true), []);
   const zoom = exact ? 16 : 14;
   const [points] = useState([{ id: null, at, label: exact ? t("Here", "यहाँ") : t("Locality", "इलाका") }]);
   return (
-    <div ref={ref} style={{ minHeight: mounted ? 380 : undefined }}>
-      {wanted ? (
+    <div style={{ minHeight: mounted ? 380 : undefined }}>
+      {mounted && (
         <PlaceMap
           lang={lang}
           center={at}
@@ -63,12 +52,6 @@ export function PropertyMap({
           points={points}
           label={exact ? t("Map with the exact place", "सही जगह का नक्शा") : t("Map of the locality", "इलाके का नक्शा")}
         />
-      ) : (
-        mounted && (
-          <button type="button" className={`${ui.button} ${ui.quiet}`} onClick={() => setWanted(true)}>
-            {t("Show the map", "नक्शा दिखाएँ")}
-          </button>
-        )
       )}
       <a
         className={styles.rera}
@@ -88,8 +71,10 @@ export function Save({ lang, id, saved }: { lang: Language; id: string; saved: b
   const t = pick(lang);
   const [on, setOn] = useState(saved);
   const { busy, error, run } = useAction();
-  // The page is the same for everyone, so the browser asks what is the reader's own. It also counts the view.
+  // The page is the same for everyone, so the browser asks what is the reader's own.
+  // This also counts the view; src/property.ts does so for somebody who is not signed in.
   useEffect(() => {
+    if (!looksSignedIn()) return;
     api<{ saved: boolean }>(`/properties/${id}/mine`).then(
       (mine) => setOn(mine.saved),
       () => {},
@@ -149,31 +134,6 @@ export function Compare({ lang, id }: { lang: Language; id: string }) {
       )}
       <Problem error={error} lang={lang} />
     </>
-  );
-}
-
-/** Says when a price or status changed while the page is open. */
-export function LiveNote({ lang, id }: { lang: Language; id: string }) {
-  const t = pick(lang);
-  const [changed, setChanged] = useState(false);
-  useEffect(() => {
-    const live = connect({
-      onOpen: (send) => send({ type: "property.watch", propertyId: id }),
-      onEvent: (event) => event.type === "offer.changed" && setChanged(true),
-    });
-    return () => live.close();
-  }, [id]);
-  return (
-    <div role="status">
-      {changed && (
-        <p className={ui.note}>
-          {t("A price or status changed just now.", "अभी-अभी कीमत या स्थिति बदली है।")}{" "}
-          <button type="button" className={`${ui.button} ${ui.quiet}`} onClick={() => location.reload()}>
-            {t("Show the new page", "नया पेज दिखाएँ")}
-          </button>
-        </p>
-      )}
-    </div>
   );
 }
 

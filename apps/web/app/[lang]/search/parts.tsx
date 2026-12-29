@@ -1,11 +1,10 @@
 "use client";
 
-import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Problem } from "@/components/forms";
 import type { MapPoint, Spot } from "@/components/map";
 import ui from "@/components/ui.module.css";
 import { signInPath, useAction } from "@/components/use";
-import { useSearchParams } from "@/lib/address";
 import { api, looksSignedIn } from "@/lib/api";
 import dynamic from "@/lib/dynamic";
 import { money } from "@/lib/format";
@@ -24,46 +23,6 @@ const WAIT_MS = 300;
 /** Adds whether the map is open and where it stands. Addresses here always have a query already. */
 const withMap = (href: string, view: string | null | undefined, at: string | null | undefined) =>
   `${href}${view ? `&view=${encodeURIComponent(view)}` : ""}${at ? `&at=${encodeURIComponent(at)}` : ""}`;
-
-/** A link of the server that takes along where the map has been moved to since. */
-export function KeptLink({ href, children }: { href: string; children: ReactNode }) {
-  const now = useSearchParams();
-  const url = new URL(href, "http://site");
-  let changed = false;
-  for (const key of ["view", "at"]) {
-    const value = now.get(key);
-    if (!value || url.searchParams.get(key) === value) continue;
-    url.searchParams.set(key, value);
-    changed = true;
-  }
-  return <a href={changed ? `${url.pathname}${url.search}` : href}>{children}</a>;
-}
-
-/** Without scripts a checkbox opens the panel; with them a button that says whether it is open. */
-export function FilterToggle({ label, open: first }: { label: string; open: boolean }) {
-  const [ready, setReady] = useState(false);
-  const [open, setOpen] = useState(first);
-  useEffect(() => setReady(true), []);
-  if (!ready) {
-    return (
-      <label className={styles.toggle}>
-        <input type="checkbox" defaultChecked={first} />
-        {label}
-      </label>
-    );
-  }
-  return (
-    <button
-      type="button"
-      className={styles.toggle}
-      aria-expanded={open}
-      aria-controls="search-filters"
-      onClick={() => setOpen(!open)}
-    >
-      {label}
-    </button>
-  );
-}
 
 export function SaveSearch({
   lang,

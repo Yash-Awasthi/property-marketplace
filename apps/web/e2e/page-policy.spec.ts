@@ -96,3 +96,13 @@ test("one address for each page", async ({ request }) => {
   expect((await request.get("/fr/search")).status()).toBe(404);
   expect((await request.post("/refresh", { data: { names: ["lists"] } })).status()).toBe(404);
 });
+
+test("a page names the rules for fetching the next page early, and only public pages are in them", async ({
+  request,
+}) => {
+  const page = await request.get("/en");
+  expect(page.headers()["speculation-rules"]).toBe('"/next-page.json"');
+  const rules = await request.get("/next-page.json");
+  expect(rules.headers()["content-type"]).toBe("application/speculationrules+json");
+  expect(await rules.text()).not.toMatch(/account|staff|sign-in/);
+});

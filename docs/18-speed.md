@@ -153,4 +153,20 @@ On 26 December 2026 the website moved from Next.js 16 to Astro 7. Both were meas
 
 With a processor slowed four times, pages blocked the reader for 233 ms (property) and 88 ms (search) before, and for 0 ms now. The largest part of the page appears as soon as before. With 20 visitors at once the server answers 112 property pages and 100 searches a second, before 101 and 69. This needs `NODE_ENV=production`, which `start.mjs` sets.
 
-What is left is mostly React itself, about 65, which every page loads for the header and the ringing of calls.
+The table above is from before the change below. On 30 December 2026 the header became plain HTML with a small script, and the parts of public pages start only when somebody is about to use them. A first visit on a phone, without an account, in thousands of bytes after gzip:
+
+| Page | JavaScript before | JavaScript now |
+| --- | --- | --- |
+| Home | 89.2 | 7.5 |
+| Search | 97.8 | 4.7 |
+| Property | 101.6 | 4.5 |
+| Legal text | 84.6 | 3.6 |
+| Sign in | 100.8 | 96.7 |
+| List a property | 113.6 | 108.6 |
+
+React alone is about 65 and now loads only where something needs it: a form, a part that somebody touches, or a person who is signed in. `apps/web/e2e/page-size.spec.ts` fails when a page grows past its limit.
+
+- `apps/web/src/wanted.ts` is the way a part waits (`client:wanted`). It loads at the first sign of use, such as a pointer above it, and `src/early.ts` does the first tap again once it runs. A part that would look different at once, for example because somebody is signed in, starts at once.
+- Parts that only show something have no React: `src/home.ts`, `src/search.ts` and `src/property.ts`.
+- The next page is fetched early by rules the browser reads from `/next-page.json`: a property, place, project, guide or legal text when the pointer rests on its link, a search only when its link is pressed. With the pointer resting on a link for half a second, the next page was there 87 ms after the click, against 185 ms with a click at once (8 tries each, on this computer). Browsers without such rules work as before. How many more requests this makes is not known before there are real visitors.
+- Preact in place of React was tried the same day and refused. Sign-in went from 96.7 to 38.6 and listing from 108.6 to 50.4, but account pages stopped answering in the browser tests. The condition was that every browser test passes.

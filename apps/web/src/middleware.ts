@@ -21,5 +21,6 @@ export const onRequest = defineMiddleware(async (_context, next) => {
   );
   if (REPORT_ONLY) headers.set("content-security-policy-report-only", policy);
   headers.set("reporting-endpoints", 'page="/page-report"');
+  headers.set("speculation-rules", '"/next-page.json"');
   return answer;
 });

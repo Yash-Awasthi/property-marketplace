@@ -84,7 +84,6 @@ test("land shows what is not given, and the map waits", async ({ browser }) => {
   await expect(facts.locator("div").filter({ hasText: "Land use" }).last()).toContainText("Agricultural");
   await expect(facts.locator("div").filter({ hasText: "Boundary" }).last()).toContainText("Drawn on the map");
   await expect(facts).toContainText("Not given means");
-  await expect(page.locator("#place").getByRole("button", { name: "Show the map" })).toBeVisible();
   await expect(page.locator(".maplibregl-canvas, [data-map=stand-in]")).toHaveCount(0);
   await page.locator("#place").scrollIntoViewIfNeeded();
   await expect(page.locator(".maplibregl-canvas, [data-map=stand-in]")).toHaveCount(1);

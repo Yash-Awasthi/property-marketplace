@@ -32,6 +32,10 @@
   pointer-events: none;
 }
 
+.card[hidden] {
+  display: none;
+}
+
 /* For keys and screen readers. The buttons come into view when one of them has the focus. */
 .keys:not(:focus-within),
 .said {

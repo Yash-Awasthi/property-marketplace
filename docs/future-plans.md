@@ -457,12 +457,9 @@ The present stack stays: Astro, React, Node.js and PostgreSQL. Nothing that is b
 
 The work is in the browser:
 
-1. **Less JavaScript.** Public pages send 84 to 103 kB today. About 65 of it is React, loaded on every page at least for the header. The header becomes plain HTML with a small script, so that React loads only when a part of the page needs it. Preact, a smaller library for the same components, is a second step, taken only if the target is missed and every browser test passes with it: [one project](https://github.com/consciousclarity/gustalerecetas/pull/637) went from 67 to 6 kB for this part. Some React 19 functions are missing there. Target: under 40 kB (start).
-2. **Later start.** Every interactive part starts at once today (`client:load`). Parts lower on the page start when they are seen, rare ones on a tap, and the header asks for the state of the account without React. The window for calls loads only for people who are signed in already, which stays.
-3. **Next page ready.** A link is fetched when the pointer rests on it or the finger touches it. [Astro has this](https://docs.astro.build/en/guides/prefetch/) and holds back on slow connections and with data saver.
-4. **Photos from India.** They are WebP in three sizes already. What is missing is a content network. A free Cloudflare plan is not taken for granted: [one test on Airtel](https://deepakness.com/blog/cloudflare-india-routing/) was served from France, with 133 ms against 36 ms. Cloudflare and Bunny are both measured on Jio, Airtel and BSNL before the choice.
-5. The map loads on request.
-6. The largest part of a page appears within 2.5 s on a mid-range phone, checked on each change.
+1. **Less JavaScript in forms.** Public pages send under 10 kB. Sign-in, listing and account pages still send 97 to 146, of which about 65 is React. Preact was tried and refused ([18-speed.md](18-speed.md)), so what is left is to load the rarer steps of a form later. Target: under 85 kB (start).
+2. **Photos from India.** They are WebP in three sizes already. What is missing is a content network. A free Cloudflare plan is not taken for granted: [one test on Airtel](https://deepakness.com/blog/cloudflare-india-routing/) was served from France, with 133 ms against 36 ms. Cloudflare and Bunny are both measured on Jio, Airtel and BSNL before the choice.
+3. The largest part of a page appears within 2.5 s on a mid-range phone, checked on each change.
 
 On the server:
 
@@ -615,9 +612,6 @@ A trial answers one question. One bullet is one branch, started from the newest 
 
 **Before step 1**
 
-- `trial/plain-header`: header as plain HTML with a small script. The window for calls stays as it is, only for signed-in people. Expected: pages without other interactive parts, such as legal text, send under 25 kB of JavaScript instead of 84, and calls still ring.
-- `trial/later-parts`: parts start when seen or tapped. Expected: home, search and property send at least 20% less JavaScript on opening, and a tap made while a part loads is not lost.
-- `trial/prefetch`: the next page is fetched on hover or touch. Expected: the next page appears at least 30% sooner, with at most 20% more requests to the server and none with data saver on unless the link is tapped.
 
 **When its step comes**
 
@@ -635,7 +629,6 @@ A trial answers one question. One bullet is one branch, started from the newest 
 
 **Only if needed**
 
-- `trial/preact`: only if pages still send more than 40 kB after the first two trials. Expected: under 40 kB, and every browser test passes unchanged.
 - `trial/bun`: only if the processor is the limit in the load test. Expected: at least 25% more requests a second, the job queue works, and memory does not grow in three days.
 
 The expected values are first guesses (start). They are set before a trial begins and are not changed after its result is known. A trial that deletes data runs only on a copy.

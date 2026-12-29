@@ -200,6 +200,7 @@ Staff work is reached by a button on the first page of the account. No menu name
 | `/` | Anyone | Sends to `/en` or `/hi` |
 | `/404` | Anyone | A page that does not exist |
 | `/500` | Anyone | A fault of the server |
+| `/next-page.json` | Anyone | Tells the browser which next page it may fetch early ([18-speed.md](18-speed.md)) |
 | `/page-report` | Anyone | Browsers report faults and broken page rules here. It is only counted and logged |
 | `/refresh` | Anyone | The worker says which kept pages are out of date. Needs a secret |
 | `/robots.txt` | Anyone | Rules for search engines |
