@@ -18,7 +18,7 @@ import { measurePrices } from "./clock/prices.ts";
 import { endUnansweredReferrals } from "./clock/referrals.ts";
 import { refundBrokenPromises } from "./clock/refunds.ts";
 import { countOldData, deleteOldData } from "./clock/retention.ts";
-import { closeUnansweredSales } from "./clock/sales.ts";
+import { endUnansweredSales, findFalseSales } from "./clock/sales.ts";
 import { tellSavedChanges } from "./clock/saved.ts";
 import { buildSearch, rebuildSearch } from "./clock/search-row.ts";
 import { findLinkedAccounts, findSignals } from "./clock/signals.ts";
@@ -51,7 +51,6 @@ export {
   buildSearch,
   checkFilesAgain,
   checkLandAppointments,
-  closeUnansweredSales,
   countOldData,
   deleteOldData,
   endAccounts,
@@ -59,6 +58,8 @@ export {
   endOwnerRequests,
   endUnansweredCalls,
   endUnansweredReferrals,
+  endUnansweredSales,
+  findFalseSales,
   findSignals,
   finishContactChanges,
   listDeletions,
@@ -108,7 +109,8 @@ export const TASKS: readonly Task[] = [
   { name: "payments-compared", every: 24 * HOUR, limit: 300, run: comparePayments },
   { name: "adverts-registered", every: HOUR, limit: 60, run: stopUnregistered },
   { name: "adverts-ended", every: 300, limit: 60, run: endCampaigns },
-  { name: "sales", every: 300, limit: 300, run: closeUnansweredSales },
+  { name: "sales", every: 300, limit: 300, run: endUnansweredSales },
+  { name: "false-sales", every: 3600, limit: 3600, run: findFalseSales },
   { name: "availability", every: 300, limit: 300, run: reviewAvailability, on: () => switches.jobAvailability },
   { name: "alerts", every: 300, limit: 300, run: sendSearchAlerts, on: () => switches.jobAlerts },
   { name: "saved-changes", every: 300, limit: 300, run: tellSavedChanges, on: () => switches.jobPriceNotices },

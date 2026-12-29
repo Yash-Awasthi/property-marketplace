@@ -134,6 +134,11 @@ export const reasonText = label({
   ownership_question: ["Another person also claims to own it", "एक और व्यक्ति मालिक होने का दावा करता है"],
   owner_agreed: ["The owner agreed. A reviewer confirms who the owner is", "मालिक मान गया। जाँचकर्ता मालिक की पुष्टि करेगा"],
   owner_refused: ["The owner said no", "मालिक ने मना किया"],
+  property_sold: [
+    "The property was sold, so this paper no longer counts",
+    "संपत्ति बिक चुकी है, इसलिए यह कागज़ अब मान्य नहीं है",
+  ],
+  sale_undone: ["The seller says that the sale fell through", "विक्रेता कहता है कि बिक्री पूरी नहीं हुई"],
   owner_withdrew: ["The owner withdrew consent", "मालिक ने सहमति वापस ली"],
   not_confirmed: ["Availability was not confirmed", "उपलब्धता की पुष्टि नहीं हुई"],
   not_a_picture: ["Not a JPEG, PNG, WebP or HEIC picture", "यह JPEG, PNG, WebP या HEIC तस्वीर नहीं है"],

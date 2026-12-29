@@ -7,7 +7,7 @@ import { announce } from "./live.ts";
 import { columnsOf, findPlace, identityKeys, type PropertyInput } from "./matching.ts";
 import { notify } from "./notify.ts";
 import { publicChanged } from "./public-change.ts";
-import { evaluateOffer, provenOwners } from "./publishing.ts";
+import { evaluateOffer, inDispute, provenOwners } from "./publishing.ts";
 import { UNITS } from "./settings.ts";
 
 /** The open statuses, from the start of the way to the public to its end. */
@@ -527,7 +527,7 @@ async function separate(
       reason: asked.reason,
     })
     .execute();
-  if (byProof && (await provenOwners(trx, from)).length < 2) {
+  if (byProof && !inDispute(await provenOwners(trx, from))) {
     await trx.updateTable("property").set({ status: "open", updatedAt: now }).where("id", "=", from).execute();
   }
 

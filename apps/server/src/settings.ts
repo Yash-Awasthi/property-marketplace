@@ -51,6 +51,10 @@ export const settings = {
   pauseAfterAskHours: 48,
   ownerRequests: { perDay: 3, endDays: 30 },
   saleAnswerDays: 7,
+  /** After a sale that fell through, a reviewer may let the old paper count again. */
+  saleUndoDays: 30,
+  /** So many sales that the owner denied make a case for a reviewer. */
+  falseSales: 3,
   visits: { objectHours: 72, proposalsPerDay: 10, doorNumberDays: 30 },
   /** Metres between the phone of the staff member and the pin. */
   siteVisitMetres: { land: 200, building: 50 },

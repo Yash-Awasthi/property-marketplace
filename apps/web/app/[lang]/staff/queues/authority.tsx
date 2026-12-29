@@ -16,6 +16,8 @@ export function AuthorityRow({ lang, row, done }: { lang: Language; row: Row; do
   const consent = row.kind === "owner_consent";
   const attorney = row.kind === "power_of_attorney";
   const [expiresOn, setExpiresOn] = useState("");
+  const [joint, setJoint] = useState(Boolean(row.saysJoint));
+  const owners: string[] = row.owners ?? [];
   const { data } = useLoad<{ ownerTitlePassed: boolean | null }>(consent ? `/staff/authority/${row.id}` : null);
   const early = consent && data?.ownerTitlePassed === false;
   return (
@@ -28,6 +30,7 @@ export function AuthorityRow({ lang, row, done }: { lang: Language; row: Row; do
           [t("Khasra", "खसरा"), row.details?.identity?.khasra],
           [t("Registration number", "पंजीकरण संख्या"), row.reference],
           [t("Note", "टिप्पणी"), row.note && reasonText(lang, row.note)],
+          [t("Proven owners", "सिद्ध मालिक"), owners.join(", ")],
         ]}
       />
       <Paper key={row.documentId} lang={lang} id={row.documentId} refused={done} />
@@ -59,6 +62,17 @@ export function AuthorityRow({ lang, row, done }: { lang: Language; row: Row; do
           )}
         </Field>
       )}
+      {row.kind === "title" && (owners.length > 0 || row.saysJoint) && (
+        <label className={ui.tick}>
+          <input type="checkbox" checked={joint} onChange={(event) => setJoint(event.target.checked)} />
+          <span>
+            {t(
+              "The paper names this person together with another owner. Without this mark a second owner freezes the property.",
+              "कागज़ में इस व्यक्ति का नाम दूसरे मालिक के साथ है। यह निशान न होने पर दूसरा मालिक संपत्ति को रोक देता है।",
+            )}
+          </span>
+        </label>
+      )}
       <Decide
         lang={lang}
         path={`/staff/authority/${row.id}/decision`}
@@ -72,6 +86,7 @@ export function AuthorityRow({ lang, row, done }: { lang: Language; row: Row; do
               ...choice.body,
               ...(row.documentId && { documentId: row.documentId }),
               ...(passing && expiresOn && { expiresOn }),
+              ...(passing && row.kind === "title" && joint && { joint }),
             },
           };
         })}

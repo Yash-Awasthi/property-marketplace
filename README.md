@@ -58,7 +58,7 @@ The [deploy folder](deploy/README.md) has the files for two application servers 
 
 | Document | Read it for |
 | --- | --- |
-| [29 Product plan](docs/29-product-plan.md) | What is to be built next, and why |
+| [Future plans](docs/future-plans.md) | What is to be built next, and why |
 | [04 Architecture](docs/04-architecture.md) | Technology, storage, failure handling, speed, security, law, what waits |
 | [06 Data model](docs/06-data-model.md) | Every table, and who may see its rows |
 | [07 Interface](docs/07-api.md) | Every request, errors and live events |

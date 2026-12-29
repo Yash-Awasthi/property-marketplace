@@ -1,6 +1,6 @@
-# Product plan: requirements and design
+# Future plans
 
-Status: approved 30 December 2026. Nothing here is built unless it says so. Where this plan differs from [03](03-requirements.md), [05](05-platform-requirements.md) or the [ranking policy](legal/listing-ranking-policy.md), this plan wins, and those documents change together with the code. What the site does today, for each role and page, is in [08](08-screens.md).
+Status: approved 30 December 2026. This document holds what is still to be built. A part that is finished leaves it and is described in [08](08-screens.md) and [07](07-api.md). Where this plan differs from [03](03-requirements.md), [05](05-platform-requirements.md) or the [ranking policy](legal/listing-ranking-policy.md), this plan wins, and those documents change together with the code. What the site does today, for each role and page, is in [08](08-screens.md).
 
 Numbers marked (start) are first guesses. They are settings, not fixed in code.
 
@@ -43,22 +43,11 @@ Built today: one property holds many offers, exact duplicates join it, doubtful 
 | P-SEL-4 | A broker's offer needs the owner's yes before it is public | Given no yes, then the offer stays hidden |
 | P-SEL-5 | The proven owner can take down any broker's offer at once | Given the owner withdraws, then the offer is hidden and the broker is told |
 | P-SEL-6 | When the only proven owner marks it sold, every sale offer closes | Given three offers, then all three close |
-| P-SEL-7 | Silence never closes the offer of another seller | Given a broker who marks it sold and an owner who does not answer for 7 days, then only the broker's offer is closed and each other seller is asked whether the property is still available |
-| P-SEL-8 | A sale ends every proof of the old owner | Given a sold property, then the old title and every consent built on it no longer count, and a new listing for sale needs a new paper |
-| P-SEL-9 | Owners who hold a property together are not treated as a dispute | Given a couple named on one deed, then both are marked as owners and the property is not frozen |
 | P-SEL-10 | A consent covers one broker, sale or rent, a price range and six months (start) | Given a broker who sets a price outside the range, then the old price stays until the owner agrees |
 | P-SEL-11 | Brokerage is stated before contact | Given a broker's offer, then the side list shows what the buyer pays, or "none". An owner's offer cannot ask for any |
 | P-SEL-12 | Control over a property is free | Given fees are on, then claiming a property, answering a broker and taking an offer down cost nothing |
 
-**Three gaps in the code today.** They must be closed before launch:
-
-1. A title that passed once keeps counting after a sale. The former owner could open the listing again, agree to a broker or take others down (P-SEL-8).
-2. When a broker reports a sale and the owner does not answer in 7 days, the offers of all sellers close. One broker could remove the others this way (P-SEL-7). A broker whose report the owner denies gets a mark, and the third one goes to a reviewer (start).
-3. Two people who prove ownership always freeze the property, also a married couple (P-SEL-9).
-
 **Claim.** An owner who never listed can also claim the property, by the same proof of identity and title. The owner then has every right of this section without an own offer. Today these rights need an own listing.
-
-**After a sale.** If a sale did not happen, the seller can say so within 30 days (start), and a person decides whether the old title counts again. Letting a home ends nothing: the owner can list it again next year with the same title.
 
 **Several owners.** A joint owner says so when claiming. A reviewer compares the names on the paper. Any joint owner can withdraw a consent. When one marks it sold, the others are asked, and until they answer the property shows no new contact. Heirs show the paper that names them, such as a mutation record. Two claims that do not fit together still freeze the property.
 
@@ -583,7 +572,7 @@ Before step 1 come the first three trials of section 17, so that new screens are
 **Keeping what works.** All tests run before the first change, to know the starting point. Each speed change is made alone, measured, and kept only if all tests still pass and it is faster. It has its own commit, so it can be taken back alone. Changes to the database add first and remove later. New behaviour that can fail, such as fees or the language model, has a switch.
 
 1. Official places down to town and village, areas learned from listings, spelling rules, the buyer's city, order of matching, cells, search near me, the note and search by distance with Google Maps.
-2. The three gaps of section 3 first. Then the side list of sellers, owner first, approval, confirmed deals and the badge, rules for brokers and plots, PG and co-living, call back for owners.
+2. The side list of sellers, owner first, approval, confirmed deals and the badge, rules for brokers and plots, PG and co-living, call back for owners.
 3. Message checks.
 4. Capture on the spot, review page, false photo flow.
 5. Advertisers and local adverts.

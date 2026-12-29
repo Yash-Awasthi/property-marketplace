@@ -141,12 +141,15 @@ function SaleQuestions({ lang }: { lang: Language }) {
   const t = pick(lang);
   const { data, error, reload } = useLoad<{ items: Question[] }>("/me/sale-reports");
   const { shown, more } = useShown(lang, data?.items);
-  const [answered, setAnswered] = useState<"yes" | "no">();
+  const [answered, setAnswered] = useState<"yes" | "no" | "waits">();
   const { busy, error: fault, run } = useAction();
   const answer = (id: string, value: "yes" | "no") =>
     run(async () => {
-      await api(`/me/sale-reports/${id}`, { method: "POST", body: { answer: value } });
-      setAnswered(value);
+      const said = await api<{ ownersMustConfirm?: boolean }>(`/me/sale-reports/${id}`, {
+        method: "POST",
+        body: { answer: value },
+      });
+      setAnswered(said.ownersMustConfirm ? "waits" : value);
       reload();
     });
   if (!data) return <Waiting error={error} lang={lang} retry={reload} />;
@@ -159,7 +162,9 @@ function SaleQuestions({ lang }: { lang: Language }) {
         <p role="status">
           {answered === "yes"
             ? t("Thank you. The other offers are closed.", "धन्यवाद। बाकी प्रस्ताव बंद कर दिए गए।")
-            : t("Thank you. Our staff will look into it.", "धन्यवाद। हमारे कर्मचारी इसकी जाँच करेंगे।")}
+            : answered === "waits"
+              ? t("Thank you. We are asking the other owners too.", "धन्यवाद। हम बाकी मालिकों से भी पूछ रहे हैं।")
+              : t("Thank you. Our staff will look into it.", "धन्यवाद। हमारे कर्मचारी इसकी जाँच करेंगे।")}
         </p>
       )}
       <ul className={ui.items}>
@@ -184,8 +189,8 @@ function SaleQuestions({ lang }: { lang: Language }) {
               </p>
               <p className={ui.help}>
                 {t(
-                  `Answer by ${day(item.answerBy, lang)}. Without an answer, the other offers are closed.`,
-                  `${day(item.answerBy, lang)} तक जवाब दें। जवाब न मिलने पर बाकी प्रस्ताव बंद कर दिए जाएँगे।`,
+                  `Answer by ${day(item.answerBy, lang)}. Without an answer, the other offers stay open.`,
+                  `${day(item.answerBy, lang)} तक जवाब दें। जवाब न मिलने पर बाकी प्रस्ताव खुले रहेंगे।`,
                 )}
               </p>
               <div className={ui.row}>

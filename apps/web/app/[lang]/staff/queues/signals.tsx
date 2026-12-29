@@ -17,6 +17,7 @@ const signalName = (lang: Language, kind: string) => {
     same_message: t("The same message to many people", "एक ही संदेश कई लोगों को"),
     same_number: t("One registration number on two accounts", "दो खातों पर एक ही पंजीकरण नंबर"),
     same_paper: t("One paper on two accounts", "दो खातों पर एक ही कागज़"),
+    false_sales: t("Owners denied several sales it reported", "बताई गई कई बिक्रियों को मालिकों ने गलत बताया"),
     linked_accounts: t("Two accounts that may be one person", "दो खाते जो शायद एक ही व्यक्ति के हैं"),
   };
   return what[kind] ?? kind;

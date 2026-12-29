@@ -1,11 +1,11 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { audit } from "../../audit.ts";
-import { asAccount, now, sql, type Trx } from "../../db.ts";
+import { asAccount, now, type Trx } from "../../db.ts";
 import { AppError } from "../../errors.ts";
 import { change, idParam, staff } from "../../http.ts";
 import { notify } from "../../notify.ts";
-import { evaluateOffer, evaluateSeller } from "../../publishing.ts";
+import { evaluateOffer, evaluateSeller, ownersOf } from "../../publishing.ts";
 import { sameFile } from "./papers.ts";
 import { keepUntil, reason, refuseOwnCase, verdict } from "./shared.ts";
 import { endOfDay, wrongEnd } from "./verifications.ts";
@@ -26,29 +26,9 @@ const load = (trx: Trx, id: string) =>
       "offer.propertyId",
     ]);
 
-/** Whether the person who said yes has a title of their own that passed, as publishing.ts asks it. */
-async function ownerTitlePassed(trx: Trx, offerId: string, propertyId: string, owner: string | null) {
-  if (!owner) return false;
-  const title = await trx
-    .selectFrom("authority")
-    .innerJoin("offer", "offer.id", "authority.offerId")
-    .where("authority.kind", "=", "title")
-    .where("authority.result", "=", "passed")
-    .where("authority.revokedAt", "is", null)
-    .where(sql<boolean>`coalesce(authority.expires_at > now(), true)`)
-    .where("offer.propertyId", "=", propertyId)
-    .where("offer.status", "!=", "removed")
-    .where((eb) =>
-      eb.or([
-        eb.and([eb("authority.offerId", "=", offerId), eb("authority.grantedBy", "=", owner)]),
-        eb.and([eb("offer.sellerRole", "=", "owner"), eb("offer.sellerId", "=", owner)]),
-      ]),
-    )
-    .select("authority.id")
-    .limit(1)
-    .executeTakeFirst();
-  return title !== undefined;
-}
+/** Whether the person who said yes has a title of their own that passed. */
+const ownerTitlePassed = async (trx: Trx, propertyId: string, owner: string | null) =>
+  owner !== null && (await ownersOf(trx, propertyId)).includes(owner);
 
 export function authority(app: FastifyInstance) {
   app.get("/staff/authority/:id", async (request) => {
@@ -58,7 +38,7 @@ export function authority(app: FastifyInstance) {
       const row = await load(trx, id).executeTakeFirst();
       if (!row) throw new AppError("NOT_FOUND");
       const ownerTitle =
-        row.kind === "owner_consent" ? await ownerTitlePassed(trx, row.offerId, row.propertyId, row.grantedBy) : null;
+        row.kind === "owner_consent" ? await ownerTitlePassed(trx, row.propertyId, row.grantedBy) : null;
       return { kind: row.kind, result: row.result, documentId: row.documentId, ownerTitlePassed: ownerTitle };
     });
   });
@@ -67,7 +47,12 @@ export function authority(app: FastifyInstance) {
     staff(request, "reviewer");
     const { id } = idParam.parse(request.params);
     const body = verdict
-      .extend({ documentId: z.uuid().optional(), expiresOn: z.iso.date().optional() })
+      .extend({
+        documentId: z.uuid().optional(),
+        expiresOn: z.iso.date().optional(),
+        /** The paper names this person together with another owner. */
+        joint: z.boolean().optional(),
+      })
       .parse(request.body);
     return change(request, async (trx, person) => {
       const row = await load(trx, id).forUpdate("authority").executeTakeFirst();
@@ -76,10 +61,11 @@ export function authority(app: FastifyInstance) {
       if (row.grantedBy === person.id) throw new AppError("NOT_ALLOWED");
       if (row.result !== "pending" || row.revokedAt) throw new AppError("WRONG_STEP");
       sameFile(row.documentId, body.documentId);
+      if (body.joint && row.kind !== "title") throw new AppError("PAPER_KIND");
       if (
         body.result === "passed" &&
         row.kind === "owner_consent" &&
-        !(await ownerTitlePassed(trx, row.offerId, row.propertyId, row.grantedBy))
+        !(await ownerTitlePassed(trx, row.propertyId, row.grantedBy))
       ) {
         throw new AppError("WRONG_STEP");
       }
@@ -95,6 +81,7 @@ export function authority(app: FastifyInstance) {
           checkedBy: person.id,
           checkedAt: now,
           expiresAt,
+          joint: body.result === "passed" && body.joint === true,
           reviewedDocumentId: row.documentId,
         })
         .where("id", "=", id)

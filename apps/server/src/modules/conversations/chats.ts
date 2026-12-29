@@ -6,6 +6,7 @@ import { AppError } from "../../errors.ts";
 import { change, idParam, limit, type Person, signedIn } from "../../http.ts";
 import { officeFor, sellsAs } from "../../office.ts";
 import { type Cursor, cursor, exactTime, page, search } from "../../pages.ts";
+import { saleWaits } from "../../sales.ts";
 import { settings } from "../../settings.ts";
 import { chatClosedAt, messageInput, refuseBlocked, saveMessage } from "./shared.ts";
 
@@ -74,7 +75,7 @@ export function chats(app: FastifyInstance) {
         .innerJoin("property", "property.id", "offer.propertyId")
         .where("offer.id", "=", id)
         .where("offer.status", "=", "live")
-        .select(["offer.sellerId", "offer.organisationId", "property.status as propertyStatus"])
+        .select(["offer.sellerId", "offer.organisationId", "offer.propertyId", "property.status as propertyStatus"])
         .executeTakeFirst();
       if (!offer) throw new AppError("NOT_FOUND");
       const office = offer.organisationId && (await officeFor(trx, "chat"));
@@ -89,7 +90,7 @@ export function chats(app: FastifyInstance) {
         .executeTakeFirst();
       let conversationId = existing?.id;
       if (!conversationId) {
-        if (offer.propertyStatus === "frozen") throw new AppError("FROZEN");
+        if (offer.propertyStatus === "frozen" || (await saleWaits(trx, offer.propertyId))) throw new AppError("FROZEN");
         await lock(trx, `starts|${person.id}`);
         const { today, young } = await trx
           .selectFrom("account")

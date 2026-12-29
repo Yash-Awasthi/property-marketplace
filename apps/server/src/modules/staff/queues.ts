@@ -198,6 +198,12 @@ const QUEUES: Record<string, Queue> = {
           "authority.note",
           "authority.documentId",
           "authority.reference",
+          "authority.saysJoint",
+          sql<string[]>`array(select distinct a.display_name from authority t join offer o on o.id = t.offer_id
+              join account a on a.id = coalesce(t.granted_by, o.seller_id)
+            where o.property_id = property.id and t.kind = 'title' and t.result = 'passed' and t.revoked_at is null
+              and t.id <> authority.id and coalesce(t.expires_at > now(), true)
+              and (t.granted_by is not null or o.seller_role = 'owner'))`.as("owners"),
           "authority.createdAt as since",
           "offer.id as offerId",
           "offer.sellerRole",

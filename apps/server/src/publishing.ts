@@ -179,6 +179,27 @@ export async function refuseUnlawful(trx: Trx, offer: Loaded) {
   return set;
 }
 
+const holder = sql<string>`coalesce(authority.granted_by, offer.seller_id)`;
+
+/** The titles that prove who owns a property: of an owner who sells, or of one who said yes to a broker. */
+const titlesOf = (trx: Trx, propertyId: string) =>
+  trx
+    .selectFrom("authority")
+    .innerJoin("offer", "offer.id", "authority.offerId")
+    .where("offer.propertyId", "=", propertyId)
+    .where("offer.status", "!=", "removed")
+    .where("authority.kind", "=", "title")
+    .where("authority.result", "=", "passed")
+    .where("authority.revokedAt", "is", null)
+    .where(sql<boolean>`coalesce(authority.expires_at > now(), true)`)
+    .where((eb) => eb.or([eb("authority.grantedBy", "is not", null), eb("offer.sellerRole", "=", "owner")]));
+
+/** Everybody whose title for this property counts. Ask as the program: a person sees only their own papers. */
+export async function ownersOf(trx: Trx, propertyId: string): Promise<string[]> {
+  const rows = await titlesOf(trx, propertyId).select(holder.as("id")).distinct().orderBy("id").execute();
+  return rows.map((row) => row.id);
+}
+
 /** The papers a seller must have for this property, by role. A paper of another kind does not count. */
 async function authority(trx: Trx, offer: Loaded): Promise<Outcome> {
   const rows = await trx
@@ -212,21 +233,8 @@ async function authority(trx: Trx, offer: Loaded): Promise<Outcome> {
     row.kind === "owner_consent" && row.result === "passed" && !row.ended && row.grantedBy ? [row.grantedBy] : [],
   );
   if (!owners.length) return waiting("owner_title_needed");
-  const title = await trx
-    .selectFrom("authority")
-    .innerJoin("offer", "offer.id", "authority.offerId")
-    .where("authority.kind", "=", "title")
-    .where("authority.result", "=", "passed")
-    .where("authority.revokedAt", "is", null)
-    .where(sql<boolean>`coalesce(authority.expires_at > now(), true)`)
-    .where("offer.propertyId", "=", offer.propertyId)
-    .where("offer.status", "!=", "removed")
-    .where((eb) =>
-      eb.or([
-        eb.and([eb("authority.offerId", "=", offer.id), eb("authority.grantedBy", "in", owners)]),
-        eb.and([eb("offer.sellerRole", "=", "owner"), eb("offer.sellerId", "in", owners)]),
-      ]),
-    )
+  const title = await titlesOf(trx, offer.propertyId)
+    .where(holder, "in", owners)
     .select("authority.expiresAt as until")
     .orderBy(sql`authority.expires_at desc nulls first`)
     .limit(1)
@@ -344,7 +352,7 @@ async function smallPlots(trx: Trx, offer: Loaded): Promise<string[]> {
   return rows.filter((row) => row.khasra && numberKey(row.khasra) === key).map((row) => row.id);
 }
 
-/** Everybody whose identity and title for this property have passed. Two of them make a dispute. */
+/** Everybody whose identity and title for this property have passed, and whether a reviewer saw them on one paper with another. */
 export async function provenOwners(trx: Trx, propertyId: string) {
   return trx
     .selectFrom("offer")
@@ -368,20 +376,24 @@ export async function provenOwners(trx: Trx, propertyId: string) {
           .select("verification.id"),
       ),
     )
-    .select("offer.sellerId")
-    .distinct()
+    .select(["offer.sellerId as id", sql<boolean>`bool_or(authority.joint)`.as("joint")])
+    .groupBy("offer.sellerId")
     .orderBy("offer.sellerId")
-    .execute()
-    .then((rows) => rows.map((row) => row.sellerId));
+    .execute();
 }
 
+/** Two owners who are not on one paper make a dispute. */
+export const inDispute = (owners: { joint: boolean }[]) => owners.filter((owner) => !owner.joint).length > 1;
+
 async function dispute(trx: Trx, offer: Loaded): Promise<Outcome & { rivals: string[] }> {
-  const owners = await provenOwners(trx, offer.propertyId);
+  const proven = await provenOwners(trx, offer.propertyId);
+  const owners = proven.map((owner) => owner.id);
+  const apart = inDispute(proven);
   const facts = { owners, frozen: offer.propertyStatus === "frozen" };
   if (offer.propertyStatus === "frozen") return { ...waiting("ownership_question"), facts, rivals: [] };
   if (offer.sellerRole !== "owner") return { ...passed, facts, rivals: [] };
   if (owners.includes(offer.sellerId)) {
-    return { ...(owners.length > 1 ? waiting("ownership_question") : passed), facts, rivals: owners };
+    return { ...(apart ? waiting("ownership_question") : passed), facts, rivals: apart ? owners : [] };
   }
   // A claim without proof changes nothing for the others. Staff see it beside the new offer.
   return { ...(owners.length ? waiting("rival_claim") : passed), facts, rivals: [] };

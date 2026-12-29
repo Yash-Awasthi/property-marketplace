@@ -10,7 +10,7 @@ import { writeNumber } from "../../facts.ts";
 import { change, idParam, limit, type Person, signedIn } from "../../http.ts";
 import { numberKey } from "../../names.ts";
 import { notify } from "../../notify.ts";
-import { evaluateOffer } from "../../publishing.ts";
+import { evaluateOffer, ownersOf } from "../../publishing.ts";
 import { settings } from "../../settings.ts";
 import { canReach, sendText } from "../../sms.ts";
 import { rulesFor } from "../../state-rules.ts";
@@ -126,6 +126,8 @@ export async function authority(app: FastifyInstance) {
           kind: z.enum(["title", "power_of_attorney", "rera_project"]),
           documentId: z.uuid(),
           reference: z.string().trim().min(1).max(60).optional(),
+          /** The seller owns it together with somebody. A reviewer compares the names on the paper. */
+          joint: z.boolean().optional(),
         }),
         z.object({ kind: z.literal("owner_consent"), ownerContact: contact }),
       ])
@@ -207,6 +209,7 @@ export async function authority(app: FastifyInstance) {
           kind: body.kind,
           documentId,
           reference,
+          saysJoint: body.kind === "title" && offer.sellerRole === "owner" && body.joint === true,
           ownerContactHash,
           endsAt: ownerContactHash ? sql<Date>`now() + make_interval(days => ${settings.ownerRequests.endDays})` : null,
         })
@@ -407,25 +410,26 @@ export async function authority(app: FastifyInstance) {
     return reply.status(201).send(saved);
   });
 
-  /** A person withdraws only their own permission. Another owner asks staff. */
+  /** Whoever proved to own the property takes any broker down, whichever owner agreed. Others withdraw their own yes. */
   app.delete("/properties/:id/broker-consents/:offerId", async (request, reply) => {
     const { id, offerId } = z.object({ id: z.uuid(), offerId: z.uuid() }).parse(request.params);
     await change(request, async (trx, person) => {
       // The offer may still be a draft, which only its seller sees.
-      const rows = await asSystem(() =>
+      const owns = await asSystem(() => checkedOwner(trx, person.id, id));
+      // The title stays: it proves who owns the property, also to the next broker.
+      const [consent] = await asSystem(() =>
         trx
           .updateTable("authority")
           .set({ revokedAt: now, note: "owner_withdrew" })
-          .where("kind", "in", ["owner_consent", "title"])
-          .where("grantedBy", "=", person.id)
+          .where("kind", "=", "owner_consent")
+          .$if(!owns, (query) => query.where("grantedBy", "=", person.id))
           .where("revokedAt", "is", null)
           .where("offerId", "=", (eb) =>
             eb.selectFrom("offer").where("id", "=", offerId).where("propertyId", "=", id).select("id"),
           )
-          .returning(["id", "kind"])
+          .returning("id")
           .execute(),
       );
-      const consent = rows.find((row) => row.kind === "owner_consent");
       if (!consent) throw new AppError("NOT_FOUND");
       const offer = await asSystem(() =>
         trx.selectFrom("offer").where("id", "=", offerId).select("sellerId").executeTakeFirstOrThrow(),
@@ -440,19 +444,5 @@ export async function authority(app: FastifyInstance) {
 
 /** This person proved that they own the property. */
 export async function checkedOwner(trx: Trx, accountId: string, propertyId: string): Promise<boolean> {
-  const row = await trx
-    .selectFrom("authority")
-    .innerJoin("offer", "offer.id", "authority.offerId")
-    .where("offer.propertyId", "=", propertyId)
-    .where("offer.status", "!=", "removed")
-    .where("offer.sellerId", "=", accountId)
-    .where("offer.sellerRole", "=", "owner")
-    .where("authority.kind", "=", "title")
-    .where("authority.result", "=", "passed")
-    .where("authority.revokedAt", "is", null)
-    .where(sql<boolean>`coalesce(authority.expires_at > now(), true)`)
-    .select("authority.id")
-    .limit(1)
-    .executeTakeFirst();
-  return row !== undefined;
+  return (await ownersOf(trx, propertyId)).includes(accountId);
 }

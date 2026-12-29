@@ -125,6 +125,10 @@ export interface Authority {
   expiresAt: Timestamp | null;
   grantedBy: string | null;
   id: Generated<string>;
+  /**
+   * A reviewer saw this name beside that of another owner on the paper.
+   */
+  joint: Generated<boolean>;
   kind: string;
   note: string | null;
   offerId: string;
@@ -135,6 +139,14 @@ export interface Authority {
   revokedAt: Timestamp | null;
   revokedBy: string | null;
   revokeReason: string | null;
+  /**
+   * The seller says that they own it together with somebody.
+   */
+  saysJoint: Generated<boolean>;
+  /**
+   * The property was sold then, so this paper counts no more. A reviewer looks at it again if the sale fell through.
+   */
+  soldAt: Timestamp | null;
 }
 
 export interface BannedContact {
@@ -1213,9 +1225,13 @@ export interface Review {
 }
 
 export interface SaleReport {
+  /**
+   * none: the owner did not answer in time
+   */
   answer: string | null;
   answerBy: Timestamp;
   answeredAt: Timestamp | null;
+  byOwner: Generated<boolean>;
   createdAt: Generated<Timestamp>;
   id: Generated<string>;
   offerId: string;

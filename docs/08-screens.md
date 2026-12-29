@@ -1,6 +1,6 @@
 # The site today: roles, pages and options
 
-What is built now, read from the code on 30 December 2026. What is planned is in [29](29-product-plan.md) and is not mixed in here. Section 13 names what is missing or switched off.
+What is built now, read from the code on 30 December 2026. What is planned is in [the future plans](future-plans.md) and is not mixed in here. Section 13 names what is missing or switched off.
 
 The lists of menus, pages, tabs, staff pages, checks and switches are compared with the code by `node scripts/check-docs.mjs`, which is part of `pnpm check`. The other sections are written by hand. Numbers come from `apps/server/src/settings.ts`.
 
@@ -375,13 +375,15 @@ It becomes public by itself when every check has passed. Nobody presses "approve
 | `rera` | Not published. When public: hidden | A project has a passed registration. Five small plots from one khasra within a year are held together. A reviewer |
 | `live_video` | Not published. When public: hidden | Land only: a video call in which the seller walks the boundary. A reviewer. 12 months |
 | `site_visit` | Not published. When public: hidden | Land only: staff go there. A reviewer. The state's rules say which of the two are needed, and both when they say nothing. 12 months |
-| `dispute` | Not published. When public: stays, new contact stops | Nobody else has proved to own it. Two proven owners freeze the property. A reviewer |
+| `dispute` | Not published. When public: stays, new contact stops | Nobody else has proved to own it. Two proven owners freeze the property, unless a reviewer saw both names on one paper. A reviewer |
 
 <!-- end of list -->
 
 - A changed price does not start a new check. A new description, answer on tribal land, photo, pin, area or boundary does.
 - Availability is asked 12 days after the last confirmation. Without an answer the offer is hidden on day 14, at the earliest 48 hours after the question, and ends 30 days later.
-- When an owner with a passed title marks it sold or let, all offers of that kind close. When a broker does, the broker's own closes and the owner who agreed is asked. Without an answer within 7 days the others close too.
+- When an owner with a passed title marks it sold or let, all offers of that kind close. When a broker does, the broker's own closes and the owner who agreed is asked. Without an answer within 7 days nothing more closes, and every other seller is asked whether the property is still available. The third report of a seller that owners denied goes to a reviewer.
+- When several people own it together and one marks it sold, the others are asked, and nobody new can make contact until they have answered. The offers close with the last yes.
+- A sale ends every title of the old owner, and every yes to a broker and power of attorney built on it. A new listing needs a new paper. When the sale fell through, the owner opens the offer again within 30 days and a reviewer decides whether the old paper counts. Letting ends nothing.
 - Pictures and videos are public as soon as the program has checked type, malware, copied photos and written numbers. Whether they are suitable is not looked at. A report takes a bad one back.
 
 ## 9. Chats, calls and visits
@@ -465,7 +467,7 @@ The settings of the server hold these. An administrator can also turn the listin
 
 **Broker:** pass identity and registration, find or add the property, name the owner's contact, wait for the yes and the owner's paper, appear beside the other sellers.
 
-**Second seller:** enters the same khasra or unit, sees the property that exists, adds an own offer and proof. A second person who proves ownership freezes the property until a reviewer decides. This also happens to a couple who own it together.
+**Second seller:** enters the same khasra or unit, sees the property that exists, adds an own offer and proof. A second person who proves ownership freezes the property until a reviewer decides. People who own it together say so with their paper, and the reviewer compares the names.
 
 **Reporter:** press report, choose a reason, get a number and deadline, read the outcome, appeal if affected.
 

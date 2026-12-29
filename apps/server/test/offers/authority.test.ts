@@ -270,7 +270,7 @@ test("an owner who said yes gives a title paper that the broker cannot open", as
   expect((await authorityCheck(broker, offer.id)).result).not.toBe("passed");
 });
 
-test("a co-owner withdraws only their own permission", async () => {
+test("the proven owner takes any broker down, and somebody else only withdraws their own yes", async () => {
   const owner = await t.signIn("First co-owner");
   const { propertyId } = await make.live(owner);
   const broker = await t.signIn("Broker of the second");
@@ -279,8 +279,13 @@ test("a co-owner withdraws only their own permission", async () => {
   const consent = (await ask(broker, offer, second.phone)).body;
   await second.post(`/me/consent-requests/${consent.id}`, { allow: true });
   const url = `/properties/${propertyId}/broker-consents/${offer.id}`;
-  expect((await owner.delete(url)).status).toBe(404);
+  expect((await broker.delete(url)).status).toBe(404);
   expect((await second.delete(url)).status).toBe(204);
+  expect((await owner.delete(url)).status).toBe(404);
+  const next = (await ask(broker, offer, owner.phone)).body;
+  await owner.post(`/me/consent-requests/${next.id}`, { allow: true });
+  expect((await second.delete(url)).status).toBe(404);
+  expect((await owner.delete(url)).status).toBe(204);
 });
 
 test("a request ends after 30 days, and no row then needs its hash", async () => {
