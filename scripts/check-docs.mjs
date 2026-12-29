@@ -1,6 +1,6 @@
 /**
- * Keeps three lists in the documents the same as the code: the tables, the requests and the order
- * of search results. The descriptions are written by hand in the documents and kept.
+ * Keeps lists in the documents the same as the code: the tables, the requests, the pages, menus, tabs,
+ * checks and switches, and the order of search results. The descriptions are written by hand and kept.
  *
  *   node scripts/check-docs.mjs           fails when a list differs or a description is missing
  *   node scripts/check-docs.mjs --write   writes the lists again
@@ -41,18 +41,25 @@ function tables() {
   return [...kinds].sort(([a], [b]) => a.localeCompare(b)).map(([name, kind]) => ({ key: `\`${name}\``, kind }));
 }
 
-const WHO = {
-  appeal: "Signed in, also banned",
-  restricted: "Signed in, also restricted",
-  leaving: "Signed in, also leaving",
-};
+const ALSO = { appeal: ", also banned", restricted: ", also restricted", leaving: ", also leaving" };
+
+/** The older requests name their rule in one table, the newer ones beside the handler. */
+const RULES = new Map();
+{
+  const [, table] = /const TABLE[^=]*= \{([\s\S]*?)\n\};/.exec(read("apps/server/src/restriction.ts"));
+  for (const [, who, routes] of table.matchAll(/^ {2}(\w+): \[([\s\S]*?)^ {2}\],/gm)) {
+    for (const [, route] of routes.matchAll(/"([^"]+)"/g)) RULES.set(route.replaceAll(/:(\w+)/g, "{$1}"), who);
+  }
+}
 
 /** Where the handler does not say it in a way that can be read here. */
 const EXACT = {
   "GET /documents/{id}/file": "Anyone with the link",
   "GET /documents/{id}/pages/{page}": "Anyone with the link",
   "GET /staff/queues/{name}": "Staff",
+  "GET /complaints/{number}": "Anyone with its code, or signed in, also banned",
   "POST /complaints": "Anyone. About a message: signed in",
+  "POST /complaints/{number}/appeal": "Anyone with its code, or signed in, also banned",
   "POST /payments/notices": "The payment company",
 };
 
@@ -63,11 +70,11 @@ function whoMay(name, text) {
   const role = /\bstaff\(request(?:, ("[^)]+"))?\)/.exec(text);
   if (role)
     return role[1] ? role[1].replaceAll('"', "").replaceAll(/\b[a-z]/g, (letter) => letter.toUpperCase()) : "Staff";
-  const rule = /who: "(\w+)"/.exec(text)?.[1];
-  if (/\brequireFresh\(/.test(text)) return "Signed in, with a fresh code";
-  if (rule && WHO[rule]) return WHO[rule];
-  if (/\b(signedIn|change)\(/.test(text) && rule !== "anyone") return "Signed in";
-  return "Anyone";
+  if (name.includes(" /partner/")) return "A key of an office";
+  const rule = /who: "(\w+)"/.exec(text)?.[1] ?? RULES.get(name);
+  const fresh = /\brequireFresh\(/.test(text);
+  if (rule === "anyone" || !(fresh || ALSO[rule] || /\b(signedIn|change)\(/.test(text))) return "Anyone";
+  return `Signed in${ALSO[rule] ?? ""}${fresh ? ", with a fresh code" : ""}`;
 }
 
 function requests() {
@@ -107,6 +114,89 @@ function factors() {
   return [...list.matchAll(/weight: (\d+), policy: "([^"]+)"/g)].map(([, weight, policy]) => ({
     key: policy,
     kind: weight,
+  }));
+}
+
+/** Every address of the website, from the files that answer it. */
+function pages() {
+  const base = "apps/web/src/pages/";
+  const found = [...files(base, ".astro"), ...files(base, ".ts")].map((file) => {
+    const path = file
+      .replace(/\.(astro|ts)$/, "")
+      .replace(/\/?index$/, "")
+      .replace("[lang]", "en")
+      .replaceAll(/\[(?:\.\.\.)?(\w+)\]/g, "<$1>");
+    return {
+      group: file.startsWith("[lang]") ? "In English, and the same under /hi" : "Without a language",
+      key: `\`/${path}\``,
+      kind: read(base + file).includes("/sign-in?next=") ? "Signed in" : "Anyone",
+    };
+  });
+  return found.sort((a, b) => a.group.localeCompare(b.group) || a.key.localeCompare(b.key));
+}
+
+/** The links of the header and the footer. */
+function menus() {
+  const [top, bottom] = read("apps/web/components/chrome.tsx")
+    .split("export function Footer")
+    .map((part) => [...part.matchAll(/^ {4}\["([^"]+)", /gm)].map(([, href]) => href));
+  return [...new Set([...top, ...bottom])].map((href) => ({
+    key: `\`/${href}\``,
+    kind: [top.includes(href) && "Header", bottom.includes(href) && "Footer"].filter(Boolean).join(", "),
+  }));
+}
+
+function accountTabs() {
+  const code = read("apps/web/app/[lang]/account/tabs.ts");
+  return [...code.matchAll(/^ {2}(""|\w+): \{ name: \["([^"]+)"/gm)].map(([, name, label]) => ({
+    key: `\`/account${name === '""' ? "" : `/${name}`}\``,
+    kind: label,
+  }));
+}
+
+const titled = (name) => name.replace(/^./, (letter) => letter.toUpperCase());
+
+/** The work lists with the roles the server names for them, then the tools the console shows to each role. */
+function staffPages() {
+  const code = read("apps/web/app/[lang]/staff/console.tsx");
+  const roles = new Map(
+    [...read("apps/server/src/modules/staff/queues.ts").matchAll(/^ {2}"?([\w-]+)"?: \{\n {4}roles: \[([^\]]+)\]/gm)].map(
+      ([, name, list]) => [name, list.replaceAll('"', "").split(", ").map(titled).join(", ")],
+    ),
+  );
+  const lists = code.slice(code.indexOf("const names:"), code.indexOf("const waiting"));
+  const tools = code.slice(code.indexOf("const tools:"), code.indexOf("const open:"));
+  const people = tools.indexOf("people: [");
+  const admin = tools.indexOf("admin && {");
+  return [
+    ...[...lists.matchAll(/^ {4}"?([\w-]+)"?: t\("([^"]+)"/gm)].map(([, name, label]) => ({
+      group: "Work lists",
+      key: `\`/staff/${name}\` ${label}`,
+      kind: roles.get(name) ?? "Unknown",
+    })),
+    ...[...tools.matchAll(/^ {4,6}"?([\w-]+)"?: \[\s*t\("([^"]+)"/gm)].map((found) => ({
+      group: "Tools",
+      key: `\`/staff/${found[1]}\` ${found[2]}`,
+      kind: found.index > admin ? "Admin" : found.index >= people - 6 ? "Reviewer, Support" : "Reviewer",
+    })),
+  ];
+}
+
+/** One check never hides an offer that is public already. */
+function checks() {
+  const code = read("apps/server/src/publishing.ts");
+  const [, list] = /CHECKS = \[([\s\S]*?)\]/.exec(code);
+  const [, soft] = /blocking = CHECKS\.filter\(.*kind !== "(\w+)"\)/.exec(code);
+  return [...list.matchAll(/"(\w+)"/g)].map(([, name]) => ({
+    key: `\`${name}\``,
+    kind: name === soft ? "Not published. When public: stays, new contact stops" : "Not published. When public: hidden",
+  }));
+}
+function switchList() {
+  const [, list] = /export const switches = \{([\s\S]*?)\n\};/.exec(read("apps/server/src/settings.ts"));
+  return [...list.matchAll(/^ {2}(\w+): (.+),$/gm)].map(([, name, value]) => ({
+    key: `\`${name}\``,
+    kind: { true: "On", false: "Off" }[value] ?? "Off in production",
   }));
 }
 
@@ -153,6 +243,13 @@ function put(path, name, head, rows) {
 
 put("docs/06-data-model.md", "tables", ["Table", "Kind", "What it holds"], tables());
 put("docs/07-api.md", "requests", ["Request", "Who", "Purpose"], requests());
+const SCREENS = "docs/08-screens.md";
+put(SCREENS, "menus", ["Address", "Where", "Name and target"], menus());
+put(SCREENS, "pages", ["Address", "Who", "What it holds"], pages());
+put(SCREENS, "account", ["Address", "Tab", "What one can do there"], accountTabs());
+put(SCREENS, "staff", ["Page", "Who, besides an administrator", "What is done there"], staffPages());
+put(SCREENS, "checks", ["Check", "Until it passes", "What it asks, and who decides"], checks());
+put(SCREENS, "switches", ["Switch", "Start", "What it does"], switchList());
 
 const policy = read("docs/legal/listing-ranking-policy.md");
 let last = -1;

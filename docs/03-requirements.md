@@ -41,7 +41,7 @@ No listing goes live without all of these:
 | R-LOC-4 | A pin on a published property cannot be moved silently                | Given the seller moves it, then the change goes to review, the old pin stays visible and the change is recorded in history |
 | R-LOC-5 | Remote owners can place the pin by map                                | Given location permission is refused, then map placement still works                                                       |
 | R-LOC-6 | "Location confirmed on site" needs a visit or live capture at the pin | Given only a map pin, then this label is not shown                                                                         |
-| R-LOC-7 | The exact pin is public only with the seller's yes. Flat and door numbers never are | Given no yes, then the page shows the middle of the locality and says so. The unit number is hidden until a visit is confirmed |
+| R-LOC-7 | The exact pin is public only with the seller's yes, and an offer needs this yes before it can be sent. Flat and door numbers never are | Given no yes, then the offer cannot be sent, and one from before this rule shows the middle of the locality. The unit number is hidden until a visit is confirmed |
 | R-LOC-8 | Land shows a boundary as well as a pin                                | Given a plot, then the seller draws or uploads a boundary and its area is compared with the stated area                    |
 
 Device location can be faked, so on-site capture is supporting evidence, not proof.
@@ -83,7 +83,7 @@ No system can promise zero duplicates, because false addresses and unrecorded un
 | R-SEL-5 | The buyer chooses whom to contact                                                              | Given one enquiry, then only the chosen seller receives it                                                                                     |
 | R-SEL-6 | Search shows the property once, with lowest and highest price and number of sellers            | Given three offers, then one search result appears                                                                                             |
 | R-SEL-7 | Competing ownership claims freeze the property                                                 | Given two people claim sole ownership, then new contact is paused, both are asked for evidence and a reviewer decides whether it returns       |
-| R-SEL-8 | Selling closes everything                                                                      | Given the owner marks it sold, then all sale offers close and saved buyers are told. Given a broker marks it sold, then the owner must confirm |
+| R-SEL-8 | Selling closes everything                                                                      | Given the owner marks it sold, then all sale offers close and saved buyers are told. Given a broker marks it sold, then the owner is asked, and after 7 days without an answer it counts as confirmed |
 
 R-SEL-7 matters: reported cases include land sold in a dead owner's name and the same land resold within two weeks.
 
