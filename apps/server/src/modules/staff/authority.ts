@@ -7,7 +7,7 @@ import { change, idParam, staff } from "../../http.ts";
 import { notify } from "../../notify.ts";
 import { evaluateOffer, evaluateSeller, ownersOf } from "../../publishing.ts";
 import { settings } from "../../settings.ts";
-import { rangeFor } from "../offers/authority.ts";
+import { rangeFor } from "../offers.ts";
 import { sameFile } from "./papers.ts";
 import { approvePrice, keepUntil, reason, refuseOwnCase, verdict } from "./shared.ts";
 import { endOfDay, wrongEnd } from "./verifications.ts";
