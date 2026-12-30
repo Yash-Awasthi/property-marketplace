@@ -10,7 +10,7 @@ What waits for an answer of the owner of the project. Each has the choice that t
 | Which email address, and later which phone number, does customer care use? | The help page shows none. Questions reach staff through the site |
 | Google Maps: who opens the account, and what is the monthly limit? | Lists without a map, and search by distance without looking a name up |
 | May a language model read chat messages, where may it run, and what may it cost? | It is built and switched off. Fixed rules alone |
-| WhatsApp Business, SMS sender and email service | Codes show on the page in development only |
+| WhatsApp Business, SMS sender and email service: who opens them? All three are built, and the steps for WhatsApp are in [20](20-data-suppliers.md) | Codes show on the page in development only |
 
 ## Law and money
 

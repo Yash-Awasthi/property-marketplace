@@ -11,7 +11,7 @@ Working document for the privacy assessment, incident plan and lawyer review. Th
 | Name                        | Shown in chat and on offers         | People they contact, and visitors for sellers            | With the account                                                                                         |
 | Identity result | Trust and safety | Others see only that it passed, and when | Until one year after the account ends or a newer check replaces it. It must be renewed after two years, a business check after one |
 | Ownership documents | Check the right to sell or rent | The uploader, and a reviewer with a case | One year after the check or offer closing, whichever is later. Longer under a legal order or an open case |
-| Property location and media | The listing itself | Public. The exact place only with the seller's yes | While listed. History is kept without personal details |
+| Property location and media | The listing itself | Public. The exact place only with the seller's yes | While listed. Photos and videos go 90 days after a sale or a removal, except one small photo, and all of them after a year. History is kept without personal details |
 | Device location | Placing the pin, if allowed | Nobody. Only the chosen pin is saved | Not kept separately |
 | Messages                    | Communication and complaints        | The two people. Staff only after a report or legal order | One year after the last message                                                                          |
 | Reports and appeals         | Complaints and safety               | The reporter and staff                                   | One year after the decision                                             |

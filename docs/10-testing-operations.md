@@ -49,7 +49,7 @@ No release happens during an open serious incident, except its fix.
 Two ways lead to a person:
 
 - The worker sends one message an hour at most to `ALERT_CONTACT`, with everything that is wrong: late tasks, waiting or failed jobs, silent programs, notices that could not be sent, late complaints, orders and reports near their time, backups, disk space, search rows and files.
-- `deploy/alerts.yml` has the same limits, and those for failed requests, slow answers and live connections, for a monitoring program that reads `/metrics`. No such program is set up yet.
+- `deploy/alerts.yml` has the same limits, and those for failed requests, slow answers and live connections, for a monitoring program that reads `/metrics`. Prometheus and four Grafana boards are ready in `deploy/grafana` and start with the containers. Neither runs on a server yet.
 
 An outside watcher (`WATCHER_URL`) is asked each minute, and calls when the asking stops. Each alarm has a page in [16-runbooks.md](16-runbooks.md) with its owner.
 

@@ -123,6 +123,13 @@ const schema = z.object({
   SMS_TEMPLATES: json(words).default({}),
   /** Notices that go by email and never by SMS, so they need no template. */
   SMS_BY_EMAIL: list.default([]),
+  /** Codes go by WhatsApp first and by SMS when that fails. "cloud" is the Cloud API of Meta. */
+  WHATSAPP_PROVIDER: z.enum(["inbox", "cloud", "off"]).default("off"),
+  /** With the version and our number: https://graph.facebook.com/v23.0/<phone number id>/messages */
+  WHATSAPP_URL: z.url().optional(),
+  WHATSAPP_TOKEN: z.string().trim().optional(),
+  /** The approved authentication template, in English and Hindi under the same name. */
+  WHATSAPP_TEMPLATE: z.string().trim().optional(),
   EMAIL_PROVIDER: z.enum(["inbox", "smtp", "off"]).default("inbox"),
   SMTP_URL: z.string().optional(),
   EMAIL_FROM: z.string().optional(),
@@ -204,6 +211,13 @@ export function problemsIn(value: z.infer<typeof schema>): string[] {
       "SMS_PROVIDER or EMAIL_PROVIDER",
       "one of them on",
     ],
+    [value.WHATSAPP_PROVIDER === "inbox", "WHATSAPP_PROVIDER", "cloud or off"],
+    [
+      value.WHATSAPP_PROVIDER === "cloud" &&
+        !(value.WHATSAPP_URL?.startsWith("https:") && value.WHATSAPP_TOKEN && value.WHATSAPP_TEMPLATE),
+      "WHATSAPP_URL, WHATSAPP_TOKEN and WHATSAPP_TEMPLATE",
+      "set, with an https address",
+    ],
     [value.SMS_PROVIDER === "http" && !value.SMS_URL?.startsWith("https:"), "SMS_URL", "an https address"],
     [missing.length > 0, "SMS_TEMPLATES", `templates for ${missing.join(", ")}`],
     [value.SMS_BY_EMAIL.includes("sign_in_code"), "SMS_BY_EMAIL", "notices only, not sign_in_code"],
@@ -275,8 +289,15 @@ export function readSettings(
 }
 
 /** Said at the start, so nobody is surprised that one way of signing in is closed. */
-export function signInWays(value: Pick<z.infer<typeof schema>, "SMS_PROVIDER" | "EMAIL_PROVIDER">): string {
-  const phone = value.SMS_PROVIDER === "off" ? "closed (SMS_PROVIDER=off)" : "open";
+export function signInWays(
+  value: Pick<z.infer<typeof schema>, "SMS_PROVIDER" | "EMAIL_PROVIDER" | "WHATSAPP_PROVIDER">,
+): string {
+  const phone =
+    value.WHATSAPP_PROVIDER !== "off"
+      ? "open, by WhatsApp first"
+      : value.SMS_PROVIDER === "off"
+        ? "closed (SMS_PROVIDER=off)"
+        : "open";
   const email = value.EMAIL_PROVIDER === "off" ? "closed (EMAIL_PROVIDER=off)" : "open";
   return `Sign-in by mobile number is ${phone}. Sign-in by email is ${email}.`;
 }

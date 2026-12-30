@@ -212,7 +212,7 @@ Staff work is reached by a button on the first page of the account. No menu name
 | `/en/seller/<id>` | Anyone | A seller: checks, public offers, reviews after visits |
 | `/en/services` | Anyone | Local businesses that advertise now, by category and name. Linked from the adverts |
 | `/en/shared-visit/<token>` | Anyone | Time, place and first name of a planned visit, for someone trusted. Ends after the visit |
-| `/en/sign-in` | Anyone | Code to a mobile number or email, or a passkey. New people give a name |
+| `/en/sign-in` | Anyone | Code to a mobile number or email, or a passkey. New people give a name. With WhatsApp switched on the code goes there first, an SMS is offered after 30 seconds, and numbers from abroad work |
 | `/en/site.webmanifest` | Anyone | Lets a phone put the site on the home screen |
 | `/en/staff/<path>` | Signed in | Staff work, section 7. People without a staff role are refused |
 | `/en/stop-change/<token>` | Anyone | Stops a change of mobile number or email, from the old one |
@@ -519,7 +519,7 @@ The settings of the server hold these. An administrator can also turn the listin
 
 - **Off until a supplier or decision:** payment, automatic identity checks, RERA registers, official land records, registered prices, travel time, calls to ordinary phones. Until then staff do the checks by hand, and the rest is not shown.
 - **Built, but not what the plan needs:** the old plans are for an account and control no listing. They stay off and only keep old bills readable. The rules of the first state ask for both a video call and a visit by staff for land. The rules can also ask for one of them, or only when a reviewer or an open signal asks for it.
-- **Not built:** payments that renew by themselves, the upload of a whole society on one page, videos in local adverts, a picture with feedback, sign-in by WhatsApp or with a foreign number.
+- **Not built:** payments that renew by themselves, the upload of a whole society on one page, videos in local adverts, a picture with feedback.
 - **Not done:** the usability test of section 16, the lawyer's review of state rules and legal texts, and any run on a hosted server.
 
 ## 14. Main journeys

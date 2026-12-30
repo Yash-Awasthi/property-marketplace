@@ -141,6 +141,8 @@ export const settings = {
   freeDiskShare: 0.15,
   hiddenFileDays: 30,
   unusedFileDays: 7,
+  /** Photos and videos after a sale or a removal. One small photo stays with the listing for its year. */
+  soldFileDays: 90,
   /** Of one hourly run that deletes old data. */
   retentionMinutes: 5,
   /** The prepared rows of the search: how many changes the worker takes at once, and how late they may be. */

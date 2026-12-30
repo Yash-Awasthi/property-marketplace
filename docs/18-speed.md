@@ -2,7 +2,7 @@
 
 What was measured on a full database, and what was not. The scripts and how to run them are in [load](../load/README.md).
 
-**The proof is not complete.** Everything below ran on one laptop on 25 and 26 December 2026: database, one API process, one worker and the visitors together, with nothing between them. A server like the real one, the hour at twice the peak, the sudden jump and 20,000 live connections are still to be done on staging.
+**The proof is not complete.** Everything below ran on one laptop on 25 and 26 December 2026: database, one API process, one worker and the visitors together, with nothing between them. A server like the real one, the hour at twice the peak, and the sudden jump are still to be done on staging.
 
 ## The database
 
@@ -95,7 +95,7 @@ The database guessed twice as many rows for each word as there are, because it w
 1. The search for linked accounts ran into its limit of 10 s, also with a quarter of the market. Now a text that 50 or more sellers use links nobody, and it takes 2.4 s there. Not yet run at full size.
 2. Far pages of a search by seller, newest first: 490 ms for page 50. The best-first order is prepared now.
 3. Building all search rows took 16 minutes, about 900 a second. It runs once a day in the background.
-4. Live connections: 2,000 on one process, 95% of events within 2.2 ms. 20,000 were not tried.
+4. Live connections, tried again on 30 December 2026 in a Linux container on the same laptop, with 50 events a second for a minute: 20,000 on one process, 95% of events within 2.8 ms, 99% within 8 ms, at most 414 MB of memory, none closed. With 2,000 it was 2.7 ms. A real network was not part of it.
 
 ## Room for ten million
 

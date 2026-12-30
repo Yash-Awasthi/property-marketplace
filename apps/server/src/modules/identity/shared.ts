@@ -9,6 +9,7 @@ import { SESSION_COOKIE } from "../../http.ts";
 import { notify } from "../../notify.ts";
 import { recordSecurity } from "../../security.ts";
 import { NOTICE_VERSION } from "../../settings.ts";
+import { codesByWhatsApp } from "../../sms.ts";
 
 export const contact = z
   .string()
@@ -20,6 +21,9 @@ export const contact = z
     } else {
       const digits = value.replace(/[\s()-]/g, "").replace(/^(\+91|0091|91(?=\d{10}$)|0)/, "");
       if (/^[6-9]\d{9}$/.test(digits)) return { kind: "phone" as const, value: `+91${digits}` };
+      // An owner who lives abroad. Only WhatsApp reaches such a number.
+      const foreign = value.replace(/[\s()-]/g, "").replace(/^00/, "+");
+      if (codesByWhatsApp && /^\+(?!91)[1-9]\d{6,14}$/.test(foreign)) return { kind: "phone" as const, value: foreign };
     }
     ctx.addIssue({ code: "custom", message: "Enter a 10-digit Indian mobile number or an email address" });
     return z.NEVER;

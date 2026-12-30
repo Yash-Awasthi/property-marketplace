@@ -68,6 +68,53 @@ test("a text goes out in the provider's own shape", async () => {
   });
 });
 
+test("a code goes by WhatsApp, and by SMS when that fails or is asked for", async () => {
+  const cloud = await provider();
+  const sms = await provider();
+  const settings = {
+    WHATSAPP_PROVIDER: "cloud",
+    WHATSAPP_URL: cloud.url,
+    WHATSAPP_TOKEN: "token",
+    WHATSAPP_TEMPLATE: "sign_in",
+    SMS_PROVIDER: "http",
+    SMS_URL: sms.url,
+    SMS_TEMPLATES: '{"sign_in_code":"1107"}',
+  };
+  const ways = await withSettings(settings);
+  const send = (to: string, by?: "sms") => ways.sendCodeText(to, "123456 is your code", "123456", "en", by);
+  expect(await send("+919000000001")).toBe("whatsapp");
+  expect(ways.smsToo("+919000000001", "whatsapp")).toBe(true);
+  expect(cloud.got[0]!.headers.authorization).toBe("Bearer token");
+  const given = [{ type: "text", text: "123456" }];
+  expect(JSON.parse(cloud.got[0]!.body)).toMatchObject({
+    to: "919000000001",
+    template: {
+      name: "sign_in",
+      language: { code: "en" },
+      components: [
+        { type: "body", parameters: given },
+        { type: "button", parameters: given },
+      ],
+    },
+  });
+  expect(await send("+919000000001", "sms")).toBe("sms");
+  expect([cloud.got.length, sms.got.length]).toEqual([1, 1]);
+
+  // A number abroad has no way but WhatsApp, and its notices go by email.
+  expect(await send("+447700900123", "sms")).toBe("whatsapp");
+  expect(ways.smsToo("+447700900123", "whatsapp")).toBe(false);
+  expect(await ways.deliverText("+447700900123", "Hello", "sign_in_code")).toBe("not_set_up");
+  const { contact } = await import("../src/modules/identity/shared.ts");
+  expect(contact.parse("+44 7700 900123")).toEqual({ kind: "phone", value: "+447700900123" });
+  expect(contact.parse("0091 90000 00001").value).toBe("+919000000001");
+  expect(contact.safeParse("7700900").success).toBe(false);
+
+  const away = await provider(500);
+  const second = await withSettings({ ...settings, WHATSAPP_URL: away.url });
+  expect(await second.sendCodeText("+919000000001", "Code", "123456", "en")).toBe("sms");
+  await expect(second.sendCodeText("+447700900123", "Code", "123456", "en")).rejects.toThrow("500");
+});
+
 test("a form is sent when the provider wants one, and a refusal is an error", async () => {
   const { got, url } = await provider(500);
   const { sendText } = await withSettings({
