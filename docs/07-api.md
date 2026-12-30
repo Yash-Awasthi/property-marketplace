@@ -80,8 +80,9 @@ The list in section 2 is compared with the code in `apps/server/src/modules` by 
 | GET `/campaigns` | Signed in | Own adverts with their figures |
 | GET `/features` | Anyone | Which optional parts are on, and the public key for browser notices |
 | GET `/listing-prices` | Anyone | Prices of listings, the first day of the fee or null, and the terms |
-| GET `/local-adverts` | Anyone | At most two adverts whose area covers a locality or a property, each with the token that counts it |
+| GET `/local-adverts` | Anyone | Which places for adverts are open, and at most five adverts whose area covers a locality or a property, each with the token that counts it |
 | PUT `/me/business/adverts/{id}/picture` | Signed in | The picture of an own advert, until it is paid |
+| POST `/me/business/adverts/{id}/send` | Signed in | Sends an own advert to a reviewer without a payment, only while no payment company is connected |
 | PUT `/me/business/adverts/{id}/video` | Signed in | One short video for an advert that is not paid yet. It is made smaller afterwards, and its state stands in the list of adverts |
 | POST `/me/business/adverts` | Signed in | A new advert with its areas, what a click opens, what is paid for, budget and dates. Answers with the payment to make |
 | POST `/me/business/estimate` | Signed in | How often listings in the chosen areas were opened in the last seven days |
@@ -107,7 +108,7 @@ The list in section 2 is compared with the code in `apps/server/src/modules` by 
 | POST `/referrals` | Signed in | Ask a lawyer or surveyor, with consent to send the named details |
 | POST `/staff/businesses/{id}/decision` | Admin | Approve or refuse a business, with a reason. `seen` is the `since` of its queue row, and an old one is refused with `CHANGED` |
 | POST `/staff/campaigns/{id}/decision` | Reviewer | Allow or refuse an advert |
-| PUT `/staff/features/{name}` | Admin | Switch fees or adverts on or off |
+| PUT `/staff/features/{name}` | Admin | Switch adverts, or one of their places, on or off |
 | POST `/staff/fee-calls/{id}/called` | Support | Notes that a seller was called about the end of the paid days |
 | POST `/staff/land-records/{id}` | Reviewer | Close the case of a record that differs from the listing |
 | PUT `/staff/listing-fee` | Admin | Sets the first day of the fee, at least 30 days ahead, or null to stop it |
@@ -418,6 +419,7 @@ The list in section 2 is compared with the code in `apps/server/src/modules` by 
 | GET `/localities/{id}` | Anyone | A place with its counts and neighbours |
 | GET `/localities` | Anyone | Suggestions of places, in Hindi, English and mixed spelling |
 | POST `/map-loads` | Anyone | Ask whether the map may be opened. Counts towards the month's limit |
+| GET `/map-names` | Anyone | Names of cities and colonies inside a part of our own map, at most 200 |
 | GET `/place-steps` | Anyone | One step down from a place: what lies in it, with the way from the state. Without `in` the top |
 | POST `/states/{code}/interest` | Signed in, also restricted | Tell me when this state opens |
 | GET `/states` | Anyone | Which states are open, with their rules for the listing form |

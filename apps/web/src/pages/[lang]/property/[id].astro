@@ -16,7 +16,7 @@ import {
 } from "@/app/[lang]/property/[id]/view";
 import { Gallery } from "@/components/gallery";
 import { JsonLd } from "@/components/json-ld";
-import { type LocalAdvert, LocalAdverts } from "@/components/local-adverts";
+import { AdvertBanner, type Adverts } from "@/components/local-adverts";
 import { Share } from "@/components/share";
 import { Similar, type SimilarReply } from "@/components/similar";
 import { pageUrl } from "@/lib/page-data";
@@ -40,13 +40,13 @@ const [similar, history, distances, adverts, prices] = await Promise.all([
   get<SimilarReply>(`/properties/${id}/similar`).catch(none),
   closed ? null : get<History>(`/properties/${id}/history`).catch(none),
   closed || property.exactPlace === false ? null : get<Distances>(`/properties/${id}/distances`).catch(none),
-  closed ? null : get<{ items: LocalAdvert[] }>(`/local-adverts?property=${id}`).catch(none),
+  closed ? null : get<Adverts>(`/local-adverts?property=${id}`).catch(none),
   closed ? null : get<LocalPrices>(`/localities/${property.localityId}/prices`).catch(none),
 ]);
 const title = titleOf(property, lang);
 const path = propertyPath(lang, property).slice(lang.length + 1);
 ---
-<Layout lang={lang} path={path} about={about(property, lang)}>
+<Layout lang={lang} path={path} about={about(property, lang)} adverts={adverts}>
   <PropertyView property={property} lang={lang} history={history} distances={distances} prices={prices}>
     <LiveNote slot="live" id={id} lang={lang} />
     {!closed && <Save slot="save" client:wanted={{ signedIn: true }} lang={lang} id={id} saved={property.saved} />}
@@ -60,7 +60,7 @@ const path = propertyPath(lang, property).slice(lang.length + 1);
       <Contact slot={`contact${index}`} client:wanted={{ signedIn: true }} lang={lang} offerId={offerId} sellerId={sellerId} name={name} />
     ))}
   </PropertyView>
-  <LocalAdverts lang={lang} items={adverts?.items} />
+  <AdvertBanner lang={lang} adverts={adverts} />
   <Similar lang={lang} data={similar} />
   {!closed && <div hidden data-seen data-id={id} data-path={path} data-name={title}></div>}
   {!closed && property.details.demonstration !== true && (
@@ -69,5 +69,4 @@ const path = propertyPath(lang, property).slice(lang.length + 1);
 </Layout>
 <script>
   import "~/property";
-  import "~/adverts";
 </script>

@@ -1,14 +1,16 @@
 "use client";
 
-import { type KeyboardEvent, useEffect, useRef, useState } from "react";
+import { type KeyboardEvent, useCallback, useEffect, useRef, useState } from "react";
 import { apart } from "@/lib/apart";
 import { api } from "@/lib/api";
-import { mapSupplier, project, type Spot, type SupplierMap } from "@/lib/map-supplier";
+import { type Bounds, mapSupplier, project, type Spot, type SupplierMap } from "@/lib/map-supplier";
 import { pick } from "@/lib/pick";
 import type { Language } from "@/lib/site";
 import { Icon } from "./icon";
 import type { IconName } from "./icon-names";
 import styles from "./map.module.css";
+import { MapPad } from "./map-pad";
+import { ShapeEditor } from "./shape-editor";
 import ui from "./ui.module.css";
 
 export type { Spot };
@@ -22,6 +24,8 @@ export interface MapPoint {
   count?: number;
   /** False for properties known only by their locality: zooming never separates them. */
   exact?: boolean;
+  /** Stands out, because it is being looked at elsewhere on the page. */
+  lit?: boolean;
 }
 
 /** Closer to India than this, so that little of its border is ever in view. */
@@ -50,16 +54,37 @@ interface Props {
   /** Places to show. A changed list replaces the old one. */
   points?: MapPoint[];
   shape?: Spot[];
+  /** The map moves until this part fills it. Each new list counts, also with the same numbers. */
+  area?: Bounds;
   /** Called with the middle of the map when a pin is being placed. */
   onPin?: (at: Spot) => void;
   /** Called with each corner while a shape is being drawn. */
   onShape?: (ring: Spot[]) => void;
+  /** The shape can be changed by hand. Called with each finished change. */
+  onEdit?: (ring: Spot[]) => void;
   onView?: (box: [number, number, number, number], zoom: number) => void;
   className?: string;
+  /** For a map that also has a large form. The words around a small one are left out. */
+  large?: boolean;
+  onLarge?: (large: boolean) => void;
 }
 
 export function PlaceMap(props: Props) {
-  const { lang, center, zoom = 14, label, points, shape, onPin, onShape, className } = props;
+  const {
+    lang,
+    center,
+    zoom = 14,
+    label,
+    points,
+    shape,
+    area,
+    onPin,
+    onShape,
+    onEdit,
+    className,
+    large,
+    onLarge,
+  } = props;
   const t = pick(lang);
   const box = useRef<HTMLDivElement>(null);
   const surface = useRef<HTMLDivElement>(null);
@@ -69,6 +94,16 @@ export function PlaceMap(props: Props) {
   const [state, setState] = useState<"loading" | "ready" | "none" | "failed">("loading");
   const [level, setLevel] = useState(zoom);
   const ready = state === "ready";
+  /** While it slides, only the end is told. */
+  const sliding = useRef(false);
+  const watchers = useRef(new Set<() => void>());
+  const follow = useCallback((run: () => void) => {
+    watchers.current.add(run);
+    return () => {
+      watchers.current.delete(run);
+    };
+  }, []);
+  const view = useCallback(() => map.current?.view(), []);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: the map is made once and then moved
   useEffect(() => {
@@ -89,8 +124,11 @@ export function PlaceMap(props: Props) {
       const round = (value: number) => Math.round(value * 1e5) / 1e5;
       latest.current.onView?.(view.bounds.map(round) as [number, number, number, number], view.zoom);
     };
-    // Counted for the budget. If the count does not answer, the map opens.
-    const counted = api<{ open: boolean }>("/map-loads", { method: "POST" }).catch(() => ({ open: true }));
+    // Counted for the budget of a paid map. If the count does not answer, the map opens.
+    const counted =
+      process.env.MAP_SUPPLIER === "own"
+        ? { open: true }
+        : api<{ open: boolean }>("/map-loads", { method: "POST" }).catch(() => ({ open: true }));
     Promise.all([supplier(), counted])
       .then(([create, { open }]) => {
         if (gone) return;
@@ -112,9 +150,12 @@ export function PlaceMap(props: Props) {
             report();
           },
           moved: (byPerson) => {
-            if (!map.current) return;
+            if (!map.current || sliding.current) return;
             if (byPerson) latest.current.onPin?.(map.current.view().center);
             report();
+          },
+          moving: () => {
+            for (const run of watchers.current) run();
           },
           clicked: (at) => {
             const { onShape: draw, shape: ring = [] } = latest.current;
@@ -132,6 +173,7 @@ export function PlaceMap(props: Props) {
     };
   }, []);
 
+  const editing = Boolean(onEdit && shape && shape.length > 2);
   const [lng, lat] = center;
   // Also once the map is ready, for a place that changed while it loaded.
   useEffect(() => {
@@ -142,8 +184,29 @@ export function PlaceMap(props: Props) {
   }, [ready, lng, lat]);
 
   useEffect(() => {
-    if (ready) map.current?.shape(shape ?? []);
-  }, [ready, shape]);
+    if (!ready || !area) return;
+    const [left, bottom] = project([area[0], area[1]], 0);
+    const [right, top] = project([area[2], area[3]], 0);
+    const { clientWidth, clientHeight } = box.current!;
+    // A little ground stays around it.
+    const zoom = Math.log2(0.9 * Math.min(clientWidth / (right - left), clientHeight / (bottom - top)));
+    map.current?.move([(area[0] + area[2]) / 2, (area[1] + area[3]) / 2], clamp(zoom, MIN_ZOOM, MAX_ZOOM));
+  }, [ready, area]);
+
+  useEffect(() => {
+    if (ready) map.current?.shape(editing ? [] : (shape ?? []));
+  }, [ready, shape, editing]);
+
+  // A map with a screen of its own takes the wheel and one finger, and shows more than before.
+  useEffect(() => {
+    if (!ready || !onLarge) return;
+    map.current?.free?.(Boolean(large));
+    const timer = setTimeout(() => {
+      const view = map.current?.view();
+      if (view) map.current?.move(view.center, view.zoom);
+    }, 80);
+    return () => clearTimeout(timer);
+  }, [ready, large, onLarge]);
 
   /** A move asked for with a key or a button, which also moves a pin that is being placed. */
   const move = (at: Spot, next: number) => {
@@ -184,6 +247,7 @@ export function PlaceMap(props: Props) {
       element.className = styles.marker!;
       element.textContent = point.label;
       if (point.id) element.dataset.pin = point.id;
+      if (point.lit) element.dataset.lit = "";
       if (element instanceof HTMLAnchorElement) element.href = href!;
       if (element instanceof HTMLButtonElement) {
         element.type = "button";
@@ -239,11 +303,14 @@ export function PlaceMap(props: Props) {
     </button>
   );
   const off = state === "none" || state === "failed";
-  const listed = (points ?? []).filter((point) => point.href || countOf(point) !== undefined);
+  const bare = Boolean(onLarge) && !large;
+  const listed = (bare ? [] : (points ?? [])).filter(
+    (point) => !point.lit && (point.href || countOf(point) !== undefined),
+  );
 
   return (
     <div className={`${styles.whole} ${className ?? ""}`}>
-      <div className={styles.frame} hidden={off}>
+      <div className={styles.frame} hidden={off} data-editing={editing ? "" : undefined}>
         <div
           ref={surface}
           className={styles.map}
@@ -267,15 +334,30 @@ export function PlaceMap(props: Props) {
           </svg>
         )}
         {onShape && <span className={styles.cross} aria-hidden="true" />}
+        {ready && editing && <ShapeEditor lang={lang} ring={shape!} view={view} follow={follow} onChange={onEdit!} />}
+        {onLarge && (
+          <button type="button" className={styles.large} aria-expanded={Boolean(large)} onClick={() => onLarge(!large)}>
+            <Icon name={large ? "x" : "arrows-out"} />
+            {large ? t("Close", "बंद करें") : t("Large map", "बड़ा नक्शा")}
+          </button>
+        )}
         {state === "loading" && <p className={styles.wait}>{t("Loading the map", "नक्शा लोड हो रहा है")}</p>}
         {ready && (
           <div className={styles.keys}>
-            <div className={styles.ways}>
-              {button(t("Move north", "उत्तर की ओर खिसकाएँ"), () => pan(0, 1), "arrow-up")}
-              {button(t("Move south", "दक्षिण की ओर खिसकाएँ"), () => pan(0, -1), "arrow-down")}
-              {button(t("Move west", "पश्चिम की ओर खिसकाएँ"), () => pan(-1, 0), "arrow-left")}
-              {button(t("Move east", "पूर्व की ओर खिसकाएँ"), () => pan(1, 0), "arrow-right")}
-            </div>
+            <MapPad
+              lang={lang}
+              fine={Boolean(onPin || onShape)}
+              onStep={pan}
+              onSlide={(right, down) => {
+                sliding.current = true;
+                map.current?.slide(right, down);
+              }}
+              onRest={() => {
+                sliding.current = false;
+                const view = map.current?.view();
+                if (view) move(view.center, view.zoom);
+              }}
+            />
             <div className={styles.zoom}>
               {button(t("Zoom in", "पास से देखें"), () => zoomBy(1), "plus")}
               {button(t("Zoom out", "दूर से देखें"), () => zoomBy(-1), "minus")}
@@ -304,7 +386,7 @@ export function PlaceMap(props: Props) {
               </button>
             </div>
           )}
-          <p className={ui.help}>
+          <p className={onLarge ? ui.hidden : ui.help}>
             {onShape
               ? t(
                   "Keys: arrows move, plus and minus zoom, Enter adds a corner, Backspace removes it.",

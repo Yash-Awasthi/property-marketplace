@@ -1,0 +1,13 @@
+---
+import { AdvertiseView, about, type Features } from "@/app/[lang]/advertise/view";
+import { none, reader } from "@/lib/server-api";
+import { isLanguage } from "@/lib/site";
+import Layout from "~/Layout.astro";
+
+const { lang = "" } = Astro.params;
+if (!isLanguage(lang)) return new Response(null, { status: 404 });
+const features = await reader(Astro, lang)<Features>("/features").catch(none);
+---
+<Layout lang={lang} path="/advertise" about={about(lang)}>
+  <AdvertiseView lang={lang} features={features} />
+</Layout>

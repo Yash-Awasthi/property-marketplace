@@ -9,7 +9,8 @@ const MAPS: Record<string, string> = {
   mappls: "https://*.mappls.com",
   google: "https://*.googleapis.com https://*.gstatic.com",
 };
-const MAP = MAPS[process.env.MAP_SUPPLIER ?? ""] ?? "";
+const OWN_MAP = process.env.MAP_SUPPLIER === "own" && process.env.MAP_KEY?.startsWith("https:");
+const MAP = OWN_MAP ? new URL(process.env.MAP_KEY!).origin : (MAPS[process.env.MAP_SUPPLIER ?? ""] ?? "");
 const EDGE = process.env.STORE_PUBLIC_ORIGIN ?? "";
 const STORE = process.env.STORE_ORIGIN ?? "";
 const LIVE = dev ? "ws: wss:" : new URL(SITE_URL).origin.replace(/^http/, "ws");

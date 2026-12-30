@@ -212,7 +212,11 @@ export function PropertyView({
             </div>
           )}
         </header>
-        {!closed && property.media.length > 0 && <div className={styles.photos}>{parts.gallery}</div>}
+        {!closed && property.media.length > 0 && (
+          <div className={styles.photos} data-beside="">
+            {parts.gallery}
+          </div>
+        )}
       </div>
       {closed && (
         <div className={ui.note}>

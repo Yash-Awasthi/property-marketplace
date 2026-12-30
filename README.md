@@ -22,6 +22,28 @@ pnpm --filter web e2e        browser tests, after a build and with pnpm dev stop
 
 `pnpm demo` builds the site and fills a copy of its own in `.data/demo`, once, which takes some minutes: about 370 invented properties in Raipur and other towns, with several sellers on many of them, projects, PGs, reviews, a year of prices and verified sellers. Every property page says that it is a demonstration. Listings are confirmed again at each start, so it looks the same on every day. Not at the same time as `pnpm dev`.
 
+### Our own map
+
+While developing, pages show our own map when it lies in `.data/map`, and otherwise a plain grid. The streets and names are from OpenStreetMap. Take the program `pmtiles` from [its releases](https://github.com/protomaps/go-pmtiles/releases) and the date of a recent [daily file](https://maps.protomaps.com/builds), then get India (about 5.5 GB), or with `--bbox=80.1,17.7,84.5,24.2` and the name `chhattisgarh.pmtiles` only that state (about 230 MB):
+
+```sh
+pmtiles extract https://build.protomaps.com/20261230.pmtiles .data/map/india.pmtiles --bbox=68.0,6.5,97.5,37.1 --maxzoom=15
+```
+
+From [basemaps-assets](https://github.com/protomaps/basemaps-assets), copy `fonts` to `.data/map/fonts` and `sprites/v4` to `.data/map/sprites`.
+
+`node tools/map-areas.mjs <sources> ../../.data/map` in `apps/web` makes the lines of India and its states, and the lists of districts and tehsils in `public/map-areas`. It reads these from the folder of sources:
+
+| File | From |
+| --- | --- |
+| `subdistricts.csv` | The official list of the Local Government Directory, [as collected each day](https://github.com/ramSeraph/opendata/releases/tag/lgd-latest). Now that of 8 December 2026 |
+| `local.csv` | [An older list with names in the local language](https://gist.github.com/planemad/b2195c7feb506f8436659f36da1e58af) |
+| `sub.geojson` | [Outlines of tehsils](https://bharatlas.com/view/lgd_subdistricts), CC0 |
+| `states.geojson` | [Outlines of states by the Survey of India](https://bharatlas.com/view/soi_states) |
+| `geonames/IN.txt` | [GeoNames](https://download.geonames.org/export/dump/), CC BY 4.0, for tehsils younger than the outlines |
+
+Of the 7,112 tehsils, 6,117 have an outline, 800 stand where a place of their name is, and 195 show only their district or state.
+
 PostgreSQL does not start from an administrator or root shell, so use an ordinary one. If a port is taken, set `PORTS`, for example to `55433,4330,4311`, for the database, the API and the website.
 
 | Sign in with | Person          |

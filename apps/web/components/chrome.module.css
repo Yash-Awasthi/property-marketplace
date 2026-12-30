@@ -26,6 +26,49 @@
   padding: 16px var(--gutter);
 }
 
+/* Scrolling up brings it back over the page, and scrolling down takes it away. See src/page.ts. */
+[data-top] .header {
+  position: fixed;
+  top: 0;
+  right: 0;
+  left: 0;
+  padding-block: 10px;
+  color: var(--ink);
+  animation: down var(--slow) var(--out);
+  transition: transform var(--slow) var(--out);
+}
+
+[data-top="going"] .header {
+  transform: translateY(-110%);
+}
+
+[data-top] .header::before {
+  position: absolute;
+  inset: 0 calc(50% - 50vw);
+  z-index: -1;
+  background: var(--glass);
+  box-shadow: var(--lift-2);
+  backdrop-filter: var(--blur);
+  content: "";
+}
+
+/* On the first page the header lies inside the photo, which must then be above what follows it. */
+[data-top] :has(> [data-over-photo]) {
+  z-index: 20;
+}
+
+@keyframes down {
+  from {
+    transform: translateY(-110%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-top] .header {
+    animation: fade var(--mid) linear !important;
+  }
+}
+
 .logo {
   display: flex;
   align-items: center;
@@ -139,18 +182,57 @@
   backdrop-filter: var(--blur);
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  .group[open] > div,
-  .menu[open] > div {
-    transform-origin: 20% 0;
-    animation: open var(--mid) var(--out);
-  }
+.group > div,
+.menu > div {
+  transform: translateY(-6px) scale(0.98);
+  transform-origin: 20% 0;
+  opacity: 0;
+  transition:
+    transform var(--mid) var(--out),
+    opacity var(--mid) var(--out);
+}
+
+.group[open] > div,
+.menu[open] > div {
+  transform: none;
+  opacity: 1;
+  animation: open var(--mid) var(--out);
+}
+
+/* What closes stays until it has faded. What opens is there at once, for the next press of a key. */
+.group:not([open])::details-content,
+.menu:not([open])::details-content {
+  transition: content-visibility var(--mid) allow-discrete;
 }
 
 @keyframes open {
   from {
-    opacity: 0;
     transform: translateY(-6px) scale(0.98);
+    opacity: 0;
+  }
+}
+
+/* Without movement they fade, and the small arrow still shows that something opened. */
+@media (prefers-reduced-motion: reduce) {
+  .group > div,
+  .menu > div {
+    transform: none;
+    transition-duration: var(--mid) !important;
+  }
+
+  .group[open] > div,
+  .menu[open] > div {
+    animation: fade var(--mid) linear !important;
+  }
+
+  .nav details > summary::after {
+    transition-duration: var(--mid) !important;
+  }
+}
+
+@keyframes fade {
+  from {
+    opacity: 0;
   }
 }
 
@@ -198,8 +280,11 @@
   justify-content: space-between;
 }
 
-.step > summary::after {
-  width: 16px;
+.step > summary::after,
+.group > summary::after,
+.menu > summary::after {
+  flex: none;
+  width: 14px;
   height: 16px;
   background: currentcolor;
   content: "";
@@ -207,7 +292,7 @@
   transition: transform var(--mid) var(--out);
 }
 
-.step[open] > summary::after {
+.nav details[open] > summary::after {
   transform: rotate(180deg);
 }
 
@@ -219,13 +304,20 @@
   display: none;
 }
 
-@media (max-width: 1180px) {
+@media (max-width: 1260px) {
   .nav .group {
     display: none;
   }
 
+  /* Placed against the header, so that it stays inside the window where the header takes two lines. */
   .nav .menu {
+    position: static;
     display: block;
+  }
+
+  .menu > div {
+    top: calc(100% - 8px);
+    right: var(--gutter);
   }
 }
 
@@ -352,6 +444,17 @@
   color: var(--ink);
 }
 
+.close .urgent {
+  gap: 6px;
+  margin: 0;
+}
+
+.close .urgent a {
+  min-height: 0;
+  color: var(--ink);
+  font-weight: 680;
+}
+
 @media (max-width: 760px) {
   .inside {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -362,10 +465,14 @@
     min-height: 44px;
     font-size: 1rem;
   }
+
+  .close .urgent {
+    grid-column: 1 / -1;
+  }
 }
 
 /* On a photo the words are light and the open menus stay as they are. */
-[data-over-photo] .header {
+html:not([data-top]) [data-over-photo] .header {
   color: var(--white);
 }
 
@@ -373,23 +480,27 @@
   color: var(--ink);
 }
 
-[data-over-photo] .nav > a:hover,
-[data-over-photo] .nav > details > summary:hover,
-[data-over-photo] .nav > details[open] > summary {
+html:not([data-top]) [data-over-photo] .nav > a:hover,
+html:not([data-top]) [data-over-photo] .nav > details > summary:hover,
+html:not([data-top]) [data-over-photo] .nav > details[open] > summary {
   background-color: rgb(255 255 255 / 18%);
 }
 
-[data-over-photo] .nav .group[data-key="list"] > summary {
+html:not([data-top]) [data-over-photo] .nav .group[data-key="list"] > summary {
   background: var(--white);
   color: var(--brand-deep);
 }
 
-[data-over-photo] .header :focus-visible {
+html:not([data-top]) [data-over-photo] .header :focus-visible {
   outline-color: var(--white);
 }
 
 /* Signed in on a phone the number needs the room, so a drawing stands for the words. The smallest need it always. */
 @media (max-width: 480px) {
+  .menu > summary::after {
+    display: none;
+  }
+
   .nav .account::before {
     width: 24px;
     height: 24px;

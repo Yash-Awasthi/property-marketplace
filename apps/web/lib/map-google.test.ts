@@ -33,7 +33,7 @@ it("tells a person's movement of a Google map from our own", async () => {
   const create = await mapSupplier()!();
   const [ready, moved, clicked] = [vi.fn(), vi.fn(), vi.fn()];
   const options = { center: [81, 21] as [number, number], zoom: 12, minZoom: 4, maxZoom: 18, cooperative: true };
-  const map = create({} as HTMLElement, { ...options, ready, moved, clicked });
+  const map = create({} as HTMLElement, { ...options, ready, moved, moving: () => {}, clicked });
   expect(new URL(asked).searchParams.get("region")).toBe("IN");
 
   told.idle!();

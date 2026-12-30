@@ -7,6 +7,17 @@
   list-style: none;
 }
 
+/* Two in a row, and never one alone. */
+@media (min-width: 640px) and (max-width: 960px) {
+  .list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .list > :nth-child(odd):last-child:not(:first-child) {
+    display: none;
+  }
+}
+
 .list li {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -36,4 +47,44 @@
 
 .recent a:hover {
   background: var(--brand-tint);
+}
+
+/* On the first page there is no page box around it, so it brings its own margins. */
+.home {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 18px 24px;
+  align-items: center;
+  padding: clamp(40px, 5vw, 68px) max(var(--gutter), (100% - var(--width)) / 2) 0;
+}
+
+.home h2 {
+  font-size: clamp(1.375rem, 1.25rem + 0.5vw, 1.625rem);
+  line-height: 1.25;
+}
+
+.home ul {
+  grid-row: 2;
+  grid-column: 1 / -1;
+}
+
+.home p {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  align-items: center;
+}
+
+@media (max-width: 640px) {
+  .home {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .home ul {
+    grid-row: auto;
+  }
+
+  .home p {
+    justify-content: space-between;
+  }
 }

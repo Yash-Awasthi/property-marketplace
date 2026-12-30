@@ -17,7 +17,7 @@ A dark pattern is a design that pushes people into a choice they did not mean to
 | Bait and switch | One thing promised, another given | A listing leaves public view when the seller does not confirm it for 14 days. A changed price stays in the public history |
 | Drip pricing | Costs that appear only at the end | Prices for listings are shown with tax. Brokerage is on the page of the property, before you write to the seller |
 | Disguised advertisement | Advertising that looks like something else | Paid places say "Sponsored" and name the seller. Adverts of local businesses say "Advert" |
-| Nagging | Asking again and again | The offer to put the site on your phone can be closed and does not come back for 60 days |
+| Nagging | Asking again and again | The offer to put the site on your phone can be closed and does not come back for 60 days. A window with adverts opens on the first page only, when somebody arrives or loads the page again, and closes with one press |
 | Trick question | Confusing words | Each question asks for one thing, and an unanswered one counts as no |
 | SaaS billing | Charging again without clear notice | There is no repeated billing |
 | Rogue malware | False warnings, or programs that harm | We never ask you to install a program from outside the app stores or your own browser |

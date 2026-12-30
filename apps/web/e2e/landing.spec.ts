@@ -98,6 +98,10 @@ test("raises the plot that is pointed at or tapped", async ({ page, isMobile }) 
   else await page.locator("canvas").hover({ position: spot });
   await expect(card).toContainText("Farmland");
   await expect(card).toContainText("Illustration, not a listing");
+  // The press on what is raised opens real ones.
+  if (isMobile) await page.locator("canvas").tap({ position: spot });
+  else await page.locator("canvas").click({ position: spot });
+  await page.waitForURL(/\/en\/search\?.*type=farmland/);
 });
 
 test("searches without scripts and keeps the search visible", async ({ browser }) => {

@@ -56,6 +56,7 @@ const PUBLIC = [
   "/listing-prices",
   "/feedback",
   "/services",
+  "/advertise",
   "/places",
   "/legal/grievance",
   "/report",

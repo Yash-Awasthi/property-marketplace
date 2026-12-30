@@ -59,7 +59,7 @@ export function ReraView({ lang }: { lang: Language }) {
           "यह सरकारी साइट नहीं है। यह आधिकारिक रिकॉर्ड की नकल या पुष्टि नहीं करती। आधिकारिक RERA साइट ही मान्य है।",
         )}
       </p>
-      <section className={ui.section}>
+      <section className={ui.section} data-beside="">
         <h2>{t("What RERA is", "RERA क्या है")}</h2>
         <p>
           {t(

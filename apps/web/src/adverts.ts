@@ -4,7 +4,7 @@ const post = async <T>(advert: HTMLElement, what: "seen" | "click") => {
   return api<T>(`/adverts/${id}/${what}`, { method: "POST", body: { token } });
 };
 
-/** An advert counts after half of it was in view for a second. */
+/** An advert counts after half of it was in view for a second. One that waits for its turn is not in view. */
 for (const advert of document.querySelectorAll<HTMLElement>("[data-advert]")) {
   let timer: ReturnType<typeof setTimeout>;
   const watch = new IntersectionObserver(
@@ -21,11 +21,70 @@ for (const advert of document.querySelectorAll<HTMLElement>("[data-advert]")) {
   );
   watch.observe(advert);
 
-  advert.querySelector("[data-click]")?.addEventListener("click", async () => {
+  const open = async () => {
     const lang = document.documentElement.lang.slice(0, 2);
     const reply = await post<{ url: string | null; business: string }>(advert, "click").catch(() => null);
     location.assign(reply ? (reply.url ?? `/${lang}/business/${reply.business}`) : `/${lang}/services`);
-  });
+  };
+  // The button with words and the picture, which the keyboard needs not reach a second time.
+  for (const part of advert.querySelectorAll("[data-click]")) part.addEventListener("click", open);
+}
+
+const EACH_MS = 6000;
+const SLIDE = { duration: 620, easing: "cubic-bezier(0.22, 1, 0.36, 1)" };
+const still = matchMedia("(prefers-reduced-motion: reduce)");
+
+for (const [place, show] of document.querySelectorAll<HTMLElement>("[data-show]").entries()) {
+  const slides = [...show.querySelectorAll<HTMLElement>("[data-slide]")];
+  const dots = [...show.querySelectorAll<HTMLElement>("[data-dot]")];
+  const hold = show.querySelector("[data-hold]");
+  if (!hold) continue;
+  let now = slides.findIndex((slide) => !slide.hidden);
+  let settle = () => {};
+  const turn = (by: number) => {
+    // A turn that still runs is over at once.
+    settle();
+    const from = slides[now]!;
+    now = (now + by + slides.length) % slides.length;
+    const to = slides[now]!;
+    from.querySelector("video")?.pause();
+    to.hidden = false;
+    for (const [index, dot] of dots.entries()) dot.toggleAttribute("data-now", index === now);
+    // Without movement one fades into the other.
+    const [out, into] = still.matches
+      ? [{ opacity: [1, 0] }, { opacity: [0, 1] }]
+      : [{ translate: ["0", `${-100 * by}%`] }, { translate: [`${100 * by}%`, "0"] }];
+    const runs = [from.animate(out, SLIDE), to.animate(into, SLIDE)];
+    const done = () => {
+      from.hidden = true;
+      for (const run of runs) run.cancel();
+      settle = () => {};
+    };
+    settle = done;
+    runs[0]!.finished.then(done, () => {});
+  };
+  // Boxes in view together turn one after the other.
+  let since = (place % 4) * -1000;
+  for (const button of show.querySelectorAll<HTMLElement>("[data-turn]")) {
+    button.addEventListener("click", () => {
+      since = 0;
+      turn(Number(button.dataset.turn));
+    });
+  }
+  hold.addEventListener("click", () => hold.setAttribute("aria-pressed", String(hold.ariaPressed !== "true")));
+  // It waits while somebody reads it, plays it, or does not see it. The big ones lie under the pointer most of the time.
+  const read = show.dataset.shape === "side" ? ":hover, :has(:focus-visible)" : ":has(button:hover, :focus-visible)";
+  setInterval(() => {
+    if (document.hidden || !show.checkVisibility()) return;
+    const busy =
+      hold.ariaPressed === "true" ||
+      show.matches(read) ||
+      slides.some((slide) => slide.querySelector("video")?.paused === false);
+    since = busy ? Math.min(since, 0) : since + 1000;
+    if (since < EACH_MS) return;
+    since = 0;
+    turn(1);
+  }, 1000);
 }
 
 export {};

@@ -46,10 +46,64 @@
   font-weight: 460;
 }
 
+/* Rows are of one height, which the adverts beside them have too. */
 .tiles {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-auto-rows: 1fr;
+  grid-column: 1 / -1;
+  grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
   gap: 40px var(--gap);
+}
+
+.rows {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 32px var(--gap);
+}
+
+/* Only full rows: what comes after them waits for a window with more columns. */
+@media (max-width: 2299px) {
+  .tiles[data-rows="2"] > :nth-child(n + 7) {
+    display: none;
+  }
+}
+
+@media (max-width: 599px), (min-width: 961px) and (max-width: 2299px) {
+  .tiles[data-rows="1"] > :nth-child(n + 4) {
+    display: none;
+  }
+}
+
+/* Two in a row: four or two, and never one alone. */
+@media (min-width: 600px) and (max-width: 960px) {
+  .tiles[data-rows="1"] > :nth-child(n + 5),
+  .tiles > :nth-child(odd):last-child:not(:first-child) {
+    display: none;
+  }
+}
+
+@media (min-width: 2300px) and (max-width: 2799px) {
+  .tiles[data-rows="1"] > :nth-child(n + 5),
+  .tiles[data-rows="2"] > :nth-child(n + 9),
+  .rows:not(:has(> .tiles > :nth-child(5))) > [data-side] > :nth-child(2) {
+    display: none;
+  }
+}
+
+@media (min-width: 2800px) and (max-width: 3499px) {
+  .tiles[data-rows="1"] > :nth-child(n + 6),
+  .tiles[data-rows="2"] > :nth-child(n + 11),
+  .rows:not(:has(> .tiles > :nth-child(6))) > [data-side] > :nth-child(2),
+  .lines:not(.tools) > :nth-child(n + 11) {
+    display: none;
+  }
+}
+
+@media (min-width: 3500px) {
+  .rows:not(:has(> .tiles > :nth-child(7))) > [data-side] > :nth-child(2) {
+    display: none;
+  }
 }
 
 .tiles li {
@@ -197,7 +251,7 @@
 
 .lines {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
   gap: 0 var(--gap);
 }
 
@@ -239,6 +293,13 @@
   transform: translateX(4px);
 }
 
+/* Six tools fill rows of three or of six. */
+@media (max-width: 3499px) {
+  .tools {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
 .tools a {
   grid-template-columns: auto minmax(0, 1fr);
   font-weight: 600;
@@ -255,6 +316,22 @@
   transform: none;
 }
 
+/* Where the property ends and the explanations begin */
+
+.end {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  margin-top: clamp(36px, 4vw, 56px);
+}
+
+.end p {
+  flex: 1 1 18ch;
+  font-size: 1.1875rem;
+  font-weight: 620;
+}
+
 @media (max-width: 960px) {
   .tiles,
   .lines {
@@ -262,13 +339,23 @@
   }
 }
 
+@media (max-width: 599px) {
+  .tiles {
+    grid-auto-rows: auto;
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 @media (max-width: 640px) {
-  .tiles,
   .lines {
     grid-template-columns: minmax(0, 1fr);
   }
 
   .types {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .end p {
+    flex-basis: 100%;
   }
 }

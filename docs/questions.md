@@ -29,7 +29,7 @@ The careful choice holds until each is answered. Sources are in [legal lessons](
 | May message checks run on a notice, or do they need consent? How long must data be kept? Main duties of the data protection law reportedly start on 13 May 2027 | A notice, and the periods of [09](09-privacy-security.md) |
 | Rules of Chhattisgarh for farmland buyers, tribal land, small farm plots inside city limits and stamp duty | Rules marked as not reviewed. Doubtful cases go to a reviewer |
 | May lawyers advertise on the site? | No |
-| Is the border on the map supplier's pictures correct? | Lists without a map |
+| Is the border on the pictures of our own map correct? | Lists without a map |
 | Terms, privacy notice, complaints, ranking: the [drafts](legal/terms-of-use.md), in English and Hindi | Production does not show them and does not build |
 
 ## Accountant

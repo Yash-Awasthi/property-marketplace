@@ -118,6 +118,35 @@ function placeSearch(q: string) {
 export async function places(app: FastifyInstance) {
   const { db } = app;
 
+  /** Names of cities and colonies inside a part of the map. */
+  app.get("/map-names", async (request, reply) => {
+    const { box } = z
+      .object({
+        box: z
+          .string()
+          .regex(/^-?\d{1,3}(\.\d{1,5})?(,-?\d{1,3}(\.\d{1,5})?){3}$/)
+          .transform((text) => text.split(",").map(Number) as [number, number, number, number]),
+      })
+      .parse(request.query);
+    const [west, south, east, north] = box;
+    reply.header("cache-control", "public, max-age=300");
+    return {
+      items: await db
+        .selectFrom("locality")
+        .select(["id", "nameEn", "nameHi", "longitude", "latitude"])
+        .where("kind", "in", ["city", "locality"])
+        .where("mergedInto", "is", null)
+        .where("longitude", ">=", west)
+        .where("longitude", "<=", east)
+        .where("latitude", ">=", south)
+        .where("latitude", "<=", north)
+        .orderBy(sql`kind = 'city'`, "desc")
+        .orderBy("nameEn")
+        .limit(200)
+        .execute(),
+    };
+  });
+
   app.get("/localities", async (request, reply) => {
     const { q, state, listing, city } = z
       .object({

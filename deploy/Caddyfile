@@ -64,6 +64,14 @@ http://:8080 {
 			file_server
 		}
 
+		# Our own map. A browser asks for small parts of the one large file.
+		handle_path /map/* {
+			header Cache-Control "public, max-age=86400"
+			header X-Content-Type-Options nosniff
+			root * /srv/map
+			file_server
+		}
+
 		rewrite /health/api /health/ready
 		rewrite /health/web /robots.txt
 

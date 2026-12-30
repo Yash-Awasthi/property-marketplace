@@ -1,0 +1,159 @@
+.holder {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.holder > svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+/* What is left out is shaded, so that the map inside the shape stays readable. */
+.shade {
+  fill: rgb(69 16 34 / 32%);
+  fill-rule: evenodd;
+}
+
+/* A white line under the coloured one keeps it visible on streets and water. */
+.edge {
+  fill: none;
+  stroke: var(--white);
+  stroke-width: 6;
+  stroke-linejoin: round;
+}
+
+.area {
+  fill: transparent;
+  stroke: var(--brand);
+  stroke-width: 2.5;
+  stroke-linejoin: round;
+  cursor: move;
+  pointer-events: fill;
+  touch-action: none;
+  transition: fill var(--mid) linear;
+}
+
+.holder[data-dragging="whole"] .area {
+  fill: rgb(255 255 255 / 22%);
+}
+
+.holder[data-crossed] .area {
+  fill: rgb(180 35 24 / 12%);
+  stroke: #b42318;
+  stroke-dasharray: 7 6;
+}
+
+/* The finger gets 44 pixels, the eye sees less. */
+.corner,
+.middle {
+  position: absolute;
+  top: -22px;
+  left: -22px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: grab;
+  pointer-events: auto;
+  touch-action: none;
+}
+
+.corner::before {
+  width: 18px;
+  height: 18px;
+  border: 3px solid var(--white);
+  border-radius: 50%;
+  background: var(--brand);
+  box-shadow: 0 3px 10px rgb(69 16 34 / 46%);
+  content: "";
+  transition: scale var(--mid) var(--out);
+}
+
+.corner:is(:hover, :focus-visible, [aria-expanded="true"])::before {
+  scale: 1.35;
+}
+
+.corner:focus-visible {
+  outline: 0;
+}
+
+.corner:focus-visible::before {
+  outline: 3px solid var(--brand-bright);
+  outline-offset: 2px;
+}
+
+.middle::before {
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--brand);
+  border-radius: 50%;
+  background: var(--white);
+  box-shadow: 0 2px 6px rgb(69 16 34 / 30%);
+  content: "";
+  transition: scale var(--mid) var(--out);
+}
+
+.middle:hover::before {
+  scale: 1.5;
+}
+
+.holder[data-dragging] {
+  cursor: grabbing;
+}
+
+.holder[data-dragging] :is(.middle, .tools) {
+  opacity: 0;
+}
+
+.tools {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 1;
+  display: flex;
+  overflow: hidden;
+  border-radius: var(--round);
+  background: var(--white);
+  box-shadow: var(--lift-3);
+  pointer-events: auto;
+}
+
+.tools button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.9375rem;
+  font-weight: 580;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.tools button + button {
+  border-left: 1px solid var(--line);
+}
+
+.tools button:hover:not(:disabled) {
+  background: var(--brand-wash);
+}
+
+.tools button:focus-visible {
+  outline-offset: -3px;
+}
+
+.tools button:disabled {
+  color: var(--grey-500);
+  cursor: not-allowed;
+}

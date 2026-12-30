@@ -20,10 +20,10 @@ import { FilterToggle, KeptLink } from "@/app/[lang]/search/plain";
 import { about, searchOf } from "@/app/[lang]/search/read";
 import styles from "@/app/[lang]/search/search.module.css";
 import { Icon } from "@/components/icon";
-import { type LocalAdvert, LocalAdverts } from "@/components/local-adverts";
+import { AdvertBanner } from "@/components/local-adverts";
 import ui from "@/components/ui.module.css";
 import { pick } from "@/lib/pick";
-import { none, queryOf, reader } from "@/lib/server-api";
+import { queryOf, readAdverts, reader } from "@/lib/server-api";
 import { isLanguage } from "@/lib/site";
 import Layout from "~/Layout.astro";
 
@@ -45,18 +45,20 @@ if (shown.city && shown.cityFromAddress) {
   });
 }
 const near = shown.places[0]?.id ?? shown.city?.id;
-const adverts = near
-  ? await reader(Astro, lang)<{ items: LocalAdvert[] }>(`/local-adverts?locality=${near}`).catch(none)
-  : null;
+const adverts = await readAdverts(reader(Astro, lang), near);
 const { unfielded, facets, chips, without, panelFault } = shown;
 /** The search as one line, for the list of the last ones on this device. */
 const searched = [
   summary,
   ...chips.filter(({ key }) => !["type", "locality", "around"].includes(key)).map(({ label }) => label),
 ].join(", ");
+/** Where the results of this page stand, so that the large map can show the ones being looked at. */
+const cards = [...(reply?.top ?? []), ...(reply?.items ?? []), ...(reply?.close ?? [])]
+  .filter(({ latitude, longitude }) => latitude !== null && longitude !== null)
+  .map(({ id, latitude, longitude, low }) => ({ id, at: [longitude, latitude] as [number, number], low }));
 const refused = Object.keys(unfielded).filter((key) => faults[key]);
 ---
-<Layout lang={lang} path="/search" about={about(raw, lang)}>
+<Layout lang={lang} path="/search" about={about(raw, lang)} adverts={adverts}>
   <div class={styles.bar}>
     <Words shown={shown} />
     <FilterToggle label={t("Filters", "फ़िल्टर")} open={panelFault} />
@@ -125,27 +127,28 @@ const refused = Object.keys(unfielded).filter((key) => faults[key]);
         </div>
       )}
 
-      <div class={styles.split}>
+      <div class={styles.split} data-beside data-large={chosen.view === "large" ? "kept" : undefined}>
         <div class={styles.side}>
           <SearchMap
             client:wanted={{
               wide: chosen.view !== "list",
-              now: chosen.view === "map" || (chosen.view !== "list" && Boolean(chosen.box || chosen.shape)),
+              now: chosen.view === "map" || chosen.view === "large" || (chosen.view !== "list" && Boolean(chosen.box || chosen.shape)),
             }}
             lang={lang}
             query={filters}
             view={chosen.view}
             at={chosen.at}
             center={center}
+            cards={cards}
             here={address({ box: "", view: "", at: "" })}
             base={address({ box: "", shape: "", view: "", at: "" })}
           />
         </div>
-        <div>
+        <div data-cards={JSON.stringify(cards)}>
           <Top shown={shown} />
           <Results shown={shown} />
           <Close shown={shown} />
-          <nav class={`${ui.row} ${ui.between} ${styles.pages}`} aria-label={t("More results", "और नतीजे")}>
+          <nav data-pages class={`${ui.row} ${ui.between} ${styles.pages}`} aria-label={t("More results", "और नतीजे")}>
             {after > 0 ? (
               <KeptLink href={address({ after: String(Math.max(0, after - 20)) })}><Icon name="arrow-left" />{t("Previous page", "पिछला पेज")}</KeptLink>
             ) : (
@@ -156,7 +159,7 @@ const refused = Object.keys(unfielded).filter((key) => faults[key]);
             )}
           </nav>
           <LastNote shown={shown} />
-          <LocalAdverts lang={lang} items={adverts?.items} />
+          <AdvertBanner lang={lang} adverts={adverts} />
         </div>
       </div>
     </>

@@ -15,9 +15,10 @@ import { change, idParam, limit, signedIn, staff } from "../../http.ts";
 import { enqueue } from "../../jobs.ts";
 import { addressOf } from "../../limits.ts";
 import { notify } from "../../notify.ts";
-import { settings } from "../../settings.ts";
+import { company } from "../../payment-company.ts";
+import { settings, switches } from "../../settings.ts";
 import { textProblems } from "../../words.ts";
-import { isOn, needOn } from "./features.ts";
+import { advertPlaces, isOn, needOn } from "./features.ts";
 
 export const BUSINESS_KINDS = [
   "interiors",
@@ -101,6 +102,9 @@ const advertInput = z
 
 const SHOWN = ["id", "name", "category", "about", "website", "phone", "latitude", "longitude"] as const;
 
+/** Without a payment company the money is settled by hand, and an advert goes to a reviewer without a payment. */
+const paysOnline = () => switches.payments && !!company();
+
 export function localAdvertRoutes(app: FastifyInstance) {
   const { db } = app;
   if (!app.hasContentTypeParser("application/octet-stream")) {
@@ -125,6 +129,7 @@ export function localAdvertRoutes(app: FastifyInstance) {
       mostKm,
       videoSeconds: settings.localAdverts.videoSeconds,
       videoBytes: settings.localAdverts.videoBytes,
+      payments: paysOnline(),
     };
   });
 
@@ -203,6 +208,27 @@ export function localAdvertRoutes(app: FastifyInstance) {
     return reply.status(201).send(saved);
   });
 
+  app.post("/me/business/adverts/:id/send", { config: { who: "active" } }, async (request) => {
+    const { id } = idParam.parse(request.params);
+    const person = signedIn(request);
+    await needOn(db, "advertising");
+    if (paysOnline()) throw new AppError("WRONG_STEP");
+    // An account may not move its own advert forward. This step stands for the payment, which does.
+    const row = await asSystem(() =>
+      db
+        .updateTable("campaign")
+        .set({ status: "checking" })
+        .where("id", "=", id)
+        .where("accountId", "=", person.id)
+        .where("businessId", "is not", null)
+        .where("status", "=", "draft")
+        .returning(["id", "status"])
+        .executeTakeFirst(),
+    );
+    if (!row) throw new AppError("WRONG_STEP");
+    return row;
+  });
+
   /** One picture, while the advert is not paid. After that a new picture is a new advert. */
   app.put(
     "/me/business/adverts/:id/picture",
@@ -233,8 +259,8 @@ export function localAdvertRoutes(app: FastifyInstance) {
       }
       const data = await sharp(Buffer.concat(parts), { limitInputPixels: 60_000_000 })
         .rotate()
-        .resize({ width: 640, height: 480, fit: "cover" })
-        .webp({ quality: 78 })
+        .resize({ width: 1600, height: 900, fit: "cover" })
+        .webp({ quality: 74 })
         .toBuffer()
         .catch(() => {
           throw new AppError("FILE_REFUSED");
@@ -339,7 +365,8 @@ export function localAdvertRoutes(app: FastifyInstance) {
     const { locality, property } = z
       .object({ locality: z.uuid().optional(), property: z.uuid().optional() })
       .parse(request.query);
-    if ((!locality && !property) || !(await isOn(db, "advertising"))) return { items: [] };
+    const places = await advertPlaces(db);
+    if ((!locality && !property) || !(await isOn(db, "advertising"))) return { places, items: [] };
     const { rows } = await sql<{ latitude: number | null; longitude: number | null }>`
       select coalesce(l.latitude, up.latitude) as latitude, coalesce(l.longitude, up.longitude) as longitude
       from locality l left join locality up on up.id = l.parent_id
@@ -347,8 +374,8 @@ export function localAdvertRoutes(app: FastifyInstance) {
       db,
     );
     const at = rows[0];
-    if (!at || at.latitude === null || at.longitude === null) return { items: [] };
-    return { items: await localAdverts(db, { latitude: at.latitude, longitude: at.longitude }) };
+    if (!at || at.latitude === null || at.longitude === null) return { places, items: [] };
+    return { places, items: await localAdverts(db, { latitude: at.latitude, longitude: at.longitude }) };
   });
 
   /** What the advert opens. It is given even when the click does not count. */

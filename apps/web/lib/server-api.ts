@@ -1,3 +1,4 @@
+import type { Adverts } from "@/components/local-adverts";
 import { ApiError } from "./api";
 import { ask, namesOf } from "./kept";
 import type { Language } from "./site";
@@ -28,6 +29,10 @@ export const missing = (error: unknown): null => {
 };
 
 export const none = () => null;
+
+/** The adverts for a place, and which places for adverts are open. A strange name for a city counts as none. */
+export const readAdverts = (get: Get, locality: string | undefined) =>
+  get<Adverts>(`/local-adverts${/^[0-9a-f-]{36}$/.test(locality ?? "") ? `?locality=${locality}` : ""}`).catch(none);
 
 /** One value for a name that is given once, several as a list. */
 export const queryOf = (url: URL): Record<string, string | string[] | undefined> =>

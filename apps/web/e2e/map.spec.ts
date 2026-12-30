@@ -47,15 +47,21 @@ test.describe("the stand-in map", () => {
     await expect(drawn(page)).toHaveAttribute("data-zoom", "12");
 
     await page.getByRole("button", { name: "Draw an area" }).press("Enter");
-    await surface(page).focus();
-    for (const key of ["ArrowRight", "ArrowUp", "ArrowLeft"]) {
-      await page.keyboard.press("Enter");
-      await page.keyboard.press(`Shift+${key}`);
-    }
     const inside = page.getByRole("link", { name: "Search inside this shape" });
+    await expect(inside).toHaveAttribute("href", /shape=(-?[\d.]+,-?[\d.]+;?){4}$/);
+    const square = await inside.getAttribute("href");
+    const corner = page.getByRole("button", { name: "Corner 1 of 4" });
+    await corner.press("Shift+ArrowLeft");
+    await expect(inside).not.toHaveAttribute("href", square!);
+    await corner.press("Enter");
+    await page.getByRole("button", { name: "Add a corner" }).press("Enter");
+    await expect(page.getByRole("button", { name: /^Corner \d of 5$/ })).toHaveCount(5);
+    await page.getByRole("button", { name: "Corner 2 of 5" }).press("Delete");
+    await page.getByRole("button", { name: "Corner 1 of 4" }).press("Delete");
+    await expect(page.getByRole("button", { name: /^Corner \d of 3$/ })).toHaveCount(3);
+    // Three are the least.
+    await page.getByRole("button", { name: "Corner 1 of 3" }).press("Delete");
     await expect(inside).toHaveAttribute("href", /shape=(-?[\d.]+,-?[\d.]+;?){3}$/);
-    await page.keyboard.press("Backspace");
-    await expect(inside).toHaveCount(0);
   });
 
   test("has buttons that move and zoom", async ({ page }) => {
@@ -70,6 +76,10 @@ test.describe("the stand-in map", () => {
   test("opens groups and lists the same places", async ({ page }) => {
     await page.route("**/v1/search/map?**", (route) => route.fulfill({ json: { items: GROUPS } }));
     await page.goto(SEARCH);
+    // Beside the list the groups on the map are enough.
+    await expect(page.locator("[data-pin]")).toHaveCount(1);
+    await expect(page.getByText("Places on the map")).toHaveCount(0);
+    await page.getByRole("button", { name: "Large map" }).click();
     await page.getByText("Places on the map (2)").click();
     await expect(page.locator("details li").getByRole("link", { name: /₹/ })).toHaveAttribute(
       "href",
@@ -79,6 +89,106 @@ test.describe("the stand-in map", () => {
     await expect(drawn(page)).toHaveAttribute("data-zoom", "14");
     await expect(drawn(page)).toHaveAttribute("data-center", "81.62960,21.25140");
     await expect(surface(page)).toBeFocused();
+  });
+
+  test("grows over the page, lights up what is in sight in the list, and closes again", async ({ page }) => {
+    await page.goto(SEARCH);
+    await page.getByRole("button", { name: "Large map" }).click();
+    await expect(page).toHaveURL(/view=large/);
+    const whole = page.getByRole("dialog", { name: "Results and map" });
+    await expect(whole).toBeVisible();
+    const lit = page.locator("[data-lit]");
+    const card = whole.locator("[data-card]");
+    await expect(lit.first()).toHaveAttribute("data-pin", (await card.first().getAttribute("data-card"))!);
+    await card.last().scrollIntoViewIfNeeded();
+    await expect(page.locator(`[data-lit][data-pin="${await card.last().getAttribute("data-card")}"]`)).toHaveCount(1);
+    await expect(page.locator(`[data-lit][data-pin="${await card.first().getAttribute("data-card")}"]`)).toHaveCount(0);
+
+    await page.reload();
+    await expect(whole).toBeVisible();
+    await expect(lit.first()).toBeVisible();
+    const { violations } = await new AxeBuilder({ page }).analyze();
+    expect(violations.map((fault) => `${fault.id}: ${fault.nodes[0]?.html}`)).toEqual([]);
+    await page.keyboard.press("Escape");
+    await expect(whole).toHaveCount(0);
+    await expect(lit).toHaveCount(0);
+    await expect(page.locator("[inert]")).toHaveCount(0);
+    await expect(page).toHaveURL(/view=map/);
+  });
+
+  test("turns the page of the list and keeps the large map", async ({ page }) => {
+    // The page after this one, whatever the number of results is.
+    await page.route("**/en/search?**", async (route) => {
+      const reply = await route.fetch();
+      const body = (await reply.text()).replace(
+        /(<nav[^>]*data-pages[^>]*>)[\s\S]*?<\/nav>/,
+        '$1<a href="/en/search?intent=sale&view=large&sort=newest" data-kept-link="/en/search?intent=sale&sort=newest">Next page</a></nav>',
+      );
+      await route.fulfill({ response: reply, body });
+    });
+    await page.goto(SEARCH.replace("view=map", "view=large"));
+    const whole = page.getByRole("dialog", { name: "Results and map" });
+    await expect(whole).toBeVisible();
+    await expect(page.locator("[data-lit]").first()).toBeVisible();
+    await page.evaluate(() => Object.assign(window, { stayed: true }));
+    await whole.getByRole("link", { name: "Next page" }).click();
+    await expect(page).toHaveURL(/sort=newest/);
+    await expect(page).toHaveURL(/view=large/);
+    expect(await page.evaluate(() => "stayed" in window)).toBe(true);
+    await expect(whole).toBeVisible();
+    await expect(whole.getByRole("button", { name: /^Quick look/ }).first()).toBeVisible();
+    const top = await whole.locator("[data-card]").first().getAttribute("data-card");
+    await expect(page.locator(`[data-lit][data-pin="${top}"]`)).toHaveCount(1);
+    await page.goBack();
+    await expect(page).not.toHaveURL(/sort=newest/);
+    await expect(whole).toBeVisible();
+  });
+
+  test("keeps moving while an arrow is held or the dot is pushed, and stops after", async ({ page }) => {
+    await page.goto(SEARCH);
+    const at = async () => (await drawn(page).getAttribute("data-center"))!.split(",").map(Number) as [number, number];
+    const east = page.getByRole("button", { name: "Move east" });
+    await east.click();
+    const start = await at();
+    await east.click();
+    const step = (await at())[0] - start[0];
+    await east.hover();
+    await page.mouse.down();
+    await expect.poll(async () => (await at())[0]).toBeGreaterThan(start[0] + 3 * step);
+    await page.mouse.up();
+    const rest = await at();
+    await page.waitForTimeout(200);
+    expect(await at()).toEqual(rest);
+
+    const dot = (await page.locator("[aria-label='Move east'] ~ span").boundingBox())!;
+    await page.mouse.move(dot.x + 20, dot.y + 20);
+    await page.mouse.down();
+    await page.mouse.move(dot.x - 10, dot.y - 10, { steps: 3 });
+    await expect.poll(async () => (await at())[0]).toBeLessThan(rest[0] - step);
+    await page.mouse.up();
+    const end = await at();
+    expect(end[1]).toBeGreaterThan(rest[1]);
+    await page.waitForTimeout(200);
+    expect(await at()).toEqual(end);
+  });
+
+  test("goes to a tehsil found by typing, and searches inside its outline", async ({ page }) => {
+    await page.goto(SEARCH);
+    await page.getByRole("button", { name: "State: Chhattisgarh" }).waitFor();
+    await page.getByRole("button", { name: "District", exact: true }).click();
+    await page.getByRole("combobox", { name: "Find a district" }).fill("nowhere");
+    await expect(page.getByText("Nothing with this name.")).toBeVisible();
+    await page.getByRole("combobox", { name: "Find a district" }).fill("raipur");
+    await page.keyboard.press("Enter");
+    await page.getByRole("button", { name: "Tehsil", exact: true }).press("ArrowDown");
+    await page.getByRole("option", { name: "Arang" }).click();
+    await expect(page.getByRole("link", { name: "Search in Arang" })).toHaveAttribute("href", /shape=/);
+    await page.getByRole("button", { name: "Tehsil: Arang" }).click();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("listbox")).toHaveCount(0);
+    await page.getByRole("button", { name: "Tehsil: Arang" }).click();
+    await page.getByRole("option", { name: "Whole district" }).click();
+    await expect(page.getByRole("link", { name: "Search this part of the map" })).toBeVisible();
   });
 
   test("places the pin of a new listing with keys", async ({ browser }) => {

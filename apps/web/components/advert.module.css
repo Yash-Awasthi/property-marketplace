@@ -1,70 +1,615 @@
-.local {
+/* One box with adverts that take turns. It keeps its size, so that nothing around it moves. */
+.show {
+  position: relative;
   display: grid;
-  gap: 14px var(--gap);
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
-  margin-block: 44px;
-  padding-top: 28px;
-  border-top: 1px solid var(--line);
+  grid-template-rows: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr);
+  overflow: hidden;
+  border-radius: var(--round-l);
+  background: var(--grey-50);
 }
 
-.card {
-  display: flex;
-  gap: 16px;
+.slide {
+  display: grid;
+  grid-area: 1 / 1;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  min-width: 0;
 }
 
-.card img {
-  flex: none;
-  width: 120px;
-  height: 96px;
-  object-fit: cover;
-  border-radius: var(--round);
-}
-
-.card video {
-  width: min(100%, 260px);
+.slide img,
+.slide video {
+  display: block;
+  width: 100%;
   height: auto;
-  max-height: 240px;
-  border-radius: var(--round);
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
   background: #1b0a10;
 }
 
-.card:has(video) {
-  flex-wrap: wrap;
+.slide img[data-click] {
+  cursor: pointer;
 }
 
-.card p {
-  margin: 2px 0;
+.words {
+  display: grid;
+  gap: 6px;
+  align-content: center;
+  justify-items: start;
+  padding: 18px;
+  overflow-wrap: anywhere;
 }
 
-.card small {
+.show small {
   color: var(--text-soft);
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+.show strong {
+  font-size: 1.1875rem;
+  font-weight: 660;
+  line-height: 1.3;
+}
+
+.words p {
+  color: var(--grey-700);
   font-size: 0.9375rem;
+  line-height: 1.45;
 }
 
-.local > a {
-  align-self: center;
-}
-
-.local > button {
-  justify-self: start;
-}
-
-.card button,
-.local > button {
+.words button,
+.close {
   min-height: 44px;
   padding: 0;
   border: 0;
   background: none;
-  color: inherit;
+  color: var(--brand);
   font: inherit;
-  font-weight: 560;
+  font-weight: 600;
+  text-align: left;
+  white-space: nowrap;
   text-decoration: underline;
   text-decoration-color: color-mix(in srgb, currentcolor 38%, transparent);
   text-underline-offset: 0.24em;
   cursor: pointer;
 }
 
-.card button:hover,
-.local > button:hover {
+.words button:hover,
+.close:hover {
   text-decoration-color: currentcolor;
+}
+
+/* The box itself on offer. */
+.slide:has(> .free) {
+  align-content: stretch;
+}
+
+.free {
+  display: grid;
+  gap: 10px;
+  place-content: center;
+  justify-items: center;
+  height: 100%;
+  padding: 24px 16px;
+  background: var(--dawn);
+  text-align: center;
+  text-decoration: none;
+}
+
+.free strong {
+  max-width: 12em;
+  font-size: 1.375rem;
+  text-wrap: balance;
+}
+
+.free span {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--brand);
+  font-weight: 600;
+}
+
+.free :global(.icon) {
+  transition: transform var(--mid) var(--out);
+}
+
+.free:hover :global(.icon) {
+  transform: translateX(4px);
+}
+
+.keys {
+  grid-row: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  pointer-events: none;
+}
+
+.keys button {
+  display: grid;
+  place-items: center;
+  min-width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 20px;
+  background: var(--white);
+  color: var(--ink);
+  box-shadow: var(--lift-1);
+  cursor: pointer;
+  pointer-events: auto;
+  transition: background-color var(--fast) linear;
+}
+
+.keys button:hover {
+  background: var(--brand-tint);
+}
+
+.keys .hold {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  margin-inline: auto;
+  padding: 0 14px;
+  background: none;
+  box-shadow: none;
+}
+
+.hold i {
+  width: 7px;
+  height: 7px;
+  border-radius: 4px;
+  background: var(--grey-300);
+  transition:
+    width var(--mid) var(--out),
+    background-color var(--mid) linear;
+}
+
+.hold i[data-now] {
+  width: 20px;
+  background: var(--brand);
+}
+
+.hold[aria-pressed="true"] i[data-now] {
+  width: 7px;
+}
+
+/* In the page */
+
+.banner {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+  margin-block: 44px;
+}
+
+.banner .show {
+  min-height: 210px;
+}
+
+.banner .slide {
+  grid-template-columns: auto minmax(0, 1fr);
+  align-content: stretch;
+}
+
+.banner .slide > :only-child {
+  grid-column: 1 / -1;
+}
+
+.banner .slide :is(img, video) {
+  width: 280px;
+  height: 210px;
+}
+
+.banner .words {
+  padding: 20px 24px;
+}
+
+.close {
+  justify-self: end;
+  color: var(--text-soft);
+  font-size: 0.9375rem;
+}
+
+/* The big ones, on the first page and in its window: 16 to 9 and four fifths of the screen, the words on the picture. */
+
+.home,
+.popup {
+  --big: min(80vw, 82svh * 16 / 9);
+  width: var(--big);
+}
+
+.home {
+  margin: clamp(48px, 6vw, 84px) auto;
+}
+
+.home .show,
+.popup .show {
+  aspect-ratio: 16 / 9;
+  min-height: 0;
+  background: var(--dusk);
+}
+
+.home .slide,
+.popup .slide {
+  position: absolute;
+  inset: 0;
+  display: block;
+}
+
+.home .slide :is(img, video),
+.popup .slide :is(img, video) {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.home .keys,
+.popup .keys {
+  position: absolute;
+  right: 16px;
+  bottom: 14px;
+  left: 16px;
+}
+
+.home .words,
+.popup .words {
+  position: absolute;
+  inset: auto 0 0;
+  gap: 8px;
+  padding: clamp(80px, 12vw, 200px) clamp(20px, 4vw, 64px) clamp(66px, 6vw, 92px);
+  background: linear-gradient(in oklch 0deg, rgb(38 12 22 / 92%) 0%, rgb(38 12 22 / 76%) 55%, transparent 100%);
+  color: var(--white);
+  pointer-events: none;
+}
+
+/* The keys of a video lie along its lower edge. */
+.home .slide:has(video) .words,
+.popup .slide:has(video) .words {
+  inset: 0 0 auto;
+  padding-block: clamp(20px, 3vw, 44px) clamp(48px, 7vw, 110px);
+  background: linear-gradient(in oklch 180deg, rgb(38 12 22 / 90%) 0%, rgb(38 12 22 / 60%) 50%, transparent 100%);
+}
+
+.home .words :is(small, p),
+.popup .words :is(small, p) {
+  max-width: 56ch;
+  color: #f8e9e6;
+  font-size: clamp(0.9375rem, 0.8rem + 0.5vw, 1.25rem);
+}
+
+.home .words strong,
+.popup .words strong {
+  font-size: clamp(1.375rem, 0.9rem + 2.2vw, 3.25rem);
+  letter-spacing: -0.024em;
+  line-height: 1.1;
+}
+
+.home .words button,
+.popup .words button {
+  margin-top: 6px;
+  padding: 0 22px;
+  border-radius: var(--round);
+  background: var(--white);
+  color: var(--brand-deep);
+  text-decoration: none;
+  pointer-events: auto;
+}
+
+.home .words button:hover,
+.popup .words button:hover {
+  background: var(--brand-tint);
+}
+
+.home .free strong,
+.popup .free strong {
+  font-size: clamp(1.75rem, 1rem + 3.6vw, 4.5rem);
+  letter-spacing: -0.03em;
+  line-height: 1.05;
+}
+
+.home .free :is(small, span),
+.popup .free :is(small, span) {
+  font-size: clamp(1rem, 0.85rem + 0.5vw, 1.375rem);
+}
+
+.home .hold i,
+.popup .hold i {
+  background: rgb(255 255 255 / 55%);
+}
+
+.home .hold i[data-now],
+.popup .hold i[data-now] {
+  background: var(--white);
+}
+
+/* On the light offer of the box the dots are dark again. */
+.show:has(> .slide:not([hidden]) > .free) .hold i {
+  background: var(--grey-300);
+}
+
+.show:has(> .slide:not([hidden]) > .free) .hold i[data-now] {
+  background: var(--brand);
+}
+
+/* Beside each row of boxes, well away from them. Where the window has no room there, the pair stands under the row. */
+
+.side {
+  display: none;
+}
+
+.side .show {
+  height: 252px;
+}
+
+.side .slide {
+  grid-template-columns: 42% minmax(0, 1fr);
+  align-content: stretch;
+  min-height: 0;
+}
+
+.side .slide > :only-child {
+  grid-area: 1 / 1 / -1 / -1;
+}
+
+.side .slide :is(img, video) {
+  height: 100%;
+  min-height: 0;
+  aspect-ratio: auto;
+}
+
+.side .words {
+  gap: 4px;
+  padding: 14px 16px 0;
+}
+
+.side .words :is(small, strong, p) {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+@media (min-width: 961px) and (max-width: 1679px) {
+  .side:not(.top) {
+    display: grid;
+  }
+
+  .side .show + .show {
+    display: none;
+  }
+}
+
+@media (min-width: 1680px) {
+  .side {
+    --wide: 200px;
+    --away: 66px;
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: calc(50% - var(--width) / 2 - var(--wide) - var(--away));
+    z-index: 1;
+    display: grid;
+    grid-auto-rows: minmax(0, 1fr);
+    gap: 40px;
+    width: var(--wide);
+  }
+
+  .side[data-side="right"] {
+    right: calc(50% - var(--width) / 2 - var(--wide) - var(--away));
+    left: auto;
+  }
+
+  .side .show {
+    height: 100%;
+  }
+
+  /* The words take what they need and the picture the rest. */
+  .side .slide {
+    grid-template-rows: minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .side .words p {
+    -webkit-line-clamp: 3;
+  }
+
+  /* From the listings to well above the footer. */
+  .top {
+    top: clamp(28px, 3.4vw, 48px);
+    bottom: clamp(140px, 11vw, 220px);
+    display: block;
+    container-type: size;
+  }
+
+  /* An older browser begins at the top of the page. */
+  @supports (top: anchor(--beside top)) {
+    .top {
+      top: anchor(--beside top, clamp(28px, 3.4vw, 48px));
+    }
+  }
+
+  .top > div {
+    position: sticky;
+    top: calc(20px + var(--under));
+    transition: top var(--slow) var(--out);
+    display: grid;
+    gap: 24px;
+  }
+
+  .top .show {
+    height: clamp(300px, (100vh - 64px) / 2, 460px);
+  }
+
+  body:has(.side) {
+    --width: 1120px;
+    --gap: 36px;
+  }
+}
+
+/* Two need a window and a page high enough for both. An advert never reaches into what follows a short page. */
+@media (max-height: 663px) {
+  .top .show + .show {
+    display: none;
+  }
+}
+
+@container (max-height: 944px) {
+  .top .show + .show {
+    display: none;
+  }
+}
+
+@container (max-height: 460px) {
+  .top .show {
+    display: none;
+  }
+}
+
+@media (min-width: 1910px) {
+  .side {
+    --wide: 236px;
+    --away: 88px;
+  }
+
+  body:has(.side) {
+    --width: 1200px;
+  }
+}
+
+@media (min-width: 2200px) {
+  .side {
+    --wide: 250px;
+    --away: 110px;
+  }
+
+  body:has(.side) {
+    --width: 1400px;
+  }
+}
+
+@media (min-width: 2300px) {
+  body:has(.side) {
+    --width: 1500px;
+  }
+}
+
+@media (min-width: 2640px) {
+  .side {
+    --wide: 270px;
+    --away: 130px;
+  }
+
+  body:has(.side) {
+    --width: 1800px;
+    --gap: 48px;
+  }
+}
+
+@media (min-width: 2800px) {
+  body:has(.side) {
+    --width: 1960px;
+  }
+}
+
+@media (min-width: 3150px) {
+  .side {
+    --wide: 290px;
+    --away: 150px;
+  }
+
+  body:has(.side) {
+    --width: 2240px;
+  }
+}
+
+@media (min-width: 3500px) {
+  body:has(.side) {
+    --width: 2580px;
+  }
+}
+
+/* Beside a list the adverts stand at the sides only, so that every page is laid out alike. A phone has no sides. */
+@media (min-width: 961px), (hover: hover) {
+  .banner:not(.home) {
+    display: none;
+  }
+}
+
+/* A page made this large has room for its own things only. A phone, which has no mouse, keeps the one in the page. */
+@media (max-width: 960px) and (hover: hover) {
+  .banner {
+    display: none;
+  }
+}
+
+/* In a window on the first page */
+
+.popup {
+  max-width: none;
+  padding: 0;
+  overflow: hidden;
+}
+
+/* The window has the focus from the start, which needs no ring. */
+.popup,
+.popup:focus-visible {
+  border-radius: var(--round-xl);
+  outline: 0;
+}
+
+.popup .show {
+  border-radius: 0;
+}
+
+.popup form {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 2;
+}
+
+.popup form button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 22px;
+  background: var(--white);
+  color: var(--ink);
+  box-shadow: var(--lift-2);
+  cursor: pointer;
+}
+
+@media (max-width: 640px) {
+  .banner:not(.home) .slide {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .banner:not(.home) .slide :is(img, video) {
+    width: 100%;
+    height: auto;
+    aspect-ratio: 16 / 9;
+  }
+
+  .banner:not(.home) .words {
+    padding: 16px;
+  }
+
+  /* So wide a box would be a strip on a phone. */
+  .home,
+  .popup {
+    --big: calc(100vw - 2 * var(--gutter));
+  }
+
+  .home .show,
+  .popup .show {
+    aspect-ratio: 4 / 5;
+  }
 }

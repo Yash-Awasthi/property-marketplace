@@ -11,12 +11,19 @@ import { company } from "../../payment-company.ts";
 import { phones } from "../../phone-calls.ts";
 import { settings, switches } from "../../settings.ts";
 
-const FEATURES = ["advertising"] as const;
+const FEATURES = ["advertising", "advert_sides", "advert_banner", "advert_popup"] as const;
 type Feature = (typeof FEATURES)[number];
 
 export async function isOn(db: Db | Trx, feature: Feature): Promise<boolean> {
   const row = await db.selectFrom("productSetting").where("name", "=", feature).select("enabled").executeTakeFirst();
   return row?.enabled ?? false;
+}
+
+/** Where adverts may stand now: beside the page, in it, and in a window on the first page. */
+export async function advertPlaces(db: Db | Trx) {
+  const rows = await db.selectFrom("productSetting").where("enabled", "=", true).select("name").execute();
+  const on = (name: Feature) => rows.some((row) => row.name === "advertising") && rows.some((row) => row.name === name);
+  return { sides: on("advert_sides"), banner: on("advert_banner"), popup: on("advert_popup") };
 }
 
 /** The first day on which listings are paid for, or null. */
@@ -47,6 +54,8 @@ export function features(app: FastifyInstance) {
   app.get("/features", async (_request, reply) =>
     reply.header("cache-control", "public, max-age=300").send({
       advertising: await isOn(db, "advertising"),
+      advertPlaces: await advertPlaces(db),
+      advertPrices: { viewPaise: settings.localAdverts.viewPaise, clickPaise: settings.localAdverts.clickPaise },
       listingFee: await feeStart(db),
       maskedCalls: !!phones.get(),
       payments: switches.payments && !!company(),

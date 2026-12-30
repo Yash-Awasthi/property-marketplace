@@ -178,13 +178,14 @@
   min-width: 0;
 }
 
-@container parts (min-width: 700px) {
+/* From 900 on the heading stands beside the list and takes a third of the room. */
+@container parts ((min-width: 700px) and (max-width: 899px)) or (min-width: 1160px) {
   .sellers > li {
     grid-template-columns: minmax(0, 1fr) minmax(0, 292px);
   }
 }
 
-@container parts (max-width: 699px) {
+@container parts (max-width: 699px) or ((min-width: 900px) and (max-width: 1159px)) {
   .about {
     display: contents;
   }

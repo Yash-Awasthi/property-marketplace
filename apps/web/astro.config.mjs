@@ -3,6 +3,7 @@ import node from "@astrojs/node";
 import react from "@astrojs/react";
 import { defineConfig } from "astro/config";
 import { checkLegalTexts } from "./lib/legal-texts.ts";
+import { offlineMapFiles } from "./lib/offline-map-files.ts";
 
 const here = (path) => fileURLToPath(new URL(path, import.meta.url));
 const { env } = process;
@@ -37,6 +38,7 @@ const define = Object.fromEntries(
 
 export default defineConfig({
   output: "server",
+  devToolbar: { enabled: false },
   trailingSlash: "never",
   adapter: node({ mode: "standalone" }),
   integrations: [
@@ -54,6 +56,7 @@ export default defineConfig({
   // Only the hashes of Astro's own scripts and styles are used: src/middleware.ts puts them in the page policy.
   security: { csp: true },
   vite: {
+    plugins: [offlineMapFiles],
     server: { proxy: { "/v1": { target: env.API_URL ?? "http://127.0.0.1:4320", ws: true } } },
     define,
     // The rest of process.env is empty in the browser.

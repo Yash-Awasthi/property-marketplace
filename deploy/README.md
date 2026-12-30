@@ -9,6 +9,7 @@ For Linux servers with Debian 13 or Ubuntu 24.04 (systemd 254 or newer). They ha
 | `site.env.example` | `/etc/marketplace/site.env`, readable only by root |
 | `marketplace-api@.service`, `marketplace-worker.service`, `marketplace-media.service`, `marketplace-web.service` | `/etc/systemd/system/` |
 | `marketplace-backup.service`, `marketplace-backup.timer` | `/etc/systemd/system/` (timer on the first server only) |
+| `marketplace-map.service`, `marketplace-map.timer` | `/etc/systemd/system/` on every server with our own map |
 | `Caddyfile` | `/etc/caddy/Caddyfile` |
 | `servers/limits.caddy` | `/etc/caddy/limits.caddy`, only with the module below |
 | `pgbouncer.ini` | `/etc/pgbouncer/pgbouncer.ini` |
@@ -28,6 +29,17 @@ For Linux servers with Debian 13 or Ubuntu 24.04 (systemd 254 or newer). They ha
 The database owner's address is only in `owner.env`, in the backup service, in the migration of a release and in a person's own shell. The API, workers and website never get it.
 
 ## The user of the backup
+
+### Our own map
+
+The map of India is one file of about 5.5 GB in `/srv/map`, which belongs to `marketplace`. It is not in the repository. A visitor gets only the small parts in view.
+
+1. Install the program `pmtiles` from [its releases](https://github.com/protomaps/go-pmtiles/releases) in `/usr/local/bin`.
+2. Copy `fonts`, `sprites` and `lines` to `/srv/map` (the README of the project says how they are made).
+3. Run `systemctl start marketplace-map` for the first map, then `systemctl enable --now marketplace-map.timer`. It gets a new map each month, checks it and keeps the last one as `india.previous.pmtiles`. The disk needs room for three.
+4. Only after the lawyer has confirmed the pictures of the border: set `MAP_SUPPLIER=own` and `MAP_KEY=/map` and build the site again. Until then the pages show lists.
+
+New streets come from OpenStreetMap. What is missing there can be added by anybody at openstreetmap.org and is on our map after the next month. Names of colonies also come from our own list of places, at once.
 
 The backup and the migrations run as `marketplace-backup`, because a program can read the settings of every other program of the same user. It shares the group `marketplace`, so each reads and removes files that the other made:
 
