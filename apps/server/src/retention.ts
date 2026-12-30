@@ -451,6 +451,7 @@ export const RULES: Record<keyof DB, Rule> = {
     accountHeld,
   ),
   plan: { keep: TAX },
+  feedback: simple(sql`r.created_at < now() - interval '2 years' or ${deleted(sql`r.account_id`)}`),
   feePrice: { keep: TAX },
   feePlace: { keep: TAX },
   feeOrder: { keep: TAX },

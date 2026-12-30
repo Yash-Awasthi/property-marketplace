@@ -3,7 +3,7 @@ import ui from "@/components/ui.module.css";
 import type { Language } from "@/lib/site";
 import { pick } from "@/lib/text";
 
-const SUBJECTS = ["property", "offer", "account", "message", "media", "review", "locality_review"];
+const SUBJECTS = ["property", "offer", "account", "message", "media", "review", "locality_review", "business"];
 
 /** What the address says the report is about, if it is one of ours. */
 export const subjectOf = ({ type, id }: Record<string, string | string[] | undefined>) =>

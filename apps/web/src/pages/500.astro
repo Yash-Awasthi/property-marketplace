@@ -1,25 +1,26 @@
 ---
-import ui from "@/components/ui.module.css";
-import { pick } from "@/lib/pick";
+import { type Trouble, TroublePage } from "@/components/trouble";
+import { ApiError } from "@/lib/api";
 import Layout from "~/Layout.astro";
 
 const { error } = Astro.props as { error?: unknown };
-console.error(JSON.stringify({ msg: "page failed", name: error instanceof Error ? error.name : "unknown" }), error);
+const KINDS: Record<number, Trouble> = {
+  401: "signed_out",
+  403: "not_allowed",
+  429: "too_many",
+  502: "busy",
+  503: "busy",
+  504: "busy",
+};
+const status = error instanceof ApiError ? error.status : 0;
+const kind = KINDS[status] ?? "fault";
+if (kind === "fault") {
+  console.error(JSON.stringify({ msg: "page failed", name: error instanceof Error ? error.name : "unknown" }), error);
+}
+// src/middleware.ts gives the page this status, because Astro answers every fault with 500.
+Astro.response.headers.set("x-page-status", String(kind === "fault" ? 500 : kind === "busy" ? 503 : status));
 const lang = /^\/hi(\/|$)/.test(Astro.url.pathname) ? "hi" : "en";
-const t = pick(lang);
 ---
-<Layout lang={lang} bare>
-  <main id="content" class={`${ui.page} ${ui.narrow}`}>
-    <h1>{t("This page could not be shown", "यह पेज नहीं दिखाया जा सका")}</h1>
-    <p class={ui.lead}>
-      {t(
-        "The fault is on our side. Nothing you saved is lost. Please try again in a minute.",
-        "गड़बड़ी हमारी तरफ़ है। आपका सहेजा हुआ कुछ भी नहीं खोया। एक मिनट बाद फिर कोशिश करें।",
-      )}
-    </p>
-    <p class={ui.row}>
-      <a class={ui.button} href={`${Astro.url.pathname}${Astro.url.search}`}>{t("Try again", "फिर कोशिश करें")}</a>
-      <a href={`/${lang}`}>{t("Go to the first page", "पहले पेज पर जाएँ")}</a>
-    </p>
-  </main>
+<Layout lang={lang} narrow>
+  <TroublePage lang={lang} kind={kind} again={`${Astro.url.pathname}${Astro.url.search}`} />
 </Layout>

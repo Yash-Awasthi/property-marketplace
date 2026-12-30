@@ -10,7 +10,9 @@ export function BusinessRow({ lang, row, done }: { lang: Language; row: Row; don
     <>
       <h2>
         {row.name}
-        {row.state === "approved" && `, ${t("website to look at again", "वेबसाइट फिर देखनी है")}`}
+        {row.reported
+          ? `, ${t("somebody reported it", "किसी ने शिकायत की है")}`
+          : row.state === "approved" && `, ${t("website to look at again", "वेबसाइट फिर देखनी है")}`}
       </h2>
       <Facts
         rows={[

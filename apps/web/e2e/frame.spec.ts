@@ -70,22 +70,85 @@ test("the header works with the keyboard alone", async ({ page }) => {
 
   await page.setViewportSize({ width: 375, height: 800 });
   await page.goto("/en/tools");
-  await tabTo(page, banner(page).locator("summary"));
+  const phoneMenu = banner(page)
+    .locator("details", { has: page.getByText("Menu", { exact: true }) })
+    .last();
+  await tabTo(page, phoneMenu.locator("> summary"));
   await page.keyboard.press("Enter");
-  await tabTo(page, banner(page).getByRole("link", { name: "Prices" }));
+  await tabTo(page, phoneMenu.getByText("Prices and tools", { exact: true }));
+  await page.keyboard.press("Enter");
+  await tabTo(page, phoneMenu.getByRole("link", { name: "Prices by locality" }));
   await page.keyboard.press("Enter");
   await expect.poll(() => address(page)).toBe("/en/prices");
 });
 
 test("a screen reader meets one menu at a time", async ({ page }) => {
-  const tools = banner(page).getByRole("link", { name: "Tools" });
+  const converter = banner(page).getByRole("link", { name: "Area converter" });
+  const group = banner(page).getByText("Prices and tools", { exact: true }).filter({ visible: true });
+  const menu = banner(page).getByText("Menu", { exact: true });
+  await page.setViewportSize({ width: 1366, height: 800 });
   await page.goto("/en/trust");
-  await expect(tools).toHaveCount(1);
-  await expect(banner(page).locator("summary")).toBeHidden();
+  await expect(converter).toHaveCount(0);
+  await expect(menu).toBeHidden();
+  await group.click();
+  await expect(converter).toHaveCount(1);
+  // Another group closes the first, and Escape or a press beside it closes the last.
+  await banner(page).getByText("Rent", { exact: true }).filter({ visible: true }).click();
+  await expect(converter).toHaveCount(0);
+  await expect(banner(page).getByRole("link", { name: "Furnished" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(banner(page).getByRole("link", { name: "Furnished" })).toHaveCount(0);
+  await group.click();
+  await page.locator("main").click({ position: { x: 5, y: 5 } });
+  await expect(converter).toHaveCount(0);
+
   await page.setViewportSize({ width: 375, height: 800 });
-  await expect(tools).toHaveCount(0);
-  await banner(page).locator("summary").click();
-  await expect(tools).toHaveCount(1);
+  await menu.click();
+  await expect(converter).toHaveCount(0);
+  await group.click();
+  await expect(converter).toHaveCount(1);
+});
+
+test("every link of the menus and of the bar on a phone leads to a page", async ({ page, request }) => {
+  for (const lang of ["en", "hi"]) {
+    await page.goto(`/${lang}/trust`);
+    const links = await page
+      .locator("header details[data-menu] a, nav[data-bar] a")
+      .evaluateAll((all) => [...new Set(all.map((link) => (link as HTMLAnchorElement).href.split("#")[0]!))]);
+    expect(links.length).toBeGreaterThan(35);
+    for (const link of links) expect((await request.get(link)).status(), link).toBe(200);
+  }
+});
+
+test("the bar on a phone stays in reach, and gives way to the keyboard", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 800 });
+  await page.goto("/en/search?intent=buy");
+  const bar = page.getByRole("navigation", { name: "Quick links" });
+  await expect(bar).toBeInViewport({ ratio: 0.99 });
+  await expect(bar.getByRole("link", { name: "Search" })).toHaveAttribute("aria-current", "page");
+  await page.getByRole("combobox").or(page.getByRole("searchbox")).first().focus();
+  await expect(bar).toBeHidden();
+  await page.goto("/en/list");
+  await expect(bar).toHaveCount(0);
+  await page.setViewportSize({ width: 1200, height: 800 });
+  await page.goto("/en/trust");
+  await expect(bar).toBeHidden();
+});
+
+test("the bar does not come back under a finger that leaves a field", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 700 });
+  await page.goto("/en/feedback");
+  const bar = page.getByRole("navigation", { name: "Quick links" });
+  await page.getByRole("textbox").first().focus();
+  await expect(bar).toBeHidden();
+  const send = page.locator("main button[type=submit]");
+  await send.evaluate((button) => button.scrollIntoView({ block: "end" }));
+  await send.hover();
+  await page.mouse.down();
+  await page.waitForTimeout(500);
+  await expect(bar).toBeHidden();
+  await page.mouse.up();
+  await expect(bar).toBeVisible();
 });
 
 test("the header shows unread notices and the mark of a restricted account", async ({ browser }) => {

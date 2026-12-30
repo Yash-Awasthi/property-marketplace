@@ -51,9 +51,9 @@ let chatPath = "";
 test("an owner lists a house and it becomes public after the checks", async ({ browser }) => {
   test.setTimeout(120_000);
   const owner = await open(browser, "owner", "/en/list");
-  await owner.getByText("Sale", { exact: true }).click();
-  await owner.getByText("House", { exact: true }).click();
-  await owner.getByText("Owner", { exact: true }).click();
+  await owner.locator("main").getByText("Sale", { exact: true }).click();
+  await owner.locator("main").getByText("House", { exact: true }).click();
+  await owner.locator("main").getByText("Owner", { exact: true }).click();
   await owner.getByRole("button", { name: "Continue" }).click();
   await expect(owner.getByRole("heading", { name: "Where is it?" })).toBeFocused();
 

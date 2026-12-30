@@ -34,7 +34,8 @@ async function signInNew(page: Page, name: string) {
 
 async function toPlace(page: Page) {
   await page.goto("/en/list");
-  for (const choice of ["Sale", "House", "Owner"]) await page.getByText(choice, { exact: true }).click();
+  for (const choice of ["Sale", "House", "Owner"])
+    await page.locator("main").getByText(choice, { exact: true }).click();
   await page.getByRole("button", { name: "Continue" }).click();
   await expect(page.getByRole("heading", { name: "Where is it?" })).toBeVisible();
 }
@@ -162,7 +163,8 @@ test("two people at one computer do not see each other's draft", async ({ page }
 test("the form can be filled in Hindi", async ({ browser }) => {
   const page = await ownerPage(browser);
   await page.goto("/hi/list");
-  for (const choice of ["बिक्री", "मकान", "मालिक"]) await page.getByText(choice, { exact: true }).click();
+  for (const choice of ["बिक्री", "मकान", "मालिक"])
+    await page.locator("main").getByText(choice, { exact: true }).click();
   await page.getByRole("button", { name: "आगे बढ़ें" }).click();
   await page.getByRole("combobox", { name: /locality or village|मोहल्ला/i }).pressSequentially("टाटीबंध");
   await page.getByRole("option", { name: /टाटीबंध/ }).click();

@@ -2,7 +2,7 @@
   position: fixed;
   z-index: 20;
   right: 1rem;
-  bottom: max(1rem, env(safe-area-inset-bottom));
+  bottom: calc(var(--bar) + max(1rem, env(safe-area-inset-bottom)));
   left: 1rem;
   max-width: 28rem;
   margin: 0 auto;

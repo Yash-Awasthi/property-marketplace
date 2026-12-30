@@ -267,27 +267,33 @@ export function PlaceNotes({ shown }: Props) {
     <>
       {!city && !chosen.city && cities.length > 1 && !chosen.near && !chosen.box && !chosen.shape && (
         <p className={ui.note}>
-          {t("Which city?", "कौन सा शहर?")}{" "}
-          {cities.slice(0, 8).map((one, index) => (
-            <span key={one.id}>
-              {index > 0 && ", "}
-              <a href={address({ city: one.id })}>{(lang === "hi" && one.nameHi) || one.nameEn}</a>
-            </span>
-          ))}
+          <span>
+            {t("Which city?", "कौन सा शहर?")}{" "}
+            {cities.slice(0, 8).map((one, index) => (
+              <span key={one.id}>
+                {index > 0 && ", "}
+                <a href={address({ city: one.id })}>{(lang === "hi" && one.nameHi) || one.nameEn}</a>
+              </span>
+            ))}
+          </span>
         </p>
       )}
       {elsewhere && others.length > 0 && (
         <p className={ui.note}>
-          {t(
-            `We know no “${typed || several}” in ${inCity(city, lang)}. Did you mean`,
-            `${inCity(city, lang)} में “${typed || several}” हमें नहीं मिला। क्या आपका मतलब था`,
-          )}{" "}
-          {links}?
+          <span>
+            {t(
+              `We know no “${typed || several}” in ${inCity(city, lang)}. Did you mean`,
+              `${inCity(city, lang)} में “${typed || several}” हमें नहीं मिला। क्या आपका मतलब था`,
+            )}{" "}
+            {links}?
+          </span>
         </p>
       )}
       {!elsewhere && (places[0] || several) && others.length > 0 && (
         <p className={ui.note}>
-          {t("Did you mean", "क्या आपका मतलब था")} {links}?
+          <span>
+            {t("Did you mean", "क्या आपका मतलब था")} {links}?
+          </span>
         </p>
       )}
 

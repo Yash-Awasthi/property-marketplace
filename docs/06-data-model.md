@@ -42,6 +42,7 @@ Status: draft 2, 24 December 2026. The schema is in [001_core.sql](../database/0
 | `fee_order` | private | One payment for places, with its tax |
 | `fee_place` | private | A paid place of a seller, the listing it serves now, and its last day. The days wait for the first publication and stand still while a check hides the listing |
 | `fee_price` | public | What a public listing costs for 30 days by its number in the seller's count, for a city, type, intent and price band |
+| `feedback` | private | What visitors think of the site: a rating from 1 to 5, a text, the page, and what we did with it. It is not a report |
 | `fraud_signal` | staff | Unusual behaviour for a reviewer to look at. It never hides or blocks by itself |
 | `held_message` | private | Chat messages that were not delivered, with the reason and what a reviewer decided. One that is released becomes a message with the same id |
 | `invoice_series` |  | The last number of each series of invoices, so that none is left out |

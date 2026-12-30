@@ -483,6 +483,18 @@ export interface Document {
   uploadedBytes: Generated<number>;
 }
 
+export interface Feedback {
+  accountId: string | null;
+  body: Generated<string>;
+  createdAt: Generated<Timestamp>;
+  decidedBy: string | null;
+  id: Generated<string>;
+  note: string | null;
+  page: string | null;
+  rating: number;
+  state: Generated<string>;
+}
+
 export interface FeeLine {
   days: number;
   onlyExtra: Generated<boolean>;
@@ -1824,6 +1836,7 @@ export interface DB {
   dataRequest: DataRequest;
   deal: Deal;
   document: Document;
+  feedback: Feedback;
   feeLine: FeeLine;
   feeOrder: FeeOrder;
   feePlace: FeePlace;

@@ -67,6 +67,25 @@ const stop = (id: string) => rows("update campaign set status = 'ended' where id
 const dayOf = async (id: string) =>
   (await rows("select views, clicks, spent_paise::int as spent from campaign_day where campaign_id = $1", [id]))[0];
 
+test("a reported business goes to an admin until somebody decides", async () => {
+  const { owner, business, id } = await running("Reported Painter");
+  const inList = async () =>
+    (await admin.get("/staff/queues/businesses")).body.items.find((one: { id: string }) => one.id === business);
+  expect(await inList()).toBeUndefined();
+  const made = await t.client().post("/complaints", {
+    category: "other",
+    subjectType: "business",
+    subjectId: business,
+    description: "They took money and never came.",
+  });
+  expect(made.status).toBe(201);
+  expect(await inList()).toMatchObject({ reported: true, state: "approved" });
+  await admin.post(`/staff/businesses/${business}/decision`, { approve: true, reason: "Looked at it again" });
+  expect(await inList()).toBeUndefined();
+  expect((await owner.get("/me/business")).status).toBe(200);
+  await stop(id);
+});
+
 test("the hexagons cover the whole circle, and the exact distance decides", () => {
   const circle = { name: "", latitude: 21.25, longitude: 81.63, km: 3 };
   const cells = new Set(cellsOf([circle]));

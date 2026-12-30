@@ -18,6 +18,10 @@ Roles, to be given to people before launch: on-call engineer, database owner, se
 
 If personal data may have been seen or taken by someone who should not have it, stop and go to [DataIncident](#dataincident).
 
+## Closing the site for a while
+
+Add `MAINTENANCE=on` to `/etc/marketplace/web.env` and restart `marketplace-web` on each server. Every page then answers 503 with "We are working on the site" and tells search engines to come back later. The API keeps running, so stop it too when the database must stand still. Take the line out and restart to open again.
+
 ## The outside watcher
 
 `WATCHER_URL` in `/etc/marketplace/site.env` is asked once a minute by the clock. The watcher is a service outside our servers that calls the on-call engineer by a second way (a phone call, not our SMS or email) when the asking stops for 5 minutes. No supplier is chosen yet. Without the line nothing is asked, and a dead clock or a dead sender is told to nobody.

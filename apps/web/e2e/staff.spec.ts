@@ -112,7 +112,8 @@ async function sendHouse(browser: Browser) {
   await page.waitForURL((url) => url.pathname === "/en/account");
 
   await page.goto("/en/list");
-  for (const choice of ["Sale", "House", "Owner"]) await page.getByText(choice, { exact: true }).click();
+  for (const choice of ["Sale", "House", "Owner"])
+    await page.locator("main").getByText(choice, { exact: true }).click();
   await page.getByRole("button", { name: "Continue" }).click();
   await page.getByRole("combobox", { name: /locality or village|मोहल्ला/i }).fill("tatiband");
   await page.getByRole("option", { name: /Tatibandh/ }).click();

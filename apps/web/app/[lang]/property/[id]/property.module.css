@@ -221,7 +221,7 @@
 
   /* Sticky, not fixed, so it never covers the end of the page or the footer. */
   .side {
-    bottom: 0;
+    bottom: var(--bar);
     top: auto;
     z-index: 5;
     display: flex;
@@ -233,6 +233,6 @@
   }
 
   .main :is(a, button, summary, textarea) {
-    scroll-margin-bottom: 140px;
+    scroll-margin-bottom: 200px;
   }
 }

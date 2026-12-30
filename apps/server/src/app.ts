@@ -5,6 +5,7 @@ import { care } from "./modules/care.ts";
 import { commerce } from "./modules/commerce.ts";
 import { conversations } from "./modules/conversations.ts";
 import { duties } from "./modules/duties.ts";
+import { feedback } from "./modules/feedback.ts";
 import { identity } from "./modules/identity.ts";
 import { insights } from "./modules/insights.ts";
 import { leads } from "./modules/leads.ts";
@@ -38,6 +39,7 @@ const MODULES = [
   trust,
   staffModule,
   care,
+  feedback,
   duties,
   commerce,
   projects,

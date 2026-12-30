@@ -129,24 +129,29 @@ An administrator counts as a reviewer in this table. Two active administrators a
 
 ## 4. Navigation
 
-`/` sends the visitor to `/en` or `/hi` by the language of the browser. Every page has a switch to the same page in the other language. The header is the same for everyone. It says Sign in or My account, with the number of unread notices, and shows a mark on a restricted account. On a phone the links are under Menu. The footer adds the emergency numbers 112 and 1930.
+`/` sends the visitor to `/en` or `/hi` by the language of the browser. Every page has a switch to the same page in the other language. The header is the same for everyone. It says Sign in or My account, with the number of unread notices, and shows a mark on a restricted account. Seven menus (Buy, Rent, PG, Projects, Prices and tools, Services, List your property) open lists of ready searches and pages, also without JavaScript. Escape or a click elsewhere closes them. On a phone they are one list under Menu, and Search, Saved, List, Messages and Account stay in a bar at the bottom. The staff pages, the listing form and the capture page have no bar. The footer adds the emergency numbers 112 and 1930.
 
 <!-- list: menus. Written by scripts/check-docs.mjs, only the last column by hand -->
 
 | Address | Where | Name and target |
 | --- | --- | --- |
-| `/search?intent=buy` | Header, Footer | Buy: search for homes, land and shops for sale |
-| `/search?intent=rent` | Header, Footer | Rent: the same for rent |
-| `/projects` | Header, Footer | Projects: list of new projects |
-| `/commercial` | Header, Footer | Commercial: shops, offices and buildings |
-| `/prices` | Header, Footer | Prices, in the footer Prices by locality |
-| `/tools` | Header, Footer | Tools: loan payment, cost of buying, area, estimate |
+| `/search` | Header | Search, in the bar at the bottom of a phone |
+| `/account/saved` | Header | Saved, in the bar at the bottom of a phone |
 | `/list` | Header, Footer | List a property: the listing form |
+| `/account/messages` | Header | Messages, in the bar at the bottom of a phone |
+| `/account` | Header | My account, in the header and in the bar at the bottom of a phone |
+| `/search?intent=buy` | Footer | Buy: search for homes, land and shops for sale |
+| `/search?intent=rent` | Footer | Rent: the same for rent |
+| `/projects` | Footer | Projects: list of new projects |
+| `/commercial` | Footer | Commercial: shops, offices and buildings |
+| `/prices` | Footer | Prices, in the footer Prices by locality |
+| `/tools` | Footer | Tools: loan payment, cost of buying, area, estimate |
 | `/rera` | Footer | Check RERA |
 | `/guides` | Footer | Guides |
 | `/trust` | Footer | Trust report |
 | `/listing-prices` | Footer | What a listing costs |
 | `/help` | Footer | Common questions, and how to reach customer care |
+| `/feedback` | Footer | Tell us what you think. It carries the address of the page it was opened from |
 | `/report` | Footer | Report a problem, or follow a report |
 | `/legal/terms` | Footer | Terms |
 | `/legal/privacy` | Footer | Privacy |
@@ -183,11 +188,13 @@ Staff work is reached by a button on the first page of the account. No menu name
 | --- | --- | --- |
 | `/en/account/<path>` | Signed in | My account, with the tabs of section 6 |
 | `/en/appeal` | Anyone | Why an account is restricted or banned, which offers were removed, and the appeal. Its content needs a sign-in, which a banned person can do |
+| `/en/back-soon` | Anyone | Shown in place of every page while `MAINTENANCE` is on, with the answer 503 |
 | `/en/business/<id>` | Anyone | One local business: what it offers, website, public phone number, place |
 | `/en/capture` | Anyone | Camera at the property for whoever has the link: three photos, one video of 20 seconds, position of each |
 | `/en/commercial` | Anyone | Commercial property for rent and for sale, and what to ask before leasing |
 | `/en/compare` | Anyone | Up to four properties side by side. A shared link names them, otherwise those of the account |
 | `/en/expert-request` | Anyone | A lawyer or surveyor reads one request and accepts or declines. Needs the link of the message |
+| `/en/feedback` | Anyone | A rating from 1 to 5 and a text about the site. For a complaint it points to the report page |
 | `/en/guides` | Anyone | How to check land, rent safely and notice fraud |
 | `/en/help` | Anyone | Answers on listing, checks, payment, refund and sign-in, then customer care with email, hours and grievance officer |
 | `/en/in/<place>` | Anyone | Listings of one kind in one place, such as `/en/in/flat-for-sale/<place>`: count, prices, near places. For search engines from five listings on |
@@ -350,6 +357,7 @@ An empty list for campaigns, second looks at passes and differing land records i
 | `/staff/corrections` Corrections | Reviewer | Proposed changes of shared facts, with the old and new boundary |
 | `/staff/approvals` Second approval | Reviewer | Requests of colleagues that need a second person |
 | `/staff/data-requests` Data requests | Support | Corrections of personal data and nominees |
+| `/staff/feedback` Feedback | Support | What visitors wrote about the site, oldest first, with the page: planned, done or closed |
 | `/staff/fee-calls` Paid days that end | Support | Sellers whose paid days end within 10 days or ended lately, to call them |
 | `/staff/campaigns` Campaigns | Reviewer | Adverts that wait. Empty while adverts are off |
 | `/staff/businesses` Businesses that advertise | Admin | Businesses that wait for approval, and approved ones whose website was not looked at for 30 days |
@@ -511,7 +519,7 @@ The settings of the server hold these. An administrator can also turn the listin
 
 - **Off until a supplier or decision:** payment, automatic identity checks, RERA registers, official land records, registered prices, travel time, calls to ordinary phones. Until then staff do the checks by hand, and the rest is not shown.
 - **Built, but not what the plan needs:** the old plans are for an account and control no listing. They stay off and only keep old bills readable. The rules of the first state ask for both a video call and a visit by staff for land. The rules can also ask for one of them, or only when a reviewer or an open signal asks for it.
-- **Not built:** payments that renew by themselves, the upload of a whole society on one page, videos in local adverts, feedback, sign-in by WhatsApp or with a foreign number.
+- **Not built:** payments that renew by themselves, the upload of a whole society on one page, videos in local adverts, a picture with feedback, sign-in by WhatsApp or with a foreign number.
 - **Not done:** the usability test of section 16, the lawyer's review of state rules and legal texts, and any run on a hosted server.
 
 ## 14. Main journeys

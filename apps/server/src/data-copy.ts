@@ -203,6 +203,7 @@ export const DOWNLOAD: Record<keyof DB, Part> = {
      r.known_by, r.state, r.hidden_reason, r.created_at`,
     own("author_id"),
   ),
+  feedback: give("feedback", "r.rating, r.body, r.page, r.created_at", account),
   feeLine: give(
     "listingOrderLines",
     "r.order_id, r.place_id, r.days, r.sponsored, r.only_extra, r.total_paise",

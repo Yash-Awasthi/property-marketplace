@@ -7,8 +7,18 @@ const hashes = (policy: string, rule: string) =>
     ? "'unsafe-inline'"
     : (new RegExp(`(?:^|;)\\s*${rule} ([^;]*)`).exec(policy)?.[1]?.match(/'sha\d+-[^']+'/g) ?? []).join(" ");
 
-export const onRequest = defineMiddleware(async (_context, next) => {
-  const answer = await next();
+/** Set while the site is worked on: every page then says so, and the API answers for itself. */
+const CLOSED = process.env.MAINTENANCE === "on";
+
+export const onRequest = defineMiddleware(async ({ url }, next) => {
+  const page = CLOSED && /^\/(en|hi)?(\/|$)/.test(url.pathname);
+  let answer = await (page ? next(`/${url.pathname.startsWith("/hi") ? "hi" : "en"}/back-soon`) : next());
+  const told = Number(answer.headers.get("x-page-status"));
+  if (told) {
+    answer = new Response(answer.body, { status: told, headers: answer.headers });
+    answer.headers.delete("x-page-status");
+    if (told === 503 || told === 429) answer.headers.set("retry-after", told === 503 ? "300" : "60");
+  }
   const { headers } = answer;
   if (!headers.get("content-type")?.startsWith("text/html")) return answer;
   const own = headers.get("content-security-policy") ?? "";
