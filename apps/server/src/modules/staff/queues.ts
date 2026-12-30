@@ -512,6 +512,36 @@ const QUEUES: Record<string, Queue> = {
           keyOf("campaign.id").as("key"),
         ]),
   },
+  // Sellers whose paid days end soon or ended lately, the first end first.
+  "fee-calls": {
+    roles: ["support"],
+    rows: (trx) =>
+      trx
+        .selectFrom("feePlace")
+        .innerJoin("account", "account.id", "feePlace.accountId")
+        .innerJoin("offer", "offer.id", "feePlace.offerId")
+        .innerJoin("property", "property.id", "offer.propertyId")
+        .where("feePlace.endedAt", "is", null)
+        .where("feePlace.stoppedAt", "is", null)
+        .where("feePlace.calledAt", "is", null)
+        .where("offer.status", "in", ["checking", "live", "paused"])
+        .where(
+          sql<boolean>`fee_place.paid_until between now() - interval '30 days' and now() + interval '10 days' and fee_start() is not null`,
+        )
+        .select([
+          "feePlace.id",
+          "feePlace.accountId",
+          "account.displayName as person",
+          "property.typedAddress",
+          "feePlace.sponsored",
+          "feePlace.paidUntil",
+          "feePlace.paidUntil as since",
+          "feePlace.id as caseId",
+          first.as("rank"),
+          sql<Date>`fee_place.paid_until`.as("due"),
+          keyOf("feePlace.id").as("key"),
+        ]),
+  },
   businesses: {
     roles: ["admin"],
     rows: (trx) =>

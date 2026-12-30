@@ -48,6 +48,15 @@ We may warn, limit, hide, remove or close an account in proportion to the harm. 
 
 The service is free now. We will give at least [30] days' notice before introducing any charge for an existing feature. You will never be charged without agreeing to the full price, tax, renewal and refund terms shown first.
 
+If a fee for listings begins, these terms hold for it:
+
+- A public listing needs a paid place for 30 days. The days begin when the listing goes live. If it is never shown, all the money goes back.
+- Within 48 hours of a payment you can end the place for a full refund, once for each property.
+- After the last paid day the listing stays for 3 days. Then it is hidden, not deleted, until you pay. Nothing renews by itself.
+- Days on which we hide the listing for a check are added.
+- After a sale or letting the place can take another listing. Otherwise it can change its listing twice in 30 days.
+- A sponsored place adds a fixed price. What an advertiser of a local business does not use of a budget goes back.
+
 ## 8. Your content
 
 You keep ownership. You allow us to store, resize, translate and show it to run the service while your offer is active. We may keep limited copies for legal duties, disputes and price history as explained in the privacy notice.

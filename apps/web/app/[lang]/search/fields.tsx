@@ -396,6 +396,33 @@ export function Order({ shown: { lang, chosen, faults, sorts } }: Props) {
   );
 }
 
+/** Paid for or picked, always labelled. The order of everything below is the same without them. */
+export function Top({ shown: { lang, reply, rent } }: Props) {
+  const t = pick(lang);
+  if (!reply?.top.length) return null;
+  return (
+    <section className={styles.results} aria-label={t("Sponsored and suggested", "प्रायोजित और सुझाए गए")}>
+      {reply.top.map((item) => {
+        const paid = item.label === "sponsored";
+        return (
+          <div key={item.id}>
+            <PropertyCard
+              {...cardOf(lang, item, rent)}
+              mark={paid ? t("Sponsored", "प्रायोजित") : t("Suggested", "सुझाया गया")}
+            />
+            <p className={styles.note}>
+              {paid
+                ? t(`${item.seller} pays to stand here.`, `यहाँ दिखने के पैसे ${item.seller} देते हैं।`)
+                : t("Picked by our staff, not paid for.", "हमारे कर्मचारियों ने चुना है, इसके पैसे नहीं लिए गए।")}{" "}
+              <a href={`/${lang}/legal/ranking`}>{t("How this works", "यह कैसे काम करता है")}</a>
+            </p>
+          </div>
+        );
+      })}
+    </section>
+  );
+}
+
 export function Results({ shown: { lang, reply, rent } }: Props) {
   const t = pick(lang);
   return (

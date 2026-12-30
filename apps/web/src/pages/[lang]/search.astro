@@ -11,13 +11,13 @@ import {
   Order,
   PlaceNotes,
   Results,
+  Top,
   Words,
 } from "@/app/[lang]/search/fields";
 import { SaveSearch, SearchMap } from "@/app/[lang]/search/parts";
 import { FilterToggle, KeptLink } from "@/app/[lang]/search/plain";
 import { about, searchOf } from "@/app/[lang]/search/read";
 import styles from "@/app/[lang]/search/search.module.css";
-import { AdvertLine } from "@/components/advert";
 import { type LocalAdvert, LocalAdverts } from "@/components/local-adverts";
 import ui from "@/components/ui.module.css";
 import { none, queryOf, reader } from "@/lib/server-api";
@@ -135,7 +135,7 @@ const refused = Object.keys(unfielded).filter((key) => faults[key]);
           />
         </div>
         <div>
-          {reply.advert && <AdvertLine lang={lang} advert={reply.advert} rent={rent} />}
+          <Top shown={shown} />
           <Results shown={shown} />
           <nav class={`${ui.row} ${ui.between}`} aria-label={t("More results", "और नतीजे")}>
             {after > 0 ? (

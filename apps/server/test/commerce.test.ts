@@ -32,14 +32,6 @@ test("while the service is free no payment can be started", async () => {
     refundTerms: "Full refund if a check takes more than 48 hours.",
   });
   expect((await person.post("/subscriptions", { planId: plan.body.id })).body.code).toBe("SWITCHED_OFF");
-  const campaign = {
-    offerId: plan.body.id,
-    localities: [plan.body.id],
-    budgetPaise: 100_00,
-    startsAt: new Date(Date.now() + 86_400_000).toISOString(),
-    endsAt: new Date(Date.now() + 9 * 86_400_000).toISOString(),
-  };
-  expect((await person.post("/campaigns", campaign)).body.code).toBe("SWITCHED_OFF");
 });
 
 test("when fees are on, a payment counts once and a missed promise is refunded without asking", async () => {
@@ -146,36 +138,4 @@ test("a promise waits while the owner has to answer, and one refund that fails s
   expect(await refunds(other.paymentId)).toBe(0);
   await clock.refundBrokenPromises(make.worker);
   expect(await refunds(other.paymentId)).toBe(1);
-});
-
-const BROWSER = { "user-agent": "Mozilla/5.0 (Linux; Android 14)" };
-
-test("an advert is labelled, kept apart from results and never spends more than its budget", async () => {
-  await admin.put("/staff/features/advertising", { enabled: true, reason: "Testing adverts" });
-  const [reviewer] = await make.reviewers();
-  const broker = await t.signIn("Advertiser");
-  const { offerId, propertyId } = await make.live(broker, { property: await make.home(await make.spot("Saddu")) });
-  const { id: localityId } = await make.place("Saddu");
-  const made = await broker.post("/campaigns", {
-    offerId,
-    localities: [localityId],
-    budgetPaise: 100_00,
-    startsAt: new Date(Date.now() - 1000).toISOString(),
-    endsAt: new Date(Date.now() + 86_400_000).toISOString(),
-  });
-  await t.owner.query("update campaign set status = 'checking', budget_paise = 30 where id = $1", [made.body.id]);
-  await reviewer.post(`/staff/campaigns/${made.body.id}/decision`, { approve: true, reason: "Advert is honest" });
-  const look = async () => (await t.client().get(`/search?locality=${localityId}`)).body;
-  const [page] = await Promise.all(Array.from({ length: 8 }, look));
-  expect(page.advert).toMatchObject({ propertyId, label: "advert", advertiser: "Advertiser", why: "place" });
-  expect(page.total).toBe(1);
-  // Eight people at once, and money for three.
-  const people = await Promise.all(Array.from({ length: 8 }, (_, i) => t.signIn(`Onlooker ${i}`)));
-  const told = await Promise.all(
-    people.map((who) => who.post(`/adverts/${made.body.id}/seen`, { token: page.advert.token }, BROWSER)),
-  );
-  expect(told.every((reply) => reply.status === 204)).toBe(true);
-  expect((await look()).advert).toBeNull();
-  const { rows } = await t.owner.query("select spent_paise::int as spent from campaign where id = $1", [made.body.id]);
-  expect(rows[0].spent).toBe(30);
 });

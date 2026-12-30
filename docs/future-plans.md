@@ -71,76 +71,19 @@ Built: messages that are held, the reasons, the review, and the language model, 
 
 ## 7. Listing fees
 
-Built today: plans, invoices, tax and refunds for an account. They do not control any listing, and no payment company is connected.
+Built and switched off: the price table, the first day with its notice, places that pass from one listing to another, one day of renewal for all places of a seller, reminders, the call list, hiding after three days, refunds, and the adapter for Razorpay ([08](08-screens.md), [20](20-data-suppliers.md)). The prices of the plan (₹199 for the first listing, down to ₹100 from the 51st, ₹100 more for a sponsored one) are what the form for a new price suggests. What is left:
 
-- An administrator keeps a price table by city, type, sale or rent, and price band. A city can be free while another pays, so that a new city can fill first. It starts with ₹199 a month plus GST for one listing and the lower prices for many below. The full price with tax is shown before payment.
-- The client's switch turns fees on, with a date at least 30 days ahead, because the terms promise that notice. Everyone gets the notice at once, and until the date nothing is charged, so no listing disappears at once. When the switch is turned off again, debits stop and paid periods run to their end. Nobody is charged without agreeing to it first.
-- A paid period is 30 days. The listing shows its last day to the seller and to staff.
-- Payment is by UPI AutoPay or by hand. Recurring payments reportedly need [notice 24 hours before each debit](https://paymentsecuritypros.com/rbi-e-mandate-framework-2026/) and allow up to ₹15,000 without a PIN.
-- The seller is reminded 10, 3 and 1 days before the end. Staff see the same listings as a call list, sorted by expiry.
-- After a failed payment the listing stays for 3 days (start), then it is hidden, not deleted. Paying brings it back. When it is paid within those days, the new period starts at the end of the old one, so the days are never free.
-- Within 48 hours of a debit the seller can take the listing down for a full refund. The place then ends too. This works once for one property and seller, or a listing could stay free for ever.
-- The first paid period starts when the listing goes live, not when it is paid. If it is refused, the whole fee goes back.
-- Each seller pays for the own offer. An owner and a broker on one property are two listings. An owner who only controls the property pays nothing.
-- A hidden listing is never debited. A seller who did not confirm availability gets no new debit, but the days already paid run on.
-- Automatic payment is agreed up to a highest sum that the seller sees. When more places would go above it, the seller agrees again, because the bank would refuse the debit.
-- Days on which the listing was hidden through no fault of the seller are added to the period. This covers a fault of the site, a check that ended well, and a freeze by a claim that was refused. A sponsored listing also gets back the extra price for those days. Money left in an advert budget is paid back when the advertiser stops.
-- GST is added only once the business is registered for it. Services reportedly need registration [above ₹20 lakh of turnover a year](https://razorpay.com/learn/gst-registration-limits/). An accountant confirms this and the rate.
-- Cancelling takes no more steps than buying.
-- Monthly payment does not replace the question whether the property is still available. That question also stays free of charge.
-
-Razorpay and Cashfree both fit. The choice follows written quotes, because published fees disagree.
-
-### Price for many listings
-
-Each listing has a price by its place in the count, so one more listing never makes the total lower. No listing costs less than ₹100.
-
-| Listings of one seller | Price of each, a month |
-| --- | --- |
-| The first | ₹199 |
-| 2nd to 5th | ₹125 |
-| 6th to 20th | ₹115 |
-| 21st to 50th | ₹110 |
-| From the 51st | ₹100 |
-
-| Count | Total a month, before GST | Average |
-| --- | --- | --- |
-| 1 | ₹199 | ₹199 |
-| 5 | ₹699 | ₹140 |
-| 10 | ₹1,274 | ₹127 |
-| 20 | ₹2,424 | ₹121 |
-| 50 | ₹5,724 | ₹114 |
-| 100 | ₹10,724 | ₹107 |
-
-- The seller pays for places, not for fixed listings. When a flat is sold, another takes its place without a new charge, after approval. Apart from sold and let, a place changes its listing at most twice in a period (start), or one place would serve many listings in turn.
-- All places of a seller renew on one day. A place added in between costs the share of the days that are left.
-- The count is by seller or office, in any society. The price table can change it for each city.
-- Sponsored costs ₹100 more for each listing and has no discount.
-- For many homes in one society the seller enters the society once and uploads a table of the units, with a test run as today. One proof can cover them all if it names them all. Every unit still needs its own number, price and at least one own photo, and a reviewer approves the group on one page.
-- The lowest prices never buy a higher place in the results.
+- **Automatic payment.** Today a seller pays by hand and is reminded. UPI AutoPay needs a contract. Recurring payments reportedly need [notice 24 hours before each debit](https://paymentsecuritypros.com/rbi-e-mandate-framework-2026/) and allow up to ₹15,000 without a PIN. The seller agrees to a highest sum. When more places would go above it, the seller agrees again. A hidden listing and one whose availability was not confirmed are never debited.
+- **A whole society at once.** The seller enters the society once and uploads a table of the units, with a test run as in the present import. One proof can cover them all if it names them all. Every unit still needs its own number, price and at least one own photo, and a reviewer approves the group on one page. Today each unit is a row of the import and is approved alone.
+- **The old plans.** Plans for an account stay in the code, switched off, so that their bills can be read. They are removed once no bill needs them.
+- **Before the first day:** GST is added only when the tax number is set. Services reportedly need registration [above ₹20 lakh of turnover a year](https://razorpay.com/learn/gst-registration-limits/). An accountant confirms this and the rate. A lawyer reads the new terms.
 
 ## 8. Sponsored places
 
-- A sponsored listing costs ₹299 a month plus GST (start), about 50% more than an ordinary one.
-- A sponsored listing must match every filter of the search, and its property must lie in the searched place or within the chosen distance.
-- At most three on a result page, taking turns when more have paid.
-- They carry the label "Sponsored". "Suggested" is only for places that nobody paid for.
-- The order of all other results does not change.
-- A sponsored property is not repeated among the ordinary results of the same page.
-- The card shows the seller who paid, with that seller's price and role. The property page keeps its order, with the owner first. A broker is told this before paying.
-- Two sellers who sponsor one property take turns in one place.
-- Only an approved listing without an open flag can be sponsored. While it is flagged or hidden, the days do not count.
-- The seller sees before paying how many others share the places in that area. When each would show on fewer than one in five searches (start), no more are sold there.
+Built: at most three labelled places above the results, sponsored ones first and then those that an administrator suggested, with a limit of 15 of one kind in a city, so that each shows on at least one search in five. The ranking policy and the terms are changed. What is left:
 
-**"Suggested" by the client.** An administrator can pick live listings by hand. They use the same three top places, after the paid ones, so there are never more than three. Each pick has a reason that is recorded, and ends after 30 days (start). It is never sold, in money or otherwise: a listing for which anything was given is "Sponsored".
-
-| ID | Requirement | Acceptance test |
-| --- | --- | --- |
-| P-SPO-1 | Filters also hold for paid places | Given a search for 3 bedrooms, then no sponsored flat with 2 appears |
-| P-SPO-2 | At most three, always labelled | Given two that paid and two suggested, then both paid ones and one suggested are on top, each with its label |
-| P-SPO-3 | Payment changes nothing else | Given the same search with and without sponsored listings, then the ordinary order is the same |
-
-**Texts that change with this.** The site says today that nobody can pay to be higher. The property page, the box with similar properties, the page about plans, the ranking policy, the terms and R-SEL-4 are rewritten in the same change, in both languages. The present adverts for a property, billed by view and switched off, are replaced by sponsored places. Two ways to pay for the same thing would confuse.
+- The limit counts sellers, not searches. Once there are figures, each seller sees how often the listing really stood above.
+- The seller who sponsors is named on the card. The property page keeps its order, with the owner first. Brokers are told this in the terms, not yet on the page where they pay.
 
 ## 9. Local adverts
 
@@ -343,7 +286,7 @@ Each step ends with tests, and the site runs after every step.
 3. Message checks: built, except for the test on real messages (section 6).
 4. Capture on the spot, review page, false photo flow: built.
 5. Advertisers and local adverts: built. What is left stands in section 9.
-6. Listing fees, prices for many listings, upload of a whole society, reminders, sponsored places, payment company. Switched off until the client starts charging.
+6. Listing fees, prices for many listings, reminders, sponsored places, payment company: built and switched off. What is left stands in sections 7 and 8.
 7. Navigation, home page, error pages, feedback, less JavaScript.
 8. WhatsApp codes, containers, Grafana boards, load test, security review, prototype, then launch.
 
@@ -358,11 +301,9 @@ These are needed for the plan and are not in question. Each is built in the step
 | M-1 | Places: official states, districts, tehsils, villages and wards, with the 25 Raipur places kept | 1 |
 | M-2 | Areas learned from listings, corrected sound keys worked out again for all names, H3 cells for all pins | 1 |
 | M-3 | Map supplier: Google Maps beside Mappls, chosen by a setting | 1 |
-| M-9 | Paid places for each listing, price table, renewals. Present plans and invoices stay readable | 6 |
 | M-10 | Feedback | 7 |
 | M-11 | WhatsApp as a way to send codes, containers, Grafana | 8 |
 | M-12 | Every use of a locality moved to an official place and an optional learned area, by the table in section 10 | 1 |
-| M-15 | Sponsored places and suggested picks. The property adverts of today are switched off, their bills stay readable | 6 |
 
 ### Trials, each in its own branch
 

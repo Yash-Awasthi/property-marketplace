@@ -1,0 +1,355 @@
+import { afterAll, beforeAll, expect, test } from "vitest";
+import { runFees } from "../src/clock/fees.ts";
+import { priceAt } from "../src/fees.ts";
+import { company, standIn, useCompany } from "../src/payment-company.ts";
+import { settlePayment } from "../src/payments.ts";
+import { switches } from "../src/settings.ts";
+import { type Client, startTest, type Test } from "./help.ts";
+import { maker } from "./make.ts";
+
+let t: Test;
+let make: ReturnType<typeof maker>;
+let admin: Client;
+const before = { company: company(), payments: switches.payments };
+
+const TIERS = [
+  { from: 1, paise: 199_00 },
+  { from: 2, paise: 125_00 },
+  { from: 6, paise: 115_00 },
+  { from: 21, paise: 110_00 },
+  { from: 51, paise: 100_00 },
+];
+const DAY = 86_400_000;
+const rows = async (text: string, values: unknown[] = []) => (await t.owner.query(text, values)).rows;
+const row = async (text: string, values: unknown[] = []) => (await rows(text, values))[0];
+const status = async (offerId: string) =>
+  row("select status, closed_reason as reason from offer where id = $1", [offerId]);
+const live = async (seller: Client & { id: string }, spot = "Saddu") =>
+  make.live(seller, { property: await make.home(await make.spot(spot)) });
+let reference = 0;
+const pay = (paymentId: string, amountPaise: number) =>
+  make.worker
+    .transaction()
+    .execute((trx) => settlePayment(trx, paymentId, { paid: true, reference: `fee-${++reference}`, amountPaise }));
+type Wish = { offerId?: string; placeId?: string; sponsored?: boolean; onlyExtra?: boolean };
+async function buy(who: Client, wishes: Wish[]) {
+  const { total } = (await who.post("/me/places/quote", { wishes })).body;
+  const made = await who.post("/me/places/orders", { wishes, total });
+  expect(made.status).toBe(201);
+  await pay(made.body.payment.id, total);
+  return made.body;
+}
+const placeOf = async (who: Client, offerId: string) =>
+  (await who.get("/me/places")).body.places.find((one: { offerId: string }) => one.offerId === offerId);
+const begin = (days: number) =>
+  t.owner.query(
+    "update product_setting set enabled = true, starts_at = now() - make_interval(days => $1) where name = 'listing_fee'",
+    [days],
+  );
+const off = () => t.owner.query("update product_setting set enabled = false where name = 'listing_fee'");
+
+beforeAll(async () => {
+  t = await startTest();
+  make = maker(t);
+  admin = await make.staffMember("admin");
+  useCompany(standIn());
+  switches.payments = true;
+});
+afterAll(async () => {
+  useCompany(before.company);
+  switches.payments = before.payments;
+  await make.stop();
+  await t.stop();
+});
+
+test("one more listing never makes the total lower", () => {
+  expect(priceAt(TIERS, 1)).toBe(199_00);
+  expect(priceAt(TIERS, 5)).toBe(125_00);
+  let total = 0;
+  const totals = Array.from({ length: 100 }, (_, at) => (total += priceAt(TIERS, at + 1)));
+  expect([1, 5, 10, 20, 50, 100].map((n) => totals[n - 1])).toEqual([
+    199_00, 699_00, 1_274_00, 2_424_00, 5_724_00, 10_724_00,
+  ]);
+});
+
+test("a price is checked, and the fee begins only after the promised notice", async () => {
+  const add = (tiers: object[]) =>
+    admin.post("/staff/listing-prices", { tiers, sponsoredPaise: 100_00, reason: "The first prices" });
+  expect((await add([{ from: 2, paise: 199_00 }])).status).toBe(400);
+  expect((await add([{ from: 1, paise: 50_00 }])).status).toBe(400);
+  expect(
+    (
+      await add([
+        { from: 1, paise: 100_00 },
+        { from: 2, paise: 199_00 },
+      ])
+    ).status,
+  ).toBe(400);
+  expect((await add(TIERS)).status).toBe(201);
+  const start = (days: number | null) =>
+    admin.put("/staff/listing-fee", {
+      startsAt: days === null ? null : new Date(Date.now() + days * DAY).toISOString(),
+      reason: "The client starts to charge",
+    });
+  expect((await start(29)).status).toBe(400);
+  switches.payments = false;
+  expect((await start(31)).body.code).toBe("SWITCHED_OFF");
+  switches.payments = true;
+  expect((await start(31)).status).toBe(200);
+
+  const seller = await t.signIn("Told in time");
+  const { offerId } = await live(seller);
+  await runFees(make.worker);
+  await runFees(make.worker);
+  const told = await rows(
+    "select 1 from notification where account_id = $1 and template = 'fee_begins' and channel = 'site'",
+    [seller.id],
+  );
+  expect(told).toHaveLength(1);
+  expect((await status(offerId)).status).toBe("live");
+  const shown = (await t.client().get("/listing-prices")).body;
+  expect(shown.items).toHaveLength(1);
+  expect(Date.parse(shown.start)).toBeGreaterThan(Date.now() + 30 * DAY);
+  await start(null);
+});
+
+test("a listing without a paid place is hidden after the days of grace, and comes back when it is paid", async () => {
+  await off();
+  const seller = await t.signIn("Pays late");
+  const { offerId } = await live(seller);
+  await begin(2);
+  await runFees(make.worker);
+  expect((await status(offerId)).status).toBe("live");
+  await begin(4);
+  await runFees(make.worker);
+  expect(await status(offerId)).toEqual({ status: "paused", reason: "unpaid" });
+  // Saying that it is still there does not show it for nothing.
+  await seller.post(`/offers/${offerId}/confirm-availability`);
+  expect((await status(offerId)).reason).toBe("unpaid");
+
+  const quoted = (await seller.post("/me/places/quote", { wishes: [{ offerId }] })).body;
+  expect(quoted).toMatchObject({ total: 199_00, taxPercent: 0, lines: [{ days: 30, paise: 199_00 }] });
+  expect((await seller.post("/me/places/orders", { wishes: [{ offerId }], total: 1_00 })).body.code).toBe(
+    "PRICE_CHANGED",
+  );
+  await buy(seller, [{ offerId }]);
+  expect((await status(offerId)).status).toBe("live");
+  const place = await placeOf(seller, offerId);
+  expect(Math.round((Date.parse(place.paidUntil) - Date.now()) / DAY)).toBe(30);
+  // A second notice of the same payment adds nothing.
+  await runFees(make.worker);
+  expect((await status(offerId)).status).toBe("live");
+});
+
+test("the switch off shows again what waited for money", async () => {
+  await off();
+  const seller = await t.signIn("Waits for the switch");
+  const { offerId } = await live(seller);
+  await begin(9);
+  await runFees(make.worker);
+  expect((await status(offerId)).status).toBe("paused");
+  await off();
+  await runFees(make.worker);
+  expect((await status(offerId)).status).toBe("live");
+});
+
+test("all places end on one day, the price falls with the count, and a renewal follows the old days", async () => {
+  await off();
+  const seller = await t.signIn("Many flats");
+  const [a, b] = [await live(seller), await live(seller)];
+  await begin(4);
+  await buy(seller, [{ offerId: a.offerId }]);
+  await t.owner.query("update fee_place set paid_until = now() + interval '20 days' where offer_id = $1", [a.offerId]);
+  const second = (await seller.post("/me/places/quote", { wishes: [{ offerId: b.offerId }] })).body;
+  expect(second.lines[0]).toMatchObject({ days: 20, paise: Math.round((125_00 * 20) / 30) });
+  // So few days are not worth a payment of their own.
+  await t.owner.query("update fee_place set paid_until = now() + interval '4 days' where offer_id = $1", [a.offerId]);
+  expect((await seller.post("/me/places/quote", { wishes: [{ offerId: b.offerId }] })).body.lines[0].days).toBe(34);
+  await buy(seller, [{ offerId: b.offerId }]);
+  const [pa, pb] = [await placeOf(seller, a.offerId), await placeOf(seller, b.offerId)];
+  const renewed = (await seller.post("/me/places/quote", { wishes: [{ placeId: pa.id }] })).body;
+  expect(renewed.lines[0].days).toBe(30);
+  await buy(seller, [{ placeId: pa.id }]);
+  const after = await placeOf(seller, a.offerId);
+  expect(Math.abs(Date.parse(after.paidUntil) - Date.parse(pb.paidUntil))).toBeLessThan(DAY);
+});
+
+test("the days stand still while a check hides the listing, and run on when its seller does not confirm", async () => {
+  await off();
+  const seller = await t.signIn("Hidden seller");
+  const { offerId } = await live(seller);
+  await begin(4);
+  await buy(seller, [{ offerId }]);
+  const until = async () =>
+    Date.parse((await row("select paid_until from fee_place where offer_id = $1", [offerId])).paid_until);
+  const first = await until();
+  await t.owner.query("update offer set status = 'checking', closed_reason = 'media' where id = $1", [offerId]);
+  await t.owner.query("update fee_place set stopped_at = stopped_at - interval '5 days' where offer_id = $1", [
+    offerId,
+  ]);
+  await t.owner.query("update offer set status = 'live', closed_reason = null where id = $1", [offerId]);
+  expect(Math.round(((await until()) - first) / DAY)).toBe(5);
+  await t.owner.query("update offer set status = 'paused', closed_reason = 'not_confirmed' where id = $1", [offerId]);
+  expect((await row("select stopped_at from fee_place where offer_id = $1", [offerId])).stopped_at).toBeNull();
+  await t.owner.query("update offer set status = 'live', closed_reason = null where id = $1", [offerId]);
+  // A question about who owns it stops new contact, so these days are given back as well.
+  const { property_id: propertyId } = await row("select property_id from offer where id = $1", [offerId]);
+  await t.owner.query("update property set status = 'frozen' where id = $1", [propertyId]);
+  await t.owner.query("update fee_place set stopped_at = stopped_at - interval '3 days' where offer_id = $1", [
+    offerId,
+  ]);
+  await t.owner.query("update property set status = 'open' where id = $1", [propertyId]);
+  expect(Math.round(((await until()) - first) / DAY)).toBe(8);
+});
+
+test("after a sale the place takes the next listing by itself, and else changes twice in a period", async () => {
+  await off();
+  const seller = await t.signIn("Sells one");
+  const [a, b, c, d] = [await live(seller), await live(seller), await live(seller), await live(seller)];
+  await begin(4);
+  await buy(seller, [{ offerId: a.offerId }]);
+  await runFees(make.worker);
+  expect((await status(b.offerId)).reason).toBe("unpaid");
+  const place = await placeOf(seller, a.offerId);
+  const move = (offerId: string) => seller.put(`/me/places/${place.id}/listing`, { offerId });
+  expect((await move(b.offerId)).status).toBe(204);
+  expect((await status(a.offerId)).reason).toBe("unpaid");
+  expect((await status(b.offerId)).status).toBe("live");
+  expect((await move(c.offerId)).status).toBe(204);
+  expect((await move(d.offerId)).body.code).toBe("ONLY_ONCE");
+  await seller.post(`/offers/${c.offerId}/close`, { reason: "withdrawn" });
+  await seller.post(`/offers/${d.offerId}/confirm-availability`);
+  expect((await status(d.offerId)).status).toBe("live");
+  expect((await placeOf(seller, d.offerId)).id).toBe(place.id);
+});
+
+test("within two days the money goes back once for a property, and the listing leaves the site", async () => {
+  await off();
+  const seller = await t.signIn("Changes the mind");
+  const { offerId } = await live(seller);
+  await begin(4);
+  await buy(seller, [{ offerId }]);
+  const place = await placeOf(seller, offerId);
+  expect(place.canEnd).toBe(true);
+  expect((await (await t.signIn("Not theirs")).delete(`/me/places/${place.id}`)).status).toBe(404);
+  expect((await seller.delete(`/me/places/${place.id}`)).body).toEqual({ refundPaise: 199_00 });
+  expect((await status(offerId)).reason).toBe("unpaid");
+  expect((await seller.delete(`/me/places/${place.id}`)).status).toBe(404);
+  await buy(seller, [{ offerId }]);
+  const again = await placeOf(seller, offerId);
+  expect(again.canEnd).toBe(false);
+  expect((await seller.delete(`/me/places/${again.id}`)).body.code).toBe("ONLY_ONCE");
+});
+
+test("money for an order that another one replaced goes back, and an old one is not paid twice", async () => {
+  await off();
+  const seller = await t.signIn("Orders twice");
+  const { offerId } = await live(seller);
+  await begin(4);
+  const ask = async (sponsored: boolean) => {
+    const wishes = [{ offerId, sponsored }];
+    const { total } = (await seller.post("/me/places/quote", { wishes })).body;
+    return (await seller.post("/me/places/orders", { wishes, total })).body;
+  };
+  const [first, second] = [await ask(false), await ask(true)];
+  expect(second.total).toBe(299_00);
+  await pay(first.payment.id, first.total);
+  expect(await rows("select amount_paise::int as paise from refund where payment_id = $1", [first.payment.id])).toEqual(
+    [{ paise: 199_00 }],
+  );
+  expect(await placeOf(seller, offerId)).toBeUndefined();
+  await pay(second.payment.id, second.total);
+  expect(await placeOf(seller, offerId)).toMatchObject({ sponsored: true });
+});
+
+test("a city can be free while the others pay", async () => {
+  await off();
+  const seller = await t.signIn("Free city");
+  const { offerId } = await live(seller);
+  await begin(4);
+  const { parent } = await row(
+    "select l.parent_id as parent from offer o join property p on p.id = o.property_id join locality l on l.id = p.locality_id where o.id = $1",
+    [offerId],
+  );
+  const free = await admin.post("/staff/listing-prices", {
+    cityId: parent,
+    tiers: [{ from: 1, paise: 0 }],
+    sponsoredPaise: 0,
+    reason: "Fills first",
+  });
+  expect(free.status).toBe(201);
+  await runFees(make.worker);
+  expect((await status(offerId)).status).toBe("live");
+  expect((await seller.post("/me/places/quote", { wishes: [{ offerId }] })).status).toBe(404);
+  await admin.post(`/staff/listing-prices/${free.body.id}/end`, { reason: "The city is full now" });
+  await runFees(make.worker);
+  expect((await status(offerId)).status).toBe("paused");
+});
+
+test("sponsored and suggested listings stand above the results, labelled, and change nothing else", async () => {
+  await off();
+  const place = await make.place("Kota");
+  const search = async (query = "") => (await t.client().get(`/search?locality=${place.id}${query}`)).body;
+  const sellers = [];
+  for (const name of ["Pays for the top", "Is suggested", "Ordinary"]) {
+    const seller = await t.signIn(name);
+    sellers.push({ seller, ...(await live(seller, "Kota")) });
+  }
+  const [paid, picked, plain] = sellers as [(typeof sellers)[0], (typeof sellers)[0], (typeof sellers)[0]];
+  await begin(1);
+  const without = await search();
+  expect(without.top).toEqual([]);
+  await buy(paid.seller, [{ offerId: paid.offerId, sponsored: true }]);
+  const pick = { propertyId: picked.propertyId, reason: "A good example of photos" };
+  expect((await admin.post("/staff/suggested", pick)).status).toBe(201);
+  expect((await admin.post("/staff/suggested", pick)).status).toBe(404);
+
+  const page = await search();
+  expect(page.top.map((one: { id: string; label: string }) => [one.id, one.label])).toEqual([
+    [paid.propertyId, "sponsored"],
+    [picked.propertyId, "suggested"],
+  ]);
+  expect(page.top[0]).toMatchObject({ seller: "Pays for the top", sellerRole: "owner" });
+  expect(page.items.map((one: { id: string }) => one.id)).toEqual([plain.propertyId]);
+  expect(page.total).toBe(3);
+  // The order of the others is the one without any payment.
+  const order = without.items.map((one: { id: string }) => one.id).filter((id: string) => id === plain.propertyId);
+  expect(page.items.map((one: { id: string }) => one.id)).toEqual(order);
+  expect((await search("&type=farmland")).top).toEqual([]);
+  expect(
+    (await search(`&maxPrice=${page.top[0].low - 1}`)).top.every((one: { id: string }) => one.id !== paid.propertyId),
+  ).toBe(true);
+  // An open question takes it down from there at once.
+  await t.owner.query(
+    "insert into fraud_signal (offer_id, account_id, kind, fingerprint) select id, seller_id, 'odd_price', 'test' from offer where id = $1",
+    [paid.offerId],
+  );
+  expect((await search()).top.map((one: { id: string }) => one.id)).toEqual([picked.propertyId]);
+  const [{ id }] = (await admin.get("/staff/listing-prices")).body.picks;
+  expect((await admin.delete(`/staff/suggested/${id}`)).status).toBe(204);
+  expect((await search()).top).toEqual([]);
+});
+
+test("support sees whose days end soon, and calls each once", async () => {
+  await off();
+  const seller = await t.signIn("To be called");
+  const { offerId } = await live(seller);
+  await begin(4);
+  await buy(seller, [{ offerId }]);
+  await t.owner.query("update fee_place set paid_until = now() + interval '2 days' where offer_id = $1", [offerId]);
+  await runFees(make.worker);
+  const told = await rows(
+    "select data ->> 'days' as days from notification where account_id = $1 and template = 'fee_ends' and channel = 'site'",
+    [seller.id],
+  );
+  expect(told).toEqual([{ days: "3" }]);
+  const support = await make.staffMember("support");
+  const list = async () =>
+    (await support.get("/staff/queues/fee-calls")).body.items.filter(
+      (one: { person: string }) => one.person === "To be called",
+    );
+  const [waiting] = await list();
+  expect(waiting).toMatchObject({ person: "To be called", sponsored: false });
+  expect((await support.post(`/staff/fee-calls/${waiting.id}/called`, { reason: "Pays tomorrow" })).status).toBe(200);
+  expect(await list()).toEqual([]);
+});

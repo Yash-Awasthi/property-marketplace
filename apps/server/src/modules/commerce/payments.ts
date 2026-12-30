@@ -23,6 +23,7 @@ const TAX_STATES: Record<string, string> = Object.fromEntries(
 
 /** The order can still begin when its money arrives. */
 const stillWanted = sql<boolean>`not exists (select 1 from subscription s where s.id = payment.subscription_id and s.cancelled_at is not null)
+  and not exists (select 1 from fee_order f where f.id = payment.fee_order_id and f.cancelled_at is not null)
   and (payment.campaign_id is null or exists (select 1 from campaign c left join offer o on o.id = c.offer_id
     where c.id = payment.campaign_id and c.status = 'draft' and c.ends_at > now() and (c.business_id is not null or o.status = 'live')))`;
 
@@ -158,6 +159,7 @@ export function payments(app: FastifyInstance) {
       const raw = Buffer.isBuffer(request.body) ? request.body : Buffer.alloc(0);
       const news = readNotice(raw, request.headers);
       if (!news) throw new AppError("NOT_ALLOWED");
+      if (news === "other") return reply.status(200).send({ received: true });
       await asSystem(() =>
         db.transaction().execute(async (trx) => {
           const first = await trx

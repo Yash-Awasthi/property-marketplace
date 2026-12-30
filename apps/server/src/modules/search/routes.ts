@@ -3,8 +3,8 @@ import { z } from "zod";
 import { asSystem } from "../../acting.ts";
 import { type Db, type RawBuilder, sql } from "../../db.ts";
 import { AppError } from "../../errors.ts";
+import { topOffers } from "../../fees.ts";
 import { filtersOff, settings } from "../../settings.ts";
-import { advertFor } from "../commerce.ts";
 import { placesOf } from "../places.ts";
 import { facetCounts } from "./facets.ts";
 import { and, conditions, FACETS, type Filters, filters, number, source } from "./filters.ts";
@@ -77,6 +77,19 @@ async function noteMiss(db: Db, said: string, rest: string, city: string | undef
   );
 }
 
+/** The cards above the results, each with the price and name of the seller it stands for. */
+async function topOf(db: Db, input: Filters) {
+  const chosen = await topOffers(db, { from: source(), where: and(conditions(input)) });
+  if (!chosen.length) return [];
+  const cards = await search(db, input, chosen.length, 0, [
+    sql`s.property_id = any(${chosen.map((one) => one.propertyId)}::uuid[])`,
+  ]);
+  return chosen.flatMap(({ propertyId, pricePaise, ...one }) => {
+    const card = cards.find((found) => found.id === propertyId);
+    return card ? [{ ...card, ...one, low: pricePaise, high: pricePaise }] : [];
+  });
+}
+
 export function routes(app: FastifyInstance) {
   const { db } = app;
   const most = settings.searchMost;
@@ -91,11 +104,13 @@ export function routes(app: FastifyInstance) {
       .parse(request.query);
     const input = read(rest);
     const counted = count(db, input);
-    const [items, total, advert] = await Promise.all([
+    const [found, total, top] = await Promise.all([
       search(db, input, Math.min(take, most - after), after, [], counted),
       counted,
-      after === 0 ? advertFor(db, { from: source(), where: and(conditions(input)), localities: input.locality }) : null,
+      after === 0 ? topOf(db, input) : [],
     ]);
+    // Their order is the same with and without the places above, and nothing stands twice on a page.
+    const items = found.filter((item) => !top.some((one) => one.id === item.id));
     const more = total > most;
     return {
       items,
@@ -104,9 +119,9 @@ export function routes(app: FastifyInstance) {
       more,
       most,
       suggest: more ? (NARROWING.find((key) => input[key] === undefined) ?? null) : null,
-      next: after + items.length < Math.min(total, most) ? after + items.length : null,
-      // Kept apart from the results, never counted with them.
-      advert,
+      next: after + found.length < Math.min(total, most) ? after + found.length : null,
+      // Sponsored or suggested, kept apart from the results.
+      top,
       relax: total === 0 ? await whatToRelax(db, input) : null,
     };
   });

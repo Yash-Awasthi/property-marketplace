@@ -1,57 +1,17 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { asSystem } from "../../acting.ts";
-import { countAdvert, pickAdvert } from "../../advert-views.ts";
+import { countAdvert } from "../../advert-views.ts";
 import { audit } from "../../audit.ts";
-import { type Db, now, sql, type Trx } from "../../db.ts";
+import { sql } from "../../db.ts";
 import { AppError } from "../../errors.ts";
 import { change, idParam, limit, signedIn, staff } from "../../http.ts";
 import { addressOf } from "../../limits.ts";
-import { numberKey } from "../../names.ts";
 import { notify } from "../../notify.ts";
 import { refundUnused } from "../../payments.ts";
 import { settings } from "../../settings.ts";
 import { refuseClaimed } from "../staff.ts";
-import { isOn, needOn } from "./features.ts";
-
-/** One running advert for this search, or null. */
-export const advertFor = async (db: Db, matching: Parameters<typeof pickAdvert>[1]) =>
-  (await isOn(db, "advertising")) ? pickAdvert(db, matching) : null;
-
-/**
- * A registration that is valid now, of this project by its number: the seller's own or that of the office
- * the offer is for. Another project's does not count.
- */
-async function registrationOf(
-  trx: Trx,
-  accountId: string,
-  offer: { id: string; propertyId: string; organisationId: string | null },
-) {
-  const { rows } = await asSystem(() =>
-    sql<{ number: string }>`
-    select split_part(key, '|', 3) as number from property_identity
-      where property_id = ${offer.propertyId} and kind = 'rera_project'
-    union all select number from project_registration where offer_id = ${offer.id}`.execute(trx),
-  );
-  const numbers = new Set(rows.map((row) => numberKey(row.number)));
-  const passed = await asSystem(() =>
-    trx
-      .selectFrom("verification")
-      .where("kind", "=", "rera_project")
-      .where("result", "=", "passed")
-      .where((eb) => eb.or([eb("expiresAt", "is", null), eb("expiresAt", ">", now)]))
-      .where((eb) =>
-        eb.or([
-          eb.and([eb("accountId", "=", accountId), eb("organisationId", "is", null)]),
-          ...(offer.organisationId ? [eb("organisationId", "=", offer.organisationId)] : []),
-        ]),
-      )
-      .select(["id", "reference"])
-      .orderBy("expiresAt", (order) => order.desc().nullsFirst())
-      .execute(),
-  );
-  return passed.find((row) => row.reference && numbers.has(numberKey(row.reference)));
-}
+import { isOn } from "./features.ts";
 
 export function campaigns(app: FastifyInstance) {
   const { db } = app;
@@ -101,59 +61,6 @@ export function campaigns(app: FastifyInstance) {
     return { open: true, items, viewPaise: settings.adverts.viewPaise };
   });
 
-  app.post("/campaigns", async (request, reply) => {
-    const body = z
-      .object({
-        offerId: z.uuid(),
-        localities: z.array(z.uuid()).min(1).max(50),
-        budgetPaise: z.int().min(100_00),
-        /** The most for one day. */
-        dailyPaise: z.int().min(10_00).optional(),
-        startsAt: z.iso.datetime({ offset: true }),
-        endsAt: z.iso.datetime({ offset: true }),
-      })
-      .refine((value) => Date.parse(value.endsAt) > Date.parse(value.startsAt), "The end must be after the start")
-      .refine((value) => Date.parse(value.endsAt) > Date.now(), "The end must be in the future")
-      .parse(request.body);
-    await needOn(db, "advertising");
-    const saved = await change(request, async (trx, person) => {
-      const offer = await trx
-        .selectFrom("offer")
-        .innerJoin("property", "property.id", "offer.propertyId")
-        .where("offer.id", "=", body.offerId)
-        .where("offer.sellerId", "=", person.id)
-        .where("offer.status", "=", "live")
-        .select(["offer.id", "offer.propertyId", "offer.organisationId", "property.type"])
-        .executeTakeFirst();
-      if (!offer) throw new AppError("NOT_FOUND");
-      const rera = offer.type === "project" ? await registrationOf(trx, person.id, offer) : undefined;
-      if (offer.type === "project" && !rera) throw new AppError("RERA_NEEDED");
-      const campaign = await trx
-        .insertInto("campaign")
-        .values({
-          accountId: person.id,
-          offerId: offer.id,
-          isProject: offer.type === "project",
-          reraVerificationId: rera?.id ?? null,
-          area: JSON.stringify({ localities: body.localities }),
-          budgetPaise: body.budgetPaise,
-          dailyPaise: body.dailyPaise ?? null,
-          viewPaise: settings.adverts.viewPaise,
-          startsAt: body.startsAt,
-          endsAt: body.endsAt,
-        })
-        .returning(["id", "status"])
-        .executeTakeFirstOrThrow();
-      const payment = await trx
-        .insertInto("payment")
-        .values({ accountId: person.id, campaignId: campaign.id, amountPaise: body.budgetPaise })
-        .returning(["id", "amountPaise", "status"])
-        .executeTakeFirstOrThrow();
-      return { ...campaign, payment };
-    });
-    return reply.status(201).send(saved);
-  });
-
   app.patch("/campaigns/:id", async (request) => {
     const { id } = idParam.parse(request.params);
     const { status } = z.object({ status: z.enum(["running", "paused", "ended"]) }).parse(request.body);
@@ -164,26 +71,12 @@ export function campaigns(app: FastifyInstance) {
           : status === "paused"
             ? ["running"]
             : ["draft", "checking", "running", "paused"];
-      // A project runs again only with a registration that is valid now.
-      const project =
-        status === "running"
-          ? await trx
-              .selectFrom("campaign")
-              .innerJoin("offer", "offer.id", "campaign.offerId")
-              .where("campaign.id", "=", id)
-              .where("campaign.isProject", "=", true)
-              .select(["offer.id", "offer.propertyId", "offer.organisationId"])
-              .executeTakeFirst()
-          : undefined;
-      const rera = project ? await registrationOf(trx, person.id, project) : undefined;
-      if (project && !rera) throw new AppError("RERA_NEEDED");
       const row = await trx
         .updateTable("campaign")
-        .set({
-          status,
-          ...(status === "running" && { pausedReason: null, ...(rera && { reraVerificationId: rera.id }) }),
-        })
+        .set({ status, ...(status === "running" && { pausedReason: null }) })
         .where("id", "=", id)
+        // Adverts for a property are over: sponsored places took their part.
+        .$if(status === "running", (query) => query.where("businessId", "is not", null))
         .where("accountId", "=", person.id)
         .where("status", "in", from)
         .returning(["id", "status", "spentPaise"])

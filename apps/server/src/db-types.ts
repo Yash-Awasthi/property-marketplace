@@ -483,6 +483,57 @@ export interface Document {
   uploadedBytes: Generated<number>;
 }
 
+export interface FeeLine {
+  days: number;
+  onlyExtra: Generated<boolean>;
+  orderId: string;
+  placeId: string;
+  sponsored: boolean;
+  totalPaise: number;
+}
+
+export interface FeeOrder {
+  accountId: string;
+  begunAt: Timestamp | null;
+  cancelledAt: Timestamp | null;
+  createdAt: Generated<Timestamp>;
+  id: Generated<string>;
+  taxPercent: Numeric;
+  totalPaise: number;
+}
+
+export interface FeePlace {
+  accountId: string;
+  calledAt: Timestamp | null;
+  createdAt: Generated<Timestamp>;
+  daysWaiting: Generated<number>;
+  endedAt: Timestamp | null;
+  id: Generated<string>;
+  moves: Generated<number>;
+  offerId: string | null;
+  organisationId: string | null;
+  paidUntil: Timestamp | null;
+  priceId: string;
+  refundedProperty: string | null;
+  sponsored: Generated<boolean>;
+  startedAt: Timestamp | null;
+  stoppedAt: Timestamp | null;
+}
+
+export interface FeePrice {
+  activeFrom: Generated<Timestamp>;
+  activeTo: Timestamp | null;
+  addedBy: string;
+  cityId: string | null;
+  fromPaise: Generated<number>;
+  id: Generated<string>;
+  intent: OfferIntent | null;
+  sponsoredPaise: number;
+  tiers: Json;
+  toPaise: number | null;
+  type: PropertyType | null;
+}
+
 export interface FraudSignal {
   accountId: string;
   createdAt: Generated<Timestamp>;
@@ -1022,6 +1073,7 @@ export interface Payment {
   campaignId: string | null;
   createdAt: Generated<Timestamp>;
   failedReason: string | null;
+  feeOrderId: string | null;
   id: Generated<string>;
   invoiceNumber: string | null;
   orderReference: string | null;
@@ -1132,6 +1184,7 @@ export interface ProductSetting {
   changedBy: string | null;
   enabled: Generated<boolean>;
   name: string;
+  startsAt: Timestamp | null;
 }
 
 export interface Professional {
@@ -1638,6 +1691,15 @@ export interface Subscription {
   termsCopy: Json;
 }
 
+export interface SuggestedPick {
+  endsAt: Timestamp;
+  id: Generated<string>;
+  offerId: string;
+  pickedAt: Generated<Timestamp>;
+  pickedBy: string;
+  reason: string;
+}
+
 export interface SystemRun {
   details: Generated<Json>;
   error: string | null;
@@ -1762,6 +1824,10 @@ export interface DB {
   dataRequest: DataRequest;
   deal: Deal;
   document: Document;
+  feeLine: FeeLine;
+  feeOrder: FeeOrder;
+  feePlace: FeePlace;
+  feePrice: FeePrice;
   fraudSignal: FraudSignal;
   heldMessage: HeldMessage;
   invoiceSeries: InvoiceSeries;
@@ -1846,6 +1912,7 @@ export interface DB {
   stateRuleProposal: StateRuleProposal;
   stateRuleSet: StateRuleSet;
   subscription: Subscription;
+  suggestedPick: SuggestedPick;
   systemRun: SystemRun;
   taxInvoice: TaxInvoice;
   travelTime: TravelTime;

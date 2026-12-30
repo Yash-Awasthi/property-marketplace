@@ -73,6 +73,7 @@ export function Footer({ copy, lang }: { copy: Copy; lang: Language }) {
     ["list", copy.nav.list],
     ["guides", t("Guides", "मार्गदर्शन")],
     ["trust", t("Trust report", "भरोसा रिपोर्ट")],
+    ["listing-prices", t("What a listing costs", "लिस्टिंग की कीमत")],
     ["help", t("Help", "मदद")],
     ["report", t("Report a problem", "शिकायत करें")],
     ["legal/terms", t("Terms", "शर्तें")],

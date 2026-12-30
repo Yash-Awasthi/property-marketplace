@@ -41,7 +41,7 @@ Status: draft 1, 24 December 2026. Completes [03-requirements.md](03-requirement
 | R-SRC-9  | Alerts respect the chosen frequency                        | Given a daily alert, then at most one message is sent each day. Sold properties are left out      |
 | R-SRC-10 | No results is a useful page                                | Given no match, then the filter that removes most results is named and can be relaxed in one step |
 
-Default order (start): match to the search, checks passed, how recently availability was confirmed, completeness, then newest. Payment has no effect.
+Default order (start): match to the search, checks passed, how recently availability was confirmed, completeness, then newest. Payment has no effect on it. At most three labelled places stand above it, sponsored or suggested.
 
 ## 4. Conversations, calls and visits
 
@@ -109,11 +109,11 @@ These complete the features above.
 | R-ADV-8  | F7      | Video call                                          | Given a poor connection, then the call drops to audio before it ends                                                                          |
 | R-ADV-9 | F8 | Masked phone call. The work around it is built, the adapter for a licensed provider is not | Given a call to an ordinary phone, then neither person sees the other's number |
 | R-ADV-10 | F9      | Recording                                           | Given either side has not agreed, then recording cannot start. Given agreement is withdrawn, then it stops                                    |
-| R-ADV-11 | G1      | Platform fee                                        | Given charging is switched off, then no price or payment screen appears. Given it is on, then the full price with tax is shown before payment |
+| R-ADV-11 | G1      | Fee for listings                                    | Given charging is switched off, then no price or payment is asked for. Given it is on, then the full price with tax is shown before payment |
 | R-ADV-12 | G2      | Refunds                                             | Given a stated promise is missed, then the refund starts without a request and its progress is visible                                        |
 | R-ADV-13 | G3      | Cancellation                                        | Given a plan bought in three steps, then it can be cancelled in three or fewer                                                                |
 | R-ADV-14 | G8      | Public trust report                                 | Given a month ends, then the figures and how they were counted are published, including poor results                                          |
-| R-ADV-15 | G9      | Advertising campaigns                               | Given a project advert, then it cannot run without a checked RERA number and an advert label                                                  |
+| R-ADV-15 | G9      | Adverts of local businesses                         | Given an advert, then it runs only after the business and the advert are approved, and carries an advert label                               |
 
 ## 9. Quality rules for every feature
 

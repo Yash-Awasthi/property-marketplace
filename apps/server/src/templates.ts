@@ -125,6 +125,15 @@ const TEXTS: Record<string, [english: string, hindi: string]> = {
     "Your review of a place is hidden. Open it to see why.",
     "जगह के बारे में आपकी समीक्षा छिपाई गई। कारण देखने के लिए खोलें।",
   ],
+  fee_begins: [
+    "Listings will need a monthly payment soon. See the prices and the first day.",
+    "जल्द ही लिस्टिंग के लिए मासिक भुगतान लगेगा। कीमतें और पहला दिन देखें।",
+  ],
+  fee_needed: [
+    "Your listing passed its checks. Pay for its place to show it.",
+    "आपकी लिस्टिंग की जाँच पूरी हो गई। उसे दिखाने के लिए उसकी जगह का भुगतान करें।",
+  ],
+  fee_ends: ["The paid days of your listings end soon.", "आपकी लिस्टिंग के भुगतान वाले दिन जल्द पूरे होंगे।"],
   payment_received: ["Your payment arrived. The invoice is ready.", "आपका भुगतान मिल गया। बिल तैयार है।"],
   payment_failed: ["A payment did not go through. Nothing was taken.", "एक भुगतान नहीं हुआ। कोई पैसा नहीं कटा।"],
   refund_done: ["Your refund was paid.", "आपका रिफ़ंड दे दिया गया।"],

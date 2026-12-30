@@ -23,7 +23,7 @@ interface Props {
   photoCount?: number;
   layout?: "row" | "tile";
   first?: boolean;
-  /** Only adverts have this. */
+  /** Sponsored or suggested. */
   mark?: string;
 }
 

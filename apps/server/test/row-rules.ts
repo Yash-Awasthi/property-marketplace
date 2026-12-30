@@ -24,6 +24,7 @@ const CAPTURE = randomUUID();
 const OTHER = randomUUID();
 const OFFICE = randomUUID();
 const CAMPAIGN = randomUUID();
+const FEE_ORDER = randomUUID();
 const IMPORT = randomUUID();
 const ADDRESS = randomUUID();
 
@@ -36,6 +37,9 @@ const OWN: Record<string, Record<string, unknown>> = {
   capture_file: { capture_id: CAPTURE, latitude: 21, longitude: 81 },
   business: { account_id: VICTIM, latitude: null, longitude: null, decided_by: null, website: null, phone: null },
   care_request: { id: CARE },
+  fee_place: { offer_id: null, started_at: null, paid_until: null },
+  fee_order: { id: FEE_ORDER },
+  fee_line: { order_id: FEE_ORDER },
   held_message: { conversation_id: CHAT, sender_id: VICTIM },
   care_message: { request_id: CARE },
   campaign_day: { campaign_id: CAMPAIGN },
@@ -91,6 +95,7 @@ const FIRST = [
   "organisation",
   "organisation_member",
   "campaign",
+  "fee_order",
   "listing_import",
   "partner_address",
   "offer",

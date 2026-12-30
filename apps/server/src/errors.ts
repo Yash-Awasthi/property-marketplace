@@ -84,6 +84,13 @@ const ERRORS = {
     "It is late for the other person. Send a message, or call in the morning.",
     "दूसरे व्यक्ति के लिए देर हो चुकी है। संदेश भेजें या सुबह कॉल करें।",
   ],
+  PRICE_CHANGED: [409, "The price has changed. See the new one.", "कीमत बदल गई है। नई कीमत देखें।"],
+  ONLY_ONCE: [409, "This was used already.", "इसका उपयोग हो चुका है।"],
+  NO_ROOM: [
+    409,
+    "All sponsored places for this kind of property in this city are taken.",
+    "इस शहर में ऐसी संपत्ति के लिए सभी प्रायोजित जगहें भरी हैं।",
+  ],
   SWITCHED_OFF: [403, "This is not open yet.", "यह अभी शुरू नहीं हुआ है।"],
   RERA_NEEDED: [
     403,

@@ -19,6 +19,16 @@ export async function isOn(db: Db | Trx, feature: Feature): Promise<boolean> {
   return row?.enabled ?? false;
 }
 
+/** The first day on which listings are paid for, or null. */
+export async function feeStart(db: Db | Trx): Promise<Date | null> {
+  const row = await db
+    .selectFrom("productSetting")
+    .where("name", "=", "listing_fee")
+    .select(["enabled", "startsAt"])
+    .executeTakeFirst();
+  return row?.enabled ? row.startsAt : null;
+}
+
 export async function needOn(db: Db | Trx, feature: Feature) {
   if (!(await isOn(db, feature))) throw new AppError("SWITCHED_OFF");
 }
@@ -38,6 +48,7 @@ export function features(app: FastifyInstance) {
     reply.header("cache-control", "public, max-age=300").send({
       platformFee: await isOn(db, "platform_fee"),
       advertising: await isOn(db, "advertising"),
+      listingFee: await feeStart(db),
       maskedCalls: !!phones.get(),
       payments: switches.payments && !!company(),
       bulkImport: switches.bulkImport,
@@ -65,6 +76,8 @@ export function features(app: FastifyInstance) {
     const { name } = z.object({ name: z.enum(FEATURES) }).parse(request.params);
     const body = z.object({ enabled: z.boolean(), reason: z.string().trim().min(5).max(500) }).parse(request.body);
     return change(request, async (trx, person) => {
+      // Two ways to pay for a listing would confuse.
+      if (name === "platform_fee" && body.enabled && (await feeStart(trx))) throw new AppError("WRONG_STEP");
       await trx
         .updateTable("productSetting")
         .set({ enabled: body.enabled, changedBy: person.id, changedAt: now })

@@ -144,6 +144,7 @@ const PLACES = [
   "audit_event.subject_id",
   "comparison_item.property_id",
   "complaint.subject_id",
+  "fee_place.refunded_property",
   "land_record.property_id",
   "legal_order.subject_id",
   "match_decision.candidate_id",

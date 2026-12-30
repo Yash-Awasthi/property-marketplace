@@ -6,6 +6,7 @@ import { now, sql, type Trx } from "./db.ts";
 import type { CheckResult, DB, OfferStatus } from "./db-types.ts";
 import { AppError } from "./errors.ts";
 import { settleFacts } from "./facts.ts";
+import { dropUnpaidPlace, feeDue, takeFreePlace } from "./fees.ts";
 import { metresBetween, type Point } from "./geo.ts";
 import { announce } from "./live.ts";
 import { boundaryDiffers, findPlace, kmOutside } from "./matching.ts";
@@ -49,7 +50,7 @@ const notNeeded: Outcome = { result: "passed", reason: "not_needed" };
 const waiting = (reason: string): Outcome => ({ result: "pending", reason });
 const evidenceOf = (facts: unknown) => sha256(JSON.stringify(facts));
 /** Offers paused for one of these come back by themselves when it is over. */
-const HELD = ["state_closed", "account_restricted"];
+const HELD = ["state_closed", "account_restricted", "unpaid"];
 /** The dedupe key of the question whether an offer is still available: one for each confirmation of the seller. */
 export const confirmKey = sql<string>`'confirm:' || offer.id || ':' || floor(extract(epoch from offer.availability_confirmed_at) * 1000)::bigint`;
 /** Starts the reason of a pause by staff, so it is told apart from the other pauses. */
@@ -799,6 +800,20 @@ function heldFor(offer: Loaded, set: Awaited<ReturnType<typeof rulesFor>>): stri
   return set?.openToPublic ? null : "state_closed";
 }
 
+/** Hides an offer that passed everything but has no paid place, and says so once. */
+async function waitsForFee(trx: Trx, offer: Loaded): Promise<boolean> {
+  if (!(await feeDue(trx, offer.id))) return false;
+  await dropUnpaidPlace(trx, offer.id);
+  if (await takeFreePlace(trx, offer.id)) return false;
+  if (offer.status === "paused" && offer.closedReason === "unpaid") return true;
+  await setStatus(trx, offer.id, "paused", "unpaid");
+  await notify(trx, offer.sellerId, "offers", "fee_needed", `fee:${offer.id}:${Date.now()}`, {
+    offerId: offer.id,
+    page: "places",
+  });
+  return true;
+}
+
 async function move(
   trx: Trx,
   offer: Loaded,
@@ -820,7 +835,8 @@ async function move(
   // Buyers still see a disputed property, but nobody new can contact its sellers.
   const blocking = CHECKS.filter((kind) => results[kind].result !== "passed" && kind !== "dispute");
   const incomplete = missingTerms(offer).length > 0;
-  if (offer.status === "live" && !blocking.length && !incomplete) return "live";
+  if (offer.status === "live" && !blocking.length && !incomplete)
+    return (await waitsForFee(trx, offer)) ? "paused" : "live";
   if (offer.status === "live") {
     const [reason = "price"] = blocking;
     await setStatus(trx, offer.id, incomplete ? "draft" : "checking", reason);
@@ -842,6 +858,7 @@ async function move(
     await setStatus(trx, offer.id, "paused", "full");
     return "paused";
   }
+  if (await waitsForFee(trx, offer)) return "paused";
   // An offer that comes back is asked about again and has its two days, or it would be paused at once.
   await sql`update notification n set dedupe_key = n.dedupe_key || ':' || extract(epoch from now())
     from offer where offer.id = ${offer.id} and n.account_id = offer.seller_id and n.dedupe_key = ${confirmKey}`.execute(

@@ -38,6 +38,10 @@ Status: draft 2, 24 December 2026. The schema is in [001_core.sql](../database/0
 | `data_request` | private | Copy, correction, deletion or nomination, with its time limit and result |
 | `deal` | private | What was sold or let, what seller and buyer say about it, and whether it counts for the mark of a verified seller |
 | `document` | private | Private papers and files of chats. The file itself is encrypted |
+| `fee_line` | private | What one order buys for one place: days, and whether it is sponsored |
+| `fee_order` | private | One payment for places, with its tax |
+| `fee_place` | private | A paid place of a seller, the listing it serves now, and its last day. The days wait for the first publication and stand still while a check hides the listing |
+| `fee_price` | public | What a public listing costs for 30 days by its number in the seller's count, for a city, type, intent and price band |
 | `fraud_signal` | staff | Unusual behaviour for a reviewer to look at. It never hides or blocks by itself |
 | `held_message` | private | Chat messages that were not delivered, with the reason and what a reviewer decided. One that is released becomes a message with the same id |
 | `invoice_series` |  | The last number of each series of invoices, so that none is left out |
@@ -121,6 +125,7 @@ Status: draft 2, 24 December 2026. The schema is in [001_core.sql](../database/0
 | `state_rule_proposal` | staff | Opening or closing of a state that waits for a second administrator |
 | `state_rule_set` | public | The rules of a state in versions, with sources and the lawyer who reviewed them |
 | `subscription` | private | Plans that people bought |
+| `suggested_pick` | staff | Listings that an administrator put above the results, with the reason and the last day |
 | `system_run` | public | When each task last ran, how it ended and how far it came. Nothing about people |
 | `tax_invoice` |  | Invoices and credit notes. A row is never changed |
 | `travel_time` |  | Travel times from the map supplier for a rounded point, kept only as long as its terms allow |

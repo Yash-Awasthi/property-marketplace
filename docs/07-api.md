@@ -78,8 +78,8 @@ Status: draft 3, 30 December 2026. The list in section 2 is compared with the co
 | GET `/businesses` | Anyone | Approved businesses with a running advert, by name, also of one category |
 | PATCH `/campaigns/{id}` | Signed in | Pause, resume or end an own advert |
 | GET `/campaigns` | Signed in | Own adverts with their figures |
-| POST `/campaigns` | Signed in | Book an advert. Off until an administrator allows adverts |
 | GET `/features` | Anyone | Which optional parts are on, and the public key for browser notices |
+| GET `/listing-prices` | Anyone | Prices of listings, the first day of the fee or null, and the terms |
 | GET `/local-adverts` | Anyone | At most two adverts whose area covers a locality or a property, each with the token that counts it |
 | PUT `/me/business/adverts/{id}/picture` | Signed in | The picture of an own advert, until it is paid |
 | POST `/me/business/adverts` | Signed in | A new advert with its areas, what a click opens, what is paid for, budget and dates. Answers with the payment to make |
@@ -88,6 +88,11 @@ Status: draft 3, 30 December 2026. The list in section 2 is compared with the co
 | PUT `/me/business` | Signed in | Registers or changes the own business. An administrator looks again, and its adverts wait until then |
 | GET `/me/invoices/{id}/document` | Signed in | Tax invoice of a payment with its credit notes, as a page to print |
 | GET `/me/invoices` | Signed in | Own payments, invoices and refunds |
+| PUT `/me/places/{id}/listing` | Signed in | Gives a place to another own listing |
+| DELETE `/me/places/{id}` | Signed in, also restricted | Ends a place for a full refund, before the first publication or within 48 hours of a payment |
+| POST `/me/places/orders` | Signed in | Orders what was quoted, with the total that was seen. Another total is refused with `PRICE_CHANGED` |
+| POST `/me/places/quote` | Signed in | The whole price with tax for chosen listings and places. Changes nothing |
+| GET `/me/places` | Signed in | Own paid places with their last days, and own listings that need one |
 | DELETE `/me/push-subscriptions` | Signed in, also banned | No more notices in this browser. Signing out sends it first |
 | POST `/me/push-subscriptions` | Signed in, also restricted | Allow notices in this browser. They end with the session |
 | GET `/me/referrals` | Signed in | Own requests to lawyers and surveyors, with their answers |
@@ -104,7 +109,12 @@ Status: draft 3, 30 December 2026. The list in section 2 is compared with the co
 | POST `/staff/businesses/{id}/decision` | Admin | Approve or refuse a business, with a reason |
 | POST `/staff/campaigns/{id}/decision` | Reviewer | Allow or refuse an advert |
 | PUT `/staff/features/{name}` | Admin | Switch fees or adverts on or off |
+| POST `/staff/fee-calls/{id}/called` | Support | Notes that a seller was called about the end of the paid days |
 | POST `/staff/land-records/{id}` | Reviewer | Close the case of a record that differs from the listing |
+| PUT `/staff/listing-fee` | Admin | Sets the first day of the fee, at least 30 days ahead, or null to stop it |
+| POST `/staff/listing-prices/{id}/end` | Admin | Ends a price. Where none is left, listing is free |
+| GET `/staff/listing-prices` | Admin | Prices, first day and the suggested listings |
+| POST `/staff/listing-prices` | Admin | A new price. It replaces the present one for the same case |
 | GET `/staff/money` | Admin | Refunds that are stuck or late, and differences of the daily comparison |
 | POST `/staff/payment-differences/{id}/explain` | Admin | Closes a difference with a reason |
 | POST `/staff/payments/{id}/refund` | Admin | Refund a payment |
@@ -115,6 +125,8 @@ Status: draft 3, 30 December 2026. The list in section 2 is compared with the co
 | POST `/staff/properties/{id}/land-record/ask` | Reviewer | Ask the land record supplier by khasra or ULPIN |
 | POST `/staff/properties/{id}/land-record` | Reviewer | Save an official land record with its source |
 | POST `/staff/refunds/{id}/again` | Admin | Sends a refused refund again |
+| DELETE `/staff/suggested/{id}` | Admin | Takes it down again |
+| POST `/staff/suggested` | Admin | Puts a property above the results for 30 days, with a reason |
 | DELETE `/subscriptions/{id}` | Signed in, also restricted | Cancel a plan, as easily as it was bought |
 | POST `/subscriptions` | Signed in | Buy a plan |
 | GET `/trust-report` | Anyone | Published trust figures |

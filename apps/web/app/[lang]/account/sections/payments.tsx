@@ -2,16 +2,14 @@
 
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { Badge, Field, Problem, toneOf, Waiting } from "@/components/forms";
-import { PlaceInput } from "@/components/place-input";
 import ui from "@/components/ui.module.css";
 import { useAction, useLoad } from "@/components/use";
 import { useSearchParams } from "@/lib/address";
 import { api } from "@/lib/api";
-import { day, money, parseMoney } from "@/lib/format";
+import { day, money } from "@/lib/format";
 import type { Language } from "@/lib/site";
 import { STATE_NAMES } from "@/lib/states";
 import { pick, statusName } from "@/lib/text";
-import type { Locality } from "@/lib/types";
 import type { SectionProps } from "../section";
 import { useShown } from "./more";
 
@@ -55,7 +53,6 @@ interface Campaign {
   dailyPaise: number | null;
   views: number;
   contacts: number;
-  pausedReason: string | null;
   status: string;
   startsAt: string;
   endsAt: string;
@@ -67,7 +64,12 @@ export function Payments({ lang }: SectionProps) {
   const plans = useLoad<{ free: boolean; items: Plan[] }>("/plans");
   const mine = useLoad<{ items: Subscription[] }>("/me/subscriptions");
   const invoices = useLoad<{ items: Invoice[] }>("/me/invoices");
-  const features = useLoad<{ platformFee: boolean; advertising: boolean; payments?: boolean }>("/features");
+  const features = useLoad<{
+    platformFee: boolean;
+    advertising: boolean;
+    listingFee?: string | null;
+    payments?: boolean;
+  }>("/features");
   const subscriptions = useShown(lang, mine.data?.items);
   const paid = useShown(lang, invoices.data?.items);
   const { busy, error, run } = useAction();
@@ -113,7 +115,7 @@ export function Payments({ lang }: SectionProps) {
     return <Waiting error={failed} lang={lang} retry={retry} />;
   }
   // With fees off nothing is offered. What was bought or paid before stays visible.
-  const fees = features.data.platformFee || features.data.advertising;
+  const fees = features.data.platformFee || features.data.advertising || features.data.listingFee;
   return (
     <>
       <h1>{t("Plans and payments", "प्लान और भुगतान")}</h1>
@@ -209,13 +211,7 @@ export function Payments({ lang }: SectionProps) {
           {subscriptions.more}
         </section>
       )}
-      <Campaigns
-        lang={lang}
-        changed={(paymentId) => {
-          setPaying(paymentId);
-          invoices.reload();
-        }}
-      />
+      <Campaigns lang={lang} />
       {(fees || invoices.data.items.length > 0) && (
         <section className={ui.section}>
           <h2>{t("Payments", "भुगतान")}</h2>
@@ -257,7 +253,7 @@ export function Payments({ lang }: SectionProps) {
 }
 
 /** The invoice needs a name and a state. Then the page of the payment company opens. */
-function PayForm({ lang, id }: { lang: Language; id: string }) {
+export function PayForm({ lang, id }: { lang: Language; id: string }) {
   const t = pick(lang);
   const me = useLoad<{ name: string }>("/me");
   const [form, setForm] = useState({ name: "", stateCode: "CG", taxNumber: "" });
@@ -326,51 +322,21 @@ function PayForm({ lang, id }: { lang: Language; id: string }) {
   );
 }
 
-function Campaigns({ lang, changed }: { lang: Language; changed: (paymentId: string) => void }) {
+function Campaigns({ lang }: { lang: Language }) {
   const t = pick(lang);
   const {
     data,
     error: fault,
     reload,
   } = useLoad<{ open: boolean; items: Campaign[]; viewPaise?: number }>("/campaigns");
-  const offers = useLoad<{ items: { id: string; status: string; typedAddress: string }[] }>("/me/offers");
-  const empty = { offerId: "", budget: "", daily: "", from: "", to: "" };
-  const [form, setForm] = useState(empty);
-  const [place, setPlace] = useState<Locality | null>(null);
   const { busy, error, run } = useAction();
   const own = data?.items.filter((item) => item.businessId === null);
   const adverts = useShown(lang, own);
   if (!data) return fault && <Waiting error={fault} lang={lang} retry={reload} />;
-  if (!data.open) return null;
-  const live = offers.data?.items.filter((offer) => offer.status === "live") ?? [];
-  const amountFault = (text: string) =>
-    text.trim() && parseMoney(text) === null ? t("Write an amount, such as 5000", "रकम लिखें, जैसे 5000") : undefined;
-  const faults: Partial<Record<keyof typeof form, string>> = {
-    budget: amountFault(form.budget),
-    daily: amountFault(form.daily),
-  };
-  const save = async (event: FormEvent) => {
-    event.preventDefault();
-    if (faults.budget || faults.daily) return;
-    const body = {
-      offerId: form.offerId,
-      localities: place ? [place.id] : [],
-      budgetPaise: parseMoney(form.budget),
-      ...(form.daily.trim() && { dailyPaise: parseMoney(form.daily) }),
-      startsAt: `${form.from}T00:00:00+05:30`,
-      endsAt: `${form.to}T23:59:59+05:30`,
-    };
-    await run(async () => {
-      const { payment } = await api<{ payment: { id: string } }>("/campaigns", { method: "POST", body });
-      setForm(empty);
-      setPlace(null);
-      reload();
-      changed(payment.id);
-    });
-  };
-  const set = (id: string, status: string) =>
+  if (!own?.length) return null;
+  const end = (id: string) =>
     run(async () => {
-      await api(`/campaigns/${id}`, { method: "PATCH", body: { status } });
+      await api(`/campaigns/${id}`, { method: "PATCH", body: { status: "ended" } });
       reload();
     });
   return (
@@ -378,12 +344,11 @@ function Campaigns({ lang, changed }: { lang: Language; changed: (paymentId: str
       <h2>{t("Advertising", "विज्ञापन")}</h2>
       <p>
         {t(
-          "An advert is always marked as one, with your name, and it is checked before it runs. A person who sees it counts once a day, robots do not. What is not used goes back to you.",
-          "विज्ञापन पर हमेशा निशान और आपका नाम रहता है, और चलने से पहले उसकी जाँच होती है। देखने वाला व्यक्ति दिन में एक बार गिना जाता है, रोबोट नहीं। जो खर्च नहीं हुआ वह आपको वापस मिलता है।",
+          "Adverts for a property are over. Sponsored places took their part. You can end an old one, and what it did not use goes back to you.",
+          "संपत्ति के विज्ञापन अब नहीं चलते। उनकी जगह प्रायोजित जगहें हैं। पुराना विज्ञापन आप समाप्त कर सकते हैं। जो खर्च नहीं हुआ वह आपको वापस मिलता है।",
         )}
       </p>
       <Problem error={error} lang={lang} />
-      {own?.length === 0 && <p>{t("You have no adverts.", "आपका कोई विज्ञापन नहीं है।")}</p>}
       <ul className={ui.items}>
         {adverts.shown.map((item) => (
           <li key={item.id}>
@@ -399,31 +364,13 @@ function Campaigns({ lang, changed }: { lang: Language; changed: (paymentId: str
               {t(`Today ${money(item.spentTodayPaise, lang, true)}`, `आज ${money(item.spentTodayPaise, lang, true)}`)}
               {item.dailyPaise ? ` / ${money(item.dailyPaise, lang)}` : ""}
             </p>
-            {item.pausedReason === "registration_ended" && item.status === "paused" && (
-              <p role="alert">
-                {t(
-                  "Stopped, because the RERA registration of the project has ended. Send the new one, then continue.",
-                  "रोका गया, क्योंकि प्रोजेक्ट का RERA पंजीकरण ख़त्म हो गया। नया भेजें, फिर चलाएँ।",
-                )}
-              </p>
-            )}
             <div className={ui.row}>
-              {(item.status === "running" || item.status === "paused") && (
-                <button
-                  type="button"
-                  className={`${ui.button} ${ui.quiet}`}
-                  disabled={busy}
-                  onClick={() => set(item.id, item.status === "running" ? "paused" : "running")}
-                >
-                  {item.status === "running" ? t("Pause", "रोकें") : t("Continue", "फिर चलाएँ")}
-                </button>
-              )}
               {item.status !== "ended" && item.status !== "refused" && (
                 <button
                   type="button"
                   className={`${ui.button} ${ui.danger}`}
                   disabled={busy}
-                  onClick={() => set(item.id, "ended")}
+                  onClick={() => end(item.id)}
                 >
                   {t("End it", "समाप्त करें")}
                 </button>
@@ -433,54 +380,6 @@ function Campaigns({ lang, changed }: { lang: Language; changed: (paymentId: str
         ))}
       </ul>
       {adverts.more}
-      {live.length > 0 && (
-        <form className={ui.stack} onSubmit={save}>
-          <Field label={t("Offer", "प्रस्ताव")}>
-            {(props) => (
-              <select
-                {...props}
-                required
-                value={form.offerId}
-                onChange={(event) => setForm({ ...form, offerId: event.target.value })}
-              >
-                <option value="">{t("Choose", "चुनें")}</option>
-                {live.map((offer) => (
-                  <option key={offer.id} value={offer.id}>
-                    {offer.typedAddress}
-                  </option>
-                ))}
-              </select>
-            )}
-          </Field>
-          <PlaceInput lang={lang} value={place} onChange={setPlace} />
-          <div className={ui.two}>
-            {(
-              [
-                ["budget", t("Budget (₹)", "बजट (₹)"), "text"],
-                ["daily", t("Most for one day (₹), if you want a limit", "एक दिन की सीमा (₹), अगर चाहिए"), "text"],
-                ["from", t("From", "से"), "date"],
-                ["to", t("To", "तक"), "date"],
-              ] as const
-            ).map(([key, label, type]) => (
-              <Field key={key} label={label} fault={faults[key]}>
-                {(props) => (
-                  <input
-                    {...props}
-                    className={ui.input}
-                    type={type}
-                    required={key !== "daily"}
-                    value={form[key]}
-                    onChange={(event) => setForm({ ...form, [key]: event.target.value })}
-                  />
-                )}
-              </Field>
-            ))}
-          </div>
-          <button type="submit" className={ui.button} disabled={busy || !place}>
-            {t("Send for checking", "जाँच के लिए भेजें")}
-          </button>
-        </form>
-      )}
     </section>
   );
 }
