@@ -46,7 +46,7 @@ async function lookUp(db: Db, ids: string[]): Promise<Map<string, Visibility>> {
         select max(e.recorded_at) + make_interval(days => ${settings.closedPageDays})
         from offer_event e join offer o on o.id = e.offer_id where o.property_id = p.id and e.from_status = 'live'
       )) <= now(), false) as ended
-    from property p join locality l on l.id = p.locality_id
+    from property p join locality l on l.id = coalesce(p.area_id, p.locality_id)
     where p.id = any(${ids}::uuid[])`.execute(db);
   return new Map(rows.map((row) => [row.id, decide(row)]));
 }

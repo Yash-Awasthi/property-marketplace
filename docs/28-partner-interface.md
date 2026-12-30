@@ -50,6 +50,7 @@ Send:
   - `pinCode` (required): string
   - `district`: string
   - `projectName`: string
+  - `areaName`: string
   - `longitude` (required): number
   - `latitude` (required): number
   - `locationFrom` (required): "map" or "device"

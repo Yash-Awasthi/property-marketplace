@@ -1,6 +1,7 @@
 import { endAccounts } from "./account-end.ts";
 import { stopUnregistered } from "./advert-views.ts";
 import { sendSearchAlerts } from "./clock/alerts.ts";
+import { learnAreas } from "./clock/areas.ts";
 import { reviewAvailability } from "./clock/availability.ts";
 import { endUnansweredCalls } from "./clock/calls.ts";
 import { endOldChecks } from "./clock/checks.ts";
@@ -62,6 +63,7 @@ export {
   findFalseSales,
   findSignals,
   finishContactChanges,
+  learnAreas,
   listDeletions,
   makeCopies,
   measurePrices,
@@ -111,6 +113,7 @@ export const TASKS: readonly Task[] = [
   { name: "adverts-ended", every: 300, limit: 60, run: endCampaigns },
   { name: "sales", every: 300, limit: 300, run: endUnansweredSales },
   { name: "false-sales", every: 3600, limit: 3600, run: findFalseSales },
+  { name: "areas", every: 300, limit: 600, run: learnAreas, heavy: true },
   { name: "availability", every: 300, limit: 300, run: reviewAvailability, on: () => switches.jobAvailability },
   { name: "alerts", every: 300, limit: 300, run: sendSearchAlerts, on: () => switches.jobAlerts },
   { name: "saved-changes", every: 300, limit: 300, run: tellSavedChanges, on: () => switches.jobPriceNotices },

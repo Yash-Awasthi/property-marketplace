@@ -415,6 +415,8 @@ export const RULES: Record<keyof DB, Rule> = {
   campaignDay: { keep: TAX },
   organisation: { keep: "An office, not a person. Old listings and registrations name it." },
   registerLook: simple(sql`r.looked_at < now() - interval '1 year'`),
+  searchMiss: simple(sql`r.day < current_date - ${settings.searchMissDays}::int`),
+  cityAround: { keep: NOBODY },
   registeredPrice: { keep: NOBODY },
   reportFigure: { keep: NOBODY },
   propertyIdentity: { keep: "Finds the same property again. Without it, duplicates come back." },

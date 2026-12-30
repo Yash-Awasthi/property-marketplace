@@ -75,7 +75,7 @@ test("the list of places stays closed after one is taken", async ({ browser }) =
   const [id] = await publicIds(page);
   await page.goto(`/en/property/${id}`);
   await page.getByText("Distance to your office, school or home").click();
-  const place = page.getByRole("combobox", { name: "Locality or village" });
+  const place = page.getByRole("combobox", { name: /locality or village|मोहल्ला/i });
   await place.pressSequentially("tatiband");
   await page.getByRole("option", { name: /Tatibandh/ }).click();
   await expect(page.locator("summary", { hasText: "Tatibandh" })).toContainText("in a straight line");
@@ -104,7 +104,7 @@ test("a pin typed while the map loads is where the map opens, and a plot has no 
   await page.goto("/en/list");
   for (const choice of ["Sale", "Flat", "Owner"]) await page.getByText(choice, { exact: true }).click();
   await next.click();
-  await page.getByRole("combobox").fill("tatiband");
+  await page.getByRole("combobox", { name: /locality or village|मोहल्ला/i }).fill("tatiband");
   await page.getByRole("option", { name: /Tatibandh/ }).click();
   await page.getByLabel("Full address").fill("Test flat, Canal road, Tatibandh, Raipur");
   await page.getByLabel("PIN code").fill("492099");

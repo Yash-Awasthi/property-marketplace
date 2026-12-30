@@ -38,6 +38,7 @@ interface Facts {
   builders: string[] | null;
   typedAddress: string;
   projectName: string | null;
+  areaName: string | null;
   [column: string]: unknown;
 }
 
@@ -70,7 +71,7 @@ async function factsOf(trx: Trx, ids: string[], intent: OfferIntent) {
     select r.id as property_id, p.type, above.places, above.names as place_names, r.latitude, r.longitude, r.exact_place,
       p.area_sqft, p.bedrooms, r.low, r.high, r.sellers, r.offers, r.confirmed, r.published, r.latest, p.status = 'frozen' as frozen,
       ${settled(sql`r.score`)} as order_value,
-      r.score + ${newer("r.latest", "r.published")} as order_most, p.typed_address, p.project_name,
+      r.score + ${newer("r.latest", "r.published")} as order_most, p.typed_address, p.project_name, p.area_name,
       property_marks(p.bedrooms, p.details) || r.free || case when ${seenByStaff("p.id")} then '{seen}'::text[] else '{}' end as marks,
       (p.details ->> 'builtYear')::int as built_year, (p.details ->> 'readyBy')::date::text as ready_by,
       ${sql.join(ROLES.map(orderOf))},
@@ -79,13 +80,15 @@ async function factsOf(trx: Trx, ids: string[], intent: OfferIntent) {
     from ranked r join property p on p.id = r.id cross join (select ${intent}::offer_intent as intent) wanted
     cross join lateral (
       with recursive up as (
-        select l.id, l.parent_id, l.name_en, l.name_hi, l.aliases, 0 as step from locality l where l.id = p.locality_id
-        union all
+        select l.id, l.parent_id, l.name_en, l.name_hi, l.aliases, case when l.id = p.area_id then 0 else 1 end as step
+        from locality l where l.id in (p.area_id, p.locality_id)
+        union
         select l.id, l.parent_id, l.name_en, l.name_hi, l.aliases, up.step + 1 from locality l join up on l.id = up.parent_id
       )
-      select array_agg(id order by step) as places,
-        (select array_agg(name) from up, unnest(array[name_en, name_hi] || aliases) as name where name is not null) as names
-      from up
+      -- Places that were joined to these come last, so that an old link or saved search still finds the property.
+      select (select array_agg(id order by step) from (select id, min(step) as step from up group by id) one)
+          || array(select l.id from locality l join up on l.merged_into = up.id) as places,
+        (select array_agg(distinct name) from up, unnest(array[name_en, name_hi] || aliases) as name where name is not null) as names
     ) above`.execute(trx);
   return rows;
 }
@@ -109,10 +112,10 @@ export async function buildSearchRows(trx: Trx, ids: string[]): Promise<void> {
   await lockRows(trx, ids);
   for (const intent of INTENTS) {
     const rows = await factsOf(trx, ids, intent);
-    const ready = rows.map(({ placeNames, builders, typedAddress, projectName, ...row }) => ({
+    const ready = rows.map(({ placeNames, builders, typedAddress, projectName, areaName, ...row }) => ({
       ...row,
       intent,
-      words: wordsOf(typedAddress, projectName, ...placeNames, ...(builders ?? [])),
+      words: wordsOf(typedAddress, projectName, areaName, ...placeNames, ...(builders ?? [])),
       builtAt: sql<Date>`now()`,
     }));
     await sql`

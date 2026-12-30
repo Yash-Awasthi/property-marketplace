@@ -3,7 +3,8 @@ import { numberOrText } from "@/lib/calculators";
 import { COPY } from "@/lib/copy";
 import { type FieldProblem, fieldText } from "@/lib/field-text";
 import { parseMoney } from "@/lib/format";
-import { type Get, missing } from "@/lib/server-api";
+import { placeName as nameOf } from "@/lib/paths";
+import { type Get, missing, none } from "@/lib/server-api";
 import { type Language, SITE_CENTER } from "@/lib/site";
 import { factValue, pick, ROLES, roleName, TYPES, typeName } from "@/lib/text";
 import type { Locality, SearchReply } from "@/lib/types";
@@ -25,6 +26,7 @@ export function about(raw: Raw, lang: Language) {
 const HELD = [
   "type",
   "locality",
+  "around",
   "minPrice",
   "maxPrice",
   "minArea",
@@ -51,32 +53,42 @@ const HELD = [
   "view",
   "at",
   "saved",
+  "from",
+  "fromWords",
 ] as const;
 /** Several ticks of one group arrive as several values. */
 const MANY = ["beds", "furnishing", "floor", "facing"];
 /** These say how the page looks or which saved search it came from. The search itself does not know them. */
-const PAGE_ONLY = ["view", "at", "saved"];
+/** `from` and `fromWords`: the search by name that a search by distance came from. */
+const PAGE_ONLY = ["view", "at", "saved", "from", "fromWords", "city"];
 type Query = Record<string, string>;
 type Faults = Record<string, string>;
 export type Raw = Record<string, string | string[] | undefined>;
 
 /** "Civil Lines in Bilaspur", as the line that offers the other places writes it. */
-export function inDistrict(place: Locality, lang: Language) {
+export function inTown(place: Locality, lang: Language) {
   const hindi = lang === "hi";
   const name = (hindi && place.nameHi) || place.nameEn;
-  const district = (hindi && place.districtHi) || place.district;
-  return pick(lang)(`${name} in ${district}`, `${district} में ${name}`);
+  const town = (hindi && (place.cityHi || place.districtHi)) || place.cityEn || place.district;
+  const near = (hindi && place.nearHi) || place.nearEn;
+  if (near) return pick(lang)(`${name} near ${near}`, `${near} के पास ${name}`);
+  return pick(lang)(`${name} in ${town}`, `${town} में ${name}`);
 }
 
-/** A name with its district, which tells apart places of one name. */
-function placeLabel(place: Locality, hindi: boolean) {
-  const name = (hindi && place.nameHi) || place.nameEn;
-  const district = (hindi && place.districtHi) || place.district;
-  return district && district !== name ? `${name}, ${district}` : name;
+export interface City {
+  id: string;
+  nameEn: string;
+  nameHi: string | null;
 }
+const cityOf = (place: Locality | undefined): City | null => {
+  if (place?.kind === "city") return place;
+  return place?.cityId ? { id: place.cityId, nameEn: place.cityEn!, nameHi: place.cityHi ?? null } : null;
+};
+const isNamed = (place: { nameEn: string; nameHi: string | null }, name: string) =>
+  [place.nameEn, place.nameHi].some((one) => one?.toLowerCase() === name.toLowerCase());
 
 /** `chosen` is what the address says, as typed. `asked` is what the search is asked. */
-async function read(raw: Raw, lang: Language, get: Get) {
+async function read(raw: Raw, lang: Language, get: Get, kept: string | undefined) {
   const t = pick(lang);
   const one = (key: string) => {
     const value = raw[key];
@@ -97,31 +109,83 @@ async function read(raw: Raw, lang: Language, get: Get) {
   const had = (
     await Promise.all(ids.map((id) => get<Locality>(`/localities/${encodeURIComponent(id)}`).catch(missing)))
   ).filter((found) => found !== null);
-  const joined = (hindi: boolean) => had.map((place) => placeLabel(place, hindi)).join(", ");
-  const named = [joined(false), joined(true)].some((name) => name && name.toLowerCase() === typed.toLowerCase());
+  const joined = (by: Language) => had.map((place) => nameOf(by, place)).join(", ");
+  const named = [joined("en"), joined("hi")].some((name) => name && name.toLowerCase() === typed.toLowerCase());
   let places: Locality[] = had;
   /** Other places of the same name. */
   let others: Locality[] = [];
+  /** The name is not in the chosen city, only in others. */
+  let elsewhere = false;
+
+  // The city comes from the field, or else from the chosen place, or else from the last visit.
+  const cities = (await get<{ items: City[] }>("/cities").catch(none))?.items ?? [];
+  const cityTyped = one("city").slice(0, 80);
+  const everywhere = cityTyped === "any" || (raw.city !== undefined && !cityTyped);
+  const cityGiven = everywhere ? undefined : cities.find((city) => city.id === cityTyped || isNamed(city, cityTyped));
+  if (cityTyped && !everywhere && !cityGiven) {
+    faults.city = t("Choose a city from the list", "सूची से शहर चुनें");
+  }
+  const cityHad = cityOf(had[0]);
+  const moved = Boolean(had.length && (everywhere || (cityGiven && cityHad?.id !== cityGiven.id)));
+  if (moved) {
+    places = [];
+    for (const key of ["locality", "around", "near", "within", "box", "shape", "at", "from", "fromWords"])
+      delete chosen[key];
+  }
+  const cityKept = cities.find((city) => city.id === kept);
+  let city: City | null = everywhere ? null : (cityGiven ?? cityHad ?? cityKept ?? null);
+  if (everywhere) chosen.city = "any";
+  const inCity = (item: Locality) => !city || item.kind !== "locality" || !item.cityId || item.cityId === city.id;
+  const find = async (name: string) => {
+    const query = new URLSearchParams({ q: name.slice(0, 80), ...(city && { city: city.id }) });
+    return (await get<{ items: Locality[] }>(`/localities?${query}`).catch(missing))?.items ?? [];
+  };
+
   if (typed && !named) {
     // "Civil Lines, Bilaspur" names the district too.
     const [name = "", district = ""] = typed.split(",").map((part) => part.trim().toLowerCase());
-    const found = await get<{ items: Locality[] }>(
-      `/localities?q=${encodeURIComponent((name.length > 1 ? name : typed).slice(0, 80))}`,
-    ).catch(missing);
-    const items = found?.items ?? [];
-    const meant = items.find((item) => [item.district, item.districtHi].some((d) => d && d.toLowerCase() === district));
+    const items = await find(name.length > 1 ? name : typed);
+    const meant = items.find((item) =>
+      [item.district, item.districtHi, item.cityEn, item.cityHi].some((d) => d && d.toLowerCase() === district),
+    );
     const best = meant ?? items[0];
-    places = best ? [best] : [];
-    others = items.filter((item) => item !== best && item.nameEn.toLowerCase() === best?.nameEn.toLowerCase());
-    if (places[0]) chosen.locality = places[0].id;
-    else delete chosen.locality;
+    elsewhere = Boolean(best && !meant && !inCity(best));
+    places = best && !elsewhere ? [best] : [];
+    others = items.filter(
+      (item) => (elsewhere || item !== best) && item.nameEn.toLowerCase() === best?.nameEn.toLowerCase(),
+    );
+    delete chosen.around;
+    if (places[0]) {
+      chosen.locality = places[0].id;
+      city = cityOf(places[0]) ?? city;
+    } else delete chosen.locality;
   } else if (!typed && raw.place !== undefined && had.length) {
     // The field held the name of the place and was emptied.
     delete chosen.locality;
     places = [];
   }
+  // A name out of a search in words that this city has several times, or not at all.
+  const several = one("named").slice(0, 80);
+  if (several && !typed) {
+    const items = (await find(several)).filter((item) => isNamed(item, several));
+    const here = items.filter((item) => item.cityId && item.cityId === city?.id);
+    others = here.length ? here : items;
+    elsewhere = !here.length && Boolean(city);
+  }
+  // Without a place it is the whole city with what people count to it.
+  const unknown = typed !== "" && !named && !places.length;
+  if (city && !chosen.locality && !unknown && !["near", "box", "shape"].some((key) => chosen[key])) {
+    const whole = await get<Locality>(`/localities/${city.id}`).catch(none);
+    if (whole) {
+      places = [whole];
+      chosen.locality = whole.id;
+      if (whole.around?.length && one("around") !== "0") chosen.around = "1";
+    }
+  }
+  if (!city || chosen.locality !== city.id) delete chosen.around;
 
   const asked: Query = { ...chosen };
+  if (asked.around !== "1") delete asked.around;
   for (const key of PAGE_ONLY) delete asked[key];
   for (const key of ["minPrice", "maxPrice"] as const) {
     if (!asked[key]) continue;
@@ -135,7 +199,8 @@ async function read(raw: Raw, lang: Language, get: Get) {
     if (asked[key]) asked[key] = String(numberOrText(asked[key]));
   }
   if (one("after") && one("after") !== "0") asked.after = one("after");
-  return { chosen, asked, faults, typed, places, others, text: one };
+  const given = { cities, city, cityFromAddress: Boolean(cityGiven || cityHad || (typed && places.length)), elsewhere };
+  return { chosen, asked, faults, typed: moved && named ? "" : typed, places, others, text: one, several, ...given };
 }
 
 /** Paise as a person writes an amount, which the address and the price fields hold. */
@@ -148,13 +213,25 @@ function written(paise: string, lang: Language) {
 }
 
 /** The filters that a search written in words stands for, as changes to the address. */
-async function fromWords(said: string, lang: Language, get: Get): Promise<Query> {
-  const found = await get<{ filters: Query }>(`/search/words?q=${encodeURIComponent(said)}`).catch(missing);
+async function fromWords(said: string, lang: Language, get: Get, city: City | null): Promise<Query> {
+  const query = new URLSearchParams({ q: said, ...(city && { city: city.id }) });
+  const found = await get<{ filters: Query; choices: { name: string }[]; nearMe: boolean }>(
+    `/search/words?${query}`,
+  ).catch(missing);
   // Without an answer all of it is looked for among the names.
   if (!found) return { words: said };
   const { minPrice, maxPrice, ...rest } = found.filters;
   return {
     words: "",
+    around: "",
+    // Another place, or none, ends a search by distance.
+    near: "",
+    within: "",
+    from: "",
+    fromWords: "",
+    ...((rest.locality || rest.near || found.nearMe) && { locality: "", city: "", box: "", shape: "" }),
+    ...(found.choices[0] && { named: found.choices[0].name }),
+    ...(found.nearMe && { nearme: "1" }),
     // What was said about bedrooms replaces what was chosen before.
     ...(rest.beds && { bedrooms: "" }),
     ...(rest.bedrooms && { beds: "" }),
@@ -193,9 +270,10 @@ async function ask(asked: Query, faults: Faults, lang: Language, get: Get) {
 }
 
 /** What the page shows, or the address to go to instead. */
-export async function searchOf(raw: Raw, lang: Language, get: Get) {
+export async function searchOf(raw: Raw, lang: Language, get: Get, kept?: string) {
   const t = pick(lang);
-  const { chosen, asked, faults, typed, places, others, text } = await read(raw, lang, get);
+  const { chosen, asked, faults, typed, places, others, text, ...given } = await read(raw, lang, get, kept);
+  const { city } = given;
   const place = places[0];
   const unknownPlace = typed !== "" && !place;
 
@@ -207,7 +285,7 @@ export async function searchOf(raw: Raw, lang: Language, get: Get) {
   // What was written in words becomes filters in the address, each of which can then be changed or removed.
   const said = text("q").slice(0, 200);
   if (said) {
-    const change = await fromWords(said, lang, get);
+    const change = await fromWords(said, lang, get, city);
     return address({ ...(unknownPlace && !change.locality && { place: typed }), ...change });
   }
   const answer = unknownPlace ? null : await ask(asked, faults, lang, get);
@@ -218,14 +296,16 @@ export async function searchOf(raw: Raw, lang: Language, get: Get) {
   const after = Number(page) || 0;
 
   const rent = chosen.intent === "rent";
-  const placeName = places.length ? places.map((one) => placeLabel(one, lang === "hi")).join(", ") : typed;
+  const placeName = places.length ? places.map((one) => nameOf(lang, one)).join(", ") : typed;
   const points = reply?.items ?? [];
   const middle = (values: number[]) => (Math.min(...values) + Math.max(...values)) / 2;
   const center: [number, number] = points.length
     ? [middle(points.map((item) => item.longitude)), middle(points.map((item) => item.latitude))]
-    : place
-      ? [place.longitude, place.latitude]
-      : SITE_CENTER;
+    : chosen.near
+      ? (chosen.near.split(",").map(Number) as [number, number])
+      : place
+        ? [place.longitude, place.latitude]
+        : SITE_CENTER;
   const types = (value: string) =>
     value
       .split(",")
@@ -239,6 +319,7 @@ export async function searchOf(raw: Raw, lang: Language, get: Get) {
   const filterNames: Record<string, string> = {
     type: t("Property type", "प्रकार"),
     locality: t("Place", "जगह"),
+    around: t("With surroundings", "आसपास के साथ"),
     minPrice: t("Lowest price", "न्यूनतम कीमत"),
     maxPrice: t("Highest price", "अधिकतम कीमत"),
     minArea: t("Smallest area", "न्यूनतम क्षेत्रफल"),
@@ -348,7 +429,7 @@ export async function searchOf(raw: Raw, lang: Language, get: Get) {
     },
   ];
   const chips = Object.keys(filterNames)
-    .filter((key) => chosen[key])
+    .filter((key) => chosen[key] && !(key === "around" && chosen[key] !== "1"))
     .map((key) => {
       let value = chosen[key]!;
       if (key === "type") value = types(value);
@@ -356,6 +437,9 @@ export async function searchOf(raw: Raw, lang: Language, get: Get) {
       else if (key === "seller" && Object.hasOwn(ROLES, value)) value = roleName(lang, value);
       else if (key === "near") value = t(`within ${chosen.within ?? 5} km`, `${chosen.within ?? 5} किमी के अंदर`);
       else if (key === "box" || key === "shape") value = "";
+      else if (key === "around") {
+        value = places[0]?.around?.map((one) => (lang === "hi" && one.nameHi) || one.nameEn).join(", ") ?? "";
+      }
       const facet = facets.find(({ name }) => name === key);
       if (facet) {
         const names = new Map(facet.choices);
@@ -366,7 +450,34 @@ export async function searchOf(raw: Raw, lang: Language, get: Get) {
       }
       return { key, label: value ? `${filterNames[key]}: ${value}` : filterNames[key]! };
     });
-  const without = (key: string) => address({ [key]: "", ...((key === "near" || key === "within") && { within: "" }) });
+  const without = (key: string) =>
+    address({
+      [key]: "",
+      ...((key === "near" || key === "within") && { near: "", within: "", from: "", fromWords: "" }),
+      ...(key === "around" && { around: "0" }),
+      // The whole city is what a removed place falls back to, and without the city it is everywhere.
+      ...(key === "locality" && { around: "", ...(chosen.locality === city?.id && { city: "any" }) }),
+    });
+  /** The same search around a point, which is only offered, and the way back to the name. */
+  const byName = places.length === 1 && place!.kind === "locality" ? place : undefined;
+  const centreOf = byName ?? (chosen.words && place) ?? undefined;
+  const byDistance =
+    centreOf && !chosen.near
+      ? address({
+          ...{ locality: "", around: "", words: "", box: "", shape: "", at: "" },
+          near: `${centreOf.longitude},${centreOf.latitude}`,
+          within: "3",
+          ...(byName ? { from: byName.id } : { from: centreOf.id, fromWords: chosen.words! }),
+        })
+      : undefined;
+  const backToName =
+    chosen.near && chosen.from
+      ? address({
+          ...{ near: "", within: "", from: "", fromWords: "" },
+          locality: chosen.from,
+          ...(chosen.fromWords && { words: chosen.fromWords }),
+        })
+      : undefined;
   const panelFault = ["intent", "type", "minPrice", "maxPrice", "bedrooms", "seller", "minArea", "maxArea"].some(
     (key) => faults[key],
   );
@@ -380,6 +491,15 @@ export async function searchOf(raw: Raw, lang: Language, get: Get) {
     others,
     typed,
     unknownPlace,
+    ...given,
+    byDistance,
+    backToName,
+    mentions: byName ? (lang === "hi" && byName.nameHi) || byName.nameEn : chosen.words,
+    askNearMe: text("nearme") === "1",
+    nearMe: address({
+      ...{ locality: "", around: "", near: "", within: "", from: "", fromWords: "", box: "", shape: "", at: "" },
+      nearme: "1",
+    }),
     address,
     reply,
     minutes,

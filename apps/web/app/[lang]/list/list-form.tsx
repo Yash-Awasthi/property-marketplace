@@ -14,6 +14,7 @@ import { FACTS, factsOf, NUMBERS, OPTIONS, YES_NO } from "@/lib/listing-facts";
 import type { Language } from "@/lib/site";
 import { factName, factValue, pick, ROLES, roleName, typeChoices } from "@/lib/text";
 import type { Intent, Locality } from "@/lib/types";
+import { AreaInput } from "./area-input";
 import { PinStep } from "./pin-step";
 import { ProjectPick } from "./project-pick";
 
@@ -31,6 +32,8 @@ interface Form {
   at: Spot | null;
   placed: boolean;
   from: "map" | "device";
+  /** Colony, society or sector in the words of the seller. */
+  areaName: string;
   projectName: string;
   /** The project on the site that a flat or shop is in. */
   projectId?: string;
@@ -53,6 +56,7 @@ const EMPTY: Form = {
   at: null,
   placed: false,
   from: "map",
+  areaName: "",
   projectName: "",
   areaValue: "",
   areaUnit: "sqft",
@@ -134,6 +138,7 @@ export function ListForm({ lang }: { lang: Language }) {
       latitude: form.at?.[1],
       locationFrom: form.from,
       area: { value: Number(form.areaValue.replace(/,/g, "")), unit: form.areaUnit },
+      ...(form.areaName?.trim().length > 1 && { areaName: form.areaName }),
       ...(form.type === "project" && form.projectName.trim() && { projectName: form.projectName }),
       ...(unit && form.projectId && { projectId: form.projectId }),
       ...(bedrooms && form.bedrooms && { bedrooms: Number(form.bedrooms) }),
@@ -279,6 +284,15 @@ export function ListForm({ lang }: { lang: Language }) {
                   {message}
                 </p>
               ),
+          )}
+          {form.place && (
+            <AreaInput
+              lang={lang}
+              place={form.place}
+              value={form.areaName ?? ""}
+              fault={fault("areaName")}
+              onChange={(areaName) => change({ areaName })}
+            />
           )}
           <Field
             label={t("Full address", "पूरा पता")}

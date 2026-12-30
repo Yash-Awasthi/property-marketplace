@@ -19,6 +19,7 @@ Status: draft 2, 24 December 2026. The schema is in [001_core.sql](../database/0
 | `campaign` | private | Adverts, off until fees are switched on |
 | `campaign_day` |  | Views, contacts and cost of an advert for each day |
 | `campaign_view` |  | Coded marks that count a visitor of an advert once a day. Deleted after two days |
+| `city_around` | public | The places outside a city that people of that city also mean, such as Birgaon for Raipur |
 | `comparison_item` | private | Properties a person compares |
 | `complaint` | private | Reports about anything, with their time limits, the group they belong to and the decision |
 | `complaint_appeal` | private | The second look at a decision, by another reviewer |
@@ -41,7 +42,7 @@ Status: draft 2, 24 December 2026. The schema is in [001_core.sql](../database/0
 | `listing_import` |  | A file with many listings and what became of it |
 | `listing_import_row` |  | One line of such a file, its faults and the offer made from it |
 | `live_video_check` | private | The video call for land: offered times, the one agreed on, what was seen |
-| `locality` | public | States' cities and localities with official code, both names, other names, centre and PIN codes |
+| `locality` | public | States, districts, cities and localities with official code, both names, other names, centre and PIN codes, and the areas learned from what sellers type (`learned`). An area that staff joined to another points to it |
 | `locality_price` | public | Asking prices for each locality, type and month |
 | `locality_review` |  | What a resident says about a place, how that was checked and whether it is shown |
 | `match_decision` | staff | Pairs that may be the same property, and what was decided |
@@ -99,6 +100,7 @@ Status: draft 2, 24 December 2026. The schema is in [001_core.sql](../database/0
 | `saved_property` | private | Properties a person saved |
 | `saved_search` | private | Searches a person saved, with how often they want news |
 | `search_change` | staff | Properties whose search row is out of date |
+| `search_miss` | staff | What a search in words did not understand, for 90 days, without the person and without long numbers |
 | `search_row` | public | One row for each public property and intent, for fast search |
 | `security_event` | staff | Sign-ins, wrong codes, opened papers and similar. Added to only, deleted after a year |
 | `seller_answer` | public | How long buyers wait for a first answer of a seller |

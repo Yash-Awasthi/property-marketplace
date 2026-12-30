@@ -198,6 +198,11 @@ export interface CampaignView {
   visitor: Buffer;
 }
 
+export interface CityAround {
+  cityId: string;
+  placeId: string;
+}
+
 export interface ComparisonItem {
   accountId: string;
   propertyId: string;
@@ -517,9 +522,21 @@ export interface Locality {
   importId: number | null;
   kind: Generated<string>;
   latitude: number | null;
+  /**
+   * Made from the names that sellers typed. Its middle and size follow the pins of its listings.
+   */
+  learned: Generated<boolean>;
   longitude: number | null;
+  /**
+   * Staff joined it to this one. Old links and saved searches still find it.
+   */
+  mergedInto: string | null;
   nameEn: string;
   nameHi: string | null;
+  /**
+   * Sounds that staff separated from this area, so that they are not joined again.
+   */
+  notNames: Generated<string[]>;
   officialCode: string;
   parentId: string | null;
   pinCodes: Generated<string[]>;
@@ -1020,6 +1037,14 @@ export interface ProjectUnitType {
 }
 
 export interface Property {
+  /**
+   * The area that this name stands for. locality_id stays the place whose code is in the keys of the property.
+   */
+  areaId: string | null;
+  /**
+   * Colony, society or sector as the seller typed it.
+   */
+  areaName: string | null;
   areaSqft: Numeric;
   bedrooms: number | null;
   boundary: string | null;
@@ -1271,6 +1296,15 @@ export interface SearchChange {
   gone: Generated<boolean>;
   id: Generated<number>;
   propertyId: string;
+}
+
+export interface SearchMiss {
+  cityId: string | null;
+  day: Generated<string>;
+  id: Generated<number>;
+  rest: string | null;
+  said: string;
+  times: Generated<number>;
 }
 
 export interface SearchRow {
@@ -1559,6 +1593,7 @@ export interface DB {
   campaign: Campaign;
   campaignDay: CampaignDay;
   campaignView: CampaignView;
+  cityAround: CityAround;
   comparisonItem: ComparisonItem;
   complaint: Complaint;
   complaintAppeal: ComplaintAppeal;
@@ -1640,6 +1675,7 @@ export interface DB {
   savedSearch: SavedSearch;
   schemaMigration: SchemaMigration;
   searchChange: SearchChange;
+  searchMiss: SearchMiss;
   searchRow: SearchRow;
   securityEvent: SecurityEvent;
   sellerAnswer: SellerAnswer;

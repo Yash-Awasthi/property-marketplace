@@ -1,6 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { type Db, sql } from "../db.ts";
+import { type Db, type RawBuilder, sql } from "../db.ts";
 import { districtHi } from "../districts.ts";
 import { AppError } from "../errors.ts";
 import { change, idParam } from "../http.ts";
@@ -11,9 +11,17 @@ import { registeredPrices } from "../registered-prices.ts";
 import { settings, switches } from "../settings.ts";
 import { stateRules } from "../state-rules.ts";
 
-/** A place and everything inside it: a city has its localities, a district its cities. */
-export const insideOf = (...ids: string[]) => sql<string>`(with recursive inside(id) as (
-  select unnest(${ids}::uuid[]) union select l.id from locality l join inside i on l.parent_id = i.id) select id from inside)`;
+/** A place and everything inside it: a city has its localities, a district its cities. A joined area is the one it became. */
+export const insideAny = (chosen: RawBuilder<unknown>) => sql<string>`(with recursive inside(id) as (
+  select coalesce(l.merged_into, l.id) from locality l where l.id in (${chosen})
+  union select l.id from locality l join inside i on l.parent_id = i.id) select id from inside)`;
+export const insideOf = (...ids: string[]) => insideAny(sql`select unnest(${ids}::uuid[])`);
+
+/** The chosen places, and with `around` also those that people of a chosen city mean. */
+export const chosenPlaces = (ids: string[], around?: "1") =>
+  around
+    ? sql`select unnest(${ids}::uuid[]) union select place_id from city_around where city_id = any(${ids}::uuid[])`
+    : sql`select unnest(${ids}::uuid[])`;
 
 /** How many public properties lie in a place, for sale and to rent. */
 async function countIn(db: Db, id: string): Promise<Record<string, number>> {
@@ -22,6 +30,52 @@ async function countIn(db: Db, id: string): Promise<Record<string, number>> {
     db,
   );
   return Object.fromEntries(rows.map((row) => [row.intent, row.properties]));
+}
+
+const PLACE = ["id", "kind", "parentId", "nameEn", "nameHi", "district", "tehsil", "stateCode"] as const;
+
+type Row = { id: string; stateCode: string; district: string; nameEn: string };
+interface City {
+  id: string;
+  cityId: string;
+  cityEn: string;
+  cityHi: string | null;
+  nearEn: string | null;
+  nearHi: string | null;
+}
+/**
+ * What a place is shown with: its district in Hindi, the city it lies in, and for a name that a city has twice
+ * another place close to it, so that the two can be told apart.
+ */
+async function told<T extends Row>(db: Db, items: T[]) {
+  const ids = items.map((item) => item.id);
+  const { rows } = await sql<City>`
+    select l.id, c.id as city_id, c.name_en as city_en, c.name_hi as city_hi, n.name_en as near_en, n.name_hi as near_hi
+    from locality l join locality c on c.id = l.parent_id and c.kind = 'city'
+    left join lateral (
+      select o.name_en, o.name_hi from locality o
+      where o.parent_id = l.parent_id and o.id <> l.id and o.merged_into is null and lower(o.name_en) <> lower(l.name_en)
+        and exists (select 1 from locality t where t.parent_id = l.parent_id and t.id <> l.id and t.merged_into is null
+          and lower(t.name_en) = lower(l.name_en))
+      order by point(o.longitude, o.latitude) <-> point(l.longitude, l.latitude) limit 1
+    ) n on true
+    where l.id = any(${ids}::uuid[])`.execute(db);
+  const cities = new Map(rows.map(({ id, ...city }) => [id, city]));
+  return Promise.all(
+    items.map(async (item) => ({
+      ...item,
+      districtHi: await districtHi(db, item.stateCode, item.district),
+      ...cities.get(item.id),
+    })),
+  );
+}
+
+/** Places by their ids, as a list offers them. */
+export async function placesOf(db: Db, ids: string[]) {
+  const rows = ids.length
+    ? await db.selectFrom("locality").where("id", "in", ids).select(PLACE).select(["latitude", "longitude"]).execute()
+    : [];
+  return new Map((await told(db, rows)).map((place) => [place.id, place]));
 }
 
 /** Exact names first, then the start of a name, then the same sound, then what only resembles it. */
@@ -62,12 +116,14 @@ export async function places(app: FastifyInstance) {
   const { db } = app;
 
   app.get("/localities", async (request, reply) => {
-    const { q, state, listing } = z
+    const { q, state, listing, city } = z
       .object({
         q: z.string().trim().min(2).max(80),
         state: z.string().length(2).optional(),
         /** For a listing: only the places a property can lie in. */
         listing: z.literal("1").optional(),
+        /** Places of this city come first. */
+        city: z.uuid().optional(),
       })
       .parse(request.query);
     const { matches, tier, size, likeness } = placeSearch(q);
@@ -75,10 +131,13 @@ export async function places(app: FastifyInstance) {
       .selectFrom("locality")
       .$if(state !== undefined, (query) => query.where("stateCode", "=", state!))
       .$if(listing !== undefined, (query) => query.where(holdsProperties))
+      .where("mergedInto", "is", null)
       .where((eb) => eb.or(matches))
-      .select(["id", "kind", "parentId", "nameEn", "nameHi", "district", "tehsil", "stateCode"])
+      .select(PLACE)
       .select(["latitude", "longitude"])
-      .orderBy(tier)
+      .orderBy(
+        sql`${tier} + case when ${city ?? null}::uuid is null or ${city ?? null}::uuid in (id, parent_id) then 0 else 2 end`,
+      )
       .orderBy(size)
       .orderBy(likeness, "desc")
       .orderBy("nameEn")
@@ -86,11 +145,45 @@ export async function places(app: FastifyInstance) {
       .execute();
     // The same for everybody, and asked again with each letter that is typed and taken back.
     reply.header("cache-control", "public, max-age=60");
-    const named = items.map(async (item) => ({
-      ...item,
-      districtHi: await districtHi(db, item.stateCode, item.district),
-    }));
-    return { items: await Promise.all(named) };
+    return { items: await told(db, items) };
+  });
+
+  /** The cities to choose from, those with the most properties first. */
+  app.get("/cities", async (_request, reply) => {
+    const { rows } = await sql<{ id: string; nameEn: string; nameHi: string | null; properties: number }>`
+      select l.id, l.name_en, l.name_hi,
+        (select count(*)::int from search_row s where s.places && array[l.id]) as properties
+      from locality l where l.kind = 'city' order by properties desc, name_en limit 100`.execute(db);
+    reply.header("cache-control", "public, max-age=300");
+    return { items: rows };
+  });
+
+  /** What others in this city called their colony, society or sector. */
+  app.get("/localities/:id/areas", async (request, reply) => {
+    const { id } = idParam.parse(request.params);
+    const { q } = z.object({ q: z.string().trim().min(1).max(80) }).parse(request.query);
+    const sounds = soundsOf(q).filter((sound) => sound.length > 1);
+    const { rows } = await sql<{ name: string; keys: string }>`
+      with town as (select coalesce(
+          (select c.id from locality c where c.id = l.parent_id and c.kind = 'city'), l.id) as id
+        from locality l where l.id = ${id})
+      select name, max(keys) as keys from (
+        select l.name_en as name, l.search_keys as keys, 1000 as used from locality l, town
+          where l.parent_id = town.id and l.merged_into is null
+        union all select p.area_name, '', count(*)::int from property p, town
+          where p.area_name is not null
+            and p.locality_id in (select l.id from locality l where town.id in (l.id, l.parent_id))
+            and exists (select 1 from offer o where o.property_id = p.id and o.status = 'live')
+          group by p.area_name
+      ) found group by name order by sum(used) desc, name limit 3000`.execute(db);
+    reply.header("cache-control", "public, max-age=60");
+    const starts = plain(q).toLowerCase();
+    const fits = rows.filter(
+      ({ name, keys }) =>
+        name.toLowerCase().includes(starts) ||
+        [...keys.split(" "), ...soundsOf(name)].some((key) => sounds.some((sound) => key.startsWith(sound))),
+    );
+    return { items: fits.slice(0, 8).map(({ name }) => name) };
   });
 
   app.get("/localities/:id", async (request) => {
@@ -98,12 +191,21 @@ export async function places(app: FastifyInstance) {
     const place = await db
       .selectFrom("locality")
       .where("id", "=", id)
-      .select(["id", "kind", "parentId", "nameEn", "nameHi", "district", "tehsil", "stateCode"])
-      .select(["latitude", "longitude", "radiusKm"])
+      .select(PLACE)
+      .select(["latitude", "longitude", "radiusKm", "mergedInto"])
       .executeTakeFirst();
     if (!place) throw new AppError("NOT_FOUND");
-    const live = await countIn(db, id);
-    return { ...place, districtHi: await districtHi(db, place.stateCode, place.district), live };
+    const { mergedInto, ...shown } = place;
+    if (mergedInto) return { movedTo: mergedInto };
+    const [named] = await told(db, [shown]);
+    const around = await db
+      .selectFrom("cityAround")
+      .innerJoin("locality", "locality.id", "cityAround.placeId")
+      .where("cityId", "=", id)
+      .select(["locality.id", "locality.nameEn", "locality.nameHi"])
+      .orderBy("nameEn")
+      .execute();
+    return { ...named!, around, live: await countIn(db, id) };
   });
 
   /** Asking prices only. Months with too few records are left out, not guessed. */

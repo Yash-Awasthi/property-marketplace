@@ -57,7 +57,7 @@ test("an owner lists a house and it becomes public after the checks", async ({ b
   await owner.getByRole("button", { name: "Continue" }).click();
   await expect(owner.getByRole("heading", { name: "Where is it?" })).toBeFocused();
 
-  await owner.getByRole("combobox").fill("tatiband");
+  await owner.getByRole("combobox", { name: /locality or village|मोहल्ला/i }).fill("tatiband");
   await owner.getByRole("option", { name: /Tatibandh/ }).click();
   await owner.getByLabel("Full address").fill(address);
   await owner.getByLabel("PIN code").fill("492099");

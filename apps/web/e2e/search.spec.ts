@@ -181,3 +181,85 @@ test.describe("saving", () => {
     });
   }
 });
+
+const city = (page: Page) => page.getByRole("combobox", { name: "City" });
+const words = (page: Page) => page.getByRole("searchbox", { name: "Search in words" });
+
+test("a name belongs to the chosen city, which is kept for the next search", async ({ page }) => {
+  await page.goto("/en/search?intent=sale");
+  await city(page).fill("Raipur");
+  await words(page).fill("shankar nagar");
+  await page.getByRole("button", { name: "Find" }).click();
+  await expect(page.getByRole("link", { name: /Remove filter Place: Shankar Nagar, Raipur/ })).toBeVisible();
+
+  await page.goto("/en/search?intent=sale");
+  await expect(city(page)).toHaveValue("Raipur");
+  await expect(page.getByRole("link", { name: /Remove filter With surroundings/ })).toBeVisible();
+  await page.getByRole("link", { name: /Remove filter With surroundings/ }).click();
+  await expect(page.getByRole("link", { name: /Remove filter With surroundings/ })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: /Remove filter Place: Raipur/ })).toBeVisible();
+  // Without the city it is everywhere, and stays so.
+  await page.getByRole("link", { name: /Remove filter Place: Raipur/ }).click();
+  await expect(city(page)).toHaveValue("");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Property for sale");
+});
+
+test("a name that is only in another city is offered, not guessed", async ({ page }) => {
+  await page.goto("/en/search?intent=sale");
+  await city(page).fill("Durg");
+  await words(page).fill("telibandha");
+  await page.getByRole("button", { name: "Find" }).click();
+  await expect(page.getByText("We know no “telibandha” in Durg.")).toBeVisible();
+  await page.getByRole("link", { name: "Telibandha in Raipur" }).click();
+  await expect(city(page)).toHaveValue("Raipur");
+});
+
+test("a search by name offers distance, keeps the filters and finds the way back", async ({ page }) => {
+  await page.goto("/en/search?intent=sale&city=Raipur&place=Shankar+Nagar&bedrooms=2");
+  await expect(page.getByText("Showing listings whose address mentions Shankar Nagar.")).toBeVisible();
+  await page.getByRole("link", { name: "Search by distance instead" }).click();
+  await page.waitForURL(/within=3/);
+  expect(value(page, "bedrooms")).toBe("2");
+  const slider = page.getByRole("slider", { name: /Within/ });
+  await slider.fill("8");
+  await page.waitForURL(/within=8/);
+  expect(value(page, "bedrooms")).toBe("2");
+  if (!keyed) {
+    // A new pin searches again.
+    const before = value(page, "near");
+    await page.getByRole("button", { name: "Move the pin" }).click();
+    await surface(page).focus();
+    await page.keyboard.press("Shift+ArrowRight");
+    await page.keyboard.press("Enter");
+    await expect.poll(() => value(page, "near")).not.toBe(before);
+    expect(value(page, "within")).toBe("8");
+  }
+  await page.getByRole("link", { name: "Back to the search by name" }).click();
+  await expect(page.getByRole("link", { name: /Remove filter Place: Shankar Nagar/ })).toBeVisible();
+});
+
+test("near me asks only after the tap, rounds the position and survives a refusal", async ({ browser }) => {
+  const allowed = await browser.newContext({
+    baseURL: process.env.E2E_URL,
+    geolocation: { latitude: 21.24971, longitude: 81.66312 },
+    permissions: ["geolocation"],
+  });
+  const page = await allowed.newPage();
+  await page.goto("/en/search?intent=sale");
+  await words(page).fill("2 bhk near me under 90 lakh");
+  await page.getByRole("button", { name: "Find" }).click();
+  await page.waitForURL(/near=81\.665%2C21\.250/);
+  expect(value(page, "within")).toBe("5");
+  expect(value(page, "beds")).toBe("2");
+  await allowed.close();
+
+  const refused = await browser.newContext({ baseURL: process.env.E2E_URL });
+  const other = await refused.newPage();
+  await other.goto("/en/search?intent=sale&bedrooms=2");
+  await expect(other.getByText(/Your position was not given/)).toBeHidden();
+  await other.getByRole("link", { name: "Near me" }).click();
+  await expect(other.getByText(/Your position was not given/)).toBeVisible();
+  await expect(other.getByLabel("Locality or village")).toBeFocused();
+  await expect(other.getByLabel("Bedrooms")).toHaveValue("2");
+  await refused.close();
+});

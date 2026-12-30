@@ -288,7 +288,7 @@ test("there are 214 search texts", () => {
 
 test("a joiner inside a Hindi word does not split it", async () => {
   expect(clean("शक्\u200dति नगर")).toBe("शक्ति नगर");
-  expect(await understand("शक्\u200dति विहार", find)).toEqual({ words: "शक्ति विहार" });
+  expect((await understand("शक्\u200dति विहार", find)).filters).toEqual({ words: "शक्ति विहार" });
 });
 
 test("a range that goes down in every unit stays a number", async () => {
@@ -298,5 +298,35 @@ test("a range that goes down in every unit stays a number", async () => {
 });
 
 test.each(CASES)("understands %j", async (text, expected) => {
-  expect(await understand(text, find)).toEqual(expected);
+  expect((await understand(text, find)).filters).toEqual(expected);
 });
+
+test("a name belongs to the city of the person, and a city in the text goes before it", async () => {
+  expect(await understand("shankar nagar", find, "raipur")).toEqual({
+    filters: { locality: "shankar" },
+    choices: [],
+    nearMe: false,
+  });
+  expect((await understand("shankar nagar bhilai", find, "raipur")).filters).toEqual({ locality: "shankar2" });
+  // Nothing about a place is the whole city with its surroundings.
+  expect((await understand("2 bhk", find, "raipur")).filters).toEqual({ beds: "2", locality: "raipur", around: "1" });
+  expect((await understand("2 bhk durg", find, "raipur")).filters).toEqual({ beds: "2", locality: "durg" });
+});
+
+test("a name that is only elsewhere is offered and not guessed", async () => {
+  const { filters, choices } = await understand("shankar nagar 2 bhk", find, "durg");
+  expect(choices).toEqual([{ name: "shankar nagar", here: false, places: ["shankar", "shankar2"] }]);
+  expect(filters).toEqual({ beds: "2", words: "shankar nagar", locality: "durg", around: "1" });
+  expect((await understand("samta colony", find, "durg")).choices).toMatchObject([{ here: false, places: ["samta"] }]);
+});
+
+test.each(["2 bhk rent near me under 15000", "मेरे पास 2 बीएचके किराया 15000 तक", "2 bhk kiraya mere paas 15000 tak"])(
+  "%s asks for the surroundings of the person",
+  async (text) => {
+    expect(await understand(text, find, "raipur")).toEqual({
+      filters: { intent: "rent", beds: "2", maxPrice: R(15_000) },
+      choices: [],
+      nearMe: true,
+    });
+  },
+);

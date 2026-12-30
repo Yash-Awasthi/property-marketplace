@@ -239,6 +239,7 @@ Backups count only when restored. A restore is tested every month, and the regio
 - Private pages and exact unit numbers are never cached publicly.
 - Maps, 360 views and 3D models load only when they are needed.
 - Images are resized and served as WebP, with space reserved so the page does not jump.
+- Colonies and sectors have no official list for India. The seller chooses a city or locality, sets the pin and types the name freely. Every five minutes `src/clock/areas.ts` makes an area of three sellers who use one name within 2 km of each other. Its middle and size come from the pins. The keys of a property are made with the nearest official place, so a new or joined area never changes them.
 - Search reads one prepared row for each public property (`search_row`), with indexes for place, map, price and words.
 - `load/run.ts` compares the times of a filled database with the targets. Page size is not checked by the build.
 - The load test ends with a sudden jump to ten times the usual visits.

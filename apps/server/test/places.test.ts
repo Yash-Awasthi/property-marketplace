@@ -43,12 +43,13 @@ test("a listing is offered only places that can hold a property, and search look
     (await t.client().get(`/localities?q=raipur${more}`)).body.items as { id: string; kind: string; nameEn: string }[];
   const city = (await find("")).find((item) => item.kind === "city" && item.nameEn === "Raipur")!;
   const forListing = await find("&listing=1");
-  expect(forListing.map((item) => item.id)).not.toContain(city.id);
+  expect(forListing.map((item) => item.id)).toContain(city.id);
   expect(forListing.some((item) => item.kind === "state" || item.kind === "district")).toBe(false);
 
   const seller = await t.signIn("In the city");
   const home = await make.home();
-  const refused = await seller.post("/properties/match", { ...home, localityId: city.id });
+  const { rows: district } = await t.owner.query("select id from locality where name_en = 'Raipur District'");
+  const refused = await seller.post("/properties/match", { ...home, localityId: district[0].id });
   expect(refused.body.problems.localityId.code).toBe("place");
   const { propertyId } = await make.live(seller);
   const { rows } = await t.owner.query(

@@ -79,7 +79,9 @@ export function PlaceInput({
 
   return (
     <div className={ui.field}>
-      <label htmlFor={id}>{t("Locality or village", "मोहल्ला या गाँव")}</label>
+      <label htmlFor={id}>
+        {listing ? t("City, locality or village", "शहर, मोहल्ला या गाँव") : t("Locality or village", "मोहल्ला या गाँव")}
+      </label>
       <input
         ref={input}
         id={id}

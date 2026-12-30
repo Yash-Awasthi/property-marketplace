@@ -28,7 +28,7 @@ export async function rowsChanged(trx: Trx, propertyIds: string[], lists: boolea
   // A place page counts everything below it, so every place above the property is out of date too.
   const { rows } = await sql<{ id: string }>`
     with recursive above as (
-      select l.id, l.parent_id from property p join locality l on l.id = p.locality_id
+      select l.id, l.parent_id from property p join locality l on l.id in (p.area_id, p.locality_id)
         where p.id = any(${propertyIds}::uuid[])
       union
       select l.id, l.parent_id from above a join locality l on l.id = a.parent_id

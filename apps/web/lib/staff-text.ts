@@ -141,6 +141,7 @@ export const propertyPart = label({
   boundary: ["Boundary", "सीमा"],
   details: ["Details", "जानकारी"],
   identity: ["Record numbers", "रिकॉर्ड के नंबर"],
+  areaName: ["Colony, society or sector", "कॉलोनी, सोसाइटी या सेक्टर"],
   projectName: ["Name of the project", "प्रोजेक्ट का नाम"],
   locationFrom: ["Where the position came from", "जगह कहाँ से ली"],
   status: ["Status", "स्थिति"],

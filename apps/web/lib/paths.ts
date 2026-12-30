@@ -62,8 +62,9 @@ export const districtName = (lang: Language, place: Pick<Place, "district" | "di
   (lang === "hi" && place.districtHi) || place.district;
 
 /** "Shankar Nagar, Raipur", and a city named like its district only once. */
-export const placeName = (lang: Language, place: Place) => {
+export const placeName = (lang: Language, place: Place & { cityEn?: string; cityHi?: string | null }) => {
   const name = (lang === "hi" && place.nameHi) || place.nameEn;
+  if (place.cityEn) return `${name}, ${(lang === "hi" && place.cityHi) || place.cityEn}`;
   return place.district === place.nameEn ? name : `${name}, ${districtName(lang, place)}`;
 };
 

@@ -8,6 +8,7 @@ import { api } from "@/lib/api";
 import { dayTime } from "@/lib/format";
 import type { Language } from "@/lib/site";
 import { type Pick, pick } from "@/lib/text";
+import { Areas } from "./areas";
 import { Decide } from "./decide";
 
 interface Import {
@@ -234,6 +235,7 @@ export function PlaceImports({ lang, myId }: { lang: Language; myId: string }) {
           })}
         </ul>
       )}
+      <Areas lang={lang} />
     </>
   );
 }
