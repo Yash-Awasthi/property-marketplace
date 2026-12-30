@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import ui from "@/components/ui.module.css";
+import { pick } from "@/lib/pick";
 import type { Language } from "@/lib/site";
-import { pick } from "@/lib/text";
 
 const SUBJECTS = ["property", "offer", "account", "message", "media", "review", "locality_review", "business"];
 

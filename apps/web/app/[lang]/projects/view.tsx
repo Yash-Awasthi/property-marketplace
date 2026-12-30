@@ -2,8 +2,8 @@ import ui from "@/components/ui.module.css";
 import { projectTitle } from "@/lib/copy";
 import { day, money } from "@/lib/format";
 import type { About } from "@/lib/page-data";
+import { pick } from "@/lib/pick";
 import type { Language } from "@/lib/site";
-import { pick } from "@/lib/text";
 import type { ProjectCard } from "@/lib/types";
 import styles from "./projects.module.css";
 

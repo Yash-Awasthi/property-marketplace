@@ -1,5 +1,5 @@
+import { pick } from "@/lib/pick";
 import type { Language } from "@/lib/site";
-import { pick } from "@/lib/text";
 import { Decide } from "../decide";
 import { Facts, type Row } from "./complaints";
 

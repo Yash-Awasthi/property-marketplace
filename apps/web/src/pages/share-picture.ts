@@ -9,9 +9,9 @@ import type { PageData } from "@/app/[lang]/property/[id]/shown";
 import { COPY } from "@/lib/copy";
 import { askedPrice, priceRange } from "@/lib/format";
 import { homeName, type Intent, idAtEnd, type Kind, PLACE_KINDS, placeHeading, placeName } from "@/lib/paths";
+import { pick } from "@/lib/pick";
 import { type Get, missing, reader } from "@/lib/server-api";
 import { LANGUAGES, type Language, SITE_NAME } from "@/lib/site";
-import { pick } from "@/lib/text";
 
 const FONTS = ["anek-latin.ttf", "anek-devanagari-650.ttf"].map((file) => join(process.cwd(), "fonts", file));
 

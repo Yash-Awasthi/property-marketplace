@@ -3,8 +3,8 @@ import { JsonLd } from "@/components/json-ld";
 import ui from "@/components/ui.module.css";
 import { day } from "@/lib/format";
 import { pageUrl } from "@/lib/page-data";
+import { pick } from "@/lib/pick";
 import type { Language } from "@/lib/site";
-import { pick } from "@/lib/text";
 import { knownText, type Lived, livedText, RATED, type Ratings, ratingsText } from "./rated";
 
 /** The answer of GET /localities/:id/reviews, refused while the switch is off. */

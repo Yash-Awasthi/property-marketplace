@@ -6,9 +6,9 @@ import { useAction, useLoad } from "@/components/use";
 import { api } from "@/lib/api";
 import { deviceName } from "@/lib/device";
 import { day } from "@/lib/format";
+import { pick } from "@/lib/pick";
 import { signOut } from "@/lib/push";
 import type { Language } from "@/lib/site";
-import { pick } from "@/lib/text";
 
 export function Sessions({ lang }: { lang: Language }) {
   const t = pick(lang);

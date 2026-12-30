@@ -6,8 +6,8 @@ import ui from "@/components/ui.module.css";
 import { useAction } from "@/components/use";
 import { api } from "@/lib/api";
 import { parseMoney } from "@/lib/format";
+import { pick } from "@/lib/pick";
 import type { Language } from "@/lib/site";
-import { pick } from "@/lib/text";
 
 export interface Input {
   key: string;

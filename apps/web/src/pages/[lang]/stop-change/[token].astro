@@ -1,7 +1,7 @@
 ---
 import { StopChange } from "@/app/[lang]/stop-change/[token]/stop";
+import { pick } from "@/lib/pick";
 import { isLanguage } from "@/lib/site";
-import { pick } from "@/lib/text";
 import Layout from "~/Layout.astro";
 
 const { lang = "", token = "" } = Astro.params;

@@ -2,9 +2,9 @@
 
 import type { ReactNode } from "react";
 import { api } from "@/lib/api";
+import { pick } from "@/lib/pick";
 import { signOut } from "@/lib/push";
 import type { Language } from "@/lib/site";
-import { pick } from "@/lib/text";
 import type { Me } from "@/lib/types";
 import { Problem } from "./forms";
 import ui from "./ui.module.css";

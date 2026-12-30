@@ -1,7 +1,7 @@
 import { marked } from "marked";
 import ui from "@/components/ui.module.css";
 import { DOCS, type Doc, type legalText } from "@/lib/legal-texts";
-import { pick } from "@/lib/text";
+import { pick } from "@/lib/pick";
 
 /** Markdown of docs/legal as the page shows it. */
 export async function drawn({ source, written, draft }: ReturnType<typeof legalText>) {

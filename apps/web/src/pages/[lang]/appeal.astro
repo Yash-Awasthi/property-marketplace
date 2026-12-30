@@ -1,8 +1,8 @@
 ---
 import { AppealView } from "@/app/[lang]/appeal/view";
 import { AppealPanel } from "@/app/[lang]/report/forms";
+import { pick } from "@/lib/pick";
 import { isLanguage } from "@/lib/site";
-import { pick } from "@/lib/text";
 import Layout from "~/Layout.astro";
 
 const { lang = "" } = Astro.params;

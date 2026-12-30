@@ -7,7 +7,7 @@ import { useAction, useKept, useLoad } from "@/components/use";
 import { ApiError, api } from "@/lib/api";
 import { priceRange } from "@/lib/format";
 import { connect, type LiveMessage } from "@/lib/live";
-import { pick } from "@/lib/text";
+import { pick } from "@/lib/pick";
 import type { Conversation, Me, Message } from "@/lib/types";
 import type { SectionProps } from "../section";
 import { CallPanel } from "./call";

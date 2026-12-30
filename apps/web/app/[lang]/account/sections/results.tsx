@@ -5,8 +5,8 @@ import { Waiting } from "@/components/forms";
 import ui from "@/components/ui.module.css";
 import { useLoad } from "@/components/use";
 import { day } from "@/lib/format";
+import { pick } from "@/lib/pick";
 import type { Language } from "@/lib/site";
-import { pick } from "@/lib/text";
 
 type Counts = Record<"views" | "saves" | "contacts" | "visits", number>;
 interface Results {

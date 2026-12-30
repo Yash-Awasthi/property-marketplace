@@ -7,9 +7,9 @@ import ui from "@/components/ui.module.css";
 import { useAction } from "@/components/use";
 import { ApiError, api } from "@/lib/api";
 import { latin } from "@/lib/format";
+import { pick } from "@/lib/pick";
 import { forgetPush } from "@/lib/push";
 import type { Language } from "@/lib/site";
-import { pick } from "@/lib/text";
 
 type Step = "contact" | "code" | "details" | "notice";
 

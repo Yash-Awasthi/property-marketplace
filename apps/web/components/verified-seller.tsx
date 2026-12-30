@@ -1,5 +1,5 @@
+import { pick } from "@/lib/pick";
 import type { Language } from "@/lib/site";
-import { pick } from "@/lib/text";
 
 /** The mark says what it means: deals that a buyer or a paper confirmed, and no promise about the listing. */
 export function VerifiedSeller({ lang, deals }: { lang: Language; deals: number }) {

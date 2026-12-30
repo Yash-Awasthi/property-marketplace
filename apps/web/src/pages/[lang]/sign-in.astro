@@ -1,8 +1,8 @@
 ---
 import { nextOf } from "@/app/[lang]/sign-in/next";
 import { SignIn } from "@/app/[lang]/sign-in/sign-in";
+import { pick } from "@/lib/pick";
 import { isLanguage } from "@/lib/site";
-import { pick } from "@/lib/text";
 import Layout from "~/Layout.astro";
 
 const { lang = "" } = Astro.params;

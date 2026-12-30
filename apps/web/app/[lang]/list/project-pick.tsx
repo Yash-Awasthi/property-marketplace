@@ -4,8 +4,8 @@ import { useEffect } from "react";
 import { Field } from "@/components/forms";
 import type { Spot } from "@/components/map";
 import { useLoad } from "@/components/use";
+import { pick } from "@/lib/pick";
 import type { Language } from "@/lib/site";
-import { pick } from "@/lib/text";
 
 /** Offers the projects near the pin, by name. Shows nothing when there is none. */
 export function ProjectPick({

@@ -4,8 +4,8 @@ import { useState } from "react";
 import { Field, Waiting } from "@/components/forms";
 import ui from "@/components/ui.module.css";
 import { useLoad } from "@/components/use";
+import { pick } from "@/lib/pick";
 import type { Language } from "@/lib/site";
-import { pick } from "@/lib/text";
 import { Decide } from "./decide";
 
 interface Area {

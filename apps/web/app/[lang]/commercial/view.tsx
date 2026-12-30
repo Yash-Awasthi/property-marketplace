@@ -1,8 +1,8 @@
 import { cardOf, PropertyCard } from "@/components/property-card";
 import ui from "@/components/ui.module.css";
 import type { About } from "@/lib/page-data";
+import { pick } from "@/lib/pick";
 import type { Language } from "@/lib/site";
-import { pick } from "@/lib/text";
 import type { SearchReply } from "@/lib/types";
 import styles from "../projects/projects.module.css";
 

@@ -1,7 +1,7 @@
 import { Component, type ReactNode } from "react";
 import { reportFault } from "@/lib/page-fault";
+import { pick } from "@/lib/pick";
 import type { Language } from "@/lib/site";
-import { pick } from "@/lib/text";
 import ui from "./ui.module.css";
 
 interface Props {

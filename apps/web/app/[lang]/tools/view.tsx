@@ -1,8 +1,8 @@
 import type { ReactNode } from "react";
 import ui from "@/components/ui.module.css";
 import type { About } from "@/lib/page-data";
+import { pick } from "@/lib/pick";
 import type { Language } from "@/lib/site";
-import { pick } from "@/lib/text";
 import styles from "./tools.module.css";
 
 export const about = (lang: Language): About => ({ lang, path: "/tools", title: pick(lang)("Tools", "औज़ार") });

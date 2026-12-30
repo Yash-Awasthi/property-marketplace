@@ -221,7 +221,7 @@ This proves the transaction design, not production speed or a failure of the sto
 | Payment company fails                       | Payment shows as pending                                   | Never marks a payment as made without confirmation. Checks again and reconciles daily  |
 | Worker crashes                              | Processing takes longer                                    | Unfinished job returns to the queue                                                    |
 | One job fails repeatedly                    | A clear status on that item                                | Moves to a failed list and alerts staff                                                |
-| SMS provider fails | Email is offered for signing in, if it is set up | A notice is tried up to five times. The person on call is told |
+| SMS provider fails | A code goes by WhatsApp first, if that is set up, and email is offered for signing in | A notice is tried up to five times. The person on call is told |
 | No reviewer is there | "Checking" stays | The case waits with its deadline. Nobody is marked as checked |
 | Map provider fails | List, address and centre still show | Nothing to do |
 | Video service fails                         | Photos show instead                                        | Retries later. The original is safe                                                    |
@@ -425,7 +425,7 @@ The crash test in `apps/server/test/crash.test.ts` runs the real programs. While
 
 | Part | Built now | Waits for |
 | --- | --- | --- |
-| Codes by SMS and email | Senders for any SMTP server and any SMS web address, tried against stand-ins | A registered SMS sender with templates, and an email service |
+| Codes by WhatsApp, SMS and email | Senders for WhatsApp Business, any SMTP server and any SMS web address, tried against stand-ins | An approved WhatsApp Business account with its template, a registered SMS sender with templates, and an email service |
 | Identity checks | Staff review of an encrypted paper. Full Aadhaar numbers are refused, masked cards are refused until the lawyer has answered | A licensed identity provider |
 | Calls | Voice and video directly between two browsers, recording by agreement | A server for the relay. Its passwords and settings are ready. Without it some networks fail, and each browser can learn the other's internet address |
 | Masked calls | The work around them is built and switched off. The adapter for a real supplier is not | A licensed telephony provider |

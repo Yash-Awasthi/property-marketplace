@@ -7,8 +7,8 @@ import ui from "@/components/ui.module.css";
 import dynamic from "@/lib/dynamic";
 import { fieldText } from "@/lib/field-text";
 import { latin } from "@/lib/format";
+import { pick } from "@/lib/pick";
 import type { Language } from "@/lib/site";
-import { pick } from "@/lib/text";
 
 const PlaceMap = dynamic(() => import("@/components/map").then((module) => module.PlaceMap), { ssr: false });
 

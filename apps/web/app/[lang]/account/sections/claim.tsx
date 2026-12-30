@@ -4,7 +4,7 @@ import { Problem } from "@/components/forms";
 import ui from "@/components/ui.module.css";
 import { useAction } from "@/components/use";
 import { api } from "@/lib/api";
-import { pick } from "@/lib/text";
+import { pick } from "@/lib/pick";
 import type { SectionProps } from "../section";
 
 /** An owner who does not want to list the property can still prove it, and decide who else may offer it. */

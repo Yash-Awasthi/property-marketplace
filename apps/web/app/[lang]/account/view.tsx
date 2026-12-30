@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import ui from "@/components/ui.module.css";
+import { pick } from "@/lib/pick";
 import type { Language } from "@/lib/site";
-import { pick } from "@/lib/text";
 import { TABS } from "./tabs";
 
 export interface Offered {
