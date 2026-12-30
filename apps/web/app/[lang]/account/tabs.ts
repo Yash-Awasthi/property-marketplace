@@ -13,6 +13,7 @@ export const TABS: Record<string, Tab> = {
   messages: { name: ["Messages", "संदेश"], one: true },
   leads: { name: ["Enquiries", "पूछताछ"] },
   visits: { name: ["Visits", "विज़िट"] },
+  deals: { name: ["Deals", "सौदे"] },
   saved: { name: ["Saved", "सहेजी हुई"] },
   requests: { name: ["Broker requests", "ब्रोकर के अनुरोध"] },
   reports: { name: ["Reports", "शिकायतें"], one: true },

@@ -93,6 +93,9 @@ export interface Seller {
   offerId: string;
   sellerId: string;
   name: string;
+  /** Three confirmed deals and no false listing since. */
+  verified?: boolean;
+  deals?: number;
   /** An owner whose title we checked. They come first. */
   proven?: boolean;
   /** Its name, once the registration of the office was checked. */
@@ -234,6 +237,8 @@ export interface OwnOffer {
   lockInMonths: number | null;
   yearlyIncreasePercent: number | null;
   description: string;
+  /** A new text of a public listing, which a reviewer has not read yet. */
+  waitingDescription?: string | null;
   tribalLand: string | null;
   closedReason: string | null;
   /** Why staff paused it. It stays when the seller closes the offer meanwhile. */

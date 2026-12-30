@@ -12,6 +12,7 @@ import { notify } from "../../notify.ts";
 import { lockSubject, regroup } from "../../report-groups.ts";
 import { settings } from "../../settings.ts";
 import { restrictForWarnings } from "../../standing.ts";
+import { loseTrust } from "../../trust.ts";
 import { refuseAboutReader, refuseClaimed, wasUndone } from "../staff.ts";
 import { APPEALS, findOwn, numberParam } from "./shared.ts";
 
@@ -471,6 +472,7 @@ export function complaints(app: FastifyInstance) {
             number: found.number,
           });
       }
+      if (body.outcome === "upheld") await loseTrust(trx, row);
       await regroup(trx, row.subjectType, row.subjectId);
       return { outcome: body.outcome, numbers: cases.map((found) => found.number) };
     });

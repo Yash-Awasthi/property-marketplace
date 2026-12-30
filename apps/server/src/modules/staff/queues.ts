@@ -74,6 +74,59 @@ const QUEUES: Record<string, Queue> = {
           sql<string>`offer_check.offer_id::text || offer_check.kind`.as("key"),
         ]),
   },
+  /** Whole listings: what waits to be public, a sample of those that did not wait, and those of a seller who lost trust. */
+  listings: {
+    roles: ["reviewer"],
+    rows: (trx) =>
+      trx
+        .selectFrom("offerCheck")
+        .innerJoin("offer", "offer.id", "offerCheck.offerId")
+        .innerJoin("account", "account.id", "offer.sellerId")
+        .where("offerCheck.kind", "=", "approval")
+        .where((eb) =>
+          eb.or([
+            eb.and([eb("offerCheck.reason", "=", "to_approve"), eb("offer.status", "in", ["checking", "live"])]),
+            eb.and([eb("offerCheck.reason", "in", ["sampled", "trust_lost"]), eb("offer.status", "=", "live")]),
+          ]),
+        )
+        .where("offerCheck.decidedBy", "is", null)
+        .select([
+          "offerCheck.offerId",
+          "offerCheck.kind",
+          "offerCheck.reason",
+          sql<string | null>`encode(offer_check.evidence, 'hex')`.as("mark"),
+          "offerCheck.updatedAt as since",
+          "offer.propertyId",
+          "account.displayName as seller",
+          "offerCheck.offerId as caseId",
+          // Those that nobody can see yet come first.
+          sql<number>`case offer_check.reason when 'to_approve' then 0 else 1 end`.as("rank"),
+          dueAt("offer_check.updated_at").as("due"),
+          keyOf("offer_check.offer_id").as("key"),
+        ]),
+  },
+  texts: {
+    roles: ["reviewer"],
+    rows: (trx) =>
+      trx
+        .selectFrom("offer")
+        .innerJoin("property", "property.id", "offer.propertyId")
+        .innerJoin("account", "account.id", "offer.sellerId")
+        .where("offer.waitingDescription", "is not", null)
+        .where("offer.status", "in", ["checking", "live", "paused"])
+        .select([
+          "offer.id as offerId",
+          "offer.description",
+          "offer.waitingDescription",
+          "offer.updatedAt as since",
+          "property.typedAddress",
+          "account.displayName as seller",
+          "offer.id as caseId",
+          first.as("rank"),
+          dueAt("offer.updated_at").as("due"),
+          keyOf("offer.id").as("key"),
+        ]),
+  },
   matches: {
     roles: ["reviewer"],
     rows: (trx) =>
@@ -381,7 +434,9 @@ const QUEUES: Record<string, Queue> = {
         .innerJoin("property", "property.id", "offer.propertyId")
         .innerJoin("account", "account.id", "offer.sellerId")
         .where("offerPaper.result", "=", "pending")
-        .where("offer.status", "in", ["checking", "live", "paused"])
+        .where((eb) =>
+          eb.or([eb("offer.status", "in", ["checking", "live", "paused"]), eb("offerPaper.kind", "=", "deal")]),
+        )
         .select([
           "offerPaper.id",
           "offerPaper.kind",

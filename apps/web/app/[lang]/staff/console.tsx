@@ -23,6 +23,7 @@ import { AuthorityRow } from "./queues/authority";
 import { AppealRow, Complaint, ComplaintRow, Facts, type Row } from "./queues/complaints";
 import { CorrectionRow } from "./queues/corrections";
 import { IdentityRow, SampleRow } from "./queues/identity";
+import { ListingRow, TextRow } from "./queues/listings";
 import { LiveVideoRow } from "./queues/live-video";
 import { MatchRow } from "./queues/matches";
 import { OfferRow } from "./queues/offers";
@@ -77,6 +78,8 @@ function Work({ lang, name, id }: Asked) {
   const names: Record<string, string> = {
     complaints: t("Reports", "शिकायतें"),
     appeals: t("Appeals", "अपीलें"),
+    listings: t("Listings to approve", "मंज़ूरी के प्रस्ताव"),
+    texts: t("New descriptions", "नए विवरण"),
     offers: t("Offers", "प्रस्ताव"),
     matches: t("Same property?", "एक ही संपत्ति?"),
     verifications: t("Identity and registration", "पहचान और पंजीकरण"),
@@ -339,6 +342,8 @@ function QueueRow({
   done: () => void;
 }) {
   const t = pick(lang);
+  if (name === "listings") return <ListingRow lang={lang} row={row} done={done} />;
+  if (name === "texts") return <TextRow lang={lang} row={row} done={done} />;
   if (name === "offers") return <OfferRow lang={lang} row={row} done={done} />;
   if (name === "matches") return <MatchRow lang={lang} row={row} done={done} />;
   if (name === "verifications") return <IdentityRow lang={lang} row={row} myId={myId} done={done} />;

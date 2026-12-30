@@ -24,6 +24,7 @@ import { screenPictures, screenVideo, type Verdict } from "./screening.ts";
 import { switches } from "./settings.ts";
 import { recountStorage } from "./storage.ts";
 import { settleSoon } from "./take-down.ts";
+import { changeWaits } from "./trust.ts";
 
 /** A reason the seller can act on. Anything else that goes wrong is tried again. */
 class Refused extends Error {}
@@ -96,7 +97,18 @@ async function openPicture(original: Buffer, path: string) {
   return { source, width, height, sourceType: `image/${info.format}` };
 }
 
-async function processImage(id: string, kind: keyof typeof WIDTHS, original: Buffer, path: string) {
+/** A new picture of a public listing waits for a reviewer, and what was approved stays. */
+async function heldBack(db: Db, offerId: string): Promise<boolean> {
+  const offer = await db
+    .selectFrom("offer")
+    .where("id", "=", offerId)
+    .select(["sellerId", "publishedAt", "status"])
+    .executeTakeFirst();
+  return offer !== undefined && changeWaits(db, offer);
+}
+const orHeld = (found: Verdict, held: boolean): Verdict => (found === "clear" && held ? "waiting" : found);
+
+async function processImage(id: string, kind: keyof typeof WIDTHS, original: Buffer, path: string, held: boolean) {
   const { source, width, height, sourceType } = await openPicture(original, path);
   if (Math.min(width, height) < 300) throw new Refused("too_small");
   if (kind === "photo_360" && Math.abs(width / height - 2) > 0.1) throw new Refused("not_a_panorama");
@@ -108,9 +120,10 @@ async function processImage(id: string, kind: keyof typeof WIDTHS, original: Buf
       .toBuffer({ resolveWithObject: true }),
   );
   const image = sharp(small.data, { raw: small.info });
-  const screening = await screenPictures([
+  const found = await screenPictures([
     await image.clone().resize({ width: 1024, height: 1024, fit: "inside", withoutEnlargement: true }).png().toBuffer(),
   ]);
+  const screening = orHeld(found, held);
   if (screening === "bad") throw new Refused("not_suitable");
   // Read before anything is saved, so nobody sees a picture that is then taken back.
   if (env.READ_PICTURES === "on") await refuseNumbers(image);
@@ -150,9 +163,9 @@ async function processImage(id: string, kind: keyof typeof WIDTHS, original: Buf
 }
 
 /** Two sizes and a still picture, made by the converter from whatever the phone recorded. */
-function processVideo(id: string, path: string): Promise<Processed> {
+function processVideo(id: string, path: string, held: boolean): Promise<Processed> {
   return convertVideo(path, async (folder, movie) => {
-    const screening = await screenVideo(join(folder, "video.mp4"));
+    const screening = orHeld(await screenVideo(join(folder, "video.mp4")), held);
     if (screening === "bad") throw new Refused("not_suitable");
     const place = screening === "clear" ? "public" : "hidden";
     const store = stores.remote ?? stores.local;
@@ -245,11 +258,12 @@ export async function processMedia(db: Db, mediaId: string): Promise<void> {
       if (await malwareIn(source)) throw new Refused("malware");
       if (await givenUp(db, "mediaId", mediaId)) throw new Refused("unreadable");
       let result: Processed;
+      const held = await heldBack(db, item.offerId);
       const isModel = item.kind === "model_3d" || item.kind === "scan_3d";
       if (item.kind === "photo" || item.kind === "photo_360" || item.kind === "floor_plan") {
-        result = await processImage(mediaId, item.kind, await readFile(source), source);
+        result = await processImage(mediaId, item.kind, await readFile(source), source, held);
       } else if (!isModel && switches.convertMedia && converter.program()) {
-        result = await processVideo(mediaId, source);
+        result = await processVideo(mediaId, source, held);
       } else {
         const [name, clean] =
           item.kind === "scan_3d"
@@ -262,7 +276,7 @@ export async function processMedia(db: Db, mediaId: string): Promise<void> {
         let screening = "waiting" as Verdict;
         const problem = await withOutput(target, async (path) => {
           const found = await clean(source, path);
-          if (!found && !isModel) screening = await screenVideo(path);
+          if (!found && !isModel) screening = orHeld(await screenVideo(path), held);
           return found;
         });
         if (problem) throw new Refused(problem);

@@ -196,7 +196,7 @@ function switchList() {
   const [, list] = /export const switches = \{([\s\S]*?)\n\};/.exec(read("apps/server/src/settings.ts"));
   return [...list.matchAll(/^ {2}(\w+): (.+),$/gm)].map(([, name, value]) => ({
     key: `\`${name}\``,
-    kind: { true: "On", false: "Off" }[value] ?? "Off in production",
+    kind: { true: "On", false: "Off" }[value] ?? (value.includes('"test"') ? "On" : "Off in production"),
   }));
 }
 

@@ -73,7 +73,7 @@ export const DOWNLOAD: Record<keyof DB, Part> = {
   auditEvent: give("actions", "r.action, r.subject_type, r.recorded_at", own("actor_id")),
   authority: give(
     "authorities",
-    "r.id, r.offer_id, r.kind, r.result, r.note, r.checked_at, r.expires_at, r.revoked_at, r.revoke_reason, r.sold_at, r.says_joint, r.joint, r.created_at",
+    "r.id, r.offer_id, r.kind, r.result, r.note, r.checked_at, r.expires_at, r.revoked_at, r.revoke_reason, r.sold_at, r.says_joint, r.joint, r.price_low_paise, r.price_high_paise, r.asked_price_paise, r.created_at",
     (me) => sql`(${ofMyOffer(me)} or r.granted_by = ${me})`,
   ),
   bannedContact: left(
@@ -205,7 +205,7 @@ export const DOWNLOAD: Record<keyof DB, Part> = {
     "offers",
     `r.id, r.property_id, r.intent, r.seller_role, r.status, r.closed_reason, r.description, r.price_paise,
      r.deposit_paise, r.maintenance_paise, r.brokerage_paise, r.available_from, r.notice_period_days, r.lock_in_months, r.yearly_increase_percent,
-     r.public_place_agreed_at, r.published_at, r.created_at, r.updated_at`,
+     r.public_place_agreed_at, r.published_at, r.created_at, r.updated_at, r.claim, r.waiting_description`,
     own("seller_id"),
   ),
   offerCheck: give("offerChecks", "r.offer_id, r.kind, r.result, r.reason, r.decided_at, r.expires_at", ofMyOffer),
@@ -316,6 +316,12 @@ export const DOWNLOAD: Record<keyof DB, Part> = {
     "r.id, r.rating, r.reply, r.created_at, r.hidden_at, r.hidden_reason",
     either("author_id", "subject_id"),
     { mine: "author_id" },
+  ),
+  deal: give(
+    "deals",
+    "r.id, r.offer_id, r.reason, r.seller_said, r.buyer_said, r.by_paper, r.confirmed_at, r.counts, r.created_at",
+    either("seller_id", "buyer_id"),
+    { mine: "seller_id", mineAs: "sold" },
   ),
   saleReport: give(
     "saleReports",

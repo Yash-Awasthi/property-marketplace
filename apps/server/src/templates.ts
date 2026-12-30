@@ -60,6 +60,18 @@ const TEXTS: Record<string, [english: string, hindi: string]> = {
     "Another person also says they own this property. New contact is paused while we check. Please add your papers.",
     "एक और व्यक्ति ने इस संपत्ति का मालिक होने का दावा किया है। जाँच तक नया संपर्क रोका गया है। कृपया अपने कागज़ जोड़ें।",
   ],
+  deal_question: [
+    "Did you agree on a property after your visit or chat? One answer is enough.",
+    "क्या विज़िट या बातचीत के बाद किसी संपत्ति पर सौदा हुआ? एक जवाब काफ़ी है।",
+  ],
+  deal_confirmed: ["The buyer confirmed your deal.", "खरीदार ने आपके सौदे की पुष्टि की।"],
+  deal_paper_passed: ["Your proof of the deal was accepted.", "सौदे का आपका सबूत स्वीकार हुआ।"],
+  deal_paper_failed: ["Your proof of the deal was not accepted. See why.", "सौदे का आपका सबूत स्वीकार नहीं हुआ। कारण देखें।"],
+  text_passed: ["Your new description is public.", "आपका नया विवरण अब सबको दिख रहा है।"],
+  text_failed: [
+    "Your new description was not accepted. The old one stays.",
+    "आपका नया विवरण स्वीकार नहीं हुआ। पुराना बना रहेगा।",
+  ],
   confirm_sold: [
     "Another seller says this property is sold or let. Please confirm.",
     "एक और विक्रेता कहता है कि यह संपत्ति बिक गई या किराए पर चली गई। कृपया पुष्टि करें।",

@@ -53,6 +53,8 @@ export function authority(app: FastifyInstance) {
         expiresOn: z.iso.date().optional(),
         /** The paper names this person together with another owner. */
         joint: z.boolean().optional(),
+        /** The reviewer saw the whole listing beside the paper, and it can be public too. */
+        approve: z.boolean().optional(),
       })
       .parse(request.body);
     return change(request, async (trx, person) => {
@@ -102,7 +104,24 @@ export function authority(app: FastifyInstance) {
           reason: body.reason,
         });
       }
-      return { result: body.result, status: await evaluateOffer(trx, row.offerId) };
+      let status = await evaluateOffer(trx, row.offerId);
+      if (body.approve && body.result === "passed") {
+        const approved = await trx
+          .updateTable("offerCheck")
+          .set({ result: "passed", reason: body.reason, decidedBy: person.id, decidedAt: now, updatedAt: now })
+          .where("offerId", "=", row.offerId)
+          .where("kind", "=", "approval")
+          .where("result", "=", "pending")
+          .returning("kind")
+          .executeTakeFirst();
+        if (approved) {
+          await audit(trx, person.id, "offer.check.approval", { type: "offer", id: row.offerId }, body.reason, {
+            result: "passed",
+          });
+          status = await evaluateOffer(trx, row.offerId);
+        }
+      }
+      return { result: body.result, status };
     });
   });
 

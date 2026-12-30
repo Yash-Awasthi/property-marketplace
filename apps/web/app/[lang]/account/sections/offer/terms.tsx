@@ -249,6 +249,17 @@ export function Terms({
           onChange={(value) => set("tribalLand", value)}
         />
         <Problem error={error} lang={lang} />
+        {offer.waitingDescription && (
+          <div className={ui.note} role="status">
+            <p>
+              {t(
+                "Our staff read your new description, usually within a day. Until then everyone sees the old one:",
+                "हमारे कर्मचारी आपका नया विवरण पढ़ेंगे, आम तौर पर एक दिन में। तब तक सबको पुराना दिखेगा:",
+              )}
+            </p>
+            <blockquote>{offer.waitingDescription}</blockquote>
+          </div>
+        )}
         {waits && (
           <p className={ui.note} role="status">
             {t(

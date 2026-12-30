@@ -12,8 +12,9 @@ import { boundaryDiffers, findPlace, kmOutside } from "./matching.ts";
 import { numberKey } from "./names.ts";
 import { notify } from "./notify.ts";
 import { publicChanged } from "./public-change.ts";
-import { LAND, settings } from "./settings.ts";
+import { LAND, settings, switches } from "./settings.ts";
 import { rulesFor, type StateRules } from "./state-rules.ts";
+import { trusted } from "./trust.ts";
 import { publicTextProblems } from "./words.ts";
 
 export const CHECKS = [
@@ -29,6 +30,8 @@ export const CHECKS = [
   "live_video",
   "site_visit",
   "dispute",
+  // The last one: it is about what the others have let through.
+  "approval",
 ] as const;
 export type CheckKind = (typeof CHECKS)[number];
 interface Outcome {
@@ -469,8 +472,30 @@ async function check(trx: Trx, offer: Loaded, rules: StateRules | undefined) {
     rera: await registration(trx, offer),
     ...(await landChecks(trx, offer, rules?.landChecks ?? "both")),
     dispute: disputed,
+    approval: notNeeded,
   };
   return { results, rivals };
+}
+
+/** Whether a person looks at the whole listing first. A place or size that changes asks again. */
+async function approval(trx: Trx, offer: Loaded): Promise<(open: boolean) => Outcome> {
+  if (!switches.approval) return () => notNeeded;
+  const facts = [offer.localityId, offer.latitude, offer.longitude, offer.areaSqft, offer.boundaryGeojson ?? null];
+  const flagged = await trx
+    .selectFrom("fraudSignal")
+    .where("offerId", "=", offer.id)
+    .where("decidedAt", "is", null)
+    .select("id")
+    .limit(1)
+    .executeTakeFirst();
+  const free = !LAND.has(offer.type) && !flagged && (await trusted(trx, offer.sellerId));
+  // The end of an id is random, so the sample is the same at every look.
+  const sampled = Number.parseInt(offer.id.slice(-6), 16) % settings.approval.sample === 0;
+  return (open) => {
+    if (open) return { ...waiting("after_checks"), facts };
+    if (!free) return { ...waiting("to_approve"), facts };
+    return { result: "passed", reason: sampled ? "sampled" : "verified_seller", facts };
+  };
 }
 
 /** What staff paused stays held through every later status. Only staff lift it, or remove the offer. */
@@ -588,12 +613,26 @@ async function evaluate(trx: Trx, offerId: string, spread = true): Promise<Offer
     .select(["kind", "result", "reason", "decidedBy", "decidedAt", "evidence"])
     .execute();
   const earlier = new Map(settled.map((row) => [row.kind, row]));
+  const approve = await approval(trx, offer);
+  // From before listings were approved: what was public stays.
+  const approvedBefore = switches.approval && offer.publishedAt !== null && !earlier.has("approval");
+  let rewritten = false;
   const saved = CHECKS.map((kind) => {
+    if (kind === "approval") {
+      const open = CHECKS.some((other) => other !== "dispute" && other !== kind && results[other].result !== "passed");
+      results.approval = approve(open);
+      if (approvedBefore) results.approval = { ...results.approval, result: "passed", reason: "public_before" };
+    }
     const { facts, until, ...found } = results[kind];
     const evidence = facts === undefined ? null : evidenceOf(facts);
     const old = earlier.get(kind);
+    // The reviewer approved these words and photos. After that a change waits alone.
+    if ((kind === "words" || kind === "media") && !offer.publishedAt && old?.evidence && evidence) {
+      rewritten ||= !evidence.equals(old.evidence);
+    }
     const kept =
-      old?.decidedBy &&
+      (old?.decidedBy || (kind === "approval" && old?.result === "passed" && facts !== undefined)) &&
+      !(kind === "approval" && rewritten) &&
       // An earlier yes says nothing about a new dispute. A no is the answer to it.
       !(kind === "dispute" && offer.propertyStatus === "frozen" && old.result !== "failed") &&
       (!old.evidence || !evidence || evidence.equals(old.evidence));
@@ -604,7 +643,7 @@ async function evaluate(trx: Trx, offerId: string, spread = true): Promise<Offer
       result: kept ? old.result : found.result,
       reason: kept ? old.reason : found.reason,
       decidedBy: kept ? old.decidedBy : null,
-      decidedAt: kept ? (old.decidedAt ?? now) : null,
+      decidedAt: kept && old.decidedBy ? (old.decidedAt ?? now) : null,
       expiresAt: kept ? null : (until ?? null),
       evidence,
     };
@@ -722,6 +761,7 @@ async function move(
       ruleSetId: set!.id,
       authorityCheckedAt: now,
       publishedAt: sql<Date>`coalesce(published_at, now())`,
+      approvedPricePaise: sql<number>`coalesce(approved_price_paise, price_paise)`,
       // Only the seller says that it is still available. The first publication follows from their own sending in.
       availabilityConfirmedAt: sql<Date>`case when published_at is null then now() else coalesce(availability_confirmed_at, now()) end`,
       updatedAt: now,

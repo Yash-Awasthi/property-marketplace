@@ -42,6 +42,10 @@ export function sellers(app: FastifyInstance) {
       .where("id", "=", id)
       .where("status", "in", ["active", "restricted"])
       .select(["id", "displayName as name", "createdAt as since", answerTime(id).as("answerMinutes")])
+      .select([
+        sql<boolean>`verified_seller(id)`.as("verified"),
+        sql<number>`(select deals from confirmed_deals(id))`.as("deals"),
+      ])
       .executeTakeFirst();
     const offers = await db
       .selectFrom("offer")

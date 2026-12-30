@@ -43,61 +43,14 @@ Built: the order of sellers, the limits of a consent, brokerage, claims without 
 
 ## 4. Approval
 
-Today a listing goes live by itself when its checks pass. A last check named `approval` is added.
+Built: the last check `approval`, confirmed deals and the mark of a verified seller, as [08](08-screens.md) describes. Left:
 
-- The administrator sees the automatic results, photos, map, papers and earlier decisions on one page, then approves or refuses with a reason. The decision on the ownership paper is made on the same page, so one listing is opened once and not twice.
-- A price change of up to 20% from the approved price (start) needs no new approval. A larger one is flagged, because a very low price is the usual bait.
-- A new place, area or owner hides the listing until it is approved again. A new photo or text waits alone, and what was approved stays visible.
-- The seller sees that the listing waits, and the expected time.
-- Lists can be sorted by date, price, expiry, city and risk.
+- Lists of staff that can be sorted by price, expiry and city. Today the oldest case comes first.
+- The usual waiting time, measured from the decisions of the last weeks. Today the page says "usually within a day".
 
 **Two people from the first day.** The code lets nobody open a state, bring in places, give a staff role or ban a person alone. Nobody decides about an own listing either. The client and one more trusted person are both made administrators before launch. With one person nothing can be published in Chhattisgarh.
 
 Approval by hand is the limit on growth. Each decision is timed, so that the client can see how many staff the next phase needs.
-
-### Verified sellers
-
-A seller earns the badge "Verified seller" with three confirmed deals and no upheld report. New listings of a verified seller go live when their checks pass, without waiting for the approval. The badge does not replace the paper of ownership: a person looks at that once for each property, also for a verified seller.
-
-- A person still looks at plots, at anything flagged, and at one in twenty of the others after they are live (start).
-- A changed owner, a doubtful duplicate and a question about ownership always wait for a person.
-- The badge opens to say what it means: "3 deals confirmed on this site". It does not promise that a listing is free of problems.
-- One upheld case of a false listing takes the badge away, and all live listings of that seller are looked at again.
-- The badge belongs to a person, not to an office. A listing of an office skips the wait only when the person who lists has it. It is not handed over with a listing.
-- At least one of the three deals is proven by a deed or agreement (start), because three small rentals among friends are easy to invent. A PG bed does not count.
-- After a changed phone number or email, new listings wait for a person for 14 days (start). A stolen account with a badge would otherwise publish at once.
-- An owner with one home will rarely earn it. That is fine: owners list once, and a person approves it once.
-
-### How we know that a property is sold or let
-
-We cannot know for certain: the deal happens outside the site and there is no open register to ask. So there are two levels, and they are never mixed.
-
-| Level | How it is reached | What it does |
-| --- | --- | --- |
-| Reported | The seller marks it sold or let. For a broker, the owner is asked too, as today | Closes the listing. Does not count for the badge |
-| Confirmed | The buyer or tenant says yes on the site, or a reviewer has seen the registered deed or rent agreement | Counts for the badge, the figures and the right to review |
-
-**The seller is responsible.** The owner or the broker marks the property sold or let with one tap. Until then the monthly fee goes on, so there is a reason to do it. The payment page and every reminder say so.
-
-- The listing leaves the site at once and the next debit is stopped. After the first 48 hours (section 7) days already paid are not refunded, but the place can be used for another listing until they end.
-- When the owner marks it, all sale or rent offers of the property close. When a broker marks it, the broker's own offer closes at once, and the owner is asked. The others close only on the owner's yes (P-SEL-7).
-- For the public the listing is gone. Its record is kept for invoices, complaints, price history and the badge, as long as the rules on keeping data allow.
-- While listings are free there is no fee to push the seller, so the question about availability does that work: no answer in time hides the listing.
-
-**Finding out when nobody says it.**
-
-1. When closing, the seller chooses what happened: sold or let through this site, sold elsewhere, or no longer for sale. For the first, the seller picks the buyer from the chats of that listing, and the buyer gets one question: "Did you take this property?"
-2. Fourteen days after a visit (start) both sides are asked once whether a deal was made.
-3. The question about availability every 14 days, a listing that is not renewed, and a report "already sold" each lead to the question.
-4. If the seller says it is available and the buyer says it was bought, the listing is paused and a person looks.
-
-**Against false deals.** The three buyers must be different people with a checked phone, not linked to the seller or to each other, and each needs a chat and a confirmed visit on the site. Deals that a deed or agreement proves need no chat. Names of others, identity numbers and the price can be covered on the paper. It is deleted after the decision, and only the result is kept.
-
-| ID | Requirement | Acceptance test |
-| --- | --- | --- |
-| P-DEAL-1 | Only confirmed deals count | Given three listings marked sold without an answer from buyers, then there is no badge |
-| P-DEAL-2 | One buyer counts once for a seller | Given one account that confirms three deals, then one counts |
-| P-DEAL-3 | No answer changes nothing | Given a buyer who does not answer, then the deal stays reported |
 
 ### Brokers and RERA
 

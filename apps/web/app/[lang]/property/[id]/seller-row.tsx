@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import ui from "@/components/ui.module.css";
+import { VerifiedSeller } from "@/components/verified-seller";
 import { answerTime } from "@/lib/answer-time";
 import { day } from "@/lib/format";
 import type { Language } from "@/lib/site";
@@ -69,6 +70,7 @@ export function SellerRow({ seller, lang, property, contact }: Props) {
       </div>
       <Costs seller={seller} lang={lang} property={property} />
       <div className={styles.badges}>
+        {seller.verified && <VerifiedSeller lang={lang} deals={seller.deals ?? 3} />}
         {badges.map((badge) => (
           <details key={`${badge.kind}-${badge.how}`}>
             <summary>{checkName(lang, badge.kind)}</summary>

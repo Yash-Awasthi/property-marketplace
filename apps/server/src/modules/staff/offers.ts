@@ -1,16 +1,141 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { audit } from "../../audit.ts";
-import { now, sql } from "../../db.ts";
+import { asAccount, now, sql, type Trx } from "../../db.ts";
 import { AppError } from "../../errors.ts";
 import { change, idParam, staff } from "../../http.ts";
 import { notify } from "../../notify.ts";
 import { evaluateOffer, setStatus } from "../../publishing.ts";
 import { reason, refuseOwnCase, verdict } from "./shared.ts";
 
-const DECIDABLE = ["location", "media", "words", "tribal_land", "rera", "dispute"] as const;
+const DECIDABLE = ["location", "media", "words", "tribal_land", "rera", "dispute", "approval"] as const;
+
+/** The reviewer saw the price of today. */
+const approvePrice = (trx: Trx, id: string) =>
+  trx
+    .updateTable("offer")
+    .set((eb) => ({ approvedPricePaise: eb.ref("pricePaise") }))
+    .where("id", "=", id)
+    .execute();
+
+/** Everything a reviewer needs for one decision about a listing. */
+async function summary(trx: Trx, id: string) {
+  const offer = await trx
+    .selectFrom("offer")
+    .innerJoin("property", "property.id", "offer.propertyId")
+    .innerJoin("locality", "locality.id", "property.localityId")
+    .innerJoin("account", "account.id", "offer.sellerId")
+    .where("offer.id", "=", id)
+    .select([
+      "offer.id",
+      "offer.propertyId",
+      "offer.sellerId",
+      "offer.sellerRole",
+      "offer.intent",
+      "offer.pricePaise",
+      "offer.brokeragePaise",
+      "offer.description",
+      "offer.createdAt",
+      "property.type",
+      "property.typedAddress",
+      "property.pinCode",
+      "property.areaSqft",
+      "property.bedrooms",
+      "property.latitude",
+      "property.longitude",
+      "property.boundaryGeojson",
+      "property.details",
+      "locality.nameEn",
+      "locality.nameHi",
+      "locality.district",
+      "account.displayName as seller",
+      "account.createdAt as sellerSince",
+      sql<number | null>`(select round(l.median_paise_per_sqft * property.area_sqft) from locality_price l
+        where l.locality_id = property.locality_id and l.type = property.type and l.intent = offer.intent limit 1)`.as(
+        "usualPaise",
+      ),
+      sql<number>`(select count(*)::int from offer o where o.seller_id = offer.seller_id and o.published_at is not null and o.id <> offer.id)`.as(
+        "earlierPublic",
+      ),
+      sql<number>`(select count(*)::int from offer o where o.seller_id = offer.seller_id and o.status = 'removed')`.as(
+        "earlierRemoved",
+      ),
+      sql<number>`(select count(*)::int from complaint c where c.outcome = 'upheld'
+        and (c.subject_id = offer.seller_id or c.subject_id in (select id from offer o where o.seller_id = offer.seller_id)))`.as(
+        "upheld",
+      ),
+      sql<number>`(select deals from confirmed_deals(offer.seller_id))`.as("deals"),
+      sql<
+        string[]
+      >`array(select s.kind from fraud_signal s where s.account_id = offer.seller_id and s.decided_at is null order by s.created_at)`.as(
+        "signals",
+      ),
+    ])
+    .executeTakeFirst();
+  if (!offer) throw new AppError("NOT_FOUND");
+  const checks = await trx
+    .selectFrom("offerCheck")
+    .where("offerId", "=", id)
+    .select(["kind", "result", "reason", "decidedAt", sql<string | null>`encode(evidence, 'hex')`.as("mark")])
+    .execute();
+  const media = await trx
+    .selectFrom("media")
+    .where("offerId", "=", id)
+    .where("state", "=", "ready")
+    .where("hiddenUntil", "is", null)
+    .select(["id", "kind", "variants", "altered", "label"])
+    .orderBy("position")
+    .orderBy("id")
+    .execute();
+  return { ...offer, checks, media };
+}
 
 export function offers(app: FastifyInstance) {
+  app.get("/staff/offers/:id/summary", async (request) => {
+    const person = staff(request, "reviewer");
+    const { id } = idParam.parse(request.params);
+    return asAccount(app.db, person.id, (trx) => summary(trx, id));
+  });
+
+  /** The new text of a public listing. `text` is the one that the reviewer has read. */
+  app.post("/staff/offers/:id/text", async (request) => {
+    staff(request, "reviewer");
+    const { id } = idParam.parse(request.params);
+    const body = verdict.extend({ text: z.string().max(5000) }).parse(request.body);
+    return change(request, async (trx, person) => {
+      const offer = await trx
+        .selectFrom("offer")
+        .where("id", "=", id)
+        .select(["sellerId", "propertyId", "waitingDescription"])
+        .forUpdate()
+        .executeTakeFirst();
+      if (!offer) throw new AppError("NOT_FOUND");
+      await refuseOwnCase(trx, person, offer.sellerId, offer.propertyId);
+      if (offer.waitingDescription !== body.text) throw new AppError("CHANGED");
+      const passed = body.result === "passed";
+      await trx
+        .updateTable("offer")
+        .set({ waitingDescription: null, ...(passed && { description: body.text }), updatedAt: now })
+        .where("id", "=", id)
+        .execute();
+      if (passed) {
+        // Read by a person, so the automatic reader does not hold it again.
+        await trx
+          .updateTable("offerCheck")
+          .set({ result: "passed", reason: body.reason, decidedBy: person.id, decidedAt: now, evidence: null })
+          .where("offerId", "=", id)
+          .where("kind", "=", "words")
+          .execute();
+      }
+      await audit(trx, person.id, `offer.text.${body.result}`, { type: "offer", id }, body.reason);
+      await notify(trx, offer.sellerId, "offers", `text_${body.result}`, `text:${id}:${Date.now()}`, {
+        offerId: id,
+        reason: body.reason,
+      });
+      return { status: await evaluateOffer(trx, id) };
+    });
+  });
+
   app.post("/staff/offers/:id/decision", async (request) => {
     staff(request, "reviewer");
     const { id } = idParam.parse(request.params);
@@ -52,6 +177,7 @@ export function offers(app: FastifyInstance) {
         .executeTakeFirst();
       if ((seen?.mark ?? null) !== body.mark) throw new AppError("CHANGED");
 
+      if (body.check === "approval") await approvePrice(trx, id);
       let targets = [id];
       if (body.check === "dispute") {
         const all = await trx

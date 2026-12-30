@@ -280,6 +280,7 @@ The yes to the exact place is compulsory. An offer without it cannot be sent, al
 | `/account/messages` | Messages | Chats by person and state. One chat holds messages, files, calls, visits, block and report |
 | `/account/leads` | Enquiries | Enquiries of buyers by state and colleague, notes, reminders, download |
 | `/account/visits` | Visits | Coming and past visits, whether they took place, reviews written and received |
+| `/account/deals` | Deals | Was it sold or let: questions to answer, proof by a paper, and how many deals are missing for the mark of a verified seller |
 | `/account/saved` | Saved | Saved searches with how often to be told, saved properties |
 | `/account/requests` | Broker requests | For owners: say yes or no to a broker with the lowest and highest price, answer a price outside it, send the ownership paper, take the yes back, answer whether it was sold |
 | `/account/reports` | Reports | Own reports with state, deadline and answers, one appeal |
@@ -320,6 +321,8 @@ An empty list for campaigns, second looks at passes and differing land records i
 | --- | --- | --- |
 | `/staff/complaints` Reports | Reviewer, Support | Reports, nearest deadline first. Support answers, a reviewer decides |
 | `/staff/appeals` Appeals | Reviewer | A second look by someone who did not decide first |
+| `/staff/listings` Listings to approve | Reviewer | Photos, map, price against the usual one, open checks and history of the seller on one page, then approve or refuse. Also one in twenty listings of verified sellers, and those of a seller who lost the mark |
+| `/staff/texts` New descriptions | Reviewer | The new description of a public listing beside the old one |
 | `/staff/offers` Offers | Reviewer | Pin, words, tribal land, RERA, ownership questions and copied pictures that the program was not sure of |
 | `/staff/matches` Same property? | Reviewer | Two properties that look alike, side by side with map and photos |
 | `/staff/verifications` Identity and registration | Reviewer | Identity cards, broker, business and project registrations |
@@ -373,7 +376,13 @@ draft ── checking ── live ── closed (sold, let, withdrawn)
 removed   by staff, with one appeal
 ```
 
-It becomes public by itself when every check has passed. Nobody presses "approve".
+It becomes public when every check has passed. The last one, `approval`, is a person who looks at the whole listing.
+
+**What changes later.** On a public listing a new description or picture waits for a reviewer, and what was approved stays. A price more than 20% from the approved one is a case under Unusual behaviour, and the listing stays public. A new place or size hides it until it is approved again, unless a reviewer decided about that correction.
+
+**Verified seller.** Three confirmed deals with different buyers, one of them proven by a registered deed or agreement, and no upheld report about a false listing since. A buyer's yes counts when the visit was arranged and completed here and the phone number is checked. Linked accounts do not count. The mark is shown beside the seller and opens to say what it means. New listings then do not wait, except land and listings with an open signal. For 14 days after a changed phone number or email they wait again. An upheld report takes the mark, and a person looks again at what is public.
+
+**Was it sold?** When closing, the seller can name the buyer from the chats of that listing, and the buyer is asked once. Two weeks after a completed visit both sides are asked once. Silence changes nothing. If the buyer says yes and the seller no, the listing is paused and a reviewer looks.
 
 <!-- list: checks. Written by scripts/check-docs.mjs, only the last column by hand -->
 
@@ -391,6 +400,7 @@ It becomes public by itself when every check has passed. Nobody presses "approve
 | `live_video` | Not published. When public: hidden | Land only: a video call in which the seller walks the boundary. A reviewer. 12 months |
 | `site_visit` | Not published. When public: hidden | Land only: staff go there. A reviewer. The state's rules say which of the two are needed, and both when they say nothing. 12 months |
 | `dispute` | Not published. When public: stays, new contact stops | Nobody else has proved to own it. Two proven owners freeze the property, unless a reviewer saw both names on one paper. A reviewer |
+| `approval` | Not published. When public: hidden | Do photos, place and price fit together? A reviewer, after the other checks or together with the ownership paper. Not needed for a verified seller, except for land and listings with an open signal. A new place or size asks again |
 
 <!-- end of list -->
 
@@ -444,6 +454,7 @@ The settings of the server hold these. An administrator can also turn the listin
 | `maskedAadhaar` | Off in production | Accepts Aadhaar cards with covered numbers, until a lawyer has answered only for trying out |
 | `calls` | On | Calls in the browser |
 | `exactPin` | On | Shows the exact place. Off: every page shows the centre of the locality |
+| `approval` | On | A person approves each listing of a seller who is not verified. Off: public as soon as the checks pass |
 | `pictureCheck` | Off | A model looks for unsuitable pictures before they are public |
 | `peopleLookFirst` | Off | A person looks at every new picture first |
 | `publicPages` | On | The website keeps answers for public pages for five minutes, and a change drops them. Works only when `REFRESH_SECRET` is set |

@@ -192,6 +192,8 @@ export const RULES: Record<keyof DB, Rule> = {
     sql`(${propertyHeld(sql`r.property_id`)} or ${propertyHeld(sql`r.candidate_id`)})`,
   ),
   propertyCorrection: simple(sql`r.decided_at < now() - interval '1 year'`, propertyHeld(sql`r.property_id`)),
+  // Trust rests on these, so they stay as long as the account of the seller.
+  deal: simple(deleted(sql`r.seller_id`), offerHeld(sql`r.offer_id`)),
   saleReport: simple(
     sql`coalesce(r.answered_at, r.created_at) < now() - interval '1 year'`,
     offerHeld(sql`r.offer_id`),

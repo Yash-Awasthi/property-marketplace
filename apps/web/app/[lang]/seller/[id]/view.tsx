@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import ui from "@/components/ui.module.css";
+import { VerifiedSeller } from "@/components/verified-seller";
 import { answerTime } from "@/lib/answer-time";
 import { askedPrice, day, sizeOf } from "@/lib/format";
 import type { About } from "@/lib/page-data";
@@ -9,6 +10,8 @@ export interface SellerPage {
   name: string;
   since: string;
   answerMinutes: number | null;
+  verified?: boolean;
+  deals?: number;
   offers: {
     id: string;
     propertyId: string;
@@ -55,6 +58,7 @@ export function SellerView({
         {roles.map((role) => roleName(lang, role)).join(", ")}. {t("Member since", "सदस्य")} {day(seller.since, lang)}
       </p>
       {typeof seller.answerMinutes === "number" && <p>{answerTime(seller.answerMinutes, lang)}</p>}
+      {seller.verified && <VerifiedSeller lang={lang} deals={seller.deals ?? 3} />}
 
       <section className={ui.section}>
         <h2>{t("Checks of this person", "इस व्यक्ति की जाँचें")}</h2>

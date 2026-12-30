@@ -139,7 +139,11 @@ export function PaperRow({ lang, row, done }: { lang: Language; row: Row; done: 
   const passFail = passFailChoices(t);
   return (
     <>
-      <h2>{row.paperName?.[lang] ?? row.kind.replaceAll("_", " ")}</h2>
+      <h2>
+        {row.kind === "deal"
+          ? t("Proof that it was sold or let", "बिकने या किराए पर जाने का सबूत")
+          : (row.paperName?.[lang] ?? row.kind.replaceAll("_", " "))}
+      </h2>
       <Facts
         rows={[
           [t("Seller", "विक्रेता"), row.seller],
