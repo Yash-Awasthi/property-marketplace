@@ -1,0 +1,10 @@
+# For the containers. On servers the targets are the ports of each API process.
+global:
+  scrape_interval: 1m
+rule_files: [/etc/prometheus/alerts.yml]
+scrape_configs:
+  - job_name: marketplace-api
+    authorization:
+      credentials_file: /run/secrets/metrics_token
+    static_configs:
+      - targets: [api:4320]

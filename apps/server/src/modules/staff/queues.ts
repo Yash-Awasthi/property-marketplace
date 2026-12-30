@@ -746,8 +746,8 @@ const QUEUES: Record<string, Queue> = {
   },
 };
 
-/** How many hours the oldest case of each queue has waited, 0 for an empty one. */
-export async function oldestCases(trx: Trx): Promise<Record<string, number>> {
+/** How many cases of each queue wait, and for how many hours the oldest has, 0 for an empty one. */
+export async function waitingWork(trx: Trx): Promise<Record<string, { cases: number; hours: number }>> {
   const all = Object.entries(QUEUES);
   const found = await trx
     .selectNoFrom(() =>
@@ -756,13 +756,14 @@ export async function oldestCases(trx: Trx): Promise<Record<string, number>> {
         return trx
           .selectFrom(queue.rows(trx).as("q"))
           .select(
-            sql<number>`coalesce(greatest(extract(epoch from now() - min(${since})) / 3600, 0), 0)::float`.as("h"),
+            sql<{ cases: number; hours: number }>`json_build_object('cases', count(*),
+              'hours', coalesce(greatest(extract(epoch from now() - min(${since})) / 3600, 0), 0)::float)`.as("h"),
           )
           .as(`q${index}`);
       }),
     )
     .executeTakeFirstOrThrow();
-  const values = found as Record<string, number>;
+  const values = found as unknown as Record<string, { cases: number; hours: number }>;
   return Object.fromEntries(all.map(([name], index) => [name, values[`q${index}`]!]));
 }
 

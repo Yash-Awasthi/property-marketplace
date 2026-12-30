@@ -67,6 +67,27 @@ test("every figure an alarm uses is given out", async () => {
   expect(reply.body).toContain("# TYPE site_notices_day gauge");
 });
 
+test("every figure of the boards is given out", async () => {
+  await t.signIn("Counted today");
+  const reply = await t.app.inject({ url: "/metrics", headers: { authorization: `Bearer ${env.METRICS_TOKEN}` } });
+  expect(reply.body).toMatch(/site_last_day\{what="accounts"\} [1-9]/);
+  expect(reply.body).toMatch(/site_waiting_cases\{queue="offers"\} \d/);
+  const named = Object.keys(await measureSystem(t.db)).map(
+    (name) => `site_${name.replace(/[A-Z]/g, (letter) => `_${letter.toLowerCase()}`)}`,
+  );
+  for (const board of await readdir(new URL("deploy/grafana/boards", root))) {
+    const { panels, uid } = JSON.parse(await read(`deploy/grafana/boards/${board}`));
+    expect(`${uid}.json`).toBe(board);
+    const asked = panels.flatMap((panel: { targets?: { expr: string }[] }) =>
+      (panel.targets ?? []).map((one) => one.expr),
+    );
+    expect(asked.length).toBeGreaterThan(3);
+    for (const figure of asked.join(" ").match(/\b(site_\w+|request_seconds\w*)/g) ?? []) {
+      expect(named.includes(figure) || reply.body.includes(figure), figure).toBe(true);
+    }
+  }
+});
+
 const said: string[] = [];
 const send = async (_to: string, text: string) => void said.push(text);
 const hear = async () => {
