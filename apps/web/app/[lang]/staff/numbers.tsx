@@ -89,7 +89,7 @@ const meanings = (t: Pick): [key: string, name: string, meaning: string][] => [
   [
     "hours_to_check",
     t("Hours to check", "जाँच के घंटे"),
-    t("The middle time from sending a paper to the decision.", "काग़ज़ भेजने से फ़ैसले तक का बीच का समय।"),
+    t("The middle time from sending a paper to the decision.", "कागज़ भेजने से फ़ैसले तक का बीच का समय।"),
   ],
 ];
 
@@ -114,7 +114,7 @@ export function Numbers({ lang }: { lang: Language }) {
       <p className={ui.help}>
         {t(
           `Each month is counted once, three days after it ends. A dash means fewer than ${data.least} people, or too few beside it.`,
-          `हर महीना ख़त्म होने के तीन दिन बाद एक बार गिना जाता है। डैश का मतलब है ${data.least} से कम लोग, या पास के हिस्से में बहुत कम लोग।`,
+          `हर महीना खत्म होने के तीन दिन बाद एक बार गिना जाता है। डैश का मतलब है ${data.least} से कम लोग, या पास के हिस्से में बहुत कम लोग।`,
         )}
       </p>
       {months.length === 0 ? (

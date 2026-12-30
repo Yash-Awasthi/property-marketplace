@@ -39,9 +39,7 @@ export function Beds({ seller, lang }: { seller: ShownSeller; lang: Language }) 
           )}
         {seller.availableFrom && `${t("Available from", "कब से")} ${day(seller.availableFrom, lang)}`}
       </p>
-      <p className={ui.help}>
-        {t(`Updated ${day(seller.updatedAt, lang)}`, `बदला गया ${day(seller.updatedAt, lang)}`)}
-      </p>
+      <p className={ui.help}>{t(`Updated ${day(seller.updatedAt, lang)}`, `अपडेट: ${day(seller.updatedAt, lang)}`)}</p>
     </div>
   );
 }

@@ -74,7 +74,7 @@ export function Deals({ lang }: SectionProps) {
                 `3 में से ${Math.min(trust.deals, 3)} सौदों की पुष्टि हुई। तीन होने पर आप सत्यापित विक्रेता हैं, और आपके प्रस्ताव हमारे कर्मचारियों का इंतज़ार नहीं करते।`,
               )}{" "}
           {!trust.byPaper &&
-            t("One of them needs a registered deed or agreement.", "उनमें से एक के लिए पंजीकृत रजिस्ट्री या समझौता चाहिए।")}
+            t("One of them needs a registered deed or agreement.", "उनमें से एक के लिए रजिस्ट्री या पंजीकृत किरायानामा चाहिए।")}
         </p>
       )}
       <Problem error={fault} lang={lang} />
@@ -153,7 +153,7 @@ export function Deals({ lang }: SectionProps) {
                       <DocumentUpload
                         lang={lang}
                         kind="checklist"
-                        label={t("Registered deed or rent agreement", "पंजीकृत रजिस्ट्री या किराया समझौता")}
+                        label={t("Registered deed or rent agreement", "रजिस्ट्री या पंजीकृत किरायानामा")}
                         help={t(
                           "Cover the names of others, identity numbers and the price. The file is deleted after we have read it.",
                           "दूसरों के नाम, पहचान संख्या और कीमत ढक दें। पढ़ने के बाद फ़ाइल मिटा दी जाती है।",

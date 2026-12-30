@@ -199,7 +199,7 @@ test.describe("the stand-in map", () => {
       await page.locator("main").getByText(choice, { exact: true }).click();
     }
     await page.getByRole("button", { name: "Continue" }).click();
-    await page.getByRole("combobox", { name: /locality or village|मोहल्ला/i }).fill("tatiband");
+    await page.getByRole("combobox", { name: /locality or village|इलाका या गाँव/i }).fill("tatiband");
     await page.getByRole("option", { name: /Tatibandh/ }).click();
     const longitude = page.getByLabel("Longitude");
     await expect(drawn(page)).toBeVisible();

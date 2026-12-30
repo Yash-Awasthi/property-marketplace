@@ -61,7 +61,7 @@ export function Alerts({ lang }: { lang: Language }) {
         <p role="status">
           {t(
             "An iPhone shows notices only for a site on its home screen. Tap Share, then Add to Home Screen, open the site from there and come back to this page.",
-            "iPhone केवल होम स्क्रीन पर रखी साइट की सूचनाएँ दिखाता है। शेयर दबाएँ, फिर होम स्क्रीन में जोड़ें चुनें, वहाँ से साइट खोलें और इसी पेज पर आएँ।",
+            "iPhone केवल होम स्क्रीन पर रखी साइट की सूचनाएँ दिखाता है। शेयर दबाएँ, फिर “होम स्क्रीन में जोड़ें” चुनें, वहाँ से साइट खोलें और इसी पेज पर आएँ।",
           )}
         </p>
       )}

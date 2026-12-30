@@ -5,7 +5,7 @@ import { pick } from "@/lib/pick";
 import type { Language } from "@/lib/site";
 import styles from "./tools.module.css";
 
-export const about = (lang: Language): About => ({ lang, path: "/tools", title: pick(lang)("Tools", "औज़ार") });
+export const about = (lang: Language): About => ({ lang, path: "/tools", title: pick(lang)("Tools", "टूल") });
 
 export function ToolsView({
   lang,
@@ -25,11 +25,11 @@ export function ToolsView({
     ["emi", t("Monthly loan payment", "लोन की मासिक किस्त"), emi],
     ["cost", t("Total cost of buying", "खरीद का कुल खर्च"), cost],
     ["area", t("Area converter", "क्षेत्रफल बदलें"), area],
-    ["value", t("Asking price estimate", "माँगी जा रही कीमत का अनुमान"), value],
+    ["value", t("Asking price estimate", "माँगी गई कीमत का अनुमान"), value],
   ] as const;
   return (
     <div className={ui.parts}>
-      <h1>{t("Tools", "औज़ार")}</h1>
+      <h1>{t("Tools", "टूल")}</h1>
       <nav className={`${ui.links} ${styles.links}`} aria-label={t("On this page", "इस पेज पर")}>
         {sections.map(([id, heading]) => (
           <a key={id} href={`#${id}`}>

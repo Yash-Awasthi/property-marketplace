@@ -225,7 +225,7 @@ export function PropertyView({
           </p>
           <p className={styles.links}>
             <a href={`/${lang}/search?locality=${property.localityId}`}>
-              {t("See others nearby", "आस-पास की दूसरी देखें")}
+              {t("See others nearby", "आस-पास की दूसरी संपत्तियाँ देखें")}
             </a>
             <a href={`/${lang}/locality/${property.localityId}`}>
               {t(`About ${placeOf(property, lang)}`, `${placeOf(property, lang)} के बारे में`)}
@@ -262,7 +262,7 @@ export function PropertyView({
                 <a href="#place">{t("Map and nearby", "नक्शा और आस-पास")}</a>
                 <a href="#papers">{t("Land record", "भूमि रिकॉर्ड")}</a>
                 {hasHistory && <a href="#history">{t("History", "इतिहास")}</a>}
-                <a href="#visit">{t("Visit", "देखने जाना")}</a>
+                <a href="#visit">{t("Visit", "विज़िट")}</a>
                 <a href="#before-paying">{t("Before paying", "पैसे देने से पहले")}</a>
               </nav>
             )}
@@ -307,7 +307,7 @@ export function PropertyView({
                   <a href={`/${lang}/account/claim/${property.id}`} rel="nofollow">
                     {t(
                       "Is this your property? Decide who may offer it.",
-                      "क्या यह आपकी संपत्ति है? तय करें कि इसे कौन दिखा सकता है।",
+                      "क्या यह आपकी संपत्ति है? तय करें कि इसका प्रस्ताव कौन दे सकता है।",
                     )}
                   </a>
                 </p>

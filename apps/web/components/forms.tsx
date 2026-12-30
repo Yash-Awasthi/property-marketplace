@@ -109,7 +109,7 @@ export function Problem({ error, lang, retry }: { error: ApiError | null; lang: 
       {error.code === "APPEAL_ONLY" && <a href={`/${lang}/appeal`}>{t("Appeal", "अपील करें")}</a>}
       {(error.code === "CHANGED" || error.code === "VERSION_NEEDED") && (
         <>
-          <p>{t("There is a newer version.", "एक नया रूप मौजूद है।")}</p>
+          <p>{t("There is a newer version.", "साइट का नया संस्करण आ गया है।")}</p>
           <button type="button" className={`${ui.button} ${ui.quiet}`} onClick={() => location.reload()}>
             {t("Load the newer version", "नया रूप खोलें")}
           </button>

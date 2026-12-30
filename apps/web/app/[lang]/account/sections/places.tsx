@@ -234,7 +234,7 @@ export function Places({ lang }: SectionProps) {
                         `भुगतान वाले ${place.daysWaiting} दिन लिस्टिंग दिखने पर शुरू होंगे।`,
                       )
                     : over
-                      ? t(`Ended on ${day(place.paidUntil, lang)}.`, `${day(place.paidUntil, lang)} को ख़त्म हुई।`)
+                      ? t(`Ended on ${day(place.paidUntil, lang)}.`, `${day(place.paidUntil, lang)} को खत्म हुई।`)
                       : t(
                           `Paid until ${day(place.paidUntil, lang)}.`,
                           `${day(place.paidUntil, lang)} तक भुगतान हो चुका है।`,
@@ -372,7 +372,7 @@ export function Places({ lang }: SectionProps) {
               <p className={ui.help}>
                 {t(
                   "It does not renew by itself. We remind you 10, 3 and 1 days before the end.",
-                  "यह अपने आप नहीं बढ़ता। हम ख़त्म होने से 10, 3 और 1 दिन पहले याद दिलाते हैं।",
+                  "यह अपने आप रिन्यू नहीं होता। हम खत्म होने से 10, 3 और 1 दिन पहले याद दिलाते हैं।",
                 )}
               </p>
             </>

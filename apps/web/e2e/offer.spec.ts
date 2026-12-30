@@ -43,7 +43,7 @@ async function list(page: Page, role: string): Promise<string> {
   await page.goto("/hi/list");
   for (const choice of ["बिक्री", "मकान", role]) await page.locator("main").getByText(choice, { exact: true }).click();
   await page.getByRole("button", { name: "आगे बढ़ें" }).click();
-  await page.getByRole("combobox", { name: /locality or village|मोहल्ला/i }).pressSequentially("टाटीबंध");
+  await page.getByRole("combobox", { name: /locality or village|इलाका या गाँव/i }).pressSequentially("टाटीबंध");
   await page.getByRole("option", { name: /टाटीबंध/ }).click();
   await page.getByLabel("पूरा पता").fill(address);
   await page.getByLabel("पिन कोड").fill("492099");

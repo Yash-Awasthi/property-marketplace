@@ -331,7 +331,7 @@ function MemberRow({
             {all.length === 1
               ? t(
                   "You are the last person here, so the office closes. Your listings stay yours, but need your own registration.",
-                  "आप यहाँ आख़िरी व्यक्ति हैं, इसलिए दफ़्तर बंद हो जाएगा। आपके प्रस्ताव आपके रहेंगे, पर आपका अपना पंजीकरण चाहिए।",
+                  "आप यहाँ आखिरी व्यक्ति हैं, इसलिए दफ़्तर बंद हो जाएगा। आपके प्रस्ताव आपके रहेंगे, पर आपका अपना पंजीकरण चाहिए।",
                 )
               : t(
                   "All listings and chats of the office go to a colleague. After that nothing of the office opens here.",
@@ -502,7 +502,7 @@ function Registrations({
               </select>
             )}
           </Field>
-          <Field label={t("Registration number", "पंजीकरण संख्या")} fault={error?.fields?.reference}>
+          <Field label={t("Registration number", "पंजीकरण नंबर")} fault={error?.fields?.reference}>
             {(field) => (
               <input
                 {...field}

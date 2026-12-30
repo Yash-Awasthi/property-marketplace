@@ -66,7 +66,7 @@ export function InstallHint({ lang, offered, close: closed }: Props) {
         <p>
           {t(
             "On an iPhone, tap Share, then Add to Home Screen. Open the site from there and allow notices in your account settings.",
-            "iPhone पर शेयर दबाएँ, फिर होम स्क्रीन में जोड़ें चुनें। वहाँ से साइट खोलें और खाते की सेटिंग में सूचनाएँ आने दें।",
+            "iPhone पर शेयर दबाएँ, फिर “होम स्क्रीन में जोड़ें” चुनें। वहाँ से साइट खोलें और खाते की सेटिंग में सूचनाएँ आने दें।",
           )}
         </p>
       ) : (

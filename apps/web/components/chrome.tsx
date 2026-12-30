@@ -101,7 +101,7 @@ export function BottomBar({ lang }: { lang: Language }) {
   const t = pick(lang);
   const links: [string, string, IconName][] = [
     ["search", t("Search", "खोजें"), "magnifying-glass"],
-    ["account/saved", t("Saved", "सहेजे"), "heart"],
+    ["account/saved", t("Saved", "सहेजी हुई"), "heart"],
     ["list", t("List", "डालें"), "plus"],
     ["account/messages", t("Messages", "संदेश"), "chat-circle"],
     ["account", t("Account", "खाता"), "user-circle"],
@@ -139,7 +139,7 @@ export function Footer({ copy, lang }: { copy: Copy; lang: Language }) {
       name: t("Sell and decide safely", "सुरक्षित बेचें और चुनें"),
       links: [
         ["list", copy.nav.list],
-        ["listing-prices", t("What a listing costs", "लिस्टिंग की कीमत")],
+        ["listing-prices", t("What a listing costs", "लिस्टिंग का शुल्क")],
         ["guides", t("Guides", "मार्गदर्शन")],
         ["rera", t("Check RERA", "रेरा जाँचें")],
         ["trust", t("Trust report", "भरोसा रिपोर्ट")],

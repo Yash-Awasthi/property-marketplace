@@ -81,7 +81,7 @@ export function SellerRow({ seller, lang, property, contact, first }: Props) {
                 {badge.checkedAt && <time dateTime={badge.checkedAt}>{day(badge.checkedAt, lang)}</time>}
               </summary>
               <p>
-                {badge.how}.{badge.expiresAt && ` ${t("Valid until", "मान्य तब तक")} ${day(badge.expiresAt, lang)}.`}
+                {badge.how}.{badge.expiresAt && ` ${t("Valid until", "कब तक मान्य")} ${day(badge.expiresAt, lang)}.`}
               </p>
               <p>{checkLimit(lang, badge.kind)}</p>
             </details>
@@ -96,7 +96,7 @@ export function SellerRow({ seller, lang, property, contact, first }: Props) {
         {seller.ownership && (
           <div className={styles.words}>
             <p>
-              {t("What the seller says about ownership", "मालिकाना के बारे में विक्रेता का कहना")}
+              {t("What the seller says about ownership", "मालिकाना हक के बारे में विक्रेता का कहना")}
               {seller.ownershipAt && `, ${day(seller.ownershipAt, lang)}`}.{" "}
               {t("We have not checked these answers.", "हमने इन जवाबों की जाँच नहीं की है।")}
             </p>

@@ -445,7 +445,7 @@ export async function searchOf(raw: Raw, lang: Language, get: Get, kept?: string
       name: "stage",
       many: false,
       choices: [
-        ["ready", t("Ready to move in", "रहने को तैयार")],
+        ["ready", t("Ready to move in", "रहने के लिए तैयार")],
         ["building", t("Being built", "बन रही है")],
       ],
     },

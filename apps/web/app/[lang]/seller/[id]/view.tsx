@@ -70,7 +70,7 @@ export function SellerView({
                 <strong>{checkName(lang, check.kind)}</strong>
                 <p>
                   {day(check.checkedAt, lang)}
-                  {check.expiresAt && `, ${t("valid until", "मान्य तब तक")} ${day(check.expiresAt, lang)}`}.{" "}
+                  {check.expiresAt && `, ${t("valid until", "कब तक मान्य")} ${day(check.expiresAt, lang)}`}.{" "}
                   {checkLimit(lang, check.kind)}
                 </p>
               </li>

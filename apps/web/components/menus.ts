@@ -75,7 +75,7 @@ export function menusOf(lang: Language, usual: Budgets = {}): Menu[] {
       name: t("Prices and tools", "कीमतें और टूल"),
       links: [
         ["prices", t("Prices by locality", "इलाके के हिसाब से कीमत")],
-        ["tools#value", t("Asking price estimate", "माँगी गई कीमत का अंदाज़ा")],
+        ["tools#value", t("Asking price estimate", "माँगी गई कीमत का अनुमान")],
         ["tools#emi", t("Monthly loan payment (EMI)", "लोन की मासिक किस्त (EMI)")],
         ["tools#cost", t("Cost of buying", "खरीदने का कुल खर्च")],
         ["tools#area", t("Area converter", "क्षेत्रफल बदलें")],
@@ -98,7 +98,7 @@ export function menusOf(lang: Language, usual: Budgets = {}): Menu[] {
       name: t("List your property", "संपत्ति डालें"),
       links: [
         ["list", t("List a property", "संपत्ति डालें")],
-        ["listing-prices", t("What a listing costs", "लिस्टिंग की कीमत")],
+        ["listing-prices", t("What a listing costs", "लिस्टिंग का शुल्क")],
         ["account/care", t("Ask us to call you", "हमसे फ़ोन करवाएँ")],
         ["help", t("Help", "मदद")],
       ],

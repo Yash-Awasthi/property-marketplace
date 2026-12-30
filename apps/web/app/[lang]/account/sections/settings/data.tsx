@@ -305,7 +305,7 @@ function Deletion({ lang }: { lang: Language }) {
             <li>
               {t(
                 "Chats: until a year after their last message, because they belong to the other person too.",
-                "चैट: आख़िरी संदेश के एक साल बाद तक, क्योंकि वे दूसरे व्यक्ति की भी हैं।",
+                "बातचीत: आखिरी संदेश के एक साल बाद तक, क्योंकि वह दूसरे व्यक्ति की भी है।",
               )}
             </li>
             <li>{t("Payments and invoices: as long as tax law asks.", "भुगतान और बिल: जब तक कर कानून कहता है।")}</li>

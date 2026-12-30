@@ -12,7 +12,7 @@ const SUBJECTS: Record<string, Pair> = {
   claim: ["Case in hand", "हाथ में लिया मामला"],
   complaint: ["Report", "शिकायत"],
   consent: ["Owner’s consent", "मालिक की सहमति"],
-  conversation: ["Chat", "चैट"],
+  conversation: ["Chat", "बातचीत"],
   correction: ["Correction", "सुधार"],
   data_request: ["Data request", "डेटा अनुरोध"],
   document: ["File", "फ़ाइल"],

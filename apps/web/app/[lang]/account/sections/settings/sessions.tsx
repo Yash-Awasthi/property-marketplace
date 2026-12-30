@@ -45,7 +45,7 @@ export function Sessions({ lang }: { lang: Language }) {
           <li key={item.id}>
             <div className={`${ui.row} ${ui.between}`}>
               <span>
-                {deviceName(item.device) || t("Unknown device", "अनजान उपकरण")}, {day(item.createdAt, lang)}{" "}
+                {deviceName(item.device) || t("Unknown device", "अनजान डिवाइस")}, {day(item.createdAt, lang)}{" "}
                 {item.current && <Badge tone="good">{t("This one", "यही")}</Badge>}
               </span>
               <button
@@ -63,7 +63,7 @@ export function Sessions({ lang }: { lang: Language }) {
       {data && data.items.length > 1 && (
         <p>
           <button type="button" className={`${ui.button} ${ui.danger}`} disabled={busy} onClick={endOthers}>
-            {t("Sign out on all other devices", "बाकी सभी उपकरणों से साइन आउट करें")}
+            {t("Sign out on all other devices", "बाकी सभी डिवाइसों से साइन आउट करें")}
           </button>
         </p>
       )}

@@ -95,7 +95,7 @@ export const FIELD_TEXTS = {
   time_past: ["Choose a time that has not passed", "वह समय चुनें जो बीता न हो"],
   subject_needed: ["Say what you are reporting", "बताएँ कि शिकायत किस बारे में है"],
   reason_needed: ["Choose or write a reason", "कारण चुनें या लिखें"],
-  complaint_needed: ["Private chats open only for a named complaint", "निजी चैट केवल दर्ज शिकायत पर खुलती है"],
+  complaint_needed: ["Private chats open only for a named complaint", "निजी बातचीत केवल दर्ज शिकायत पर खुलती है"],
   area_needed: ["Send the visible area", "दिख रहा इलाका भेजें"],
   area_too_big: ["Choose a smaller area on the map", "नक्शे पर छोटा इलाका चुनें"],
   room_unknown: ["Unknown room", "यह कमरा नहीं मिला"],

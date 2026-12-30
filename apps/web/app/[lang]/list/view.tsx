@@ -13,7 +13,7 @@ export function ListView({ lang, form }: { lang: Language; form?: ReactNode }) {
     <>
       <h1>{copy.title}</h1>
       <p className={ui.lead}>
-        {copy.body} <a href={`/${lang}/listing-prices`}>{pick(lang)("What a listing costs", "लिस्टिंग की कीमत")}</a>
+        {copy.body} <a href={`/${lang}/listing-prices`}>{pick(lang)("What a listing costs", "लिस्टिंग का शुल्क")}</a>
       </p>
       <details style={{ marginTop: 20 }}>
         <summary>{copy.ready}</summary>

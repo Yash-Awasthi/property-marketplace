@@ -31,7 +31,7 @@ const left = (en: string, hi: string): Part => ({ left: { en, hi } });
 const NOTHING = left("Nothing here is about a person.", "इसमें किसी व्यक्ति के बारे में कुछ नहीं है।");
 const SHORT = left(
   "Codes and counters that protect signing in and pages. They are deleted within days.",
-  "साइन-इन और पन्नों की सुरक्षा के कोड और गिनती। ये कुछ दिनों में मिट जाते हैं।",
+  "साइन-इन और पेजों की सुरक्षा के कोड और गिनती। ये कुछ दिनों में मिट जाते हैं।",
 );
 const STAFF = left(
   "Records of staff work and of how decisions were checked. Your requests and their results are given.",
@@ -417,7 +417,7 @@ export const DOWNLOAD: Record<keyof DB, Part> = {
 
 const FILES_ELSEWHERE: Words = {
   en: "Photos, videos and recordings are listed, but the files are not inside. Open them from your offers and chats.",
-  hi: "फ़ोटो, वीडियो और रिकॉर्डिंग की सूची दी गई है, पर फ़ाइलें अंदर नहीं हैं। उन्हें अपने प्रस्तावों और चैट से खोलें।",
+  hi: "फ़ोटो, वीडियो और रिकॉर्डिंग की सूची दी गई है, पर फ़ाइलें अंदर नहीं हैं। उन्हें अपने प्रस्तावों और बातचीत से खोलें।",
 };
 const OTHERS: Words = {
   en: "Reports that other people made, and the names and contacts of other people, are not given.",

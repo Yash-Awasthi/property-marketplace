@@ -98,7 +98,7 @@ export function Costs({
         {rent && <span>{t(" a month", " प्रति माह")}</span>}
       </p>
       <p>
-        {t("Brokerage you pay:", "आपको देनी ब्रोकरेज:")}{" "}
+        {t("Brokerage you pay:", "आपकी ओर से ब्रोकरेज:")}{" "}
         {seller.brokeragePaise === null
           ? t("not stated, ask first", "नहीं बताई, पहले पूछें")
           : seller.brokeragePaise === 0
@@ -162,7 +162,7 @@ export function Costs({
           <p className={ui.help}>
             {t(
               "Not given means the seller has not said. It does not mean there is nothing to pay. Ask before you pay.",
-              "नहीं बताया का मतलब है कि विक्रेता ने नहीं लिखा। इसका मतलब यह नहीं कि कुछ नहीं देना होगा। पैसे देने से पहले पूछें।",
+              "“नहीं बताया” का मतलब है कि विक्रेता ने नहीं लिखा। इसका मतलब यह नहीं कि कुछ नहीं देना होगा। पैसे देने से पहले पूछें।",
             )}
           </p>
         )}
@@ -178,9 +178,7 @@ export function Costs({
               )}
         </p>
       </details>
-      <p className={ui.help}>
-        {t(`Updated ${day(seller.updatedAt, lang)}`, `बदला गया ${day(seller.updatedAt, lang)}`)}
-      </p>
+      <p className={ui.help}>{t(`Updated ${day(seller.updatedAt, lang)}`, `अपडेट: ${day(seller.updatedAt, lang)}`)}</p>
     </div>
   );
 }
