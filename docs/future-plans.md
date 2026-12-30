@@ -65,7 +65,6 @@ Built: messages that are held, the reasons, the review, and the language model, 
 Built and switched off: the price table, the first day with its notice, places that pass from one listing to another, one day of renewal for all places of a seller, reminders, the call list, hiding after three days, refunds, a whole society from one file with one paper, and the adapter for Razorpay ([08](08-screens.md), [20](20-data-suppliers.md)). The prices of the plan (₹199 for the first listing, down to ₹100 from the 51st, ₹100 more for a sponsored one) are what the form for a new price suggests. What is left:
 
 - **Automatic payment.** Today a seller pays by hand and is reminded. UPI AutoPay needs a contract. Recurring payments reportedly need [notice 24 hours before each debit](https://paymentsecuritypros.com/rbi-e-mandate-framework-2026/) and allow up to ₹15,000 without a PIN. The seller agrees to a highest sum. When more places would go above it, the seller agrees again. A hidden listing and one whose availability was not confirmed are never debited.
-- **The old plans.** Plans for an account stay in the code, switched off, so that their bills can be read. They are removed once no bill needs them.
 - **Before the first day:** GST is added only when the tax number is set. Services reportedly need registration [above ₹20 lakh of turnover a year](https://razorpay.com/learn/gst-registration-limits/). An accountant confirms this and the rate. A lawyer reads the new terms.
 
 ## 8. Sponsored places
@@ -74,9 +73,7 @@ Built: at most three labelled places above the results, sponsored ones first and
 
 ## 9. Local adverts
 
-Built and switched off: the business with its category, approval by an administrator, adverts with a picture, the choice of what a click opens, areas with a radius around a named place or a point on the map, billing by view and click, the adverts on search, property and locality pages, one on the home page that can be closed, a click that opens a WhatsApp chat, a request to check the count of a day, and the page of services. The screens are in [08](08-screens.md). What is left:
-
-- **Videos** in an advert, approved like the picture.
+Built and switched off: the business with its category, approval by an administrator, adverts with a picture, the choice of what a click opens, areas with a radius around a named place or a point on the map, billing by view and click, the adverts on search, property and locality pages, one on the home page that can be closed, a click that opens a WhatsApp chat, a request to check the count of a day, and the page of services. The screens are in [08](08-screens.md). An advert can carry a short video too, which a reviewer sees first and which plays only when it is pressed. Nothing is left here.
 
 **Not accepted.** Anyone who offers property or finds buyers: they list and pay as sellers. Also lawyers, whose professional rules restrict advertising (the lawyer confirms this), loans without proof of a licence, alcohol, tobacco, gambling and medicine. The free list of lawyers and surveyors stays as it is and cannot be bought.
 
@@ -226,7 +223,7 @@ A new state opens only when the load test for its expected size has passed, its 
 
 ### Sign-in codes
 
-Built: a code goes by WhatsApp first and by SMS when that fails or 30 seconds pass, both under the same limits. Mobile numbers from abroad work by WhatsApp only. It is switched off until Meta approves a WhatsApp Business account and the template ([20](20-data-suppliers.md)). A WhatsApp code reportedly costs [₹0.115](https://quickauth.in/blog/otp-cost-india) before tax, against ₹0.11 to ₹0.25 by SMS. Left: Meta tells later, by a call to our server, that a number has no WhatsApp. Reading that would send the SMS without waiting for the person.
+Built: a code goes by WhatsApp first and by SMS when that fails or 30 seconds pass, both under the same limits. Mobile numbers from abroad work by WhatsApp only. It is switched off until Meta approves a WhatsApp Business account and the template ([20](20-data-suppliers.md)). A WhatsApp code reportedly costs [₹0.115](https://quickauth.in/blog/otp-cost-india) before tax, against ₹0.11 to ₹0.25 by SMS. When Meta tells us that a number has no WhatsApp, the SMS goes at once.
 
 ### Before launch, besides the program
 

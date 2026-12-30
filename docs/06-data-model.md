@@ -85,7 +85,6 @@ Status: draft 2, 24 December 2026. The schema is in [001_core.sql](../database/0
 | `phone_call` |  | Calls to ordinary phones through a lent number. No phone number is in it |
 | `place` | public | Schools, stations and other landmarks, with their source |
 | `place_import` | staff | Files of places that an administrator sent and another approved, and what they changed |
-| `plan` | public | Plans with price and limits |
 | `price_history` | public | Each change of a price. Added to only |
 | `product_setting` | public | What an administrator switched on or off |
 | `professional` | public | Lawyers and surveyors, with their licence and its end |
@@ -125,7 +124,6 @@ Status: draft 2, 24 December 2026. The schema is in [001_core.sql](../database/0
 | `state_interest` | private | Who wants to hear when a state opens |
 | `state_rule_proposal` | staff | Opening or closing of a state that waits for a second administrator |
 | `state_rule_set` | public | The rules of a state in versions, with sources and the lawyer who reviewed them |
-| `subscription` | private | Plans that people bought |
 | `suggested_pick` | staff | Listings that an administrator put above the results, with the reason and the last day |
 | `system_run` | public | When each task last ran, how it ended and how far it came. Nothing about people |
 | `tax_invoice` |  | Invoices and credit notes. A row is never changed |

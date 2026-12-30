@@ -28,9 +28,7 @@ async function broken(page: Page, path: string) {
 }
 
 const PAYMENTS = {
-  "/features": { platformFee: true, advertising: false },
-  "/plans": { free: true, items: [] },
-  "/me/subscriptions": { items: [] },
+  "/features": { advertising: false, listingFee: "2026-01-01" },
   "/me/invoices": { items: [] },
   "/campaigns": { open: false, items: [] },
 };
@@ -51,7 +49,7 @@ const CHAT = {
 };
 
 const PAGES = [
-  { path: "/payments", fails: "/me/invoices", replies: PAYMENTS, heading: "Plans and payments" },
+  { path: "/payments", fails: "/me/invoices", replies: PAYMENTS, heading: "Payments" },
   {
     path: "/messages",
     fails: "/me",
@@ -153,13 +151,6 @@ test("experts of one state are not shown as those of another that did not load",
   await page.getByLabel("State", { exact: true }).selectOption("MH");
   await expect(page.getByText("It broke.")).toBeVisible();
   await expect(page.getByText("Lawyer One")).toHaveCount(0);
-});
-
-test("the last day of a plan reads right in Hindi", async ({ page }) => {
-  const plan = { id: ID, termsCopy: { name: "Plus" }, startsAt: AT, endsAt: AT, cancelledAt: null, status: "paid" };
-  await paths(page, { ...PAYMENTS, "/me/subscriptions": { items: [plan] } });
-  await page.goto("/hi/account/payments");
-  await expect(page.getByText(/2026 तक।/)).toBeVisible();
 });
 
 test("notices on this device can be switched on when the browser does not say how they stand", async ({ page }) => {

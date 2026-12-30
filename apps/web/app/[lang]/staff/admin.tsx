@@ -418,12 +418,9 @@ export function Audit({ lang }: { lang: Language }) {
 
 export function Switches({ lang }: { lang: Language }) {
   const t = pick(lang);
-  const { data, error, reload } = useLoad<{ platformFee: boolean; advertising: boolean }>("/features");
+  const { data, error, reload } = useLoad<{ advertising: boolean }>("/features");
   if (!data) return <Waiting error={error} lang={lang} retry={reload} />;
-  const rows = [
-    ["platform_fee", t("Platform fee", "प्लेटफ़ॉर्म फ़ीस"), data.platformFee],
-    ["advertising", t("Advertising", "विज्ञापन"), data.advertising],
-  ] as const;
+  const rows = [["advertising", t("Advertising", "विज्ञापन"), data.advertising]] as const;
   return (
     <ul className={ui.items}>
       {rows.map(([name, label, on]) => (

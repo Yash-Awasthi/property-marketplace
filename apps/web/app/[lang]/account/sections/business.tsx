@@ -10,7 +10,7 @@ import { api } from "@/lib/api";
 import dynamic from "@/lib/dynamic";
 import { day, money, parseMoney } from "@/lib/format";
 import type { Language } from "@/lib/site";
-import { BUSINESS_KINDS, businessKind, pick, statusName } from "@/lib/text";
+import { BUSINESS_KINDS, businessKind, pick, reasonText, statusName } from "@/lib/text";
 import type { Locality } from "@/lib/types";
 import type { SectionProps } from "../section";
 import { useShown } from "./more";
@@ -35,11 +35,15 @@ interface Reply {
   prices: { viewPaise: number; clickPaise: number };
   mostAreas: number;
   mostKm: number;
+  videoSeconds: number;
+  videoBytes: number;
 }
 interface Running {
   id: string;
   businessId: string | null;
   headline: string;
+  videoState: "checking" | "ready" | "refused" | null;
+  videoReason: string | null;
   status: string;
   budgetPaise: number;
   spentPaise: number;
@@ -285,6 +289,15 @@ function Adverts({ lang, data, business }: { lang: Language; data: Reply; busine
                   `${money(item.budgetPaise, lang, true)} में से ${money(item.spentPaise, lang, true)} खर्च।`,
                 )}
               </p>
+              {item.videoState === "checking" && (
+                <p className={ui.help}>{t("The video is being prepared.", "वीडियो तैयार हो रहा है।")}</p>
+              )}
+              {item.videoState === "refused" && (
+                <p className={ui.fault}>
+                  {t("The video cannot be used:", "वीडियो इस्तेमाल नहीं हो सकता:")}{" "}
+                  {reasonText(lang, item.videoReason ?? "")}
+                </p>
+              )}
               {item.spentPaise > 0 && (
                 <p className={ui.help}>
                   <a href={`/${lang}/account/care?topic=advert&subject=${encodeURIComponent(item.headline)}`}>
@@ -415,6 +428,8 @@ function NewAdvert({
   const [form, setForm] = useState(empty);
   const [areas, setAreas] = useState<Area[]>([]);
   const [picture, setPicture] = useState<File | null>(null);
+  const [video, setVideo] = useState<File | null>(null);
+  const megabytes = Math.round(data.videoBytes / 2 ** 20);
   const [views, setViews] = useState<number | null>(null);
   const [done, setDone] = useState(false);
   const { busy, error, run } = useAction();
@@ -474,9 +489,11 @@ function NewAdvert({
         },
       });
       if (picture) await api(`/me/business/adverts/${id}/picture`, { method: "PUT", body: picture });
+      if (video) await api(`/me/business/adverts/${id}/video`, { method: "PUT", body: video });
       setForm(empty);
       setAreas([]);
       setPicture(null);
+      setVideo(null);
       setDone(true);
       made();
     });
@@ -518,6 +535,24 @@ function NewAdvert({
               type="file"
               accept="image/jpeg,image/png,image/webp"
               onChange={(event) => setPicture(event.target.files?.[0] ?? null)}
+            />
+          )}
+        </Field>
+        <Field
+          label={t("Video, if you want", "वीडियो, यदि चाहें")}
+          help={t(
+            `At most ${data.videoSeconds} seconds and ${megabytes} MB. It takes the place of the picture and plays only when somebody presses it.`,
+            `ज़्यादा से ज़्यादा ${data.videoSeconds} सेकंड और ${megabytes} MB। यह तस्वीर की जगह दिखता है और तभी चलता है जब कोई इसे दबाए।`,
+          )}
+          fault={video && video.size > data.videoBytes ? t("This file is too large", "यह फ़ाइल बहुत बड़ी है") : undefined}
+        >
+          {(field) => (
+            <input
+              {...field}
+              className={ui.input}
+              type="file"
+              accept="video/mp4,video/quicktime,video/webm"
+              onChange={(event) => setVideo(event.target.files?.[0] ?? null)}
             />
           )}
         </Field>
@@ -626,7 +661,7 @@ function NewAdvert({
         <button
           type="submit"
           className={ui.button}
-          disabled={busy || !areas.length || budget === null || daily === null}
+          disabled={busy || !areas.length || budget === null || daily === null || (video?.size ?? 0) > data.videoBytes}
         >
           {t("Save the advert", "विज्ञापन सहेजें")}
         </button>

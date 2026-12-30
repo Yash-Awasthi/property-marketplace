@@ -11,7 +11,7 @@ import { company } from "../../payment-company.ts";
 import { phones } from "../../phone-calls.ts";
 import { settings, switches } from "../../settings.ts";
 
-const FEATURES = ["platform_fee", "advertising"] as const;
+const FEATURES = ["advertising"] as const;
 type Feature = (typeof FEATURES)[number];
 
 export async function isOn(db: Db | Trx, feature: Feature): Promise<boolean> {
@@ -46,7 +46,6 @@ export function features(app: FastifyInstance) {
   // The same for everybody, and asked on every page.
   app.get("/features", async (_request, reply) =>
     reply.header("cache-control", "public, max-age=300").send({
-      platformFee: await isOn(db, "platform_fee"),
       advertising: await isOn(db, "advertising"),
       listingFee: await feeStart(db),
       maskedCalls: !!phones.get(),
@@ -76,8 +75,6 @@ export function features(app: FastifyInstance) {
     const { name } = z.object({ name: z.enum(FEATURES) }).parse(request.params);
     const body = z.object({ enabled: z.boolean(), reason: z.string().trim().min(5).max(500) }).parse(request.body);
     return change(request, async (trx, person) => {
-      // Two ways to pay for a listing would confuse.
-      if (name === "platform_fee" && body.enabled && (await feeStart(trx))) throw new AppError("WRONG_STEP");
       await trx
         .updateTable("productSetting")
         .set({ enabled: body.enabled, changedBy: person.id, changedAt: now })

@@ -82,6 +82,7 @@ Status: draft 3, 30 December 2026. The list in section 2 is compared with the co
 | GET `/listing-prices` | Anyone | Prices of listings, the first day of the fee or null, and the terms |
 | GET `/local-adverts` | Anyone | At most two adverts whose area covers a locality or a property, each with the token that counts it |
 | PUT `/me/business/adverts/{id}/picture` | Signed in | The picture of an own advert, until it is paid |
+| PUT `/me/business/adverts/{id}/video` | Signed in | One short video for an advert that is not paid yet. It is made smaller afterwards, and its state stands in the list of adverts |
 | POST `/me/business/adverts` | Signed in | A new advert with its areas, what a click opens, what is paid for, budget and dates. Answers with the payment to make |
 | POST `/me/business/estimate` | Signed in | How often listings in the chosen areas were opened in the last seven days |
 | GET `/me/business` | Signed in | The own business, its state, the prices and the limits for areas |
@@ -96,12 +97,10 @@ Status: draft 3, 30 December 2026. The list in section 2 is compared with the co
 | DELETE `/me/push-subscriptions` | Signed in, also banned | No more notices in this browser. Signing out sends it first |
 | POST `/me/push-subscriptions` | Signed in, also restricted | Allow notices in this browser. They end with the session |
 | GET `/me/referrals` | Signed in | Own requests to lawyers and surveyors, with their answers |
-| GET `/me/subscriptions` | Signed in | Own plans and their payments |
 | POST `/page-faults` | Anyone | The website says that a browser had a fault. It is only counted |
 | POST `/payments/{id}/page` | Signed in | Address of the payment page. Takes the name, state and tax number for the invoice |
 | POST `/payments/{id}/refresh` | Signed in, also restricted | Asks the payment company again and gives the state |
 | POST `/payments/notices` | The payment company | Signed notice of the payment company, each used once |
-| GET `/plans` | Anyone | Plans that can be bought |
 | GET `/professionals` | Anyone | Lawyers and surveyors of a state, those who pay us marked |
 | POST `/referrals/answer` | Anyone | A lawyer or surveyor accepts or declines, by the link in the message |
 | POST `/referrals/link` | Anyone | What the request behind that link is about |
@@ -118,7 +117,6 @@ Status: draft 3, 30 December 2026. The list in section 2 is compared with the co
 | GET `/staff/money` | Admin | Refunds that are stuck or late, and differences of the daily comparison |
 | POST `/staff/payment-differences/{id}/explain` | Admin | Closes a difference with a reason |
 | POST `/staff/payments/{id}/refund` | Admin | Refund a payment |
-| POST `/staff/plans` | Admin | Add a plan |
 | PATCH `/staff/professionals/{id}` | Admin | Change a lawyer or surveyor, or take one off the list |
 | GET `/staff/professionals` | Admin | All lawyers and surveyors, with licence and contact |
 | POST `/staff/professionals` | Admin | Add one after checking the licence |
@@ -127,8 +125,6 @@ Status: draft 3, 30 December 2026. The list in section 2 is compared with the co
 | POST `/staff/refunds/{id}/again` | Admin | Sends a refused refund again |
 | DELETE `/staff/suggested/{id}` | Admin | Takes it down again |
 | POST `/staff/suggested` | Admin | Puts a property above the results for 30 days, with a reason |
-| DELETE `/subscriptions/{id}` | Signed in, also restricted | Cancel a plan, as easily as it was bought |
-| POST `/subscriptions` | Signed in | Buy a plan |
 | GET `/trust-report` | Anyone | Published trust figures |
 
 ### Conversations
@@ -226,6 +222,8 @@ Status: draft 3, 30 December 2026. The list in section 2 is compared with the co
 | GET `/me/notifications` | Signed in, also banned | Notices, newest first |
 | GET `/me` | Signed in, also banned | Profile, checks, contacts and what is restricted |
 | PATCH `/me` | Signed in, also restricted | Change name, languages and quiet hours |
+| GET `/whatsapp/notices` | Anyone | Asked once by Meta when the address is entered there. Answers only to the agreed word |
+| POST `/whatsapp/notices` | Anyone | The fate of WhatsApp messages, signed by Meta. A code that could not be delivered goes again by SMS |
 
 ### Identity check
 

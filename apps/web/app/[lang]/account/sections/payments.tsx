@@ -13,24 +13,6 @@ import { pick, statusName } from "@/lib/text";
 import type { SectionProps } from "../section";
 import { useShown } from "./more";
 
-interface Plan {
-  id: string;
-  name: string;
-  taxPaise: number;
-  totalPaise: number;
-  days: number;
-  promises: { checkHours?: number };
-  refundTerms: string;
-}
-interface Subscription {
-  id: string;
-  termsCopy: Plan;
-  startsAt: string;
-  endsAt: string;
-  cancelledAt: string | null;
-  status: string;
-  paymentId: string;
-}
 interface Invoice {
   id: string;
   amountPaise: number;
@@ -58,21 +40,16 @@ interface Campaign {
   endsAt: string;
 }
 
-/** Shown only while plans or advertising are switched on. */
+/** Shown only while the fee for listings or advertising is switched on. */
 export function Payments({ lang }: SectionProps) {
   const t = pick(lang);
-  const plans = useLoad<{ free: boolean; items: Plan[] }>("/plans");
-  const mine = useLoad<{ items: Subscription[] }>("/me/subscriptions");
   const invoices = useLoad<{ items: Invoice[] }>("/me/invoices");
   const features = useLoad<{
-    platformFee: boolean;
     advertising: boolean;
     listingFee?: string | null;
     payments?: boolean;
   }>("/features");
-  const subscriptions = useShown(lang, mine.data?.items);
   const paid = useShown(lang, invoices.data?.items);
-  const { busy, error, run } = useAction();
   const [paying, setPaying] = useState<string | null>(null);
   const back = useSearchParams().get("back");
   const [news, setNews] = useState("");
@@ -86,40 +63,20 @@ export function Payments({ lang }: SectionProps) {
       })
       .catch(() => setNews("pending"));
   }, [back]);
-  const reload = () => {
-    mine.reload();
-    invoices.reload();
-  };
-  const buy = (planId: string) =>
-    run(async () => {
-      const { payment } = await api<{ payment: { id: string } }>("/subscriptions", {
-        method: "POST",
-        body: { planId },
-      });
-      setPaying(payment.id);
-      reload();
-    });
-  const cancel = (id: string) =>
-    run(async () => {
-      await api(`/subscriptions/${id}`, { method: "DELETE" });
-      reload();
-    });
-  reloadPaid.current = reload;
-  if (!plans.data || !mine.data || !invoices.data || !features.data) {
-    const failed = plans.error ?? mine.error ?? invoices.error ?? features.error;
+  reloadPaid.current = invoices.reload;
+  if (!invoices.data || !features.data) {
+    const failed = invoices.error ?? features.error;
     const retry = () => {
-      plans.reload();
       features.reload();
-      reload();
+      invoices.reload();
     };
     return <Waiting error={failed} lang={lang} retry={retry} />;
   }
   // With fees off nothing is offered. What was bought or paid before stays visible.
-  const fees = features.data.platformFee || features.data.advertising || features.data.listingFee;
+  const fees = features.data.advertising || features.data.listingFee;
   return (
     <>
-      <h1>{t("Plans and payments", "प्लान और भुगतान")}</h1>
-      <Problem error={error} lang={lang} />
+      <h1>{t("Payments", "भुगतान")}</h1>
       {news && (
         <p role="status">
           {news === "paid"
@@ -133,88 +90,10 @@ export function Payments({ lang }: SectionProps) {
         </p>
       )}
       {!fees && <p className={ui.lead}>{t("There is nothing to pay now.", "अभी कुछ भी भुगतान नहीं करना है।")}</p>}
-      {(!plans.data.free || mine.data.items.length > 0) && (
-        <section className={ui.section}>
-          <h2>{t("Plans", "प्लान")}</h2>
-          {!plans.data.free && (
-            <p>
-              {t(
-                "A plan never changes your place in the search or the checks on your offer.",
-                "प्लान से खोज में आपकी जगह या प्रस्ताव की जाँच नहीं बदलती।",
-              )}{" "}
-              {t(
-                "If you buy a plan again before it ends, the new days begin after the ones that are left.",
-                "प्लान ख़त्म होने से पहले दोबारा लेने पर नए दिन बचे हुए दिनों के बाद शुरू होते हैं।",
-              )}
-            </p>
-          )}
-          {!plans.data.free && plans.data.items.length === 0 && (
-            <p>{t("No plan is offered now.", "अभी कोई प्लान उपलब्ध नहीं है।")}</p>
-          )}
-          <ul className={ui.items}>
-            {(plans.data.free ? [] : plans.data.items).map((plan) => (
-              <li key={plan.id}>
-                <h3>{plan.name}</h3>
-                <p>
-                  {money(plan.totalPaise, lang)} {t("for", "में")} {plan.days}{" "}
-                  {t("days, including tax of", "दिन, टैक्स शामिल")} {money(plan.taxPaise, lang)}
-                </p>
-                {plan.promises.checkHours && (
-                  <p>
-                    {t(
-                      `Checks finished within ${plan.promises.checkHours} hours.`,
-                      `जाँच ${plan.promises.checkHours} घंटे में पूरी।`,
-                    )}
-                  </p>
-                )}
-                <p className={ui.help}>{plan.refundTerms}</p>
-                <button
-                  type="button"
-                  className={`${ui.button} ${ui.quiet}`}
-                  disabled={busy}
-                  onClick={() => buy(plan.id)}
-                >
-                  {t("Choose this plan", "यह प्लान चुनें")}
-                </button>
-              </li>
-            ))}
-          </ul>
-          {mine.data.items.length === 0 && <p>{t("You have no plan.", "आपका कोई प्लान नहीं है।")}</p>}
-          <ul className={ui.items}>
-            {subscriptions.shown.map((item) => (
-              <li key={item.id}>
-                <strong>{item.termsCopy.name}</strong>{" "}
-                <Badge tone={toneOf(item.status)}>{statusName(lang, item.status)}</Badge>
-                <p>
-                  {item.status === "paid"
-                    ? `${new Date(item.startsAt) > new Date() ? t(`From ${day(item.startsAt, lang)}. `, `${day(item.startsAt, lang)} से। `) : ""}${t(`Until ${day(item.endsAt, lang)}.`, `${day(item.endsAt, lang)} तक।`)}`
-                    : t("It begins when it is paid.", "यह भुगतान होने पर शुरू होगा।")}{" "}
-                  {t("It does not renew by itself.", "यह अपने आप नहीं बढ़ता।")}
-                </p>
-                {item.cancelledAt ? (
-                  <p>
-                    {t("Cancelled", "रद्द")} {day(item.cancelledAt, lang)}
-                  </p>
-                ) : (
-                  <button
-                    type="button"
-                    className={`${ui.button} ${ui.danger}`}
-                    disabled={busy}
-                    onClick={() => cancel(item.id)}
-                  >
-                    {t("Cancel the plan", "प्लान रद्द करें")}
-                  </button>
-                )}
-              </li>
-            ))}
-          </ul>
-          {subscriptions.more}
-        </section>
-      )}
       <Campaigns lang={lang} />
       {(fees || invoices.data.items.length > 0) && (
         <section className={ui.section}>
-          <h2>{t("Payments", "भुगतान")}</h2>
+          <h2>{t("Bills", "बिल")}</h2>
           {invoices.data.items.length === 0 && <p>{t("No payments.", "कोई भुगतान नहीं।")}</p>}
           <ul className={ui.items}>
             {paid.shown.map((item) => (

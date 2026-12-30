@@ -17,7 +17,6 @@ const PATHS = [
   "/staff/land-record",
   "/staff/people",
   "/staff/professionals",
-  "/staff/plans",
   "/staff/rules",
   "/staff/audit",
   "/staff/orders",

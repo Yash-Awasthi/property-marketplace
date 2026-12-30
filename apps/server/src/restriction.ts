@@ -84,7 +84,6 @@ const TABLE: Record<Who, string[]> = {
     "PUT /calls/:id/recording-consent",
     "POST /visits/:id/:action",
     "POST /visits/:id/share",
-    "DELETE /subscriptions/:id",
   ],
   active: [
     "POST /me/verifications",
@@ -113,7 +112,6 @@ const TABLE: Record<Who, string[]> = {
     "POST /visits/:id/review",
     "POST /reviews/:id/reply",
     "POST /referrals",
-    "POST /subscriptions",
     "POST /campaigns",
     "PATCH /campaigns/:id",
   ],

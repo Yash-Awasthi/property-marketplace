@@ -11,7 +11,7 @@ import { company } from "../../payment-company.ts";
 import { askRefund } from "../../payments.ts";
 import { settings, switches } from "../../settings.ts";
 import { refuseClaimed } from "../staff.ts";
-import { feeStart, isOn } from "./features.ts";
+import { feeStart } from "./features.ts";
 
 const wish = z
   .strictObject({
@@ -251,7 +251,6 @@ export function listingFees(app: FastifyInstance) {
           problems: { startsAt: { code: "too_early" } },
         });
       }
-      if (await isOn(db, "platform_fee")) throw new AppError("WRONG_STEP");
     }
     return change(request, async (trx, person) => {
       await trx

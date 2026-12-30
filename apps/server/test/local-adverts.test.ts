@@ -1,5 +1,12 @@
+import { execFile } from "node:child_process";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { promisify } from "node:util";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { cellOf, cellsOf, inside } from "../src/advert-area.ts";
+import { endAdvertVideos, processAdvertVideo } from "../src/advert-video.ts";
+import { converter } from "../src/convert.ts";
 import { type Client, startTest, type Test } from "./help.ts";
 import { maker, picture } from "./make.ts";
 
@@ -83,6 +90,76 @@ test("a reported business goes to an admin until somebody decides", async () => 
   await admin.post(`/staff/businesses/${business}/decision`, { approve: true, reason: "Looked at it again" });
   expect(await inList()).toBeUndefined();
   expect((await owner.get("/me/business")).status).toBe(200);
+  await stop(id);
+});
+
+/** A moving test picture of so many seconds. */
+async function clip(seconds: number): Promise<Buffer> {
+  const folder = await mkdtemp(join(tmpdir(), "advert-clip-"));
+  try {
+    const path = join(folder, "clip.mp4");
+    const [program, ...first] = converter.program()!;
+    const source = ["-f", "lavfi", "-i", `testsrc=size=320x240:rate=5:duration=${seconds}`];
+    await promisify(execFile)(program!, [...first, ...source, "-pix_fmt", "yuv420p", path]);
+    return await readFile(path);
+  } finally {
+    await rm(folder, { recursive: true, force: true });
+  }
+}
+
+test("a video is made smaller, seen by a reviewer first and refused when it is too long", {
+  timeout: 60_000,
+}, async () => {
+  const owner = await t.signIn("Film Painter");
+  const { id: business } = (await owner.put("/me/business", { ...PAINTER, name: "Film Painter" })).body;
+  await admin.post(`/staff/businesses/${business}/decision`, { approve: true, reason: "A real business" });
+  const { id } = (await owner.post("/me/business/adverts", advert())).body;
+  const send = async (data: Buffer, who = owner) =>
+    who.put(`/me/business/adverts/${id}/video`, data, { "content-type": "application/octet-stream" });
+  const convert = async () => {
+    const [{ video_id: videoId }] = await rows("select video_id from campaign where id = $1", [id]);
+    await processAdvertVideo(make.worker, { videoId });
+    return videoId as string;
+  };
+  const mine = async () => (await owner.get("/campaigns")).body.items.find((item: { id: string }) => item.id === id);
+
+  expect((await send(await clip(1), await t.signIn("Other Painter"))).body.code).toBe("WRONG_STEP");
+  await send(await clip(40));
+  await convert();
+  expect(await mine()).toMatchObject({ videoState: "refused", videoReason: "too_long_advert" });
+  await send(Buffer.from("no video"));
+  await convert();
+  expect(await mine()).toMatchObject({ videoState: "refused", videoReason: "not_a_video" });
+
+  expect((await send(await clip(2))).status).toBe(202);
+  await rows("update campaign set status = 'checking' where id = $1", [id]);
+  const decide = () => reviewer.post(`/staff/campaigns/${id}/decision`, { approve: true, reason: "Fits the rules" });
+  expect((await decide()).body.code).toBe("WRONG_STEP");
+  const videoId = await convert();
+  const [row] = (await reviewer.get("/staff/queues/campaigns")).body.items.filter(
+    (one: { id: string }) => one.id === id,
+  );
+  expect(row.video.url).toContain(videoId);
+  expect((await decide()).status).toBe(200);
+  const [seen] = await shown();
+  expect(seen.video).toEqual({ url: `/v1/files/${videoId}/small.mp4`, poster: `/v1/files/${videoId}/poster.webp` });
+  for (const url of Object.values(seen.video as object))
+    expect((await t.client().get(url.replace("/v1", ""))).status).toBe(200);
+  expect((await send(await clip(1))).body.code).toBe("WRONG_STEP");
+  await stop(id);
+});
+
+test("a video whose job was lost is given up", async () => {
+  const { id } = await running("Lost Painter");
+  await rows(
+    "update campaign set video_id = gen_random_uuid(), video_state = 'checking', video_at = now() - interval '3 hours' where id = $1",
+    [id],
+  );
+  await endAdvertVideos(make.worker);
+  expect((await rows("select video_state, video_reason from campaign where id = $1", [id]))[0]).toEqual({
+    video_state: "refused",
+    video_reason: "unreadable",
+  });
   await stop(id);
 });
 

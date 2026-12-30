@@ -19,7 +19,8 @@ Each is off in `settings.ts`, and there is no contract with any supplier. An ada
 1. Open a WhatsApp Business account in the name of the business, and add a number that is used for nothing else.
 2. Make a template of the kind "authentication" with a button that copies the code, under one name in English (`en`) and Hindi (`hi`).
 3. Set `WHATSAPP_PROVIDER=cloud`, `WHATSAPP_URL`, `WHATSAPP_TOKEN` (of a system user, so it does not end) and `WHATSAPP_TEMPLATE` in `site.env`, and `WHATSAPP_PROVIDER=cloud` in `web.env`. Restart the API and the website.
-4. Meta receives the mobile number and the code. Name it in the privacy notice first, and check where it stores them.
+4. So that a number without WhatsApp gets its SMS at once and not after 30 seconds: set `WHATSAPP_APP_SECRET` (from the settings of the app) and `WHATSAPP_VERIFY` (a long word of your own), then enter `https://<site>/v1/whatsapp/notices` with that word as the webhook of the app, and subscribe to `messages`.
+5. Meta receives the mobile number and the code. Name it in the privacy notice first, and check where it stores them.
 
 The requests follow Meta's published format and were tried against a stand-in only, never with a real account.
 

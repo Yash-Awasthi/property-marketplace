@@ -32,6 +32,18 @@
   border-radius: 4px;
 }
 
+.card video {
+  width: min(100%, 240px);
+  height: auto;
+  max-height: 240px;
+  border-radius: 4px;
+  background: #000;
+}
+
+.card:has(video) {
+  flex-wrap: wrap;
+}
+
 .card p {
   margin: 4px 0;
 }

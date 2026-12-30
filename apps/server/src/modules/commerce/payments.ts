@@ -5,9 +5,10 @@ import { audit } from "../../audit.ts";
 import { now, sql, type Trx } from "../../db.ts";
 import { env } from "../../env.ts";
 import { AppError } from "../../errors.ts";
+import { endPaidPlaces } from "../../fee-orders.ts";
 import { change, idParam, languageOf, limit, signedIn, staff } from "../../http.ts";
 import { company, openPage, readNotice } from "../../payment-company.ts";
-import { askPayment, askRefund, endPlan, refundUnused, settlePayment, settleRefund } from "../../payments.ts";
+import { askPayment, askRefund, refundUnused, settlePayment, settleRefund } from "../../payments.ts";
 import { settings, switches } from "../../settings.ts";
 import { invoiceDocument } from "./invoice.ts";
 
@@ -22,8 +23,7 @@ const TAX_STATES: Record<string, string> = Object.fromEntries(
 );
 
 /** The order can still begin when its money arrives. */
-const stillWanted = sql<boolean>`not exists (select 1 from subscription s where s.id = payment.subscription_id and s.cancelled_at is not null)
-  and not exists (select 1 from fee_order f where f.id = payment.fee_order_id and f.cancelled_at is not null)
+const stillWanted = sql<boolean>`not exists (select 1 from fee_order f where f.id = payment.fee_order_id and f.cancelled_at is not null)
   and (payment.campaign_id is null or exists (select 1 from campaign c left join offer o on o.id = c.offer_id
     where c.id = payment.campaign_id and c.status = 'draft' and c.ends_at > now() and (c.business_id is not null or o.status = 'live')))`;
 
@@ -228,7 +228,7 @@ export function payments(app: FastifyInstance) {
           .executeTakeFirst()
           .catch(tooMuch);
         if (!sent) throw new AppError("WRONG_STEP");
-        await endPlan(trx, sent.paymentId);
+        await endPaidPlaces(trx, sent.paymentId);
         return sent;
       });
       await audit(trx, person.id, "refund.again", { type: "payment", id: row.paymentId }, reason);
@@ -273,7 +273,7 @@ export function payments(app: FastifyInstance) {
         const advert = payment.secondOf ? null : payment.campaignId;
         const ends = advert && (await takeFromBudget(trx, advert, body.amountPaise));
         const made = await askRefund(trx, id, body.amountPaise, body.reason, false).catch(tooMuch);
-        await endPlan(trx, id);
+        await endPaidPlaces(trx, id);
         if (ends) await refundUnused(trx, advert, "The advert ended before its budget was used");
         return made;
       });

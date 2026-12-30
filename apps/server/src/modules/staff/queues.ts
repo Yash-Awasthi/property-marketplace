@@ -2,6 +2,7 @@ import type { FastifyInstance, FastifyRequest } from "fastify";
 import type { AliasableExpression } from "kysely";
 import { z } from "zod";
 import { asSystem } from "../../acting.ts";
+import { videoOf } from "../../advert-video.ts";
 import { audit } from "../../audit.ts";
 import { asAccount, now, sql, type Trx } from "../../db.ts";
 import type { RoleName } from "../../db-types.ts";
@@ -519,6 +520,8 @@ const QUEUES: Record<string, Queue> = {
           "campaign.headline",
           "campaign.body",
           "campaign.picture",
+          "campaign.videoId",
+          "campaign.videoState",
           "campaign.opens",
           "campaign.area",
           "business.name as business",
@@ -536,6 +539,11 @@ const QUEUES: Record<string, Queue> = {
           sql<Date>`coalesce(campaign.starts_at, ${NO_DATE})`.as("due"),
           keyOf("campaign.id").as("key"),
         ]),
+    finish: async (_trx, rows) =>
+      rows.map((row) => {
+        const { videoId, videoState, ...shown } = row as Case & { videoId: string | null; videoState: string | null };
+        return { ...shown, videoState, video: videoOf({ videoId, videoState }) };
+      }),
   },
   feedback: {
     roles: ["support"],

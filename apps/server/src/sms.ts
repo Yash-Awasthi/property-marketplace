@@ -77,10 +77,10 @@ export async function deliverText(to: string, text: string, kind: string, langua
 }
 
 /** A sign-in code. The code stands alone, because Meta writes the words around it. */
-async function sendWhatsApp(to: string, text: string, code: string, language: string) {
+async function sendWhatsApp(to: string, text: string, code: string, language: string): Promise<string | null> {
   if (env.WHATSAPP_PROVIDER === "inbox") {
     inbox.push({ to, text });
-    return;
+    return null;
   }
   const given = [{ type: "text", text: code }];
   const reply = await fetch(env.WHATSAPP_URL!, {
@@ -103,8 +103,13 @@ async function sendWhatsApp(to: string, text: string, code: string, language: st
     signal: AbortSignal.timeout(WAIT),
     redirect: "error",
   });
-  await reply.body?.cancel();
-  if (!reply.ok) throw new Error(`WhatsApp answered ${reply.status}`);
+  if (!reply.ok) {
+    await reply.body?.cancel();
+    throw new Error(`WhatsApp answered ${reply.status}`);
+  }
+  const said = (await reply.json().catch(() => null)) as { messages?: { id?: unknown }[] } | null;
+  const id = said?.messages?.[0]?.id;
+  return typeof id === "string" ? id : null;
 }
 
 export type CodeWay = "whatsapp" | "sms" | "email";
@@ -118,10 +123,13 @@ export async function sendCodeText(
   code: string,
   language: string,
   by?: "sms",
+  /** Called with the number that WhatsApp gave the message. */
+  took?: (messageId: string) => void,
 ): Promise<CodeWay> {
   if (!to.includes("@") && codesByWhatsApp && !(by === "sms" && byText(to))) {
     try {
-      await sendWhatsApp(to, text, code, language);
+      const messageId = await sendWhatsApp(to, text, code, language);
+      if (messageId) took?.(messageId);
       return "whatsapp";
     } catch (error) {
       console.error("code not sent by WhatsApp", (error as Error).message.replaceAll(to.slice(1), "(number)"));

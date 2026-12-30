@@ -85,8 +85,8 @@ export function HelpView({ lang, care }: { lang: Language; care: CareFacts | nul
         [
           t("Where are my bills and refunds?", "मेरे बिल और वापसी कहाँ दिखते हैं?"),
           t(
-            "Under “Plans and payments” in your account. A refund goes back to the way you paid.",
-            "आपके खाते में “प्लान और भुगतान” में। पैसे उसी तरीके से लौटते हैं जिससे आपने दिए थे।",
+            "Under “Payments” in your account. A refund goes back to the way you paid.",
+            "आपके खाते में “भुगतान” में। पैसे उसी तरीके से लौटते हैं जिससे आपने दिए थे।",
           ),
         ],
         [

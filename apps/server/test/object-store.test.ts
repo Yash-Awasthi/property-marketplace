@@ -349,8 +349,27 @@ describe.each(["folder", "store"] as const)("the sweep in the %s form", (form) =
       await write(key, old);
     }
     await write("private/young", 60_000);
+    // The picture and the video of a local advert have no row among the media.
+    const [shown, film] = [crypto.randomUUID(), crypto.randomUUID()];
+    await t.owner.query(
+      `with b as (insert into business (account_id, name, category, about)
+         select account_id, 'Sweep Painters', 'painter', 'We paint houses.' from document where id = $1 returning id, account_id)
+       insert into campaign (view_paise, is_project, account_id, business_id, headline, body, opens, area, cells, budget_paise, starts_at, ends_at, picture, video_id, video_state)
+       select 10, false, account_id, id, 'Walls like new', 'Two rooms in a day.', 'page', '{"circles": []}', '{}', 10000, now(), now() + interval '9 days',
+         '/v1/files/' || $2 || '/advert.webp', $3::uuid, 'ready' from b`,
+      [rows[0].id, shown, film],
+    );
+    for (const key of [`public/${shown}/advert.webp`, `public/${film}/small.mp4`]) await write(key, old);
     await sweepFiles(worker);
-    expect(await keys(store())).toEqual([`incoming/${rows[0].id}`, `private/named-${form}`, "private/young"]);
+    expect((await keys(store())).sort()).toEqual(
+      [
+        `incoming/${rows[0].id}`,
+        `private/named-${form}`,
+        "private/young",
+        `public/${shown}/advert.webp`,
+        `public/${film}/small.mp4`,
+      ].sort(),
+    );
     expect(await noted()).toMatchObject({ removed: 3, unnamed: 3, stopped: false });
   });
 

@@ -5,7 +5,7 @@ import { Badge, Field, Problem, Waiting } from "@/components/forms";
 import ui from "@/components/ui.module.css";
 import { useAction, useLoad } from "@/components/use";
 import { api } from "@/lib/api";
-import { day, dayTime, money, parseMoney } from "@/lib/format";
+import { day, dayTime, money } from "@/lib/format";
 import { landFact, recordDates } from "@/lib/land-text";
 import type { Language } from "@/lib/site";
 import { checkName, type Pick, pick, statusName } from "@/lib/text";
@@ -687,85 +687,5 @@ function PartnerForm({ lang, partner, done }: { lang: Language; partner?: Partne
       </button>
       <p role="status">{saved && t("Saved.", "सहेजा गया।")}</p>
     </form>
-  );
-}
-
-export function Plans({ lang }: { lang: Language }) {
-  const t = pick(lang);
-  const { data, error, reload } = useLoad<{
-    free: boolean;
-    items: { id: string; name: string; days: number; totalPaise: number }[];
-  }>("/plans");
-  const empty = { name: "", price: "", taxPercent: "18", days: "30", checkHours: "", refundTerms: "" };
-  const [form, setForm] = useState(empty);
-  const { busy, error: fault, run } = useAction();
-  const priceFault =
-    form.price.trim() && parseMoney(form.price) === null
-      ? t("Write an amount, such as 5000", "रकम लिखें, जैसे 5000")
-      : undefined;
-  const field = (key: keyof typeof form, label: string, type = "text", required = true) => (
-    <Field label={label} fault={key === "price" ? priceFault : undefined}>
-      {(props) => (
-        <input
-          {...props}
-          className={ui.input}
-          type={type}
-          required={required}
-          value={form[key]}
-          onChange={(event) => setForm({ ...form, [key]: event.target.value })}
-        />
-      )}
-    </Field>
-  );
-  const save = async (event: FormEvent) => {
-    event.preventDefault();
-    if (priceFault) return;
-    const body = {
-      name: form.name,
-      pricePaise: parseMoney(form.price),
-      taxPercent: Number(form.taxPercent),
-      days: Number(form.days),
-      promises: form.checkHours ? { checkHours: Number(form.checkHours) } : {},
-      refundTerms: form.refundTerms,
-    };
-    if (await run(() => api("/staff/plans", { method: "POST", body }))) {
-      setForm(empty);
-      reload();
-    }
-  };
-  if (!data) return <Waiting error={error} lang={lang} retry={reload} />;
-  return (
-    <>
-      {data.free && (
-        <p className={ui.note}>
-          {t(
-            "The site is free. Plans saved here stay hidden until the platform fee is switched on.",
-            "साइट अभी मुफ़्त है। यहाँ सहेजे प्लान फ़ीस चालू होने तक छिपे रहेंगे।",
-          )}
-        </p>
-      )}
-      <ul className={ui.items}>
-        {data.items.map((plan) => (
-          <li key={plan.id}>
-            <strong>{plan.name}</strong>: {money(plan.totalPaise, lang)}, {plan.days} {t("days", "दिन")}
-          </li>
-        ))}
-      </ul>
-      <h2>{t("New plan", "नया प्लान")}</h2>
-      <form className={ui.stack} onSubmit={save}>
-        <div className={ui.two}>
-          {field("name", t("Name", "नाम"))}
-          {field("price", t("Price before tax (₹)", "टैक्स से पहले कीमत (₹)"))}
-          {field("taxPercent", t("Tax percent", "टैक्स प्रतिशत"), "number")}
-          {field("days", t("Days", "दिन"), "number")}
-          {field("checkHours", t("Checks finished within hours (optional)", "जाँच कितने घंटे में (वैकल्पिक)"), "number", false)}
-          {field("refundTerms", t("Refund terms", "रिफ़ंड की शर्तें"))}
-        </div>
-        <Problem error={fault} lang={lang} />
-        <button type="submit" className={ui.button} disabled={busy}>
-          {t("Save the plan", "प्लान सहेजें")}
-        </button>
-      </form>
-    </>
   );
 }

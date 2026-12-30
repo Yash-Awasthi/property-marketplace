@@ -177,15 +177,7 @@ test("payment changes neither the order of results nor of sellers", async () => 
     second.offerId,
   ]);
 
-  // The last seller and the last property buy everything there is.
-  await t.owner.query(
-    `with bought as (
-       insert into plan (name, price_paise, tax_percent, days, promises, refund_terms, active_from)
-       values ('Order test', 100000, 18, 30, '{}', 'None', now()) returning id)
-     insert into subscription (account_id, plan_id, terms_copy, starts_at, ends_at)
-     select $1, id, '{}', now(), now() + interval '30 days' from bought`,
-    [other.id],
-  );
+  // The last property buys an advert. Sponsored places stand apart and are tested with the fees.
   await t.owner.query(
     `insert into campaign (account_id, offer_id, is_project, area, budget_paise, status, starts_at, ends_at)
      values ($1, $2, false, '{}', 100000000, 'running', now(), now() + interval '30 days')`,

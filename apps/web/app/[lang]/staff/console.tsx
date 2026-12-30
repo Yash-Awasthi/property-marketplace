@@ -16,7 +16,7 @@ import { Around, Decide } from "./decide";
 import { DataRequestRow, Incidents, Orders, SecurityLog } from "./duties";
 import { ListingFees } from "./listing-fees";
 import { Money } from "./money";
-import { LandDifferenceRow, LandRecordForm, Merges, People, Plans, Professionals } from "./more";
+import { LandDifferenceRow, LandRecordForm, Merges, People, Professionals } from "./more";
 import { Numbers } from "./numbers";
 import { PlaceImports } from "./places";
 import { ApprovalRow } from "./queues/approvals";
@@ -123,7 +123,6 @@ function Work({ lang, name, id }: Asked) {
     ...(admin && {
       professionals: [t("Lawyers and surveyors", "वकील और सर्वेयर"), <Professionals key="professionals" lang={lang} />],
       "listing-fees": [t("Fee for listings", "लिस्टिंग की फ़ीस"), <ListingFees key="listing-fees" lang={lang} />],
-      plans: [t("Plans", "प्लान"), <Plans key="plans" lang={lang} />],
       rules: [t("State rules", "राज्य के नियम"), <StateRules key="rules" lang={lang} myId={me.data.id} />],
       places: [t("Places", "जगहें"), <PlaceImports key="places" lang={lang} myId={me.data.id} />],
       "signal-review": [t("Signals looked at", "संकेतों की समीक्षा"), <SignalReview key="signal-review" lang={lang} />],
@@ -437,6 +436,18 @@ function QueueRow({
       <>
         <h2>{row.typedAddress ?? row.headline}</h2>
         {row.picture && <img src={row.picture} width={320} alt="" />}
+        {row.video && (
+          // biome-ignore lint/a11y/useMediaCaption: a business sends no captions
+          <video src={row.video.url} poster={row.video.poster} controls playsInline preload="none" width={320} />
+        )}
+        {row.videoState === "checking" && (
+          <p>
+            {t(
+              "Its video is still being prepared. Look again soon.",
+              "इसका वीडियो अभी तैयार हो रहा है। थोड़ी देर में फिर देखें।",
+            )}
+          </p>
+        )}
         <Facts
           rows={[
             [t("Business", "व्यवसाय"), row.business && `${row.business}, ${statusName(lang, row.businessState)}`],
@@ -448,6 +459,7 @@ function QueueRow({
                   website: t("the website", "वेबसाइट"),
                   map: t("the map", "नक्शा"),
                   phone: t("a call", "कॉल"),
+                  whatsapp: "WhatsApp",
                   page: t("the page of the business", "व्यवसाय का पेज"),
                 }[row.opens as string],
             ],

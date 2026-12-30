@@ -10,6 +10,7 @@ import { notices } from "./identity/notices.ts";
 import { profile } from "./identity/profile.ts";
 import { sessions } from "./identity/sessions.ts";
 import { signIn } from "./identity/sign-in.ts";
+import { whatsApp } from "./identity/whatsapp.ts";
 
 export { CODE_TEXT } from "./identity/codes.ts";
 export { PURPOSES } from "./identity/consents.ts";
@@ -30,4 +31,5 @@ export async function identity(app: FastifyInstance) {
   notices(app);
   deletion(app);
   blocks(app);
+  whatsApp(app);
 }
