@@ -1,34 +1,42 @@
 # Questions
 
-What waits for an answer of the owner of the project. Each has the choice that the code follows until then.
+Answered by the owner on 30 December 2026, with what the code does now. What still needs somebody outside is in the second part.
 
-## Accounts and keys
+## Answered
 
-| Question | Until then |
+| Question | Answer | In the code |
+| --- | --- | --- |
+| Payment company | Razorpay for now | The adapter is built. It waits for test keys |
+| Email and phone of customer care | Placeholders for now | A developer's copy shows a sample address and number. The real site shows none until `CARE_EMAIL` and `CARE_PHONE` are set |
+| Google Maps | Second choice, because it costs money. Never the main one | Mappls is the main map. Google, and its search for unknown places, are switched off |
+| Official list of places | The client provides data for it later. Until then the assembly seats stand in | `apps/server/places/chhattisgarh-seats.csv`: 19 districts and 72 towns, loaded on a developer's copy, ready for the import on a real one |
+| Language model for chat | Yes, for chat only | Built and switched off. It needs a key |
+| WhatsApp, SMS and email | The client arranges them | All three are built |
+| PG for women or for men | Yes | The filter is on |
+| PG run by an operator with a lease | Yes | A lease that allows a PG is enough |
+| Checks of land | A visit is costly, so none as a rule | Every plot needs a live video call. A visit follows only when a reviewer asks for one |
+| GST | Always | It is added as soon as the tax number is set. Payments cannot be switched on without that number, because tax may not be charged without registration |
+| Administrators | Yash first, Swastik second | Sample names on a developer's copy. On a real server each is made with `manage admin` and an approval |
+| Grievance officer | Placeholder for now | A sample name on a developer's copy. The real site does not start without a real one |
+
+## Where the owner asked for the recommended way
+
+These follow the careful choice until a lawyer answers. Reasons and sources are in [legal-lessons](legal-lessons.md), section 5.
+
+| Question | Choice |
 | --- | --- |
-| Which payment company: Razorpay or Cashfree? The adapter for Razorpay is built. Its test keys are needed to try it | Nothing is charged |
-| Which email address, and later which phone number, does customer care use? | The help page shows none. Questions reach staff through the site |
-| Google Maps: who opens the account, and what is the monthly limit? The map is built and waits for the key | Lists without a map, and search by distance without looking a name up |
-| Who downloads the official list of districts, towns and villages of Chhattisgarh from the Local Government Directory? The site asks for a sign-in. The import is ready | 25 places typed by hand, and areas learned from listings |
-| May a language model read chat messages, where may it run, and what may it cost? | It is built and switched off. Fixed rules alone |
-| WhatsApp Business, SMS sender and email service: who opens them? All three are built, and the steps for WhatsApp are in [20](20-data-suppliers.md) | Codes show on the page in development only |
+| Is a RERA number needed from brokers for ordinary resale? | Yes, from every broker |
+| Must the business register as an agent under RERA? | It registers with CG-RERA before the first project is shown for a fee |
+| Is a signed letter enough when an owner has no phone? | Yes, for six months, after a reviewer compared the letter, the identity card and the ownership paper |
 
-## Law and money
+## Still open
 
-| Question | Until then |
-| --- | --- |
-| Does the lawyer allow the filter for women or men in a PG? | It is switched off |
-| Is a RERA number needed from brokers for ordinary resale, and for which kinds of property not? | It is needed for all. Each kind can be freed in the rules of the state |
-| Must all land in Chhattisgarh be seen by video and by a visit, or only when something is flagged? | Both, for all land. One choice in the rules of the state changes it |
-| Is a signed letter with the identity card and the ownership paper enough for a broker, when the owner has no phone? | Yes, for six months, after a reviewer has compared all three |
-| May an operator list a PG with a lease alone, or is a written yes of the owner needed too? | A lease that says a PG is allowed |
-| Must the business register as an agent under RERA? | Not decided |
-| From when is GST charged, and at which rate? | 18% in the settings |
-
-## People and names
-
-| Question | Until then |
-| --- | --- |
-| Who is the second administrator? | Two test accounts |
-| Whose name stands as grievance officer? | A draft without a name |
-| What is the name of the site? "Naksha" is that of a survey of the government | Naksha |
+| What | Who | Until then |
+| --- | --- | --- |
+| Name of the site | Owner | "Naksha", which is also the name of a government survey |
+| Keys for Razorpay (test), Mappls, WhatsApp, SMS and email | Client | Each part is off, and codes show on the page in development only |
+| Key and monthly limit for the language model. The reported price is about $75 for a million messages | Client | Fixed rules alone |
+| In whose name the accounts are opened and paid. The client's business is advised | Client | Nothing is opened |
+| Real name of the grievance officer, a person living in India | Client | The real site does not start |
+| The choices above, the PG filter, the terms and the privacy text | Lawyer | The careful choice |
+| Rate of GST and the day of registration | Accountant | 18% |

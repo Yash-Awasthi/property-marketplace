@@ -14,6 +14,10 @@ Each is off in `settings.ts`, and there is no contract with any supplier. An ada
 
 `travelTime`, `TRAVEL_TIME_SUPPLIER`, `travel-time.ts`. Needed: a contract with the map supplier whose terms allow road travel and keeping answers, and an adapter for `TravelSupplier` with `keepDays` as those terms say (30 at most). It gets a point rounded to about a hundred metres and the places near it, or a typed address, never who is asking. Answers are asked for again when they end. Landmarks come in the usual place file, with `source`, `licence` and `seen_on`. The way back is `travelTime=off`: straight lines only.
 
+## Unknown places in a search
+
+`PLACE_FINDER=google`, `place-finder.ts`. Needed: `MAP_SUPPLIER=google`, because the terms of Google forbid its results on another map, and `MAP_SERVER_KEY`, a second key that only this server may use and only for the Geocoding API. When somebody types "near" and a name that none of our listings has, Google is told that name and the city, never who asks. The position serves that one search and is not saved. Each lookup counts as one map of the month (`MAPS_PER_MONTH`). Without it the words are looked for in the listings of the city. Tried only against an invented answer.
+
 ## Codes by WhatsApp
 
 1. Open a WhatsApp Business account in the name of the business, and add a number that is used for nothing else.
