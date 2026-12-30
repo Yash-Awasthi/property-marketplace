@@ -97,6 +97,7 @@ export const chhattisgarh: StateRules = {
     en: "Rules can limit who may buy farmland, by residence, occupation or tribe. We have not confirmed them for your case. Ask a lawyer or the tehsil office before you pay anything.",
     hi: "खेती की ज़मीन कौन खरीद सकता है, इस पर निवास, पेशे या जनजाति के नियम हो सकते हैं। आपके मामले के लिए हमने इनकी पुष्टि नहीं की है। पैसे देने से पहले वकील या तहसील कार्यालय से पूछें।",
   },
+  landChecks: "video",
   reminders: {
     sale: {
       en: [

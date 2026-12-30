@@ -90,9 +90,9 @@ async function summary(trx: Trx, id: string) {
   return { ...offer, checks, media, capture, mayAskCheck: !offer.liveCheckAsked && (await asksLiveCheck(trx, offer)) };
 }
 
-/** Elsewhere the state asks every seller of land, or nobody. */
+/** Elsewhere the state asks every seller of land for all it needs, or nobody. */
 const asksLiveCheck = async (trx: Trx, offer: { type: string; stateCode: string }) =>
-  LAND.has(offer.type) && (await rulesFor(trx, offer.stateCode))?.rules.landChecks === "asked";
+  LAND.has(offer.type) && ["asked", "video"].includes((await rulesFor(trx, offer.stateCode))?.rules.landChecks ?? "");
 
 export function offers(app: FastifyInstance) {
   app.get("/staff/offers/:id/summary", async (request) => {

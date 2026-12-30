@@ -487,7 +487,7 @@ The settings of the server hold these. An administrator can also turn the advert
 | `maskedAadhaar` | Off in production | Accepts Aadhaar cards with covered numbers, until a lawyer has answered only for trying out |
 | `calls` | On | Calls in the browser |
 | `exactPin` | On | Shows the exact place. Off: every page shows the centre of the locality |
-| `pgForWhom` | Off | Say and filter whether a PG is for women, for men or for everyone. Off until the lawyer agrees |
+| `pgForWhom` | On | Say and filter whether a PG is for women, for men or for everyone. Off until the lawyer agrees |
 | `capture` | On | The first three listings of a seller, all land and flagged listings need photos made on the spot. Staff can ask also when it is off |
 | `holdMessages` | On | Chat messages with contacts, or that lead to a deal outside the site, are not delivered. Off: they arrive with a warning |
 | `messageModel` | Off | A language model reads what the fixed rules let through. Off until its supplier is settled. It needs `MESSAGE_MODEL_KEY` |

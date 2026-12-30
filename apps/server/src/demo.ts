@@ -1,10 +1,11 @@
-import { mkdir } from "node:fs/promises";
+import { mkdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import pg from "pg";
 import sharp from "sharp";
 import { encrypt, keyedHash, sha256 } from "./crypto.ts";
 import { DRAWINGS_EACH, drawing } from "./demo-drawings.ts";
 import { polygonText } from "./geo.ts";
+import { readPlaces, searchKeys } from "./place-file.ts";
 import { NOTICE_VERSION } from "./settings.ts";
 
 /**
@@ -18,8 +19,8 @@ export const DEMO_PEOPLE = {
   buyer: ["+919000000004", "Demo Buyer"],
   reviewer: ["+919000000005", "Demo Reviewer"],
   secondReviewer: ["+919000000006", "Demo Second Reviewer"],
-  admin: ["+919000000007", "Demo Admin"],
-  secondAdmin: ["+919000000008", "Demo Second Admin"],
+  admin: ["+919000000007", "Yash"],
+  secondAdmin: ["+919000000008", "Swastik"],
 } as const;
 type Who = keyof typeof DEMO_PEOPLE;
 
@@ -327,6 +328,23 @@ const SAMPLES: Sample[] = [
   },
 ];
 
+/** The towns of the assembly seats stand in for the official list of places, on a developer's computer only. */
+async function addSeats(client: pg.Client) {
+  const file = new URL("../places/chhattisgarh-seats.csv", import.meta.url);
+  for (const place of readPlaces("locality", await readFile(file, "utf8"))) {
+    await client.query(
+      `insert into locality (official_code, state_code, district, name_en, name_hi, aliases, latitude, longitude,
+         radius_km, search_keys, kind, parent_id, provisional)
+       select $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, id, true from locality where official_code = $12
+       on conflict do nothing`,
+      [
+        ...[place.code, place.state, place.district, place.nameEn, place.nameHi, place.aliases, place.latitude],
+        ...[place.longitude, place.radiusKm, searchKeys([place.nameEn, place.nameHi]), place.kind, place.parent],
+      ],
+    );
+  }
+}
+
 export async function addDemo(ownerUrl: string, filesDir: string): Promise<void> {
   const client = new pg.Client({ connectionString: ownerUrl });
   await client.connect();
@@ -334,6 +352,7 @@ export async function addDemo(ownerUrl: string, filesDir: string): Promise<void>
     const { rowCount } = await client.query("select 1 from account limit 1");
     if (rowCount) return;
     await client.query("begin");
+    await addSeats(client);
     const ids = {} as Record<Who, string>;
     const verified = (accountId: string, kind: string, reference: string | null) =>
       client.query(

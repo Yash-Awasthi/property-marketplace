@@ -1,0 +1,92 @@
+code,old_code,kind,state,district,tehsil,name_en,name_hi,aliases,latitude,longitude,radius_km,pin_codes,parent
+provisional-cg-district-manendragarh-chirmiri-bharatpur,,district,CG,Manendragarh-Chirmiri-Bharatpur,,Manendragarh-Chirmiri-Bharatpur District,मनेंद्रगढ़-चिरमिरी-भरतपुर ज़िला,,23.348,82.360,50,,provisional-cg
+provisional-cg-district-koriya,,district,CG,Koriya,,Koriya District,कोरिया ज़िला,,23.250,82.550,50,,provisional-cg
+provisional-cg-district-surajpur,,district,CG,Surajpur,,Surajpur District,सूरजपुर ज़िला,,23.094,82.861,50,,provisional-cg
+provisional-cg-district-balrampur,,district,CG,Balrampur,,Balrampur District,बलरामपुर ज़िला,,23.567,83.610,50,,provisional-cg
+provisional-cg-district-jashpur,,district,CG,Jashpur,,Jashpur District,जशपुर ज़िला,,22.740,83.857,50,,provisional-cg
+provisional-cg-district-gaurela-pendra-marwahi,,district,CG,Gaurela-Pendra-Marwahi,,Gaurela-Pendra-Marwahi District,गौरेला-पेंड्रा-मरवाही ज़िला,,22.653,82.043,50,,provisional-cg
+provisional-cg-district-mungeli,,district,CG,Mungeli,,Mungeli District,मुंगेली ज़िला,,22.175,81.705,50,,provisional-cg
+provisional-cg-district-janjgir-champa,,district,CG,Janjgir-Champa,,Janjgir-Champa District,जांजगीर-चांपा ज़िला,,21.915,82.744,50,,provisional-cg
+provisional-cg-district-baloda-bazar,,district,CG,Baloda Bazar,,Baloda Bazar District,बलौदा बाज़ार ज़िला,,21.664,82.307,50,,provisional-cg
+provisional-cg-district-gariaband,,district,CG,Gariaband,,Gariaband District,गरियाबंद ज़िला,,20.473,82.186,50,,provisional-cg
+provisional-cg-district-balod,,district,CG,Balod,,Balod District,बालोद ज़िला,,20.863,81.121,50,,provisional-cg
+provisional-cg-district-bemetara,,district,CG,Bemetara,,Bemetara District,बेमेतरा ज़िला,,21.760,81.483,50,,provisional-cg
+provisional-cg-district-kabirdham,,district,CG,Kabirdham,,Kabirdham District,कबीरधाम ज़िला,,22.118,81.326,50,,provisional-cg
+provisional-cg-district-kanker,,district,CG,Kanker,,Kanker District,कांकेर ज़िला,,20.224,81.239,50,,provisional-cg
+provisional-cg-district-kondagaon,,district,CG,Kondagaon,,Kondagaon District,कोंडागांव ज़िला,,19.837,81.624,50,,provisional-cg
+provisional-cg-district-narayanpur,,district,CG,Narayanpur,,Narayanpur District,नारायणपुर ज़िला,,19.717,81.250,50,,provisional-cg
+provisional-cg-district-dantewada,,district,CG,Dantewada,,Dantewada District,दंतेवाड़ा ज़िला,,18.900,81.347,50,,provisional-cg
+provisional-cg-district-bijapur,,district,CG,Bijapur,,Bijapur District,बीजापुर ज़िला,,18.792,80.817,50,,provisional-cg
+provisional-cg-district-sukma,,district,CG,Sukma,,Sukma District,सुकमा ज़िला,,17.800,81.383,50,,provisional-cg
+provisional-cg-seat-bharatpur-sonhat,,locality,CG,Manendragarh-Chirmiri-Bharatpur,,Bharatpur-Sonhat,भरतपुर-सोनहत,,23.480,82.520,8,,provisional-cg-district-manendragarh-chirmiri-bharatpur
+provisional-cg-seat-manendragarh,,locality,CG,Manendragarh-Chirmiri-Bharatpur,,Manendragarh,मनेंद्रगढ़,,23.216,82.200,8,,provisional-cg-district-manendragarh-chirmiri-bharatpur
+provisional-cg-seat-baikunthpur,,locality,CG,Koriya,,Baikunthpur,बैकुंठपुर,,23.250,82.550,8,,provisional-cg-district-koriya
+provisional-cg-seat-premnagar,,locality,CG,Surajpur,,Premnagar,प्रेमनगर,,22.830,82.740,8,,provisional-cg-district-surajpur
+provisional-cg-seat-bhatgaon,,locality,CG,Surajpur,,Bhatgaon,भटगाँव,,23.358,82.983,8,,provisional-cg-district-surajpur
+provisional-cg-seat-pratappur,,locality,CG,Balrampur,,Pratappur,प्रतापपुर,,23.490,83.200,8,,provisional-cg-district-balrampur
+provisional-cg-seat-ramanujganj,,locality,CG,Balrampur,,Ramanujganj,रामानुजगंज,,23.800,83.700,8,,provisional-cg-district-balrampur
+provisional-cg-seat-samri,,locality,CG,Balrampur,,Samri,सामरी,,23.410,83.930,8,,provisional-cg-district-balrampur
+provisional-cg-seat-lundra,,locality,CG,Surguja,,Lundra,लुण्ड्रा,,23.130,83.410,8,,provisional-cg-district-surguja
+provisional-cg-seat-sitapur,,locality,CG,Surguja,,Sitapur,सीतापुर,,22.781,83.495,8,,provisional-cg-district-surguja
+provisional-cg-seat-jashpur,,locality,CG,Jashpur,,Jashpur,जशपुर,,22.900,84.150,8,,provisional-cg-district-jashpur
+provisional-cg-seat-kunkuri,,locality,CG,Jashpur,,Kunkuri,कुनकुरी,,22.750,83.950,8,,provisional-cg-district-jashpur
+provisional-cg-seat-pathalgaon,,locality,CG,Jashpur,,Pathalgaon,पत्थलगाँव,,22.570,83.470,8,,provisional-cg-district-jashpur
+provisional-cg-seat-lailunga,,locality,CG,Raigarh,,Lailunga,लैलूंगा,,22.391,83.582,8,,provisional-cg-district-raigarh
+provisional-cg-seat-sarangarh,,locality,CG,Raigarh,,Sarangarh,सारंगढ़,,21.586,83.078,8,,provisional-cg-district-raigarh
+provisional-cg-seat-kharsia,,locality,CG,Raigarh,,Kharsia,खरसिया,,21.970,83.120,8,,provisional-cg-district-raigarh
+provisional-cg-seat-dharamjaigarh,,locality,CG,Raigarh,,Dharamjaigarh,धरमजयगढ़,,22.470,83.220,8,,provisional-cg-district-raigarh
+provisional-cg-seat-rampur,,locality,CG,Korba,,Rampur,रामपुर,,22.370,82.740,8,,provisional-cg-district-korba
+provisional-cg-seat-katghora,,locality,CG,Korba,,Katghora,कटघोरा,,22.500,82.550,8,,provisional-cg-district-korba
+provisional-cg-seat-pali-tanakhar,,locality,CG,Korba,,Pali-Tanakhar,पाली-तानाखार,,22.450,82.460,8,,provisional-cg-district-korba
+provisional-cg-seat-marwahi,,locality,CG,Gaurela-Pendra-Marwahi,,Marwahi,मरवाही,,23.006,82.055,8,,provisional-cg-district-gaurela-pendra-marwahi
+provisional-cg-seat-kota,,locality,CG,Gaurela-Pendra-Marwahi,,Kota,कोटा,,22.300,82.030,8,,provisional-cg-district-gaurela-pendra-marwahi
+provisional-cg-seat-lormi,,locality,CG,Mungeli,,Lormi,लोरमी,,22.280,81.730,8,,provisional-cg-district-mungeli
+provisional-cg-seat-mungeli,,locality,CG,Mungeli,,Mungeli,मुंगेली,,22.070,81.680,8,,provisional-cg-district-mungeli
+provisional-cg-seat-takhatpur,,locality,CG,Bilaspur,,Takhatpur,तखतपुर,,22.129,81.870,8,,provisional-cg-district-bilaspur
+provisional-cg-seat-bilha,,locality,CG,Bilaspur,,Bilha,बिल्हा,,21.950,82.050,8,,provisional-cg-district-bilaspur
+provisional-cg-seat-beltara,,locality,CG,Bilaspur,,Beltara,बेलतरा,,22.280,82.270,8,,provisional-cg-district-bilaspur
+provisional-cg-seat-masturi,,locality,CG,Bilaspur,,Masturi,मस्तुरी,,21.990,82.270,8,,provisional-cg-district-bilaspur
+provisional-cg-seat-akaltara,,locality,CG,Janjgir-Champa,,Akaltara,अकलतरा,,22.020,82.430,8,,provisional-cg-district-janjgir-champa
+provisional-cg-seat-janjgir-champa,,locality,CG,Janjgir-Champa,,Janjgir-Champa,जांजगीर-चांपा,,22.017,82.567,8,,provisional-cg-district-janjgir-champa
+provisional-cg-seat-sakti,,locality,CG,Janjgir-Champa,,Sakti,सक्ती,,22.030,82.970,8,,provisional-cg-district-janjgir-champa
+provisional-cg-seat-chandrapur,,locality,CG,Janjgir-Champa,,Chandrapur,चंद्रपुर,,21.710,83.230,8,,provisional-cg-district-janjgir-champa
+provisional-cg-seat-jaijaipur,,locality,CG,Janjgir-Champa,,Jaijaipur,जैजैपुर,,21.830,82.820,8,,provisional-cg-district-janjgir-champa
+provisional-cg-seat-pamgarh,,locality,CG,Janjgir-Champa,,Pamgarh,पामगढ़,,21.883,82.450,8,,provisional-cg-district-janjgir-champa
+provisional-cg-seat-saraipali,,locality,CG,Mahasamund,,Saraipali,सरायपाली,,21.330,83.000,8,,provisional-cg-district-mahasamund
+provisional-cg-seat-basna,,locality,CG,Mahasamund,,Basna,बसना,,21.280,82.820,8,,provisional-cg-district-mahasamund
+provisional-cg-seat-khallari,,locality,CG,Mahasamund,,Khallari,खल्लारी,,21.100,82.290,8,,provisional-cg-district-mahasamund
+provisional-cg-seat-bilaigarh,,locality,CG,Baloda Bazar,,Bilaigarh,बिलाईगढ़,,21.650,82.717,8,,provisional-cg-district-baloda-bazar
+provisional-cg-seat-kasdol,,locality,CG,Baloda Bazar,,Kasdol,कसडोल,,21.620,82.420,8,,provisional-cg-district-baloda-bazar
+provisional-cg-seat-baloda-bazar,,locality,CG,Baloda Bazar,,Baloda Bazar,बलौदा बाज़ार,,21.657,82.161,8,,provisional-cg-district-baloda-bazar
+provisional-cg-seat-bhatapara,,locality,CG,Baloda Bazar,,Bhatapara,भाटापारा,,21.730,81.930,8,,provisional-cg-district-baloda-bazar
+provisional-cg-seat-dharsiwa,,locality,CG,Raipur,,Dharsiwa,धरसींवा,,21.410,81.670,8,,provisional-cg-district-raipur
+provisional-cg-seat-rajim,,locality,CG,Gariaband,,Rajim,राजिम,,20.965,81.882,8,,provisional-cg-district-gariaband
+provisional-cg-seat-bindranawagarh,,locality,CG,Gariaband,,Bindranawagarh,बिंद्रानवागढ़,,19.980,82.490,8,,provisional-cg-district-gariaband
+provisional-cg-seat-sihawa,,locality,CG,Dhamtari,,Sihawa,सिहावा,,20.280,81.930,8,,provisional-cg-district-dhamtari
+provisional-cg-seat-kurud,,locality,CG,Dhamtari,,Kurud,कुरुद,,20.830,81.720,8,,provisional-cg-district-dhamtari
+provisional-cg-seat-sanjari-balod,,locality,CG,Balod,,Sanjari Balod,संजारी बालोद,,20.850,81.030,8,,provisional-cg-district-balod
+provisional-cg-seat-dondi-lohara,,locality,CG,Balod,,Dondi Lohara,डोंडी लोहारा,,20.790,81.050,8,,provisional-cg-district-balod
+provisional-cg-seat-gunderdehi,,locality,CG,Balod,,Gunderdehi,गुण्डरदेही,,20.950,81.283,8,,provisional-cg-district-balod
+provisional-cg-seat-patan,,locality,CG,Durg,,Patan,पाटन,,21.030,81.530,8,,provisional-cg-district-durg
+provisional-cg-seat-ahiwara,,locality,CG,Durg,,Ahiwara,अहिवारा,,21.348,81.422,8,,provisional-cg-district-durg
+provisional-cg-seat-saja,,locality,CG,Bemetara,,Saja,साजा,,21.670,81.310,8,,provisional-cg-district-bemetara
+provisional-cg-seat-bemetara,,locality,CG,Bemetara,,Bemetara,बेमेतरा,,21.700,81.530,8,,provisional-cg-district-bemetara
+provisional-cg-seat-navagarh,,locality,CG,Bemetara,,Navagarh,नवागढ़,,21.910,81.610,8,,provisional-cg-district-bemetara
+provisional-cg-seat-pandariya,,locality,CG,Kabirdham,,Pandariya,पंडरिया,,22.230,81.420,8,,provisional-cg-district-kabirdham
+provisional-cg-seat-kawardha,,locality,CG,Kabirdham,,Kawardha,कवर्धा,,22.006,81.232,8,,provisional-cg-district-kabirdham
+provisional-cg-seat-khairagarh,,locality,CG,Rajnandgaon,,Khairagarh,खैरागढ़,,21.420,80.980,8,,provisional-cg-district-rajnandgaon
+provisional-cg-seat-dongargarh,,locality,CG,Rajnandgaon,,Dongargarh,डोंगरगढ़,,21.189,80.759,8,,provisional-cg-district-rajnandgaon
+provisional-cg-seat-dongargaon,,locality,CG,Rajnandgaon,,Dongargaon,डोंगरगाँव,,20.970,80.850,8,,provisional-cg-district-rajnandgaon
+provisional-cg-seat-khujji,,locality,CG,Rajnandgaon,,Khujji,खुज्जी,,20.950,80.880,8,,provisional-cg-district-rajnandgaon
+provisional-cg-seat-mohla-manpur,,locality,CG,Rajnandgaon,,Mohla-Manpur,मोहला-मानपुर,,20.580,80.750,8,,provisional-cg-district-rajnandgaon
+provisional-cg-seat-antagarh,,locality,CG,Kanker,,Antagarh,अंतागढ़,,20.093,81.156,8,,provisional-cg-district-kanker
+provisional-cg-seat-bhanupratappur,,locality,CG,Kanker,,Bhanupratappur,भानुप्रतापपुर,,20.310,81.072,8,,provisional-cg-district-kanker
+provisional-cg-seat-kanker,,locality,CG,Kanker,,Kanker,कांकेर,,20.270,81.490,8,,provisional-cg-district-kanker
+provisional-cg-seat-keshkal,,locality,CG,Kondagaon,,Keshkal,केशकाल,,20.085,81.587,8,,provisional-cg-district-kondagaon
+provisional-cg-seat-kondagaon,,locality,CG,Kondagaon,,Kondagaon,कोंडागाँव,,19.590,81.662,8,,provisional-cg-district-kondagaon
+provisional-cg-seat-narayanpur,,locality,CG,Narayanpur,,Narayanpur,नारायणपुर,,19.717,81.250,8,,provisional-cg-district-narayanpur
+provisional-cg-seat-bastar,,locality,CG,Bastar,,Bastar,बस्तर,,19.290,82.100,8,,provisional-cg-district-bastar
+provisional-cg-seat-chitrakot,,locality,CG,Bastar,,Chitrakot,चित्रकोट,,19.250,81.760,8,,provisional-cg-district-bastar
+provisional-cg-seat-dantewada,,locality,CG,Dantewada,,Dantewada,दंतेवाड़ा,,18.900,81.347,8,,provisional-cg-district-dantewada
+provisional-cg-seat-bijapur,,locality,CG,Bijapur,,Bijapur,बीजापुर,,18.792,80.817,8,,provisional-cg-district-bijapur
+provisional-cg-seat-konta,,locality,CG,Sukma,,Konta,कोंटा,,17.800,81.383,8,,provisional-cg-district-sukma

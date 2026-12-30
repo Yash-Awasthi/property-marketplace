@@ -14,6 +14,7 @@ beforeAll(async () => {
   seller = await t.signIn("Papers Seller");
   await make.verify(seller);
   ({ offerId, propertyId } = await make.live(seller));
+  await sql(`update state_rule_set set rules = jsonb_set(rules, '{landChecks}', '"both"')`);
 });
 afterAll(async () => {
   await make.stop();

@@ -12,6 +12,7 @@ beforeAll(async () => {
   t = await startTest();
   make = maker(t);
   [reviewer] = await make.reviewers();
+  await sql(`update state_rule_set set rules = jsonb_set(rules, '{landChecks}', '"both"')`);
 });
 afterAll(async () => {
   await make.stop();
@@ -200,10 +201,14 @@ test("a seller is told before a live check ends, and the land goes back when it 
   expect(await make.statusOf(offerId)).toBe("live");
 });
 
-test("the rule set can ask for the video call only", () =>
+test("the rule set can ask for the video call only, and for a visit when a reviewer is in doubt", () =>
   withLandChecks("video", async () => {
     const { seller, offerId } = await plot("Video only");
     await make.passVideo(seller, offerId);
+    expect(await make.statusOf(offerId)).toBe("live");
+    const asked = await reviewer.post(`/staff/offers/${offerId}/live-check`, { reason: "No boundary seen" });
+    expect(asked.body).toEqual({ status: "checking" });
+    await visit(seller, offerId);
     expect(await make.statusOf(offerId)).toBe("live");
   }));
 

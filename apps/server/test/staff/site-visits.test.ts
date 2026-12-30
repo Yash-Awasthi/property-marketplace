@@ -12,6 +12,7 @@ beforeAll(async () => {
   t = await startTest();
   make = maker(t);
   [reviewer, second] = await make.reviewers();
+  await t.owner.query(`update state_rule_set set rules = jsonb_set(rules, '{landChecks}', '"both"')`);
 });
 afterAll(async () => {
   await make.stop();

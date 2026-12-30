@@ -55,10 +55,12 @@ export interface Said {
   choices: Choice[];
   /** "Near me". The browser asks for the position, so the server never learns it from here. */
   nearMe: boolean;
+  /** A name after "near" that none of our places has, and the words that stay when it is found elsewhere. */
+  unknown?: { name: string; words: string };
 }
 
 /** Kilometres around a landmark. */
-const NEAR_KM = 3;
+export const NEAR_KM = 3;
 /** The longest name that is looked for, in words. */
 const NAME_WORDS = 5;
 
@@ -196,6 +198,10 @@ const NOISE = set(
     "सस्ता अच्छा नया इलाका इलाके शहर कीमत दाम लिए लिये तथा अंदर भीतर बीच between रुपये रु ₹",
   ].join(" "),
 );
+
+const NEAR = set("near nearby beside opposite");
+const CLOSE_BY = set("paas pass nazdik पास नज़दीक नजदीक करीब");
+const ENDS_NAME = set("in at for with and or ke ka ki me mein के का की में और");
 
 interface Token {
   text: string;
@@ -535,6 +541,24 @@ async function places(all: Token[], found: Understood, find: Find, city: string 
   return choices;
 }
 
+/** The tokens after "near", or before "के पास", up to the next word that was understood. */
+function besideNear(all: Token[]): Token[] {
+  const at = all.findIndex((token) => NEAR.has(token.key) || CLOSE_BY.has(token.key));
+  if (at < 0) return [];
+  const step = NEAR.has(all[at]!.key) ? 1 : -1;
+  const name: Token[] = [];
+  for (let i = at + step; all[i] && name.length < NAME_WORDS; i += step) {
+    const token = all[i]!;
+    if (token.used || ENDS_NAME.has(token.key)) {
+      // The "के" of "के पास".
+      if (step < 0 && !name.length && !token.used) continue;
+      break;
+    }
+    name.push(token);
+  }
+  return step < 0 ? name.reverse() : name;
+}
+
 /** `city` is the one the person looks in. A city in the text goes before it. */
 export async function understand(text: string, find: Find, city?: string): Promise<Said> {
   const all = tokens(text);
@@ -581,12 +605,21 @@ export async function understand(text: string, find: Find, city?: string): Promi
   const choices = await places(all, found, find, city);
 
   const rest = all.filter((token) => !token.used && !NOISE.has(token.key)).map((token) => token.text);
+  const beside = found.near || nearMe ? [] : besideNear(all);
+  const unknown = beside.some((token) => !NOISE.has(token.key)) && {
+    name: beside.map((token) => token.text).join(" "),
+    words: [found.words, ...all.filter((t) => !t.used && !NOISE.has(t.key) && !beside.includes(t)).map((t) => t.text)]
+      .filter(Boolean)
+      .join(" ")
+      .slice(0, 200)
+      .trim(),
+  };
   if (rest.length) found.words = [found.words, ...rest].filter(Boolean).join(" ").slice(0, 200).trim();
   if (city && !found.locality && !found.near && !nearMe) {
     found.locality = city;
     found.around = "1";
   }
-  return { filters: found, choices, nearMe };
+  return { filters: found, choices, nearMe, ...(unknown && { unknown }) };
 }
 
 /** A name of the database as the words of a search give it. */
