@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { pick } from "@/lib/pick";
 import type { Language } from "@/lib/site";
+import { Icon } from "./icon";
 import ui from "./ui.module.css";
 
 /** The phone's own list of messengers. Where there is none, the text and link are copied. */
@@ -22,6 +23,7 @@ export function Share({ lang, title, text }: { lang: Language; title: string; te
   };
   return (
     <button type="button" className={`${ui.button} ${ui.quiet}`} onClick={share}>
+      <Icon name={copied ? "check" : "share-network"} />
       {copied ? t("Link copied", "लिंक कॉपी हुआ") : t("Share", "शेयर करें")}
     </button>
   );

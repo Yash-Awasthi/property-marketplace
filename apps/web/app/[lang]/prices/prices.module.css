@@ -1,18 +1,17 @@
-.filters a[aria-current="page"] {
-  border-color: var(--pond);
-  background: var(--mist);
-  font-weight: 650;
+.filters {
+  margin-bottom: 0;
 }
 
 .types {
-  margin-top: 12px;
+  margin-top: 4px;
 }
 
 .track {
   position: relative;
   height: 12px;
+  margin: 6px 0;
   border-radius: 6px;
-  background: var(--line);
+  background: var(--grey-100);
 }
 
 .range,
@@ -24,15 +23,17 @@
 
 .range {
   border-radius: 6px;
-  background: var(--pond);
+  background: linear-gradient(in oklch 90deg, #e3a9ba, #9d2149);
 }
 
 .middle {
-  top: -4px;
-  bottom: -4px;
-  width: 4px;
-  margin-left: -2px;
-  background: var(--ink);
+  top: -5px;
+  bottom: -5px;
+  width: 6px;
+  margin-left: -3px;
+  border: 1.5px solid var(--white);
+  border-radius: 3px;
+  background: var(--brand-deep);
 }
 
 .values {
@@ -40,4 +41,9 @@
   flex-wrap: wrap;
   justify-content: space-between;
   gap: 4px 16px;
+}
+
+.values span {
+  color: var(--text-soft);
+  font-weight: 480;
 }

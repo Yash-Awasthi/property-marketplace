@@ -41,15 +41,15 @@ export function Feedback({ lang, page }: { lang: Language; page: string | null }
         <legend>{t("How is the site for you?", "साइट आपको कैसी लगी?")}</legend>
         <div className={ui.choices}>
           {names.map((name, at) => (
-            <label key={name}>
+            <label key={name} className={ui.choice}>
               <input
                 type="radio"
                 name="rating"
                 required
                 checked={rating === at + 1}
                 onChange={() => setRating(at + 1)}
-              />{" "}
-              {name}
+              />
+              <span>{name}</span>
             </label>
           ))}
         </div>

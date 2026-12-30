@@ -91,7 +91,7 @@ export function Contacts({ lang, me, reload }: { lang: Language; me: Me; reload:
           const change = own?.change;
           return (
             <li key={kind}>
-              <strong>{name}</strong>: {own?.shown || t("Not added", "नहीं जोड़ा")}
+              <strong>{name}</strong> {own?.shown || t("Not added", "नहीं जोड़ा")}
               {change && (
                 <>
                   <p>

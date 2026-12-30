@@ -152,7 +152,6 @@ async function staffSignIn(browser: Browser, number: string) {
   await page.getByRole("button", { name: /code/i }).click();
   await expect(page.getByLabel(/code/i)).toBeVisible();
   await page.getByLabel(/code/i).fill(await codeIn(page, number));
-  await page.getByRole("button", { name: "Continue" }).click();
   await page.waitForURL((url) => url.pathname === "/en/account");
   const state = await context.storageState();
   await context.close();

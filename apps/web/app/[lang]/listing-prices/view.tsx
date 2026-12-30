@@ -51,7 +51,7 @@ export function ListingPrices({ lang, reply }: { lang: Language; reply: Prices |
   const charged = reply?.start;
   const withTax = (paise: number) => money(Math.round(paise * (1 + (reply?.taxPercent ?? 0) / 100)), lang, true);
   return (
-    <>
+    <div className={ui.parts}>
       <h1>{t("What a listing costs", "लिस्टिंग की कीमत")}</h1>
       <p className={ui.lead}>
         {!reply
@@ -195,6 +195,6 @@ export function ListingPrices({ lang, reply }: { lang: Language; reply: Prices |
           <a href={`/${lang}/list`}>{t("List a property", "संपत्ति डालें")}</a>
         </p>
       </section>
-    </>
+    </div>
   );
 }

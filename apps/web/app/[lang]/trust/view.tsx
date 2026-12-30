@@ -126,7 +126,7 @@ export function TrustView({ lang, reply }: { lang: Language; reply: Reports | nu
     </dl>
   );
   return (
-    <>
+    <div className={ui.parts}>
       <h1>{t("Trust report", "भरोसा रिपोर्ट")}</h1>
       <p className={ui.lead}>
         {t(
@@ -179,6 +179,6 @@ export function TrustView({ lang, reply }: { lang: Language; reply: Reports | nu
           ))}
         </dl>
       </section>
-    </>
+    </div>
   );
 }

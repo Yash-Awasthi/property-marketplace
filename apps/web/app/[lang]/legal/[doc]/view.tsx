@@ -23,7 +23,7 @@ export const about = (lang: Language, doc: Doc): About => ({
 export function LegalView({ lang, doc, text: { html, written, draft } }: { lang: Language; doc: Doc; text: Text }) {
   const t = pick(lang);
   return (
-    <>
+    <div className={ui.parts}>
       <h1>{DOCS[doc].name[lang === "hi" ? 1 : 0]}</h1>
       {draft && (
         <p className={`${ui.note} ${ui.section}`}>
@@ -40,6 +40,6 @@ export function LegalView({ lang, doc, text: { html, written, draft } }: { lang:
       )}
       {/* biome-ignore lint/security/noDangerouslySetInnerHtml: the text comes from this repository, not from users */}
       <div className={ui.text} lang={written} dangerouslySetInnerHTML={{ __html: html }} />
-    </>
+    </div>
   );
 }

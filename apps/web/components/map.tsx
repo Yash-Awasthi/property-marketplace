@@ -5,6 +5,8 @@ import { api } from "@/lib/api";
 import { mapSupplier, type Spot, type SupplierMap } from "@/lib/map-supplier";
 import { pick } from "@/lib/pick";
 import type { Language } from "@/lib/site";
+import { Icon } from "./icon";
+import type { IconName } from "./icon-names";
 import styles from "./map.module.css";
 import ui from "./ui.module.css";
 
@@ -181,6 +183,7 @@ export function PlaceMap(props: Props) {
         const element = document.createElement(href ? "a" : group ? "button" : "span");
         element.className = styles.marker!;
         element.textContent = point.label;
+        if (point.id) element.dataset.pin = point.id;
         if (element instanceof HTMLAnchorElement) element.href = href!;
         if (element instanceof HTMLButtonElement) {
           element.type = "button";
@@ -216,9 +219,9 @@ export function PlaceMap(props: Props) {
     event.stopPropagation();
   };
 
-  const button = (name: string, run: () => void, text = name) => (
-    <button type="button" className={`${ui.button} ${ui.quiet}`} aria-label={name} onClick={run}>
-      {text}
+  const button = (name: string, run: () => void, icon: IconName) => (
+    <button type="button" aria-label={name} onClick={run}>
+      <Icon name={icon} />
     </button>
   );
   const off = state === "none" || state === "failed";
@@ -242,7 +245,7 @@ export function PlaceMap(props: Props) {
           <svg className={styles.pin} viewBox="0 0 32 44" aria-hidden="true">
             <path
               d="M16 43C16 43 30 26 30 15.500A14 14 0 0 0 2 15.500C2 26 16 43 16 43Z"
-              fill="#9c3d1f"
+              fill="#7d1538"
               stroke="#fff"
               strokeWidth="2"
             />
@@ -251,6 +254,20 @@ export function PlaceMap(props: Props) {
         )}
         {onShape && <span className={styles.cross} aria-hidden="true" />}
         {state === "loading" && <p className={styles.wait}>{t("Loading the map", "नक्शा लोड हो रहा है")}</p>}
+        {ready && (
+          <div className={styles.keys}>
+            <div className={styles.ways}>
+              {button(t("Move north", "उत्तर की ओर खिसकाएँ"), () => pan(0, 1), "arrow-up")}
+              {button(t("Move south", "दक्षिण की ओर खिसकाएँ"), () => pan(0, -1), "arrow-down")}
+              {button(t("Move west", "पश्चिम की ओर खिसकाएँ"), () => pan(-1, 0), "arrow-left")}
+              {button(t("Move east", "पूर्व की ओर खिसकाएँ"), () => pan(1, 0), "arrow-right")}
+            </div>
+            <div className={styles.zoom}>
+              {button(t("Zoom in", "पास से देखें"), () => zoomBy(1), "plus")}
+              {button(t("Zoom out", "दूर से देखें"), () => zoomBy(-1), "minus")}
+            </div>
+          </div>
+        )}
       </div>
       {off && (
         <p className={styles.off} role="status">
@@ -266,15 +283,13 @@ export function PlaceMap(props: Props) {
       )}
       {ready && (
         <>
-          <div className={styles.keys}>
-            {button(t("Zoom in", "पास से देखें"), () => zoomBy(1), "+")}
-            {button(t("Zoom out", "दूर से देखें"), () => zoomBy(-1), "−")}
-            {button(t("Move north", "उत्तर की ओर खिसकाएँ"), () => pan(0, 1), "↑")}
-            {button(t("Move south", "दक्षिण की ओर खिसकाएँ"), () => pan(0, -1), "↓")}
-            {button(t("Move west", "पश्चिम की ओर खिसकाएँ"), () => pan(-1, 0), "←")}
-            {button(t("Move east", "पूर्व की ओर खिसकाएँ"), () => pan(1, 0), "→")}
-            {onShape && button(t("Add a corner at the middle", "बीच में कोना लगाएँ"), corner)}
-          </div>
+          {onShape && (
+            <div>
+              <button type="button" className={`${ui.button} ${ui.quiet}`} onClick={corner}>
+                {t("Add a corner at the middle", "बीच में कोना लगाएँ")}
+              </button>
+            </div>
+          )}
           <p className={ui.help}>
             {onShape
               ? t(

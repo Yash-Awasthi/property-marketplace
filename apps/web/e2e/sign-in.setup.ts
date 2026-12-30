@@ -14,7 +14,6 @@ for (const who of Object.keys(PEOPLE) as Who[]) {
     expect(inbox.ok(), `${inbox.status()} ${await inbox.text()}`).toBe(true);
     const { text } = await inbox.json();
     await code.fill(/\b\d{6}\b/.exec(text)![0]);
-    await page.getByRole("button", { name: /sign in|continue/i }).click();
     await page.waitForURL((url) => url.pathname === "/en/account");
     await expect(page.getByRole("heading", { level: 1 })).not.toHaveText("Sign in");
     await page.context().storageState({ path: stateOf(who) });

@@ -1,0 +1,94 @@
+.only {
+  display: inline-grid;
+  margin: 22px 0;
+  font-weight: 560;
+}
+
+.table {
+  table-layout: fixed;
+}
+
+.table thead th {
+  padding-bottom: 20px;
+}
+
+.top {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  justify-items: start;
+  color: var(--ink);
+  font-size: 1.0625rem;
+  font-weight: 620;
+}
+
+.top a {
+  display: grid;
+  gap: 12px;
+  width: 100%;
+  text-decoration: none;
+}
+
+.top img,
+.none {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  border-radius: var(--round-l);
+  background: var(--grey-100);
+  color: var(--text-soft);
+}
+
+.table tbody th {
+  color: var(--text-soft);
+  font-weight: 520;
+}
+
+/* What differs is what decides, so it is the darker of the two. */
+.table tr:not([data-same]) td {
+  font-weight: 640;
+}
+
+.table tr[data-same] td,
+.table td[data-empty] {
+  color: var(--text-soft);
+  font-weight: 460;
+}
+
+.compare:has([data-only-different]:checked) tr[data-same] {
+  display: none;
+}
+
+/* The photos stay on a phone, side by side above the facts. */
+@container fit (max-width: 620px) {
+  .table.table.table thead {
+    position: static;
+    width: auto;
+    height: auto;
+    clip-path: none;
+  }
+
+  .table thead,
+  .table thead tr,
+  .table thead th {
+    display: block;
+  }
+
+  .table thead tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px 14px;
+  }
+
+  .table thead th {
+    padding: 0;
+    border: 0;
+  }
+
+  .table thead th:first-child {
+    display: none;
+  }
+}

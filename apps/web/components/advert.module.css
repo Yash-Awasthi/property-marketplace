@@ -1,43 +1,31 @@
-.advert {
-  display: grid;
-  gap: 6px;
-  padding: 14px 18px;
-  border: 1px solid var(--line);
-  border-radius: 6px;
-}
-
-.advert small {
-  color: var(--ink-soft);
-}
-
 .local {
   display: grid;
-  gap: 12px;
+  gap: 14px var(--gap);
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
-  margin-block: 24px;
+  margin-block: 44px;
+  padding-top: 28px;
+  border-top: 1px solid var(--line);
 }
 
 .card {
   display: flex;
-  gap: 14px;
-  padding: 14px;
-  border: 1px solid var(--line);
-  border-radius: 6px;
+  gap: 16px;
 }
 
 .card img {
+  flex: none;
   width: 120px;
-  height: 90px;
+  height: 96px;
   object-fit: cover;
-  border-radius: 4px;
+  border-radius: var(--round);
 }
 
 .card video {
-  width: min(100%, 240px);
+  width: min(100%, 260px);
   height: auto;
   max-height: 240px;
-  border-radius: 4px;
-  background: #000;
+  border-radius: var(--round);
+  background: #1b0a10;
 }
 
 .card:has(video) {
@@ -45,11 +33,12 @@
 }
 
 .card p {
-  margin: 4px 0;
+  margin: 2px 0;
 }
 
 .card small {
-  color: var(--ink-soft);
+  color: var(--text-soft);
+  font-size: 0.9375rem;
 }
 
 .local > a {
@@ -68,6 +57,14 @@
   background: none;
   color: inherit;
   font: inherit;
+  font-weight: 560;
   text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, currentcolor 38%, transparent);
+  text-underline-offset: 0.24em;
   cursor: pointer;
+}
+
+.card button:hover,
+.local > button:hover {
+  text-decoration-color: currentcolor;
 }

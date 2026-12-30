@@ -1,49 +1,120 @@
 @font-face {
-  font-family: Anek;
-  src: url("/fonts/anek-latin-1.woff2") format("woff2");
-  font-weight: 400 700;
-  font-stretch: 100% 112%;
+  font-family: "Site Sans";
+  src: url("/fonts/schibsted-latin-1.woff2") format("woff2");
+  font-weight: 400 900;
   font-display: swap;
-  unicode-range: U+0020-007E, U+00A0, U+00B7, U+2013-2014, U+2018-2019, U+201C-201D, U+2026, U+20B9;
+  unicode-range:
+    U+0020-007E, U+00A0, U+00A9, U+00AB, U+00B0, U+00B2, U+00B7, U+00BB, U+00BD, U+00D7, U+2013-2014, U+2018-2019,
+    U+201C-201D, U+2022, U+2026, U+2032-2033, U+20B9, U+2212, U+2264-2265;
 }
 
 @font-face {
-  font-family: Anek;
-  src: url("/fonts/anek-devanagari-400-1.woff2") format("woff2");
-  font-weight: 100 550;
-  font-stretch: 100% 112%;
+  font-family: "Site Sans";
+  src: url("/fonts/noto-devanagari-1.woff2") format("woff2");
+  font-weight: 400 900;
   font-display: swap;
-  unicode-range: U+0900-097F, U+200C-200D, U+25CC;
+  unicode-range: U+0900-097F, U+200C-200D, U+25CC, U+A8E0-A8F7;
+}
+
+/* What stands in until the font has come, as wide as it, so that no line breaks anew. */
+@font-face {
+  font-family: "Site Wait";
+  src: local("Arial"), local("Roboto");
+  font-weight: 400 599;
+  size-adjust: 103.9%;
+  ascent-override: 94%;
+  descent-override: 25%;
+  line-gap-override: 0%;
 }
 
 @font-face {
-  font-family: Anek;
-  src: url("/fonts/anek-devanagari-650-1.woff2") format("woff2");
-  font-weight: 551 900;
-  font-stretch: 100% 112%;
-  font-display: swap;
-  unicode-range: U+0900-097F, U+200C-200D, U+25CC;
+  font-family: "Site Wait";
+  src: local("Arial Bold"), local("Roboto Bold");
+  font-weight: 600 900;
+  size-adjust: 101.1%;
+  ascent-override: 97%;
+  descent-override: 26%;
+  line-gap-override: 0%;
 }
+
 :root {
-  --sky: #dcebef;
-  --ink: #12312f;
-  --ink-soft: #4a6360;
-  --pond: #0b5d57;
-  --pond-deep: #083f3b;
-  --mustard: #f2bb30;
-  --mustard-deep: #dda411;
-  --brick: #9c3d1f;
-  --mist: #eff5f4;
-  --line: #c7d6d3;
-  --gutter: clamp(20px, 5vw, 72px);
-  --width: 1180px;
+  color-scheme: light;
+
+  /* One family of greys, all with the warmth of the brand colour. */
+  --white: #fff;
+  --grey-25: #fcfafa;
+  --grey-50: #f8f4f5;
+  --grey-100: #f1ebec;
+  --grey-200: #e4dbdd;
+  --grey-300: #cfc3c6;
+  --grey-500: #86757a;
+  --grey-600: #67565b;
+  --grey-700: #4d3d42;
+  --ink: #26161b;
+
+  --brand: #7d1538;
+  --brand-deep: #5a0d27;
+  --brand-bright: #9d2149;
+  --brand-tint: #f8e9ee;
+  --brand-wash: #fdf6f8;
+
+  /* Green is kept for what was checked, amber for what waits, vermilion for what is wrong. */
+  --proof: #1d6745;
+  --proof-tint: #e3f2e9;
+  --wait: #7c4a03;
+  --wait-tint: #fdf0d9;
+  --wrong: #ad3208;
+  --wrong-tint: #fdebe3;
+  --gold: #f0a02f;
+
+  --text-soft: var(--grey-600);
+  --line: var(--grey-200);
+  --field-line: #9a878d;
+
+  /* Soft light in place of flat boxes. Mixed in oklch, so the middle never turns grey. */
+  --dawn: linear-gradient(in oklch 165deg, #fff3e6 0%, #fdeaea 46%, #f8f4f5 100%);
+  --dusk: linear-gradient(in oklch 150deg, #8d1a42 0%, #6b1130 55%, #451022 100%);
+  --press: linear-gradient(in oklch 180deg, #931d46, #761334);
+
+  --round-s: 8px;
+  --round: 12px;
+  --round-l: 20px;
+  --round-xl: 28px;
+
+  /* Shadows carry the colour of the brand, never plain black. */
+  --lift-1: 0 1px 2px rgb(90 13 39 / 7%), 0 3px 10px -4px rgb(90 13 39 / 10%);
+  --lift-2: 0 2px 4px rgb(90 13 39 / 5%), 0 16px 36px -14px rgb(90 13 39 / 24%);
+  --lift-3: 0 4px 10px rgb(69 16 34 / 8%), 0 32px 72px -24px rgb(69 16 34 / 38%);
+
+  --glass: rgb(255 252 251 / 84%);
+  --glass-line: rgb(255 255 255 / 62%);
+  --blur: blur(22px) saturate(1.5);
+
+  --out: cubic-bezier(0.22, 1, 0.36, 1);
+  --both: cubic-bezier(0.65, 0, 0.35, 1);
+  --fast: 120ms;
+  --mid: 190ms;
+  --slow: 300ms;
+
+  /* Three columns. Everything on a page starts on one of their left edges. */
+  --gutter: clamp(18px, 4.6vw, 64px);
+  --width: 1248px;
+  --gap: 36px;
+
+  --sign-more: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 256 256' fill='%2367565b'%3E%3Cpath d='M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z'/%3E%3C/svg%3E");
+  --sign-info: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 256 256' fill='%2367565b'%3E%3Cpath d='M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm0,192a88,88,0,1,1,88-88A88.1,88.1,0,0,1,128,216Zm16-40a8,8,0,0,1-8,8,16,16,0,0,1-16-16V128a8,8,0,0,1,0-16,16,16,0,0,1,16,16v40A8,8,0,0,1,144,176ZM112,84a12,12,0,1,1,12,12A12,12,0,0,1,112,84Z'/%3E%3C/svg%3E");
+  --sign-alarm: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 256 256' fill='%23ad3208'%3E%3Cpath d='M236.8,188.09,149.35,36.22h0a24.76,24.76,0,0,0-42.7,0L19.2,188.09a23.51,23.51,0,0,0,0,23.72A24.35,24.35,0,0,0,40.55,224h174.9a24.35,24.35,0,0,0,21.33-12.19A23.51,23.51,0,0,0,236.8,188.09ZM120,104a8,8,0,0,1,16,0v40a8,8,0,0,1-16,0Zm8,88a12,12,0,1,1,12-12A12,12,0,0,1,128,192Z'/%3E%3C/svg%3E");
+  --sign-fault: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 256 256' fill='%23ad3208'%3E%3Cpath d='M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm-8,56a8,8,0,0,1,16,0v56a8,8,0,0,1-16,0Zm8,104a12,12,0,1,1,12-12A12,12,0,0,1,128,184Z'/%3E%3C/svg%3E");
+  --sign-good: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 256 256' fill='%231d6745'%3E%3Cpath d='M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm45.66,85.66-56,56a8,8,0,0,1-11.32,0l-24-24a8,8,0,0,1,11.32-11.32L112,148.69l50.34-50.35a8,8,0,0,1,11.32,11.32Z'/%3E%3C/svg%3E");
+  --sign-wait: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 256 256' fill='%237c4a03'%3E%3Cpath d='M200,75.64V40a16,16,0,0,0-16-16H72A16,16,0,0,0,56,40V76a16.07,16.07,0,0,0,6.4,12.8L114.67,128,62.4,167.2A16.07,16.07,0,0,0,56,180v36a16,16,0,0,0,16,16H184a16,16,0,0,0,16-16V180.36a16.09,16.09,0,0,0-6.35-12.77L141.27,128l52.38-39.59A16.09,16.09,0,0,0,200,75.64ZM184,180.36V216H72V180l48-36v24a8,8,0,0,0,16,0V144.08Zm0-104.72L178.23,80H77.33L72,76V40H184Z'/%3E%3C/svg%3E");
+
   /* The height of the bar of links at the bottom of a phone. */
   --bar: 0px;
 }
 
 @media (max-width: 720px) {
   body:has(nav[data-bar]) {
-    --bar: 57px;
+    --bar: 62px;
   }
 }
 
@@ -53,22 +124,37 @@
   box-sizing: border-box;
 }
 
+[hidden] {
+  display: none !important;
+}
+
 html {
   text-size-adjust: 100%;
   scroll-behavior: smooth;
+  scrollbar-color: var(--grey-300) transparent;
+  interpolate-size: allow-keywords;
 }
 
 body {
   margin: 0;
-  background: #fff;
+  background: var(--white);
   color: var(--ink);
-  font-family: Anek, system-ui, sans-serif;
+  font-family: "Site Sans", "Site Wait", system-ui, sans-serif;
   font-size: 1.0625rem;
+  font-weight: 420;
+  font-variant-numeric: slashed-zero;
   line-height: 1.55;
+  accent-color: var(--brand);
+  -webkit-font-smoothing: antialiased;
 }
 
 body:lang(hi) {
-  line-height: 1.7;
+  line-height: 1.72;
+}
+
+::selection {
+  background: #f3c9d6;
+  color: var(--ink);
 }
 
 code {
@@ -82,40 +168,205 @@ p,
 ul,
 dl,
 dd,
-figure {
+figure,
+blockquote {
   margin: 0;
 }
 
 h1,
-h2 {
-  font-stretch: 112%;
-  font-weight: 650;
+h2,
+h3 {
+  font-weight: 680;
   text-wrap: balance;
 }
 
-p {
+h1,
+h2 {
+  letter-spacing: -0.022em;
+}
+
+:lang(hi) :is(h1, h2) {
+  letter-spacing: 0;
+}
+
+p,
+li,
+dd {
   text-wrap: pretty;
 }
 
 a {
   color: inherit;
+  text-decoration-color: color-mix(in srgb, currentcolor 38%, transparent);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.24em;
+  transition: text-decoration-color var(--fast) linear;
+}
+
+a:hover {
+  text-decoration-color: currentcolor;
 }
 
 button,
 input,
-select {
+select,
+textarea {
   font: inherit;
   color: inherit;
+  letter-spacing: inherit;
+}
+
+button {
+  touch-action: manipulation;
+}
+
+img,
+video,
+canvas {
+  max-width: 100%;
+}
+
+small {
+  font-weight: 480;
+}
+
+summary {
+  cursor: pointer;
 }
 
 :focus-visible {
-  outline: 3px solid var(--pond);
+  outline: 3px solid var(--brand-bright);
   outline-offset: 3px;
-  border-radius: 2px;
+  border-radius: 4px;
+}
+
+.icon {
+  flex: none;
+  width: 1.25em;
+  height: 1.25em;
+  fill: currentcolor;
+  vertical-align: -0.24em;
+}
+
+/* Filled by src/suggest.ts */
+.suggest {
+  position: absolute;
+  top: calc(100% + 10px);
+  left: 0;
+  z-index: 25;
+  width: max(100%, min(340px, calc(100vw - 2 * var(--gutter))));
+  padding: 8px;
+  border-radius: var(--round-l);
+  background: rgb(255 252 251 / 96%);
+  color: var(--ink);
+  box-shadow: var(--lift-3);
+  backdrop-filter: var(--blur);
+  animation: rise var(--mid) var(--out);
+}
+
+.suggest[hidden] {
+  display: none;
+}
+
+.suggest p {
+  padding: 6px 12px;
+  color: var(--text-soft);
+  font-size: 0.875rem;
+  font-weight: 520;
+}
+
+.suggest [role="option"] {
+  padding: 11px 12px;
+  border-radius: var(--round);
+  font-size: 1rem;
+  font-weight: 540;
+  cursor: pointer;
+}
+
+.suggest [role="option"]:is(:hover, [aria-selected="true"]) {
+  background: var(--brand-tint);
+}
+
+dialog {
+  border: 0;
+  border-radius: var(--round-l);
+  padding: 24px;
+  color: var(--ink);
+  background: var(--white);
+  box-shadow: var(--lift-3);
+}
+
+dialog::backdrop {
+  background: rgb(46 14 25 / 54%);
+  backdrop-filter: blur(6px);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  dialog[open] {
+    animation: rise var(--slow) var(--out);
+  }
+
+  dialog[open]::backdrop {
+    animation: show var(--mid) linear;
+  }
+
+  @view-transition {
+    navigation: auto;
+  }
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.985);
+  }
+}
+
+@keyframes show {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (max-width: 719px) {
+  :root:not([data-leaving]) [data-hero] {
+    view-transition-name: photo;
+  }
+}
+
+@media (min-width: 720px) {
+  :root:not([data-leaving]) [data-hero] > :first-child {
+    view-transition-name: photo;
+  }
+}
+
+/* The old and the new page fade as one picture, so neither shows through the other. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 170ms;
+}
+
+::view-transition-group(photo) {
+  animation-duration: 280ms;
+  animation-timing-function: var(--out);
+}
+
+::view-transition-old(photo),
+::view-transition-new(photo) {
+  height: 100%;
+  object-fit: cover;
 }
 
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
   }
 }

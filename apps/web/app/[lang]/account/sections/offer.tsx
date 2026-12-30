@@ -158,6 +158,7 @@ export function Offer({ lang, id }: SectionProps) {
       <Status lang={lang} offer={offer} />
       {offer.status === "removed" && <Removed lang={lang} offer={offer} />}
 
+      {offer.status === "draft" && <Submit lang={lang} offer={offer} act={act} busy={busy} reload={reload} />}
       {open && <Preview lang={lang} id={offer.id} />}
       {["checking", "live", "paused"].includes(offer.status) && <Checks lang={lang} offer={offer} />}
 
@@ -202,8 +203,6 @@ export function Offer({ lang, id }: SectionProps) {
           )}
         </>
       )}
-
-      {offer.status === "draft" && <Submit lang={lang} offer={offer} act={act} busy={busy} reload={reload} />}
 
       {offer.status !== "draft" && offer.status !== "removed" && (
         <Availability lang={lang} offer={offer} open={open} act={act} busy={busy} />

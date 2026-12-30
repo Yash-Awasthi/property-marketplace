@@ -90,7 +90,7 @@ export function GuidesView({ lang }: { lang: Language }) {
     },
   ];
   return (
-    <>
+    <div className={ui.parts}>
       <h1>{t("Guides", "मार्गदर्शन")}</h1>
       <p className={ui.lead}>
         {t(
@@ -98,11 +98,11 @@ export function GuidesView({ lang }: { lang: Language }) {
           "सामान्य जानकारी, कानूनी सलाह नहीं। नियम बदलते हैं, इसलिए वकील या रजिस्ट्री कार्यालय से पूछें।",
         )}
       </p>
-      <div className={ui.text}>
+      <div>
         {guides.map((guide) => (
-          <section key={guide.id} id={guide.id}>
+          <section key={guide.id} id={guide.id} className={ui.section}>
             <h2>{guide.heading}</h2>
-            <ul>
+            <ul className={ui.points}>
               {guide.steps.map((step) => (
                 <li key={step}>{step}</li>
               ))}
@@ -110,6 +110,6 @@ export function GuidesView({ lang }: { lang: Language }) {
           </section>
         ))}
       </div>
-    </>
+    </div>
   );
 }

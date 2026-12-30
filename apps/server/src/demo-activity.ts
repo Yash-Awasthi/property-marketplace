@@ -3,7 +3,7 @@ import { setTimeout as pause } from "node:timers/promises";
 import pg from "pg";
 import sharp from "sharp";
 import { DEMO_PEOPLE } from "./demo.ts";
-import { drawing } from "./demo-drawings.ts";
+import { demoPhoto } from "./demo-photos.ts";
 
 type Who = keyof typeof DEMO_PEOPLE;
 type Send = (method: string, path: string, body?: object | Buffer) => Promise<{ id: string; propertyId: string }>;
@@ -134,9 +134,7 @@ async function waitingListing(client: pg.Client, owner: Send) {
     await owner("POST", `/uploads/${table}/${id}/complete`);
   };
   for (let view = 0; view < 5; view++) {
-    const file = await sharp(drawing(UNUSED, view, "home"))
-      .jpeg()
-      .toBuffer();
+    const file = await demoPhoto(UNUSED, view, "home").jpeg().toBuffer();
     const photo = await owner("POST", `/offers/${made.id}/media`, { kind: "photo", bytes: file.length });
     await upload("media", photo.id, file);
   }

@@ -1,0 +1,174 @@
+.look {
+  width: min(960px, calc(100vw - 32px));
+  max-width: none;
+  max-height: min(680px, calc(100dvh - 32px));
+  padding: 0;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  border-radius: var(--round-xl);
+}
+
+.inside {
+  display: grid;
+  grid-template-columns: minmax(0, 6fr) minmax(0, 5fr);
+}
+
+.photos {
+  position: relative;
+  min-height: 420px;
+  background: linear-gradient(in oklch 150deg, #f8e9e6, var(--grey-100));
+}
+
+.photos img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  animation: show var(--mid) linear;
+}
+
+.steps {
+  position: absolute;
+  right: 16px;
+  bottom: 16px;
+  left: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.steps span {
+  padding: 5px 13px;
+  border-radius: 16px;
+  background: rgb(38 12 22 / 74%);
+  color: var(--white);
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.steps button,
+.close {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--glass);
+  color: var(--ink);
+  box-shadow: var(--lift-2);
+  backdrop-filter: var(--blur);
+  cursor: pointer;
+  transition:
+    background-color var(--fast) linear,
+    transform var(--mid) var(--out);
+}
+
+.steps button:hover,
+.close:hover {
+  background: var(--white);
+}
+
+.steps button:active,
+.close:active {
+  transform: scale(0.94);
+}
+
+.close {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  z-index: 2;
+}
+
+.text {
+  display: grid;
+  gap: 8px;
+  align-content: start;
+  padding: 30px;
+  overflow-wrap: anywhere;
+}
+
+.price {
+  padding-right: 48px;
+  font-size: 1.75rem;
+  font-weight: 700;
+  letter-spacing: -0.024em;
+  line-height: 1.2;
+}
+
+.text h2 {
+  font-size: 1.125rem;
+  letter-spacing: -0.005em;
+  line-height: 1.4;
+}
+
+.soft {
+  color: var(--text-soft);
+  font-weight: 460;
+}
+
+.sellers {
+  margin: 14px 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sellers li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 2px 16px;
+  padding: 11px 0;
+  border-top: 1px solid var(--line);
+}
+
+.sellers strong {
+  font-weight: 600;
+}
+
+.sellers small {
+  flex: 1 1 100%;
+  color: var(--text-soft);
+  font-size: 0.9375rem;
+}
+
+/* On a phone it is a sheet that comes up from the bottom. */
+@media (max-width: 720px) {
+  .look {
+    width: 100%;
+    max-height: 92dvh;
+    margin: auto 0 0;
+    border-radius: var(--round-xl) var(--round-xl) 0 0;
+  }
+
+  .look[open] {
+    animation: up var(--slow) var(--out);
+  }
+
+  .inside {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .photos {
+    min-height: 0;
+    aspect-ratio: 4 / 3;
+  }
+
+  .text {
+    padding: 22px 18px calc(24px + env(safe-area-inset-bottom));
+  }
+
+  .price {
+    padding-right: 0;
+  }
+}
+
+@keyframes up {
+  from {
+    transform: translateY(60%);
+    opacity: 0;
+  }
+}

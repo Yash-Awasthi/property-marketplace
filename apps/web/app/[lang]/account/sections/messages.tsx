@@ -2,6 +2,7 @@
 
 import { type FormEvent, useEffect, useState } from "react";
 import { Badge, Problem, Waiting } from "@/components/forms";
+import { Nothing } from "@/components/nothing";
 import ui from "@/components/ui.module.css";
 import { useAction, useLoad } from "@/components/use";
 import { api } from "@/lib/api";
@@ -10,8 +11,8 @@ import { connect } from "@/lib/live";
 import { pick } from "@/lib/pick";
 import type { Language } from "@/lib/site";
 import type { Conversation, Me } from "@/lib/types";
+import styles from "../account.module.css";
 import type { SectionProps } from "../section";
-import styles from "./chat.module.css";
 
 interface ChatPage {
   items: Conversation[];
@@ -52,21 +53,23 @@ export function Messages({ lang }: SectionProps) {
         </p>
         <search>
           <form className={styles.filters} onSubmit={submit}>
-            <input
-              className={ui.input}
-              type="search"
-              maxLength={80}
-              aria-label={t("Name of the other person", "दूसरे व्यक्ति का नाम")}
-              placeholder={t("Name of the other person", "दूसरे व्यक्ति का नाम")}
-              value={typed}
-              onChange={(event) => {
-                setTyped(event.target.value);
-                if (!event.target.value) setQ("");
-              }}
-            />
-            <button type="submit" className={`${ui.button} ${ui.quiet}`}>
-              {t("Search", "खोजें")}
-            </button>
+            <div className={styles.find}>
+              <input
+                className={ui.input}
+                type="search"
+                maxLength={80}
+                aria-label={t("Name of the other person", "दूसरे व्यक्ति का नाम")}
+                placeholder={t("Name of the other person", "दूसरे व्यक्ति का नाम")}
+                value={typed}
+                onChange={(event) => {
+                  setTyped(event.target.value);
+                  if (!event.target.value) setQ("");
+                }}
+              />
+              <button type="submit" className={`${ui.button} ${ui.quiet}`}>
+                {t("Search", "खोजें")}
+              </button>
+            </div>
             <select
               className={ui.input}
               aria-label={t("Which chats", "कौन सी बातचीत")}
@@ -122,34 +125,39 @@ function ChatList({ lang, query, filtered, news }: { lang: Language; query: stri
   return (
     <>
       {chats.length === 0 && (
-        <p>
-          {filtered
-            ? t("No chat matches. Change the name or the filter.", "कोई बातचीत नहीं मिली। नाम या फ़िल्टर बदलें।")
-            : t(
-                "No chats yet. Open a property and contact one of its sellers.",
-                "अभी कोई बातचीत नहीं। कोई संपत्ति खोलें और किसी विक्रेता से संपर्क करें।",
-              )}
-        </p>
+        <Nothing>
+          <p>
+            {filtered
+              ? t("No chat matches. Change the name or the filter.", "कोई बातचीत नहीं मिली। नाम या फ़िल्टर बदलें।")
+              : t(
+                  "No chats yet. Open a property and contact one of its sellers.",
+                  "अभी कोई बातचीत नहीं। कोई संपत्ति खोलें और किसी विक्रेता से संपर्क करें।",
+                )}
+          </p>
+        </Nothing>
       )}
-      <ul className={ui.items}>
+      <ul className={`${ui.items} ${styles.rows}`}>
         {chats.map((chat) => {
           const buying = chat.buyerId === myId;
           const unread = chat.lastSequence - (buying ? chat.buyerReadTo : chat.sellerReadTo);
+          const name = buying ? chat.sellerName : chat.buyerName;
+          const fresh = unread > 0 && (chat.last?.senderId === chat.buyerId) !== buying;
           return (
-            <li key={chat.id} className={styles.preview}>
+            <li key={chat.id}>
+              <span className={styles.sign} data-new={fresh || undefined} aria-hidden="true">
+                {[...name][0]}
+              </span>
               <div className={`${ui.row} ${ui.between}`}>
                 <a href={`/${lang}/account/messages/${chat.id}`}>
-                  <strong>{buying ? chat.sellerName : chat.buyerName}</strong>
+                  <strong>{name}</strong>
                 </a>
                 {chat.closedAt && <Badge>{t("Closed", "बंद")}</Badge>}
-                {unread > 0 && (chat.last?.senderId === chat.buyerId) !== buying && (
-                  <Badge tone="wait">{t(`${unread} new`, `${unread} नए`)}</Badge>
-                )}
+                {fresh && <Badge tone="wait">{t(`${unread} new`, `${unread} नए`)}</Badge>}
               </div>
               {!buying && chat.sellerId !== myId && (
                 <p className={ui.help}>{t(`Answered by ${chat.sellerName}`, `जवाब देते हैं: ${chat.sellerName}`)}</p>
               )}
-              {chat.last && <p>{chat.last.body}</p>}
+              {chat.last && <p className={styles.preview}>{chat.last.body}</p>}
               <p className={ui.help}>
                 {chat.typedAddress}, {priceRange(chat.pricePaise, chat.pricePaise, lang, chat.intent === "rent")}
                 {chat.last && `. ${dayTime(chat.last.sentAt, lang)}`}

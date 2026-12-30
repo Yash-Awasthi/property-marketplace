@@ -5,15 +5,22 @@
   z-index: 30;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 10px;
+  gap: 12px;
   width: min(380px, calc(100vw - 24px));
-  max-height: calc(100svh - 24px);
-  padding: 14px;
+  max-height: calc(100svh - 24px - var(--bar));
+  padding: 18px;
   overflow-y: auto;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: var(--sky);
-  box-shadow: 0 6px 24px rgb(0 0 0 / 20%);
+  border-radius: var(--round-l);
+  background: var(--white);
+  box-shadow: var(--lift-3);
+  animation: arrive var(--slow) var(--out);
+}
+
+@keyframes arrive {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
 }
 
 .videos {
@@ -22,13 +29,8 @@
   gap: 8px;
 }
 
-/* The grid above would win over the attribute. */
-.videos[hidden] {
-  display: none;
-}
-
 .videos video {
   width: 100%;
-  border-radius: 6px;
+  border-radius: var(--round);
   background: var(--ink);
 }

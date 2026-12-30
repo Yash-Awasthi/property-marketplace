@@ -139,7 +139,7 @@ function pages() {
 function menus() {
   const [top, bottom] = read("apps/web/components/chrome.tsx")
     .split("export function Footer")
-    .map((part) => [...part.matchAll(/^ {4}\["([^"]+)", /gm)].map(([, href]) => href));
+    .map((part) => [...part.matchAll(/^ {4,8}\["([^"]+)", /gm)].map(([, href]) => href));
   return [...new Set([...top, ...bottom])].map((href) => ({
     key: `\`/${href}\``,
     kind: [top.includes(href) && "Header", bottom.includes(href) && "Footer"].filter(Boolean).join(", "),
@@ -148,7 +148,7 @@ function menus() {
 
 function accountTabs() {
   const code = read("apps/web/app/[lang]/account/tabs.ts");
-  return [...code.matchAll(/^ {2}(""|\w+): \{ name: \["([^"]+)"/gm)].map(([, name, label]) => ({
+  return [...code.matchAll(/^ {2}(""|\w+): \{ icon: "[\w-]+", name: \["([^"]+)"/gm)].map(([, name, label]) => ({
     key: `\`/account${name === '""' ? "" : `/${name}`}\``,
     kind: label,
   }));

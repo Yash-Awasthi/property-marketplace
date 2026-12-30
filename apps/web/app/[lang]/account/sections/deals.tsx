@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { DocumentUpload } from "@/components/document-upload";
 import { Badge, Problem, Waiting } from "@/components/forms";
+import { Nothing } from "@/components/nothing";
 import ui from "@/components/ui.module.css";
 import { useAction, useLoad } from "@/components/use";
 import { api } from "@/lib/api";
@@ -84,12 +85,14 @@ export function Deals({ lang }: SectionProps) {
         </p>
       )}
       {data.items.length === 0 && (
-        <p>
-          {t(
-            "Nothing yet. When a property is sold or let, the seller says so here and the buyer confirms it.",
-            "अभी कुछ नहीं। संपत्ति बिकने या किराए पर जाने पर विक्रेता यहाँ बताता है और खरीदार पुष्टि करता है।",
-          )}
-        </p>
+        <Nothing>
+          <p>
+            {t(
+              "Nothing yet. When a property is sold or let, the seller says so here and the buyer confirms it.",
+              "अभी कुछ नहीं। संपत्ति बिकने या किराए पर जाने पर विक्रेता यहाँ बताता है और खरीदार पुष्टि करता है।",
+            )}
+          </p>
+        </Nothing>
       )}
       <ul className={ui.items}>
         {data.items.map((deal) => {

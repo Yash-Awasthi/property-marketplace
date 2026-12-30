@@ -8,6 +8,6 @@ const { lang = "", token = "" } = Astro.params;
 if (!isLanguage(lang)) return new Response(null, { status: 404 });
 const visit = await reader(Astro, lang)<Shared>(`/shared-visits/${encodeURIComponent(token)}`).catch(missing);
 ---
-<Layout lang={lang} path={`/shared-visit/${token}`} secret narrow>
+<Layout lang={lang} path={`/shared-visit/${token}`} secret>
   <SharedVisitView lang={lang} visit={visit} />
 </Layout>

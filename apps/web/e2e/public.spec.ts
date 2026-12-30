@@ -70,10 +70,10 @@ test("the home page leads to properties, projects and tools", async ({ page }) =
     await expect(page.locator(`main a[href="${part}"]`).first()).toBeVisible();
 });
 
-test("the collage opens every photo and a result shows three", async ({ page }) => {
+test("the gallery opens every photo and a result shows the first", async ({ page }) => {
   await page.goto("/en/search?intent=buy&type=home");
   const card = page.locator("article").first();
-  await expect(card.locator("img")).toHaveCount(3);
+  await expect(card.locator("img")).toHaveCount(1);
   await page.goto((await card.locator("a").getAttribute("href"))!);
   await page.getByRole("button", { name: /all \d+ photos/i }).click();
   const dialog = page.getByRole("dialog");
@@ -112,7 +112,7 @@ test("the loan calculator answers while typing", async ({ page }) => {
 test("a badge opens to show its date and what it does not prove", async ({ page }) => {
   await page.goto("/en/search?intent=buy&type=home");
   await page.locator("article a[href*='/property/']").first().click();
-  const badge = page.locator("details", { has: page.locator("summary", { hasText: /^Identity$/ }) }).first();
+  const badge = page.locator("details", { has: page.locator("summary", { hasText: /^Identity\d/ }) }).first();
   await badge.locator("summary").click();
   await expect(badge).toContainText(/\d{4}/);
   await expect(badge).toContainText("Does not prove that they own the property.");

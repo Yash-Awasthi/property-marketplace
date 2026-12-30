@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { Icon } from "@/components/icon";
 import { cardOf, PropertyCard } from "@/components/property-card";
 import ui from "@/components/ui.module.css";
 import { COPY } from "@/lib/copy";
@@ -59,7 +60,7 @@ export function Words({ shown: { lang, chosen, faults, cities, city, nearMe, ask
   return (
     <div className={ui.field}>
       <label htmlFor="search-q">{t("Search in words", "शब्दों में खोजें")}</label>
-      <div className={ui.row}>
+      <div className={styles.say}>
         <input
           name="city"
           form="search-filters"
@@ -82,7 +83,7 @@ export function Words({ shown: { lang, chosen, faults, cities, city, nearMe, ask
           name="q"
           type="search"
           form="search-filters"
-          className={`${ui.input} ${styles.words}`}
+          className={ui.input}
           defaultValue={chosen.words}
           key={chosen.words}
           placeholder={t("2 bhk Shankar Nagar under 40 lakh", "शंकर नगर में 40 लाख तक 2 बीएचके")}
@@ -90,12 +91,25 @@ export function Words({ shown: { lang, chosen, faults, cities, city, nearMe, ask
           {...(faults.words && { "aria-invalid": true, "aria-describedby": "search-q-fault" })}
         />
         <button type="submit" form="search-filters" className={ui.button}>
+          <Icon name="magnifying-glass" />
           {t("Find", "ढूँढें")}
         </button>
-        <a href={nearMe} className={`${ui.button} ${ui.quiet}`} data-near-me={askNearMe ? "now" : ""}>
+      </div>
+      <div className={styles.under}>
+        <a href={nearMe} data-near-me={askNearMe ? "now" : ""}>
+          <Icon name="crosshair" />
           {t("Near me", "मेरे पास")}
         </a>
-        <a href={`/${lang}/places${rent ? "?intent=rent" : ""}`}>{t("Choose from a list", "सूची से चुनें")}</a>
+        <a href={`/${lang}/places${rent ? "?intent=rent" : ""}`}>
+          <Icon name="list" />
+          {t("Choose from a list", "सूची से चुनें")}
+        </a>
+        {!rent && (
+          <a href={`/${lang}#budget`}>
+            <Icon name="currency-inr" />
+            {t("Start from a monthly payment", "मासिक किस्त से शुरू करें")}
+          </a>
+        )}
       </div>
       <p role="status" className={ui.fault} data-near-me-fault="" hidden>
         {t(
@@ -203,7 +217,7 @@ export function MainFields({ shown }: Props) {
           )}
         </Filter>
       )}
-      <button type="submit" className={ui.button}>
+      <button type="submit" className={ui.button} data-live-count="">
         {search.submit}
       </button>
     </>
@@ -381,12 +395,16 @@ export function Count({ shown: { lang, reply } }: Props) {
   if (!reply) return null;
   return (
     <p role="status">
-      {reply.total === 0
-        ? t("Nothing matches this search yet.", "अभी इस खोज से कुछ मेल नहीं खाता।")
-        : t(
+      {reply.total === 0 ? (
+        t("Nothing matches this search yet.", "अभी इस खोज से कुछ मेल नहीं खाता।")
+      ) : (
+        <strong>
+          {t(
             `${reply.total}${reply.more ? "+" : ""} ${reply.total === 1 ? "property" : "properties"}`,
             `${reply.total}${reply.more ? "+" : ""} ${reply.total === 1 ? "संपत्ति" : "संपत्तियाँ"}`,
-          )}{" "}
+          )}
+        </strong>
+      )}{" "}
       <a href={`/${lang}/legal/ranking`}>{t("How the order works", "क्रम कैसे तय होता है")}</a>
     </p>
   );

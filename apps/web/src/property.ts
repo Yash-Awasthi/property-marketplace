@@ -26,3 +26,20 @@ if (note && propertyId && looksSignedIn()) {
     },
   });
 }
+
+const visit = document.querySelector<HTMLElement>("[data-visit-list]");
+if (visit) {
+  // The prefix lets sign-out take it away with everything else kept here.
+  const key = `kept::visit:${visit.dataset.visitList}`;
+  const boxes = [...visit.querySelectorAll("input")];
+  try {
+    const kept = JSON.parse(localStorage.getItem(key) ?? "null") as { value?: string[] } | null;
+    for (const box of boxes) box.checked = Boolean(kept?.value?.includes(box.value));
+  } catch {}
+  visit.addEventListener("change", () => {
+    const value = boxes.filter((box) => box.checked).map((box) => box.value);
+    try {
+      localStorage.setItem(key, JSON.stringify({ at: Date.now(), value }));
+    } catch {}
+  });
+}

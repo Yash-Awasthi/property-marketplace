@@ -1,3 +1,4 @@
+import { TroubleFrame } from "@/components/trouble";
 import ui from "@/components/ui.module.css";
 import { dayTime } from "@/lib/format";
 import { pick } from "@/lib/pick";
@@ -38,23 +39,30 @@ export function SharedVisitView({ lang, visit }: { lang: Language; visit: Shared
               <dd>{visit.firstName}</dd>
             </div>
           </dl>
-          <p>
+          <p style={{ marginTop: 20 }}>
             <a
+              className={ui.go}
               href={`https://www.openstreetmap.org/?mlat=${visit.latitude}&mlon=${visit.longitude}#map=17/${visit.latitude}/${visit.longitude}`}
               rel="noreferrer"
             >
               {t("Show on a map", "नक्शे पर देखें")}
             </a>
           </p>
-          <p className={ui.section}>{t("In danger, call 112.", "खतरा हो तो 112 पर कॉल करें।")}</p>
-        </>
-      ) : (
-        <>
-          <h1>{t("This link has ended", "यह लिंक समाप्त हो गया है")}</h1>
-          <p className={ui.lead}>
-            {t("The visit is over, or it was changed or cancelled.", "विज़िट पूरी हो गई, या बदली या रद्द की गई।")}
+          <p className={`${ui.note} ${ui.alarm}`} style={{ marginTop: 24 }}>
+            {t("In danger, call 112.", "खतरा हो तो 112 पर कॉल करें।")}
           </p>
         </>
+      ) : (
+        <TroubleFrame scene="ended">
+          <h1>{t("This link has ended", "यह लिंक समाप्त हो गया है")}</h1>
+          <p className={ui.lead}>
+            {t("The visit is over, or it was changed or cancelled.", "विज़िट पूरी हो गई, या बदली या रद्द की गई।")}{" "}
+            {t("Ask the person who sent it for a new one.", "जिसने भेजा था, उनसे नया लिंक माँगें।")}
+          </p>
+          <a className={ui.go} href={`/${lang}`}>
+            {t("Go to the first page", "पहले पेज पर जाएँ")}
+          </a>
+        </TroubleFrame>
       )}
     </>
   );

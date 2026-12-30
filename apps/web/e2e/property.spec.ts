@@ -64,7 +64,8 @@ test("the full cost has a line for each charge and says who gets it", async ({ b
   const page = await open(browser);
   await page.goto(await pathOf(page, HOUSE));
   const seller = page.locator("#sellers li").first();
-  await seller.getByText(/With taxes and brokerage, about/).click();
+  // The first seller stands open.
+  await expect(seller.getByText(/With taxes and brokerage, about/)).toBeVisible();
   for (const text of [
     "Stamp duty",
     "Registration fee",
@@ -72,7 +73,7 @@ test("the full cost has a line for each charge and says who gets it", async ({ b
     "To the state government",
     "None",
   ])
-    await expect(seller.locator("dl").first()).toContainText(text);
+    await expect(seller.locator("dl", { hasText: "Stamp duty" })).toContainText(text);
   await page.context().close();
 });
 
@@ -112,7 +113,6 @@ test("without scripts the facts, costs and map link are there", async ({ browser
   const page = await open(browser, undefined, { javaScriptEnabled: false });
   await page.goto(await pathOf(page, PLOT));
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Saddu");
-  await page.getByText(/With taxes and brokerage, about/).click();
   await expect(page.getByText("Registration fee")).toBeVisible();
   await expect(page.locator("#facts")).toContainText("Road access");
   await expect(page.getByRole("link", { name: /Open in a full map/ })).toBeVisible();

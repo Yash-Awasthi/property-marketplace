@@ -2,6 +2,7 @@
 
 import { type FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { Problem, Waiting } from "@/components/forms";
+import { Icon } from "@/components/icon";
 import ui from "@/components/ui.module.css";
 import { useAction, useKept, useLoad } from "@/components/use";
 import { ApiError, api } from "@/lib/api";
@@ -225,6 +226,12 @@ export function Chat({ lang, id }: SectionProps) {
     <div className={styles.layout}>
       <section className={styles.main} aria-label={t("Chat", "बातचीत")}>
         <header className={styles.head}>
+          <p>
+            <a className={ui.go} href={`/${lang}/account/messages`}>
+              <Icon name="arrow-left" />
+              {t("All messages", "सभी संदेश")}
+            </a>
+          </p>
           <h1>{otherName}</h1>
           {buying && data.office && <p>{data.office}</p>}
           {helping && (

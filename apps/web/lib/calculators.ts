@@ -49,6 +49,15 @@ export function loan(principal: number, yearlyPercent: number, years: number): L
   return { monthly, total, interest: total - Math.round(principal), years: rows };
 }
 
+/** The price in rupees that a monthly payment and savings reach, rounded down so that it is never too much. */
+export function affordable(monthly: number, savings: number, yearlyPercent: number, years: number): number {
+  if (!valid(monthly, savings, yearlyPercent, years)) return 0;
+  const months = years * 12;
+  const rate = yearlyPercent / 1200;
+  const borrowed = rate === 0 ? monthly * months : (monthly * -Math.expm1(-months * Math.log1p(rate))) / rate;
+  return Math.floor((borrowed + savings) / 50_000) * 50_000;
+}
+
 export function buyingCost(input: {
   price: number;
   stamp: number;

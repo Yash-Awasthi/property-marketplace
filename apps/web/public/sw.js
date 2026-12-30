@@ -1,7 +1,14 @@
 // Shows notices while the site is closed, and one page of its own when there is no connection.
 // It never stores pages of the site, so nobody sees an old price.
-const OFFLINE = "offline-1";
-const PARTS = ["/offline/en.html", "/offline/hi.html", "/offline/page.css", "/offline/page.js"];
+const OFFLINE = "offline-2";
+const PARTS = [
+  "/offline/en.html",
+  "/offline/hi.html",
+  "/offline/page.css",
+  "/offline/page.js",
+  "/offline/cut.svg",
+  "/icon.svg",
+];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(self.caches.open(OFFLINE).then((store) => store.addAll(PARTS)));
@@ -20,7 +27,7 @@ self.addEventListener("fetch", (event) => {
   if (request.mode === "navigate") {
     const page = url.pathname.startsWith("/hi") ? "/offline/hi.html" : "/offline/en.html";
     event.respondWith(fetch(request).catch(async () => (await kept(page)) ?? Response.error()));
-  } else if (url.pathname.startsWith("/offline/")) {
+  } else if (PARTS.includes(url.pathname)) {
     event.respondWith(fetch(request).catch(async () => (await kept(url.pathname)) ?? Response.error()));
   }
 });

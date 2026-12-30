@@ -1,10 +1,12 @@
 .skip {
   position: absolute;
-  left: 12px;
   top: -80px;
-  z-index: 2;
-  padding: 10px 16px;
-  background: #fff;
+  left: 12px;
+  z-index: 40;
+  padding: 12px 18px;
+  border-radius: var(--round);
+  background: var(--white);
+  box-shadow: var(--lift-2);
 }
 
 .skip:focus {
@@ -12,39 +14,51 @@
 }
 
 .header {
+  position: relative;
+  z-index: 20;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: 16px;
+  gap: 4px 20px;
   width: 100%;
   max-width: calc(var(--width) + 2 * var(--gutter));
   margin: 0 auto;
-  padding: 14px var(--gutter);
+  padding: 16px var(--gutter);
 }
 
 .logo {
   display: flex;
   align-items: center;
-  gap: 9px;
+  gap: 10px;
   min-height: 44px;
-  font-size: 1.3125rem;
-  font-stretch: 112%;
-  font-weight: 700;
+  margin-right: auto;
+  font-size: 1.375rem;
+  font-weight: 760;
+  letter-spacing: -0.03em;
   text-decoration: none;
 }
 
 .nav {
   display: flex;
-  gap: clamp(14px, 2.6vw, 32px);
+  align-items: center;
+  gap: 2px;
 }
 
-.nav a {
-  display: grid;
+.nav a,
+.nav summary {
+  display: flex;
   align-items: center;
+  gap: 7px;
   min-height: 44px;
-  font-weight: 500;
+  padding: 0 13px;
+  border-radius: 22px;
+  font-size: 1rem;
+  font-weight: 560;
   text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  list-style: none;
+  transition: background-color var(--fast) linear;
 }
 
 /* One Hindi word on an English page is not worth downloading the Hindi font. */
@@ -52,22 +66,26 @@
   font-family: system-ui, sans-serif;
 }
 
-.nav a:hover {
-  text-decoration: underline;
-  text-decoration-thickness: 2px;
-  text-underline-offset: 5px;
+.nav summary::-webkit-details-marker {
+  display: none;
 }
 
-.nav a.account {
+.nav > a:hover,
+.nav > details > summary:hover,
+.nav > details[open] > summary {
+  background: rgb(125 21 56 / 9%);
+}
+
+.nav .account {
   display: flex;
-  gap: 6px;
 }
 
 .count {
   min-width: 22px;
   padding: 0 6px;
   border-radius: 11px;
-  background: var(--mustard);
+  background: var(--brand);
+  color: var(--white);
   font-size: 0.8125rem;
   font-weight: 700;
   line-height: 22px;
@@ -83,9 +101,9 @@
   flex: 1 1 100%;
   flex-wrap: wrap;
   gap: 4px 12px;
-  padding: 10px 16px;
-  border-left: 5px solid var(--brick);
-  background: #fbeae3;
+  padding: 12px 18px;
+  border-radius: var(--round);
+  background: var(--wrong-tint);
   overflow-wrap: anywhere;
 }
 
@@ -93,73 +111,108 @@
   position: relative;
 }
 
-.nav summary {
-  display: grid;
-  align-items: center;
-  min-height: 44px;
-  font-weight: 500;
-  cursor: pointer;
-  list-style: none;
+/* The one menu that asks for something looks like a button. */
+.nav .group[data-key="list"] > summary {
+  margin-left: 8px;
+  background: var(--press);
+  color: var(--white);
+  box-shadow: 0 10px 22px -10px rgb(125 21 56 / 62%);
 }
 
-.nav summary::-webkit-details-marker {
-  display: none;
-}
-
-.nav summary:hover,
-.nav [open] > summary {
-  text-decoration: underline;
-  text-decoration-thickness: 2px;
-  text-underline-offset: 5px;
+.nav .group[data-key="list"] > summary:hover {
+  filter: brightness(1.12);
 }
 
 .group > div,
 .menu > div {
   position: absolute;
-  z-index: 20;
+  top: calc(100% + 8px);
+  z-index: 30;
   display: grid;
-  min-width: 230px;
-  padding: 8px 20px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: #fff;
-  box-shadow: 0 8px 24px rgb(18 49 47 / 12%);
+  min-width: 260px;
+  padding: 8px;
+  border-radius: var(--round-l);
+  background: var(--glass);
+  box-shadow:
+    inset 0 0 0 1px var(--glass-line),
+    var(--lift-3);
+  backdrop-filter: var(--blur);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .group[open] > div,
+  .menu[open] > div {
+    transform-origin: 20% 0;
+    animation: open var(--mid) var(--out);
+  }
+}
+
+@keyframes open {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.98);
+  }
+}
+
+@supports not (backdrop-filter: blur(1px)) {
+  .group > div,
+  .menu > div {
+    background: var(--white);
+  }
 }
 
 .group > div {
-  left: -20px;
+  left: 0;
 }
 
-.group:nth-of-type(n + 6) > div {
+.group:nth-of-type(n + 5) > div {
   right: 0;
   left: auto;
+}
+
+.nav :is(.group, .step) > div a {
+  min-height: 42px;
+  padding: 0 14px;
+  border-radius: var(--round);
+  font-weight: 500;
+}
+
+.nav :is(.group, .step) > div a:hover {
+  background: rgb(125 21 56 / 9%);
 }
 
 .menu {
   display: none;
 }
 
-.menu > summary {
-  font-weight: 600;
-}
-
 .menu > div {
   right: 0;
-  width: min(320px, calc(100vw - 2 * var(--gutter)));
-  max-height: 75vh;
+  width: min(340px, calc(100vw - 2 * var(--gutter)));
+  max-height: 76svh;
   overflow-y: auto;
+  overscroll-behavior: contain;
+  background: rgb(255 252 251 / 94%);
 }
 
-.step {
-  border-bottom: 1px solid var(--line);
+.step > summary {
+  justify-content: space-between;
 }
 
-.step:last-child {
-  border-bottom: 0;
+.step > summary::after {
+  width: 16px;
+  height: 16px;
+  background: currentcolor;
+  content: "";
+  mask: var(--sign-more) center / contain no-repeat;
+  transition: transform var(--mid) var(--out);
+}
+
+.step[open] > summary::after {
+  transform: rotate(180deg);
 }
 
 .step > div {
-  padding: 0 0 8px 14px;
+  padding: 0 0 8px 12px;
 }
 
 .bar {
@@ -176,43 +229,63 @@
   }
 }
 
+@media (max-width: 420px) {
+  .header {
+    gap: 4px 8px;
+  }
+
+  .nav a,
+  .nav summary {
+    padding: 0 9px;
+  }
+}
+
 @media (max-width: 720px) {
   .bar {
     /* A press takes the focus from a field. The bar must not come back under the finger before it is over. */
     transition: visibility 0s 0.3s;
     position: sticky;
     bottom: 0;
-    z-index: 10;
+    z-index: 15;
     display: grid;
-    grid-template-columns: repeat(5, 1fr);
-    padding-bottom: env(safe-area-inset-bottom);
-    border-top: 1px solid var(--line);
-    background: #fff;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    padding: 0 4px env(safe-area-inset-bottom);
+    background: rgb(255 252 251 / 88%);
+    box-shadow:
+      0 -1px 0 rgb(90 13 39 / 8%),
+      0 -14px 30px -18px rgb(69 16 34 / 30%);
+    backdrop-filter: var(--blur);
   }
 
   .bar a {
     display: grid;
+    gap: 1px;
     align-content: center;
     justify-items: center;
-    min-height: 56px;
+    min-height: 62px;
+    color: var(--grey-600);
     font-size: 0.8125rem;
-    font-weight: 600;
+    font-weight: 580;
     text-decoration: none;
   }
 
   .bar a[aria-current] {
-    background: var(--mist);
+    color: var(--brand);
+    font-weight: 680;
   }
 
-  .bar svg {
-    fill: none;
-    stroke: currentcolor;
-    stroke-width: 2;
-    stroke-linejoin: round;
+  .bar a:active :global(.icon) {
+    transform: scale(0.88);
+  }
+
+  .bar :global(.icon) {
+    width: 24px;
+    height: 24px;
+    transition: transform var(--mid) var(--out);
   }
 
   /* The keyboard takes half of a phone, and the field needs the rest. */
-  body:has(:is(input:not([type="radio"], [type="checkbox"], [type="file"]), textarea):focus) .bar,
+  body:has(:is(input:not([type="radio"], [type="checkbox"], [type="file"], [type="range"]), textarea):focus) .bar,
   body:has(main :active) .bar {
     visibility: hidden;
     transition: none;
@@ -220,26 +293,148 @@
 }
 
 .footer {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 12px 40px;
+  background: linear-gradient(in oklch 180deg, var(--grey-50), #f5e9ec);
+}
+
+.inside {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 40px var(--gap);
   max-width: calc(var(--width) + 2 * var(--gutter));
   margin: 0 auto;
-  padding: 32px var(--gutter) 40px;
-  color: var(--ink-soft);
-  font-size: 0.9375rem;
+  padding: clamp(48px, 6vw, 80px) var(--gutter) 48px;
 }
 
-.footer nav {
-  display: flex;
-  flex: 1 1 100%;
-  flex-wrap: wrap;
-  gap: 2px 24px;
+.inside h2 {
+  font-size: 1.0625rem;
+  letter-spacing: 0;
 }
 
-.footer nav a {
+.inside ul {
   display: grid;
+  gap: 0;
+  margin-top: 10px;
+  padding: 0;
+  list-style: none;
+}
+
+.inside li a {
+  display: inline-flex;
   align-items: center;
   min-height: 40px;
+  color: var(--grey-700);
+  font-weight: 480;
+  text-decoration-color: transparent;
+}
+
+.inside li a:hover {
+  color: var(--brand);
+  text-decoration-color: currentcolor;
+}
+
+.close {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  gap: 12px var(--gap);
+  padding-top: 28px;
+  border-top: 1px solid var(--grey-200);
+  color: var(--grey-600);
+  font-size: 0.9375rem;
+  font-weight: 460;
+}
+
+.close p:first-child {
+  grid-column: span 2;
+}
+
+.close strong {
+  color: var(--ink);
+}
+
+@media (max-width: 760px) {
+  .inside {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 32px 20px;
+  }
+
+  .inside li a {
+    min-height: 44px;
+    font-size: 1rem;
+  }
+}
+
+/* On a photo the words are light and the open menus stay as they are. */
+[data-over-photo] .header {
+  color: var(--white);
+}
+
+[data-over-photo] :is(.group, .menu) > div {
+  color: var(--ink);
+}
+
+[data-over-photo] .nav > a:hover,
+[data-over-photo] .nav > details > summary:hover,
+[data-over-photo] .nav > details[open] > summary {
+  background-color: rgb(255 255 255 / 18%);
+}
+
+[data-over-photo] .nav .group[data-key="list"] > summary {
+  background: var(--white);
+  color: var(--brand-deep);
+}
+
+[data-over-photo] .header :focus-visible {
+  outline-color: var(--white);
+}
+
+/* Signed in on a phone the number needs the room, so a drawing stands for the words. The smallest need it always. */
+@media (max-width: 480px) {
+  .nav .account::before {
+    width: 24px;
+    height: 24px;
+    background: currentcolor;
+    content: "";
+    mask:
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.6'%3E%3Ccircle cx='12' cy='12' r='9.2'/%3E%3Ccircle cx='12' cy='10' r='3.4'/%3E%3Cpath d='M5.8 18.6a7 7 0 0 1 12.4 0'/%3E%3C/svg%3E")
+      center / contain no-repeat;
+  }
+
+  .nav .account > span:first-child {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+
+@media (max-width: 374px) {
+  .header {
+    column-gap: 4px;
+  }
+
+  .nav.nav > a,
+  .nav.nav > details > summary {
+    padding-inline: 7px;
+  }
+
+  .nav a[data-account]::before {
+    width: 24px;
+    height: 24px;
+    background: currentcolor;
+    content: "";
+    mask:
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.6'%3E%3Ccircle cx='12' cy='12' r='9.2'/%3E%3Ccircle cx='12' cy='10' r='3.4'/%3E%3Cpath d='M5.8 18.6a7 7 0 0 1 12.4 0'/%3E%3C/svg%3E")
+      center / contain no-repeat;
+  }
+
+  .nav a[data-account] > span:first-child,
+  .menu > summary > span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
 }

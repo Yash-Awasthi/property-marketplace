@@ -120,9 +120,9 @@ export function HelpView({ lang, care }: { lang: Language; care: CareFacts | nul
     ],
   ];
   return (
-    <>
+    <div className={ui.parts}>
       <h1>{t("Help", "मदद")}</h1>
-      <nav className={ui.row} aria-label={t("Topics", "विषय")}>
+      <nav className={ui.links} style={{ marginTop: 22 }} aria-label={t("Topics", "विषय")}>
         {groups.map(([id, name]) => (
           <a key={id} href={`#${id}`}>
             {name}
@@ -132,12 +132,14 @@ export function HelpView({ lang, care }: { lang: Language; care: CareFacts | nul
       {groups.map(([id, name, questions]) => (
         <section key={id} id={id} className={ui.section}>
           <h2>{name}</h2>
-          {questions.map(([question, answer]) => (
-            <details key={question}>
-              <summary>{question}</summary>
-              <p>{answer}</p>
-            </details>
-          ))}
+          <div className={ui.asked}>
+            {questions.map(([question, answer]) => (
+              <details key={question}>
+                <summary>{question}</summary>
+                <p>{answer}</p>
+              </details>
+            ))}
+          </div>
         </section>
       ))}
       <section className={ui.section} id="write">
@@ -175,6 +177,6 @@ export function HelpView({ lang, care }: { lang: Language; care: CareFacts | nul
           </p>
         )}
       </section>
-    </>
+    </div>
   );
 }

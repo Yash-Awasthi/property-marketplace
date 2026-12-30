@@ -30,7 +30,9 @@ export function StopChange({ lang, token }: { lang: Language; token: string }) {
             "आपके संपर्क पहले जैसे हैं, और खाता हर जगह से साइन आउट हो गया है। दोबारा साइन इन करें और अपनी सेटिंग देखें।",
           )}
         </p>
-        <a href={`/${lang}/sign-in`}>{t("Sign in", "साइन इन करें")}</a>
+        <a className={ui.button} href={`/${lang}/sign-in`}>
+          {t("Sign in", "साइन इन करें")}
+        </a>
       </>
     );
   }
@@ -53,7 +55,7 @@ export function StopChange({ lang, token }: { lang: Language; token: string }) {
       ) : (
         <>
           <Problem error={error} lang={lang} />
-          <div>
+          <div style={{ marginTop: 22 }}>
             <button type="button" className={`${ui.button} ${ui.danger}`} disabled={busy} onClick={stop}>
               {t("Stop the change", "बदलाव रोकें")}
             </button>

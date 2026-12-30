@@ -37,21 +37,23 @@ const SIN = Math.sin(TURN);
 const TILT = 0.5;
 const REACH = 1150;
 
-const FIELDS = ["#8fb65a", "#a5c56b", "#7aa650", "#b9cf7c", "#6b9a4d", "#c9d488", "#e3bd3f", "#b7935c"];
-const EMPTY_PLOTS = ["#d9cda4", "#cfd6a4", "#e2d8b6"];
-const GROUND = "#cdbf98";
-const ROAD = "#8f8a7c";
-const POND = "#5b9db0";
+/** A plaster model on a desk: one family of warm stone, and colour only on the plot that is chosen. */
+const FIELDS = ["#ead9d2", "#e6d2cb", "#eee0d9", "#e2cdc7", "#f1e5df", "#e8d5cc", "#ecdcd3", "#dfc9c3"];
+const EMPTY_PLOTS = ["#f5ebe6", "#f2e5df", "#f7efeb"];
+const GROUND = "#efe1db";
+const ROAD = "#d3bdb8";
+const POND = "#c3c4cf";
 
-/** Limewash colours common on houses: lit wall, shaded wall, roof. */
+/** Lit wall, shaded wall, roof. */
 const PAINTS = [
-  ["#f3ece0", "#cfc4b2", "#fbf8f1"],
-  ["#e9a9a0", "#c07f77", "#f3cbc4"],
-  ["#8fc4c0", "#639a97", "#bfe0dc"],
-  ["#efc66a", "#c39a40", "#f8df9f"],
-  ["#a9b8dc", "#7e8db3", "#cfd9ef"],
-  ["#d8d9d2", "#a9aba3", "#eeeee9"],
+  ["#fffaf7", "#d9c1bb", "#fffdfb"],
+  ["#fdf4ef", "#d2b8b2", "#fff9f5"],
+  ["#fbf0ea", "#cdb1ab", "#fef6f1"],
+  ["#fff7f1", "#dcc6bf", "#fffcf9"],
+  ["#f9ede7", "#c9aca7", "#fdf3ee"],
+  ["#fdf6f3", "#d5bcb7", "#fffbf9"],
 ] as const;
+const CHOSEN = ["#a32550", "#6b1130", "#c23c69"] as const;
 
 function random(seed: number): () => number {
   let state = seed;
@@ -291,12 +293,12 @@ export function draw(ctx: CanvasRenderingContext2D, plots: Plot[], view: View, s
   const visible = plots.filter(seen);
   for (const plot of visible) {
     if (scene.raised.get(plot)) {
-      paint(plot.shape, 0, "#4b463b");
+      paint(plot.shape, 0, "#9b7a78");
       continue;
     }
     paint(plot.shape, 0, plot.fill);
     if (plot.furrows.length) {
-      ctx.strokeStyle = "rgba(40,60,20,.16)";
+      ctx.strokeStyle = "rgba(120,70,70,.13)";
       ctx.lineWidth = Math.max(0.6, 1.1 * scale);
       ctx.beginPath();
       for (const [a, b] of plot.furrows) {
@@ -310,7 +312,7 @@ export function draw(ctx: CanvasRenderingContext2D, plots: Plot[], view: View, s
   for (const plot of visible) {
     const lift = (scene.raised.get(plot) ?? 0) * 34;
     if (lift) {
-      block(plot.shape, 0, lift, "#a4552f", "#7f3f22", plot.fill);
+      block(plot.shape, 0, lift, "#f0a02f", "#c97b1c", "#fff6ea");
       trace(plot.shape, lift);
       ctx.strokeStyle = "#fff";
       ctx.lineWidth = Math.max(1.5, 2.2 * scale);
@@ -322,11 +324,11 @@ export function draw(ctx: CanvasRenderingContext2D, plots: Plot[], view: View, s
     const grown = smooth(wait, wait + 0.4, scene.growth);
     if (!grown) continue;
     const top = lift + plot.height * grown;
-    const [lit, shade, roof] = PAINTS[plot.paint]!;
+    const [lit, shade, roof] = lift ? CHOSEN : PAINTS[plot.paint]!;
     block(plot.footprint, lift, top, lit, shade, roof);
 
     if (plot.kind === "building" && grown === 1) {
-      ctx.strokeStyle = "rgba(20,40,50,.28)";
+      ctx.strokeStyle = lift ? "rgba(255,255,255,.4)" : "rgba(120,60,70,.17)";
       ctx.lineWidth = Math.max(0.7, 1.5 * scale);
       ctx.beginPath();
       plot.footprint.forEach((a, i) => {
@@ -341,7 +343,7 @@ export function draw(ctx: CanvasRenderingContext2D, plots: Plot[], view: View, s
     }
     if (plot.hasTank && grown === 1) {
       const [x, y] = toScreen(plot.centre, top, view);
-      ctx.fillStyle = "#23302f";
+      ctx.fillStyle = lift ? "#f3c9d6" : "#c0a29d";
       ctx.fillRect(x - 2.6 * scale, y - 6.5 * scale, 5.2 * scale, 6.5 * scale);
     }
   }

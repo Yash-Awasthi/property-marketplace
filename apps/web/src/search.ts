@@ -1,5 +1,9 @@
 import "./adverts";
 import { followAddress } from "@/lib/follow-address";
+import { parseMoney } from "@/lib/format";
+import { pick } from "@/lib/pick";
+import { rememberSearch } from "@/lib/recent-searches";
+import type { Language } from "@/lib/site";
 
 const links = document.querySelectorAll<HTMLAnchorElement>("a[data-kept-link]");
 function point() {
@@ -70,3 +74,58 @@ radius?.addEventListener("input", () => {
   distance!.querySelector("output")!.value = radius.value;
 });
 radius?.addEventListener("change", () => distance!.requestSubmit());
+
+const { searched } = document.querySelector<HTMLElement>("[data-searched]")?.dataset ?? {};
+if (searched) rememberSearch({ path: location.pathname.slice(3) + location.search, name: searched });
+
+/** How many the changed filters would leave, on the button that applies them. */
+const form = document.querySelector<HTMLFormElement>("form[data-search]");
+const apply = form?.querySelector<HTMLButtonElement>("[data-live-count]");
+if (form && apply) {
+  const t = pick(document.documentElement.lang as Language);
+  const usual = apply.textContent!;
+  const firstPlace = new FormData(form).get("place");
+  let timer = 0;
+  let request: AbortController | undefined;
+  const count = async () => {
+    request?.abort();
+    request = new AbortController();
+    const given = new FormData(form);
+    const query = new URLSearchParams(JSON.parse(form.dataset.search!));
+    const { elements } = form;
+    for (const name of new Set([...elements].map((field) => (field as HTMLInputElement).name))) {
+      if (!name || ["city", "cityWas", "q", "place", "view", "at", "saved", "sort"].includes(name)) continue;
+      const value = given.getAll(name).filter(Boolean).join(",");
+      if (name === "minPrice" || name === "maxPrice") {
+        const paise = value && parseMoney(value);
+        if (paise === null) return;
+        query.set(name, String(paise));
+      } else query.set(name, name === "intent" && value === "buy" ? "sale" : value === "any" ? "" : value);
+    }
+    for (const [name, value] of [...query]) if (!value) query.delete(name);
+    const reply = await fetch(`/v1/search?${query}`, { signal: request.signal }).catch(() => null);
+    if (!reply?.ok) return;
+    const { total, more } = (await reply.json()) as { total: number; more: boolean };
+    apply.textContent = t(
+      `Show ${total}${more ? "+" : ""} ${total === 1 ? "property" : "properties"}`,
+      `${total}${more ? "+" : ""} संपत्ति दिखाएँ`,
+    );
+  };
+  form.addEventListener("input", () => {
+    clearTimeout(timer);
+    apply.textContent = usual;
+    // Another place is looked up by the page itself.
+    if (new FormData(form).get("place") === firstPlace) timer = window.setTimeout(count, 450);
+  });
+}
+
+/** The property under the pointer stands out on the map. */
+let marked: Element | null = null;
+document.addEventListener("pointerover", ({ target }) => {
+  const id = (target as Element).closest<HTMLElement>("[data-card]")?.dataset.card;
+  const pin = id ? document.querySelector(`[data-pin="${id}"]`) : null;
+  if (pin === marked) return;
+  marked?.removeAttribute("data-near");
+  pin?.setAttribute("data-near", "");
+  marked = pin;
+});

@@ -316,7 +316,7 @@ class Market {
       );
     // One set for a property, so that its sellers do not show different houses. The small demonstration has those below 100.
     if (!this.offers.some((offer) => offer.propertyId === place.id))
-      await addPictures(this.client, this.filesDir, id, 100 + this.offers.length, type === "pg" ? "building" : type);
+      await addPictures(this.client, this.filesDir, id, 100 + this.offers.length, type);
     await this.client.query(
       `insert into offer_day (offer_id, day, views, contacts)
        select $1, current_date - n, (random() * $2)::int, (random() * 1.2)::int from generate_series(1, least(28, $3::int)) n

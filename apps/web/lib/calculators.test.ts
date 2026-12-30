@@ -1,5 +1,14 @@
 import { expect, test } from "vitest";
-import { AREA_UNITS, type AreaUnit, buyingCost, convertArea, loan, numberOrText, readNumber } from "./calculators";
+import {
+  AREA_UNITS,
+  type AreaUnit,
+  affordable,
+  buyingCost,
+  convertArea,
+  loan,
+  numberOrText,
+  readNumber,
+} from "./calculators";
 
 test("a loan with no interest is split evenly and ends at zero", () => {
   const result = loan(1_000_000, 0, 1)!;
@@ -72,4 +81,12 @@ test("a typed number that cannot be read is never dropped", () => {
     1200,
     "about 2015",
   ]);
+});
+
+test("what a monthly payment reaches can be paid with it", () => {
+  const price = affordable(30_000, 1_000_000, 8.5, 20);
+  expect(price).toBe(4_450_000);
+  expect(loan(price - 1_000_000, 8.5, 20)!.monthly).toBeLessThanOrEqual(30_000);
+  expect(affordable(10_000, 0, 0, 10)).toBe(1_200_000);
+  expect(affordable(-1, 0, 8, 20)).toBe(0);
 });

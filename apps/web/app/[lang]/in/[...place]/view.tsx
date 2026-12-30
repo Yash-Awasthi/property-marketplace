@@ -53,8 +53,8 @@ export function PlaceView({ lang, page, list }: { lang: Language; page: Found; l
   const above = [...found.above].reverse();
   const crumbs = [...above.map((one) => ({ name: named(one), path: `/locality/${one.id}` })), { name: named(place) }];
   return (
-    <>
-      <nav aria-label={t("Places above", "ऊपर के इलाके")}>
+    <div className={ui.parts}>
+      <nav className={ui.help} aria-label={t("Places above", "ऊपर के इलाके")}>
         <p className={ui.row}>
           {above.map((one) => (
             <a key={one.id} href={`/${lang}/locality/${one.id}`}>
@@ -82,7 +82,7 @@ export function PlaceView({ lang, page, list }: { lang: Language; page: Found; l
           )}
         </p>
       )}
-      <p className={ui.row}>
+      <p className={ui.row} style={{ marginBlock: "22px 40px" }}>
         <a className={ui.button} href={search}>
           {t("Search with filters and map", "फ़िल्टर और नक्शे के साथ खोजें")}
         </a>
@@ -103,11 +103,11 @@ export function PlaceView({ lang, page, list }: { lang: Language; page: Found; l
       {found.near.length > 0 && (
         <section className={ui.section}>
           <h2>{t("Near places", "आस-पास के इलाके")}</h2>
-          <ul>
+          <ul className={ui.links}>
             {found.near.map((one) => (
               <li key={one.id}>
                 <a href={placePath(lang, type, intent, { ...one, district: place.district })}>
-                  {named(one)} ({one.count})
+                  {named(one)} <span>{one.count}</span>
                 </a>
               </li>
             ))}
@@ -117,13 +117,13 @@ export function PlaceView({ lang, page, list }: { lang: Language; page: Found; l
       {found.others.some((one) => one.type !== type || one.intent !== intent) && (
         <section className={ui.section}>
           <h2>{t(`Also in ${named(place)}`, `${named(place)} में और भी`)}</h2>
-          <ul>
+          <ul className={ui.links}>
             {found.others
               .filter((one) => one.type !== type || one.intent !== intent)
               .map((one) => (
                 <li key={`${one.type}-${one.intent}`}>
                   <a href={placePath(lang, one.type, one.intent, place)}>
-                    {kindFor(lang, one.type, one.intent)} ({one.count})
+                    {kindFor(lang, one.type, one.intent)} <span>{one.count}</span>
                   </a>
                 </li>
               ))}
@@ -139,10 +139,10 @@ export function PlaceView({ lang, page, list }: { lang: Language; page: Found; l
               `${named(place)} के बीच से सीधी दूरी, जगहों की छोटी सूची से।`,
             )}
           </p>
-          <ul>
+          <ul className={ui.points}>
             {found.landmarks.map((one) => (
               <li key={`${one.kind}-${one.nameEn}`}>
-                {named(one)}, {distance(one.km * 1000, lang)}
+                <strong>{named(one)}</strong> {distance(one.km * 1000, lang)}
               </li>
             ))}
           </ul>
@@ -171,6 +171,6 @@ export function PlaceView({ lang, page, list }: { lang: Language; page: Found; l
           },
         }}
       />
-    </>
+    </div>
   );
 }

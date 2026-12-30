@@ -246,8 +246,10 @@ export function VisitBox({
             void act(upcoming ? `/visits/${upcoming.id}/change` : `/conversations/${chat.id}/visits`, { startsAt });
           }}
         >
-          <label className={ui.stack}>
-            <span>{upcoming ? t("Suggest another time", "दूसरा समय सुझाएँ") : t("Suggest a time", "समय सुझाएँ")}</span>
+          <label className={ui.stack} style={{ gap: 6 }}>
+            <span style={{ fontWeight: 600 }}>
+              {upcoming ? t("Suggest another time", "दूसरा समय सुझाएँ") : t("Suggest a time", "समय सुझाएँ")}
+            </span>
             <input
               className={ui.input}
               type="datetime-local"

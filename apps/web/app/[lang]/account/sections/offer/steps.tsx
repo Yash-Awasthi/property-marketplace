@@ -23,7 +23,7 @@ export function Status({ lang, offer }: { lang: Language; offer: OwnOffer }) {
           <p>
             <strong>{t("Everyone can see this offer.", "यह प्रस्ताव सबको दिख रहा है।")}</strong>{" "}
             {t(
-              `In the last 30 days: ${offer.last30Days.views} views, ${offer.last30Days.contacts} enquiries.`,
+              `In the last 30 days: ${offer.last30Days.views} views, ${offer.last30Days.contacts} ${offer.last30Days.contacts === 1 ? "enquiry" : "enquiries"}.`,
               `पिछले 30 दिन: ${offer.last30Days.views} बार देखा गया, ${offer.last30Days.contacts} पूछताछ।`,
             )}
           </p>
@@ -106,7 +106,7 @@ export function Submit({
       {offer.missing.length > 0 ? (
         <>
           <p>{t("Still missing:", "अभी बाकी:")}</p>
-          <ul>
+          <ul className={ui.points}>
             {offer.missing.map((item) => (
               <li key={item}>
                 {PLACE[item] ? <a href={`#${PLACE[item]}`}>{missingText(lang, item)}</a> : missingText(lang, item)}

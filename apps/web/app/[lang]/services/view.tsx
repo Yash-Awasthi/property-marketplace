@@ -22,7 +22,7 @@ export const about = (lang: Language, plain: boolean): About => ({
 export function ServicesView({ lang, reply, category }: { lang: Language; reply: Services | null; category: string }) {
   const t = pick(lang);
   return (
-    <>
+    <div className={ui.parts}>
       <h1>{t("Services for your home", "आपके घर के लिए सेवाएँ")}</h1>
       <p className={ui.lead}>
         {t(
@@ -65,6 +65,6 @@ export function ServicesView({ lang, reply, category }: { lang: Language; reply:
           <a href={`/${lang}/account/business`}>{t("Advertise your business", "अपने व्यवसाय का विज्ञापन दें")}</a>
         </p>
       )}
-    </>
+    </div>
   );
 }

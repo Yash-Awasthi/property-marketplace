@@ -1,6 +1,6 @@
 /**
  * The picture shown beside a shared link, in both languages. It takes ids and fixed words only, so it
- * cannot be made to say anything else. No photo of a listing is used.
+ * cannot be made to say anything else. The photo is always the same one, never that of a listing.
  */
 import { join } from "node:path";
 import type { APIRoute } from "astro";
@@ -13,14 +13,14 @@ import { pick } from "@/lib/pick";
 import { type Get, missing, reader } from "@/lib/server-api";
 import { LANGUAGES, type Language, SITE_NAME } from "@/lib/site";
 
-const FONTS = ["anek-latin.ttf", "anek-devanagari-650.ttf"].map((file) => join(process.cwd(), "fonts", file));
+const FONTS = ["schibsted-grotesk.ttf", "noto-devanagari-650.ttf"].map((file) => join(process.cwd(), "fonts", file));
 
 /** Pango knows a font once a call has named its file. */
 let ready: Promise<unknown> | undefined;
 const fonts = () => {
   ready ??= Promise.all(
     FONTS.map((fontfile) =>
-      sharp({ text: { text: "a", fontfile, font: "Anek Latin" } })
+      sharp({ text: { text: "a", fontfile, font: "Schibsted Grotesk" } })
         .png()
         .toBuffer(),
     ),
@@ -38,8 +38,8 @@ const line = async (text: string, size: number, colour: string) => {
   const drawn = sharp({
     text: {
       text: `<span foreground="${colour}">${safe}</span>`,
-      font: `Anek Latin, Anek Devanagari SemiBold ${size}`,
-      width: 1040,
+      font: `Schibsted Grotesk SemiBold, Noto Sans Devanagari SemiBold ${size}`,
+      width: 760,
       rgba: true,
       dpi: 72,
     },
@@ -56,15 +56,15 @@ async function picture(both: Words[]) {
     layers.push({ input: data, top, left: 80 });
     top += info.height + gap;
   };
-  await add(SITE_NAME, 36, "#1d6b5c", 36);
+  await add(SITE_NAME, 36, "#ffd9a1", 36);
   for (const { heading, price } of both) {
-    await add(heading, 52, "#14232b", 14);
-    if (price) await add(price, 40, "#41545d", 0);
+    await add(heading, 52, "#ffffff", 14);
+    if (price) await add(price, 40, "#f3d5de", 0);
     top += 44;
   }
-  return sharp({ create: { width: 1200, height: 630, channels: 3, background: "#dcebef" } })
+  return sharp(join(process.cwd(), "fonts", "share.jpg"))
     .composite(layers)
-    .png({ palette: true })
+    .jpeg({ quality: 84 })
     .toBuffer();
 }
 
@@ -154,6 +154,6 @@ export const GET: APIRoute = async (visit) => {
   const made = kept(both as Words[]);
   if (!made) return later(60);
   return new Response(new Uint8Array(await made), {
-    headers: { "content-type": "image/png", "cache-control": "public, max-age=3600" },
+    headers: { "content-type": "image/jpeg", "cache-control": "public, max-age=3600" },
   });
 };

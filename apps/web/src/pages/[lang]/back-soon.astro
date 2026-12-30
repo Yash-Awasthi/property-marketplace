@@ -1,5 +1,7 @@
 ---
 import { TroublePage } from "@/components/trouble";
+import ui from "@/components/ui.module.css";
+import { pick } from "@/lib/pick";
 import { isLanguage } from "@/lib/site";
 import Layout from "~/Layout.astro";
 
@@ -7,8 +9,8 @@ const { lang = "" } = Astro.params;
 if (!isLanguage(lang)) return new Response(null, { status: 404 });
 Astro.response.headers.set("x-page-status", "503");
 ---
-<Layout lang={lang} bare plain>
-  <main id="content" style="max-width: 720px; margin: 12vh auto; padding: 0 24px">
+<Layout lang={lang} title={pick(lang)("Back soon", "जल्द लौटेंगे")} bare plain>
+  <main id="content" class={ui.page} style="display: grid; align-content: center; min-height: 100svh">
     <TroublePage lang={lang} kind="busy" again={`/${lang}`} />
   </main>
 </Layout>

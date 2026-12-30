@@ -1,0 +1,57 @@
+/* Work for the whole day: more on the screen, nothing that asks for attention but the number that waits. */
+.staff h1 {
+  font-size: 1.75rem;
+}
+
+.number {
+  margin-left: auto;
+  color: var(--brand);
+  font-weight: 640;
+}
+
+.staff .work {
+  margin-top: 24px;
+}
+
+.work h2 {
+  font-size: 1.25rem;
+}
+
+.work h3 {
+  font-size: 1.0625rem;
+}
+
+.work :global(img),
+.work :global(video) {
+  max-width: 100%;
+  height: auto;
+  border-radius: var(--round);
+}
+
+@media (min-width: 960px) {
+  .staff {
+    grid-template-columns: 250px minmax(0, 1fr);
+  }
+
+  .staff > div {
+    grid-column: auto;
+  }
+
+  .staff nav a {
+    min-height: 40px;
+    padding-block: 6px;
+    font-size: 0.9688rem;
+  }
+
+  .staff nav a[data-first] {
+    margin-top: 21px;
+  }
+
+  .staff nav a[data-first]::before {
+    position: absolute;
+    width: 222px;
+    border-top: 1px solid var(--line);
+    content: "";
+    transform: translateY(-31px);
+  }
+}

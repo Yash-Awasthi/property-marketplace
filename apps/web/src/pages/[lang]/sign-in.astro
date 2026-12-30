@@ -14,8 +14,9 @@ const ways = {
   email: process.env.EMAIL_PROVIDER !== "off",
   whatsapp,
 };
+const next = nextOf(Astro.url.searchParams.get("next"), lang);
 const development = process.env.API_DEVELOPMENT === "1" || import.meta.env.DEV;
 ---
-<Layout lang={lang} path="/sign-in" title={pick(lang)("Sign in", "साइन इन")} open narrow>
-  <SignIn client:load lang={lang} next={nextOf(Astro.url.searchParams.get("next"), lang)} ways={ways} development={development} />
+<Layout lang={lang} path="/sign-in" title={pick(lang)("Sign in", "साइन इन")} open>
+  <SignIn client:load lang={lang} next={next} back={next !== `/${lang}/account`} ways={ways} development={development} />
 </Layout>

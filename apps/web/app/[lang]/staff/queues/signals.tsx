@@ -1,7 +1,6 @@
 "use client";
 
 import { Waiting } from "@/components/forms";
-import { Scroll } from "@/components/scroll";
 import ui from "@/components/ui.module.css";
 import { useLoad } from "@/components/use";
 import { day, money } from "@/lib/format";
@@ -65,8 +64,8 @@ export function SignalReview({ lang }: { lang: Language }) {
     builder: t("Builders", "बिल्डर"),
   };
   const table = (head: string[], rows: (string | number)[][]) => (
-    <Scroll label={head[0]!}>
-      <table>
+    <div className={ui.fit}>
+      <table className={ui.table} data-stack>
         <thead>
           <tr>
             {head.map((name) => (
@@ -81,13 +80,15 @@ export function SignalReview({ lang }: { lang: Language }) {
             <tr key={name}>
               <th scope="row">{name}</th>
               {cells.map((cell, at) => (
-                <td key={head[at + 1]}>{cell}</td>
+                <td key={head[at + 1]} data-label={head[at + 1]}>
+                  {cell}
+                </td>
               ))}
             </tr>
           ))}
         </tbody>
       </table>
-    </Scroll>
+    </div>
   );
   return (
     <>

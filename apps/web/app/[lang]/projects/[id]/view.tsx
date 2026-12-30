@@ -1,5 +1,5 @@
+import { Icon } from "@/components/icon";
 import { JsonLd } from "@/components/json-ld";
-import { Scroll } from "@/components/scroll";
 import ui from "@/components/ui.module.css";
 import { area, day, money } from "@/lib/format";
 import { type About, pageUrl } from "@/lib/page-data";
@@ -38,7 +38,7 @@ export function ProjectView({ project, lang }: { project: Project; lang: Languag
   const { progress } = project;
 
   return (
-    <>
+    <div className={ui.parts}>
       {project.demonstration && (
         <p className={ui.note}>
           <strong>{t("Demonstration only. This project does not exist.", "केवल नमूना। यह प्रोजेक्ट असल में नहीं है।")}</strong>
@@ -49,8 +49,9 @@ export function ProjectView({ project, lang }: { project: Project; lang: Languag
         {project.typedAddress}, <a href={`/${lang}/locality/${project.localityId}`}>{placeOf(project, lang)}</a>,{" "}
         {districtName(lang, project)}
       </p>
-      <p>
+      <p style={{ marginTop: 22 }}>
         <a className={ui.button} href={property}>
+          <Icon name="images" />
           {t("Photos, sellers and contact", "फ़ोटो, विक्रेता और संपर्क")}
         </a>
       </p>
@@ -84,15 +85,15 @@ export function ProjectView({ project, lang }: { project: Project; lang: Languag
         </div>
       </dl>
 
-      <section className={ui.section} id="units">
+      <section className={ui.section} id="units" data-wide="">
         <h2>{t("Compare the unit types", "यूनिट के प्रकारों की तुलना")}</h2>
         {!project.unitTypes.length ? (
           <p>
             {t("The builder has not listed unit types.", "बिल्डर ने यूनिट के प्रकार नहीं बताए हैं।")} {ask}
           </p>
         ) : (
-          <Scroll label={t("Unit types", "यूनिट के प्रकार")}>
-            <table className={`${ui.table} ${styles.compare}`}>
+          <div className={ui.fit}>
+            <table className={`${ui.table} ${styles.compare}`} data-stack="">
               <thead>
                 <tr>
                   <th scope="col">{t("Type", "प्रकार")}</th>
@@ -108,32 +109,34 @@ export function ProjectView({ project, lang }: { project: Project; lang: Languag
                 {project.unitTypes.map((type) => (
                   <tr key={type.id}>
                     <th scope="row">{type.name}</th>
-                    <td>
+                    <td data-label={t("Price", "कीमत")}>
                       {type.pricePaise === null ? (
                         ask
                       ) : (
-                        <>
-                          {money(type.pricePaise, lang)}
-                          <span className={ui.help}>{asOn(type.priceOn!)}</span>
-                        </>
+                        <div>
+                          <strong>{money(type.pricePaise, lang)}</strong>
+                          <div className={ui.help}>{asOn(type.priceOn!)}</div>
+                        </div>
                       )}
                     </td>
-                    <td>{area(type.carpetSqft, lang)}</td>
-                    <td>{type.builtUpSqft === null ? notGiven : area(type.builtUpSqft, lang)}</td>
-                    <td>{type.bedrooms ?? notGiven}</td>
-                    <td>
+                    <td data-label={t("Carpet area", "कार्पेट क्षेत्रफल")}>{area(type.carpetSqft, lang)}</td>
+                    <td data-label={t("Built-up area", "बिल्ट-अप क्षेत्रफल")}>
+                      {type.builtUpSqft === null ? notGiven : area(type.builtUpSqft, lang)}
+                    </td>
+                    <td data-label={t("Bedrooms", "बेडरूम")}>{type.bedrooms ?? notGiven}</td>
+                    <td data-label={t("Left", "बाकी")}>
                       {type.unitsLeft === null ? (
                         notGiven
                       ) : (
-                        <>
+                        <div>
                           {type.unitsTotal === null
                             ? type.unitsLeft
                             : t(`${type.unitsLeft} of ${type.unitsTotal}`, `${type.unitsTotal} में से ${type.unitsLeft}`)}
-                          <span className={ui.help}>{asOn(type.leftOn!)}</span>
-                        </>
+                          <div className={ui.help}>{asOn(type.leftOn!)}</div>
+                        </div>
                       )}
                     </td>
-                    <td>
+                    <td data-label={t("Plan", "प्लान")}>
                       {type.plan?.length ? (
                         <a href={type.plan.at(-1)!.url} aria-label={t(`Plan of ${type.name}`, `${type.name} का प्लान`)}>
                           {t("See plan", "प्लान देखें")}
@@ -146,7 +149,7 @@ export function ProjectView({ project, lang }: { project: Project; lang: Languag
                 ))}
               </tbody>
             </table>
-          </Scroll>
+          </div>
         )}
       </section>
 
@@ -161,6 +164,11 @@ export function ProjectView({ project, lang }: { project: Project; lang: Languag
               {progress.percent !== null && t(`, ${progress.percent}% done`, `, ${progress.percent}% पूरा`)},{" "}
               {asOn(progress.happenedOn)}
             </p>
+            {progress.percent !== null && (
+              <div className={`${ui.bar} ${styles.progress}`} aria-hidden="true">
+                <span style={{ width: `${progress.percent}%` }} />
+              </div>
+            )}
             {progress.note && <p>{progress.note}</p>}
             {progress.photos.length > 0 && (
               <ul className={styles.list}>
@@ -255,6 +263,6 @@ export function ProjectView({ project, lang }: { project: Project; lang: Languag
           }}
         />
       )}
-    </>
+    </div>
   );
 }
