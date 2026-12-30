@@ -8,7 +8,7 @@ Status: draft 2, 24 December 2026. The schema is in [001_core.sql](../database/0
 
 | Table | Kind | What it holds |
 | --- | --- | --- |
-| `account` | public | A person, with name, language, quiet hours, encrypted contacts and their hashes. Columns with contacts are closed to the API |
+| `account` | public | A person, with name, language, quiet hours, encrypted contacts and their hashes. Columns with contacts are closed to the API. `trust_from` is the time of the last upheld report about a false listing |
 | `account_block` | private | Who blocked whom |
 | `account_role` | private | Member, reviewer, support or admin |
 | `account_storage` | private | How many bytes a person has stored, in all and today |
@@ -26,7 +26,7 @@ Status: draft 2, 24 December 2026. The schema is in [001_core.sql](../database/0
 | `care_request` | private | A question to customer care, or a call that an owner asked for, with its number, state and time |
 | `city_around` | public | The places outside a city that people of that city also mean, such as Birgaon for Raipur |
 | `comparison_item` | private | Properties a person compares |
-| `complaint` | private | Reports about anything, with their time limits, the group they belong to and the decision |
+| `complaint` | private | Reports about anything, with their time limits, the group they belong to and the decision. An upheld one keeps who it was against |
 | `complaint_appeal` | private | The second look at a decision, by another reviewer |
 | `complaint_file` | private | Papers that came with a report |
 | `complaint_reply` | private | Answers and additions |

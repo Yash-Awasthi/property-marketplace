@@ -11,6 +11,7 @@ import { pick, roomName } from "@/lib/text";
 import type { OwnOffer } from "@/lib/types";
 
 interface Row {
+  id: number;
   sharing: number;
   price: string;
   deposit: string;
@@ -32,13 +33,14 @@ export function Rooms({
   const t = pick(lang);
   const [rows, setRows] = useState<Row[]>(() =>
     offer.rooms?.length
-      ? offer.rooms.map((room) => ({
+      ? offer.rooms.map((room, id) => ({
+          id,
           sharing: room.sharing,
           price: rupees(room.pricePaise),
           deposit: rupees(room.depositPaise),
           free: String(room.freeBeds),
         }))
-      : [{ sharing: 2, price: "", deposit: "", free: "" }],
+      : [{ id: 0, sharing: 2, price: "", deposit: "", free: "" }],
   );
   const [saved, setSaved] = useState(false);
   const { busy, error, run } = useAction();
@@ -79,7 +81,7 @@ export function Rooms({
       </p>
       <form className={ui.stack} onSubmit={save}>
         {rows.map((row, at) => (
-          <fieldset key={row.sharing} className={ui.group}>
+          <fieldset key={row.id} className={ui.group}>
             <legend>{roomName(lang, row.sharing)}</legend>
             <div className={ui.two}>
               <Field label={t("People in one room", "एक कमरे में लोग")}>
@@ -170,7 +172,16 @@ export function Rooms({
               className={`${ui.button} ${ui.quiet}`}
               onClick={() => {
                 setSaved(false);
-                setRows((old) => [...old, { sharing: unused[0]!, price: "", deposit: "", free: "" }]);
+                setRows((old) => [
+                  ...old,
+                  {
+                    id: Math.max(...old.map((row) => row.id)) + 1,
+                    sharing: unused[0]!,
+                    price: "",
+                    deposit: "",
+                    free: "",
+                  },
+                ]);
               }}
             >
               {t("Add a kind of room", "एक और तरह का कमरा जोड़ें")}

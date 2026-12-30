@@ -237,9 +237,10 @@ export function MoreFields({ shown: { lang, chosen, faults, filterNames } }: Pro
 }
 
 /** What the address holds and no field shows, so that the form sends it along. */
-export function Held({ shown: { chosen, reply } }: Props) {
+export function Held({ shown: { chosen, reply, city } }: Props) {
+  const free = !chosen.locality && (chosen.near || chosen.box || chosen.shape);
   // With results, the order and the map give theirs themselves.
-  return [
+  const held = [
     "locality",
     "around",
     "box",
@@ -251,6 +252,12 @@ export function Held({ shown: { chosen, reply } }: Props) {
     "saved",
     ...(reply ? [] : ["sort", "view", "at"]),
   ].map((name) => chosen[name] && <input key={name} type="hidden" name={name} value={chosen[name]} />);
+  return (
+    <>
+      {held}
+      {free && <input type="hidden" name="cityWas" value={city?.id ?? ""} />}
+    </>
+  );
 }
 
 const inCity = (city: Shown["city"], lang: Shown["lang"]) => (city && lang === "hi" && city.nameHi) || city?.nameEn;

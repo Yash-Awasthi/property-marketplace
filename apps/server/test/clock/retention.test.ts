@@ -88,6 +88,33 @@ test("chats end a year after the last message, but not while a report is open", 
   expect(await left()).toBe(0);
 });
 
+test("a deal from before a false listing does not count again when the report and its picture are gone", async () => {
+  const person = await t.signIn("Had a false listing");
+  const own = await make.live(person);
+  const picture = await t.owner.query("select id from media where offer_id = $1 limit 1", [own.offerId]);
+  const deals = async () =>
+    (await t.owner.query("select deals from confirmed_deals($1)", [person.id])).rows[0].deals as number;
+  await t.owner.query(
+    `insert into deal (offer_id, seller_id, reason, seller_said, by_paper, confirmed_at, counts)
+     values ($1, $2, 'let', 'yes', true, now() - interval '20 months', true)`,
+    [own.offerId, person.id],
+  );
+  expect(await deals()).toBe(1);
+  await t.owner.query(
+    `insert into complaint (category, subject_type, subject_id, description, acknowledge_by, resolve_by, resolved_at, outcome)
+     values ('false_photo', 'media', $1, 'Not this house', now(), now(), now() - interval '13 months', 'upheld')`,
+    [picture.rows[0].id],
+  );
+  expect(await deals()).toBe(0);
+  await t.owner.query("delete from media where id = $1", [picture.rows[0].id]);
+  expect(await deals()).toBe(0);
+  await deleteOldData(make.worker);
+  expect((await t.owner.query("select 1 from complaint where against_id = $1", [person.id])).rowCount).toBe(0);
+  expect(await deals()).toBe(0);
+  await t.owner.query("update deal set confirmed_at = now() where seller_id = $1", [person.id]);
+  expect(await deals()).toBe(1);
+});
+
 test("reports and looked-up land records end after a year, but not while an appeal is open", async () => {
   const report = async (months: number) =>
     (

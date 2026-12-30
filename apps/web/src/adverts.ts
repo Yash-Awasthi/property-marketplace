@@ -24,7 +24,7 @@ for (const advert of document.querySelectorAll<HTMLElement>("[data-advert]")) {
   advert.querySelector("[data-click]")?.addEventListener("click", async () => {
     const lang = document.documentElement.lang.slice(0, 2);
     const reply = await post<{ url: string | null; business: string }>(advert, "click").catch(() => null);
-    if (reply) location.assign(reply.url ?? `/${lang}/business/${reply.business}`);
+    location.assign(reply ? (reply.url ?? `/${lang}/business/${reply.business}`) : `/${lang}/services`);
   });
 }
 

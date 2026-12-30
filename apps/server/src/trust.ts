@@ -25,11 +25,12 @@ export async function loseTrust(
   trx: Trx,
   complaint: { subjectType: string; subjectId: string | null; category: string },
 ) {
-  if (!["fraud", "fake_listing", "already_sold", "wrong_details", "false_photo"].includes(complaint.category)) return;
   await asSystem(() =>
     sql`update offer_check c set reason = 'trust_lost', updated_at = now() from offer o
       where o.id = c.offer_id and c.kind = 'approval' and c.reason in ('verified_seller', 'sampled') and o.status = 'live'
-        and o.seller_id = (select person_behind(${complaint.subjectId}::uuid))`.execute(trx),
+        and takes_trust(${complaint.category}) and o.seller_id = (select person_behind(${complaint.subjectId}::uuid))`.execute(
+      trx,
+    ),
   );
 }
 

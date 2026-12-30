@@ -70,8 +70,7 @@ async function summary(trx: Trx, id: string) {
       sql<number>`(select count(*)::int from offer o where o.seller_id = offer.seller_id and o.status = 'removed')`.as(
         "earlierRemoved",
       ),
-      sql<number>`(select count(*)::int from complaint c where c.outcome = 'upheld'
-        and (c.subject_id = offer.seller_id or c.subject_id in (select id from offer o where o.seller_id = offer.seller_id)))`.as(
+      sql<number>`(select count(*)::int from complaint c where c.outcome = 'upheld' and c.against_id = offer.seller_id)`.as(
         "upheld",
       ),
       sql<number>`(select deals from confirmed_deals(offer.seller_id))`.as("deals"),

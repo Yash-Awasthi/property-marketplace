@@ -66,6 +66,21 @@ async function toDetails(page: Page) {
   await page.getByLabel("Bedrooms").fill("3");
 }
 
+test("a colony belongs to its place, so another place empties it", async ({ browser }) => {
+  const page = await ownerPage(browser);
+  await toPlace(page);
+  await choosePlace(page);
+  const colony = page.getByLabel("Colony, society or sector");
+  await colony.fill("Green Park");
+  await page.getByRole("combobox", { name: /locality or village/i }).fill("shankar nag");
+  await page
+    .getByRole("option", { name: /Shankar Nagar/ })
+    .first()
+    .click();
+  await expect(colony).toHaveValue("");
+  await page.context().close();
+});
+
 test("the pin has to be placed, and a refused location says why", async ({ browser }) => {
   const page = await ownerPage(browser);
   await page.addInitScript(() => {

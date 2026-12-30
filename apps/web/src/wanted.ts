@@ -25,7 +25,7 @@ const holds = (name: string) => {
  */
 const wanted: ClientDirective = (load, { value }, part) => {
   const { signedIn, kept, wide, now } = (typeof value === "object" ? value : {}) as Wanted;
-  const signs = ["pointerover", "pointerdown", "focusin", "click", "input"];
+  const signs = ["pointerover", "pointerdown", "focusin", "click", "input", "wanted"];
   const start = async () => {
     for (const sign of signs) part.removeEventListener(sign, start);
     await (await load())();

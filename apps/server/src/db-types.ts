@@ -79,6 +79,10 @@ export interface Account {
   restrictedReason: string | null;
   restrictedUntil: Timestamp | null;
   status: Generated<AccountStatus>;
+  /**
+   * Deals confirmed before this do not count: a report about a false listing was upheld then.
+   */
+  trustFrom: Timestamp | null;
 }
 
 export interface AccountBlock {
@@ -305,6 +309,10 @@ export interface Complaint {
   aboutDecision: string | null;
   acknowledgeBy: Timestamp;
   acknowledgedAt: Timestamp | null;
+  /**
+   * Set when the report is upheld and names one person.
+   */
+  againstId: string | null;
   assignedTo: string | null;
   category: string;
   conversationId: string | null;

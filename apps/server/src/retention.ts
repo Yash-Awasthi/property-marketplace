@@ -86,7 +86,7 @@ const complaintOver = (id: Condition): Condition => sql`exists (
       and (a.decided_at is null or a.decided_at > now() - interval '1 year')))`;
 
 const complaintHeld = (id: Condition): Condition =>
-  sql`exists (select 1 from complaint c where c.id = ${id} and (is_held(c.raised_by) or is_held(c.subject_id)))`;
+  sql`exists (select 1 from complaint c where c.id = ${id} and (is_held(c.raised_by) or is_held(coalesce(c.against_id, c.subject_id))))`;
 
 /** Nothing refers to this paper. A chat paper is named only inside its message. */
 const unattached = sql`(

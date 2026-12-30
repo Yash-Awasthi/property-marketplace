@@ -52,6 +52,14 @@ test("a button whose part is not loaded yet works at the first tap", async ({ pa
   await expect(page).toHaveURL(/\/en\/sign-in\?next=/);
 });
 
+test("a click by a screen reader, with no pointer before it, works on a part that is not loaded yet", async ({
+  page,
+}) => {
+  await page.goto("/en/search?intent=sale&type=home", { waitUntil: "networkidle" });
+  await page.getByRole("button", { name: "Save this search" }).evaluate((button: HTMLElement) => button.click());
+  await expect(page).toHaveURL(/\/en\/sign-in\?next=/);
+});
+
 test("a part that does not load says so and offers another try", async ({ page, context, baseURL }) => {
   await context.addCookies([{ name: "signed_in", value: "1", url: baseURL! }]);
   const reported = page.waitForRequest("**/page-report");

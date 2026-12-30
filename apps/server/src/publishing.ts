@@ -324,15 +324,15 @@ export async function captureNeeded(
   if (offer.captureAskedAt) return true;
   if (!switches.capture) return false;
   const { rows } = await sql<{ before: boolean; flagged: boolean; approved: number; upheld: boolean }>`select
-    exists (select 1 from offer_check where offer_id = ${offer.id} and kind = 'capture' and coalesce(reason, '') <> all(${NEVER_ASKED}::text[])) as before,
+    exists (select 1 from offer_check where offer_id = ${offer.id} and kind = 'capture' and coalesce(reason, '') <> all(${[...NEVER_ASKED, "not_needed"]}::text[])) as before,
     exists (select 1 from fraud_signal where offer_id = ${offer.id} and decided_at is null) as flagged,
     (select count(*)::int from offer o where o.seller_id = ${offer.sellerId} and o.id <> ${offer.id}
       and o.published_at is not null and o.status <> 'removed') as approved,
     exists (select 1 from complaint c where c.outcome = 'upheld'
       and c.category in ('fraud', 'fake_listing', 'false_photo', 'wrong_details')
-      and about_seller(c.subject_id, ${offer.sellerId})) as upheld`.execute(trx);
+      and c.against_id = ${offer.sellerId}) as upheld`.execute(trx);
   const { before, flagged, approved, upheld } = rows[0]!;
-  // From before captures were asked for: what was public stays.
+  // What went public without one stays, whatever the seller does later. Staff can still ask.
   if (offer.publishedAt && !before) return false;
   if (LAND.has(offer.type) || flagged || upheld || approved < settings.capture.freeAfter) return true;
   return Number.parseInt(offer.id.slice(-6), 16) % settings.capture.sample === 0;

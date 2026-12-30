@@ -294,8 +294,14 @@ export function ListForm({ lang }: { lang: Language }) {
             listing
             lang={lang}
             value={form.place}
-            onChange={(place) => change({ place, at: null, placed: false, boundary: [] })}
-            onClear={() => change({ place: null, at: null, placed: false, boundary: [] })}
+            onChange={(place) =>
+              change({
+                ...{ place, at: null, placed: false, boundary: [] },
+                // A colony of the place before is not in this one.
+                ...(place?.id !== form.place?.id && { areaName: "" }),
+              })
+            }
+            onClear={() => change({ place: null, at: null, placed: false, boundary: [], areaName: "" })}
           />
           {[fault("localityId"), fault("district")].map(
             (message) =>

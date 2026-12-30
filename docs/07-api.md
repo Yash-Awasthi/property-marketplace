@@ -105,7 +105,7 @@ Status: draft 3, 30 December 2026. The list in section 2 is compared with the co
 | POST `/referrals/answer` | Anyone | A lawyer or surveyor accepts or declines, by the link in the message |
 | POST `/referrals/link` | Anyone | What the request behind that link is about |
 | POST `/referrals` | Signed in | Ask a lawyer or surveyor, with consent to send the named details |
-| POST `/staff/businesses/{id}/decision` | Admin | Approve or refuse a business, with a reason |
+| POST `/staff/businesses/{id}/decision` | Admin | Approve or refuse a business, with a reason. `seen` is the `since` of its queue row, and an old one is refused with `CHANGED` |
 | POST `/staff/campaigns/{id}/decision` | Reviewer | Allow or refuse an advert |
 | PUT `/staff/features/{name}` | Admin | Switch fees or adverts on or off |
 | POST `/staff/fee-calls/{id}/called` | Support | Notes that a seller was called about the end of the paid days |
@@ -148,7 +148,7 @@ Status: draft 3, 30 December 2026. The list in section 2 is compared with the co
 | GET `/me/relay` | Signed in | Relay addresses with a password for 10 minutes, for someone with an open call. A longer call asks again before it ends |
 | GET `/me/reviews` | Signed in | Reviews about oneself, and visits that can be reviewed |
 | GET `/me/visits` | Signed in | Own visits |
-| POST `/offers/{id}/conversations` | Signed in | Contact one chosen seller |
+| POST `/offers/{id}/conversations` | Signed in | Contact one chosen seller. A message that is kept back is saved for its sender, and `message.held` says why |
 | POST `/phone-calls/notices` | Anyone | The phone supplier has news of a call. We then ask for it |
 | POST `/reviews/{id}/reply` | Signed in | One reply to a review about oneself |
 | GET `/sellers/{id}` | Anyone | Public page of a seller: checks, offers and reviews |
@@ -482,7 +482,7 @@ Status: draft 3, 30 December 2026. The list in section 2 is compared with the co
 | POST `/staff/areas/{id}/separate` | Staff | Takes a name out of an area it does not belong to |
 | GET `/staff/areas` | Staff | Learned areas with their other names and number of properties |
 | GET `/staff/audit` | Admin | Search the record of decisions |
-| POST `/staff/authority/{id}/decision` | Reviewer | Pass or refuse a right to sell. A power of attorney needs its last day, a title may have one. `all` decides every listing the same paper was sent for |
+| POST `/staff/authority/{id}/decision` | Reviewer | Pass or refuse a right to sell. A power of attorney needs its last day, a title may have one. `all` decides every listing the same paper was sent for. `approve` with the `mark` of the listing approves it too |
 | POST `/staff/authority/{id}/revoke` | Reviewer | Withdraw a passed one |
 | GET `/staff/authority/{id}` | Reviewer | One right to sell with its papers |
 | POST `/staff/care/{id}/answer` | Support, Reviewer | Answer in writing, and close if nothing is left |
