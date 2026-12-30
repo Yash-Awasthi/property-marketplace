@@ -182,6 +182,7 @@ Staff work is reached by a button on the first page of the account. No menu name
 | --- | --- | --- |
 | `/en/account/<path>` | Signed in | My account, with the tabs of section 6 |
 | `/en/appeal` | Anyone | Why an account is restricted or banned, which offers were removed, and the appeal. Its content needs a sign-in, which a banned person can do |
+| `/en/capture` | Anyone | Camera at the property for whoever has the link: three photos, one video of 20 seconds, position of each |
 | `/en/commercial` | Anyone | Commercial property for rent and for sale, and what to ask before leasing |
 | `/en/compare` | Anyone | Up to four properties side by side. A shared link names them, otherwise those of the account |
 | `/en/expert-request` | Anyone | A lawyer or surveyor reads one request and accepts or declines. Needs the link of the message |
@@ -406,6 +407,7 @@ It becomes public when every check has passed. The last one, `approval`, is a pe
 | `rera` | Not published. When public: hidden | A project has a passed registration. Five small plots from one khasra within a year are held together. A reviewer |
 | `live_video` | Not published. When public: hidden | Land only: a video call in which the seller walks the boundary. A reviewer. 12 months |
 | `site_visit` | Not published. When public: hidden | Land only: staff go there. A reviewer. The state's rules say which of the two are needed, or neither until something is flagged, and both when they say nothing. 12 months |
+| `capture` | Not published. When public: hidden | Photos and a video made on the spot, near the pin. Needed for new sellers, all land, flagged listings and when staff ask. The program, else a reviewer |
 | `dispute` | Not published. When public: stays, new contact stops | Nobody else has proved to own it. Two proven owners freeze the property, unless a reviewer saw both names on one paper. A reviewer |
 | `approval` | Not published. When public: hidden | Do photos, place and price fit together? A reviewer, after the other checks or together with the ownership paper. Not needed for a verified seller, except for land and listings with an open signal. A new place or size asks again |
 
@@ -416,6 +418,9 @@ It becomes public when every check has passed. The last one, `approval`, is a pe
 - When an owner with a passed title marks it sold or let, all offers of that kind close. When a broker does, the broker's own closes and the owner who agreed is asked. Without an answer within 7 days nothing more closes, and every other seller is asked whether the property is still available. The third report of a seller that owners denied goes to a reviewer.
 - When several people own it together and one marks it sold, the others are asked, and nobody new can make contact until they have answered. The offers close with the last yes.
 - A sale ends every title of the old owner, and every yes to a broker and power of attorney built on it. A new listing needs a new paper. When the sale fell through, the owner opens the offer again within 30 days and a reviewer decides whether the old paper counts. Letting ends nothing.
+- **Photos made on the spot.** Needed for the first three listings of a seller, for all land, for a listing with an open signal, and for a seller with an upheld report about a false listing. Of all others one in twenty. The seller opens a link on a phone at the property or sends it to somebody there, who needs no account. The page takes at least three photos and a video of 20 seconds in which a number is said aloud, each with position and time. Only the camera is offered, never the gallery. Made within 250 m of the pin, and more for a large field, it passes. Farther away a reviewer decides. The reviewer sees it with the photos, the map and the distances on one page.
+- **Something looks wrong.** A reviewer can ask for new photos with a reason. The listing is hidden until they are there. An owner then also confirms that the property is theirs and that a false answer closes the account.
+- **False photo.** A picture that was reported as false says that it is being checked, once one person with a checked identity or two others reported it. If the report is upheld, the next listings of the seller need photos made on the spot again.
 - Pictures and videos are public as soon as the program has checked type, malware, copied photos and written numbers. Whether they are suitable is not looked at. A report takes a bad one back.
 
 ## 9. Chats, calls and visits
@@ -465,6 +470,7 @@ The settings of the server hold these. An administrator can also turn the listin
 | `calls` | On | Calls in the browser |
 | `exactPin` | On | Shows the exact place. Off: every page shows the centre of the locality |
 | `pgForWhom` | Off | Say and filter whether a PG is for women, for men or for everyone. Off until the lawyer agrees |
+| `capture` | On | The first three listings of a seller, all land and flagged listings need photos made on the spot. Staff can ask also when it is off |
 | `holdMessages` | On | Chat messages with contacts, or that lead to a deal outside the site, are not delivered. Off: they arrive with a warning |
 | `messageModel` | Off | A language model reads what the fixed rules let through. Off until its supplier is settled. It needs `MESSAGE_MODEL_KEY` |
 | `approval` | On | A person approves each listing of a seller who is not verified. Off: public as soon as the checks pass |

@@ -185,6 +185,7 @@ export async function properties(app: FastifyInstance) {
             "publicKey",
             "hostedUrl",
             "altered",
+            sql<boolean>`picture_in_doubt(media.id)`.as("inDoubt"),
             "label",
             "hotspots",
             "position",

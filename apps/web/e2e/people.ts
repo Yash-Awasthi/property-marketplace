@@ -272,6 +272,34 @@ export async function pass(
   await page.context().close();
 }
 
+/** What the seller makes on the spot, sent the way the camera page sends it. The page itself has its own test. */
+export async function capture(page: Page) {
+  const id = /offers\/([\w-]+)/.exec(page.url())![1];
+  const { latitude, longitude } = await (await page.request.get(`/v1/offers/${id}`)).json();
+  const headers = () => ({ origin: new URL(page.url()).origin, "idempotency-key": crypto.randomUUID() });
+  const post = async (path: string, data: object) =>
+    (await page.request.post(`/v1${path}`, { headers: headers(), data })).json();
+  if (!(await (await page.request.get(`/v1/offers/${id}/capture`)).json()).needed) return;
+  const { token } = await post(`/offers/${id}/capture`, {});
+  const film = Buffer.concat([Buffer.from([0x1a, 0x45, 0xdf, 0xa3]), Buffer.alloc(500, 1)]);
+  const files = [
+    ...(await pictures(page, 3)).map(({ buffer }) => ["photo", buffer] as const),
+    ["video", film] as const,
+  ];
+  for (const [kind, data] of files) {
+    const reply = await page.request.post("/v1/capture/files", {
+      headers: {
+        ...headers(),
+        "content-type": "application/octet-stream",
+        "x-capture": JSON.stringify({ token, kind, latitude, longitude, accuracyM: 8 }),
+      },
+      data,
+    });
+    expect(reply.status()).toBe(201);
+  }
+  expect(await post("/capture/send", { token })).toEqual({ sent: true });
+}
+
 /** A reviewer looks at the whole listing of the open offer page, once every other check has passed. */
 export async function approve(page: Page, as?: SignedIn) {
   const id = /offers\/([\w-]+)/.exec(page.url())![1];
@@ -281,6 +309,12 @@ export async function approve(page: Page, as?: SignedIn) {
     const reason = checks.find((check: { kind: string }) => check.kind === "approval")?.reason;
     return status === "live" || reason === "to_approve";
   };
+  if (
+    !(await offer()).checks.some(
+      (check: { kind: string; result: string }) => check.kind === "capture" && check.result === "passed",
+    )
+  )
+    await capture(page);
   await expect.poll(ready, { timeout: 90_000 }).toBe(true);
   const { status, propertyId } = await offer();
   if (status === "live") return;

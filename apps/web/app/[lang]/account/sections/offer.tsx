@@ -10,6 +10,7 @@ import { pick, statusName, typeName } from "@/lib/text";
 import type { Me } from "@/lib/types";
 import type { SectionProps } from "../section";
 import { MediaManager } from "./media-manager";
+import { CaptureLink } from "./offer/capture-link";
 import { Checks } from "./offer/checklist";
 import { HandOver } from "./offer/hand-over";
 import { Others } from "./offer/others";
@@ -180,6 +181,7 @@ export function Offer({ lang, id }: SectionProps) {
             </p>
             <Proofs lang={lang} offer={offer} me={me.data} onSent={refresh} />
             <Authority lang={lang} offer={offer} reload={reload} />
+            <CaptureLink lang={lang} offer={offer} changed={reload} />
             <Appointments lang={lang} offer={offer} changed={reload} />
           </section>
           {offer.sellerRole === "owner" && <Others lang={lang} propertyId={offer.propertyId} />}

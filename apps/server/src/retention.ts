@@ -173,6 +173,25 @@ export const RULES: Record<keyof DB, Rule> = {
     sql`r.created_at < now() - interval '90 days' or ${deleted(sql`r.sender_id`)}`,
     chatHeld(sql`r.conversation_id`),
   ),
+  capture: simple(
+    sql`(r.sent_at is null and r.expires_at < now() - interval '7 days'
+      or exists (select 1 from offer o where o.id = r.offer_id and ${deleted(sql`o.seller_id`)}))
+      and not exists (select 1 from capture_file f where f.capture_id = r.id)`,
+    sellerHeld,
+  ),
+  captureFile: {
+    parts: [
+      {
+        due: sql`exists (select 1 from capture c join offer o on o.id = c.offer_id where c.id = r.capture_id
+          and (c.expires_at < now() - make_interval(days => ${settings.capture.days}) and c.sent_at is not null
+            or c.sent_at is null and c.expires_at < now() - interval '7 days' or ${deleted(sql`o.seller_id`)}))`,
+        held: sql`exists (select 1 from capture c join offer o on o.id = c.offer_id where c.id = r.capture_id
+          and (is_held(o.seller_id) or exists (select 1 from complaint x
+            where x.subject_id in (o.id, o.seller_id) and x.resolved_at is null)))`,
+        files: sql`array[r.storage_key]`,
+      },
+    ],
+  },
   careMessage: simple(careOver(sql`r.request_id`), careHeld(sql`r.request_id`)),
   careRequest: simple(
     sql`${careOver(sql`r.id`)} and not exists (select 1 from care_message m where m.request_id = r.id)`,

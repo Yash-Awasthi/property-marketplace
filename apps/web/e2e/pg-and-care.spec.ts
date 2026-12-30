@@ -16,6 +16,10 @@ import {
   staffPage,
 } from "./people";
 
+test.use({
+  launchOptions: { args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"] },
+});
+
 test("a PG is listed with its rooms, found by its price for a bed, and hidden when full", async ({ browser }) => {
   test.setTimeout(240_000);
   const owner = await newPerson(browser, "मालिक", { slow: false });
@@ -42,6 +46,29 @@ test("a PG is listed with its rooms, found by its price for a bed, and hidden wh
   await send(page);
   await pass(browser, "verifications", [owner.name]);
   await pass(browser, "authority", [address]);
+
+  // Somebody without an account opens the camera at the property with the link.
+  const { latitude, longitude } = await (await page.request.get(`/v1/offers/${offerPath.split("/").at(-1)}`)).json();
+  await go(page, offerPath);
+  await page.getByRole("button", { name: "लिंक बनाएँ" }).click();
+  const link = await page.getByRole("link", { name: "मैं संपत्ति पर हूँ" }).getAttribute("href");
+  const helper = await phone(browser, { slow: false });
+  await helper.context().grantPermissions(["geolocation", "camera", "microphone"]);
+  await helper.context().setGeolocation({ latitude, longitude, accuracy: 8 });
+  await go(helper, link!);
+  await helper.getByRole("button", { name: "कैमरा खोलें" }).click();
+  await fits(helper);
+  const shoot = helper.getByRole("button", { name: "फ़ोटो लें" });
+  for (let count = 1; count <= 3; count++) {
+    await shoot.click();
+    await see(helper.getByText(`${count}/3`)).toBeVisible();
+  }
+  await expect(helper.getByRole("button", { name: "पूरा करें" })).toBeDisabled();
+  await helper.getByRole("button", { name: "वीडियो शुरू करें" }).click();
+  await see(helper.getByText("हो गया।")).toBeVisible();
+  await helper.getByRole("button", { name: "पूरा करें" }).click();
+  await expect(helper.getByText(/सब कुछ पहुँच गया/)).toBeVisible();
+  await close(helper);
   const path = await publicPath(page);
 
   const guest = await phone(browser, { slow: false });

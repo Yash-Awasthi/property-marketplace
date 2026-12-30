@@ -98,6 +98,7 @@ export const checkName = label({
   rera: ["RERA", "रेरा"],
   live_video: ["Live video of the land", "ज़मीन का लाइव वीडियो"],
   site_visit: ["Visit by our staff", "हमारे कर्मचारी की विज़िट"],
+  capture: ["Photos made on the spot", "मौके पर खींची गई फ़ोटो"],
   dispute: ["Ownership question", "मालिकाना सवाल"],
   approval: ["Look at the whole listing", "पूरे प्रस्ताव की जाँच"],
   rera_agent: ["Broker’s RERA registration", "ब्रोकर का रेरा पंजीकरण"],
@@ -153,6 +154,15 @@ export const reasonText = label({
     "संपत्ति बिक चुकी है, इसलिए यह कागज़ अब मान्य नहीं है",
   ],
   sale_undone: ["The seller says that the sale fell through", "विक्रेता कहता है कि बिक्री पूरी नहीं हुई"],
+  capture_needed: [
+    "Make photos and a short video at the property. The link is on this page",
+    "संपत्ति पर फ़ोटो और छोटा वीडियो बनाएँ। लिंक इसी पेज पर है",
+  ],
+  capture_far: [
+    "The photos were not made near the pin. A reviewer looks at them",
+    "फ़ोटो निशान के पास नहीं खींची गई। जाँचकर्ता उन्हें देखेगा",
+  ],
+  capture_answer: ["Confirm on this page that the property is yours", "इसी पेज पर पुष्टि करें कि संपत्ति आपकी है"],
   to_approve: [
     "Our staff look at the whole listing before it is public, usually within a day",
     "सबको दिखने से पहले हमारे कर्मचारी पूरा प्रस्ताव देखते हैं, आम तौर पर एक दिन में",
@@ -284,6 +294,7 @@ export const WARNINGS = label({
 
 export const CATEGORIES = {
   fake_listing: ["The property is not real", "संपत्ति असली नहीं है"],
+  false_photo: ["The photo is of another place or false", "फ़ोटो किसी और जगह की या झूठी है"],
   already_sold: ["Already sold or let", "पहले ही बिक चुकी या किराए पर है"],
   wrong_details: ["Wrong price, place or details", "कीमत, जगह या जानकारी गलत है"],
   fraud: ["Asked for money or a code", "पैसे या कोड माँगा गया"],

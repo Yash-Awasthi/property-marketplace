@@ -280,6 +280,9 @@ Status: draft 3, 30 December 2026. The list in section 2 is compared with the co
 
 | Request | Who | Purpose |
 | --- | --- | --- |
+| POST `/capture/files` | Anyone | One photo or the video, as bytes. The place stands in the header `x-capture` |
+| POST `/capture/open` | Anyone | What the holder of the link has to make, and what arrived already |
+| POST `/capture/send` | Anyone | Finish. The link has then ended |
 | POST `/me/consent-requests/{id}/price` | Signed in, also restricted | Say yes or no to a price outside the agreed range. Names the price that was seen |
 | POST `/me/consent-requests/{id}/title` | Signed in | Send one's own ownership paper with the yes |
 | POST `/me/consent-requests/{id}` | Signed in, also restricted | Say yes or no to a broker. A yes may name the lowest and highest price, else a tenth around the present one, and lasts six months |
@@ -292,6 +295,9 @@ Status: draft 3, 30 December 2026. The list in section 2 is compared with the co
 | GET `/me/sale-reports` | Signed in | Those questions |
 | POST `/offers/{id}/authority` | Signed in | Send an ownership paper, or ask the owner for a yes |
 | GET `/offers/{id}/buyers` | Signed in | The people who wrote about this listing, those who visited first |
+| POST `/offers/{id}/capture/answer` | Anyone | The owner answers for the property with their account, when staff asked for new photos |
+| GET `/offers/{id}/capture` | Signed in | Whether photos made on the spot are needed, why, and what was sent last |
+| POST `/offers/{id}/capture` | Signed in | A new link for the camera page. The one before it ends |
 | POST `/offers/{id}/close` | Signed in, also restricted | Sold, let or withdrawn |
 | POST `/offers/{id}/confirm-availability` | Signed in | Still available |
 | POST `/offers/{id}/list` | Signed in | Turn a claim into an ordinary draft, with its papers |
@@ -316,6 +322,7 @@ Status: draft 3, 30 December 2026. The list in section 2 is compared with the co
 | POST `/properties/{id}/other-offers/{offerId}/take-down` | Signed in, also restricted | The proven owner stops a broker at once, hides a representative until staff decide, or objects to a builder |
 | GET `/properties/{id}/other-offers` | Signed in | For the proven owner: everybody else who offers the property |
 | POST `/properties/match` | Signed in | Look whether the property is known already |
+| GET `/staff/capture-files/{id}` | Reviewer | Open one of these photos or videos |
 
 ### Organisations
 
@@ -470,6 +477,7 @@ Status: draft 3, 30 December 2026. The list in section 2 is compared with the co
 | POST `/staff/merges/{id}/undo` | Reviewer | Take joined properties apart, with a second person |
 | GET `/staff/merges` | Reviewer | Joined properties |
 | POST `/staff/offers/{id}/action` | Reviewer | Pause, resume or remove an offer |
+| POST `/staff/offers/{id}/capture` | Reviewer | Ask for new photos made on the spot, with a reason that the seller reads |
 | POST `/staff/offers/{id}/decision` | Reviewer | Decide one check of an offer, or remove it. A check needs the `mark` of its queue row, and an old mark is refused with `CHANGED` |
 | POST `/staff/offers/{id}/live-check` | Reviewer | Ask to see the land first, with a reason, where the state asks only when flagged |
 | POST `/staff/offers/{id}/own-property` | Reviewer | Give an offer a property of its own, with a second person |

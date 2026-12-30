@@ -54,22 +54,10 @@ Approval by hand is the limit on growth. Each decision is timed, so that the cli
 
 ## 5. Checking that a property is real
 
-In this order. A flag sends the listing to a person and never refuses it alone. The rules of a state can already ask for a video call or visit only when something is flagged. Chhattisgarh asks for both until capture on the spot is built.
+Built: photos and a video made on the spot, the page of the reviewer with all of it, new photos on request, the owner's confirmation and the mark on a reported photo ([08](08-screens.md)). Left:
 
-1. **Facts.** The drawn boundary against the stated area, the pin against the chosen place, duplicates, and the khasra number against the official record, looked up by a reviewer.
-2. **Capture on the spot.** The seller opens a link on a phone at the property. The page takes photos and a short video with position and time, and shows a code that the seller says aloud. Photos from a GPS camera app are accepted as extra evidence, because the position inside a photo can be edited.
-3. **Review.** The reviewer sees the photos, the video, the pin, the drawn boundary and where each capture was made on one page.
-4. **When flagged.** A broker must visit and capture again. An owner confirms in a notice: "This is my property and it looks like this. I accept a ban if it is false." The answer is kept. Staff visit only when this does not settle it.
-
-Not everyone does step 2, or it would stop honest sellers as the site grows:
-
-| Seller and listing | What is asked |
-| --- | --- |
-| First listing of a seller, any plot, or a flagged listing | Capture on the spot, about two minutes |
-| Seller with three approved listings and no upheld report (start) | Ordinary photos. One listing in twenty is asked for a capture (start) |
-| Owner who lives elsewhere | A link that someone at the property can open, without an account. It works once and for 24 hours (start) |
-
-An upheld false photo puts the seller back in the first row.
+- Land in Chhattisgarh still needs a video call and a visit besides. The client can change that in the rules of the state now ([questions](questions.md)).
+- Photos from a GPS camera app as extra evidence. The position inside a photo can be edited, so they would never be enough alone.
 
 Comparison with satellite pictures was considered and dropped: old and missing data would flag too many honest sellers.
 
@@ -205,7 +193,6 @@ Built today: reports with a number and deadline, appeals, a page for a missing a
 | Part | Content |
 | --- | --- |
 | Report | One button on every photo, listing, message, seller and advert. Reasons: false photo, wrong price, already sold, not the owner, asked for money, offensive, other |
-| False photo | The photo is marked "being checked" after a credible report. A reviewer removes it, or clears it. Upheld cases count against the seller, and serious fraud ends in a ban by two people |
 | Feedback | Separate from reports: a rating, a comment, the page, and a picture if wanted. Staff list with states |
 | Error pages | Missing, removed or sold with similar homes, not allowed, signed out, too many requests, server fault, no connection, maintenance |
 | Empty results | Names the filter that removes most and offers nearby places |
@@ -358,7 +345,7 @@ Each step ends with tests, and the site runs after every step.
 1. Official places down to town and village, areas learned from listings, spelling rules, the buyer's city, order of matching, cells, search near me, the note and search by distance with Google Maps.
 2. Sellers, approval, confirmed deals, PG, customer care: built. What is left stands in sections 3 and 4.
 3. Message checks: built, except for the test on real messages (section 6).
-4. Capture on the spot, review page, false photo flow.
+4. Capture on the spot, review page, false photo flow: built.
 5. Advertisers and local adverts.
 6. Listing fees, prices for many listings, upload of a whole society, reminders, sponsored places, payment company. Switched off until the client starts charging.
 7. Navigation, home page, error pages, feedback, less JavaScript.
@@ -375,7 +362,6 @@ These are needed for the plan and are not in question. Each is built in the step
 | M-1 | Places: official states, districts, tehsils, villages and wards, with the 25 Raipur places kept | 1 |
 | M-2 | Areas learned from listings, corrected sound keys worked out again for all names, H3 cells for all pins | 1 |
 | M-3 | Map supplier: Google Maps beside Mappls, chosen by a setting | 1 |
-| M-7 | Captures with position and time, and the state "being checked" for photos | 4 |
 | M-8 | Advertiser role, businesses, areas and clicks. The counting of views is used again | 5 |
 | M-9 | Paid places for each listing, price table, renewals. Present plans and invoices stay readable | 6 |
 | M-10 | Feedback | 7 |

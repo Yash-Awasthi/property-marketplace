@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Badge, toneOf, Waiting } from "@/components/forms";
 import ui from "@/components/ui.module.css";
 import { useLoad } from "@/components/use";
-import { day, money, sizeOf } from "@/lib/format";
+import { day, dayTime, money, sizeOf } from "@/lib/format";
 import type { Language } from "@/lib/site";
 import { checkName, pick, reasonText, roleName, statusName, typeName } from "@/lib/text";
 import type { Variant } from "@/lib/types";
@@ -42,6 +42,21 @@ export interface Summary {
   signals: string[];
   liveCheckAsked: string | null;
   mayAskCheck: boolean;
+  captureAsked: string | null;
+  captureAnsweredAt: string | null;
+  capture: {
+    code: string;
+    sentAt: string;
+    files: {
+      id: string;
+      kind: "photo" | "video";
+      metres: number;
+      accuracyM: number;
+      latitude: number;
+      longitude: number;
+      createdAt: string;
+    }[];
+  } | null;
   checks: { kind: string; result: string; reason: string | null; mark: string | null }[];
   media: { id: string; kind: string; variants: Variant[]; altered: boolean; label: string | null }[];
 }
@@ -85,6 +100,11 @@ export function ListingFacts({ lang, data }: { lang: Language; data: Summary }) 
             ),
           ],
           [t("Live check asked for", "लाइव जाँच माँगी गई"), data.liveCheckAsked],
+          [t("New photos asked for", "नई फ़ोटो माँगी गई"), data.captureAsked],
+          [
+            t("The owner answers for it", "मालिक की पुष्टि"),
+            data.captureAnsweredAt && dayTime(data.captureAnsweredAt, lang),
+          ],
           [t("Unusual behaviour", "असामान्य व्यवहार"), data.signals.map((kind) => signalName(lang, kind)).join(", ")],
         ]}
       />
@@ -107,6 +127,7 @@ export function ListingFacts({ lang, data }: { lang: Language; data: Summary }) 
             : [];
         })}
       </div>
+      {data.capture && <CaptureFiles lang={lang} capture={data.capture} />}
       {open.length > 0 && (
         <ul className={ui.items}>
           {open.map((check) => (
@@ -126,7 +147,14 @@ export function ListingFacts({ lang, data }: { lang: Language; data: Summary }) 
           label={data.typedAddress}
           center={[data.longitude, data.latitude]}
           zoom={16}
-          points={[{ id: null, at: [data.longitude, data.latitude], label: t("Pin", "निशान") }]}
+          points={[
+            { id: null, at: [data.longitude, data.latitude], label: t("Pin", "निशान") },
+            ...(data.capture?.files ?? []).map((file, at) => ({
+              id: null,
+              at: [file.longitude, file.latitude] as [number, number],
+              label: `${at + 1}`,
+            })),
+          ]}
         />
       ) : (
         <button type="button" className={`${ui.button} ${ui.quiet}`} onClick={() => setMap(true)}>
@@ -134,6 +162,43 @@ export function ListingFacts({ lang, data }: { lang: Language; data: Summary }) 
         </button>
       )}
     </>
+  );
+}
+
+/** What was made at the property, with the distance of each from the pin. */
+function CaptureFiles({ lang, capture }: { lang: Language; capture: NonNullable<Summary["capture"]> }) {
+  const t = pick(lang);
+  return (
+    <section>
+      <h3>{checkName(lang, "capture")}</h3>
+      <p>
+        {t("Number to be said in the video:", "वीडियो में बोला जाने वाला नंबर:")} <strong>{capture.code}</strong>
+      </p>
+      <div className={ui.row}>
+        {capture.files.map((file, at) => {
+          const url = `/v1/staff/capture-files/${file.id}`;
+          const where = t(
+            `${at + 1}: ${file.metres} m from the pin, exact to ${Math.round(file.accuracyM)} m`,
+            `${at + 1}: निशान से ${file.metres} मी, ${Math.round(file.accuracyM)} मी तक सटीक`,
+          );
+          return (
+            <figure key={file.id}>
+              {file.kind === "video" ? (
+                // biome-ignore lint/a11y/useMediaCaption: evidence for staff, nothing was written down
+                <video src={url} controls width={240} preload="none" />
+              ) : (
+                <a href={url} target="_blank" rel="noreferrer">
+                  <img src={url} width={160} alt={where} loading="lazy" />
+                </a>
+              )}
+              <figcaption className={ui.help}>
+                {where}, {dayTime(file.createdAt, lang)}
+              </figcaption>
+            </figure>
+          );
+        })}
+      </div>
+    </section>
   );
 }
 
@@ -159,6 +224,16 @@ export function ListingRow({ lang, row, done }: { lang: Language; row: Row; done
           { ...refuse!, label: t("Refuse", "मना करें"), body: { ...refuse!.body, ...body } },
         ]}
       />
+      <details>
+        <summary>{t("Ask for new photos made on the spot", "मौके पर खींची नई फ़ोटो माँगें")}</summary>
+        <Decide
+          lang={lang}
+          path={`/staff/offers/${row.offerId}/capture`}
+          done={done}
+          reasonLabel={t("What looks wrong. The seller reads it.", "क्या गलत लगता है। विक्रेता इसे पढ़ेगा।")}
+          choices={[{ label: t("Ask for photos", "फ़ोटो माँगें"), body: {} }]}
+        />
+      </details>
       {data.mayAskCheck && (
         <details>
           <summary>{t("Ask to see the land first", "पहले ज़मीन देखने के लिए कहें")}</summary>

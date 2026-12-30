@@ -107,7 +107,7 @@ function Receipt({ lang, made }: { lang: Language; made: Made }) {
 export function ReportForm({ lang, subject }: { lang: Language; subject: { type: string; id: string } | null }) {
   const t = pick(lang);
   const [form, setForm, forget] = useKept(`report:${subject?.id ?? "service"}`, {
-    category: subject ? "fake_listing" : "service",
+    category: subject?.type === "media" ? "false_photo" : subject ? "fake_listing" : "service",
     description: "",
   });
   const [made, setMade] = useState<Made | null>(null);
