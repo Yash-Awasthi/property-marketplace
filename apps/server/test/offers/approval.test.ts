@@ -326,6 +326,36 @@ test("three buyers and one deed make a verified seller, who loses it with a fals
   expect(await inQueue("listings", free.offerId)).toBeUndefined();
 });
 
+test("fraud confirmed in a chat message takes the trust of its sender away", async () => {
+  const seller = await t.signIn("Writes a false message");
+  const buyer = await t.signIn("Reads it");
+  const { offerId } = await approved(seller);
+  const conversationId = await chat(offerId, buyer);
+  await sql(
+    `insert into deal (offer_id, seller_id, reason, seller_said, by_paper, confirmed_at, counts)
+     values ($1, $2, 'let', 'yes', true, now() - interval '1 day', true)`,
+    [offerId, seller.id],
+  );
+  expect((await dealOf(seller)).trust.deals).toBe(1);
+  await sql(
+    "update offer_check set reason = 'verified_seller', decided_by = null where offer_id = $1 and kind = 'approval'",
+    [offerId],
+  );
+  const messageId = crypto.randomUUID();
+  await seller.post(`/conversations/${conversationId}/messages`, { id: messageId, body: "Pay the token today" });
+  const { number } = (
+    await buyer.post("/complaints", {
+      category: "fraud",
+      subjectType: "message",
+      subjectId: messageId,
+      description: "They took a token for a house that is not theirs.",
+    })
+  ).body;
+  await reviewer.post(`/staff/complaints/${number}/decision`, { outcome: "upheld", reason: "The payment is proven" });
+  expect((await dealOf(seller)).trust.deals).toBe(0);
+  expect((await inQueue("listings", offerId))?.reason).toBe("trust_lost");
+});
+
 test("two weeks after a visit both are asked, and different answers stop the listing", async () => {
   const seller = await t.signIn("Still offers it");
   const buyer = await t.signIn("Says it is theirs");

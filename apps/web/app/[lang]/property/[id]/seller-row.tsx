@@ -45,7 +45,8 @@ export function SellerRow({ seller, lang, property, contact }: Props) {
       : []),
   ];
   const { rules } = property;
-  const passed = seller.papers.filter((paper) => paper.result === "passed").length;
+  const asked = new Set(rules?.papers.map((paper) => paper.kind));
+  const passed = seller.papers.filter((paper) => paper.result === "passed" && asked.has(paper.kind)).length;
   return (
     <li>
       <div className={styles.who}>

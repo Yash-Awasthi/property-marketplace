@@ -110,6 +110,11 @@ export function PropertyView({ property, lang, history = null, distances = null,
   const Title = preview ? "h2" : "h1";
   const { demonstration } = property.details;
   const sellers = closed ? [] : property.sellers;
+  // With one seller a report is about that seller's listing, so that a confirmed one counts against it.
+  const about =
+    new Set(sellers.map((seller) => seller.sellerId)).size === 1
+      ? `type=offer&id=${sellers[0]!.offerId}`
+      : `type=property&id=${property.id}`;
   const groups = (["sale", "rent"] as const)
     .map((intent) => ({ intent, sellers: sellers.filter((seller) => seller.intent === intent) }))
     .filter((group) => group.sellers.length);
@@ -380,9 +385,7 @@ export function PropertyView({ property, lang, history = null, distances = null,
                 </ul>
                 {!preview && (
                   <p>
-                    <a href={`/${lang}/report?type=property&id=${property.id}`}>
-                      {t("Report this property", "इस संपत्ति की शिकायत करें")}
-                    </a>
+                    <a href={`/${lang}/report?${about}`}>{t("Report this property", "इस संपत्ति की शिकायत करें")}</a>
                   </p>
                 )}
               </section>

@@ -208,6 +208,21 @@ test("an account that leads an office is not empty", async () => {
   expect((await chief.get("/me")).status).toBe(200);
 });
 
+test.each([
+  ["a business", "business (account_id, name, category, about) values ($1, 'Rang', 'painter', 'We paint houses.')"],
+  ["a bill", "fee_order (account_id, tax_percent, total_paise) values ($1, 18, 100)"],
+  ["a question", "care_request (account_id, kind, topic, subject) values ($1, 'write', 'other', 'Where is my bill?')"],
+])("an account with %s is not empty", async (name, row) => {
+  const other = await t.signIn(`Has ${name}`);
+  await t.owner.query(`insert into ${row}`, [other.id]);
+  const person = await t.signIn("Takes over");
+  const { id, reply } = await add(person, other.phone);
+  expect(reply.body).toMatchObject({ code: "CONTACT_USED", close: "this" });
+  expect((await person.post(`/me/contacts/changes/${id}/close-empty`, { close: "other" })).body.code).toBe(
+    "WRONG_STEP",
+  );
+});
+
 test("the contact one already has is not a change", async () => {
   const person = await t.signIn("Same");
   const reply = await person.post("/me/contacts", { contact: person.phone });

@@ -45,6 +45,10 @@ test.each<[string, PropertyInput["type"], Identity, Identity, ReturnType<typeof 
   ["the same municipal number", "home", { municipalNumber: "12/4" }, { municipalNumber: "12 / 4" }, "same"],
   ["another municipal number", "home", { municipalNumber: "12/4" }, { municipalNumber: "12/5" }, "different"],
   ["house number and municipal number", "home", { municipalNumber: "12" }, { house: "12", ward: "3" }, null],
+  ["guest houses with two numbers", "pg", { house: "4", ward: "3" }, { house: "5", ward: "3" }, "different"],
+  ["one guest house in two spellings", "pg", { house: "4", ward: "3" }, { house: "4", street: "Main Road" }, "unknown"],
+  ["guest houses with two municipal numbers", "pg", { municipalNumber: "1" }, { municipalNumber: "2" }, "different"],
+  ["house number and municipal number", "pg", { municipalNumber: "12" }, { house: "12", ward: "3" }, null],
   ["the same project", "project", { reraNumber: "PCGRERA 12-3" }, { reraNumber: "pcgrera123" }, "same"],
 ])("%s", (_name, type, one, two, result) => {
   expect(compareKeys(keyOf(type, one)!, keyOf(type, two)!)).toBe(result);

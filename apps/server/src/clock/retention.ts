@@ -12,7 +12,9 @@ const TABLES = Object.keys(RULES) as (keyof DB)[];
 const GROUP = 500;
 /** Files of one job, so that it ends long before its time does. */
 const TOGETHER = 40;
+// In brackets, because a rule may hold an "or".
 const free = (part: Part) => (part.held ? sql`(${part.held}) is not true` : sql`true`);
+const due = (part: Part) => sql`(${part.due})`;
 
 /** Whether rows of this table go, or are only counted by the dry run. */
 function turnedOn(table: keyof DB): boolean {
@@ -29,9 +31,9 @@ const endRows = (db: Db, table: keyof DB, part: Part) =>
     // A ctid is a place inside one part of a table, so in a table split by month it needs the part beside it.
     const picked = sql`picked as materialized (
       select r.tableoid as part, r.ctid as place from ${sql.table(table)} as r
-      where ${part.due} and ${free(part)} limit ${GROUP})`;
+      where ${due(part)} and ${free(part)} limit ${GROUP})`;
     const which = sql`r.ctid = any(array(select place from picked))
-      and (r.tableoid, r.ctid) in (select part, place from picked) and ${part.due} and ${free(part)}`;
+      and (r.tableoid, r.ctid) in (select part, place from picked) and ${due(part)} and ${free(part)}`;
     const back = sql`returning ${part.files ?? sql`null::text[]`} as files, ${part.owner ?? sql`null::uuid`} as owner`;
     const { rows } = await (part.set
       ? sql<{ files: string[] | null; owner: string | null }>`
@@ -134,7 +136,7 @@ export async function countOldData(db: Db): Promise<Due[]> {
       const { rows } = await slowly(db, (trx) =>
         sql<{ due: number; held: number }>`
           select count(*) filter (where free)::int as due, count(*) filter (where not free)::int as held
-          from (select ${free(part)} as free from ${sql.table(table)} as r where ${part.due} limit ${ENOUGH}) x`.execute(
+          from (select ${free(part)} as free from ${sql.table(table)} as r where ${due(part)} limit ${ENOUGH}) x`.execute(
           trx,
         ),
       );

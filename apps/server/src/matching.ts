@@ -258,6 +258,10 @@ export function compareKeys(a: string, b: string): "same" | "different" | "unkno
     municipal: [4],
   };
   if (kind === "municipal") {
+    const guest = [mine[2] === "pg", theirs[2] === "pg"];
+    if (guest[0] !== guest[1]) return null;
+    // The rest is written as for a house.
+    if (guest[0]) for (const key of [mine, theirs]) key.splice(2, 1);
     const numbered = [mine[2] === "number", theirs[2] === "number"];
     if (numbered[0] !== numbered[1]) return null;
     if (numbered[0]) return "different";

@@ -1,6 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { asAccount, now, sql, type Trx } from "../db.ts";
+import { asAccount, lock, now, sql, type Trx } from "../db.ts";
 import { AppError } from "../errors.ts";
 import { change, limit, type Person, signedIn } from "../http.ts";
 import { settings } from "../settings.ts";
@@ -81,6 +81,7 @@ async function mayAskCall(trx: Trx, person: Person) {
   if (!(await isOwner(trx, person.id))) throw new AppError("NOT_ALLOWED");
   const { rows } = await sql<{ phone: Buffer | null }>`select phone from own_contact()`.execute(trx);
   if (!rows[0]?.phone) throw new AppError("PHONE_NEEDED");
+  await lock(trx, `care-call|${person.id}`);
   const waiting = await trx
     .selectFrom("careRequest")
     .where("accountId", "=", person.id)

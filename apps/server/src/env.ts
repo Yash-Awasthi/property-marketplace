@@ -53,13 +53,11 @@ const schema = z.object({
   /** Named to everyone who reports something, as the law asks. */
   GRIEVANCE_OFFICER: z.string().trim().optional(),
   /** For people who cannot sign in. The number only when somebody answers it. */
-  RAZORPAY_KEY_ID: z.string().trim().optional(),
-  RAZORPAY_KEY_SECRET: z.string().trim().optional(),
   CARE_EMAIL: z.email().optional(),
+  CARE_PHONE: z.string().trim().optional(),
   MESSAGE_MODEL_KEY: z.string().trim().optional(),
   MESSAGE_MODEL_URL: z.url().default("https://api.anthropic.com/v1/messages"),
   MESSAGE_MODEL: z.string().default("claude-haiku-5-5"),
-  CARE_PHONE: z.string().trim().optional(),
   /** Lets anyone read the last code sent to a number. */
   DEV_INBOX: z.enum(["on", "off"]).default("off"),
   /** The paid map and our key for it. */
@@ -74,6 +72,8 @@ const schema = z.object({
   PAYMENT_SECRET: z.string().min(32).optional(),
   /** The adapter in payment-company.ts. */
   PAYMENT_COMPANY: z.string().optional(),
+  RAZORPAY_KEY_ID: z.string().trim().optional(),
+  RAZORPAY_KEY_SECRET: z.string().trim().optional(),
   /** Our own tax number and address, as they stand on every invoice. */
   TAX_NUMBER: z
     .string()
