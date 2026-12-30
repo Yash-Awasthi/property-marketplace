@@ -1,7 +1,25 @@
 // The page without a connection. The list is written by the saved page (components/offline-list.ts).
 const again = () => location.reload();
 document.getElementById("again").addEventListener("click", again);
-addEventListener("online", again);
+
+// The signal of the browser can come before the connection carries anything, and comes only once. So the page asks.
+let timer;
+let pause = 1000;
+const look = async () => {
+  clearTimeout(timer);
+  if (navigator.onLine)
+    try {
+      await fetch("/robots.txt", { method: "HEAD", cache: "no-store" });
+      return again();
+    } catch {}
+  timer = setTimeout(look, pause);
+  pause = Math.min(pause * 2, 30_000);
+};
+addEventListener("online", () => {
+  pause = 1000;
+  void look();
+});
+timer = setTimeout(look, pause);
 
 try {
   const { at, value } = JSON.parse(localStorage.getItem("kept:offline-saved"));

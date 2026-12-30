@@ -1,6 +1,6 @@
 // Shows notices while the site is closed, and one page of its own when there is no connection.
 // It never stores pages of the site, so nobody sees an old price.
-const OFFLINE = "offline-2";
+const OFFLINE = "offline-3";
 const PARTS = [
   "/offline/en.html",
   "/offline/hi.html",
