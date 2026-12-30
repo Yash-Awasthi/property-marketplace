@@ -129,6 +129,10 @@ const TEXTS: Record<string, [english: string, hindi: string]> = {
     "Listings will need a monthly payment soon. See the prices and the first day.",
     "जल्द ही लिस्टिंग के लिए मासिक भुगतान लगेगा। कीमतें और पहला दिन देखें।",
   ],
+  fee_changes: [
+    "The prices of listings change soon. See the new prices and their first day.",
+    "लिस्टिंग की कीमतें जल्द बदलेंगी। नई कीमतें और उनका पहला दिन देखें।",
+  ],
   fee_needed: [
     "Your listing passed its checks. Pay for its place to show it.",
     "आपकी लिस्टिंग की जाँच पूरी हो गई। उसे दिखाने के लिए उसकी जगह का भुगतान करें।",

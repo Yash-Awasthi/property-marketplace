@@ -54,6 +54,7 @@ If a fee for listings begins, these terms hold for it:
 - Within 48 hours of a payment you can end the place for a full refund, once for each property.
 - After the last paid day the listing stays for 3 days. Then it is hidden, not deleted, until you pay. Nothing renews by itself.
 - Days on which we hide the listing for a check are added.
+- A higher price holds after at least 30 days' notice, and never for days that are paid.
 - After a sale or letting the place can take another listing. Otherwise it can change its listing twice in 30 days.
 - A sponsored place adds a fixed price. What an advertiser of a local business does not use of a budget goes back.
 

@@ -621,7 +621,8 @@ const QUEUES: Record<string, Queue> = {
         .where("feePlace.calledAt", "is", null)
         .where("offer.status", "in", ["checking", "live", "paused"])
         .where(
-          sql<boolean>`fee_place.paid_until between now() - interval '30 days' and now() + interval '10 days' and fee_start() is not null`,
+          sql<boolean>`fee_place.paid_until between now() - interval '30 days' and now() + interval '10 days' and fee_start() is not null
+            and fee_costs(offer.property_id, offer.intent, offer.price_paise, greatest(now(), fee_place.paid_until))`,
         )
         .select([
           "feePlace.id",

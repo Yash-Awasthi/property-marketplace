@@ -12,6 +12,10 @@ export interface Prices {
   taxPercent: number;
   items: {
     id: string;
+    /** It begins on a day that is still to come. */
+    later: boolean;
+    activeFrom: string;
+    activeTo: string | null;
     cityEn: string | null;
     cityHi: string | null;
     type: string | null;
@@ -22,6 +26,15 @@ export interface Prices {
     sponsoredPaise: number;
   }[];
 }
+
+/** From when or until when a price holds, where that is not simply now. */
+export const priceDays = (lang: Language, item: Prices["items"][number]) =>
+  [
+    item.later && pick(lang)(`from ${day(item.activeFrom, lang)}`, `${day(item.activeFrom, lang)} से`),
+    item.activeTo && pick(lang)(`until ${day(item.activeTo, lang)}`, `${day(item.activeTo, lang)} तक`),
+  ]
+    .filter(Boolean)
+    .join(", ");
 
 export const about = (lang: Language): About => ({
   lang,
@@ -82,6 +95,7 @@ export function ListingPrices({ lang, reply }: { lang: Language; reply: Prices |
                     `${money(item.fromPaise, lang)} to ${money(item.toPaise, lang)}`,
                     `${money(item.fromPaise, lang)} से ${money(item.toPaise, lang)}`,
                   )),
+            priceDays(lang, item),
           ].filter(Boolean);
           const free = item.tiers[0]!.paise === 0;
           return (

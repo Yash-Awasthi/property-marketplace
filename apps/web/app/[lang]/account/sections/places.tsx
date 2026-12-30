@@ -17,11 +17,19 @@ interface Place {
   typedAddress: string | null;
   offerStatus: string | null;
   sponsored: boolean;
+  /** Set when it is sponsored for only a part of its days. */
+  sponsoredUntil: string | null;
+  /** Its listing needs no payment now. */
+  free: boolean;
+  /** The price of its first place. It serves listings that cost no more. */
+  worth: number;
   daysWaiting: number;
   paidUntil: string | null;
   stoppedAt: string | null;
   moves: number;
   canEnd: boolean;
+  /** Whether days of an earlier payment are left after the money of the last one went back. */
+  stays: boolean;
   /** How often it stood above the results in 30 days. Only for a sponsored place. */
   tops: number | null;
 }
@@ -36,6 +44,7 @@ interface Reply {
     status: string;
     closedReason: string | null;
     sponsoredPaise: number;
+    tiers: { from: number; paise: number }[];
   }[];
 }
 interface Wish {
@@ -209,7 +218,9 @@ export function Places({ lang }: SectionProps) {
           {places.shown.map((place) => {
             const free = !place.offerId || OVER.includes(place.offerStatus ?? "");
             const over = place.paidUntil !== null && new Date(place.paidUntil).getTime() < now;
-            const others = data.waiting.filter((item) => item.offerId !== place.offerId);
+            const others = data.waiting.filter(
+              (item) => item.offerId !== place.offerId && item.tiers[0]!.paise <= place.worth,
+            );
             return (
               <li key={place.id}>
                 <div className={`${ui.row} ${ui.between}`}>
@@ -233,6 +244,12 @@ export function Places({ lang }: SectionProps) {
                       "The days stand still while the listing is hidden for a check.",
                       "जाँच के लिए छिपे रहने तक दिन रुके हैं।",
                     )}{" "}
+                  {place.sponsoredUntil &&
+                    t(
+                      `Sponsored until ${day(place.sponsoredUntil, lang)}.`,
+                      `${day(place.sponsoredUntil, lang)} तक प्रायोजित।`,
+                    )}{" "}
+                  {place.free && t("Listing it is free now.", "इसकी लिस्टिंग अभी मुफ़्त है।")}{" "}
                   {place.tops !== null &&
                     !free &&
                     t(
@@ -242,22 +259,26 @@ export function Places({ lang }: SectionProps) {
                 </p>
                 <div className={ui.row}>
                   {place.paidUntil !== null &&
+                    !place.free &&
                     !chosen[`extra-${place.id}`] &&
                     pickBox(
                       place.id,
-                      { placeId: place.id, sponsored: place.sponsored },
+                      { placeId: place.id, sponsored: place.sponsored && !place.sponsoredUntil },
                       t("Pay for more days", "और दिनों का भुगतान करें"),
                       place.typedAddress,
                     )}
                   {place.paidUntil !== null &&
                     !over &&
                     !free &&
-                    !place.sponsored &&
+                    !place.free &&
+                    (!place.sponsored || place.sponsoredUntil) &&
                     !chosen[place.id] &&
                     pickBox(
                       `extra-${place.id}`,
                       { placeId: place.id, sponsored: true, onlyExtra: true },
-                      t("Make it sponsored now", "अभी प्रायोजित करें"),
+                      place.sponsored
+                        ? t("Sponsored for all of its days", "सभी दिनों के लिए प्रायोजित")
+                        : t("Make it sponsored now", "अभी प्रायोजित करें"),
                       place.typedAddress,
                     )}
                 </div>
@@ -286,13 +307,20 @@ export function Places({ lang }: SectionProps) {
                 )}
                 {place.canEnd && (
                   <p>
+                    {place.stays &&
+                      t(
+                        "The days of earlier payments stay, only the last ones go.",
+                        "पहले के भुगतान वाले दिन रहेंगे, सिर्फ़ आखिरी वाले हटेंगे।",
+                      )}{" "}
                     <button
                       type="button"
                       className={`${ui.button} ${ui.danger}`}
                       disabled={busy}
                       onClick={() => end(place.id)}
                     >
-                      {t("End it and get the money back", "समाप्त करें और पैसे वापस लें")}
+                      {place.stays
+                        ? t("Take back the last payment", "आखिरी भुगतान वापस लें")
+                        : t("End it and get the money back", "समाप्त करें और पैसे वापस लें")}
                     </button>
                   </p>
                 )}

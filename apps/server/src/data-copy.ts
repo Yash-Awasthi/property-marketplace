@@ -206,7 +206,7 @@ export const DOWNLOAD: Record<keyof DB, Part> = {
   feedback: give("feedback", "r.rating, r.body, r.page, r.created_at", account),
   feeLine: give(
     "listingOrderLines",
-    "r.order_id, r.place_id, r.days, r.sponsored, r.only_extra, r.total_paise",
+    "r.order_id, r.place_id, r.days, r.sponsored, r.only_extra, r.total_paise, r.refunded_at",
     (me) => sql`r.order_id in (select id from fee_order where account_id = ${me})`,
   ),
   feeOrder: give(
@@ -216,7 +216,7 @@ export const DOWNLOAD: Record<keyof DB, Part> = {
   ),
   feePlace: give(
     "listingPlaces",
-    "r.id, r.offer_id, r.sponsored, r.days_waiting, r.started_at, r.paid_until, r.stopped_at, r.ended_at, r.created_at",
+    "r.id, r.offer_id, r.sponsored, r.sponsored_until, r.days_waiting, r.started_at, r.paid_until, r.stopped_at, r.ended_at, r.created_at",
     account,
   ),
   feePrice: NOTHING,
