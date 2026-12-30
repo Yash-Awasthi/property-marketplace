@@ -183,3 +183,25 @@ test("a visitor's header asks nothing about an account", async ({ page }) => {
   await expect(banner(page).getByRole("link", { name: "Sign in" })).toBeVisible();
   expect(asked).toEqual([]);
 });
+
+test("the header slides in as far as somebody scrolls up", async ({ page }) => {
+  await page.goto("/en/trust", { waitUntil: "networkidle" });
+  const header = page.locator("[data-header] > header");
+  const seen = () => header.evaluate((it) => Math.round(it.getBoundingClientRect().bottom));
+  const scroll = async (to: number) => {
+    await page.evaluate((top) => scrollTo({ top, behavior: "instant" }), to);
+    await page.waitForTimeout(350);
+    return seen();
+  };
+  expect(await scroll(700)).toBeLessThanOrEqual(0);
+  const little = await scroll(650);
+  const whole = await header.evaluate((it) => Math.round(it.getBoundingClientRect().height));
+  expect(little).toBeGreaterThan(0);
+  expect(little).toBeLessThan(whole);
+  expect(await scroll(400)).toBe(whole);
+  expect(await scroll(370 + 60)).toBeLessThan(whole);
+  expect(await scroll(700)).toBeLessThanOrEqual(0);
+  // At the top it lies in the page again.
+  await scroll(0);
+  await expect(page.locator("html[data-top]")).toHaveCount(0);
+});
