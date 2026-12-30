@@ -327,6 +327,7 @@ An empty list for campaigns, second looks at passes and differing land records i
 | `/staff/complaints` Reports | Reviewer, Support | Reports, nearest deadline first. Support answers, a reviewer decides |
 | `/staff/appeals` Appeals | Reviewer | A second look by someone who did not decide first |
 | `/staff/care` Customer care | Support, Reviewer | Answer questions, call owners who asked for it, move a complaint to the reports |
+| `/staff/held-messages` Messages kept back | Reviewer | Messages not delivered whose sender asked for a look or had several, and samples the program was unsure about |
 | `/staff/listings` Listings to approve | Reviewer | Photos, map, price against the usual one, open checks and history of the seller on one page, then approve or refuse. Also one in twenty listings of verified sellers, and those of a seller who lost the mark |
 | `/staff/texts` New descriptions | Reviewer | The new description of a public listing beside the old one |
 | `/staff/offers` Offers | Reviewer | Pin, words, tribal land, RERA, ownership questions and copied pictures that the program was not sure of |
@@ -421,7 +422,10 @@ It becomes public when every check has passed. The last one, `approval`, is a pe
 
 - A chat belongs to one buyer and one seller's offer. The office of the seller reads and answers with its own names. It closes when the offer has ended and nobody has written for 90 days.
 - Text and files up to 20 MB. At most 30 messages a minute.
-- Warnings appear for fees before a visit, one-time codes, QR payments, links, phone numbers and every file. They warn only: the message is delivered, with the number in it.
+- A message with a phone number, email, link or account elsewhere is not delivered, also in Hindi words or split over several messages. The same holds for one that offers property not listed here or asks to continue outside the site. The sender reads why, and can edit it or ask a reviewer. The first message of a chat is refused in the form instead. A link to this site, prices, areas, khasra numbers, PIN codes and times pass.
+- After three such messages in 30 days a reviewer looks at all of them, and three that were rightly kept back become a case under Unusual behaviour.
+- A picture or PDF with a contact or a QR code is refused with the reason. There is no review for files: the sender covers the number and sends it again.
+- Warnings appear for fees before a visit, one-time codes, QR payments and every file. These messages are delivered.
 - Voice and video in the browser, with recording on the own device when both agree. Not in the other's quiet hours, unless both allowed calls.
 - A visit is proposed by one side and accepted by the other. Afterwards both say whether they met. Different answers go to a reviewer.
 - Anyone can block a person: chats, calls and visits between them stop.
@@ -461,6 +465,8 @@ The settings of the server hold these. An administrator can also turn the listin
 | `calls` | On | Calls in the browser |
 | `exactPin` | On | Shows the exact place. Off: every page shows the centre of the locality |
 | `pgForWhom` | Off | Say and filter whether a PG is for women, for men or for everyone. Off until the lawyer agrees |
+| `holdMessages` | On | Chat messages with contacts, or that lead to a deal outside the site, are not delivered. Off: they arrive with a warning |
+| `messageModel` | Off | A language model reads what the fixed rules let through. Off until its supplier is settled. It needs `MESSAGE_MODEL_KEY` |
 | `approval` | On | A person approves each listing of a seller who is not verified. Off: public as soon as the checks pass |
 | `pictureCheck` | Off | A model looks for unsuitable pictures before they are public |
 | `peopleLookFirst` | Off | A person looks at every new picture first |
@@ -489,7 +495,7 @@ The settings of the server hold these. An administrator can also turn the listin
 
 - **Off until a supplier or decision:** payment, automatic identity checks, RERA registers, official land records, registered prices, travel time, calls to ordinary phones. Until then staff do the checks by hand, and the rest is not shown.
 - **Built, but not what the plan needs:** plans are for an account and control no listing. Adverts are for live properties only, billed by view. The rules of the first state ask for both a video call and a visit by staff for land. The rules can also ask for one of them, or only when a reviewer or an open signal asks for it.
-- **Not built:** a fee for each listing, sponsored places, local advertisers, holding of messages, feedback, sign-in by WhatsApp or with a foreign number.
+- **Not built:** a fee for each listing, sponsored places, local advertisers, feedback, sign-in by WhatsApp or with a foreign number.
 - **Not done:** the usability test of section 16, the lawyer's review of state rules and legal texts, and any run on a hosted server.
 
 ## 14. Main journeys

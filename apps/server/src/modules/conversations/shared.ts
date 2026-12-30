@@ -7,7 +7,7 @@ import type { Person } from "../../http.ts";
 import { enqueue } from "../../jobs.ts";
 import { announce } from "../../live.ts";
 import { officeFor, sellerSide } from "../../office.ts";
-import { warningFor } from "../../words.ts";
+import { fileName, warningFor } from "../../words.ts";
 import { moveLead } from "../leads.ts";
 
 /** Loads a conversation the person belongs to. Row rules hide every other one. */
@@ -135,7 +135,7 @@ export async function saveMessage(trx: Trx, person: Person, conversationId: stri
       id: message.id,
       senderId: person.id,
       kind: message.kind ?? (message.documentId ? "document" : "text"),
-      body: message.body,
+      body: message.documentId ? fileName(message.body) : message.body,
       warning: message.kind ? null : message.documentId ? "file" : warningFor(message.body),
       details: JSON.stringify(message.documentId ? { documentId: message.documentId } : (message.details ?? {})),
     })

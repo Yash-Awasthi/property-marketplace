@@ -30,7 +30,7 @@ const ids = async (who: Client, query = "") => (await list(who, query)).items.ma
 
 async function ask(who: Client, offer: string) {
   const started = await who.post(`/offers/${offer}/conversations`, {
-    message: { id: randomUUID(), body: "Is it free? My number is 9826012345" },
+    message: { id: randomUUID(), body: "Is it free? The gate is blue" },
   });
   expect(started.status).toBe(201);
   return started.body.id as string;
@@ -177,6 +177,7 @@ test("the export has no numbers or words of a chat, and no cell becomes a formul
   const text = reply.body.toString();
   expect(text).toContain(`"'=HYPERLINK(1) ..."`);
   expect(text).not.toContain("9826012345");
+  expect(text).not.toContain("gate is blue");
   expect(text).not.toContain("Is it free");
   expect(text).not.toContain(owner.phone);
   expect(text.trim().split("\r\n")).toHaveLength(3);

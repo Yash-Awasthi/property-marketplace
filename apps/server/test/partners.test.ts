@@ -81,7 +81,7 @@ beforeAll(async () => {
     expect((await who.post("/office", { name, kind: "builder" })).status).toBe(201);
   }
   ({ offerId } = await make.live(owner, { role: "builder" }));
-  await buyer.post(`/offers/${offerId}/conversations`, { message: { id: randomUUID(), body: "Call 9826012345" } });
+  await buyer.post(`/offers/${offerId}/conversations`, { message: { id: randomUUID(), body: "Is the gate blue?" } });
 });
 afterAll(async () => {
   Object.assign(outside, real);
@@ -224,7 +224,7 @@ test("a program takes a listing from the first call to closed", async () => {
 test("leads carry no number and no message, and another office sees nothing", async () => {
   const mine = await program().get("/partner/leads", bearer(key));
   expect(mine.body.items).toMatchObject([{ listingId: offerId, buyerName: "Buyer", state: "new", waits: true }]);
-  expect(JSON.stringify(mine.body)).not.toMatch(/9826012345|\+91/);
+  expect(JSON.stringify(mine.body)).not.toMatch(/gate blue|\+91/);
   const theirs = await makeKey(other);
   expect((await program().get("/partner/leads", bearer(theirs.key))).body.items).toEqual([]);
   expect((await program().get("/partner/listings", bearer(theirs.key))).body.items).toEqual([]);

@@ -169,6 +169,10 @@ export const RULES: Record<keyof DB, Rule> = {
   },
 
   complaintFile: simple(complaintOver(sql`r.complaint_id`), complaintHeld(sql`r.complaint_id`)),
+  heldMessage: simple(
+    sql`r.created_at < now() - interval '90 days' or ${deleted(sql`r.sender_id`)}`,
+    chatHeld(sql`r.conversation_id`),
+  ),
   careMessage: simple(careOver(sql`r.request_id`), careHeld(sql`r.request_id`)),
   careRequest: simple(
     sql`${careOver(sql`r.id`)} and not exists (select 1 from care_message m where m.request_id = r.id)`,

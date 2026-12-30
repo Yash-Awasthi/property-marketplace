@@ -1,3 +1,4 @@
+import { env } from "./env.ts";
 import { plain } from "./names.ts";
 import { switches } from "./settings.ts";
 import * as lists from "./word-lists.ts";
@@ -12,7 +13,10 @@ const fold = (text: string) =>
 const words = (list: string[]) => `(?<![\\p{L}\\p{M}\\p{N}])(?:${fold(list.join("|"))})(?![\\p{L}\\p{M}\\p{N}])`;
 
 const LINK =
-  /[\w.+-]+@[\w-]+\.\w{2,}|[\w.+-]+\s*(?:@|\(at\)|\[at\]|\bat\b)\s*(?:gmail|yahoo|hotmail|outlook|rediffmail)\b|https?:\/\/|www\.|\bwa\.me\b|\bt\.me\b|whats\s*app|व्हाट्सए?ऐ?प/i;
+  /[\w.+-]+@[\w-]+\.\w{2,}|[\w.+-]+\s*(?:@|\(at\)|\[at\]|\bat\b)\s*(?:gmail|yahoo|hotmail|outlook|rediffmail)\b|https?:\/\/|www\.|\bwa\.me\b|\bt\.me\b|whats\s*app|व्हाट्सए?ऐ?प|\b[\w-]+\.(?:com|net|org|co\.in|ly)\b|\b[\w.-]{2,}@(?:ok\w+|ybl|ibl|axl|apl|paytm|upi)\b/i;
+/** Accounts elsewhere. Naming such a site alone is no way to reach somebody. */
+const ELSEWHERE =
+  /telegram|टेलीग्राम|(?:insta(?:gram)?|facebook|fb|snapchat|linkedin|इंस्टा(?:ग्राम)?|फेसबुक)\s*(?:id\b|handle|profile|page|par\b|pe\b|:|@|आईडी|पर\b)|(?:^|\s)@[a-z][\w.]{3,}/i;
 
 const NUMBER_WORDS = [
   "zero|oh|shunya|sifar|शून्य|जीरो",
@@ -31,14 +35,20 @@ const REPEATED = new RegExp(`${words(["double|triple|डबल|ट्रिप�
 const CHAIN = /\d+(?:[ \t.\-_*()[\]{}/\\|:;'"+=~#•·–—,]{1,4}\d+)*/g;
 const MOBILE = /^(?:91|0)?[6-9]\d{9}$/;
 
-/** A mobile number written in digits or words, whole or in pieces. */
-function hasPhone(value: string): boolean {
+/** Numbers written in words, and a letter O typed for a zero, as digits. */
+function inDigits(value: string): string {
   let text = value;
   NUMBER_WORDS.forEach((pattern, digit) => {
     text = text.replace(pattern, String(digit));
   });
-  text = text
+  return text
     .replace(REPEATED, (all, digit: string) => digit.repeat(/^(?:triple|ट्रिपल)/.test(all) ? 3 : 2))
+    .replace(/(?<=\d)o(?=[\do]|\b)/gi, "0");
+}
+
+/** A mobile number written in digits or words, whole or in pieces. */
+function hasPhone(value: string): boolean {
+  const text = inDigits(value)
     // A price such as 75,00,00,000 and a list such as "81.62961, 21.25141" are not one number.
     .replace(/\d{1,2}(?:,\d\d)+,\d{3}(?!\d)|,\s/g, "\n");
   return (text.match(CHAIN) ?? []).some((chain) => {
@@ -148,9 +158,69 @@ const WARNINGS: [Warning, (value: string) => boolean][] = [
     "qr_payment",
     matches(/\bqr\b|scan\s*(?:the|this|my)?\s*code|\bupi\b|google\s*pay|g\s*pay|phone\s*pe|paytm|क्यूआर|यूपीआई/i),
   ],
-  // A number in a chat is only warned about, never held back.
+  // A message like this is held (`holdReason`). The warning is for the time when holding is switched off.
   ["leaving_site", hasContact],
 ];
+
+const PLACES =
+  "(?:plot|flat|house|home|property|properties|land|shop|makan|ghar|jameen|zameen|jamin|dukan|प्लाट|प्लॉट|फ्लैट|मकान|घर|जमीन|दुकान|संपत्ति|प्रापर्टी|प्रॉपर्टी)";
+const MORE = "(?:another|other|one more|more|ek aur|aur bhi|dusr[aiy]|doosr[aiy]|dusre|एक और|और भी|दूसरा|दूसरी|दूसरे)";
+const ABSENT =
+  "(?:not (?:yet )?(?:on|listed|posted|shown|here|there)|off[- ]?(?:site|market|line)|without listing|(?:site|app|yahan?|yahaan|listing) ?(?:par|pe|me|mein)? ?(?:nahi|nahin|nai)|(?:साइट|एप|यहां|लिस्ट)(?: (?:पर|में))? नहीं)";
+const SITE = "(?:site|app|website|portal|platform)";
+const UNLISTED = [
+  new RegExp(`${MORE}.{0,40}${PLACES}.{0,60}${ABSENT}`),
+  new RegExp(`${PLACES}.{0,30}${ABSENT}.{0,40}${MORE}`),
+];
+const LEAVING = [
+  // "Outside the site" alone can be about the ground of a plot.
+  new RegExp(
+    `(?:deal|talk|pay|payment|settle|chat|baat|sauda|contact)\\w*\\b.{0,30}\\b(?:outside|off|without|bypass\\w*) (?:of )?(?:this |the )?${SITE}\\b`,
+  ),
+  /\b(?:outside|without|leave|bypass) (?:this |the )?(?:app|website|portal|platform)\b/,
+  new RegExp(`${SITE} (?:se|ke|ko) (?:bahar|baahar|chhod|hata)`),
+  /(?:साइट|एप|वेबसाइट|पोर्टल) (?:से|के|को) (?:बाहर|छोड|हटा)/,
+  /\b(?:share|send|give|tell|drop)\w* (?:me )?(?:your|ur) (?:phone |mobile |whatsapp |contact |cell )*(?:number|num|no)\b/,
+  /\b(?:apna|aapka|apka|mera|tumhara) (?:phone |mobile |whatsapp |contact )*(?:number|no) (?:do|de|dena|dijiye|dijie|dedo|bhej\w*|bata\w*|lo|le lo|likh\w*)\b/,
+  /(?:अपना|आपका|मेरा) (?:फोन |मोबाइल |व्हाट्सएप )?(?:नंबर|नम्बर) (?:दो|दे|दीजिए|दीजिये|भेज|बता|लिख|लो|ले)/,
+];
+const HOST = new URL(env.SITE_URL).host.replaceAll(".", "\\.");
+/** A link to a page of this site is always allowed. */
+const OWN_LINK = new RegExp(`(?:https?://)?(?:www\\.)?${HOST}(?![\\w.@-])\\S*`, "gi");
+
+/** What people write around a part of their number. */
+const AROUND = new RegExp(
+  words(["my|mera|number|num|no|is|hai|and|aur|then|phir|call|on|first|last|next|मेरा|नंबर|नम्बर|है|और|फिर"]),
+  "gu",
+);
+
+/** A message of digits alone, which can be a part of a number. A round price is none. */
+function pieceOfNumber(value: string): string | null {
+  const text = inDigits(value);
+  const digits = text.replace(/\D/g, "");
+  const alone = digits.length > 0 && digits.length < 10 && !/\p{L}/u.test(text.replace(AROUND, ""));
+  return alone && !digits.endsWith("000") ? digits : null;
+}
+
+export type Hold = "contact" | "split_number" | "unlisted" | "leaving";
+
+/** Why a chat message is not delivered, or null. `earlier`: what the same person wrote just before, oldest first. */
+export function holdReason(text: string, earlier: string[] = []): Hold | null {
+  const value = fold(text)
+    .replace(OWN_LINK, " ")
+    .replace(/[^\S\n]+/g, " ");
+  if (hasContact(value) || ELSEWHERE.test(value)) return "contact";
+  if (UNLISTED.some((pattern) => pattern.test(value))) return "unlisted";
+  if (LEAVING.some((pattern) => pattern.test(value))) return "leaving";
+  const last = pieceOfNumber(value);
+  if (!last) return null;
+  const pieces = [...earlier.map((one) => pieceOfNumber(fold(one))).filter((piece) => piece !== null), last];
+  return pieces.length > 1 && hasPhone(pieces.join(" ")) ? "split_number" : null;
+}
+
+/** A name of a file with a number in it is not shown. */
+export const fileName = (name: string): string =>
+  textProblems(name).includes("contact_details") ? `file${/\.\w{2,5}$/.exec(name)?.[0] ?? ""}` : name;
 
 /** The most serious known fraud sign in a chat message, or null. */
 export const warningFor = (text: string): Warning | null => {

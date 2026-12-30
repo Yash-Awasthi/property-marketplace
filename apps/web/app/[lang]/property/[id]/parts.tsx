@@ -377,7 +377,11 @@ export function Contact({
     >
       <Field
         label={t(`Message to ${name}`, `${name} को संदेश`)}
-        help={t("Your phone number is not shown.", "आपका फ़ोन नंबर नहीं दिखेगा।")}
+        help={t(
+          "Your phone number is not shown. A program checks messages, and phone numbers and links are not passed on.",
+          "आपका फ़ोन नंबर नहीं दिखेगा। प्रोग्राम संदेश जाँचता है, और फ़ोन नंबर व लिंक आगे नहीं भेजे जाते।",
+        )}
+        fault={error?.fields.message}
       >
         {(field) => (
           <textarea

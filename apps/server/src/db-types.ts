@@ -446,6 +446,19 @@ export interface FraudSignal {
   wasWrong: Generated<boolean>;
 }
 
+export interface HeldMessage {
+  askedAt: Timestamp | null;
+  body: string;
+  conversationId: string;
+  createdAt: Generated<Timestamp>;
+  decidedAt: Timestamp | null;
+  decidedBy: string | null;
+  id: string;
+  reason: string;
+  senderId: string;
+  state: Generated<string>;
+}
+
 export interface InvoiceSeries {
   last: Generated<number>;
   name: string;
@@ -1692,6 +1705,7 @@ export interface DB {
   deal: Deal;
   document: Document;
   fraudSignal: FraudSignal;
+  heldMessage: HeldMessage;
   invoiceSeries: InvoiceSeries;
   landRecord: LandRecord;
   lead: Lead;

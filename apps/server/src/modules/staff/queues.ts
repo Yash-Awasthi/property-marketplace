@@ -503,6 +503,31 @@ const QUEUES: Record<string, Queue> = {
           keyOf("campaign.id").as("key"),
         ]),
   },
+  "held-messages": {
+    roles: ["reviewer"],
+    rows: (trx) =>
+      trx
+        .selectFrom("heldMessage")
+        .innerJoin("account", "account.id", "heldMessage.senderId")
+        .where("heldMessage.state", "in", ["review", "sample"])
+        .select([
+          "heldMessage.id",
+          "heldMessage.body",
+          "heldMessage.reason",
+          "heldMessage.state",
+          "heldMessage.senderId as accountId",
+          "account.displayName as name",
+          sql<number>`(select count(*)::int from held_message m where m.sender_id = held_message.sender_id and m.state = 'confirmed')`.as(
+            "confirmed",
+          ),
+          "heldMessage.createdAt as since",
+          "heldMessage.id as caseId",
+          // One that its sender asked about goes before a sample of what was delivered.
+          sql<number>`(held_message.state = 'sample')::int`.as("rank"),
+          sql<Date>`coalesce(held_message.asked_at, held_message.created_at)`.as("due"),
+          keyOf("held_message.id").as("key"),
+        ]),
+  },
   care: {
     roles: ["support", "reviewer"],
     // A call waits for its time, a question from when it was last written to.

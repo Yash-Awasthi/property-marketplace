@@ -138,7 +138,7 @@ const PROMISES: [text: string, file: string, test: string][] = [
     `${SERVER}/conversations/chats.test.ts`,
     "live messages reach the other person, with a receipt and a warning",
   ],
-  ["safety.body", `${SERVER}/words.test.ts`, "a number written in words only warns in a chat"],
+  ["safety.body", `${SERVER}/hold-words.test.ts`, "contacts and ways off the site are held"],
   [
     "safety.report",
     `${SERVER}/trust/complaints.test.ts`,

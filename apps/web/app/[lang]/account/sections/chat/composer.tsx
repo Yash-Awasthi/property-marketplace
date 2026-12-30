@@ -11,7 +11,6 @@ import styles from "../chat.module.css";
 export function Composer({
   lang,
   data,
-  otherName,
   text,
   setText,
   submit,
@@ -19,7 +18,6 @@ export function Composer({
 }: {
   lang: Language;
   data: Conversation;
-  otherName: string;
   text: string;
   setText: (text: string) => void;
   submit: (event: FormEvent) => void;
@@ -50,8 +48,8 @@ export function Composer({
       </form>
       <p className={ui.help} id="message-note">
         {t(
-          `A phone number you write in a message is visible to ${otherName}.`,
-          `संदेश में लिखा गया फ़ोन नंबर ${otherName} को दिखता है।`,
+          "A program checks messages before they are delivered. Phone numbers, links and property not listed here are not passed on.",
+          "संदेश पहुँचने से पहले प्रोग्राम उन्हें जाँचता है। फ़ोन नंबर, लिंक और यहाँ न डाली गई संपत्ति की बात आगे नहीं भेजी जाती।",
         )}
       </p>
       {!data.blocked && (

@@ -9,6 +9,7 @@ import { careCases } from "./staff/care.ts";
 import { corrections } from "./staff/corrections.ts";
 import { dataRequests } from "./staff/data-requests.ts";
 import { figures } from "./staff/figures.ts";
+import { heldCases } from "./staff/held-messages.ts";
 import { liveVideo } from "./staff/live-video.ts";
 import { matches } from "./staff/matches.ts";
 import { offers } from "./staff/offers.ts";
@@ -35,6 +36,7 @@ export { undoDecision, wasUndone } from "./staff/workspace.ts";
 export async function staffModule(app: FastifyInstance) {
   queues(app);
   careCases(app);
+  heldCases(app);
   offers(app);
   matches(app);
   accounts(app);

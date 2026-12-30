@@ -23,6 +23,7 @@ import { AuthorityRow } from "./queues/authority";
 import { CareRow } from "./queues/care";
 import { AppealRow, Complaint, ComplaintRow, Facts, type Row } from "./queues/complaints";
 import { CorrectionRow } from "./queues/corrections";
+import { HeldRow } from "./queues/held-messages";
 import { IdentityRow, SampleRow } from "./queues/identity";
 import { ListingRow, TextRow } from "./queues/listings";
 import { LiveVideoRow } from "./queues/live-video";
@@ -80,6 +81,7 @@ function Work({ lang, name, id }: Asked) {
     complaints: t("Reports", "शिकायतें"),
     appeals: t("Appeals", "अपीलें"),
     care: t("Customer care", "ग्राहक सेवा"),
+    "held-messages": t("Messages kept back", "रोके गए संदेश"),
     listings: t("Listings to approve", "मंज़ूरी के प्रस्ताव"),
     texts: t("New descriptions", "नए विवरण"),
     offers: t("Offers", "प्रस्ताव"),
@@ -344,6 +346,7 @@ function QueueRow({
   done: () => void;
 }) {
   const t = pick(lang);
+  if (name === "held-messages") return <HeldRow lang={lang} row={row} done={done} />;
   if (name === "care") return <CareRow lang={lang} row={row} myId={myId} done={done} />;
   if (name === "listings") return <ListingRow lang={lang} row={row} done={done} />;
   if (name === "texts") return <TextRow lang={lang} row={row} done={done} />;

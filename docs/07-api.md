@@ -118,6 +118,7 @@ Status: draft 3, 30 December 2026. The list in section 2 is compared with the co
 | GET `/calls/{id}` | Signed in | How a call stands, for a page that waits for the phones to ring |
 | PUT `/conversations/{id}/call-permission` | Signed in, also restricted | Allow or stop calls in this chat |
 | POST `/conversations/{id}/calls` | Signed in | Ring the other person |
+| GET `/conversations/{id}/held` | Signed in | Own messages of this chat that were not delivered, and why. The other side never sees that there are any |
 | GET `/conversations/{id}/messages` | Signed in | Messages, after or before an order number |
 | POST `/conversations/{id}/messages` | Signed in, also restricted | Send a message, also with an uploaded file. The same id is saved once |
 | POST `/conversations/{id}/phone-calls` | Signed in | Rings the ordinary phones of both. No number is shown |
@@ -125,6 +126,7 @@ Status: draft 3, 30 December 2026. The list in section 2 is compared with the co
 | POST `/conversations/{id}/visits` | Signed in | Propose a visit |
 | GET `/conversations/{id}` | Signed in | One chat with its offer and visits |
 | GET `/conversations` | Signed in | Own chats, by state and words |
+| POST `/me/held-messages/{id}/review` | Signed in, also restricted | The decision was wrong: ask a reviewer to look |
 | GET `/me/relay` | Signed in | Relay addresses with a password for 10 minutes, for someone with an open call. A longer call asks again before it ends |
 | GET `/me/reviews` | Signed in | Reviews about oneself, and visits that can be reviewed |
 | GET `/me/visits` | Signed in | Own visits |
@@ -456,6 +458,7 @@ Status: draft 3, 30 December 2026. The list in section 2 is compared with the co
 | POST `/staff/data-requests/{id}/complete` | Support | Apply or refuse a correction of personal data |
 | POST `/staff/documents/{id}/refuse` | Reviewer | Refuse a paper everywhere it is used |
 | GET `/staff/figures` | Admin | Monthly figures for decisions, each for ten people or more |
+| POST `/staff/held-messages/{id}/decision` | Reviewer | Release a message, which delivers it, or keep it back |
 | POST `/staff/identity-samples/{id}/decision` | Reviewer | Look again at a pass that no person saw; a wrong one is withdrawn |
 | POST `/staff/live-video/{id}/accept` | Reviewer | Take one of the offered times |
 | POST `/staff/live-video/{id}/call` | Reviewer | Call the seller at that time |

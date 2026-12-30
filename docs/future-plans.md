@@ -75,28 +75,11 @@ Comparison with satellite pictures was considered and dropped: old and missing d
 
 ## 6. Chat
 
-Built today: buyer and seller chat, calls in the browser, visits, blocking, and detection of phone numbers, links and payment tricks in English and Hindi. A number in a chat only gives a warning today.
+Built: messages that are held, the reasons, the review, and the language model, which is switched off ([08](08-screens.md)). Left:
 
-| ID | Requirement | Acceptance test |
-| --- | --- | --- |
-| P-CHT-1 | A message with a phone number, email, link or social account is not delivered | Given a number written in Hindi words, then it is held |
-| P-CHT-2 | A message that offers an unlisted property or asks to leave the site is not delivered | Given "I have another plot, not on this site", then it is held |
-| P-CHT-3 | The sender is told that it was not delivered, and why | Given a held message, then the sender sees the reason and can edit it |
-| P-CHT-4 | The sender can ask for a review | Given a wrong decision, then a reviewer can release the message |
-| P-CHT-5 | Repeated evasion restricts the account | Given three confirmed cases (start), then a reviewer decides on a restriction |
-| P-CHT-6 | People know that messages are checked | Given a first chat, then a notice says so before anything is sent |
-| P-CHT-7 | A number split over several messages is found | Given "98765" and then "43210", then the second is held |
-| P-CHT-8 | Files are read before they are delivered | Given a photo of a visiting card or a QR code, then it is held |
-| P-CHT-9 | Honest numbers pass | Given a price, an area, a khasra number, a PIN code or a time, then the message is delivered |
-| P-CHT-10 | Names and other free text follow the same rules | Given a phone number in the name of a person, office or file, in a visit note or in a review, then it is refused |
-
-**Design.** The present rules run first, at no cost. What they do not settle goes to a small language model, which answers allow, hold or unsure. Names and account details are not sent. Unsure is delivered and marked for sampling. A link to a page of this site is always allowed, and a flat number is given through the visit, as today. Files that a program cannot read are refused, with a request for a photo or PDF. If the model is not available, the rules alone decide, so chat never stops. The text of a message can itself hold personal data, and the model may run outside India. The supplier's place of processing and time of keeping are checked before launch, and the privacy text names them. Until then the rules work alone.
-
-**Cost.** At the reported price of Claude Haiku 5.5, $0.10 per million tokens in and $0.50 out, a check of about 500 tokens in and 50 out costs about $0.000075, or $75 for a million messages.
-
-**Limits.** Calls are not listened to, so numbers can be said there, and people who meet at a visit can exchange them. No software prevents that. For a listed property this costs us nothing, because the income is the listing fee. The rule that matters is the one against unlisted property.
-
-The checks must be tested on real Hindi, English and mixed messages before launch: at least 500 labelled examples (start), with the share of wrong holds reported.
+- The rules are tested on more than 500 labelled messages that were written for the test. Before launch they are tested on real messages of people who agreed to that, and the share of wrong holds is reported.
+- The language model is switched on only after the supplier's place of processing and time of keeping are checked and the privacy text names them. At the reported price of Claude Haiku 5.5 a million messages cost about $75.
+- Calls are not listened to, so numbers can be said there, and people who meet at a visit can exchange them. No software prevents that.
 
 ## 7. Listing fees
 
@@ -374,7 +357,7 @@ Each step ends with tests, and the site runs after every step.
 
 1. Official places down to town and village, areas learned from listings, spelling rules, the buyer's city, order of matching, cells, search near me, the note and search by distance with Google Maps.
 2. Sellers, approval, confirmed deals, PG, customer care: built. What is left stands in sections 3 and 4.
-3. Message checks.
+3. Message checks: built, except for the test on real messages (section 6).
 4. Capture on the spot, review page, false photo flow.
 5. Advertisers and local adverts.
 6. Listing fees, prices for many listings, upload of a whole society, reminders, sponsored places, payment company. Switched off until the client starts charging.
@@ -392,14 +375,12 @@ These are needed for the plan and are not in question. Each is built in the step
 | M-1 | Places: official states, districts, tehsils, villages and wards, with the 25 Raipur places kept | 1 |
 | M-2 | Areas learned from listings, corrected sound keys worked out again for all names, H3 cells for all pins | 1 |
 | M-3 | Map supplier: Google Maps beside Mappls, chosen by a setting | 1 |
-| M-6 | Held messages, with reason and review | 3 |
 | M-7 | Captures with position and time, and the state "being checked" for photos | 4 |
 | M-8 | Advertiser role, businesses, areas and clicks. The counting of views is used again | 5 |
 | M-9 | Paid places for each listing, price table, renewals. Present plans and invoices stay readable | 6 |
 | M-10 | Feedback | 7 |
 | M-11 | WhatsApp as a way to send codes, containers, Grafana | 8 |
 | M-12 | Every use of a locality moved to an official place and an optional learned area, by the table in section 10 | 1 |
-| M-13 | Titles and consents that end with a sale, joint owners, claims without an offer, price range and last day of a consent. Consents given before stay valid for six months | 2 |
 | M-15 | Sponsored places and suggested picks. The property adverts of today are switched off, their bills stay readable | 6 |
 
 ### Trials, each in its own branch

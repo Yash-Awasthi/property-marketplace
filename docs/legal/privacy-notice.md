@@ -32,7 +32,7 @@ We do not ask for religion or caste for profiles or search. We do not store your
 - Your phone number and email are not shown to other users.
 - Your listing and your display name are public. The exact place on the map is public only with your yes. Your flat or door number is hidden until a visit is confirmed.
 - A call recording stays on the device of the person who made it. We keep only that both agreed.
-- Your messages are visible to you and the other person. Our staff may read them only after a report or a valid legal order.
+- Your messages are visible to you and the other person. A program checks each message before it is delivered and keeps back phone numbers, links and offers outside this site. Our staff read a message that was kept back when you ask for it or when it happens several times. They read other messages only after a report or a valid legal order.
 - Our suppliers for hosting, messages, identity checks, maps, calls and payments receive only what they need. The current list is at [link], including where they store data.
 - We give data to authorities when the law requires it.
 
@@ -51,6 +51,7 @@ If you delete your account, your listings close at once and your data is no long
 | A copy of an identity card or another paper | 1 year; a paper of a listing also as long as the listing is open and 1 year after |
 | Sign-ins, devices and security events | 1 year |
 | Notices to you | 90 days after you read them, at most 1 year |
+| Messages that were kept back | 90 days |
 | Messages, chats, visits, call details and enquiries | 1 year after the last of them |
 | Reports, appeals and their files | 1 year after the decision |
 | A listing that ended: its description, media, checks and papers | 1 year |
