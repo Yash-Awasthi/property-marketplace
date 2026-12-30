@@ -444,8 +444,11 @@ function NewAdvert({
   }, [areas]);
   const add = (found: Locality | null) => {
     if (!found || found.latitude == null || found.longitude == null || areas.length >= data.mostAreas) return;
-    const name = (lang === "hi" && found.nameHi) || found.nameEn;
-    if (areas.some((area) => area.name === name)) return;
+    if (areas.some((area) => area.latitude === found.latitude && area.longitude === found.longitude)) return;
+    const called = (lang === "hi" && found.nameHi) || found.nameEn;
+    // Two cities may have a Civil Lines each.
+    let name = called;
+    for (let number = 2; areas.some((area) => area.name === name); number++) name = `${called} ${number}`;
     setAreas([
       ...areas,
       {
@@ -488,8 +491,15 @@ function NewAdvert({
           endsAt: `${form.to}T23:59:59+05:30`,
         },
       });
-      if (picture) await api(`/me/business/adverts/${id}/picture`, { method: "PUT", body: picture });
-      if (video) await api(`/me/business/adverts/${id}/video`, { method: "PUT", body: video });
+      try {
+        if (picture) await api(`/me/business/adverts/${id}/picture`, { method: "PUT", body: picture });
+        if (video) await api(`/me/business/adverts/${id}/video`, { method: "PUT", body: video });
+      } catch (problem) {
+        // The form stays filled and is sent again, which would leave this one as a second advert.
+        await api(`/campaigns/${id}`, { method: "PATCH", body: { status: "ended" } }).catch(() => {});
+        made();
+        throw problem;
+      }
       setForm(empty);
       setAreas([]);
       setPicture(null);

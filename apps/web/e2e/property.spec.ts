@@ -72,7 +72,7 @@ test("the full cost has a line for each charge and says who gets it", async ({ b
     "To the state government",
     "None",
   ])
-    await expect(seller.locator("dl")).toContainText(text);
+    await expect(seller.locator("dl").first()).toContainText(text);
   await page.context().close();
 });
 

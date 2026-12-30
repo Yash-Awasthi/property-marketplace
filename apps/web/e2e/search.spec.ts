@@ -238,6 +238,27 @@ test("a search by name offers distance, keeps the filters and finds the way back
   await expect(page.getByRole("link", { name: /Remove filter Place: Shankar Nagar/ })).toBeVisible();
 });
 
+test("another city or place ends a search by distance, and other filters do not", async ({ page }) => {
+  await page.goto("/en/search?intent=sale&city=Raipur&place=Shankar+Nagar&bedrooms=2");
+  await page.getByRole("link", { name: "Search by distance instead" }).click();
+  await page.waitForURL(/within=3/);
+  await expect(city(page)).toHaveValue("Raipur");
+  await page.getByRole("button", { name: "Find" }).click();
+  await expect(page.getByRole("link", { name: /Remove filter .*within 3 km/ })).toBeVisible();
+  const around = page.url();
+  await city(page).fill("Durg");
+  await page.getByRole("button", { name: "Find" }).click();
+  await expect(page.getByRole("link", { name: /Remove filter Place: Durg/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: /Remove filter .*within 3 km/ })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: /Remove filter Bedrooms/ })).toBeVisible();
+  // The address of the first search still says the same after the city of this browser has changed.
+  await page.goto(around);
+  await expect(page.getByRole("link", { name: /Remove filter .*within 3 km/ })).toBeVisible();
+  await page.goto(`${around.replace(/([?&])place=[^&]*/, "$1")}&place=Telibandha`);
+  await expect(page.getByRole("link", { name: /Remove filter Place: Telibandha/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: /Remove filter .*within 3 km/ })).toHaveCount(0);
+});
+
 test("near me asks only after the tap, rounds the position and survives a refusal", async ({ browser }) => {
   const allowed = await browser.newContext({
     baseURL: process.env.E2E_URL,

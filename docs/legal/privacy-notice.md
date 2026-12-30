@@ -55,6 +55,7 @@ If you delete your account, your listings close at once and your data is no long
 | Messages that were kept back | 90 days |
 | Messages, chats, visits, call details and enquiries | 1 year after the last of them |
 | Reports, appeals and their files | 1 year after the decision |
+| The date of the last confirmed report about a false listing of yours | As long as your account |
 | A listing that ended: its description, media, checks and papers | 1 year |
 | Price and status history of a listing | 3 years |
 | Your name, consents and nominee after you delete the account | 1 year |

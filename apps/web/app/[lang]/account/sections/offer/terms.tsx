@@ -310,8 +310,8 @@ export function Terms({
           <div className={ui.note} role="status">
             <p>
               {t(
-                "Our staff read your new description, usually within a day. Until then everyone sees the old one:",
-                "हमारे कर्मचारी आपका नया विवरण पढ़ेंगे, आम तौर पर एक दिन में। तब तक सबको पुराना दिखेगा:",
+                "Everyone sees the old description until our staff have read your new one, usually within a day:",
+                "जब तक हमारे कर्मचारी आपका नया विवरण नहीं पढ़ लेते, आम तौर पर एक दिन में, सबको पुराना दिखेगा। नया विवरण:",
               )}
             </p>
             <blockquote>{offer.waitingDescription}</blockquote>

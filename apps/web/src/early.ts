@@ -17,6 +17,8 @@ const isEarly = (element: Element) => {
 function keep(element: Element, again: () => void) {
   // Typing goes on, so the last words of a field count, but in the place of the first.
   waiting.set(element, { again, until: performance.now() + GIVE_UP_MS });
+  // A click by a screen reader or by voice has no pointer before it, and wanted.ts would not see it.
+  element.dispatchEvent(new Event("wanted", { bubbles: true }));
 }
 
 /** Said by start-part.ts in the moment a part runs, before anything else can happen to its empty fields. */

@@ -137,7 +137,9 @@ async function read(raw: Raw, lang: Language, get: Get, kept: string | undefined
     faults.city = t("Choose a city from the list", "सूची से शहर चुनें");
   }
   const cityHad = cityOf(had[0]);
-  const moved = Boolean(had.length && (everywhere || (cityGiven && cityHad?.id !== cityGiven.id)));
+  // A search around a point or on the map has no place. There the form also says which city it showed.
+  const changed = raw.cityWas !== undefined && one("cityWas") !== cityGiven?.id;
+  const moved = Boolean(had.length ? everywhere || (cityGiven && cityHad?.id !== cityGiven.id) : cityGiven && changed);
   if (moved) {
     places = [];
     for (const key of ["locality", "around", "near", "within", "box", "shape", "at", "from", "fromWords"])
@@ -169,6 +171,8 @@ async function read(raw: Raw, lang: Language, get: Get, kept: string | undefined
     if (places[0]) {
       chosen.locality = places[0].id;
       city = cityOf(places[0]) ?? city;
+      // Another place ends a search by distance, as it does in a search in words.
+      for (const key of ["near", "within", "from", "fromWords"]) delete chosen[key];
     } else delete chosen.locality;
   } else if (!typed && raw.place !== undefined && had.length) {
     // The field held the name of the place and was emptied.

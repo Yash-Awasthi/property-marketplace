@@ -62,7 +62,13 @@ export function Offer({ lang, id }: SectionProps) {
   const land = offer.type === "plot" || offer.type === "farmland";
 
   if (offer.claim) {
-    const proven = offer.authority.some((row) => row.kind === "title" && row.result === "passed" && !row.revokedAt);
+    const proven = offer.authority.some(
+      (row) =>
+        row.kind === "title" &&
+        row.result === "passed" &&
+        !row.revokedAt &&
+        !(row.expiresAt && Date.parse(row.expiresAt) < Date.now()),
+    );
     return (
       <>
         <div className={`${ui.row} ${ui.between}`}>

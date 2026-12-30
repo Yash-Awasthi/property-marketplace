@@ -175,6 +175,28 @@ test("a new seller is asked, one with three approved listings mostly not, and an
   }
 });
 
+test("a listing that went public without photos of the spot stays public, unless staff ask", async () => {
+  const seller = await t.signIn("Needed None");
+  const { offerId } = await make.live(seller);
+  await rows("update offer_check set reason = 'not_needed' where offer_id = $1 and kind = 'capture'", [offerId]);
+  await rows(
+    "insert into fraud_signal (kind, account_id, offer_id, details, fingerprint) values ('odd_price', $1, $2, '{}', $3)",
+    [seller.id, offerId, `odd|${offerId}`],
+  );
+  switches.capture = true;
+  try {
+    // It is the first listing of this seller and has an open signal: a new one would be asked.
+    expect((await seller.get(`/offers/${offerId}/capture`)).body.needed).toBe(false);
+    await t.db.transaction().execute((trx) => evaluateOffer(trx, offerId));
+    expect(await statusOf(offerId)).toBe("live");
+    await rows("update offer set capture_asked = 'Show the door', capture_asked_at = now() where id = $1", [offerId]);
+    await t.db.transaction().execute((trx) => evaluateOffer(trx, offerId));
+    expect(await statusOf(offerId)).toBe("checking");
+  } finally {
+    switches.capture = false;
+  }
+});
+
 test("the files are deleted from the store with their rows", async () => {
   const seller = await t.signIn("Old Owner");
   const { offerId } = await make.live(seller);

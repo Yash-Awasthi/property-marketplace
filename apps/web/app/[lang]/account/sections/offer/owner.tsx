@@ -24,16 +24,16 @@ export function Authority({ lang, offer, reload }: { lang: Language; offer: Sell
   const t = pick(lang);
   const [notTold, setNotTold] = useState(false);
   const rows = offer.authority.filter((row) => !row.revokedAt);
-  // A yes that ends within a month can be asked for again.
+  // A yes that ends within a month can be asked for again. One of the two ways to give it is enough.
   const soon = Date.now() + 30 * 86_400_000;
+  const isYes = (kind: string) => kind === "owner_consent" || kind === "signed_consent";
   const open = papersFor(offer.sellerRole, offer.type).filter(
     (kind) =>
-      !rows.some(
-        (row) =>
-          row.kind === kind &&
-          (row.result === "pending" ||
-            (row.result === "passed" &&
-              !(kind === "owner_consent" && row.expiresAt && Date.parse(row.expiresAt) < soon))),
+      !rows.some((row) =>
+        row.result === "pending"
+          ? row.kind === kind
+          : row.result === "passed" &&
+            (isYes(kind) ? isYes(row.kind) && !(row.expiresAt && Date.parse(row.expiresAt) < soon) : row.kind === kind),
       ),
   );
   return (

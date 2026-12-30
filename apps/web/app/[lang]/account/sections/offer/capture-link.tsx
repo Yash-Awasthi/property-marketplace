@@ -24,6 +24,7 @@ export function CaptureLink({ lang, offer, changed }: { lang: Language; offer: O
   const { data, error, reload } = useLoad<Reply>(`/offers/${offer.id}/capture`);
   const [link, setLink] = useState<string | null>(null);
   const [mine, setMine] = useState(false);
+  const [copied, setCopied] = useState(false);
   const { busy, error: fault, run } = useAction();
   if (!data) return <Problem error={error} lang={lang} retry={reload} />;
   if (!data.needed) return null;
@@ -65,11 +66,15 @@ export function CaptureLink({ lang, offer, changed }: { lang: Language; offer: O
             onClick={() =>
               navigator.share
                 ? navigator.share({ text: `${words} ${link}` }).catch(() => {})
-                : void navigator.clipboard.writeText(link)
+                : navigator.clipboard.writeText(link).then(
+                    () => setCopied(true),
+                    () => {},
+                  )
             }
           >
             {t("Send the link to somebody", "किसी को लिंक भेजें")}
           </button>
+          <span role="status">{copied && t("The link is copied.", "लिंक कॉपी हो गया।")}</span>
         </div>
       ) : (
         <button type="button" className={ui.button} disabled={busy} onClick={make}>

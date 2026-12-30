@@ -61,7 +61,7 @@ export function AuthorityRow({ lang, row, done }: { lang: Language; row: Row; do
               )}
         </p>
       )}
-      {both && <ListingFacts lang={lang} data={listing!} />}
+      {listing && (both || signed) && <ListingFacts lang={lang} data={listing} />}
       {early && (
         <p className={`${ui.note} ${ui.alarm}`}>
           {t(
@@ -137,7 +137,7 @@ export function AuthorityRow({ lang, row, done }: { lang: Language; row: Row; do
           const passing = choice.body.result === "passed";
           return {
             ...choice,
-            disabled: passing && (early || (ends && !expiresOn)),
+            disabled: passing && (early || (ends && !expiresOn) || (signed && owners.length > 0)),
             body: {
               ...choice.body,
               ...(row.documentId && { documentId: row.documentId }),
