@@ -27,7 +27,7 @@
 }
 
 .row a {
-  grid-template-columns: minmax(0, 360px) minmax(0, 1fr);
+  grid-template-columns: min(360px, 45%) minmax(0, 1fr);
 }
 
 .tile,
@@ -47,7 +47,9 @@
   background: var(--mist);
 }
 
+/* With a width of its own, or a tall text would make it wider than its column. */
 .row .media {
+  width: 100%;
   min-height: 250px;
 }
 

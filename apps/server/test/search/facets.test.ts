@@ -34,7 +34,10 @@ beforeAll(async () => {
   }
   await query("update offer set published_at = now() - (random() * 60) * interval '1 day' where status = 'live'");
   await query(
-    "update offer set brokerage_paise = case when seller_role = 'broker' and random() < 0.5 then 100000 else 0 end where price_paise is not null",
+    // Every second one, not by chance: with few brokers it could be none.
+    `update offer o set brokerage_paise = case when o.seller_role = 'broker' and n.at % 2 = 1 then 100000 else 0 end
+     from (select id, row_number() over (partition by seller_role order by id) as at from offer) n
+     where n.id = o.id and o.price_paise is not null`,
   );
   await rebuildSearch(make.worker);
 });

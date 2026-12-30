@@ -82,7 +82,7 @@ export function Words({ shown: { lang, chosen, faults, cities, city, nearMe, ask
           name="q"
           type="search"
           form="search-filters"
-          className={ui.input}
+          className={`${ui.input} ${styles.words}`}
           defaultValue={chosen.words}
           key={chosen.words}
           placeholder={t("2 bhk Shankar Nagar under 40 lakh", "शंकर नगर में 40 लाख तक 2 बीएचके")}

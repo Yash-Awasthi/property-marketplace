@@ -180,4 +180,4 @@ Write each trial in this table: how long from the start until the check was clea
 | --- | --- | --- | --- | --- |
 | 25 Dec 2026 | Chosen minute, empty database, on a developer's computer, PostgreSQL's own archive instead of pgBackRest | under 1 minute | none before the chosen minute | |
 
-No trial on real servers has been made yet. The four hours and the five minutes are not proven.
+No trial on real servers yet, so the four hours and the five minutes are not proven.

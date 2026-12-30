@@ -9,9 +9,9 @@ How property portals, builders and sellers in India and abroad came into trouble
 | # | Mistake seen | What this site does | State |
 | --- | --- | --- | --- |
 | 1 | A person who is not the owner sells: false identity card, dead owner, forged power of attorney | Identity, ownership paper, live video for land, limits and an end date on every power of attorney, a warning when two accounts send one paper | Built |
-| 2 | Plots are sold in a layout without RERA registration | A project needs its number. Five small plots side by side, from one khasra or one seller, wait for a reviewer | Built |
+| 2 | Plots are sold in a layout without RERA registration | A project needs its number. A layout over 500 square metres or eight plots needs one, so five small plots within 300 metres and a year, from one khasra or one seller, wait for a reviewer. Nobody is banned for it | Built |
 | 3 | Land once held by a tribal owner is sold and later given back | The question is asked for land, and the answer goes to a reviewer | Built. No question about a sale in another person's name |
-| 4 | Buyers rely on an agreement, a power of attorney or a will in place of a registered deed | The form asks for the papers, and buyers read that only a registered deed makes an owner | Built |
+| 4 | Buyers rely on an agreement, a power of attorney or a will in place of a registered deed | The form asks for the papers, and buyers read that only a registered deed makes an owner. Four questions about owners, deaths, loans and disputes are answered for a sale | Built |
 | 5 | A portal calls itself an advertiser while it acts as an agent | No commission, and the rules of RERA for agents are followed as if they applied | Lawyer to confirm |
 | 6 | A portal is paid, cancels, and keeps the money or argues about it | A full refund within 48 hours of paying for a place, written into the terms, and the reason for each refund kept | Built |
 | 7 | One enquiry is sold to many brokers, and calls do not stop | An enquiry goes to one chosen seller. Numbers are never shown | Built |
@@ -48,11 +48,11 @@ No confirmed data leak of a large Indian property portal was found.
 | --- | --- | --- | --- | --- |
 | 2011 | [Belaire owners v. DLF](https://indiankanoon.org/doc/100579451/), Competition Commission | One-sided contracts, late handover, more floors than promised | A fine of ₹630 crore, confirmed on appeal. A further appeal may still be open (check) | Our own terms must work both ways: the same notice and the same rights |
 | 2019 | Pioneer Urban v. Govindan Raghavan, Supreme Court ([comment](https://repository.nls.ac.in/cgi/viewcontent.cgi?article=1081&context=ijclp)) | A buyer was held to terms that only helped the builder | A leading decision against unfair contract terms | The same. "We are never responsible" does not protect anybody |
-| 2019 | [Amrapali](https://www.business-standard.com/article/pti-stories/sc-cancels-amrapali-group-registration-under-rera-directs-nbcc-to-complete-projects-119072301347_1.html), Supreme Court | The money of about 42,000 buyers went to other companies and private use | RERA registration cancelled. A state company finished the homes | A RERA number can be withdrawn, so it is checked again, not only once. Never hold a buyer's money |
+| 2019 | [Amrapali](https://www.business-standard.com/article/pti-stories/sc-cancels-amrapali-group-registration-under-rera-directs-nbcc-to-complete-projects-119072301347_1.html), Supreme Court | The money of about 42,000 buyers went to other companies and private use | RERA registration cancelled. A state company finished the homes | A RERA number can be withdrawn, so it is looked up again every 90 days. Never hold a buyer's money |
 | 2017 to now | [Unitech](https://www.pressreader.com/india/hindustan-times-st-mumbai/20200121/282226602683329) | About ₹5,000 crore of buyers was not used for their homes | The government replaced the board in January 2020 | The same |
 | 2021 | [Supertech twin towers](https://www.businesstoday.in/latest/top-story/story/sc-orders-demolition-of-40-storey-twin-towers-of-supertechs-emerald-court-in-noida-305565-2021-08-31), Supreme Court | Two towers were built on land that the first plan kept open, with help from officials | Pulled down in August 2022. Buyers got their money back with 12% interest | An approval can be wrong. The page says "paper seen", never "legal" |
-| 2026 | [Mahaganpati Developers, Raipur](https://bccnews24.com/raipur-strict-action-by-cgrera-mahaganpati-developers-fined-%E2%82%B98-lakh-for-selling-plots-without-rera-registration/), and [Balaji Builders, Bhilai](https://dispatchnews.in/balaji-builders-penalized-%E2%82%B920-lakh-for-selling-unregistered-plots/), CG-RERA | Plots were sold without registration | Fines of ₹8 lakh and ₹20 lakh | The most likely trouble in our own city. See section 6 |
-| 2026 | [Refund for a plot buyer](https://lawnotify.in/chhattisgarh-rera-directs-refund-to-plot-buyer-says-builder-cannot-enforce-unfair-deduction-beyond-supreme-court-norm/) and [₹51.97 lakh after ten years](https://lawnotify.in/chhattisgarh-rera-orders-refund-of-%E2%82%B951-97-lakh-with-interest-to-homebuyer-after-10-year-delay/), CG-RERA | A 25% deduction for cancelling, and a flat that never came | At most 10% may be kept. Money back with interest | The page of a project tells buyers to ask in writing what is kept on cancelling |
+| 2026 | [Mahaganpati Developers, Raipur](https://bccnews24.com/raipur-strict-action-by-cgrera-mahaganpati-developers-fined-%E2%82%B98-lakh-for-selling-plots-without-rera-registration/), and [Balaji Builders, Bhilai](https://dispatchnews.in/balaji-builders-penalized-%E2%82%B920-lakh-for-selling-unregistered-plots/), CG-RERA | Plots were sold without registration | Fines of ₹8 lakh and ₹20 lakh | The most likely trouble in our own city. See lesson 2 |
+| 2026 | [Refund for a plot buyer](https://lawnotify.in/chhattisgarh-rera-directs-refund-to-plot-buyer-says-builder-cannot-enforce-unfair-deduction-beyond-supreme-court-norm/) and [₹51.97 lakh after ten years](https://lawnotify.in/chhattisgarh-rera-orders-refund-of-%E2%82%B951-97-lakh-with-interest-to-homebuyer-after-10-year-delay/), CG-RERA | A 25% deduction for cancelling, and a flat that never came | At most 10% may be kept. Money back with interest | The page of a project tells buyers to ask in writing what is kept on cancelling. The 10% is not quoted there: it is one decision and not a general rule |
 
 ## 4. How property disputes begin
 
@@ -74,15 +74,7 @@ No confirmed data leak of a large Indian property portal was found.
 - **The site.** The word agent covers whoever introduces buyers and sellers "through any medium" for a fee. The site takes a fee for a listing, not for a deal, but its staff also answer enquiries and arrange visits.
   **Choice:** the business registers as an agent with CG-RERA before the first project is shown for a fee. It costs little beside the risk. The lawyer confirms the form and whether resale alone would need it.
 
-## 6. Built because of these cases
-
-1. **Many plots side by side.** A layout over 500 square metres or eight plots needs RERA registration. Five small plots within 300 metres and a year, with one parent khasra or one seller, office or owner, wait for a reviewer. Nobody is banned for it.
-2. **Four questions about ownership** for a sale: do all owners agree, has an owner died, is there a loan, is there a case or dispute. Buyers see the answers with their date, as the words of the seller. A loan is only shown. The other answers, also "I do not know", go to a reviewer first.
-3. **RERA numbers looked up again** every 90 days while listings rest on them.
-4. **Plainer words for buyers:** only a registered deed makes an owner. For rent, the deposit and the state of the home are written down. For a project, what the builder keeps on cancelling is asked in writing. The 10% of the order in section 3 is not quoted, because it is one decision and not a general rule.
-5. **The yearly check for dark patterns** with its [public page](legal/fair-design.md). It is a draft until the lawyer has read it and a person signs the certificate.
-
-## 7. Abroad
+## 6. Abroad
 
 | Year | Case | What happened | For us |
 | --- | --- | --- | --- |

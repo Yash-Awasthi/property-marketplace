@@ -4,6 +4,7 @@
   "type": "module",
   "scripts": {
     "dev": "node src/dev.ts",
+    "demo": "node src/dev.ts --built --show",
     "db": "node src/dev-db.ts",
     "api": "node src/api.ts",
     "worker": "node src/worker.ts",

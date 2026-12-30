@@ -1,6 +1,6 @@
 # The site today: roles, pages and options
 
-What is built now, read from the code on 30 December 2026. What is planned is in [the future plans](future-plans.md) and is not mixed in here. Section 13 names what is missing or switched off.
+What is built now. What is left to do is in [the future plans](future-plans.md). Section 13 names what is switched off.
 
 The lists of menus, pages, tabs, staff pages, checks and switches are compared with the code by `node scripts/check-docs.mjs`, which is part of `pnpm check`. The other sections are written by hand. Numbers come from `apps/server/src/settings.ts`.
 
@@ -490,7 +490,7 @@ The settings of the server hold these. An administrator can also turn the advert
 | `maskedAadhaar` | Off in production | Accepts Aadhaar cards with covered numbers, until a lawyer has answered only for trying out |
 | `calls` | On | Calls in the browser |
 | `exactPin` | On | Shows the exact place. Off: every page shows the centre of the locality |
-| `pgForWhom` | On | Say and filter whether a PG is for women, for men or for everyone. Off until the lawyer agrees |
+| `pgForWhom` | On | Say and filter whether a PG is for women, for men or for everyone. The lawyer has still to confirm it |
 | `capture` | On | The first three listings of a seller, all land and flagged listings need photos made on the spot. Staff can ask also when it is off |
 | `holdMessages` | On | Chat messages with contacts, or that lead to a deal outside the site, are not delivered. Off: they arrive with a warning |
 | `messageModel` | Off | A language model reads what the fixed rules let through. Off until its supplier is settled. It needs `MESSAGE_MODEL_KEY` |
@@ -518,12 +518,11 @@ The settings of the server hold these. An administrator can also turn the advert
 
 <!-- end of list -->
 
-## 13. Not there today
+## 13. Switched off today
 
-- **Off until a supplier or decision:** payment, automatic identity checks, RERA registers, official land records, registered prices, travel time, calls to ordinary phones. Until then staff do the checks by hand, and the rest is not shown.
-- **Built, but not what the plan needs:** the rules of the first state ask for both a video call and a visit by staff for land. The rules can also ask for one of them, or only when a reviewer or an open signal asks for it.
-- **Not built:** payments that renew by themselves, a picture with feedback.
-- **Not done:** the usability test of section 16, the lawyer's review of state rules and legal texts, and any run on a hosted server.
+Payment, adverts, automatic identity checks, RERA registers, official land records, registered prices, travel time, calls to ordinary phones, the language model for chat, and the map without a key. Staff do these checks by hand, and the rest is not shown. [The architecture](04-architecture.md#16-what-waits-for-somebody-outside) says what each one waits for, and [suppliers](20-data-suppliers.md) how to switch it on.
+
+Rules of a state and legal texts are not reviewed by a lawyer yet.
 
 ## 14. Main journeys
 

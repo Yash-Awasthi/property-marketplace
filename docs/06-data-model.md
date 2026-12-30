@@ -1,6 +1,6 @@
 # Data model
 
-Status: draft 2, 24 December 2026. The schema is in [001_core.sql](../database/001_core.sql), [002_full_product.sql](../database/002_full_product.sql) [003_access.sql](../database/003_access.sql) and the numbered files after them. The rule tests are in [database/tests](../database/tests/).
+The schema is made by the numbered files in [database](../database/), and [database/tests](../database/tests/) holds a test for the rules of each. The table list is compared with the code by `node scripts/check-docs.mjs`.
 
 ## 1. Tables
 
@@ -171,17 +171,3 @@ These need more than one row or an outside fact, so the server checks them insid
 | `notification.attempts`, `next_try_at` | A failed notice is tried again up to five times |
 
 A file sent in a chat is a document of kind `chat`. A row rule lets the other member read it only when a message from the file's owner names it.
-
-## 5. Test results on 24 December 2026
-
-Run on PostgreSQL 18 in temporary local containers.
-
-| Test                                                                | Result                                                            |
-| ------------------------------------------------------------------- | ----------------------------------------------------------------- |
-| Core rules                                                          | 22 of 22 passed                                                   |
-| Added product rules                                                 | 16 of 16 passed                                                   |
-| Sign-in, history and private access rules                           | 19 of 19 passed                                                   |
-| Crash during writes, using a smaller trial version of the design    | 80,443 confirmed writes, none lost and no duplicates              |
-| Map and price search, 300,000 properties, 20 people at once, laptop | 95% within 19 ms, 99% within 24 ms, about 1,350 searches a second |
-
-The speed test used invented, evenly spread properties and had no text search, network, photos or other traffic. The crash test should be repeated on the final schema once the server code exists.

@@ -284,3 +284,20 @@ test("near me asks only after the tap, rounds the position and survives a refusa
   await expect(other.getByLabel("Bedrooms")).toHaveValue("2");
   await refused.close();
 });
+
+test("pictures leave room for the words of a result on a small laptop", async ({ page, isMobile }) => {
+  test.skip(isMobile, "a phone puts the words below");
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await page.goto("/en/search?intent=buy");
+  const card = page.locator("article a", { has: page.locator("img") }).first();
+  const [picture, words] = await Promise.all([
+    card.locator("> div").first().boundingBox(),
+    card.locator("> div").last().boundingBox(),
+  ]);
+  expect(picture!.x + picture!.width).toBeLessThanOrEqual(words!.x + 1);
+  const [field, find] = await Promise.all([
+    page.locator("#search-q").boundingBox(),
+    page.getByRole("button", { name: "Find", exact: true }).boundingBox(),
+  ]);
+  expect(Math.abs(field!.y - find!.y)).toBeLessThan(10);
+});

@@ -345,6 +345,34 @@ async function addSeats(client: pg.Client) {
   }
 }
 
+/** Drawings in the sizes that the site shows, as the worker makes them from photos. */
+export async function addPictures(client: pg.Client, filesDir: string, offerId: string, index: number, type: string) {
+  const made = await Promise.all(
+    Array.from({ length: DRAWINGS_EACH }, async (_, view) => {
+      const id = crypto.randomUUID();
+      const picture = drawing(index, view, type);
+      const folder = join(filesDir, "public", id);
+      await mkdir(folder, { recursive: true });
+      const variants = await Promise.all(
+        [480, 960, 1200].map(async (width) => {
+          await sharp(picture)
+            .resize(width)
+            .webp({ effort: 1 })
+            .toFile(join(folder, `${width}.webp`));
+          return { width, height: (width * 3) / 4, url: `/v1/files/${id}/${width}.webp` };
+        }),
+      );
+      return { id, variants: JSON.stringify(variants), view, hash: sha256(picture) };
+    }),
+  );
+  for (const { id, variants, view, hash } of made) {
+    await client.query(
+      "insert into media (id, offer_id, kind, state, variants, position, sha256, label) values ($1, $2, 'photo', 'ready', $3, $4, $5, $6)",
+      [id, offerId, variants, view, hash, typed("Demonstration drawing")],
+    );
+  }
+}
+
 export async function addDemo(ownerUrl: string, filesDir: string): Promise<void> {
   const client = new pg.Client({ connectionString: ownerUrl });
   await client.connect();
@@ -486,23 +514,7 @@ export async function addDemo(ownerUrl: string, filesDir: string): Promise<void>
             [offerId, ids.reviewer, latitude, longitude],
           );
         }
-        for (let view = 0; view < DRAWINGS_EACH; view++) {
-          const mediaId = crypto.randomUUID();
-          const picture = drawing(index, view, sample.type);
-          const variants: { width: number; height: number; url: string }[] = [];
-          await mkdir(join(filesDir, "public", mediaId), { recursive: true });
-          for (const width of [480, 960, 1200]) {
-            await sharp(picture)
-              .resize(width)
-              .webp({ effort: 1 })
-              .toFile(join(filesDir, "public", mediaId, `${width}.webp`));
-            variants.push({ width, height: (width * 3) / 4, url: `/v1/files/${mediaId}/${width}.webp` });
-          }
-          await client.query(
-            "insert into media (id, offer_id, kind, state, variants, position, sha256, label) values ($1, $2, 'photo', 'ready', $3, $4, $5, $6)",
-            [mediaId, offerId, JSON.stringify(variants), view, sha256(picture), typed("Demonstration drawing")],
-          );
-        }
+        await addPictures(client, filesDir, offerId, index, sample.type);
       }
     }
     // One under dispute, to show what buyers then see.

@@ -1,8 +1,8 @@
 # Requirements: property, offers, location, media and rent
 
-Status: draft 1, 24 December 2026. Covers the parts changed by the decisions on scope. Accounts, search, chat, trust and staff are in [05-platform-requirements.md](05-platform-requirements.md).
+The rules that the product keeps. Accounts, search, chat, trust and staff are in [05-platform-requirements.md](05-platform-requirements.md).
 
-Numbers marked (start) are first guesses to tune during the pilot. They must be settings, not fixed in code.
+Numbers marked (start) are first guesses to tune during the pilot. They are settings, not fixed in code.
 
 ## 1. Main idea
 
@@ -16,6 +16,33 @@ A **property** is the real place. It exists once. An **offer** is one seller's p
 | Match decision | Which properties were compared, the result, who decided and why                                             |
 
 A property may have sale and rent offers together. One seller may have at most one live sale offer and one live rent offer on the same property.
+
+What makes the site different from the large portals: one page for each real property with all its sellers, an owner who controls who may sell, an enquiry that goes to one chosen seller, phone numbers that are never shown, and paid places that are labelled.
+
+### Decisions
+
+Made by the owner in December 2026.
+
+| Subject | Decision |
+| --- | --- |
+| Where | Raipur first, then Chhattisgarh, then India, with the same features everywhere |
+| Income | A monthly fee for each listing, sponsored places and local adverts. No commission |
+| Start of the fee | When the client turns it on. Free until then |
+| First price | ₹199 a month for the first listing, down to ₹100 from the 51st, ₹100 more when sponsored, plus GST |
+| Contacts | Those of sellers and buyers are never shown. A local advertiser chooses what a click opens, also a phone number |
+| Exact place | Every listing shows it. Flat numbers stay private |
+| Brokers | Allowed with the owner's consent. They state what they ask of the buyer. An owner's listing has no brokerage |
+| Enquiries | Owners are helped by staff when they ask or do not answer. Brokers handle their own |
+| Approval | By hand for each broker and advert, and for each listing until the seller is verified |
+| Verified seller | Three confirmed deals. The mark goes when a report is upheld |
+| Land | A live video call. A visit only when a reviewer asks for one, because it is costly |
+| PG | May say that it is for women or for men. An operator with a lease that allows a PG may offer it |
+| Local adverts | Not accepted: anyone who offers property or finds buyers, lawyers, loans, alcohol, tobacco, gambling and medicine. The free list of lawyers and surveyors cannot be bought |
+| Map | Mappls. Google is the second choice, because it costs money |
+| Payment company | Razorpay |
+| Chat | Fixed rules, and a language model for chat only |
+| Administrators | Yash first, Swastik second |
+| Never | One enquiry sold to many brokers, repeated sales calls, anything copied from other portals |
 
 ## 2. Required to publish
 
@@ -171,9 +198,3 @@ There are no mobile apps, so these limits must be designed for:
 - Calls inside a browser ring reliably only while the site is open. Calls are therefore agreed in chat or scheduled, and a missed call sends a message.
 - Notifications use SMS, email and browser push. Browser push on iPhone needs the site added to the home screen.
 - The site must work well on a mid-range phone and a slow connection, in Hindi and English.
-
-## 10. Open points
-
-1. Lawyer: farmland buyers, tribal land process, and the meaning of the 5 decimal rule inside city limits.
-2. Which map provider locates local addresses best. Test 200 real addresses before choosing.
-3. Whether owners of occupied homes accept an exact public pin. Ask in interviews.

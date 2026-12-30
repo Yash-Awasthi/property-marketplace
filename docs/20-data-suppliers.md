@@ -1,6 +1,25 @@
-# Switching on suppliers of data
+# Switching on suppliers
 
 Each is off in `settings.ts`, and there is no contract with any supplier. An adapter is added where the file named below builds its `supplierSlot`, and is named in the environment variable. Production refuses the stand-in and an unknown name. With the switch on and no adapter named, the feature is off.
+
+## Identity supplier
+
+Needed before `SWITCHES="identitySupplier=on"`:
+
+1. A contract with a licensed supplier, with the place of processing.
+2. An adapter for it: the `IdentitySupplier` interface of `identity-supplier.ts`, registered in `ADAPTERS` and named in `IDENTITY_SUPPLIER`. It verifies that a callback is from the supplier. Its keys go with the other secrets.
+3. A reference in its answer that is the same for the same person and is not an identity number. Without it, several accounts of one person are not seen.
+4. The consent text from a lawyer, in English and Hindi, in place of the placeholder, with a new version and `placeholder: false`. The lawyer also checks the explanation on the account page, which names what is sent and kept.
+5. The address `/v1/identity-supplier/callback` given to the supplier.
+6. A way for reviewers to look up a sampled pass at the supplier by its reference. The site keeps no name, number or picture from it.
+
+The program does not start in production with the stand-in, with an unknown adapter, or with the switch on while the consent is a placeholder. With the switch on and no adapter named, everything goes to people.
+
+Watch after switching on: the share of checks that need no reviewer (aim: 70 of 100), wrong passes among the sampled ones (aim: none), and the lines `identity supplier: down`, `slow` or `wrong` in the log. The way back is `identitySupplier=off`. Risky cases that are already open still need two reviewers.
+
+## State registers
+
+Needed before `SWITCHES="registers=on"`: permission for each register, an adapter (`StateRegister` in `rera-register.ts`, added with `useRegister`), and `registerLook: true` in the rules of that state. No state has it now. What was seen is kept one year and shown to the reviewer. It decides nothing by itself. Nothing reads a website.
 
 ## Land records
 
@@ -30,9 +49,9 @@ The requests follow Meta's published format and were tried against a stand-in on
 
 ## Payments
 
-Payments, invoices and refunds, switched off. payment-company.ts is the one place that talks to a payment company: payment page, state of a payment, refund, list of a day, and the message signed on the bytes as they came. The adapter for Razorpay (payment-razorpay.ts) uses its payment links and was written from its public documentation. It was tested against a copy of their answers, not yet with their test keys. There is also a stand-in, which production refuses.
+`payment-company.ts` is the one place that talks to a payment company: payment page, state of a payment, refund, list of a day, and the message signed on the bytes as they came. The adapter for Razorpay (`payment-razorpay.ts`) uses its payment links and was written from its public documentation. It was tested against a copy of their answers, not yet with their test keys. There is also a stand-in, which production refuses.
 
-To switch on with Razorpay: PAYMENT_COMPANY=razorpay, RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET, PAYMENT_SECRET (the secret of the webhook), TAX_NUMBER, TAX_ADDRESS and SWITCHES=payments=on. The webhook address is `/v1/payments/notices` with the events payment_link.paid, refund.processed and refund.failed. Try it with test keys first: pay, pay twice, refund. Then set prices and the first day under Fee for listings, or switch adverts on.
+To switch on with Razorpay: `PAYMENT_COMPANY=razorpay`, `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `PAYMENT_SECRET` (the secret of the webhook), `TAX_NUMBER`, `TAX_ADDRESS` and `SWITCHES=payments=on`. The webhook address is `/v1/payments/notices` with the events `payment_link.paid`, `refund.processed` and `refund.failed`. Try it with test keys first: pay, pay twice, refund. Then set prices and the first day under Fee for listings, or switch adverts on.
 
 A plan begins when it is paid. A payment whose message is lost is asked for, a second payment of the same order goes back, and an order cancelled before the money came is paid back. A refused advert is paid back, an ended one what it did not use. A plan that is paid back in full ends at once, by staff or for a missed promise, and an advert whose listing is no longer live is not taken: money already under way goes back. Refunds are sent every five minutes, also with the switch off; after five refusals an admin decides under Money. Each day the list of the company is laid beside ours.
 
@@ -40,8 +59,8 @@ Invoices and credit notes have numbers without gaps, one row for the tax year (i
 
 ## Calls to ordinary phones
 
-Calls to ordinary phones, switched off. In a chat where calls are allowed, a button rings the phone of the caller and then that of the other. The supplier shows both a number of its own, lent for this call. Our answers and logs hold no number, and nothing is recorded. The worker gives the call to the supplier within five seconds, because the web server may not read a number.
+In a chat where calls are allowed, a button rings the phone of the caller and then that of the other. The supplier shows both a number of its own, lent for this call. Our answers and logs hold no number, and nothing is recorded. The worker gives the call to the supplier within five seconds, because the web server may not read a number.
 
 The rules are those of the other calls: permission, block, identity, quiet hours. The clock looks at each call every five seconds, so a block ends it within that time, and asks for the lent number back until the supplier confirms. A call ends after 15 minutes. One person may make 10 calls a day, all together 300 (settings.ts), because each one costs money.
 
-To switch on: an adapter in phone-calls.ts, PHONE_CALL_SUPPLIER and SWITCHES=phoneCalls=on. The contract has to say that the supplier does not record and how long it keeps both numbers.
+To switch on: an adapter in `phone-calls.ts`, `PHONE_CALL_SUPPLIER` and `SWITCHES=phoneCalls=on`. The contract has to say that the supplier does not record and how long it keeps both numbers.
