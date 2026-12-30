@@ -2,6 +2,7 @@
 import { Facets } from "@/app/[lang]/search/facets";
 import {
   Count,
+  DistanceNote,
   Held,
   LastNote,
   MainFields,
@@ -27,9 +28,19 @@ const { lang = "" } = Astro.params;
 if (!isLanguage(lang)) return new Response(null, { status: 404 });
 const t = pick(lang);
 const raw = queryOf(Astro.url);
-const shown = await searchOf(raw, lang, reader(Astro, lang));
+const shown = await searchOf(raw, lang, reader(Astro, lang), Astro.cookies.get("city")?.value);
 if (typeof shown === "string") return Astro.redirect(shown, 307);
 const { chosen, faults, address, reply, filters, after, rent, center, summary, filterNames } = shown;
+// The next search starts in the same city.
+if (shown.city && shown.cityFromAddress) {
+  Astro.cookies.set("city", shown.city.id, {
+    path: "/",
+    maxAge: 31_536_000,
+    sameSite: "lax",
+    httpOnly: true,
+    secure: Astro.url.protocol === "https:",
+  });
+}
 const { unfielded, facets, chips, without, panelFault } = shown;
 const refused = Object.keys(unfielded).filter((key) => faults[key]);
 ---
@@ -77,6 +88,7 @@ const refused = Object.keys(unfielded).filter((key) => faults[key]);
   ))}
 
   <PlaceNotes shown={shown} />
+  <DistanceNote shown={shown} />
   {reply === undefined && <NoAnswer shown={shown} />}
 
   {reply && (

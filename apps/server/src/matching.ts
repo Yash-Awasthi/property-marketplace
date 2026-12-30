@@ -102,6 +102,8 @@ export const propertyInput = z
     /** The district the person has in mind, compared with that of the chosen place. */
     district: short.optional(),
     projectName: z.string().trim().min(1).max(120).optional(),
+    /** Colony, society or sector, as the seller calls it. */
+    areaName: z.string().trim().min(2).max(80).optional(),
     longitude: point.def.items[0],
     latitude: point.def.items[1],
     locationFrom: z.enum(["map", "device"]),
@@ -513,19 +515,33 @@ async function refuseFarProject(
   }
 }
 
-/** Not a state, a district, or a city with localities: one property would then have two keys. */
-export const holdsProperties = sql<boolean>`(locality.kind = 'locality' or (locality.kind = 'city'
-  and not exists (select 1 from locality inner_place where inner_place.parent_id = locality.id)))`;
+/** What a seller may choose. Not a state or a district, which say too little. */
+export const holdsProperties = sql<boolean>`(locality.kind in ('locality', 'city') and locality.merged_into is null)`;
 
-export async function findListingPlace(trx: Trx, id: string): Promise<Place> {
-  const place = await trx
+/**
+ * The place a new property is saved in. A city or a learned area stands for the official place nearest to the pin,
+ * whose code goes into the keys of the property: chosen by two people in two ways, one property still has one key.
+ */
+export async function findListingPlace(
+  trx: Trx,
+  id: string,
+  at: { longitude: number; latitude: number },
+): Promise<Place & { areaName?: string }> {
+  const chosen = await trx
     .selectFrom("locality")
     .where("id", "=", id)
     .where(holdsProperties)
-    .select("id")
+    .select(["kind", "learned", "parentId", "nameEn"])
     .executeTakeFirst();
-  if (!place) throw wrong("localityId", "place", "Choose a locality or a village");
-  return findPlace(trx, id);
+  if (!chosen) throw wrong("localityId", "place", "Choose a city, a locality or a village");
+  const place = await findPlace(trx, id);
+  if (chosen.kind === "locality" && !chosen.learned) return place;
+  const town = chosen.learned ? chosen.parentId! : id;
+  const { rows } = await sql<{ id: string; officialCode: string }>`
+    select id, official_code from locality
+    where (parent_id = ${town} and kind = 'locality' and not learned and merged_into is null) or id = ${town}
+    order by id = ${town}, point(longitude, latitude) <-> point(${at.longitude}, ${at.latitude}) limit 1`.execute(trx);
+  return { ...place, ...rows[0]!, ...(chosen.learned && { areaName: chosen.nameEn }) };
 }
 
 export async function findPlace(trx: Trx, id: string): Promise<Place> {
@@ -578,6 +594,7 @@ export const columnsOf = (input: PropertyInput, accountId: string) => ({
   areaSqft: sqft(input.area),
   bedrooms: input.bedrooms ?? null,
   projectName: input.projectName ?? null,
+  ...(input.areaName && { areaName: input.areaName }),
   details: JSON.stringify({ ...input.details, area: input.area, identity: input.identity, addedBy: accountId }),
   boundary: input.boundary ? polygonText(input.boundary) : null,
   boundaryGeojson: input.boundary
@@ -589,7 +606,7 @@ export const columnsOf = (input: PropertyInput, accountId: string) => ({
 /** Finds the property these details describe, or creates it. Safe when two people submit at once. */
 export const joinOrCreate = bySystem(joinOrAdd);
 async function joinOrAdd(trx: Trx, person: Person, input: PropertyInput, different: boolean) {
-  const place = await findListingPlace(trx, input.localityId);
+  const place = await findListingPlace(trx, input.localityId, input);
   await refuseWrongPlace(trx, place, input, "property.");
   const keys = identityKeys(input, place);
   // One order for everyone, so two submissions cannot wait for each other.
@@ -607,7 +624,7 @@ async function joinOrAdd(trx: Trx, person: Person, input: PropertyInput, differe
       type: input.type,
       stateCode: place.stateCode,
       localityId: place.id,
-      ...columnsOf(input, person.id),
+      ...columnsOf({ ...input, areaName: input.areaName ?? place.areaName }, person.id),
       projectId: input.projectId || null,
     })
     .returning("id")

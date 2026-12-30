@@ -55,6 +55,13 @@ export const settings = {
   saleUndoDays: 30,
   /** So many sales that the owner denied make a case for a reviewer. */
   falseSales: 3,
+  /**
+   * Areas learned from typed names: so many different sellers make one, names within `joinKm` are one area, and a name
+   * further than `farKm` from its area goes to a reviewer.
+   */
+  areas: { sellers: 3, joinKm: 2, farKm: 3, leastKm: 0.5, mostKm: 5 },
+  /** Days that sentences the search did not understand are kept. */
+  searchMissDays: 90,
   visits: { objectHours: 72, proposalsPerDay: 10, doorNumberDays: 30 },
   /** Metres between the phone of the staff member and the pin. */
   siteVisitMetres: { land: 200, building: 50 },

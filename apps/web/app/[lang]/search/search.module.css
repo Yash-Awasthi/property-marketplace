@@ -6,6 +6,21 @@
   background: var(--sky);
 }
 
+.city {
+  flex: 0 1 11rem;
+}
+
+.distance {
+  margin: 8px 0;
+}
+
+.distance input[type="range"] {
+  flex: 1 1 9rem;
+  max-width: 20rem;
+  min-height: 44px;
+  accent-color: var(--pond);
+}
+
 .toggle {
   position: relative;
   display: none;

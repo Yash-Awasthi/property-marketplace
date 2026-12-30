@@ -36,6 +36,7 @@ export const COLUMNS: Column[] = [
   column("area", "Area", "क्षेत्रफल", "property.area.value", "number"),
   column("area_unit", "Area unit", "क्षेत्रफल की इकाई", "property.area.unit"),
   column("bedrooms", "Bedrooms", "शयन कक्ष", "property.bedrooms", "number"),
+  column("area_name", "Colony or society", "कॉलोनी या सोसाइटी", "property.areaName"),
   column("project_name", "Project name", "प्रोजेक्ट का नाम", "property.projectName"),
   column("project", "Project of the flat", "फ़्लैट का प्रोजेक्ट", "property.projectId"),
   known("ulpin", "ULPIN", "यूएलपिन", "ulpin"),

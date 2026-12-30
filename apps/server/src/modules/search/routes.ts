@@ -1,9 +1,11 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
+import { asSystem } from "../../acting.ts";
 import { type Db, type RawBuilder, sql } from "../../db.ts";
 import { AppError } from "../../errors.ts";
 import { filtersOff, settings } from "../../settings.ts";
 import { advertFor } from "../commerce.ts";
+import { placesOf } from "../places.ts";
 import { facetCounts } from "./facets.ts";
 import { and, conditions, FACETS, type Filters, filters, number, source } from "./filters.ts";
 import { count, search } from "./query.ts";
@@ -61,6 +63,20 @@ function squareSize(zoom: number, { box, shape }: Filters) {
   return size;
 }
 
+/** Kept so that the rules can be improved: without the person, and without numbers that could be a phone. */
+async function noteMiss(db: Db, said: string, rest: string, city: string | undefined) {
+  const clean = (text: string) =>
+    text
+      .replace(/\p{N}[\p{N}\s-]{5,}\p{N}/gu, "#")
+      .replace(/\S+@\S+/g, "#")
+      .toLowerCase();
+  await asSystem(() =>
+    sql`insert into search_miss (said, rest, city_id)
+      values (${clean(said)}, ${clean(rest)}, (select id from locality where id = ${city ?? null}))
+      on conflict (day, said) do update set times = search_miss.times + 1`.execute(db),
+  );
+}
+
 export function routes(app: FastifyInstance) {
   const { db } = app;
   const most = settings.searchMost;
@@ -103,8 +119,17 @@ export function routes(app: FastifyInstance) {
 
   /** How a search written in words is understood, as filters that the caller then sends. */
   app.get("/search/words", { config: { reads: "search" } }, async (request) => {
-    const { q } = z.strictObject({ q: z.string().trim().max(200) }).parse(request.query);
-    return { filters: await understand(q, findNamed(db)) };
+    const { q, city } = z
+      .strictObject({ q: z.string().trim().max(200), city: z.uuid().optional() })
+      .parse(request.query);
+    const said = await understand(q, findNamed(db), city);
+    if (said.filters.words) await noteMiss(db, q, said.filters.words, city);
+    const places = await placesOf(db, [...new Set(said.choices.flatMap((choice) => choice.places))]);
+    const choices = said.choices.map((choice) => ({
+      ...choice,
+      places: choice.places.flatMap((id) => places.get(id) ?? []),
+    }));
+    return { ...said, choices };
   });
 
   app.get("/search/map", async (request) => {

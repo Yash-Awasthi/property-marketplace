@@ -124,7 +124,7 @@ export async function checkLine(trx: Trx, accountId: string, line: Line, seen: S
   const input = propertyInput.safeParse(property);
   if (!input.success) return problems;
   try {
-    const place = await findListingPlace(trx, id);
+    const place = await findListingPlace(trx, id, input.data);
     await refuseWrongPlace(trx, place, input.data, "property.");
     const intent = String(line.facts.intent);
     const { identity } = input.data;

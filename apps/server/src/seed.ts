@@ -229,6 +229,13 @@ export async function seed(ownerUrl: string, openForDevelopment: boolean): Promi
     await client.query("begin");
     const ids = new Map<string, string>();
     for (const place of startingPlaces()) await addPlace(client, place, ids);
+    // Who searches in Raipur also means these.
+    await client.query(
+      `insert into city_around (city_id, place_id)
+       select c.id, p.id from locality c, locality p where c.kind = 'city' and c.name_en = 'Raipur' and c.state_code = 'CG'
+         and p.state_code = 'CG' and p.name_en = any($1) and p.parent_id is distinct from c.id on conflict do nothing`,
+      [["Birgaon", "Nava Raipur", "Mana", "Mandir Hasaud"]],
+    );
     for (const [kind, english, hindi, latitude, longitude] of PLACES) {
       await client.query(
         `insert into place (kind, name_en, name_hi, latitude, longitude, source)

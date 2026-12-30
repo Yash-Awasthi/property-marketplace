@@ -60,6 +60,7 @@ function asInput(row: Property): Record<string, unknown> {
     area: details.area ?? { value: Number(row.areaSqft), unit: "sqft" },
     ...(row.bedrooms !== null && { bedrooms: row.bedrooms }),
     ...(row.projectName && { projectName: row.projectName }),
+    ...(row.areaName && { areaName: row.areaName }),
     ...(boundary && { boundary: boundary.coordinates[0]!.slice(0, -1) }),
     details: Object.fromEntries(Object.entries(details).filter(([key]) => key in propertyFacts.shape)),
     identity: details.identity ?? {},

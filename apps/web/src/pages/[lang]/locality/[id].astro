@@ -10,8 +10,9 @@ import Layout from "~/Layout.astro";
 const { lang = "", id = "" } = Astro.params;
 if (!isLanguage(lang)) return new Response(null, { status: 404 });
 const get = reader(Astro, lang);
-const place = await get<Place>(`/localities/${encodeURIComponent(id)}`).catch(missing);
+const place = await get<Place & { movedTo?: string }>(`/localities/${encodeURIComponent(id)}`).catch(missing);
 if (!place) return new Response(null, { status: 404 });
+if (place.movedTo) return Astro.redirect(`/${lang}/locality/${place.movedTo}`, 301);
 const [prices, pages, reviews] = await Promise.all([
   get<Prices>(`/localities/${place.id}/prices`).catch(none),
   // Any one type and intent gives the list of all of them that have a page.

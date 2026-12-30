@@ -34,10 +34,26 @@ export type Understood = Partial<
     | "locality"
     | "near"
     | "within"
+    | "around"
     | "words",
     string
   >
 >;
+
+/** A name that says too little: it is only in other cities, or there are several of it. The person picks. */
+export interface Choice {
+  name: string;
+  /** False: none of them lies in the city of the person. */
+  here: boolean;
+  places: string[];
+}
+
+export interface Said {
+  filters: Understood;
+  choices: Choice[];
+  /** "Near me". The browser asks for the position, so the server never learns it from here. */
+  nearMe: boolean;
+}
 
 /** Kilometres around a landmark. */
 const NEAR_KM = 3;
@@ -116,6 +132,9 @@ const BETWEEN_AFTER = phrases("के_बीच के_बिच ke_beech ke_bic
 
 const RENT = phrases(
   "for_rent on_rent rent rental rentals lease per_month a_month every_month month monthly bhada bhade भाड़ा भाड़े kiraya kiraye kiraaye किराया किराए किराये किराय प्रति_माह प्रति_महीना हर_महीने महीना महीने mahina mahine per_mahina har_mahine",
+);
+const NEAR_ME = phrases(
+  "near_me near_by_me nearby_me around_me close_to_me next_to_me near_my_location mere_paas mere_pas mere_aas_paas mere_aaspaas mere_nazdik mere_karib मेरे_पास मेरे_आसपास मेरे_आस_पास मेरे_नज़दीक मेरे_नजदीक मेरे_करीब",
 );
 const SALE = phrases(
   "for_sale sale buy buying purchase resale kharid kharidna kharidne bikri bikau खरीद खरीदना खरीदनी खरीदने खरीदें खरीदनी_है बिक्री बिकाऊ",
@@ -424,7 +443,7 @@ function takeAll(all: Token[], list: string[][]): boolean {
 const RANK = { city: 0, locality: 1, district: 2, state: 3, landmark: 4 };
 
 /** Finds the names of places in what is left: longer names first, and exact names before those that only sound so. */
-async function places(all: Token[], found: Understood, find: Find) {
+async function places(all: Token[], found: Understood, find: Find, city: string | undefined): Promise<Choice[]> {
   const spans: { from: number; to: number; name: string }[] = [];
   for (let length = NAME_WORDS; length >= 1; length--) {
     for (let from = 0; from + length <= all.length; from++) {
@@ -443,13 +462,14 @@ async function places(all: Token[], found: Understood, find: Find) {
       spans.push({ from, to: from + length, name: part.map((token) => token.text).join(" ") });
     }
   }
-  if (!spans.length) return;
+  if (!spans.length) return [];
   const sounds = spans.flatMap((span) => soundsOf(span.name)).filter((sound) => sound.length > 2);
   const named = await find(
     spans.map((span) => span.name),
     sounds,
   );
   const chosen: Named[][] = [];
+  const spoken = new Map<Named[], string>();
   for (const exact of [true, false]) {
     for (const span of spans) {
       if (all.slice(span.from, span.to).some((token) => token.used)) continue;
@@ -462,7 +482,9 @@ async function places(all: Token[], found: Understood, find: Find) {
       if (!hits.length) continue;
       const best = Math.min(...hits.map((place) => RANK[place.kind]));
       const same = new Map(hits.filter((place) => RANK[place.kind] === best).map((place) => [place.id, place]));
-      chosen.push([...same.values()]);
+      const group = [...same.values()];
+      spoken.set(group, span.name);
+      chosen.push(group);
       use(all, span.from, span.to);
     }
   }
@@ -471,25 +493,40 @@ async function places(all: Token[], found: Understood, find: Find) {
     found.near = `${landmark.longitude},${landmark.latitude}`;
     found.within = String(NEAR_KM);
   }
-  const groups = chosen
-    .map((group) => group.filter((place) => place.kind !== "landmark"))
-    .filter((group) => group.length);
+  const groups = chosen.filter((group) => group[0]!.kind !== "landmark");
   const ids = new Set(groups.flat().map((place) => place.id));
   // Of places with one name, those inside another place that was named: "Shankar Nagar Bhilai".
+  const choices: Choice[] = [];
   const narrowed = groups.flatMap((group) => {
     const inside = group.filter((place) => place.above.some((id) => ids.has(id)));
-    return inside.length ? inside : group;
+    // Without a word about where, a name belongs to the city of the person. A city or a district is a word about where.
+    const small = group[0]!.kind === "locality";
+    const here = city && small && !inside.length ? group.filter((p) => p.id === city || p.above.includes(city)) : [];
+    const meant = inside.length ? inside : here;
+    const name = spoken.get(group)!;
+    if (meant.length === 1 || !small) return meant.length ? meant : group;
+    if (meant.length > 1 || group.length > 1 || city) {
+      const some = (meant.length ? meant : group).slice(0, 5);
+      choices.push({ name, here: meant.length > 0, places: some.map((place) => place.id) });
+    }
+    if (meant.length || !city) return meant.length ? meant : group;
+    // Only elsewhere: it is offered, never guessed, and looked for among the addresses of this city.
+    found.words = [found.words, name].filter(Boolean).join(" ");
+    return [];
   });
   // The filter lists any of the places, so a city around a named locality would widen it.
   const around = new Set(narrowed.flatMap((place) => place.above));
   const wanted = [...new Set(narrowed.map((place) => place.id))].filter((id) => !around.has(id));
   if (wanted.length) found.locality = wanted.slice(0, 5).join(",");
+  return choices;
 }
 
-export async function understand(text: string, find: Find): Promise<Understood> {
+/** `city` is the one the person looks in. A city in the text goes before it. */
+export async function understand(text: string, find: Find, city?: string): Promise<Said> {
   const all = tokens(text);
   const found: Understood = {};
 
+  const nearMe = takeAll(all, NEAR_ME);
   bedrooms(all, found);
   const area = limits(all, AREA, false);
   if (area.least) found.minArea = String(Math.round(area.least));
@@ -521,11 +558,15 @@ export async function understand(text: string, find: Find): Promise<Understood> 
   if (land && !types.includes("farmland")) types.push("plot");
   if (types.length) found.type = [...new Set(types)].join(",");
 
-  await places(all, found, find);
+  const choices = await places(all, found, find, city);
 
   const rest = all.filter((token) => !token.used && !NOISE.has(token.key)).map((token) => token.text);
-  if (rest.length) found.words = rest.join(" ").slice(0, 200).trim();
-  return found;
+  if (rest.length) found.words = [found.words, ...rest].filter(Boolean).join(" ").slice(0, 200).trim();
+  if (city && !found.locality && !found.near && !nearMe) {
+    found.locality = city;
+    found.around = "1";
+  }
+  return { filters: found, choices, nearMe };
 }
 
 /** A name of the database as the words of a search give it. */
@@ -551,6 +592,7 @@ export const forgetNames = () => {
 async function readNames(db: Db): Promise<Names> {
   const places = await db
     .selectFrom("locality")
+    .where("mergedInto", "is", null)
     .select(["id", "parentId", "kind", "nameEn", "nameHi", "aliases", "latitude", "longitude"])
     .execute();
   const landmarks = await db.selectFrom("place").select(["id", "nameEn", "nameHi", "latitude", "longitude"]).execute();

@@ -256,109 +256,13 @@ A separate part of the site with its own role. Today only a live property can be
 
 ## 10. Places and distance search
 
-### Today
+Built: areas learned from typed names, the city of the buyer, search near a point and "near me" ([04](04-architecture.md)). What is left:
 
-Exact distance in PostgreSQL, which met its speed targets with a million properties on one laptop. The weak part is the data: 25 places typed by hand for Raipur district, each a centre and a radius. Some Hindi and English spellings do not meet: गुढ़ियारी and Gudhiyari, पचपेड़ी नाका and Pachpedi Naka, भाटागांव and Bhatagaon.
-
-### Places
-
-1. Import states, districts, tehsils, villages and wards with codes from the [Local Government Directory](https://www.data.gov.in/catalog/local-government-directory-lgd). The import with a trial run, approval and way back exists.
-2. Colonies, societies, sectors and local names are not kept as a list. No complete one exists for India. They are learned from listings, as described below.
-3. Use a boundary where one is available, and otherwise a centre and radius. The pin suggests the city, town or village and the seller confirms it.
-4. Correct the sound rules: ड़ and ढ़ must meet both "r" and "d", and गांव must meet "gaon" and "gao". Each place has aliases, and searches that find nothing are listed for staff.
-
-Open map boundaries are under the ODbL, which asks for attribution and can require sharing of a derived database. Keep that data in its own tables.
-
-### The buyer's city comes first
-
-The same name exists in many cities. Today "Shankar Nagar" finds the one in Raipur and the one in Bhilai together. Every search therefore belongs to one city.
-
-The city is, in this order: the one named in the search, the one the buyer chose before, the one at the position the buyer allowed, or the one the buyer picks from a list on the first search. It is always shown beside the box and can be changed there.
-
-| ID | Requirement | Acceptance test |
-| --- | --- | --- |
-| P-CTY-1 | A name is looked for in the buyer's city first | Given the city Raipur and "Shankar Nagar", then only the one in Raipur is used |
-| P-CTY-2 | A city in the sentence wins for that search | Given the city Raipur and "Shankar Nagar Bhilai", then Bhilai is searched and the page says so |
-| P-CTY-3 | A name that is only elsewhere is offered, not guessed | Given a name found only in Bilaspur and Durg, then both are shown with their city and the buyer picks |
-| P-CTY-4 | Two areas with one name in one city are told apart | Given listings of two colonies named Ashok Nagar that lie 6 km apart, then both are offered, each with a nearby known area |
-| P-CTY-5 | Suggestions always show what a place lies in | Given any suggestion, then it reads "Shankar Nagar, Raipur" |
-
-When the box is not enough, the buyer narrows the place in one of three ways:
-
-1. **List.** State, district, then city, town or village. It ends there, because only these exist as an official list for all of India.
-2. **Pin and radius.** A pin on the map with a slider.
-3. **Address.** As much as is known: colony, society, sector, scheme of a development authority or the housing board, street, landmark or PIN code. It is matched with the addresses of listings in that city.
-
-#### Areas are learned from listings
-
-The seller picks the city, sets the pin and types the colony, society or sector freely, with suggestions from what others in that city typed. From this the server builds the areas:
-
-- Names with the same sound in the same city and near each other become one area, so "Shankar Nagar", "Shankarnagar" and "शंकर नगर" are one. The same name far away is another area.
-- An area is suggested to buyers from three listings by different sellers (start). A listing with a rarer name is still found by typing that name.
-- Its centre and size come from the pins. One wrong pin does not move it, because the middle value is used.
-- Staff only join or separate names that the rules got wrong. They do not type lists.
-- When a name has no listing in the city, the page says so and offers the map with a radius, not listings from another city.
-
-This works the same in every city, and the detail grows with the listings. The areas seeded for Raipur today remain as a start.
-
-**What depends on a locality today.** Every property must lie in one locality of a fixed list. From now on it lies in an official town or village, which is compulsory, and in a learned area once one exists.
-
-| Part | How it goes on |
-| --- | --- |
-| Listing form | Asks for city or village, pin and free text. A pin outside the town and its surroundings goes to a person |
-| Check of pin and place | Against the town or village, and against the learned area when it has one. A name that is far from its other listings is flagged, so that nobody borrows the name of a better area |
-| Same property, small plots from one khasra | Compared within the village and by distance, not by the typed area |
-| Pages of a locality and `/in/` pages | Kept with their addresses. A learned area gets one when five listings are live, as today |
-| Prices and trends | By learned area from 30 records on, otherwise by town |
-| Reviews of localities, saved searches, alerts, places of adverts | Stay with their place. When two areas are joined, they move to the joined one, and the old address leads there |
-| Rules by district, such as deposits | From the official town or village |
-
-| ID | Requirement | Acceptance test |
-| --- | --- | --- |
-| P-ARE-1 | No page or saved search is lost | Given the 25 places of today with saved searches, reviews and pages, then all work after the change |
-| P-ARE-2 | Joining areas loses nothing | Given two joined areas with an alert each, then both people are still told |
-
-**Around a city.** People who search in Raipur also mean Birgaon and Nava Raipur, which are places of their own. Each city has a list of surrounding places. They are included, shown as a filter "with surroundings", and one tap removes them. Staff set the list when a city opens.
-
-### Order of matching and the note below the box
-
-1. What was chosen comes first: city, type, price, bedrooms and every other filter. Nothing outside it is shown.
-2. The typed words are then matched one by one with the addresses and names of the listings that are left. Listings with all the words come first. If none has all, those with most of them follow under a heading that says so.
-
-A small note stands directly below the search box after a search with a place name: "Showing listings whose address mentions Shankar Nagar. Some nearby homes may not. **Search by distance instead**".
-
-| ID | Requirement | Acceptance test |
-| --- | --- | --- |
-| P-NTE-1 | The switch to distance is only offered, never made by itself | Given a search by name, then results stay the same until the buyer taps |
-| P-NTE-2 | A tap finds the typed place on the map, with a pin and a slider | Given "Shankar Nagar" in Raipur, then the pin stands there and the radius starts at 3 km (start) |
-| P-NTE-3 | The buyer can move the pin | Given a wrong pin, then moving it searches again |
-| P-NTE-4 | Every other filter stays | Given 2 bedrooms under ₹15,000, then both still hold |
-| P-NTE-5 | One tap goes back to the search by name | Given a search by distance, then the note offers the way back |
-
-The centre of the search is found in this order, inside the chosen city. Only the last step can cost money:
-
-1. The area learned from our own listings, with the middle of their pins.
-2. The buyer's position, if they choose "Near me".
-3. A lookup at Google, only for a name that our listings do not know.
-
-The slider works without a map, so the search by distance also works without a Google key. Then step 3 is left out and the centre of the city is used. The map opens only when the buyer wants to see or move the pin.
-
-**Map supplier: Google Maps**, for the map and for finding a place. The code knows only Mappls today, so an adapter is needed. The Google terms do not allow its results on another supplier's map, and they limit how long a found position may be kept. So the found position serves that one search and is not saved. A seller's pin is the point the seller sets by hand. The monthly limit on map loads that exists today also covers lookups.
-
-### Search in words and near me
-
-Built today: one box reads a sentence in English, Hindi or both and turns it into filters, such as "2 bhk shankar nagar under 40 lakh". It uses fixed rules, so it is quick and costs nothing for each search. It does not know "near me" yet.
-
-| ID | Requirement | Acceptance test |
-| --- | --- | --- |
-| P-SRC-1 | "Near me", "mere paas" and "मेरे पास" search around the buyer | Given "2 bhk rent near me under 15000", then the filters are rent, 2 bedrooms, up to ₹15,000 and the buyer's surroundings |
-| P-SRC-2 | A button beside the box does the same without words | Given a tap on "Near me", then nearby results appear |
-| P-SRC-3 | The browser asks for the position only after such a search or tap | Given a first visit, then nothing is asked |
-| P-SRC-4 | Without permission the buyer chooses a locality instead | Given a refusal, then the box for a place opens and the other filters stay |
-| P-SRC-5 | What was understood is shown as filters that can be removed | Given a wrong guess, then one tap removes it |
-| P-SRC-6 | The buyer's position is not stored, and it is rounded to about 500 m in the web address | Given a copied link, then it does not show where the buyer stands |
-
-The distance starts at 5 km and can be changed. Sentences that were not understood are kept without the person's identity and without long numbers, for 90 days (start), so that the rules can be improved.
+1. **Official places.** Import states, districts, tehsils, villages and wards with codes from the [Local Government Directory](https://www.data.gov.in/catalog/local-government-directory-lgd). The import with a trial run, approval and way back exists. The 25 places of today were typed by hand and have provisional codes.
+2. **Boundaries** where one is available, instead of a centre and a radius. Open map boundaries are under the ODbL, which asks for attribution and can require sharing of a derived database. Keep that data in its own tables.
+3. **Choosing by steps.** State, district, then city, town or village, for a buyer who does not find the place by name.
+4. **Google Maps**, for the map and for finding a name that our listings do not know. The code knows only Mappls today, so an adapter is needed. The Google terms do not allow its results on another supplier's map, and they limit how long a found position may be kept. So the found position serves that one search and is not saved. The monthly limit on map loads also covers lookups. Without it the middle of the city is used, as today.
+5. **Order of words.** Listings with all typed words come first, as today. If none has all, those with most of them follow under a heading that says so.
 
 ### Hexagons
 

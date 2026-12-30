@@ -128,7 +128,7 @@ export async function list(page: Page, kind: Kind, role: string, intent: "sale" 
   }
   await fits(page);
   await page.getByRole("button", { name: "आगे बढ़ें" }).click();
-  await page.getByRole("combobox").pressSequentially("टाटीबंध");
+  await page.getByRole("combobox", { name: /locality or village|मोहल्ला/i }).pressSequentially("टाटीबंध");
   await page.getByRole("option", { name: /टाटीबंध/ }).click();
   await page.getByLabel("पूरा पता").fill(address);
   await page.getByLabel("पिन कोड").fill("492099");

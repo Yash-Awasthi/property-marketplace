@@ -2,6 +2,7 @@ import type { FastifyInstance } from "fastify";
 import { access } from "./staff/access.ts";
 import { accounts } from "./staff/accounts.ts";
 import { approvals } from "./staff/approvals.ts";
+import { areas } from "./staff/areas.ts";
 import { auditLog } from "./staff/audit.ts";
 import { authority } from "./staff/authority.ts";
 import { corrections } from "./staff/corrections.ts";
@@ -46,4 +47,5 @@ export async function staffModule(app: FastifyInstance) {
   figures(app);
   workspace(app);
   places(app);
+  areas(app);
 }

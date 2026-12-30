@@ -114,7 +114,7 @@ async function sendHouse(browser: Browser) {
   await page.goto("/en/list");
   for (const choice of ["Sale", "House", "Owner"]) await page.getByText(choice, { exact: true }).click();
   await page.getByRole("button", { name: "Continue" }).click();
-  await page.getByRole("combobox").fill("tatiband");
+  await page.getByRole("combobox", { name: /locality or village|मोहल्ला/i }).fill("tatiband");
   await page.getByRole("option", { name: /Tatibandh/ }).click();
   await page.getByLabel("Full address").fill(address);
   await page.getByLabel("PIN code").fill("492099");

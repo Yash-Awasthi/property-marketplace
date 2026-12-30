@@ -4,7 +4,7 @@ import ui from "@/components/ui.module.css";
 import { COPY } from "@/lib/copy";
 import { priceRange } from "@/lib/format";
 import { pick, ROLES, roleName, typeChoices } from "@/lib/text";
-import { inDistrict, type Shown } from "./read";
+import { inTown, type Shown } from "./read";
 import styles from "./search.module.css";
 
 // The parts of the search page that need no script.
@@ -53,12 +53,30 @@ const options = (list: [string, string][], current: string | undefined) =>
     ),
   );
 
-export function Words({ shown: { lang, chosen, faults } }: Props) {
+export function Words({ shown: { lang, chosen, faults, cities, city, nearMe, askNearMe } }: Props) {
   const t = pick(lang);
+  const cityName = city ? (lang === "hi" && city.nameHi) || city.nameEn : "";
   return (
     <div className={ui.field}>
       <label htmlFor="search-q">{t("Search in words", "शब्दों में खोजें")}</label>
       <div className={ui.row}>
+        <input
+          name="city"
+          form="search-filters"
+          className={`${ui.input} ${styles.city}`}
+          list="search-cities"
+          aria-label={t("City", "शहर")}
+          placeholder={t("Which city?", "कौन सा शहर?")}
+          defaultValue={cityName}
+          key={cityName}
+          maxLength={80}
+          {...(faults.city && { "aria-invalid": true, "aria-describedby": "search-city-fault" })}
+        />
+        <datalist id="search-cities">
+          {cities.map((one) => (
+            <option key={one.id}>{(lang === "hi" && one.nameHi) || one.nameEn}</option>
+          ))}
+        </datalist>
         <input
           id="search-q"
           name="q"
@@ -74,7 +92,21 @@ export function Words({ shown: { lang, chosen, faults } }: Props) {
         <button type="submit" form="search-filters" className={ui.button}>
           {t("Find", "ढूँढें")}
         </button>
+        <a href={nearMe} className={`${ui.button} ${ui.quiet}`} data-near-me={askNearMe ? "now" : ""}>
+          {t("Near me", "मेरे पास")}
+        </a>
       </div>
+      <p role="status" className={ui.fault} data-near-me-fault="" hidden>
+        {t(
+          "Your position was not given. Write a place below instead; the other filters stay.",
+          "आपकी जगह नहीं मिली। नीचे कोई जगह लिखें; बाकी फ़िल्टर बने रहेंगे।",
+        )}
+      </p>
+      {faults.city && (
+        <p id="search-city-fault" className={ui.fault}>
+          {faults.city}
+        </p>
+      )}
       {faults.words && (
         <p id="search-q-fault" className={ui.fault}>
           {faults.words}
@@ -85,7 +117,7 @@ export function Words({ shown: { lang, chosen, faults } }: Props) {
 }
 
 export function MainFields({ shown }: Props) {
-  const { lang, chosen, faults, rent, placeName, unknownPlace, types, filterNames, text } = shown;
+  const { lang, chosen, faults, rent, placeName, places, unknownPlace, types, filterNames, text, elsewhere } = shown;
   const t = pick(lang);
   const { search } = COPY[lang];
   return (
@@ -102,10 +134,16 @@ export function MainFields({ shown }: Props) {
         name="place"
         label={search.place}
         wide
-        fault={unknownPlace ? t("We do not know this place", "यह जगह हमें नहीं मिली") : undefined}
+        fault={unknownPlace && !elsewhere ? t("We do not know this place", "यह जगह हमें नहीं मिली") : undefined}
       >
         {(field) => (
-          <input {...field} type="search" defaultValue={placeName} placeholder={search.example} maxLength={200} />
+          <input
+            {...field}
+            type="search"
+            defaultValue={places[0]?.kind === "city" ? "" : placeName}
+            placeholder={search.example}
+            maxLength={200}
+          />
         )}
       </Filter>
       <Filter name="type" label={search.type} fault={faults.type}>
@@ -188,29 +226,60 @@ export function MoreFields({ shown: { lang, chosen, faults, filterNames } }: Pro
 /** What the address holds and no field shows, so that the form sends it along. */
 export function Held({ shown: { chosen, reply } }: Props) {
   // With results, the order and the map give theirs themselves.
-  return ["locality", "box", "shape", "near", "within", "saved", ...(reply ? [] : ["sort", "view", "at"])].map(
-    (name) => chosen[name] && <input key={name} type="hidden" name={name} value={chosen[name]} />,
-  );
+  return [
+    "locality",
+    "around",
+    "box",
+    "shape",
+    "near",
+    "within",
+    "from",
+    "fromWords",
+    "saved",
+    ...(reply ? [] : ["sort", "view", "at"]),
+  ].map((name) => chosen[name] && <input key={name} type="hidden" name={name} value={chosen[name]} />);
 }
 
-export function PlaceNotes({ shown: { lang, places, others, typed, unknownPlace, address } }: Props) {
+const inCity = (city: Shown["city"], lang: Shown["lang"]) => (city && lang === "hi" && city.nameHi) || city?.nameEn;
+
+export function PlaceNotes({ shown }: Props) {
+  const { lang, places, others, typed, several, unknownPlace, elsewhere, city, cities, address, chosen } = shown;
   const t = pick(lang);
+  const links = others.map((other, index) => (
+    <span key={other.id}>
+      {index > 0 && ", "}
+      <a href={address({ locality: other.id, words: "", around: "", city: "" })}>{inTown(other, lang)}</a>
+    </span>
+  ));
   return (
     <>
-      {places[0] && others.length > 0 && (
+      {!city && !chosen.city && cities.length > 1 && !chosen.near && !chosen.box && !chosen.shape && (
         <p className={ui.note}>
-          {t("Did you mean", "क्या आपका मतलब था")}{" "}
-          {others.map((other, index) => (
-            <span key={other.id}>
+          {t("Which city?", "कौन सा शहर?")}{" "}
+          {cities.slice(0, 8).map((one, index) => (
+            <span key={one.id}>
               {index > 0 && ", "}
-              <a href={address({ locality: other.id })}>{inDistrict(other, lang)}</a>
+              <a href={address({ city: one.id })}>{(lang === "hi" && one.nameHi) || one.nameEn}</a>
             </span>
           ))}
-          ?
+        </p>
+      )}
+      {elsewhere && others.length > 0 && (
+        <p className={ui.note}>
+          {t(
+            `We know no “${typed || several}” in ${inCity(city, lang)}. Did you mean`,
+            `${inCity(city, lang)} में “${typed || several}” हमें नहीं मिला। क्या आपका मतलब था`,
+          )}{" "}
+          {links}?
+        </p>
+      )}
+      {!elsewhere && (places[0] || several) && others.length > 0 && (
+        <p className={ui.note}>
+          {t("Did you mean", "क्या आपका मतलब था")} {links}?
         </p>
       )}
 
-      {unknownPlace && (
+      {unknownPlace && !elsewhere && (
         <div className={ui.note}>
           <p>
             <strong>{t(`We do not know a place called “${typed}”.`, `हमें “${typed}” नाम की जगह नहीं मिली।`)}</strong>
@@ -225,6 +294,40 @@ export function PlaceNotes({ shown: { lang, places, others, typed, unknownPlace,
         </div>
       )}
     </>
+  );
+}
+
+/** After a search by name, the way to a search by distance; after that, its radius and the way back. */
+export function DistanceNote({ shown }: Props) {
+  const { lang, chosen, mentions, byDistance, backToName } = shown;
+  const t = pick(lang);
+  if (byDistance) {
+    return (
+      <p className={ui.help}>
+        {t(
+          `Showing listings whose address mentions ${mentions}. Some nearby homes may not.`,
+          `वे संपत्तियाँ दिख रही हैं जिनके पते में ${mentions} है। पास की कुछ छूट सकती हैं।`,
+        )}{" "}
+        <a href={byDistance}>{t("Search by distance instead", "दूरी से खोजें")}</a>
+      </p>
+    );
+  }
+  if (!chosen.near) return null;
+  const within = chosen.within ?? "5";
+  return (
+    <form action={`/${lang}/search`} className={`${ui.row} ${styles.distance}`} data-distance="">
+      {Object.entries(chosen).map(
+        ([name, value]) => name !== "within" && <input key={name} type="hidden" name={name} value={value} />,
+      )}
+      <label htmlFor="search-within">
+        {t("Within", "दायरा")} <output htmlFor="search-within">{within}</output> {t("km", "किमी")}
+      </label>
+      <input id="search-within" type="range" name="within" min="1" max="25" step="1" defaultValue={within} />
+      <button type="submit" className={`${ui.button} ${ui.quiet}`}>
+        {t("Show", "दिखाएँ")}
+      </button>
+      {backToName && <a href={backToName}>{t("Back to the search by name", "नाम से खोज पर वापस")}</a>}
+    </form>
   );
 }
 

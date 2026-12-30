@@ -148,6 +148,18 @@ const corners = (shape: string) =>
     .map(numbersIn)
     .filter((pair) => pair.length === 2) as unknown as Spot[];
 
+/** The search by distance as a ring of corners, which the map draws like any other shape. */
+function circleAround(near: string, kilometres: number): Spot[] | null {
+  const [lng, lat] = numbersIn(near);
+  if (lng === undefined || lat === undefined) return null;
+  const up = kilometres / 111.2;
+  const across = up / Math.cos((lat * Math.PI) / 180);
+  return Array.from({ length: 48 }, (_, at): Spot => {
+    const turn = (at / 48) * 2 * Math.PI;
+    return [lng + across * Math.cos(turn), lat + up * Math.sin(turn)];
+  });
+}
+
 /** Puts a choice of the map into the address without loading the page again. */
 function keep(key: string, value: string) {
   const url = new URL(location.href);
@@ -181,6 +193,8 @@ export function SearchMap({
   const [open, setOpen] = useState(firstView === "map" || (firstView !== "list" && Boolean(query.box || query.shape)));
   const startFrom = (kept: string | undefined) => {
     const [west, south, east, north] = numbersIn(query.box ?? "");
+    const [lng, lat] = numbersIn(query.near ?? "");
+    if (lng !== undefined && lat !== undefined) return { center: [lng, lat] as Spot, zoom: 12 };
     return (
       position(kept, query.locality) ?? {
         center:
@@ -192,6 +206,8 @@ export function SearchMap({
   const [start, setStart] = useState<{ center: Spot; zoom: number }>(() => startFrom(firstAt));
   const [points, setPoints] = useState<MapPoint[]>([]);
   const [drawing, setDrawing] = useState(false);
+  const [moving, setMoving] = useState(false);
+  const circle = query.near ? circleAround(query.near, Number(query.within) || 5) : null;
   const [shape, setShape] = useState<Spot[]>(() => corners(query.shape ?? ""));
   /** The part of the map in view. Empty until there is a map. */
   const [box, setBox] = useState<string | null>(null);
@@ -304,15 +320,34 @@ export function SearchMap({
         center={start.center}
         zoom={start.zoom}
         points={points}
-        shape={shape}
-        onShape={drawing ? setShape : undefined}
+        shape={circle ?? shape}
+        onShape={
+          moving
+            ? (spots) => {
+                const spot = spots.at(-1);
+                if (!spot) return;
+                const go = new URL(location.href);
+                go.searchParams.set("near", spot.map((value) => value.toFixed(4)).join(","));
+                go.searchParams.delete("after");
+                location.assign(go);
+              }
+            : drawing
+              ? setShape
+              : undefined
+        }
         onView={moved}
       />
       <div className={ui.row}>
         <button type="button" className={`${ui.button} ${ui.quiet} ${styles.close}`} onClick={() => show(false)}>
           {t("Show the list only", "सिर्फ़ सूची दिखाएँ")}
         </button>
-        {drawing ? (
+        {circle ? (
+          moving ? (
+            <p>{t("Tap the map where the middle should be.", "जहाँ बीच होना चाहिए, वहाँ नक्शे को छुएँ।")}</p>
+          ) : (
+            button(t("Move the pin", "पिन हटाकर रखें"), () => setMoving(true))
+          )
+        ) : drawing ? (
           <>
             <p>{t("Tap the map to place each corner.", "हर कोना लगाने के लिए नक्शे को छुएँ।")}</p>
             {button(t("Remove the last corner", "आखिरी कोना हटाएँ"), () => setShape(shape.slice(0, -1)), !shape.length)}

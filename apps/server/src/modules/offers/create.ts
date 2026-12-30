@@ -22,7 +22,7 @@ export async function create(app: FastifyInstance) {
     await limit(db, `match:${person.id}`, 120, 3600);
     const input = propertyInput.parse(request.body);
     return db.transaction().execute(async (trx) => {
-      const place = await findListingPlace(trx, input.localityId);
+      const place = await findListingPlace(trx, input.localityId, input);
       await refuseWrongPlace(trx, place, input);
       const { exact, possible } = await findMatches(trx, input, place);
       if (exact[0]) {

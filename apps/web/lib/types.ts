@@ -195,6 +195,16 @@ export interface Locality {
   stateCode: string;
   latitude: number;
   longitude: number;
+  kind?: "state" | "district" | "city" | "locality";
+  /** The city it lies in. */
+  cityId?: string;
+  cityEn?: string;
+  cityHi?: string | null;
+  /** Another place close to it, for a name that the city has twice. */
+  nearEn?: string | null;
+  nearHi?: string | null;
+  /** The places that people of this city also mean. */
+  around?: { id: string; nameEn: string; nameHi: string | null }[];
 }
 
 export interface OwnOffer {

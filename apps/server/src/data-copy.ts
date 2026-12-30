@@ -305,6 +305,8 @@ export const DOWNLOAD: Record<keyof DB, Part> = {
     "r.payment_id, r.amount_paise, r.reason, r.status, r.created_at",
     (me) => sql`r.payment_id in (select id from payment where account_id = ${me})`,
   ),
+  searchMiss: NOTHING,
+  cityAround: NOTHING,
   registeredPrice: NOTHING,
   registerLook: NOTHING,
   reportFigure: NOTHING,

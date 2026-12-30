@@ -40,7 +40,7 @@ async function toPlace(page: Page) {
 }
 
 async function choosePlace(page: Page) {
-  await page.getByRole("combobox").fill("tatiband");
+  await page.getByRole("combobox", { name: /locality or village|मोहल्ला/i }).fill("tatiband");
   await page.getByRole("option", { name: /Tatibandh/ }).click();
   await page.getByLabel("Full address").fill(ADDRESS);
   await page.getByLabel("PIN code").fill("492099");
@@ -89,7 +89,7 @@ test("the pin has to be placed, and a refused location says why", async ({ brows
   await expect(next).toBeEnabled();
 
   // New typing drops the chosen place, and the pin with it.
-  await page.getByRole("combobox").fill("tatiban");
+  await page.getByRole("combobox", { name: /locality or village|मोहल्ला/i }).fill("tatiban");
   await expect(next).toBeDisabled();
   await expect(latitude).toHaveCount(0);
   await page.context().close();
@@ -164,7 +164,7 @@ test("the form can be filled in Hindi", async ({ browser }) => {
   await page.goto("/hi/list");
   for (const choice of ["बिक्री", "मकान", "मालिक"]) await page.getByText(choice, { exact: true }).click();
   await page.getByRole("button", { name: "आगे बढ़ें" }).click();
-  await page.getByRole("combobox").pressSequentially("टाटीबंध");
+  await page.getByRole("combobox", { name: /locality or village|मोहल्ला/i }).pressSequentially("टाटीबंध");
   await page.getByRole("option", { name: /टाटीबंध/ }).click();
   await page.getByLabel("पूरा पता").fill("हरा मकान, नहर रोड, टाटीबंध, रायपुर");
   await page.getByLabel("पिन कोड").fill("४९२०९९");

@@ -353,6 +353,8 @@ Status: draft 3, 30 December 2026. The list in section 2 is compared with the co
 
 | Request | Who | Purpose |
 | --- | --- | --- |
+| GET `/cities` | Anyone | The cities to choose from, those with the most properties first |
+| GET `/localities/{id}/areas` | Anyone | Names of colonies, societies and sectors in this city that begin or sound like `q`, for the listing form |
 | GET `/localities/{id}/prices` | Anyone | Asking prices by month, with the number of records |
 | GET `/localities/{id}` | Anyone | A place with its counts and neighbours |
 | GET `/localities` | Anyone | Suggestions of places, in Hindi, English and mixed spelling |
@@ -416,10 +418,14 @@ Status: draft 3, 30 December 2026. The list in section 2 is compared with the co
 | GET `/staff/accounts/{id}/payments` | Admin | Payments of a person, for a refund |
 | POST `/staff/accounts/find` | Reviewer, Support | Find one person by exact contact, with a recorded reason |
 | POST `/staff/approvals/{id}` | Reviewer | Approve or refuse what a colleague asked for, not about oneself or a property one sells |
+| POST `/staff/areas/{id}/join` | Staff | Joins a learned area to another place of the same town. Old links and saved searches still find it, and its reviews move along |
+| POST `/staff/areas/{id}/separate` | Staff | Takes a name out of an area it does not belong to |
+| GET `/staff/areas` | Staff | Learned areas with their other names and number of properties |
 | GET `/staff/audit` | Admin | Search the record of decisions |
 | POST `/staff/authority/{id}/decision` | Reviewer | Pass or refuse a right to sell. A power of attorney needs its last day, a title may have one |
 | POST `/staff/authority/{id}/revoke` | Reviewer | Withdraw a passed one |
 | GET `/staff/authority/{id}` | Reviewer | One right to sell with its papers |
+| PUT `/staff/cities/{id}/around` | Admin | Sets the places that people of a city also mean |
 | GET `/staff/conversations/{id}/messages` | Reviewer | The part of a chat that a report is about, while the case is open |
 | POST `/staff/corrections/{id}/decision` | Reviewer | Apply or refuse a proposed correction |
 | POST `/staff/data-requests/{id}/complete` | Support | Apply or refuse a correction of personal data |
@@ -458,6 +464,7 @@ Status: draft 3, 30 December 2026. The list in section 2 is compared with the co
 | POST `/staff/reviews/{id}/action` | Reviewer | Hide or show a review or its reply |
 | POST `/staff/roles/remove` | Admin | Ask to take a staff role away |
 | POST `/staff/roles` | Admin | Ask to give a staff role |
+| GET `/staff/search-misses` | Staff | Searches that were not understood, the most frequent first |
 | POST `/staff/signals/{id}/decision` | Reviewer | Close a sign of unusual behaviour |
 | GET `/staff/signals/review` | Admin | How often signals were wrong in three months, and who is hit more often |
 | POST `/staff/signals/review` | Admin | Notes that the look was done |

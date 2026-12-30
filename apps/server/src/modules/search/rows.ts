@@ -5,6 +5,7 @@
  */
 import { type RawBuilder, sql } from "../../db.ts";
 import { settings, switches } from "../../settings.ts";
+import { chosenPlaces } from "../places.ts";
 import { and, type Filters, facetConditions, reach, wordConditions } from "./filters.ts";
 import { FACTORS, FULL, settled } from "./order.ts";
 
@@ -101,7 +102,13 @@ const position = () =>
 export function rowConditions(input: Wanted, inSquares = false): RawBuilder<unknown>[] {
   const parts: RawBuilder<unknown>[] = [sql`s.intent = ${input.intent}::offer_intent`];
   if (input.type?.length) parts.push(sql`s.type = any(${input.type}::property_type[])`);
-  if (input.locality?.length) parts.push(sql`s.places && ${input.locality}::uuid[]`);
+  if (input.locality?.length) {
+    parts.push(
+      input.around
+        ? sql`s.places && array(${chosenPlaces(input.locality, input.around)})`
+        : sql`s.places && ${input.locality}::uuid[]`,
+    );
+  }
   if (input.minArea !== undefined) parts.push(sql`s.area_sqft >= ${input.minArea}`);
   if (input.maxArea !== undefined) parts.push(sql`s.area_sqft <= ${input.maxArea}`);
   if (input.bedrooms !== undefined) parts.push(sql`s.bedrooms >= ${input.bedrooms}`);

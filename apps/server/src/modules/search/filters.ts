@@ -4,7 +4,7 @@ import { areaSqft, isSimple, type Point, polygonText, SQFT } from "../../geo.ts"
 import { PROPERTY_TYPES } from "../../matching.ts";
 import { plain, soundsOf } from "../../names.ts";
 import { switches } from "../../settings.ts";
-import { insideOf } from "../places.ts";
+import { chosenPlaces, insideAny } from "../places.ts";
 
 export const number = z.coerce.number<string>();
 export const list = <T extends z.ZodType<unknown, string>>(item: T) =>
@@ -94,6 +94,8 @@ export const filters = z.strictObject({
   intent: z.enum(["sale", "rent"]).default("sale"),
   type: list(z.enum(PROPERTY_TYPES)).optional(),
   locality: list(z.uuid()).optional(),
+  /** With the places that people of a chosen city also mean, such as Birgaon for Raipur. */
+  around: z.literal("1").optional(),
   minPrice: number.int().min(0).optional(),
   maxPrice: number.int().min(1).optional(),
   minArea: number.positive().optional(),
@@ -171,7 +173,7 @@ export const source = () => sql`offer o join property p on p.id = o.property_id
         select 1 from offer a where a.property_id = p.id and a.status = 'live' and a.public_place_agreed_at is not null
       ) as exact
     ) s
-    where c.id = p.locality_id
+    where c.id = coalesce(p.area_id, p.locality_id)
   ) seen`;
 
 /** Our staff stood there or saw it live. As the check counts in the order. */
@@ -233,7 +235,10 @@ export function conditions(input: Partial<Filters> & { intent: Filters["intent"]
   ];
   const shown = sql`point(seen.longitude, seen.latitude)`;
   if (input.type?.length) parts.push(sql`p.type = any(${input.type}::property_type[])`);
-  if (input.locality?.length) parts.push(sql`p.locality_id in ${insideOf(...input.locality)}`);
+  if (input.locality?.length) {
+    const wanted = insideAny(chosenPlaces(input.locality, input.around));
+    parts.push(sql`(p.locality_id in ${wanted} or p.area_id in ${wanted})`);
+  }
   if (input.minPrice !== undefined) parts.push(sql`o.price_paise >= ${input.minPrice}`);
   if (input.maxPrice !== undefined) parts.push(sql`o.price_paise <= ${input.maxPrice}`);
   if (input.minArea !== undefined) parts.push(sql`p.area_sqft >= ${input.minArea}`);

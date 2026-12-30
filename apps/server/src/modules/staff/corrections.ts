@@ -55,6 +55,7 @@ function factsOf(property: Property): PropertyInput {
     area: stored.area ?? { value: Number(property.areaSqft), unit: "sqft" },
     ...(property.bedrooms !== null && { bedrooms: property.bedrooms }),
     ...(property.projectName && { projectName: property.projectName }),
+    ...(property.areaName && { areaName: property.areaName }),
     ...(ring && { boundary: ring.slice(0, -1) }),
     details: Object.fromEntries(facts),
     identity: {
