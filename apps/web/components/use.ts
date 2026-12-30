@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError, api, looksSignedIn } from "@/lib/api";
 import { forgetChosen } from "@/lib/compare";
-import { showWork } from "@/lib/press";
+import { showWork, signSeen } from "@/lib/press";
 import { forgetRecent } from "@/lib/recent";
 import { forgetSearches } from "@/lib/recent-searches";
 import { forgetNotes } from "@/lib/saved-notes";
@@ -23,7 +23,8 @@ export function useLoad<T>(path: string | null) {
     }
     const stop = new AbortController();
     api<T>(path, { signal: stop.signal }).then(
-      (value) => {
+      async (value) => {
+        await signSeen();
         if (stop.signal.aborted) return;
         setData(value);
         setError(null);

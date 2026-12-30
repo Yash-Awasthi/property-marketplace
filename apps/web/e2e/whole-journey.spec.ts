@@ -93,7 +93,7 @@ test("a broker with the owner's yes, until the owner takes it back", async ({ br
   await fits(owner.page);
 
   await go(owner.page, "/hi/account/requests");
-  await owner.page.getByRole("button", { name: "मेरी सहमति वापस लें" }).click();
+  await owner.page.getByRole("button", { name: "मेरी सहमति वापस लें" }).click({ delay: 750 });
   await see(owner.page.getByText("आपने वापस लिया")).toBeVisible();
   await go(owner.page, propertyPath);
   await see(owner.page.getByText("यह संपत्ति अब उपलब्ध नहीं है।")).toBeVisible();

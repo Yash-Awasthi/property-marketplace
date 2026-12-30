@@ -69,6 +69,7 @@ function NomineeForm({ lang, saved, reload }: { lang: Language; saved: NomineeDa
           {saved && (
             <button
               type="button"
+              data-hold=""
               className={`${ui.button} ${ui.danger}`}
               disabled={busy}
               onClick={() =>

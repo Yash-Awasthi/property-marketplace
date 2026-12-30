@@ -314,6 +314,7 @@ export function Places({ lang }: SectionProps) {
                       )}{" "}
                     <button
                       type="button"
+                      data-hold=""
                       className={`${ui.button} ${ui.danger}`}
                       disabled={busy}
                       onClick={() => end(place.id)}

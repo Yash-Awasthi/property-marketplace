@@ -53,7 +53,13 @@ test("a nominee is saved, shown again and removed", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Change the nominee" })).toBeVisible();
   await page.reload();
   await expect(page.getByLabel("Their mobile number or email")).toHaveValue("+919222222222");
-  await page.getByRole("button", { name: "Remove the nominee" }).click();
+  // One tap says what to do and removes nothing. Held for a moment, it does.
+  const remove = page.getByRole("button", { name: "Remove the nominee" });
+  await remove.click();
+  await expect(page.getByText("Keep it pressed to confirm")).toBeVisible();
+  await expect(remove).toBeEnabled();
+  await remove.click({ delay: 750 });
+  await expect(remove).toHaveAttribute("data-work", "gone");
   await expect(page.getByRole("button", { name: "Save the nominee" })).toBeVisible();
 });
 

@@ -21,8 +21,15 @@ export const pressAgain = (button: HTMLElement | undefined) => press(button);
 
 const later = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
 /** Long enough to see the sign, short enough not to wait for it. */
-const SEEN = 450;
-const STAYS = 1300;
+const SEEN = 300;
+/** What was taken away is said a little longer, as its button goes too. */
+const SEEN_GONE = 650;
+const STAYS = 1000;
+
+/** Ends when the button has said how its work went. */
+let showing: Promise<void> | undefined;
+/** New data waits for this, as it often takes the button away. Never for long, in case the work goes on. */
+export const signSeen = () => (showing ? Promise.race([showing, later(1500)]) : undefined);
 
 export function showWork(button = pressed()): ((ending: Ending) => Promise<void>) | undefined {
   // Only what looks like a button has room for it.
@@ -32,20 +39,33 @@ export function showWork(button = pressed()): ((ending: Ending) => Promise<void>
   button.dataset.round = round;
   button.dataset.work = "busy";
   button.ariaBusy = "true";
-  return async (ending) => {
+  let over = () => {};
+  const mine = new Promise<void>((done) => {
+    over = done;
+  });
+  showing = mine;
+  const end = async (ending: Ending) => {
     if (button.dataset.round !== round) return;
     button.ariaBusy = null;
     if (ending === "none") {
       delete button.dataset.work;
+      delete button.dataset.held;
       return;
     }
     button.dataset.work = ending === "done" && takesAway ? "gone" : ending;
     setTimeout(() => {
       if (button.dataset.round !== round) return;
       delete button.dataset.work;
+      delete button.dataset.held;
       delete button.dataset.round;
     }, STAYS);
     // What was sent often takes its button with it.
-    if (ending === "done" && (takesAway || (button as HTMLButtonElement).type === "submit")) await later(SEEN);
+    if (ending === "done" && (takesAway || (button as HTMLButtonElement).type === "submit"))
+      await later(takesAway ? SEEN_GONE : SEEN);
   };
+  return (ending) =>
+    end(ending).finally(() => {
+      over();
+      if (showing === mine) showing = undefined;
+    });
 }

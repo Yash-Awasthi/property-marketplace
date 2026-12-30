@@ -47,6 +47,7 @@ export function Passkeys({ lang }: { lang: Language }) {
               {item.name}, {day(item.createdAt, lang)}
               <button
                 type="button"
+                data-hold=""
                 className={`${ui.button} ${ui.danger}`}
                 disabled={busy}
                 onClick={() =>

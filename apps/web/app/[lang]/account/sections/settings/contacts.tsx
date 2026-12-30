@@ -137,6 +137,7 @@ export function Contacts({ lang, me, reload }: { lang: Language; me: Me; reload:
             {used.close && (
               <button
                 type="button"
+                data-hold=""
                 className={`${ui.button} ${ui.danger}`}
                 disabled={busy}
                 onClick={() => closeEmpty(used.close!)}
