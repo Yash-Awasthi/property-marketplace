@@ -254,3 +254,50 @@ test("the glass of the header dissolves on the way to the top of the photo", asy
   await glass(0);
   await expect(page.locator("html[data-top], html[data-clear]")).toHaveCount(0);
 });
+
+test("a mouse that only passes the menus opens none, and one that rests changes them at once", async ({ page }) => {
+  test.skip(test.info().project.name !== "desktop", "A phone has one menu and no mouse");
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/en/trust", { waitUntil: "networkidle" });
+  const groups = page.locator("nav > details[data-key]");
+  const middle = async (at: number) => {
+    const box = (await groups.nth(at).locator("> summary").boundingBox())!;
+    return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  };
+  const [first, second, end] = [await middle(0), await middle(1), await middle(5)];
+  await page.evaluate(() => {
+    const seen = new Set<string>();
+    Object.assign(window, { seen });
+    document.addEventListener("toggle", ({ target }) => (target as HTMLDetailsElement).open && seen.add("open"), true);
+  });
+  await page.mouse.move(first.x - 60, first.y);
+  await page.mouse.move(end.x + 700, first.y, { steps: 25 });
+  await page.waitForTimeout(300);
+  expect(await page.evaluate(() => (window as unknown as { seen: Set<string> }).seen.size)).toBe(0);
+
+  await page.mouse.move(first.x, first.y);
+  await expect(groups.nth(0)).toHaveAttribute("open", "");
+  await page.mouse.move(second.x, second.y);
+  await expect(groups.nth(1)).toHaveAttribute("open", "");
+  await expect(groups.nth(0)).not.toHaveAttribute("open", "");
+  await expect(groups.nth(0).locator("> div")).toBeHidden({ timeout: 100 });
+  // Down into the menu it stays, and away from it it goes.
+  await page.mouse.move(second.x, second.y + 90, { steps: 5 });
+  await page.waitForTimeout(300);
+  await expect(groups.nth(1)).toHaveAttribute("open", "");
+  await page.mouse.move(second.x, 800);
+  await expect(groups.nth(1)).not.toHaveAttribute("open", "");
+});
+
+test("the button on the photo stays solid below the mouse", async ({ page }) => {
+  test.skip(test.info().project.name !== "desktop", "A phone has no mouse");
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/en", { waitUntil: "networkidle" });
+  const button = page.locator("nav > details[data-key=list] > summary");
+  const solid = () => button.evaluate((it) => getComputedStyle(it).backgroundColor.startsWith("rgb("));
+  expect(await solid()).toBe(true);
+  await button.hover();
+  expect(await solid()).toBe(true);
+  await expect(page.locator("nav > details[data-key=list]")).toHaveAttribute("open", "");
+  expect(await solid()).toBe(true);
+});

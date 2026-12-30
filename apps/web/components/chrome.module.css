@@ -225,8 +225,8 @@
   transform-origin: 20% 0;
   opacity: 0;
   transition:
-    transform var(--mid) var(--out),
-    opacity var(--mid) var(--out);
+    transform 90ms var(--out),
+    opacity 90ms linear;
 }
 
 .group[open] > div,
@@ -239,7 +239,7 @@
 /* What closes stays until it has faded. What opens is there at once, for the next press of a key. */
 .group:not([open])::details-content,
 .menu:not([open])::details-content {
-  transition: content-visibility var(--mid) allow-discrete;
+  transition: content-visibility 90ms allow-discrete;
 }
 
 @keyframes open {
@@ -254,7 +254,7 @@
   .group > div,
   .menu > div {
     transform: none;
-    transition-duration: var(--mid) !important;
+    transition-duration: 90ms !important;
   }
 
   .group[open] > div,
@@ -265,6 +265,13 @@
   .nav details > summary::after {
     transition-duration: var(--mid) !important;
   }
+}
+
+/* From one open menu to the next there is no movement, or the old one would trail behind the mouse. */
+.nav[data-quick] > .group > div,
+.nav[data-quick] > .group::details-content {
+  animation: none !important;
+  transition: none !important;
 }
 
 @keyframes fade {
@@ -522,9 +529,15 @@ html:not([data-top]) [data-over-photo] .header {
 }
 
 html:is(:not([data-top]), [data-clear]) [data-over-photo] .nav > a:hover,
-html:is(:not([data-top]), [data-clear]) [data-over-photo] .nav > details > summary:hover,
-html:is(:not([data-top]), [data-clear]) [data-over-photo] .nav > details[open] > summary {
+html:is(:not([data-top]), [data-clear]) [data-over-photo] .nav > details:not([data-key="list"]) > summary:hover,
+html:is(:not([data-top]), [data-clear]) [data-over-photo] .nav > details[open]:not([data-key="list"]) > summary {
   background-color: rgb(255 255 255 / 18%);
+}
+
+/* The button stays solid, as its words are dark. */
+html:is(:not([data-top]), [data-clear]) [data-over-photo] .nav .group[data-key="list"]:is(:hover, [open]) > summary {
+  background: var(--brand-tint);
+  filter: none;
 }
 
 html:not([data-top]) [data-over-photo] .nav .group[data-key="list"] > summary {
