@@ -11,6 +11,7 @@ import { join, resolve } from "node:path";
 import { connect } from "../apps/server/src/db.ts";
 import { startLocal } from "../apps/server/src/local-postgres.ts";
 import { buildSearchRows } from "../apps/server/src/search-row.ts";
+import { draw, sizesOf } from "./pictures.ts";
 
 const pg = createRequire(new URL("../apps/server/package.json", import.meta.url))("pg");
 
@@ -46,6 +47,7 @@ if (first === "local") {
   const local = await startLocal(join(folder, "pg"), await freePort(), true);
   ownerUrl = local.ownerUrl;
   file = join(folder, "people.json");
+  await draw(join(folder, "files"));
   stop = () => local.server.stop();
 }
 
@@ -78,6 +80,7 @@ const HELPERS = `
   create unlogged table load.account (n int primary key, id uuid not null);
   create unlogged table load.place (n int primary key, id uuid not null, latitude float8, longitude float8);
   create unlogged table load.property (n int primary key, id uuid not null, type property_type, area float8, low float8);
+  create index on load.property (id);
   create unlogged table load.offer (n bigserial primary key, id uuid not null, property_id uuid, seller_id uuid,
     live boolean, published timestamptz);
 `;
@@ -193,8 +196,9 @@ async function fill() {
          insert into authority (offer_id, kind, result, checked_at)
          select id, 'title', 'passed', published_at from made where status = 'live'
        ), photos as (
-         insert into media (offer_id, kind, state, public_key, bytes, uploaded_bytes, sha256, position, screening, screened_at)
-         select id, 'photo', 'ready', 'load/' || id || '-' || k, 200000, 200000, sha256((id::text || k)::bytea), k, 'clear', now()
+         insert into media (offer_id, kind, state, public_key, bytes, uploaded_bytes, sha256, position, screening, screened_at, variants)
+         select id, 'photo', 'ready', 'load/' || id || '-' || k, 200000, 200000, sha256((id::text || k)::bytea), k, 'clear', now(),
+           ${sizesOf("(select type from load.property p where p.id = property_id)", "hashtext(property_id::text)", "k - 1")}
          from made cross join generate_series(1, 2) k where status = 'live'
        ) insert into load.offer (id, property_id, seller_id, live, published)
          select id, property_id, seller_id, status = 'live', published_at from made`,
