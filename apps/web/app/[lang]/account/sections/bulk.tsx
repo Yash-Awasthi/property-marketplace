@@ -2,6 +2,7 @@
 
 import { type ChangeEvent, useEffect, useState } from "react";
 import { DocumentUpload } from "@/components/document-upload";
+import { FilePick } from "@/components/file-pick";
 import { Badge, Field, Problem, Waiting } from "@/components/forms";
 import ui from "@/components/ui.module.css";
 import { useAction, useConsent, useLoad } from "@/components/use";
@@ -159,14 +160,7 @@ export function Bulk({ lang }: SectionProps) {
           fault={reason(lang, action.error?.extra)}
         >
           {(field) => (
-            <input
-              {...field}
-              className={ui.input}
-              type="file"
-              accept=".csv,text/csv"
-              disabled={action.busy}
-              onChange={check}
-            />
+            <FilePick lang={lang} {...field} accept=".csv,text/csv" disabled={action.busy} onChange={check} />
           )}
         </Field>
       </section>
@@ -263,16 +257,7 @@ export function OneImport({ lang, id }: SectionProps) {
               }
               fault={reason(lang, action.error?.extra) ?? action.error?.fields.archive}
             >
-              {(field) => (
-                <input
-                  {...field}
-                  className={ui.input}
-                  type="file"
-                  accept=".zip"
-                  disabled={action.busy}
-                  onChange={archive}
-                />
-              )}
+              {(field) => <FilePick lang={lang} {...field} accept=".zip" disabled={action.busy} onChange={archive} />}
             </Field>
           )}
           {sent !== null && <progress value={sent} max={1} aria-label={t("Sending", "भेजी जा रही है")} />}
@@ -480,7 +465,7 @@ function Match({
       {candidates.map((candidate) => (
         <div key={candidate.id} className={`${ui.row} ${ui.between}`}>
           <span>
-            {candidate.typedAddress}, {candidate.areaSqft.toLocaleString("en-IN")} {t("sq ft", "वर्ग फ़ुट")}
+            {candidate.typedAddress}, {candidate.areaSqft.toLocaleString("en-IN")} {t("sq ft", "वर्ग फुट")}
             {candidate.metres !== undefined && t(`, ${candidate.metres} m away`, `, ${candidate.metres} मीटर दूर`)}
           </span>
           <button

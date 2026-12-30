@@ -4,6 +4,7 @@ import { type FormEvent, useState } from "react";
 import { Choices, Field, Problem } from "@/components/forms";
 import ui from "@/components/ui.module.css";
 import { useAction, useKept } from "@/components/use";
+import { When } from "@/components/when";
 import { api } from "@/lib/api";
 import { isBusiness } from "@/lib/commercial";
 import { type Edits, withEdits } from "@/lib/edits";
@@ -181,7 +182,8 @@ export function Terms({
             <>
               <Field label={labels.availableFrom} fault={faults.availableFrom ?? error?.fields.availableFrom}>
                 {(field) => (
-                  <input
+                  <When
+                    lang={lang}
                     {...field}
                     className={ui.input}
                     type="date"

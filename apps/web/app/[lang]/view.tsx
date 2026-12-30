@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { Budget } from "@/components/budget";
 import { Footer } from "@/components/chrome";
 import { HomeSections } from "@/components/home-sections";
-import { Icon } from "@/components/icon";
+import { Icon, typeIcon } from "@/components/icon";
 import type { IconName } from "@/components/icon-names";
 import type { Adverts } from "@/components/local-adverts";
 import ui from "@/components/ui.module.css";
@@ -82,7 +82,7 @@ export function HomeView({
                 <span>{search.type}</span>
                 <select name="type" defaultValue="any">
                   {[["any", search.anyType] as const, ...typeChoices(lang)].map(([value, label]) => (
-                    <option key={value} value={value}>
+                    <option key={value} value={value} data-icon={value === "any" ? "list" : typeIcon(value)}>
                       {label}
                     </option>
                   ))}

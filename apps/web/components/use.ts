@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError, api, looksSignedIn } from "@/lib/api";
 import { forgetChosen } from "@/lib/compare";
+import { showWork } from "@/lib/press";
 import { forgetRecent } from "@/lib/recent";
 import { forgetSearches } from "@/lib/recent-searches";
 import { forgetNotes } from "@/lib/saved-notes";
@@ -57,11 +58,15 @@ export function useAction() {
   const run = useCallback(async <T>(work: () => Promise<T>): Promise<T | undefined> => {
     const signedIn = looksSignedIn();
     from.current = document.activeElement;
+    const end = showWork();
     setBusy(true);
     setError(null);
     try {
-      return await work();
+      const result = await work();
+      await end?.((result as unknown) === false ? "none" : "done");
+      return result;
     } catch (problem) {
+      void end?.("failed");
       if (!(problem instanceof ApiError)) throw problem;
       setError(problem);
       return undefined;

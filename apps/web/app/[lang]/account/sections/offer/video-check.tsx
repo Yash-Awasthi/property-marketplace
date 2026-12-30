@@ -4,7 +4,9 @@ import { type FormEvent, useEffect, useState } from "react";
 import { Badge, Field, Problem, toneOf } from "@/components/forms";
 import ui from "@/components/ui.module.css";
 import { useAction, useLoad } from "@/components/use";
+import { When } from "@/components/when";
 import { api } from "@/lib/api";
+import { ask } from "@/lib/ask";
 import { day, dayTime, typedTime } from "@/lib/format";
 import type { Language } from "@/lib/site";
 import { checkName, pick, statusName } from "@/lib/text";
@@ -100,8 +102,8 @@ function Step({
   const since = waiting?.scheduledAt ? Date.now() - Date.parse(waiting.scheduledAt) : null;
   const joining =
     video && waiting?.acceptedAt && since !== null && since >= -15 * MINUTE && since <= 60 * MINUTE ? waiting : null;
-  const cancel = () =>
-    confirm(t("Cancel these times?", "यह समय रद्द करें?")) &&
+  const cancel = async () =>
+    (await ask(t("Cancel these times?", "यह समय रद्द करें?"), t("Yes, cancel", "हाँ, रद्द करें"))) &&
     run(async () => {
       await api(`/offers/${offerId}/${PATH[kind]}/cancel`, { method: "POST", body: {} });
       setMoving(false);
@@ -129,7 +131,7 @@ function Step({
         {video
           ? t(
               "A video call of about 15 minutes, in which you walk the boundary with our reviewer.",
-              "लगभग 15 मिनट का वीडियो कॉल, जिसमें आप हमारे जाँचकर्ता के साथ सीमा पर चलते हैं।",
+              "लगभग 15 मिनट की वीडियो कॉल, जिसमें आप हमारे जाँचकर्ता के साथ सीमा पर चलते हैं।",
             )
           : data.needs === null
             ? t(
@@ -140,7 +142,7 @@ function Step({
       </p>
       {passed?.expiresAt && (
         <p>
-          {t("Valid until", "मान्य तब तक")} {day(passed.expiresAt, lang)}
+          {t("Valid until", "कब तक मान्य")} {day(passed.expiresAt, lang)}
           {data.mayBook[kind] && t(". It ends soon: book again now.", "। यह जल्द खत्म होगी: अभी फिर समय लें।")}
         </p>
       )}
@@ -165,7 +167,7 @@ function Step({
           <p>
             {t(
               "Keep this page open. When our reviewer calls, press Answer. You can also call our reviewer.",
-              "यह पेज खुला रखें। जाँचकर्ता का कॉल आए तो उठाएँ दबाएँ। आप भी उन्हें कॉल कर सकते हैं।",
+              "यह पेज खुला रखें। जाँचकर्ता की कॉल आए तो “उठाएँ” दबाएँ। आप भी उन्हें कॉल कर सकते हैं।",
             )}
           </p>
           <CallButtons
@@ -236,7 +238,8 @@ function Times({ lang, path, done }: { lang: Language; path: string; done: () =>
           fault={index ? undefined : fault}
         >
           {(field) => (
-            <input
+            <When
+              lang={lang}
               {...field}
               className={ui.input}
               type="datetime-local"

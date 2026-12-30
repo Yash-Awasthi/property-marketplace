@@ -1,11 +1,13 @@
 "use client";
 
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { type CSSProperties, useEffect, useState, useSyncExternalStore } from "react";
 import { ApiError, api, upload } from "@/lib/api";
 import { duration } from "@/lib/format";
 import type { Language } from "@/lib/site";
 import { pick, reasonText } from "@/lib/text";
+import { FilePick } from "./file-pick";
 import { Field, Problem } from "./forms";
+import { Icon } from "./icon";
 import ui from "./ui.module.css";
 import { useAction, useLoad } from "./use";
 
@@ -66,9 +68,12 @@ export function Progress({ share, label, wait, lang }: { share: number; label: s
   );
   const percent = Math.round(share * 100);
   return (
-    <div>
+    <div className={ui.sending} data-whole={percent >= 100 ? "" : undefined}>
+      <span className={ui.ring} style={{ "--share": `${percent}%` } as CSSProperties} aria-hidden="true">
+        <Icon name={percent >= 100 ? "check" : "arrow-up"} size={18} />
+      </span>
       <p>
-        {label} {percent}%
+        <span>{label}</span> <strong>{percent}%</strong>
       </p>
       <div
         className={ui.bar}
@@ -86,11 +91,13 @@ export function Progress({ share, label, wait, lang }: { share: number; label: s
               "No connection. When it is back, we go on from where it stopped. Keep this page open.",
               "कनेक्शन नहीं है। वापस आने पर वहीं से आगे भेजेंगे। यह पेज खुला रखें।",
             )
-          : wait > 0 &&
-            t(
-              `The server cannot take the file now. We go on by ourselves after ${duration(wait, lang)}.`,
-              `सर्वर अभी फ़ाइल नहीं ले पा रहा। ${duration(wait, lang)} बाद अपने आप आगे भेजेंगे।`,
-            )}
+          : percent >= 100
+            ? t("The file is there. One moment.", "फ़ाइल पहुँच गई। एक पल रुकें।")
+            : wait > 0 &&
+              t(
+                `The server cannot take the file now. We go on by ourselves after ${duration(wait, lang)}.`,
+                `सर्वर अभी फ़ाइल नहीं ले पा रहा। ${duration(wait, lang)} बाद अपने आप आगे भेजेंगे।`,
+              )}
       </p>
     </div>
   );
@@ -122,7 +129,7 @@ function PaperState({ lang, id }: { lang: Language; id: string }) {
     );
   }
   return (
-    <p className={ui.help} role="status">
+    <p className={waiting ? ui.checking : ui.accepted} role="status">
       {waiting
         ? t("The paper is sent. We are checking the file.", "कागज़ भेज दिया गया। फ़ाइल जाँची जा रही है।")
         : t("The file was accepted.", "फ़ाइल स्वीकार हो गई।")}
@@ -189,7 +196,7 @@ export function DocumentUpload({
     kind === "identity" &&
       t(
         "If you use an Aadhaar card, hide the first 8 digits first: only the last 4 may show.",
-        "आधार कार्ड भेजें तो पहले शुरू के 8 अंक छिपाएँ: केवल आख़िरी 4 अंक दिखें।",
+        "आधार कार्ड भेजें तो पहले शुरू के 8 अंक छिपाएँ: केवल आखिरी 4 अंक दिखें।",
       ),
     t("PDF or photo, up to 20 MB.", "PDF या फ़ोटो, 20 MB तक।"),
   ];
@@ -197,10 +204,9 @@ export function DocumentUpload({
     <div className={ui.stack}>
       <Field label={label} help={about.filter(Boolean).join(" ")}>
         {(field) => (
-          <input
+          <FilePick
+            lang={lang}
             {...field}
-            className={ui.input}
-            type="file"
             accept="application/pdf,image/jpeg,image/png,image/webp"
             disabled={busy}
             onChange={(event) => {

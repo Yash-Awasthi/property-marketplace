@@ -119,7 +119,9 @@ export function ExpertRequest({ lang }: { lang: Language }) {
           </div>
         </>
       )}
-      {data.status === "declined" && <p role="status">{t("You declined this request.", "आपने यह अनुरोध मना किया।")}</p>}
+      {data.status === "declined" && (
+        <p role="status">{t("You declined this request.", "आपने इस अनुरोध को मना कर दिया।")}</p>
+      )}
       {data.status === "accepted" && (
         <section role="status">
           <h2>{t("Contact them", "इनसे संपर्क करें")}</h2>

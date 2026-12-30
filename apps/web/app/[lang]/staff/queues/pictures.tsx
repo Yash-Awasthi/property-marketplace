@@ -3,6 +3,7 @@
 import { useCallback, useState } from "react";
 import { Waiting } from "@/components/forms";
 import { Nothing } from "@/components/nothing";
+import { Player } from "@/components/player";
 import ui from "@/components/ui.module.css";
 import { useLoad } from "@/components/use";
 import dynamic from "@/lib/dynamic";
@@ -65,7 +66,7 @@ export function Pictures({ lang }: { lang: Language }) {
               {item.files.map((file) =>
                 file.endsWith(".mp4") ? (
                   // biome-ignore lint/a11y/useMediaCaption: a seller's clip of a property has no captions
-                  <video key={file} src={file} controls preload="metadata" width={280} />
+                  <Player lang={lang} key={file} src={file} preload="metadata" width={280} />
                 ) : file.endsWith(".splat") ? (
                   <Scan key={file} src={file} lang={lang} />
                 ) : file.endsWith(".glb") ? (

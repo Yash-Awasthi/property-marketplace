@@ -1,6 +1,7 @@
 "use client";
 
 import { type FormEvent, useState } from "react";
+import { FilePick } from "@/components/file-pick";
 import { Badge, Field, Problem, Waiting } from "@/components/forms";
 import ui from "@/components/ui.module.css";
 import { useAction, useLoad } from "@/components/use";
@@ -57,7 +58,7 @@ const fieldNames = (t: Pick): Record<string, string> => ({
   aliases: t("Other names", "दूसरे नाम"),
   latitude: t("Latitude", "अक्षांश"),
   longitude: t("Longitude", "देशांतर"),
-  radiusKm: t("Radius (km)", "घेरा (कि.मी.)"),
+  radiusKm: t("Radius (km)", "घेरा (किमी)"),
   pinCodes: t("PIN codes", "पिन कोड"),
   parent: t("Lies inside", "किसके अंदर"),
   source: t("Source", "स्रोत"),
@@ -110,10 +111,9 @@ export function PlaceImports({ lang, myId }: { lang: Language; myId: string }) {
           }
         >
           {(props) => (
-            <input
+            <FilePick
+              lang={lang}
               {...props}
-              className={ui.input}
-              type="file"
               accept=".csv,text/csv"
               required
               onChange={(event) => setFile(event.target.files?.[0] ?? null)}

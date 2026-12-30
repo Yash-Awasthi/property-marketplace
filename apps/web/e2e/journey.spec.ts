@@ -18,7 +18,7 @@ const open = async (browser: Browser, who: Who, path: string): Promise<Page> => 
   });
   const page = await context.newPage();
   page.on("console", (message) => message.type() === "error" && console.error(`CLIENT ${who}: ${message.text()}`));
-  page.on("dialog", (dialog) => dialog.accept());
+  await page.addLocatorHandler(page.locator("dialog.own-ask"), (box) => box.locator("[value=yes]").click());
   await page.goto(path);
   return page;
 };
@@ -57,7 +57,7 @@ test("an owner lists a house and it becomes public after the checks", async ({ b
   await owner.getByRole("button", { name: "Continue" }).click();
   await expect(owner.getByRole("heading", { name: "Where is it?" })).toBeFocused();
 
-  await owner.getByRole("combobox", { name: /locality or village|मोहल्ला/i }).fill("tatiband");
+  await owner.getByRole("combobox", { name: /locality or village|इलाका या गाँव/i }).fill("tatiband");
   await owner.getByRole("option", { name: /Tatibandh/ }).click();
   await owner.getByLabel("Full address").fill(address);
   await owner.getByLabel("PIN code").fill("492099");
@@ -178,7 +178,7 @@ test("a buyer contacts the seller, both chat, call and agree on a visit", async 
   await expect(bubble(buyer, "Is Sunday morning fine?")).toHaveCount(1);
 
   // A paper sent in the chat opens for the other person.
-  await owner.getByText("Send a photo or paper").click();
+  await owner.locator("summary", { hasText: "Send a photo or paper" }).click();
   await owner.getByLabel("Choose a file").setInputFiles({ ...paper, name: "tax receipt.pdf" });
   await expect(bubble(buyer, "tax receipt.pdf")).toBeVisible();
   await expect(buyer.getByText(/Papers and pictures can be forged/)).toBeVisible();

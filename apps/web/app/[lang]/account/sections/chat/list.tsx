@@ -1,6 +1,7 @@
 "use client";
 
-import type { RefObject } from "react";
+import type { RefObject, UIEventHandler } from "react";
+import { Icon } from "@/components/icon";
 import ui from "@/components/ui.module.css";
 import { pick } from "@/lib/pick";
 import type { Language } from "@/lib/site";
@@ -30,6 +31,7 @@ export function MessageList({
   unsent,
   send,
   setUnsent,
+  onScroll,
 }: {
   lang: Language;
   list: RefObject<HTMLOListElement | null>;
@@ -43,10 +45,11 @@ export function MessageList({
   unsent: Unsent[];
   send: (message: Unsent) => void;
   setUnsent: (change: (old: Unsent[]) => Unsent[]) => void;
+  onScroll: UIEventHandler<HTMLOListElement>;
 }) {
   const t = pick(lang);
   return (
-    <ol ref={list} className={styles.messages} aria-live="polite">
+    <ol ref={list} className={styles.messages} aria-live="polite" onScroll={onScroll}>
       {!loaded && <li>{t("Loading", "लोड हो रहा है")}</li>}
       {oldest > 1 && (
         <li>
@@ -57,10 +60,13 @@ export function MessageList({
       )}
       <Thread lang={lang} messages={messages} myId={myId} buyerId={buyerId} otherRead={otherRead} />
       {unsent.map((message) => (
-        <li key={message.id} data-mine="true">
+        <li key={message.id} data-mine="true" data-first="" data-new="">
           <div className={styles.bubble} data-unsent="true">
             {message.body}
-            <small>{message.problem ?? t("sending", "भेजा जा रहा है")}</small>
+            <small>
+              {message.problem ?? <span className={ui.hidden}>{t("sending", "भेजा जा रहा है")}</span>}
+              {!message.problem && <Icon name="clock" size={14} />}
+            </small>
           </div>
           {message.problem && (
             <div className={ui.row}>

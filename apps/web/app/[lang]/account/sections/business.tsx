@@ -1,6 +1,7 @@
 "use client";
 
 import { type FormEvent, useEffect, useState } from "react";
+import { FilePick } from "@/components/file-pick";
 import { Badge, Field, Problem, toneOf, Waiting } from "@/components/forms";
 import type { Spot } from "@/components/map";
 import { PlaceInput } from "@/components/place-input";
@@ -484,7 +485,7 @@ function NewAdvert({
     ["website", t("The website", "वेबसाइट"), Boolean(business.website)],
     ["phone", t("A call to the public number", "सार्वजनिक नंबर पर कॉल"), Boolean(business.phone)],
     ["whatsapp", t("WhatsApp of the public number", "सार्वजनिक नंबर का WhatsApp"), Boolean(business.phone)],
-    ["map", t("The place in Google Maps", "गूगल मैप में जगह"), business.latitude !== null],
+    ["map", t("The place in Google Maps", "गूगल मैप्स में जगह"), business.latitude !== null],
   ] as const;
   const save = (event: FormEvent) => {
     event.preventDefault();
@@ -562,10 +563,9 @@ function NewAdvert({
           )}
         >
           {(field) => (
-            <input
+            <FilePick
+              lang={lang}
               {...field}
-              className={ui.input}
-              type="file"
               accept="image/jpeg,image/png,image/webp"
               onChange={(event) => setPicture(event.target.files?.[0] ?? null)}
             />
@@ -580,10 +580,9 @@ function NewAdvert({
           fault={video && video.size > data.videoBytes ? t("This file is too large", "यह फ़ाइल बहुत बड़ी है") : undefined}
         >
           {(field) => (
-            <input
+            <FilePick
+              lang={lang}
               {...field}
-              className={ui.input}
-              type="file"
               accept="video/mp4,video/quicktime,video/webm"
               onChange={(event) => setVideo(event.target.files?.[0] ?? null)}
             />

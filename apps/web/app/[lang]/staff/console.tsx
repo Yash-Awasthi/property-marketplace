@@ -5,6 +5,7 @@ import account from "@/app/[lang]/account/account.module.css";
 import { Badge, Problem, Waiting } from "@/components/forms";
 import { Guard } from "@/components/guard";
 import { Nothing } from "@/components/nothing";
+import { Player } from "@/components/player";
 import { NoticeFirst } from "@/components/privacy-notice";
 import ui from "@/components/ui.module.css";
 import { useAction, useLoad } from "@/components/use";
@@ -106,7 +107,7 @@ function Work({ lang, name, id }: Asked) {
     approvals: t("Second approval", "दूसरी मंज़ूरी"),
     "data-requests": t("Data requests", "डेटा अनुरोध"),
     feedback: t("Feedback", "राय"),
-    "fee-calls": t("Paid days that end", "ख़त्म होते भुगतान वाले दिन"),
+    "fee-calls": t("Paid days that end", "खत्म होते भुगतान वाले दिन"),
     campaigns: t("Campaigns", "विज्ञापन अभियान"),
     businesses: t("Businesses that advertise", "विज्ञापन देने वाले व्यवसाय"),
     "place-reviews": t("Reviews of places", "जगहों की समीक्षाएँ"),
@@ -205,7 +206,7 @@ function Sorting({
         {t("Order", "क्रम")}
         <select className={ui.input} value={sort} onChange={(event) => choose(event.target.value, city)}>
           <option value="oldest">{t("Oldest first", "पुराने पहले")}</option>
-          <option value="price">{t("Highest price first", "सबसे महँगे पहले")}</option>
+          <option value="price">{t("Highest price first", "सबसे ज़्यादा कीमत पहले")}</option>
         </select>
       </label>
       <label className={ui.field}>
@@ -320,12 +321,12 @@ function Queue({
       <div className={ui.row}>
         {after && (
           <button type="button" className={`${ui.button} ${ui.quiet}`} onClick={() => setAfter(null)}>
-            {t("First page", "पहला पन्ना")}
+            {t("First page", "पहला पेज")}
           </button>
         )}
         {data.next && (
           <button type="button" className={`${ui.button} ${ui.quiet}`} onClick={() => setAfter(data.next)}>
-            {t("Next page", "अगला पन्ना")}
+            {t("Next page", "अगला पेज")}
           </button>
         )}
       </div>
@@ -447,7 +448,7 @@ function QueueRow({
         {row.picture && <img src={row.picture} width={320} alt="" />}
         {row.video && (
           // biome-ignore lint/a11y/useMediaCaption: a business sends no captions
-          <video src={row.video.url} poster={row.video.poster} controls playsInline preload="none" width={320} />
+          <Player lang={lang} src={row.video.url} poster={row.video.poster} preload="none" width={320} />
         )}
         {row.videoState === "checking" && (
           <p>

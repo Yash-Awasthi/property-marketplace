@@ -55,6 +55,8 @@ interface Options {
   body?: unknown;
   headers?: Record<string, string>;
   signal?: AbortSignal;
+  /** Hears how many bytes of a file have gone. */
+  gone?: (bytes: number) => void;
 }
 
 let freshCheck: (() => Promise<boolean>) | undefined;
@@ -96,12 +98,18 @@ async function solve({ salt, bits, signature, ends }: Task, signal?: AbortSignal
   return undefined;
 }
 
-async function send<T>(path: string, request: RequestInit, signal?: AbortSignal): Promise<T> {
+async function send<T>(
+  path: string,
+  request: RequestInit,
+  signal?: AbortSignal,
+  gone?: (bytes: number) => void,
+): Promise<T> {
   let response: Response | undefined;
   for (let attempt = 0; attempt < 3; attempt++) {
     if (attempt) await new Promise((done) => setTimeout(done, attempt * 700));
     try {
-      response = await fetch(`/v1${path}`, request);
+      const address = `/v1${path}`;
+      response = await (gone ? (await import("./carry")).carry(address, request, gone) : fetch(address, request));
       if (![502, 503, 504].includes(response.status)) break;
     } catch (error) {
       if (signal?.aborted) throw error;
@@ -155,7 +163,7 @@ export async function api<T = unknown>(path: string, options: Options = {}): Pro
 
 async function call<T>(
   path: string,
-  { method = "GET", body, headers, signal }: Options,
+  { method = "GET", body, headers, signal, gone }: Options,
   cache?: RequestCache,
 ): Promise<T> {
   const change = method !== "GET";
@@ -179,7 +187,7 @@ async function call<T>(
   let asked = false;
   for (;;) {
     try {
-      return await send<T>(path, request, signal);
+      return await send<T>(path, request, signal, gone);
     } catch (error) {
       if (!(error instanceof ApiError)) throw error;
       if (error.code === "SMALL_TASK" && !solved) {
@@ -216,11 +224,18 @@ interface Upload {
 const pause = (failures: number) => new Promise((done) => setTimeout(done, Math.min(30_000, 1000 * 2 ** failures)));
 
 /** Bytes to a signed address of the file store. No cookie goes with them. */
-async function sendPart(url: string, part: Blob, signal?: AbortSignal): Promise<void> {
-  const response = await fetch(url, { method: "PUT", body: part, credentials: "omit", signal }).catch((error) => {
-    if (signal?.aborted) throw error;
-    return undefined;
-  });
+async function sendPart(
+  url: string,
+  part: Blob,
+  signal: AbortSignal | undefined,
+  gone: (bytes: number) => void,
+): Promise<void> {
+  const response = await import("./carry")
+    .then(({ carry }) => carry(url, { method: "PUT", body: part, signal }, gone))
+    .catch((error) => {
+      if (signal?.aborted) throw error;
+      return undefined;
+    });
   if (!response?.ok) throw new ApiError(0, { code: "OFFLINE", message: OFFLINE[language()] });
 }
 
@@ -240,13 +255,16 @@ export async function upload(
   for (let failures = 0; state.offset < file.size; ) {
     const { offset, direct } = state;
     progress(offset / file.size);
+    // The end is said only when the server has all of it.
+    const gone = (bytes: number) => progress(Math.min(0.99, (offset + bytes) / file.size));
     try {
-      if (direct) await sendPart(direct.url, file.slice(offset, offset + direct.length), signal);
+      if (direct) await sendPart(direct.url, file.slice(offset, offset + direct.length), signal, gone);
       state = await api<Upload>(path, {
         method: "PATCH",
         body: direct ? undefined : file.slice(offset, offset + CHUNK),
         headers: { "upload-offset": String(offset) },
         signal,
+        gone: direct ? undefined : gone,
       });
       failures = 0;
     } catch (error) {

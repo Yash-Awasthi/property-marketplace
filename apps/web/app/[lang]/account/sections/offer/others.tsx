@@ -5,6 +5,7 @@ import { Problem } from "@/components/forms";
 import ui from "@/components/ui.module.css";
 import { useAction, useLoad } from "@/components/use";
 import { api } from "@/lib/api";
+import { ask } from "@/lib/ask";
 import { priceRange } from "@/lib/format";
 import type { Language } from "@/lib/site";
 import { pick, roleName } from "@/lib/text";
@@ -38,8 +39,11 @@ export function Others({ lang, propertyId }: { lang: Language; propertyId: strin
       "हमारे कर्मचारी बिल्डर के साथ अनुबंध देखेंगे। तब तक प्रस्ताव रहेगा।",
     ),
   };
-  const takeDown = (other: Other) =>
-    confirm(t(`Stop ${other.name} from offering your property?`, `${other.name} को आपकी संपत्ति दिखाने से रोकें?`)) &&
+  const takeDown = async (other: Other) =>
+    (await ask(
+      t(`Stop ${other.name} from offering your property?`, `${other.name} को आपकी संपत्ति दिखाने से रोकें?`),
+      t("Yes, stop them", "हाँ, रोकें"),
+    )) &&
     run(async () => {
       const path = `/properties/${propertyId}/other-offers/${other.id}/take-down`;
       const { result } = await api<{ result: string }>(path, { method: "POST", body: {} });

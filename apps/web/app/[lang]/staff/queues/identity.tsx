@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Badge, Field } from "@/components/forms";
 import ui from "@/components/ui.module.css";
+import { When } from "@/components/when";
 import { day, dayTime } from "@/lib/format";
 import type { Language } from "@/lib/site";
 import { checkName, pick } from "@/lib/text";
@@ -66,7 +67,7 @@ export function IdentityRow({ lang, row, myId, done }: { lang: Language; row: Ro
             register &&
               [
                 register.found ? (register.holder ?? t("Found", "मिला")) : t("Not found", "नहीं मिला"),
-                register.validTo && `${t("valid until", "मान्य तब तक")} ${day(register.validTo, lang)}`,
+                register.validTo && `${t("valid until", "कब तक मान्य")} ${day(register.validTo, lang)}`,
                 `${t("seen", "देखा गया")} ${day(register.lookedAt, lang)}`,
               ].filter((line) => line !== undefined && line !== null && line !== ""),
           ],
@@ -92,7 +93,8 @@ export function IdentityRow({ lang, row, myId, done }: { lang: Language; row: Ro
         }
       >
         {(field) => (
-          <input
+          <When
+            lang={lang}
             {...field}
             className={ui.input}
             type="date"
@@ -136,9 +138,9 @@ export function RegistrationRow({ lang, row, done }: { lang: Language; row: Row;
       <Facts
         rows={[
           [t("Name on the account", "खाते का नाम"), row.name],
-          [t("Office", "ऑफ़िस"), row.office],
+          [t("Office", "दफ़्तर"), row.office],
           [t("Last looked at", "पिछली जाँच"), day(row.since, lang)],
-          [t("Valid until", "मान्य तब तक"), row.expiresAt && day(row.expiresAt, lang)],
+          [t("Valid until", "कब तक मान्य"), row.expiresAt && day(row.expiresAt, lang)],
         ]}
       />
       <Decide

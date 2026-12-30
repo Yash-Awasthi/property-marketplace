@@ -4,6 +4,7 @@ import { type FormEvent, useEffect, useState } from "react";
 import { Badge, Choices, Field, Problem, Waiting } from "@/components/forms";
 import ui from "@/components/ui.module.css";
 import { useAction, useLoad } from "@/components/use";
+import { When } from "@/components/when";
 import { api } from "@/lib/api";
 import { dayTime, fieldTime, typedTime } from "@/lib/format";
 import type { Language } from "@/lib/site";
@@ -167,7 +168,8 @@ function Ask({ lang, list, done }: { lang: Language; list: List; done: () => voi
             fault={error?.fields.callAt}
           >
             {(field) => (
-              <input
+              <When
+                lang={lang}
                 {...field}
                 className={ui.input}
                 type="datetime-local"

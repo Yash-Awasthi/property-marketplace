@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Badge, Problem, toneOf } from "@/components/forms";
 import ui from "@/components/ui.module.css";
 import { useAction, useLoad } from "@/components/use";
+import { When } from "@/components/when";
 import { api } from "@/lib/api";
 import { dayTime, fieldTime, typedTime } from "@/lib/format";
 import type { Language } from "@/lib/site";
@@ -246,12 +247,14 @@ export function VisitBox({
             void act(upcoming ? `/visits/${upcoming.id}/change` : `/conversations/${chat.id}/visits`, { startsAt });
           }}
         >
-          <label className={ui.stack} style={{ gap: 6 }}>
+          <label className={ui.stack} style={{ gap: 6 }} htmlFor="visit-time">
             <span style={{ fontWeight: 600 }}>
               {upcoming ? t("Suggest another time", "दूसरा समय सुझाएँ") : t("Suggest a time", "समय सुझाएँ")}
             </span>
-            <input
+            <When
+              lang={lang}
               className={ui.input}
+              id="visit-time"
               type="datetime-local"
               required
               min={fieldTime(new Date(Date.now() + 3_600_000))}
@@ -270,7 +273,7 @@ export function VisitBox({
         <a href={`/${lang}/account/settings#identity`}>{t("Check my identity", "मेरी पहचान जाँचें")}</a>
       )}
       {error?.code === "PHONE_NEEDED" && buying && (
-        <a href={`/${lang}/account/settings`}>{t("Confirm my mobile number", "अपना मोबाइल नंबर पुष्टि करें")}</a>
+        <a href={`/${lang}/account/settings`}>{t("Confirm my mobile number", "अपने मोबाइल नंबर की पुष्टि करें")}</a>
       )}
     </section>
   );

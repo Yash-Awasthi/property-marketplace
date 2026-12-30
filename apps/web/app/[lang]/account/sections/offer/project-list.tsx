@@ -5,6 +5,7 @@ import { Field, Problem } from "@/components/forms";
 import ui from "@/components/ui.module.css";
 import { useAction } from "@/components/use";
 import { api } from "@/lib/api";
+import { ask } from "@/lib/ask";
 import { parseMoney } from "@/lib/format";
 import { pick } from "@/lib/pick";
 import type { Language } from "@/lib/site";
@@ -192,8 +193,9 @@ export function ProjectList({
                     className={`${ui.button} ${ui.quiet}`}
                     aria-label={t(`Remove ${item.title}`, `${item.title} हटाएँ`)}
                     disabled={busy}
-                    onClick={() => {
-                      if (confirm(t(`Remove ${item.title}?`, `${item.title} हटाएँ?`))) void send("DELETE", item.id);
+                    onClick={async () => {
+                      if (await ask(t(`Remove ${item.title}?`, `${item.title} हटाएँ?`), t("Yes, remove", "हाँ, हटाएँ")))
+                        void send("DELETE", item.id);
                     }}
                   >
                     {t("Remove", "हटाएँ")}

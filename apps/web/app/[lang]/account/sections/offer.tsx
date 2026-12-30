@@ -5,6 +5,7 @@ import { Badge, Problem, toneOf, Waiting } from "@/components/forms";
 import ui from "@/components/ui.module.css";
 import { useAction, useLoad } from "@/components/use";
 import { api } from "@/lib/api";
+import { ask } from "@/lib/ask";
 import { sizeOf } from "@/lib/format";
 import { pick, statusName, typeName } from "@/lib/text";
 import type { Me } from "@/lib/types";
@@ -109,9 +110,11 @@ export function Offer({ lang, id }: SectionProps) {
                     type="button"
                     className={`${ui.button} ${ui.quiet}`}
                     disabled={busy}
-                    onClick={() =>
-                      confirm(t("Close every sale offer of this property?", "इस संपत्ति के सभी बिक्री प्रस्ताव बंद करें?")) &&
-                      act("close", { reason: "sold" })
+                    onClick={async () =>
+                      (await ask(
+                        t("Close every sale offer of this property?", "इस संपत्ति के सभी बिक्री प्रस्ताव बंद करें?"),
+                        t("Yes, it is sold", "हाँ, बिक गई"),
+                      )) && act("close", { reason: "sold" })
                     }
                   >
                     {t("It is sold", "बिक गई")}
@@ -121,8 +124,9 @@ export function Offer({ lang, id }: SectionProps) {
                   type="button"
                   className={`${ui.button} ${ui.danger}`}
                   disabled={busy}
-                  onClick={() =>
-                    confirm(t("Withdraw your claim?", "अपना दावा वापस लें?")) && act("close", { reason: "withdrawn" })
+                  onClick={async () =>
+                    (await ask(t("Withdraw your claim?", "अपना दावा वापस लें?"), t("Yes, withdraw", "हाँ, वापस लें"))) &&
+                    act("close", { reason: "withdrawn" })
                   }
                 >
                   {t("Withdraw the claim", "दावा वापस लें")}

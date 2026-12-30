@@ -410,6 +410,10 @@ label.field,
   gap: 18px;
 }
 
+.two:has(:global(.own-file)) {
+  align-items: start;
+}
+
 /* Notes. The drawing in front says what kind it is, together with the colour. */
 
 .note {
@@ -930,4 +934,102 @@ label.field,
 
 .result:empty {
   display: none;
+}
+
+/* A file on its way: a ring and a line that fill together. */
+.sending {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 6px 14px;
+  align-items: center;
+  padding: 14px 18px 14px 14px;
+  border-radius: 16px;
+  background: var(--brand-wash);
+  box-shadow: inset 0 0 0 1px rgb(125 21 56 / 14%);
+}
+
+.sending > p:not(.help) {
+  display: flex;
+  gap: 14px;
+  justify-content: space-between;
+}
+
+.sending > p > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sending > p > strong {
+  font-variant-numeric: tabular-nums slashed-zero;
+}
+
+.sending > .help {
+  grid-column: 2;
+}
+
+.sending > .help:empty {
+  display: none;
+}
+
+.ring {
+  display: grid;
+  grid-row: span 2;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle, var(--white) 59%, transparent 61%),
+    conic-gradient(var(--brand) var(--share), var(--brand-tint) 0);
+  color: var(--brand);
+}
+
+.sending[data-whole] {
+  background: var(--proof-tint);
+  box-shadow: inset 0 0 0 1px rgb(29 103 69 / 24%);
+}
+
+.sending[data-whole] .ring {
+  background: var(--proof);
+  color: var(--white);
+}
+
+.checking,
+.accepted {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  color: var(--text-soft);
+}
+
+.checking::before {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  border: 2.5px solid var(--brand-tint);
+  border-top-color: var(--brand);
+  border-radius: 50%;
+  content: "";
+  /* It turns for those who want less motion too, as nothing else says that the work goes on. */
+  animation: turn 900ms linear infinite !important;
+}
+
+@keyframes turn {
+  to {
+    rotate: 1turn;
+  }
+}
+
+.accepted {
+  color: var(--proof);
+  font-weight: 580;
+}
+
+.accepted::before {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  background: var(--sign-good) center / contain no-repeat;
+  content: "";
 }

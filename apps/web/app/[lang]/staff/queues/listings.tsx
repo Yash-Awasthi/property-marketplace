@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Badge, toneOf, Waiting } from "@/components/forms";
+import { Player } from "@/components/player";
 import ui from "@/components/ui.module.css";
 import { useLoad } from "@/components/use";
 import { day, dayTime, money, sizeOf } from "@/lib/format";
@@ -193,7 +194,7 @@ function CaptureFiles({ lang, capture }: { lang: Language; capture: NonNullable<
             <figure key={file.id}>
               {file.kind === "video" ? (
                 // biome-ignore lint/a11y/useMediaCaption: evidence for staff, nothing was written down
-                <video src={url} controls width={240} preload="none" />
+                <Player lang={lang} src={url} width={240} preload="none" />
               ) : (
                 <a href={url} target="_blank" rel="noreferrer">
                   <img src={url} width={160} alt={where} loading="lazy" />
@@ -249,7 +250,7 @@ function Upload({ lang, id, done }: { lang: Language; id: string; done: () => vo
               />
               <span>
                 {unit.typedAddress}, {typeName(lang, unit.type)}, {unit.areaSqft.toLocaleString("en-IN")}{" "}
-                {t("sq ft", "वर्ग फ़ुट")}, {money(unit.pricePaise, lang)},{" "}
+                {t("sq ft", "वर्ग फुट")}, {money(unit.pricePaise, lang)},{" "}
                 {t(`${unit.photos} photos`, `${unit.photos} फ़ोटो`)}
               </span>
             </label>
