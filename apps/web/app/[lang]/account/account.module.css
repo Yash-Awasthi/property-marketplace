@@ -50,6 +50,11 @@
   outline: 0;
 }
 
+/* A chat needs the room. It has its own way back. */
+.account.alone .tabs {
+  display: none;
+}
+
 /* The pages stand in the first column, on its line. */
 @media (min-width: 960px) {
   .account {
@@ -58,11 +63,6 @@
 
   .body {
     grid-column: span 2;
-  }
-
-  /* A chat needs the width. It has its own way back. */
-  .alone .tabs {
-    display: none;
   }
 
   .alone .body {

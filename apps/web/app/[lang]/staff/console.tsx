@@ -4,6 +4,7 @@ import { type ReactNode, useMemo, useState } from "react";
 import account from "@/app/[lang]/account/account.module.css";
 import { Badge, Problem, Waiting } from "@/components/forms";
 import { Guard } from "@/components/guard";
+import { Nothing } from "@/components/nothing";
 import { NoticeFirst } from "@/components/privacy-notice";
 import ui from "@/components/ui.module.css";
 import { useAction, useLoad } from "@/components/use";
@@ -19,6 +20,7 @@ import { ListingFees } from "./listing-fees";
 import { Money } from "./money";
 import { LandDifferenceRow, LandRecordForm, Merges, People, Professionals } from "./more";
 import { Numbers } from "./numbers";
+import { groupsOf, Overview, PanelMenu } from "./panel";
 import { PlaceImports } from "./places";
 import { ApprovalRow } from "./queues/approvals";
 import { AuthorityRow } from "./queues/authority";
@@ -147,41 +149,29 @@ function Work({ lang, name, id }: Asked) {
     ...Object.entries(tools).map(([key, [label]]): [string, string] => [key, label]),
   ];
   const onProperty = name === "property" && id !== "";
-  const current = name || open.find(([key]) => waiting.get(key))?.[0] || open[0]?.[0] || "";
+  const groups = groupsOf(
+    lang,
+    open.map(([key, label]) => ({ key, label, waiting: waiting.get(key) ?? 0 })),
+  );
 
   return (
     <div className={`${account.account} ${styles.staff}`}>
-      <nav className={account.tabs} aria-label={t("Work queues", "काम की सूची")}>
-        <label className={account.all}>
-          <input type="checkbox" />
-          {t("All pages", "सभी पेज")}
-        </label>
-        {open.map(([key, label], index) => (
-          <a
-            key={key}
-            href={`/${lang}/staff/${key}`}
-            aria-current={key === current ? "page" : undefined}
-            data-first={(key in tools && !((open[index - 1]?.[0] ?? "") in tools)) || undefined}
-          >
-            {label}
-            {waiting.get(key) ? <span className={styles.number}> ({waiting.get(key)})</span> : ""}
-          </a>
-        ))}
-      </nav>
+      <PanelMenu lang={lang} groups={groups} current={name} />
       <div className={account.body}>
         <h1>
           {onProperty
             ? t("Property", "संपत्ति")
-            : (Object.fromEntries([...Object.entries(names), ...open])[current] ?? t("Staff work", "कर्मचारी का काम"))}
+            : (Object.fromEntries([...Object.entries(names), ...open])[name] ?? t("Control panel", "कंट्रोल पैनल"))}
         </h1>
         <div className={`${ui.section} ${styles.work}`}>
+          {name === "" && <Overview lang={lang} groups={groups} />}
           {onProperty && <Workspace lang={lang} id={id} myId={me.data.id} reviewer={reviewer} />}
-          {tools[current]?.[1]}
-          {current === "complaints" && id ? (
+          {tools[name]?.[1]}
+          {name === "complaints" && id ? (
             <Complaint lang={lang} number={id} reviewer={reviewer} />
           ) : (
-            waiting.has(current) && (
-              <Queue key={current} lang={lang} name={current} myId={me.data.id} admin={admin} changed={queues.reload} />
+            waiting.has(name) && (
+              <Queue key={name} lang={lang} name={name} myId={me.data.id} admin={admin} changed={queues.reload} />
             )
           )}
         </div>
@@ -297,7 +287,11 @@ function Queue({
           }}
         />
       )}
-      {data.items.length === 0 && <p>{t("Nothing is waiting here.", "यहाँ कुछ बाकी नहीं है।")}</p>}
+      {data.items.length === 0 && (
+        <Nothing>
+          <p>{t("Nothing is waiting here.", "यहाँ कुछ बाकी नहीं है।")}</p>
+        </Nothing>
+      )}
       <ul className={ui.items}>
         {data.items.map((row) => {
           const held = Boolean(row.claimedBy) && row.claimedBy !== myId;

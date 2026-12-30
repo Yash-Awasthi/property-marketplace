@@ -2,6 +2,7 @@
 
 import { useCallback, useState } from "react";
 import { Waiting } from "@/components/forms";
+import { Nothing } from "@/components/nothing";
 import ui from "@/components/ui.module.css";
 import { useLoad } from "@/components/use";
 import dynamic from "@/lib/dynamic";
@@ -48,7 +49,11 @@ export function Pictures({ lang }: { lang: Language }) {
   if (!data) return <Waiting error={error} lang={lang} retry={reload} />;
   return (
     <>
-      {data.items.length === 0 && <p>{t("Nothing is waiting here.", "यहाँ कुछ बाकी नहीं है।")}</p>}
+      {data.items.length === 0 && (
+        <Nothing>
+          <p>{t("Nothing is waiting here.", "यहाँ कुछ बाकी नहीं है।")}</p>
+        </Nothing>
+      )}
       <ul className={ui.items}>
         {data.items.map((item) => (
           <li key={item.id}>

@@ -26,6 +26,11 @@
   gap: 10px;
   align-content: start;
   height: clamp(280px, 56svh, 640px);
+
+  /* What is written next stays above the bar of a phone. */
+  @media (max-width: 959px) {
+    height: clamp(220px, calc(100svh - 450px), 640px);
+  }
   margin: 0;
   padding: 20px;
   overflow-y: auto;

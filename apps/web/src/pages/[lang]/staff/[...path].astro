@@ -12,6 +12,6 @@ if (!Astro.cookies.has("signed_in")) {
   return Astro.redirect(`/${lang}/sign-in?next=${encodeURIComponent(`/${lang}/${here}`)}`, 307);
 }
 ---
-<Layout plain lang={lang} path={`/${here}`} title={pick(lang)("Staff work", "कर्मचारी का काम")}>
+<Layout staff lang={lang} path={`/${here}`} title={pick(lang)("Control panel", "कंट्रोल पैनल")}>
   <Console client:load lang={lang} name={path[0] ?? ""} id={path[1] ?? ""} />
 </Layout>

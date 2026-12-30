@@ -28,11 +28,14 @@ export function Header({
   lang,
   path = "",
   usual,
+  staff,
 }: {
   copy: Copy;
   lang: Language;
   path?: string;
   usual?: Budgets | undefined;
+  /** The control panel leaves out what is for visitors. */
+  staff?: boolean | undefined;
 }) {
   const other = lang === "en" ? "hi" : "en";
   const t = pick(lang);
@@ -62,8 +65,9 @@ export function Header({
             <Logo />
             {SITE_NAME}
           </a>
+          {staff && <span className={styles.panel}>{t("Control panel", "कंट्रोल पैनल")}</span>}
           <nav className={styles.nav} aria-label={copy.nav.label}>
-            {groups("menu", styles.group)}
+            {staff ? <a href={`/${lang}`}>{t("See the site", "साइट देखें")}</a> : groups("menu", styles.group)}
             <a
               href={`/${lang}/sign-in`}
               data-account={styles.account}
@@ -75,13 +79,15 @@ export function Header({
             <a href={`/${other}${path}`} hrefLang={other} lang={other} data-other-language="">
               {copy.nav.otherLanguage}
             </a>
-            <details className={styles.menu} data-menu="">
-              <summary>
-                <Icon name="list" />
-                <span>{t("Menu", "मेन्यू")}</span>
-              </summary>
-              <div>{groups("menu-phone", styles.step)}</div>
-            </details>
+            {!staff && (
+              <details className={styles.menu} data-menu="">
+                <summary>
+                  <Icon name="list" />
+                  <span>{t("Menu", "मेन्यू")}</span>
+                </summary>
+                <div>{groups("menu-phone", styles.step)}</div>
+              </details>
+            )}
           </nav>
           <div className={styles.holder} data-restriction="" />
         </header>

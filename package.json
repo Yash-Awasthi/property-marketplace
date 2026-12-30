@@ -10,6 +10,7 @@
     "dev": "pnpm --filter server dev",
     "demo": "pnpm build && pnpm --filter server demo",
     "build": "pnpm -r build",
+    "map": "node scripts/get-map.mjs",
     "typecheck": "pnpm -r typecheck",
     "lint": "vp lint && biome check .",
     "test": "vp test run",

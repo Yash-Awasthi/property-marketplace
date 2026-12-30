@@ -112,6 +112,7 @@ export function PlaceImports({ lang, myId }: { lang: Language; myId: string }) {
           {(props) => (
             <input
               {...props}
+              className={ui.input}
               type="file"
               accept=".csv,text/csv"
               required

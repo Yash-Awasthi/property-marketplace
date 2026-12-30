@@ -113,9 +113,10 @@ test("an administrator opens the places for adverts, and each offers itself whil
   await expect(visitor.locator("[data-side], [data-popup]")).toHaveCount(0);
   const turn = async (name: string, to: "on" | "off") => {
     const place = admin.getByRole("listitem").filter({ hasText: name });
+    await place.getByText("Change", { exact: true }).click();
     await place.getByLabel("Reason", { exact: true }).fill("Trying the places");
     await place.getByRole("button", { name: `Switch ${to}` }).click();
-    await see(place.getByRole("button", { name: to === "on" ? "Switch off" : "Switch on" })).toBeVisible();
+    await see(place.getByText(to === "on" ? "On" : "Off", { exact: true })).toBeVisible();
   };
   await turn("Beside the page", "on");
   await turn("Window on the first page", "on");
