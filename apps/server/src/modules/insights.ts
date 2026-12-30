@@ -24,7 +24,7 @@ export const QUARTILES = sql`percentile_cont(array[0.25, 0.5, 0.75]) within grou
 export async function insights(app: FastifyInstance) {
   const { db } = app;
 
-  /** Asking prices per square foot by locality. Too few records give no figure. */
+  /** Asking prices per square foot by locality, each with how many properties it comes from. */
   app.get("/prices", async (request) => {
     const { intent, type, page } = z
       .strictObject({
@@ -39,7 +39,7 @@ export async function insights(app: FastifyInstance) {
       nameEn: string;
       nameHi: string | null;
       records: number;
-      rates: number[] | null;
+      rates: number[];
     }>`
       select l.id, l.name_en, l.name_hi, count(*)::int as records,
         ${QUARTILES} as rates
@@ -47,13 +47,12 @@ export async function insights(app: FastifyInstance) {
       where r.type = ${type}::property_type
       group by l.id order by records desc, l.name_en limit 100`.execute(db);
     const items = rows.map(({ rates, ...row }) => {
-      const [low = null, middle = null, high = null] =
-        row.records >= MINIMUM && rates ? rates.map((rate) => Math.round(rate)) : [];
+      const [low, middle, high] = rates.map((rate) => Math.round(rate));
       return { ...row, low, middle, high };
     });
     // Apart from the asking prices, and only of sales.
     const registered =
       switches.registeredPrices && intent === "sale" ? await registeredByPlace(db, type, page) : undefined;
-    return { items, minimum: MINIMUM, registered: registered?.items, moreRegistered: registered?.more };
+    return { items, registered: registered?.items, moreRegistered: registered?.more };
   });
 }

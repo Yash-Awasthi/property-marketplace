@@ -11,6 +11,6 @@ const asked = Astro.url.searchParams.get("category") ?? "";
 const category = Object.hasOwn(BUSINESS_KINDS, asked) ? asked : "";
 const reply = await reader(Astro, lang)<Services>(`/businesses${category && `?category=${category}`}`).catch(none);
 ---
-<Layout lang={lang} path="/services" about={about(lang, !Astro.url.search)}>
+<Layout lang={lang} adverts path="/services" about={about(lang, !Astro.url.search)}>
   <ServicesView lang={lang} reply={reply} category={category} />
 </Layout>

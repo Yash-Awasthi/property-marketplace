@@ -30,7 +30,7 @@ export function ServicesView({ lang, reply, category }: { lang: Language; reply:
           "स्थानीय व्यवसाय जो अभी यहाँ विज्ञापन देते हैं, नाम के क्रम में। वे विज्ञापन के पैसे देते हैं, पर यह क्रम खरीदा नहीं जा सकता।",
         )}
       </p>
-      <form action={`/${lang}/services`} className={ui.row}>
+      <form action={`/${lang}/services`} className={ui.row} style={{ marginTop: 24 }}>
         <label className={ui.field}>
           {t("Kind", "प्रकार")}
           <select name="category" defaultValue={category} className={ui.input}>
@@ -49,7 +49,7 @@ export function ServicesView({ lang, reply, category }: { lang: Language; reply:
       {reply && reply.items.length === 0 && (
         <p className={ui.note}>{t("No business advertises here now.", "अभी यहाँ कोई व्यवसाय विज्ञापन नहीं देता।")}</p>
       )}
-      <ul className={ui.items}>
+      <ul className={ui.items} data-beside="">
         {reply?.items.map((item) => (
           <li key={item.id}>
             <a href={`/${lang}/business/${item.id}`}>
@@ -62,7 +62,7 @@ export function ServicesView({ lang, reply, category }: { lang: Language; reply:
       </ul>
       {reply?.open && (
         <p>
-          <a href={`/${lang}/account/business`}>{t("Advertise your business", "अपने व्यवसाय का विज्ञापन दें")}</a>
+          <a href={`/${lang}/advertise`}>{t("Advertise your business", "अपने व्यवसाय का विज्ञापन दें")}</a>
         </p>
       )}
     </div>

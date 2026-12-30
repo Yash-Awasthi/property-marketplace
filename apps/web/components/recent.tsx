@@ -12,7 +12,7 @@ export function RecentBox({ lang, forget, children }: { lang: Language; forget?:
   const t = pick(lang);
   return (
     <section
-      className={ui.section}
+      className={forget ? ui.section : styles.home}
       aria-label={t("Seen lately", "हाल में देखी गई")}
       data-recent={forget ? undefined : ""}
       hidden={!forget}

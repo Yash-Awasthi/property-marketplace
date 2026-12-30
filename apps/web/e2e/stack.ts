@@ -68,10 +68,8 @@ async function query(text: string, values: unknown[]) {
 export const forgetAddress = () => query("delete from rate_limit where bucket like 'code:from:%'", []);
 
 /** The payment company is not part of these tests: the advert is as if it was paid. */
-export const payAdvert = (headline: string) =>
-  query("update campaign set status = 'checking' where headline = $1", [headline]);
 export const allowAdverts = (on: boolean) =>
-  query("update product_setting set enabled = $1 where name = 'advertising'", [on]);
+  query("update product_setting set enabled = $1 where name in ('advertising', 'advert_banner')", [on]);
 
 /** Moves a booked time to now, for what may only happen near it. */
 export const bringForward = (offerPath: string) =>

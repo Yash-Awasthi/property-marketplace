@@ -1,5 +1,6 @@
 import { PriceLine } from "@/components/price-line";
 import { type Registered, RegisteredPrices } from "@/components/registered-prices";
+import { TooFew } from "@/components/too-few";
 import ui from "@/components/ui.module.css";
 import { money, month } from "@/lib/format";
 import { kindFor, placeName, placePath } from "@/lib/paths";
@@ -96,7 +97,7 @@ export function LocalityView({
           ))}
         </p>
       )}
-      <section className={ui.section}>
+      <section className={ui.section} data-beside="">
         <h2>{t("Asking prices", "माँगी जा रही कीमतें")}</h2>
         {prices && (
           <p>
@@ -143,15 +144,10 @@ export function LocalityView({
               </div>
             </details>
           </>
+        ) : prices ? (
+          <TooFew lang={lang} least={prices.minimumRecords} />
         ) : (
-          <p>
-            {!prices
-              ? t("The prices cannot be shown at the moment.", "कीमतें अभी नहीं दिखाई जा सकतीं।")
-              : t(
-                  "There are too few records here to show an asking price.",
-                  "माँगी गई कीमत दिखाने के लिए यहाँ अभी बहुत कम रिकॉर्ड हैं।",
-                )}
-          </p>
+          <p>{t("The prices cannot be shown at the moment.", "कीमतें अभी नहीं दिखाई जा सकतीं।")}</p>
         )}
       </section>
       <RegisteredPrices lang={lang} rows={prices?.registered ?? []} />

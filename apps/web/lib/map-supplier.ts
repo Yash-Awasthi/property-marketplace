@@ -7,6 +7,10 @@ export type Spot = [longitude: number, latitude: number];
 export type Bounds = [west: number, south: number, east: number, north: number];
 
 export interface SupplierMap {
+  /** Moves what is seen by so many pixels at once, for a movement that is made of frames. */
+  slide: (right: number, down: number) => void;
+  /** Whether the wheel and one finger move the map, for one that fills the screen. */
+  free?: (on: boolean) => void;
   view: () => { center: Spot; zoom: number; bounds: Bounds };
   /** Ends with `moved(false)`. */
   move: (center: Spot, zoom: number) => void;
@@ -25,23 +29,49 @@ export interface MapOptions {
   cooperative: boolean;
   ready: () => void;
   moved: (byPerson: boolean) => void;
+  /** Also while the map is still on its way, for what is drawn over it. */
+  moving: () => void;
   clicked: (at: Spot) => void;
 }
 
 /** Loads the supplier's code, then makes maps in a box. */
 export type MapSupplier = () => Promise<(box: HTMLElement, options: MapOptions) => SupplierMap>;
 
-/** Without a key there is no map, except a drawn stand-in on the developer's own computer. */
+/**
+ * Without a key there is no map, except on the developer's own computer: our own one from .data/map, or a drawn
+ * stand-in. For our own map the key is the address of its folder.
+ */
 export function mapSupplier(): MapSupplier | null {
   const name = process.env.MAP_SUPPLIER;
   const key = process.env.MAP_KEY;
+  if (process.env.MAP_SUPPLIER === "own" && key) return own(key);
   if (name && key) return name === "mappls" ? mappls(key) : name === "google" ? google(key) : null;
-  return location.hostname === "localhost" ? standIn : null;
+  if (location.hostname !== "localhost") return null;
+  return import.meta.env.DEV ? own("/offline-map", standIn) : standIn;
 }
 
 /** A search box of a few metres, which lists what is shown at one point. */
 export function boxAround([lng, lat]: Spot): string {
   return [lng - 0.0001, lat - 0.0001, lng + 0.0001, lat + 0.0001].map((value) => value.toFixed(5)).join(",");
+}
+
+/** The shade over all that lies outside a shape, so that the map inside stays as it is. */
+export const SHADE = { color: "#451022", opacity: 0.32 };
+
+/** The ground around a shape: far more than a map ever shows, with the shape as a hole. */
+export function outside(ring: Spot[]): Spot[][] {
+  const all: Spot[] = [
+    [55, -5],
+    [110, -5],
+    [110, 48],
+    [55, 48],
+  ];
+  const turn = ring.reduce((sum, [x, y], at) => {
+    const [nextX, nextY] = ring[(at + 1) % ring.length]!;
+    return sum + x * nextY - nextX * y;
+  }, 0);
+  // Google takes a ring for a hole only when it runs the other way round.
+  return [all, turn > 0 ? ring.toReversed() : ring];
 }
 
 // Mappls Web Maps SDK 3.0, written from its public documentation and not yet tried with a key.
@@ -121,6 +151,7 @@ function mappls(key: string): MapSupplier {
       map.addListener("load", () => options.ready());
       map.addListener("moveend", (event) => options.moved(Boolean(event?.originalEvent)));
       map.addListener("dragend", () => options.moved(true));
+      map.addListener("move", () => options.moving());
       map.addListener("click", (event) => {
         if (event?.lngLat) options.clicked([event.lngLat.lng, event.lngLat.lat]);
       });
@@ -138,6 +169,11 @@ function mappls(key: string): MapSupplier {
           map.setZoom(zoom);
           map.setCenter(point(center));
         },
+        slide: (right, down) => {
+          const { lng, lat } = map.getCenter();
+          const [x, y] = project([lng, lat], map.getZoom());
+          map.setCenter(point(unproject(x + right, y + down, map.getZoom())));
+        },
         pins: (list) => {
           pins.forEach(take);
           pins = list.map((pin) => new sdk.Marker({ map, position: point(pin.at), html: pin.element }));
@@ -146,10 +182,10 @@ function mappls(key: string): MapSupplier {
           if (drawn) take(drawn);
           drawn = undefined;
           if (ring.length < 2) return;
-          const look = { map, strokeColor: "#083f3b", strokeWeight: 3 };
+          const look = { map, strokeColor: "#7d1538", strokeWeight: 3 };
           drawn =
             ring.length > 2
-              ? new sdk.Polygon({ ...look, paths: ring.map(point), fillColor: "#f2bb30", fillOpacity: 0.35 })
+              ? new sdk.Polygon({ ...look, paths: ring.map(point), fillOpacity: 0 })
               : new sdk.Polyline({ ...look, path: ring.map(point) });
         },
         remove: () => map.remove?.(),
@@ -162,6 +198,7 @@ function mappls(key: string): MapSupplier {
 
 type GooglePoint = { lat: () => number; lng: () => number };
 interface GoogleMap {
+  panBy: (right: number, down: number) => void;
   addListener: (name: string, run: (event?: { latLng?: GooglePoint }) => void) => void;
   getCenter: () => GooglePoint;
   getZoom: () => number;
@@ -246,6 +283,7 @@ function google(key: string): MapSupplier {
         started = true;
         options.ready();
       });
+      map.addListener("bounds_changed", () => options.moving());
       map.addListener("click", (event) => {
         if (event?.latLng) options.clicked([event.latLng.lng(), event.latLng.lat()]);
       });
@@ -265,6 +303,7 @@ function google(key: string): MapSupplier {
           ours = true;
           map.setOptions({ center: point(to), zoom });
         },
+        slide: (right, down) => map.panBy(right, down),
         pins: (list) => {
           clear();
           pins = list.map((pin) => overlay(sdk, new sdk.LatLng(point(pin.at)), pin.element));
@@ -275,10 +314,15 @@ function google(key: string): MapSupplier {
           drawn = undefined;
           if (ring.length < 2) return;
           // The next corner may lie inside what is drawn, so the press must reach the map.
-          const look = { map, strokeColor: "#083f3b", strokeWeight: 3, clickable: false };
+          const look = { map, strokeColor: "#7d1538", strokeWeight: 3, clickable: false };
           drawn =
             ring.length > 2
-              ? new sdk.Polygon({ ...look, paths: ring.map(point), fillColor: "#f2bb30", fillOpacity: 0.35 })
+              ? new sdk.Polygon({
+                  ...look,
+                  paths: outside(ring).map((line) => line.map(point)),
+                  fillColor: SHADE.color,
+                  fillOpacity: SHADE.opacity,
+                })
               : new sdk.Polyline({ ...look, path: ring.map(point) });
         },
         remove: () => {
@@ -287,6 +331,19 @@ function google(key: string): MapSupplier {
         },
       };
     };
+  };
+}
+
+/** Left out of a build that has another supplier. */
+function own(folder: string, otherwise?: MapSupplier): MapSupplier {
+  return async () => {
+    if (!import.meta.env.DEV && process.env.MAP_SUPPLIER !== "own") throw new Error("This build has no map of its own");
+    const { mapIn, ownMap } = await import("./own-map");
+    const address = new URL(folder, location.origin).href;
+    const file = await mapIn(address);
+    if (file) return (box, options) => ownMap(address, file, box, options);
+    if (otherwise) return otherwise();
+    throw new Error("The map is not there");
   };
 }
 
@@ -300,7 +357,7 @@ export function project([lng, lat]: Spot, zoom: number): [number, number] {
   return [((lng + 180) / 360) * size(zoom), ((1 - y / Math.PI) / 2) * size(zoom)];
 }
 
-function unproject(x: number, y: number, zoom: number): Spot {
+export function unproject(x: number, y: number, zoom: number): Spot {
   const turn = (1 - (2 * y) / size(zoom)) * Math.PI;
   return [(x / size(zoom)) * 360 - 180, (Math.atan(Math.sinh(turn)) * 180) / Math.PI];
 }
@@ -323,10 +380,14 @@ const standIn: MapSupplier = async () => {
     const drawing = document.createElementNS("http://www.w3.org/2000/svg", "svg");
     drawing.style.cssText = "position:absolute;inset:0;width:100%;height:100%";
     const area = document.createElementNS("http://www.w3.org/2000/svg", "path");
-    area.setAttribute("fill", "rgb(242 187 48 / 35%)");
-    area.setAttribute("stroke", "#083f3b");
+    area.setAttribute("fill", "none");
+    const shade = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    shade.setAttribute("fill", SHADE.color);
+    shade.setAttribute("fill-opacity", String(SHADE.opacity));
+    shade.setAttribute("fill-rule", "evenodd");
+    area.setAttribute("stroke", "#7d1538");
     area.setAttribute("stroke-width", "3");
-    drawing.append(area);
+    drawing.append(shade, area);
     const layer = document.createElement("div");
     ground.append(drawing, layer);
     box.append(ground);
@@ -353,16 +414,19 @@ const standIn: MapSupplier = async () => {
       }
       const corners = ring.map((spot) => onScreen(spot).join(" "));
       area.setAttribute("d", corners.length > 1 ? `M${corners.join("L")}${corners.length > 2 ? "Z" : ""}` : "");
-      area.style.fill = corners.length > 2 ? "" : "none";
+      const all = `M0 0H${ground.clientWidth}V${ground.clientHeight}H0Z`;
+      shade.setAttribute("d", corners.length > 2 ? all + area.getAttribute("d") : "");
     };
     const move = (to: Spot, nextZoom: number, byPerson: boolean) => {
       center = to;
       zoom = Math.min(options.maxZoom, Math.max(options.minZoom, nextZoom));
       paint();
+      options.moving();
       options.moved(byPerson);
     };
 
     let from: { x: number; y: number; far: boolean } | undefined;
+    let free = false;
     ground.addEventListener("pointerdown", (event) => {
       if (!(event.target as Element).closest("a, button")) from = { x: event.clientX, y: event.clientY, far: false };
     });
@@ -378,7 +442,7 @@ const standIn: MapSupplier = async () => {
       from = undefined;
     });
     ground.addEventListener("wheel", (event) => {
-      if (options.cooperative) return;
+      if (!free && options.cooperative) return;
       event.preventDefault();
       move(center, zoom - Math.sign(event.deltaY), true);
     });
@@ -395,6 +459,13 @@ const standIn: MapSupplier = async () => {
         return { center, zoom, bounds: [west, south, east, north] };
       },
       move: (to, nextZoom) => move(to, nextZoom, false),
+      slide: (right, down) => {
+        const [x, y] = project(center, zoom);
+        move(unproject(x + right, y + down, zoom), zoom, false);
+      },
+      free: (on) => {
+        free = on;
+      },
       pins: (list) => {
         pins = list;
         layer.replaceChildren(

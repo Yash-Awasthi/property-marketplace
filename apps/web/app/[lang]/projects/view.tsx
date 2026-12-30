@@ -76,7 +76,7 @@ export function ProjectsView({
             </a>
           </p>
         ) : (
-          <ul className={styles.list}>
+          <ul className={styles.list} data-beside="">
             {data.items.map((item) => {
               const photo = item.photo?.[0];
               const link = `/${lang}/projects/${item.id}`;

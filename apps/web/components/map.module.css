@@ -14,7 +14,8 @@
   box-shadow: var(--lift-1);
 }
 
-.map {
+/* The style of a map supplier may come later and must not undo this. */
+.frame .map {
   position: absolute;
   inset: 0;
   font: inherit;
@@ -89,8 +90,132 @@
   pointer-events: auto;
 }
 
+.large {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 18px 0 14px;
+  border: 0;
+  border-radius: 22px;
+  background: var(--glass);
+  box-shadow: var(--lift-2);
+  backdrop-filter: var(--blur);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color var(--fast) linear;
+}
+
+.large:hover {
+  background: var(--white);
+}
+
+.large :global(.icon) {
+  color: var(--brand);
+}
+
+/* A round pad with one way on each side, as on a game controller. */
 .ways {
-  grid-template-areas: ". up ." "left down right";
+  position: relative;
+  grid-template: ". up ." 40px "left . right" 40px ". down ." 40px / 40px 40px 40px;
+  border-radius: 50%;
+  touch-action: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+/* The finger gets the whole middle, the eye sees a dot. */
+.dot {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  margin: auto;
+  border-radius: 50%;
+  cursor: grab;
+  touch-action: none;
+  transition: transform var(--mid) var(--out);
+}
+
+.dot::before {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: linear-gradient(160deg, var(--brand-bright), var(--brand-deep));
+  box-shadow: 0 3px 8px -1px rgb(90 13 39 / 50%);
+  content: "";
+  transition: scale var(--mid) var(--out);
+}
+
+.dot:hover::before {
+  scale: 1.15;
+}
+
+.dot[data-held] {
+  cursor: grabbing;
+  transition: none;
+}
+
+.dot[data-held]::before {
+  scale: 1.35;
+}
+
+.keys .ways button {
+  border-radius: 50%;
+}
+
+.ways {
+  background:
+    radial-gradient(circle, rgb(255 255 255 / 92%) 24%, transparent 25%),
+    radial-gradient(circle, rgb(252 238 236 / 94%), rgb(246 219 226 / 92%));
+}
+
+/* One drawing, turned to each side. */
+.keys .ways button {
+  color: var(--brand);
+  transition:
+    background-color var(--fast) linear,
+    color var(--fast) linear;
+}
+
+.ways button :global(.icon) {
+  stroke: currentcolor;
+  stroke-width: 14px;
+  stroke-linejoin: round;
+  transition: translate var(--mid) var(--out);
+}
+
+.ways button:nth-child(1) :global(.icon) {
+  rotate: -90deg;
+}
+
+.ways button:nth-child(2) :global(.icon) {
+  rotate: 90deg;
+}
+
+.ways button:nth-child(3) :global(.icon) {
+  rotate: 180deg;
+}
+
+.keys .ways button:hover {
+  background: rgb(255 255 255 / 72%);
+}
+
+.keys .ways button:active {
+  background: linear-gradient(160deg, var(--brand-bright), var(--brand-deep));
+  color: var(--white);
+}
+
+.keys .zoom button {
+  color: var(--brand);
 }
 
 .keys button {
@@ -130,6 +255,49 @@
   grid-area: right;
 }
 
+.map :global(.maplibregl-ctrl-attrib) {
+  font-size: 0.8125rem;
+}
+
+/* On a small map the pad would cover the corners that are being dragged. */
+@media (max-width: 640px) {
+  .frame[data-editing] .ways {
+    visibility: hidden;
+  }
+}
+
+/* State, district and tehsil read as one line above the map, or as two where it is narrow. */
+.area {
+  position: relative;
+  z-index: 2;
+  container-type: inline-size;
+  margin-bottom: 14px;
+}
+
+.area > div {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.area > div > :first-child {
+  grid-column: 1 / -1;
+}
+
+@container (min-width: 560px) {
+  .area > div {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .area > div > :first-child {
+    grid-column: auto;
+  }
+}
+
+.area p {
+  grid-column: 1 / -1;
+}
+
 .list {
   max-height: 16rem;
   overflow-y: auto;
@@ -161,6 +329,18 @@ button.marker {
   border-color: rgb(255 255 255 / 80%);
   background: var(--brand-deep);
   cursor: pointer;
+}
+
+/* A property that is being looked at in the list. */
+.marker[data-lit] {
+  z-index: 2;
+  border: 3px solid var(--brand);
+  background: var(--white);
+  box-shadow:
+    0 0 0 5px rgb(125 21 56 / 22%),
+    0 10px 22px -6px rgb(90 13 39 / 70%);
+  color: var(--brand-deep);
+  font-size: 1.0625rem;
 }
 
 .marker[data-near],

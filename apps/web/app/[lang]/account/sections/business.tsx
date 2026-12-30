@@ -37,6 +37,8 @@ interface Reply {
   mostKm: number;
   videoSeconds: number;
   videoBytes: number;
+  /** False while no payment company is connected: an advert is then sent instead of paid. */
+  payments: boolean;
 }
 interface Running {
   id: string;
@@ -269,6 +271,11 @@ function Adverts({ lang, data, business }: { lang: Language; data: Reply; busine
       await api(`/campaigns/${id}`, { method: "PATCH", body: { status } });
       list.reload();
     });
+  const send = (id: string) =>
+    run(async () => {
+      await api(`/me/business/adverts/${id}/send`, { method: "POST" });
+      list.reload();
+    });
   return (
     <>
       <section className={ui.section}>
@@ -309,7 +316,12 @@ function Adverts({ lang, data, business }: { lang: Language; data: Reply; busine
                 {day(item.startsAt, lang)} {t("to", "से")} {day(item.endsAt, lang)}
               </p>
               <div className={ui.row}>
-                {item.status === "draft" && (
+                {item.status === "draft" && !data.payments && (
+                  <button type="button" className={ui.button} disabled={busy} onClick={() => send(item.id)}>
+                    {t("Send it for approval", "मंज़ूरी के लिए भेजें")}
+                  </button>
+                )}
+                {item.status === "draft" && data.payments && (
                   <a className={ui.button} href={`/${lang}/account/payments`}>
                     {t("Pay for it", "इसका भुगतान करें")}
                   </a>
@@ -528,16 +540,27 @@ function NewAdvert({
       <h2>{t("New advert", "नया विज्ञापन")}</h2>
       {done && (
         <p className={`${ui.note} ${ui.good}`} role="status">
-          {t(
-            "Saved. It is checked once it is paid, and then it runs.",
-            "सहेजा गया। भुगतान के बाद इसकी जाँच होगी, और फिर यह चलेगा।",
-          )}
+          {data.payments
+            ? t(
+                "Saved. It is checked once it is paid, and then it runs.",
+                "सहेजा गया। भुगतान के बाद इसकी जाँच होगी, और फिर यह चलेगा।",
+              )
+            : t(
+                "Saved. Look at it above and send it for approval. We agree with you on the payment before it runs.",
+                "सहेजा गया। इसे ऊपर देखें और मंज़ूरी के लिए भेजें। चलने से पहले हम आपसे भुगतान तय करेंगे।",
+              )}
         </p>
       )}
       <form className={ui.stack} onSubmit={save}>
         {text("headline", t("Headline", "शीर्षक"), 60)}
         {text("body", t("One sentence", "एक वाक्य"), 160)}
-        <Field label={t("Picture, if you want", "तस्वीर, यदि चाहें")}>
+        <Field
+          label={t("Picture, if you want", "तस्वीर, यदि चाहें")}
+          help={t(
+            "Wide, 16 to 9, best 1600 by 900 pixels. Keep what matters in the middle: tall places cut the sides.",
+            "चौड़ी, 16:9, सबसे अच्छी 1600 x 900 पिक्सेल। ज़रूरी चीज़ बीच में रखें: ऊँची जगहों पर किनारे कट जाते हैं।",
+          )}
+        >
           {(field) => (
             <input
               {...field}

@@ -249,15 +249,15 @@ test("a business and its advert are approved before anybody sees them, and a cha
   await stop(id);
 });
 
-test("it shows only inside its circles, at most two at once, and never by the pin of a property", async () => {
+test("it shows only inside its circles, at most five at once, and never by the pin of a property", async () => {
   const far = await running("Far Painter", {
     areas: [{ name: "Far", latitude: place.latitude + 0.5, longitude: place.longitude, km: 5 }],
   });
   expect(await shown()).toEqual([]);
   const near = [];
-  for (const name of ["One", "Two", "Three"]) near.push(await running(`${name} Painter`));
+  for (const name of ["One", "Two", "Three", "Four", "Five", "Six"]) near.push(await running(`${name} Painter`));
   const items = await shown();
-  expect(items).toHaveLength(2);
+  expect(items).toHaveLength(5);
   expect(items.map((item: { id: string }) => item.id)).not.toContain(far.id);
   expect(JSON.stringify(items)).not.toContain("9826012345");
   for (const { id } of [far, ...near]) await stop(id);
@@ -339,5 +339,35 @@ test("nothing of it is there while advertising is switched off", async () => {
     await rows("update product_setting set enabled = true where name = 'advertising'");
   }
   expect((await t.client().get("/businesses?category=painter")).body.items).toMatchObject([{ id: business }]);
+  await stop(id);
+});
+
+test("each place for adverts is closed until an administrator opens it", async () => {
+  const places = async () => (await t.client().get("/local-adverts")).body.places;
+  expect(await places()).toEqual({ sides: false, banner: false, popup: false });
+  const turn = (name: string, enabled: boolean, who = admin) =>
+    who.put(`/staff/features/${name}`, { enabled, reason: "Trying the places" });
+  expect((await turn("advert_popup", true, reviewer)).status).toBe(403);
+  expect((await turn("advert_popup", true)).status).toBe(200);
+  expect(await places()).toEqual({ sides: false, banner: false, popup: true });
+  await turn("advertising", false);
+  expect(await places()).toEqual({ sides: false, banner: false, popup: false });
+  await turn("advertising", true);
+  await turn("advert_popup", false);
+});
+
+test("without a payment company an advert goes from its owner to a reviewer", async () => {
+  const owner = await t.signIn("Unpaid Painter");
+  const { id: business } = (await owner.put("/me/business", { ...PAINTER, name: "Unpaid Painter" })).body;
+  await decideBusiness(business);
+  const { id } = (await owner.post("/me/business/adverts", advert())).body;
+  const other = await t.signIn("Somebody else");
+  expect((await other.post(`/me/business/adverts/${id}/send`, {})).status).toBe(409);
+  expect((await owner.post(`/me/business/adverts/${id}/send`, {})).body.status).toBe("checking");
+  expect((await owner.post(`/me/business/adverts/${id}/send`, {})).status).toBe(409);
+  const mine = async () => (await shown()).some((one: { id: string }) => one.id === id);
+  expect(await mine()).toBe(false);
+  await reviewer.post(`/staff/campaigns/${id}/decision`, { approve: true, reason: "Fits the rules" });
+  expect(await mine()).toBe(true);
   await stop(id);
 });

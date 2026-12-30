@@ -83,7 +83,7 @@ API and workers are built from one codebase with strict modules. They share one 
 | Masked calls and recording     | Licensed Indian telephony provider                                                                      | Needed to reach ordinary phones. Recording needs agreement from both sides                                                                           |
 | Payments                       | Licensed payment company, hosted page                                                                   | Card details never touch our servers                                                                                                                 |
 | Files | One small file module. A folder on one machine, or any S3-compatible store with a public and a private bucket | Moves by copying files (`manage move-files`) |
-| Map | Mappls Web Maps or Google Maps, behind `apps/web/lib/map-supplier.ts` | Shows the official border. On with `MAP_SUPPLIER` and `MAP_KEY`; without them the pages show lists only |
+| Map | Our own from OpenStreetMap, drawn by MapLibre. Mappls Web Maps or Google Maps can take its place. All behind `apps/web/lib/map-supplier.ts` | No price for each view. On with `MAP_SUPPLIER` and `MAP_KEY`; without them the pages show lists only |
 | Address search | Our own places first. Google for an unknown name, switched off | The public Nominatim service reportedly forbids search-as-you-type |
 | 360, 3D models and 3D scans | Our own small WebGL 360 viewer, and model-viewer 4 for GLB models | Loaded only when opened |
 | Media processing | sharp for images, FFmpeg for videos in 720p and 480p, and tesseract.js to find phone numbers in pictures, in the worker | Free, and separate from the site |
@@ -95,7 +95,7 @@ API and workers are built from one codebase with strict modules. They share one 
 
 ### India's border on maps
 
-Ordinary OpenStreetMap tiles do not show India's border as the government does. [A guide from a map vendor](https://maps.guru/blog/india-map-boundary-compliance) says a wrong border can be an offence under the Criminal Law (Amendment) Act 1961. So the map comes from an Indian supplier that shows the official border, and without its key the pages show lists only. The pictures of the border at each zoom level are still missing, because they need that key. The lawyer confirms them before launch.
+Ordinary OpenStreetMap tiles do not show India's border as the government does. [A guide from a map vendor](https://maps.guru/blog/india-map-boundary-compliance) says a wrong border can be an offence under the Criminal Law (Amendment) Act 1961. So our own map leaves out the borders and the names of regions that OpenStreetMap has, and draws the lines of India and its states from the outlines of the Survey of India. It is off on the public site until the lawyer has confirmed pictures of the border at each zoom level. Until then the pages show lists only.
 
 ### Replaceable suppliers
 
@@ -416,7 +416,7 @@ Everything named here is built up to the point where the outside part is missing
 | --- | --- |
 | Codes by WhatsApp, SMS and email | An approved WhatsApp Business account with its template, a registered SMS sender with templates, an email service |
 | Payments | Razorpay test keys, then a contract and the decision to charge |
-| Map | A key, and pictures of the border at each zoom level |
+| Map | The lawyer's yes to pictures of the border at each zoom level |
 | Language model for chat | A key, and a check of where the supplier works |
 | Identity checks by a company | A licensed identity provider. Until then staff look at each paper. Masked Aadhaar cards are refused until the lawyer has answered |
 | Calls | A server for the relay. Without it some networks fail, and each browser can learn the other's internet address |

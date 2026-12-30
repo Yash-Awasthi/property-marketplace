@@ -24,10 +24,17 @@ const en = {
   },
   map: {
     label: "Illustration of farm plots turning into a town, with one plot raised out of the ground.",
-    hint: "Point at or tap any plot",
+    hint: "Press any plot to see real ones like it",
     example: "Illustration, not a listing",
     sellers: "Owner and brokers share one page",
     kinds: { field: "Farmland", pond: "Pond", plot: "Plot", house: "House", building: "Building" },
+    see: {
+      field: "See farmland for sale",
+      pond: "See farmland for sale",
+      plot: "See plots for sale",
+      house: "See houses for sale",
+      building: "See buildings for sale",
+    },
     squareFeet: "sq ft",
     acres: "acre",
   },
@@ -104,7 +111,7 @@ const en = {
   },
   footer: {
     about: "Property for sale and rent in India, starting in Raipur.",
-    emergency: "In danger? Call 112. Lost money online? Call 1930.",
+    emergency: ["In danger, call", "Online fraud, call"],
   },
   searchPage: { title: "Search" },
   listPage: {
@@ -147,10 +154,17 @@ const hi: Copy = {
   },
   map: {
     label: "चित्र: खेत धीरे-धीरे शहर में बदलते हैं और एक प्लॉट ज़मीन से ऊपर उठा हुआ है।",
-    hint: "किसी भी प्लॉट को छूकर देखें",
+    hint: "किसी प्लॉट को दबाएँ और वैसी असली संपत्तियाँ देखें",
     example: "केवल चित्र, असली संपत्ति नहीं",
     sellers: "मालिक और ब्रोकर एक ही पेज पर",
     kinds: { field: "खेती की ज़मीन", pond: "तालाब", plot: "प्लॉट", house: "मकान", building: "इमारत" },
+    see: {
+      field: "बिक्री की खेती की ज़मीन देखें",
+      pond: "बिक्री की खेती की ज़मीन देखें",
+      plot: "बिक्री के प्लॉट देखें",
+      house: "बिक्री के मकान देखें",
+      building: "बिक्री की इमारतें देखें",
+    },
     squareFeet: "वर्ग फुट",
     acres: "एकड़",
   },
@@ -227,7 +241,7 @@ const hi: Copy = {
   },
   footer: {
     about: "भारत में बिक्री और किराए की संपत्ति, शुरुआत रायपुर से।",
-    emergency: "खतरे में हैं? 112 पर कॉल करें। ऑनलाइन ठगी हुई? 1930 पर कॉल करें।",
+    emergency: ["खतरे में कॉल करें:", "ऑनलाइन ठगी पर कॉल करें:"],
   },
   searchPage: { title: "खोज" },
   listPage: {

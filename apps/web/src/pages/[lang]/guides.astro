@@ -6,6 +6,6 @@ import Layout from "~/Layout.astro";
 const { lang = "" } = Astro.params;
 if (!isLanguage(lang)) return new Response(null, { status: 404 });
 ---
-<Layout lang={lang} path="/guides" about={about(lang)}>
+<Layout lang={lang} adverts path="/guides" about={about(lang)}>
   <GuidesView lang={lang} />
 </Layout>

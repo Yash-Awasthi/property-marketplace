@@ -7,6 +7,8 @@ export interface LandMapText {
   example: string;
   sellers: string;
   kinds: Record<PlotKind, string>;
+  /** What a press opens. */
+  see: Record<PlotKind, string>;
   squareFeet: string;
   acres: string;
 }
@@ -16,10 +18,11 @@ export function LandMap({ text, locale }: { text: LandMapText; locale: string })
   return (
     <div className={styles.land} data-land="" data-text={JSON.stringify(text)} data-locale={locale}>
       <canvas className={styles.canvas} role="img" aria-label={text.label} />
-      <div className={styles.card} data-card="" aria-hidden="true" hidden>
+      <div className={styles.card} data-card="" hidden>
         <strong />
         <span>{text.sellers}</span>
         <small>{text.example}</small>
+        <a href="#content">{text.see.house}</a>
       </div>
       <p className={styles.hint}>{text.hint}</p>
       <fieldset className={styles.keys}>

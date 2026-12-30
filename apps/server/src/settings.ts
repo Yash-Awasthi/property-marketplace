@@ -6,7 +6,7 @@ export const settings = {
   localAdverts: {
     viewPaise: 10,
     clickPaise: 300,
-    shown: 2,
+    shown: 5,
     mostAreas: 10,
     mostKm: 50,
     websiteDays: 30,

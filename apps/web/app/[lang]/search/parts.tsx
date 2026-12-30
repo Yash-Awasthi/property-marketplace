@@ -1,17 +1,19 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Problem } from "@/components/forms";
 import { Icon } from "@/components/icon";
 import type { IconName } from "@/components/icon-names";
 import type { MapPoint, Spot } from "@/components/map";
+import { MapArea, type Picked } from "@/components/map-area";
 import ui from "@/components/ui.module.css";
 import { signInPath, useAction } from "@/components/use";
 import { api, looksSignedIn } from "@/lib/api";
 import dynamic from "@/lib/dynamic";
 import { money } from "@/lib/format";
-import { boxAround } from "@/lib/map-supplier";
+import { type Bounds, boxAround } from "@/lib/map-supplier";
 import { pick } from "@/lib/pick";
+import { isSimple, MOST_KM2, simpler, squareIn, squareKm } from "@/lib/ring";
 import type { Language } from "@/lib/site";
 import { usefulAct } from "@/lib/useful";
 import styles from "./search.module.css";
@@ -144,6 +146,9 @@ const numbersIn = (list: string) => {
   return numbers.every(Number.isFinite) ? numbers : [];
 };
 
+/** What the map last told of its view. */
+const sides = (box: string | null) => numbersIn(box ?? "") as unknown as Bounds;
+
 const corners = (shape: string) =>
   shape
     .split(";")
@@ -170,6 +175,158 @@ function keep(key: string, value: string) {
   history.replaceState(null, "", url);
 }
 
+export interface Card {
+  id: string;
+  at: Spot;
+  low: number;
+}
+
+const FULL = 0.55;
+
+/** The address of a list of results, whatever the map does beside it. */
+function listAddress() {
+  const { searchParams } = new URL(location.href);
+  for (const key of ["view", "at"]) searchParams.delete(key);
+  searchParams.sort();
+  return searchParams.toString();
+}
+
+/**
+ * Gives the list and its map the whole screen, one beside the other. The list stays where it is in the page, so nothing
+ * is loaded again; the rest of the page rests meanwhile. Returns the properties in sight, in the order of the list.
+ */
+function useLarge(large: boolean, label: string, first: Card[], close: () => void) {
+  const [cards, setCards] = useState(first);
+  const holder = useRef<HTMLDivElement>(null);
+  const [seen, setSeen] = useState<string[]>([]);
+  const shut = useRef(close);
+  shut.current = close;
+  useEffect(() => {
+    const split = holder.current?.closest<HTMLElement>("[data-beside]");
+    if (!large || !split) return;
+    const top = scrollY;
+    const page = document.documentElement;
+    const resting: HTMLElement[] = [];
+    for (let part: HTMLElement = split; part !== document.body && part.parentElement; part = part.parentElement) {
+      for (const other of part.parentElement.children) {
+        if (other === part || !(other instanceof HTMLElement) || other.inert) continue;
+        other.inert = true;
+        resting.push(other);
+      }
+    }
+    // It says "kept" when the page came with it, and then nothing needs to grow.
+    split.dataset.large ??= "";
+    page.dataset.large = "";
+    split.role = "dialog";
+    split.ariaModal = "true";
+    split.ariaLabel = label;
+    const keys = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !event.defaultPrevented) shut.current();
+    };
+    const outside = (event: PointerEvent) => {
+      if (!split.contains(event.target as Node)) shut.current();
+    };
+    document.addEventListener("keydown", keys);
+    document.addEventListener("pointerdown", outside);
+    return () => {
+      document.removeEventListener("keydown", keys);
+      document.removeEventListener("pointerdown", outside);
+      for (const other of resting) other.inert = false;
+      delete split.dataset.large;
+      delete page.dataset.large;
+      split.role = null;
+      split.ariaModal = null;
+      split.ariaLabel = null;
+      scrollTo({ top, behavior: "instant" });
+    };
+  }, [large, label]);
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: other cards are other elements to look at
+  useEffect(() => {
+    const list = holder.current?.closest("[data-beside]")?.lastElementChild;
+    if (!large || !list) return;
+    const all = [...list.querySelectorAll<HTMLElement>("[data-card]")];
+    let frame = 0;
+    const look = () => {
+      frame = 0;
+      const pane = list.getBoundingClientRect();
+      const inside = all.map((card) => {
+        const { top, bottom, height } = card.getBoundingClientRect();
+        // A card can be higher than the list on a phone.
+        return (Math.min(bottom, pane.bottom) - Math.max(top, pane.top)) / Math.min(height, pane.height);
+      });
+      const most = Math.max(...inside);
+      const now = all.filter((_, at) => inside[at]! >= FULL || (most > 0 && inside[at] === most));
+      const ids = now.map((card) => card.dataset.card!);
+      setSeen((old) => (old.join() === ids.join() ? old : ids));
+    };
+    const scrolled = () => {
+      frame ||= requestAnimationFrame(look);
+    };
+    list.addEventListener("scroll", scrolled, { passive: true });
+    look();
+    return () => {
+      cancelAnimationFrame(frame);
+      list.removeEventListener("scroll", scrolled);
+      setSeen([]);
+    };
+  }, [large, cards]);
+
+  // Pages that were turned here are one document to the browser, also after a reload, so the way back is loaded.
+  const listed = useRef("");
+  useEffect(() => {
+    listed.current = listAddress();
+    const back = () => {
+      if (listAddress() !== listed.current) location.reload();
+    };
+    addEventListener("popstate", back);
+    return () => removeEventListener("popstate", back);
+  }, []);
+
+  // The next page of results comes into the list alone, and the map stays.
+  useEffect(() => {
+    const list = holder.current?.closest("[data-beside]")?.lastElementChild;
+    if (!large || !(list instanceof HTMLElement)) return;
+    const turn = async (event: MouseEvent) => {
+      const link = (event.target as Element).closest<HTMLAnchorElement>("[data-pages] a");
+      if (!link || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      if (list.ariaBusy === "true") return;
+      list.ariaBusy = "true";
+      const { href } = link;
+      try {
+        const reply = await fetch(href);
+        if (!reply.ok) throw new Error(`Results: ${reply.status}`);
+        const page = new DOMParser().parseFromString(await reply.text(), "text/html");
+        const next = page.querySelector<HTMLElement>("[data-beside]")!.lastElementChild as HTMLElement;
+        // Closed or left meanwhile.
+        if (!list.isConnected || !holder.current) return;
+        const found: Card[] = JSON.parse(next.dataset.cards!);
+        list.replaceChildren(...[...next.childNodes].map((node) => document.importNode(node, true)));
+        list.scrollTop = 0;
+        list.tabIndex = -1;
+        list.focus({ preventScroll: true });
+        const address = new URL(href);
+        for (const key of ["view", "at"]) {
+          const now = new URL(location.href).searchParams.get(key);
+          if (now) address.searchParams.set(key, now);
+        }
+        history.pushState(null, "", address);
+        listed.current = listAddress();
+        document.dispatchEvent(new Event("new-cards"));
+        setCards(found);
+      } catch {
+        location.href = href;
+      } finally {
+        list.ariaBusy = null;
+      }
+    };
+    list.addEventListener("click", turn);
+    return () => list.removeEventListener("click", turn);
+  }, [large]);
+  return { holder, seen, cards };
+}
+
 /** The map is large, so on small screens it loads only when somebody asks for it. */
 export function SearchMap({
   lang,
@@ -177,6 +334,7 @@ export function SearchMap({
   view: firstView,
   at: firstAt,
   center,
+  cards: firstCards,
   here,
   base,
 }: {
@@ -185,6 +343,8 @@ export function SearchMap({
   view?: string;
   at?: string;
   center: Spot;
+  /** The results of this page, by where they stand. */
+  cards: Card[];
   /** The address of this search without a map area of the view. */
   here: string;
   /** The same without a drawn shape either. */
@@ -193,7 +353,9 @@ export function SearchMap({
   const t = pick(lang);
   const [view, setView] = useState(firstView);
   const [at, setAt] = useState(firstAt);
-  const [open, setOpen] = useState(firstView === "map" || (firstView !== "list" && Boolean(query.box || query.shape)));
+  const [open, setOpen] = useState(
+    ["map", "large"].includes(firstView ?? "") || (firstView !== "list" && Boolean(query.box || query.shape)),
+  );
   const startFrom = (kept: string | undefined) => {
     const [west, south, east, north] = numbersIn(query.box ?? "");
     const [lng, lat] = numbersIn(query.near ?? "");
@@ -208,12 +370,54 @@ export function SearchMap({
   };
   const [start, setStart] = useState<{ center: Spot; zoom: number }>(() => startFrom(firstAt));
   const [points, setPoints] = useState<MapPoint[]>([]);
+  const [large, setLarge] = useState(false);
+  // Only now, because it changes the page around this part.
+  useEffect(() => setLarge(firstView === "large"), [firstView]);
+  const resize = useCallback((next: boolean) => {
+    setLarge(next);
+    setView(next ? "large" : "map");
+    keep("view", next ? "large" : "map");
+  }, []);
+  const { holder, seen, cards } = useLarge(large && open, t("Results and map", "नतीजे और नक्शा"), firstCards, () =>
+    resize(false),
+  );
+  const inSight = useMemo(
+    () =>
+      seen.length
+        ? [
+            ...points.filter(({ id }) => !id || !seen.includes(id)),
+            ...cards
+              .filter(({ id }) => seen.includes(id))
+              .map(({ id, at, low }) => ({
+                id,
+                at,
+                label: money(low, lang),
+                href: `/${lang}/property/${id}`,
+                lit: true,
+              })),
+          ]
+        : points,
+    [points, cards, seen, lang],
+  );
   const [drawing, setDrawing] = useState(false);
   const [moving, setMoving] = useState(false);
   const circle = query.near ? circleAround(query.near, Number(query.within) || 5) : null;
   const [shape, setShape] = useState<Spot[]>(() => corners(query.shape ?? ""));
   /** The part of the map in view. Empty until there is a map. */
   const [box, setBox] = useState<string | null>(null);
+  const [area, setArea] = useState<Picked>();
+  const first = seen[0];
+  // The map follows the list, but only when the first one in sight is not on it, and never while a shape is drawn.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the list moves the map, the map does not move itself
+  useEffect(() => {
+    const card = cards.find(({ id }) => id === first);
+    const [west, south, east, north] = numbersIn(box ?? "");
+    if (!card || drawing || north === undefined) return;
+    const [across, up] = [(east! - west!) * 0.08, (north - south!) * 0.08];
+    const [lng, lat] = card.at;
+    if (lng < west! + across || lng > east! - across || lat < south! + up || lat > north - up)
+      setStart((now) => ({ ...now, center: card.at }));
+  }, [first, Boolean(box)]);
   const request = useRef<AbortController | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   /** The first report is the map as it opened, which is not a move. */
@@ -315,16 +519,34 @@ export function SearchMap({
     );
   }
   const searchHere = withMap(base, view, at);
+  const inShape = `${searchHere}&shape=${shape.map((spot) => spot.map((value) => value.toFixed(5)).join(",")).join(";")}`;
+  const crossed = shape.length > 2 && !isSimple(shape);
+  const tooBig = shape.length > 2 && squareKm(shape) > MOST_KM2;
   return (
-    <div className={styles.map}>
+    <div className={styles.map} ref={holder}>
       {held}
+      {box && !circle && (
+        <MapArea
+          lang={lang}
+          near={start.center}
+          onArea={(next) => {
+            setArea(next);
+            setDrawing(false);
+            setShape(next.ring ?? []);
+          }}
+        />
+      )}
       <PlaceMap
         lang={lang}
         label={t("Map of the results", "नतीजों का नक्शा")}
         center={start.center}
         zoom={start.zoom}
-        points={points}
+        points={inSight}
+        large={large}
+        onLarge={resize}
         shape={circle ?? shape}
+        area={area?.box}
+        onEdit={drawing ? setShape : undefined}
         onShape={
           moving
             ? (spots) => {
@@ -335,17 +557,17 @@ export function SearchMap({
                 go.searchParams.delete("after");
                 location.assign(go);
               }
-            : drawing
-              ? setShape
-              : undefined
+            : undefined
         }
         onView={moved}
       />
       <div className={ui.row}>
-        <button type="button" className={`${ui.button} ${ui.quiet} ${styles.close}`} onClick={() => show(false)}>
-          <Icon name="list" />
-          {t("Show the list only", "सिर्फ़ सूची दिखाएँ")}
-        </button>
+        {!drawing && !large && (
+          <button type="button" className={`${ui.button} ${ui.quiet} ${styles.close}`} onClick={() => show(false)}>
+            <Icon name="list" />
+            {t("Show the list only", "सिर्फ़ सूची दिखाएँ")}
+          </button>
+        )}
         {circle ? (
           moving ? (
             <p>{t("Tap the map where the middle should be.", "जहाँ बीच होना चाहिए, वहाँ नक्शे को छुएँ।")}</p>
@@ -354,31 +576,50 @@ export function SearchMap({
           )
         ) : drawing ? (
           <>
-            <p>{t("Tap the map to place each corner.", "हर कोना लगाने के लिए नक्शे को छुएँ।")}</p>
-            {button(t("Remove the last corner", "आखिरी कोना हटाएँ"), () => setShape(shape.slice(0, -1)), !shape.length)}
-            {button(t("Stop drawing", "बनाना छोड़ें"), () => {
-              setDrawing(false);
-              setShape(corners(query.shape ?? ""));
-            })}
-            {shape.length > 2 && (
-              <a
-                className={ui.button}
-                href={`${searchHere}&shape=${shape.map((spot) => spot.map((value) => value.toFixed(5)).join(",")).join(";")}`}
-              >
+            <p className={styles.hint} role="status">
+              {crossed
+                ? t("The lines cross. Move a corner until they do not.", "रेखाएँ एक-दूसरे को काटती हैं। कोई कोना खिसकाएँ।")
+                : tooBig
+                  ? t("This area is too large to search. Make it smaller.", "यह हिस्सा खोज के लिए बहुत बड़ा है। इसे छोटा करें।")
+                  : t(
+                      "Drag the corners, or the shape itself. Press a corner to add or remove one.",
+                      "कोनों को या पूरे आकार को खींचें। कोना जोड़ने या हटाने के लिए कोने को दबाएँ।",
+                    )}
+            </p>
+            {!crossed && !tooBig && (
+              <a className={ui.button} href={inShape}>
                 {t("Search inside this shape", "इस हिस्से में खोजें")}
               </a>
             )}
+            {button(t("Back to a square", "फिर से चौकोर"), () => setShape(squareIn(sides(box))))}
+            {button(t("Cancel", "रद्द करें"), () => {
+              setDrawing(false);
+              setShape(area?.ring ?? corners(query.shape ?? ""));
+            })}
           </>
         ) : (
           box && (
             <>
-              <a className={`${ui.button} ${ui.quiet}`} href={`${searchHere}&box=${box}`}>
-                {t("Search this part of the map", "नक्शे के इस हिस्से में खोजें")}
-              </a>
-              {button(t("Draw an area", "हिस्सा बनाएँ"), () => {
-                setShape([]);
-                setDrawing(true);
-              })}
+              {area?.ring && !tooBig ? (
+                <a className={ui.button} href={inShape}>
+                  {t(`Search in ${area.name}`, `${area.name} में खोजें`)}
+                </a>
+              ) : (
+                <a className={`${ui.button} ${ui.quiet}`} href={`${searchHere}&box=${box}`}>
+                  {t("Search this part of the map", "नक्शे के इस हिस्से में खोजें")}
+                </a>
+              )}
+              {button(
+                shape.length > 2 ? t("Change the shape", "आकार बदलें") : t("Draw an area", "हिस्सा बनाएँ"),
+                () => {
+                  if (shape.length < 3) setShape(squareIn(sides(box)));
+                  // The outline of a tehsil has more corners than anybody can drag.
+                  else if (shape.length > 24) setShape(simpler(shape, 16));
+                  setDrawing(true);
+                },
+                false,
+                "polygon",
+              )}
             </>
           )
         )}

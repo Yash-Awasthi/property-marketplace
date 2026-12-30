@@ -75,3 +75,53 @@ test.describe("saved properties", () => {
     await expect(page.getByText(/₹1 lakh lower since/).first()).toBeVisible();
   });
 });
+
+test("what was seen lately keeps to the margins of the first page", async ({ page }) => {
+  await page.addInitScript(() => {
+    const seen = [{ id: "a", path: "/search", name: "2 BHK flat in Kachna", at: Date.now() }];
+    localStorage.setItem("recent", JSON.stringify(seen));
+  });
+  for (const width of [360, 1280, 2560]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/en");
+    const left = async (name: string) => (await page.getByRole("heading", { name }).boundingBox())!.x;
+    expect(await left("Seen lately")).toBeCloseTo(await left("Recently listed for sale"), 0);
+  }
+});
+
+test("every list that opens shows an arrow, and the menus fit in one row", async ({ page }) => {
+  await page.setViewportSize({ width: 1261, height: 800 });
+  for (const lang of ["en", "hi"]) {
+    await page.goto(`/${lang}`);
+    const marks = await page.evaluate(() => {
+      const shown = (part: Element) => part.checkVisibility();
+      const drawn = (part: Element) => getComputedStyle(part, "::after").maskImage !== "none";
+      const menus = [...document.querySelectorAll("header summary")].filter(shown);
+      const lists = [...document.querySelectorAll("select")].filter(shown);
+      return {
+        menus: menus.length,
+        lists: lists.length,
+        bare: menus.filter((menu) => !drawn(menu)).length,
+        plain: lists.filter((list) => getComputedStyle(list).backgroundImage === "none").length,
+        high: document.querySelector("header")!.clientHeight,
+      };
+    });
+    expect(marks.menus).toBeGreaterThan(5);
+    expect(marks.lists).toBeGreaterThan(0);
+    expect(marks).toMatchObject({ bare: 0, plain: 0 });
+    expect(marks.high).toBeLessThan(90);
+  }
+});
+
+test("the numbers for an emergency stand on two lines and can be called", async ({ page }) => {
+  await page.goto("/en");
+  const lines = page.locator("footer li", { has: page.locator('a[href^="tel:"]') });
+  await expect(lines).toHaveText(["In danger, call 112", "Online fraud, call 1930"]);
+});
+
+test("every place with a property has a price and a line", async ({ page }) => {
+  await page.goto("/en/prices?type=plot");
+  const places = page.locator("main li", { hasText: /\d+ propert(y|ies)/ });
+  await expect(places.first()).toBeVisible();
+  expect(await places.filter({ hasText: /Usual ₹/ }).count()).toBe(await places.count());
+});

@@ -3,8 +3,8 @@ import type { Listings } from "@/app/[lang]/in/[...place]/listings";
 import { OwnReview } from "@/app/[lang]/locality/[id]/own-review";
 import type { Reviews } from "@/app/[lang]/locality/[id]/reviews";
 import { about, LocalityView, type Place, type Prices } from "@/app/[lang]/locality/[id]/view";
-import { type LocalAdvert, LocalAdverts } from "@/components/local-adverts";
-import { missing, none, reader } from "@/lib/server-api";
+import { AdvertBanner } from "@/components/local-adverts";
+import { missing, none, readAdverts, reader } from "@/lib/server-api";
 import { isLanguage } from "@/lib/site";
 import Layout from "~/Layout.astro";
 
@@ -19,15 +19,12 @@ const [prices, pages, reviews, adverts] = await Promise.all([
   // Any one type and intent gives the list of all of them that have a page.
   get<Listings>(`/localities/${place.id}/listings?type=flat&intent=sale`).catch(none),
   get<Reviews>(`/localities/${place.id}/reviews`).catch(none),
-  get<{ items: LocalAdvert[] }>(`/local-adverts?locality=${place.id}`).catch(none),
+  readAdverts(get, place.id),
 ]);
 ---
-<Layout lang={lang} path={`/locality/${id}`} about={about(lang, place)}>
+<Layout lang={lang} path={`/locality/${id}`} about={about(lang, place)} adverts={adverts}>
   <LocalityView lang={lang} place={place} prices={prices} pages={pages} reviews={reviews}>
     {reviews && <OwnReview slot="own" client:load lang={lang} id={place.id} />}
   </LocalityView>
-  <LocalAdverts lang={lang} items={adverts?.items} />
+  <AdvertBanner lang={lang} adverts={adverts} />
 </Layout>
-<script>
-  import "~/adverts";
-</script>

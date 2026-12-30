@@ -1,0 +1,46 @@
+.few {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  min-height: 210px;
+  padding: 20px 14px;
+  border-radius: var(--round-l);
+  background: var(--dawn);
+  text-align: center;
+}
+
+.few b {
+  display: block;
+  font-size: 1.625rem;
+  font-weight: 640;
+  letter-spacing: -0.015em;
+  line-height: 1.3;
+}
+
+.few span {
+  margin-top: 12px;
+  color: var(--text-soft);
+  font-size: 1rem;
+  font-weight: 520;
+}
+
+:lang(hi) .few b {
+  letter-spacing: 0;
+  line-height: 1.5;
+}
+
+@media (max-width: 640px) {
+  .few {
+    min-height: 168px;
+    padding: 14px 8px;
+  }
+
+  .few b {
+    font-size: 1.0625rem;
+  }
+
+  .few span {
+    margin-top: 8px;
+    font-size: 0.9375rem;
+  }
+}

@@ -37,8 +37,8 @@ export function ToolsView({
           </a>
         ))}
       </nav>
-      {sections.map(([id, heading, tool]) => (
-        <section key={id} id={id} className={ui.section}>
+      {sections.map(([id, heading, tool], index) => (
+        <section key={id} id={id} className={ui.section} data-beside={index ? undefined : ""}>
           <h2>{heading}</h2>
           {tool}
         </section>

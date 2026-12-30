@@ -41,7 +41,7 @@ First the owner whose papers we checked, then by checks passed, then by the late
 
 ## Advertising
 
-Local businesses, such as painters and movers, can advertise beside results and on pages of a property or place. Each advert is marked "Advert" and names the business. Nobody who offers property can advertise there, and an advert never gives a verification badge.
+Local businesses, such as painters and movers, can advertise beside pages, between results, on pages of a property or place, and in a window on the first page. Each advert is marked "Advert" and names the business. Nobody who offers property can advertise there, and an advert never gives a verification badge.
 
 ## Price reductions
 

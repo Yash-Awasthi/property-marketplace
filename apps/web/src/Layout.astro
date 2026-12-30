@@ -1,10 +1,11 @@
 ---
 import { BottomBar, Footer, Header } from "@/components/chrome";
+import { AdvertBanner, AdvertSides, type Adverts } from "@/components/local-adverts";
 import type { Budgets } from "@/components/menus";
 import ui from "@/components/ui.module.css";
 import { COPY } from "@/lib/copy";
 import { type About, pageData } from "@/lib/page-data";
-import { none, reader } from "@/lib/server-api";
+import { none, readAdverts, reader } from "@/lib/server-api";
 import { type Language, SITE_NAME } from "@/lib/site";
 import "@/app/globals.css";
 
@@ -23,10 +24,12 @@ interface Props {
   narrow?: boolean;
   /** Leaves out the links at the bottom of a phone, where the page needs all of it. */
   plain?: boolean;
+  /** What the page read for its own place, or true for the city of the visitor. Without it the page has no adverts. */
+  adverts?: Adverts | null | true;
   /** The page brings its own header, main part and footer, or has none. */
   bare?: boolean;
 }
-const { lang, path = "", about, title, secret, open, narrow, bare, plain } = Astro.props;
+const { lang, path = "", about, title, secret, open, narrow, bare, plain, adverts } = Astro.props;
 const copy = COPY[lang];
 // A page left out of search engines is still shared, so it has words and a picture too, without its address.
 const told = pageData(about ?? { lang, title, index: false });
@@ -37,6 +40,7 @@ const usual =
   city && !bare
     ? (await reader(Astro, lang)<{ cities: Record<string, Budgets> }>("/budgets").catch(none))?.cities[city]
     : undefined;
+const near = adverts === true ? await readAdverts(reader(Astro, lang), city) : adverts;
 const fonts = lang === "hi" ? ["noto-devanagari-1", "schibsted-latin-1"] : ["schibsted-latin-1"];
 ---
 <html lang={lang} data-site={SITE_NAME}>
@@ -86,7 +90,13 @@ const fonts = lang === "hi" ? ["noto-devanagari-1", "schibsted-latin-1"] : ["sch
     ) : (
       <Fragment>
         <Header copy={copy} lang={lang} path={path} usual={usual} />
-        <main id="content" class={`${ui.page} ${narrow ? ui.narrow : ""}`}><slot /></main>
+        <div class={ui.beside}>
+          <AdvertSides lang={lang} adverts={near} />
+          <main id="content" class={`${ui.page} ${narrow ? ui.narrow : ""}`}>
+            <slot />
+            {adverts === true && <AdvertBanner lang={lang} adverts={near} />}
+          </main>
+        </div>
         <Footer copy={copy} lang={lang} />
       </Fragment>
     )}

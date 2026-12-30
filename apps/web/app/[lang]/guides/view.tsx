@@ -98,7 +98,7 @@ export function GuidesView({ lang }: { lang: Language }) {
           "सामान्य जानकारी, कानूनी सलाह नहीं। नियम बदलते हैं, इसलिए वकील या रजिस्ट्री कार्यालय से पूछें।",
         )}
       </p>
-      <div>
+      <div data-beside="">
         {guides.map((guide) => (
           <section key={guide.id} id={guide.id} className={ui.section}>
             <h2>{guide.heading}</h2>

@@ -99,6 +99,9 @@
   /* Three columns. Everything on a page starts on one of their left edges. */
   --gutter: clamp(18px, 4.6vw, 64px);
   --width: 1248px;
+  --columns: 3;
+  /* As high as the header while it stands over the page. */
+  --under: 0px;
   --gap: 36px;
 
   --sign-more: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 256 256' fill='%2367565b'%3E%3Cpath d='M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z'/%3E%3C/svg%3E");
@@ -118,6 +121,49 @@
   }
 }
 
+/* The adverts beside a page begin here, see advert.module.css. */
+[data-beside] {
+  anchor-name: --beside;
+}
+
+/* Large screens get wider columns, and the largest also larger words. */
+@media (min-width: 1680px) {
+  :root {
+    --width: 1440px;
+    --gap: 44px;
+  }
+}
+
+@media (min-width: 2200px) {
+  :root {
+    --width: 1760px;
+    --gap: 56px;
+    font-size: 112.5%;
+  }
+}
+
+/* A window as wide as this, or a page made small, shows more in a row and not only larger boxes. */
+@media (min-width: 2300px) {
+  :root {
+    --width: 1840px;
+    --columns: 4;
+  }
+}
+
+@media (min-width: 2800px) {
+  :root {
+    --width: 2200px;
+    --columns: 5;
+  }
+}
+
+@media (min-width: 3500px) {
+  :root {
+    --width: 2680px;
+    --columns: 6;
+  }
+}
+
 *,
 *::before,
 *::after {
@@ -129,8 +175,11 @@
 }
 
 html {
+  /* The page does not spring away from its upper edge. */
+  overscroll-behavior-y: none;
   text-size-adjust: 100%;
   scroll-behavior: smooth;
+  scroll-padding-top: calc(var(--under) + 12px);
   scrollbar-color: var(--grey-300) transparent;
   interpolate-size: allow-keywords;
 }
@@ -214,6 +263,100 @@ textarea {
   font: inherit;
   color: inherit;
   letter-spacing: inherit;
+}
+
+select {
+  appearance: none;
+  background: var(--sign-more) right 13px center / 17px no-repeat;
+  text-overflow: ellipsis;
+}
+
+/* The list of a select in our own look, where the browser can. A phone keeps its own wheel. */
+@supports (appearance: base-select) {
+  @media (hover: hover) {
+    select,
+    ::picker(select) {
+      appearance: base-select;
+    }
+
+    select {
+      align-items: center;
+      overflow: hidden;
+      white-space: nowrap;
+    }
+
+    select::picker-icon {
+      display: none;
+    }
+
+    ::picker(select) {
+      box-sizing: border-box;
+      min-width: max(anchor-size(self-inline), 11rem);
+      max-width: 24rem;
+      max-height: 21rem;
+      margin-block: 6px;
+      padding: 6px;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      border: 0;
+      border-radius: 16px;
+      background: var(--white);
+      box-shadow:
+        0 0 0 1px rgb(90 13 39 / 8%),
+        var(--lift-3);
+      scrollbar-width: thin;
+      transition:
+        opacity var(--fast) var(--out),
+        translate var(--mid) var(--out),
+        display var(--mid) allow-discrete,
+        overlay var(--mid) allow-discrete;
+    }
+
+    select:not(:open)::picker(select) {
+      opacity: 0;
+      translate: 0 -6px;
+    }
+
+    @starting-style {
+      select:open::picker(select) {
+        opacity: 0;
+        translate: 0 -6px;
+      }
+    }
+
+    option {
+      align-items: center;
+      min-height: 40px;
+      padding: 6px 12px;
+      border-radius: 10px;
+      color: var(--ink);
+      font-size: 1rem;
+      font-weight: 480;
+      white-space: normal;
+    }
+
+    option:is(:hover, :focus-visible):not(:disabled) {
+      outline: 0;
+      background: var(--grey-100);
+    }
+
+    option:checked {
+      background: var(--brand-tint);
+      color: var(--brand-deep);
+      font-weight: 620;
+    }
+
+    option::checkmark {
+      order: 1;
+      width: 9px;
+      height: 14px;
+      margin-left: auto;
+      border: solid var(--brand);
+      border-width: 0 2.5px 2.5px 0;
+      rotate: 42deg;
+      content: "";
+    }
+  }
 }
 
 button {

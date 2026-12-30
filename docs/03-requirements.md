@@ -38,7 +38,7 @@ Made by the owner in December 2026.
 | Land | A live video call. A visit only when a reviewer asks for one, because it is costly |
 | PG | May say that it is for women or for men. An operator with a lease that allows a PG may offer it |
 | Local adverts | Not accepted: anyone who offers property or finds buyers, lawyers, loans, alcohol, tobacco, gambling and medicine. The free list of lawyers and surveyors cannot be bought |
-| Map | Mappls. Google is the second choice, because it costs money |
+| Map | Our own, from OpenStreetMap with the official border. Mappls is the second choice and Google the third, because they cost money |
 | Payment company | Razorpay |
 | Chat | Fixed rules, and a language model for chat only |
 | Administrators | Yash first, Swastik second |

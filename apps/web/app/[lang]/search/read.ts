@@ -313,7 +313,8 @@ export async function searchOf(raw: Raw, lang: Language, get: Get, kept?: string
   const rent = chosen.intent === "rent";
   const placeName = places.length ? places.map((one) => nameOf(lang, one)).join(", ") : typed;
   const points = reply?.items ?? [];
-  const middle = (values: number[]) => (Math.min(...values) + Math.max(...values)) / 2;
+  // Where most of them are. Halfway between the outermost ones there may be nothing.
+  const middle = (values: number[]) => values.toSorted((a, b) => a - b)[Math.floor(values.length / 2)]!;
   const center: [number, number] = points.length
     ? [middle(points.map((item) => item.longitude)), middle(points.map((item) => item.latitude))]
     : chosen.near
@@ -429,7 +430,10 @@ export async function searchOf(raw: Raw, lang: Language, get: Get, kept?: string
     {
       name: "age",
       many: false,
-      choices: ["1", "5", "10", "20"].map((years) => [years, t(`Up to ${years} years`, `${years} साल तक`)]),
+      choices: ["1", "5", "10", "20"].map((years) => [
+        years,
+        t(`Up to ${years} ${years === "1" ? "year" : "years"}`, `${years} साल तक`),
+      ]),
     },
     { name: "parking", many: false, choices: [["1", t("With parking", "पार्किंग के साथ")]] },
     {

@@ -417,17 +417,66 @@ export function Audit({ lang }: { lang: Language }) {
 
 export function Switches({ lang }: { lang: Language }) {
   const t = pick(lang);
-  const { data, error, reload } = useLoad<{ advertising: boolean }>("/features");
+  const { data, error, reload } = useLoad<{
+    advertising: boolean;
+    payments: boolean;
+    advertPlaces: { sides: boolean; banner: boolean; popup: boolean };
+  }>("/features");
   if (!data) return <Waiting error={error} lang={lang} retry={reload} />;
-  const rows = [["advertising", t("Advertising", "विज्ञापन"), data.advertising]] as const;
+  const { sides, banner, popup } = data.advertPlaces;
+  const rows: [string, string, string, boolean][] = [
+    [
+      "advertising",
+      t("Advertising", "विज्ञापन"),
+      t(
+        "Businesses can register and send adverts. Nothing shows until a place below is on too.",
+        "व्यवसाय जुड़ सकते हैं और विज्ञापन भेज सकते हैं। जब तक नीचे कोई जगह चालू न हो, कुछ नहीं दिखता।",
+      ),
+      data.advertising,
+    ],
+    ...(data.advertising
+      ? ([
+          [
+            "advert_sides",
+            t("Beside the page", "पेज के दोनों ओर"),
+            t("Tall boxes left and right, on wide screens only.", "बाएँ और दाएँ ऊँचे बॉक्स, केवल चौड़ी स्क्रीन पर।"),
+            sides,
+          ],
+          [
+            "advert_banner",
+            t("In the page", "पेज के भीतर"),
+            t("One wide box in or under the content.", "सामग्री के बीच या नीचे एक चौड़ा बॉक्स।"),
+            banner,
+          ],
+          [
+            "advert_popup",
+            t("Window on the first page", "पहले पेज पर विंडो"),
+            t("Opens when somebody arrives or loads the page again.", "जब कोई साइट पर आए या पेज फिर लोड करे, तब खुलती है।"),
+            popup,
+          ],
+        ] as [string, string, string, boolean][])
+      : []),
+  ];
   return (
     <ul className={ui.items}>
-      {rows.map(([name, label, on]) => (
+      {rows.map(([name, label, what, on]) => (
         <li key={name}>
           <div className={ui.row}>
             <strong>{label}</strong>{" "}
             <Badge tone={on ? "good" : undefined}>{on ? t("On", "चालू") : t("Off", "बंद")}</Badge>
           </div>
+          <p className={ui.help}>
+            {what}
+            {name === "advertising" && !data.payments && (
+              <>
+                {" "}
+                {t(
+                  "No payment company is connected, so agree on the payment yourself before you run an advert.",
+                  "कोई भुगतान कंपनी नहीं जुड़ी है, इसलिए विज्ञापन चलाने से पहले भुगतान खुद तय करें।",
+                )}
+              </>
+            )}
+          </p>
           <Decide
             lang={lang}
             path={`/staff/features/${name}`}

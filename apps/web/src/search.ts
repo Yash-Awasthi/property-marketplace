@@ -5,10 +5,9 @@ import { pick } from "@/lib/pick";
 import { rememberSearch } from "@/lib/recent-searches";
 import type { Language } from "@/lib/site";
 
-const links = document.querySelectorAll<HTMLAnchorElement>("a[data-kept-link]");
 function point() {
   const now = new URLSearchParams(location.search);
-  for (const link of links) {
+  for (const link of document.querySelectorAll<HTMLAnchorElement>("a[data-kept-link]")) {
     const url = new URL(link.dataset.keptLink!, location.href);
     for (const key of ["view", "at"]) {
       const value = now.get(key);
@@ -19,6 +18,7 @@ function point() {
 }
 point();
 followAddress(point);
+document.addEventListener("new-cards", point);
 
 const toggle = document.querySelector<HTMLElement>("[data-filter-toggle]");
 const box = toggle?.querySelector("input");
@@ -80,10 +80,10 @@ if (searched) rememberSearch({ path: location.pathname.slice(3) + location.searc
 
 /** How many the changed filters would leave, on the button that applies them. */
 const form = document.querySelector<HTMLFormElement>("form[data-search]");
-const apply = form?.querySelector<HTMLButtonElement>("[data-live-count]");
-if (form && apply) {
+const apply = [...(form?.querySelectorAll<HTMLButtonElement>("[data-live-count]") ?? [])];
+if (form && apply.length) {
   const t = pick(document.documentElement.lang as Language);
-  const usual = apply.textContent!;
+  const usual = apply.map((button) => button.textContent);
   const firstPlace = new FormData(form).get("place");
   let timer = 0;
   let request: AbortController | undefined;
@@ -106,14 +106,15 @@ if (form && apply) {
     const reply = await fetch(`/v1/search?${query}`, { signal: request.signal }).catch(() => null);
     if (!reply?.ok) return;
     const { total, more } = (await reply.json()) as { total: number; more: boolean };
-    apply.textContent = t(
+    const text = t(
       `Show ${total}${more ? "+" : ""} ${total === 1 ? "property" : "properties"}`,
       `${total}${more ? "+" : ""} संपत्ति दिखाएँ`,
     );
+    for (const button of apply) button.textContent = text;
   };
   form.addEventListener("input", () => {
     clearTimeout(timer);
-    apply.textContent = usual;
+    for (const [index, button] of apply.entries()) button.textContent = usual[index]!;
     // Another place is looked up by the page itself.
     if (new FormData(form).get("place") === firstPlace) timer = window.setTimeout(count, 450);
   });

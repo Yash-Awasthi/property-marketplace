@@ -45,6 +45,13 @@
   pointer-events: none;
 }
 
+.card a {
+  margin-top: 4px;
+  color: var(--brand);
+  font-weight: 640;
+  pointer-events: auto;
+}
+
 .card[hidden] {
   display: none;
 }

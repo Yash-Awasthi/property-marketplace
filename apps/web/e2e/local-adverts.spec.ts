@@ -1,6 +1,9 @@
 import { expect, test } from "@playwright/test";
 import { close, daysAhead, digits, fits, go, newPerson, phone, see, staffPage, stateOf } from "./people";
-import { allowAdverts, payAdvert } from "./stack";
+import { allowAdverts } from "./stack";
+
+// The switches are the same for everybody.
+test.describe.configure({ mode: "serial" });
 
 test("a local business is approved, advertises near a place, and a click opens its page", async ({ browser }) => {
   test.skip(test.info().project.name !== "desktop", "The switch for adverts is one for all projects");
@@ -54,8 +57,10 @@ test("a local business is approved, advertises near a place, and a click opens i
   await page.getByLabel("To", { exact: true }).fill(daysAhead(20));
   await fits(page);
   await page.getByRole("button", { name: "Save the advert" }).click();
-  await see(page.getByText(/It is checked once it is paid/)).toBeVisible();
-  await payAdvert(headline);
+  await see(page.getByText(/send it for approval/)).toBeVisible();
+  const own = page.getByRole("listitem").filter({ hasText: headline });
+  await own.getByRole("button", { name: "Send it for approval" }).click();
+  await see(own.getByRole("button", { name: "Send it for approval" })).toHaveCount(0);
 
   const reviewer = await staffPage(browser, "/en/staff/campaigns");
   const advert = reviewer.getByRole("listitem").filter({ hasText: headline });
@@ -68,6 +73,12 @@ test("a local business is approved, advertises near a place, and a click opens i
   const seen = visitor.waitForResponse((reply) => reply.url().endsWith("/seen"));
   await go(visitor, `/en/locality/${items[0].id}`);
   const card = visitor.locator("[data-advert]").filter({ hasText: headline });
+  // The adverts take turns until somebody stops them.
+  const keep = async () => {
+    await expect(card).toBeVisible({ timeout: 15_000 });
+    await visitor.getByRole("button", { name: "Stop the change of adverts" }).first().click();
+  };
+  await keep();
   await expect(card).toContainText(`Advert, ${name}, Painters`);
   await card.scrollIntoViewIfNeeded();
   expect((await seen).ok()).toBe(true);
@@ -76,10 +87,10 @@ test("a local business is approved, advertises near a place, and a click opens i
   await visitor.waitForURL(/\/en\/business\//);
   await expect(visitor.getByRole("heading", { level: 1 })).toHaveText(name);
   await fits(visitor);
-  // On the first page one advert at most, and none for a month after it was closed.
+  // On the first page none for a month after it was closed.
   await visitor.context().addCookies([{ name: "city", value: items[0].id, url: new URL(visitor.url()).origin }]);
   await go(visitor, "/en");
-  await expect(card).toBeVisible();
+  await keep();
   await fits(visitor);
   await visitor.getByRole("button", { name: "Close this advert" }).click();
   await expect(card).toHaveCount(0);
@@ -91,4 +102,57 @@ test("a local business is approved, advertises near a place, and a click opens i
   await go(visitor, "/en/services?category=solar");
   await expect(visitor.getByText("No business advertises here now.")).toBeVisible();
   await close(owner, admin, reviewer, visitor);
+});
+
+test("an administrator opens the places for adverts, and each offers itself while it is empty", async ({ browser }) => {
+  test.skip(test.info().project.name !== "desktop", "The switch for adverts is one for all projects");
+  await allowAdverts(true);
+  const admin = await staffPage(browser, "/en/staff/switches", stateOf("admin"));
+  const visitor = await browser.newContext({ viewport: { width: 1760, height: 900 } }).then((it) => it.newPage());
+  await visitor.goto("/en");
+  await expect(visitor.locator("[data-side], [data-popup]")).toHaveCount(0);
+  const turn = async (name: string, to: "on" | "off") => {
+    const place = admin.getByRole("listitem").filter({ hasText: name });
+    await place.getByLabel("Reason", { exact: true }).fill("Trying the places");
+    await place.getByRole("button", { name: `Switch ${to}` }).click();
+    await see(place.getByRole("button", { name: to === "on" ? "Switch off" : "Switch on" })).toBeVisible();
+  };
+  await turn("Beside the page", "on");
+  await turn("Window on the first page", "on");
+  await visitor.goto("/en");
+  const popup = visitor.getByRole("dialog");
+  await expect(popup.getByText("Your ad can be here")).toBeVisible();
+  await popup.getByRole("button", { name: "Close" }).click();
+  await expect(popup).toBeHidden();
+  const [left, right, text] = await Promise.all(
+    ["[data-side=left]", "[data-side=right]", "main h2:visible"].map((part) =>
+      visitor.locator(part).first().boundingBox(),
+    ),
+  );
+  expect(left!.x).toBeGreaterThanOrEqual(0);
+  expect(left!.x + left!.width).toBeLessThan(text!.x);
+  expect(right!.x + right!.width).toBeLessThanOrEqual(1760);
+  // An advert stands beside each row of boxes and is as high as the row.
+  const row = visitor.locator("main ul:has(+ [data-side])").first();
+  const beside = visitor.locator("[data-side=left] [data-show]").first();
+  const [box, advert] = await Promise.all([row.locator("li").first().boundingBox(), beside.boundingBox()]);
+  expect(advert!.y).toBeCloseTo(box!.y, 0);
+  expect(advert!.height).toBeCloseTo(box!.height, 0);
+  await visitor
+    .locator("[data-side=left]")
+    .getByRole("link", { name: /Your ad can be here/ })
+    .first()
+    .click();
+  await expect(visitor.getByRole("heading", { level: 1 })).toHaveText("Advertise your business");
+  // Coming back from another page of the site does not open it again, loading the page does.
+  await visitor.getByRole("link", { name: "Naksha" }).first().click();
+  await visitor.waitForURL(/\/en$/);
+  await visitor.waitForTimeout(3000);
+  await expect(popup).toBeHidden();
+  await visitor.reload();
+  await expect(popup).toBeVisible();
+  await turn("Beside the page", "off");
+  await turn("Window on the first page", "off");
+  await visitor.context().close();
+  await close(admin);
 });

@@ -4,6 +4,7 @@ import { Footer } from "@/components/chrome";
 import { HomeSections } from "@/components/home-sections";
 import { Icon } from "@/components/icon";
 import type { IconName } from "@/components/icon-names";
+import type { Adverts } from "@/components/local-adverts";
 import ui from "@/components/ui.module.css";
 import { COPY } from "@/lib/copy";
 import type { About } from "@/lib/page-data";
@@ -25,6 +26,8 @@ export function HomeView({
   map,
   recent,
   advert,
+  adverts,
+  popup,
 }: {
   lang: Language;
   home: HomeReply | null;
@@ -32,6 +35,8 @@ export function HomeView({
   map?: ReactNode;
   recent?: ReactNode;
   advert?: ReactNode;
+  adverts?: Adverts | null;
+  popup?: ReactNode;
 }) {
   const copy = COPY[lang];
   const { search } = copy;
@@ -117,7 +122,7 @@ export function HomeView({
         </section>
       </div>
       <main id="content">
-        <HomeSections lang={lang} home={home} recent={recent} budget={<Budget lang={lang} />} />
+        <HomeSections lang={lang} home={home} recent={recent} budget={<Budget lang={lang} />} adverts={adverts} />
 
         <section className={`${styles.band} ${styles.dawn}`}>
           <div className={styles.grid}>
@@ -264,6 +269,7 @@ export function HomeView({
           </div>
         </section>
       </main>
+      {popup}
       <Footer copy={copy} lang={lang} />
     </>
   );

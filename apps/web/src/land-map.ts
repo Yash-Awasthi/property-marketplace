@@ -1,9 +1,17 @@
-/** The drawn land on the home page: a plot under the pointer or finger rises and says what it is. */
+/** The drawn land on the home page: a plot under the pointer or finger rises, and a press opens real ones of its kind. */
 import type { LandMapText } from "@/components/land-map";
 import { draw, makeLand, makeView, type Plot, type PlotKind, pickFirst, plotAt, toScreen, type View } from "@/lib/land";
 
 const LIFT_MS = 320;
 const GROW_MS = 1500;
+/** What each kind is called in a search. */
+const TYPES: Record<PlotKind, string> = {
+  field: "farmland",
+  pond: "farmland",
+  plot: "plot",
+  house: "home",
+  building: "building",
+};
 const ease = (t: number) => 1 - (1 - t) ** 3;
 
 function start(land: HTMLElement, element: HTMLCanvasElement, ctx: CanvasRenderingContext2D) {
@@ -18,8 +26,11 @@ function start(land: HTMLElement, element: HTMLCanvasElement, ctx: CanvasRenderi
         : `${squareFeet.toLocaleString(locale)} ${text.squareFeet}`;
     return `${text.kinds[kind]}, ${size}`;
   };
+  const link = card.querySelector("a")!;
   const show = (plot: Plot) => {
     card.hidden = false;
+    link.href = `/${document.documentElement.lang}/search?intent=buy&type=${TYPES[plot.kind]}`;
+    link.textContent = text.see[plot.kind];
     card.querySelector("strong")!.textContent = about(plot);
   };
 
@@ -102,16 +113,20 @@ function start(land: HTMLElement, element: HTMLCanvasElement, ctx: CanvasRenderi
   });
   resize.observe(element);
 
-  const point = (event: PointerEvent) => {
+  const point = (event: MouseEvent) => {
     const box = element.getBoundingClientRect();
     const found = plotAt(plots, event.clientX - box.left, event.clientY - box.top, view);
-    if (found && event.clientY - box.top > box.height * 0.3) choose(found);
+    return event.clientY - box.top > box.height * 0.3 ? found : undefined;
   };
-  const hover = (event: PointerEvent) => {
-    if (event.pointerType === "mouse") point(event);
-  };
-  element.addEventListener("pointermove", hover);
-  element.addEventListener("click", point as (event: MouseEvent) => void);
+  element.addEventListener("pointermove", (event) => {
+    if (event.pointerType === "mouse") choose(point(event));
+  });
+  // A finger has to see first what it chose: the second press on the same plot opens it.
+  element.addEventListener("click", (event) => {
+    const found = point(event);
+    if (found && found === current) link.click();
+    else choose(found);
+  });
 
   for (const button of land.querySelectorAll<HTMLButtonElement>("button[data-kind]")) {
     button.addEventListener("click", () => {

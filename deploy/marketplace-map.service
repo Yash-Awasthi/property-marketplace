@@ -1,0 +1,16 @@
+[Unit]
+Description=Marketplace newest map of India
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=marketplace
+Group=marketplace
+ExecStart=/srv/marketplace/deploy/map.sh
+TimeoutStartSec=3h
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ReadWritePaths=/srv/map

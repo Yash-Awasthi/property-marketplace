@@ -9,27 +9,41 @@ import type { Card, HomeReply } from "@/lib/types";
 import styles from "./home-sections.module.css";
 import { Icon, typeIcon } from "./icon";
 import type { IconName } from "./icon-names";
+import { AdvertSides, type Adverts } from "./local-adverts";
+import ui from "./ui.module.css";
 
 interface Props {
   lang: Language;
   home: HomeReply | null;
   recent?: ReactNode;
   budget?: ReactNode;
+  adverts?: Adverts | null;
 }
 
-export function HomeSections({ lang, home, recent, budget }: Props) {
+export function HomeSections({ lang, home, recent, budget, adverts }: Props) {
   const t = pick(lang);
   const place = (item: { nameEn: string; nameHi: string | null }) => (lang === "hi" && item.nameHi) || item.nameEn;
 
-  const tiles = (items: (Card & { rent?: boolean })[], rent = false) => (
-    <ul className={styles.tiles}>
-      {items.map((item) => (
+  /** One or two rows of boxes, and an advert on both sides of each. The style sheet hides what a row has no room for. */
+  const beside = (set: number, rows: 1 | 2, count: number, boxes: ReactNode) => (
+    <div className={styles.rows}>
+      <ul className={styles.tiles} data-rows={rows}>
+        {boxes}
+      </ul>
+      <AdvertSides lang={lang} adverts={adverts} rows={count > 3 ? rows : 1} set={set} />
+    </div>
+  );
+  const tiles = (set: number, rows: 1 | 2, items: (Card & { rent?: boolean })[], rent = false) =>
+    beside(
+      set,
+      rows,
+      items.length,
+      items.map((item) => (
         <li key={`${item.id}-${item.rent}`}>
           <PropertyCard layout="tile" {...cardOf(lang, item, item.rent ?? rent)} />
         </li>
-      ))}
-    </ul>
-  );
+      )),
+    );
   const head = (name: string, href?: string, all?: string) => (
     <div className={styles.head}>
       <h2>{name}</h2>
@@ -83,7 +97,7 @@ export function HomeSections({ lang, home, recent, budget }: Props) {
             "search?intent=buy&sort=newest",
             t("All for sale", "बिक्री की सभी"),
           )}
-          {tiles(home.recent.slice(0, 6))}
+          {tiles(0, 2, home.recent)}
         </section>
       )}
 
@@ -92,15 +106,18 @@ export function HomeSections({ lang, home, recent, budget }: Props) {
       {home && home.rentals.length > 0 && (
         <section className={styles.section}>
           {head(t("Homes for rent", "किराये के घर"), "search?intent=rent", t("All for rent", "किराये की सभी"))}
-          {tiles(home.rentals.slice(0, 3), true)}
+          {tiles(2, 1, home.rentals, true)}
         </section>
       )}
 
       {home && home.projects.length > 0 && (
         <section className={`${styles.section} ${styles.pale}`}>
           {head(t("New projects", "नए प्रोजेक्ट"), "projects", t("All projects", "सभी प्रोजेक्ट"))}
-          <ul className={styles.tiles}>
-            {home.projects.slice(0, 3).map((project) => (
+          {beside(
+            3,
+            1,
+            home.projects.length,
+            home.projects.map((project) => (
               <li key={project.id}>
                 <a className={styles.project} href={propertyPath(lang, project)}>
                   <span className={styles.shot}>
@@ -143,8 +160,8 @@ export function HomeSections({ lang, home, recent, budget }: Props) {
                   </dl>
                 </a>
               </li>
-            ))}
-          </ul>
+            )),
+          )}
         </section>
       )}
 
@@ -179,7 +196,7 @@ export function HomeSections({ lang, home, recent, budget }: Props) {
             "commercial",
             t("All commercial property", "सभी व्यावसायिक संपत्ति"),
           )}
-          {tiles(home.commercial.slice(0, 3))}
+          {tiles(4, 1, home.commercial)}
         </section>
       )}
 
@@ -195,6 +212,15 @@ export function HomeSections({ lang, home, recent, budget }: Props) {
             </li>
           ))}
         </ul>
+        <div className={styles.end}>
+          <p>{t("Not found yet? See everything that is listed.", "अभी नहीं मिला? सारी संपत्ति देखें।")}</p>
+          <a className={ui.button} href={`/${lang}/search?intent=buy`}>
+            {t("All for sale", "बिक्री की सभी")}
+          </a>
+          <a className={`${ui.button} ${ui.quiet}`} href={`/${lang}/search?intent=rent`}>
+            {t("All for rent", "किराये की सभी")}
+          </a>
+        </div>
       </section>
     </div>
   );

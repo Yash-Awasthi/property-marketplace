@@ -6,6 +6,11 @@
   padding: clamp(20px, 3.4vw, 44px) var(--gutter) clamp(64px, 9vw, 112px);
 }
 
+/* Adverts beside the page are placed against it. */
+.beside {
+  position: relative;
+}
+
 /* Two of the three columns, from the same left edge as everything else. */
 .narrow > *,
 .narrow > :global(astro-island) > * {
@@ -87,6 +92,15 @@
 
 .between {
   justify-content: space-between;
+}
+
+/* A button beside a field stands on its line and is as high. */
+.row:has(> .field) {
+  align-items: end;
+}
+
+.row > .field + .button {
+  min-height: 50px;
 }
 
 /* Buttons and links that act */
@@ -200,6 +214,7 @@
 }
 
 .field > label,
+label.field,
 .group > legend {
   padding: 0;
   font-weight: 600;
@@ -238,7 +253,6 @@
 
 .field select,
 .page select {
-  appearance: none;
   padding-right: 40px;
   background-image: var(--sign-more);
   background-position: right 13px center;
@@ -806,6 +820,7 @@
 
 @container parts (min-width: 900px) {
   .parts section:has(> h2):not([data-wide]) {
+    align-content: start;
     min-height: 112px;
     padding-left: calc((100% + var(--gap)) / 3);
   }

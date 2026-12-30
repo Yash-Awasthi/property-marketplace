@@ -9,7 +9,6 @@ import styles from "./prices.module.css";
 const TYPES = ["flat", "home", "plot", "farmland", "commercial_unit", "building"];
 
 export interface Prices {
-  minimum: number;
   registered?: Registered[];
   moreRegistered?: boolean;
   items: {
@@ -17,9 +16,9 @@ export interface Prices {
     nameEn: string;
     nameHi: string | null;
     records: number;
-    low: number | null;
-    middle: number | null;
-    high: number | null;
+    low: number;
+    middle: number;
+    high: number;
   }[];
 }
 
@@ -52,16 +51,15 @@ export function PricesView({
   prices: Prices | null;
 }) {
   const t = pick(lang);
-  const top = Math.max(1, ...(prices?.items.map((row) => row.high ?? 0) ?? []));
-  type Row = Prices["items"][number];
-  const nameOf = (row: Row) => (lang === "hi" && row.nameHi) || row.nameEn;
-  const enough = (row: Row) => row.low !== null && row.middle !== null && row.high !== null;
-  const known = prices?.items.filter(enough) ?? [];
-  const few = prices?.items.filter((row) => !enough(row)) ?? [];
+  const rows = prices?.items ?? [];
+  const nameOf = (row: Prices["items"][number]) => (lang === "hi" && row.nameHi) || row.nameEn;
+  // One scale for all places, so that the lines can be compared.
+  const [least, most] = [Math.min(...rows.map(({ low }) => low)), Math.max(...rows.map(({ high }) => high))];
+  const room = (most - least) * 0.08 || most * 0.1;
+  const percent = (value: number) => ((value - least + room) / (most - least + 2 * room)) * 100;
   // The paise of a rent for each foot matter, those of a sale price do not.
   const step = intent === "rent" ? 1 : 100;
   const rate = (paise: number) => money(Math.round(paise / step) * step, lang, true);
-  const percent = (value: number) => `${(value / top) * 100}%`;
   const monthly = intent === "rent" ? t(" a month", ", हर महीने") : "";
   const link = (toIntent: string, toType: string, label: string) => (
     <a
@@ -88,72 +86,50 @@ export function PricesView({
       <nav className={`${ui.tabs} ${styles.types}`} aria-label={t("Type", "प्रकार")}>
         {TYPES.map((value) => link(intent, value, typeName(lang, value)))}
       </nav>
-      <section className={ui.section}>
+      <section className={styles.section} aria-label={t("Prices", "कीमतें")}>
         {!prices ? (
           <p>{t("Prices could not be loaded. Please try again.", "कीमतें लोड नहीं हो सकीं। कृपया फिर कोशिश करें।")}</p>
-        ) : !prices.items.length ? (
+        ) : !rows.length ? (
           <p>{t("No offers match this choice yet.", "इस चुनाव के लिए अभी कोई प्रस्ताव नहीं है।")}</p>
         ) : (
           <>
-            <ul className={ui.items}>
-              {known.map((row) => (
+            <p className={styles.how}>
+              {t(
+                `Price per square foot${monthly}. The dark mark is the usual price. The coloured part runs from the low to the high price, where half of the properties are.`,
+                `प्रति वर्ग फुट की कीमत${monthly}। गहरा निशान आम कीमत है। रंगीन हिस्सा कम से अधिक कीमत तक जाता है, जहाँ आधी संपत्तियाँ हैं।`,
+              )}
+            </p>
+            <ul className={styles.places} data-beside="">
+              {rows.map((row) => (
                 <li key={row.id}>
-                  <div className={`${ui.row} ${ui.between}`}>
-                    <a href={`/${lang}/locality/${row.id}`}>
-                      <strong>{nameOf(row)}</strong>
-                    </a>
-                    <span className={ui.help}>
+                  <div className={styles.name}>
+                    <a href={`/${lang}/locality/${row.id}`}>{nameOf(row)}</a>
+                    <span>
                       {t(`${row.records} ${row.records === 1 ? "property" : "properties"}`, `${row.records} संपत्ति`)}
                     </span>
                   </div>
                   <div className={styles.track} aria-hidden="true">
                     <span
                       className={styles.range}
-                      style={{ left: percent(row.low!), width: percent(row.high! - row.low!) }}
+                      style={{ left: `${percent(row.low)}%`, width: `${percent(row.high) - percent(row.low)}%` }}
                     />
-                    <span className={styles.middle} style={{ left: percent(row.middle!) }} />
+                    <span className={styles.middle} style={{ left: `${percent(row.middle)}%` }} />
                   </div>
-                  <p className={styles.values}>
+                  <div className={styles.values}>
                     <span>
-                      {t("Low", "कम")} {rate(row.low!)}
+                      {t("Low", "कम")} {rate(row.low)}
                     </span>
                     <strong>
-                      {t("Middle", "बीच")} {rate(row.middle!)}
+                      {t("Usual", "आम")} {rate(row.middle)}
                     </strong>
                     <span>
-                      {t("High", "अधिक")} {rate(row.high!)}
+                      {t("High", "अधिक")} {rate(row.high)}
                     </span>
-                  </p>
+                  </div>
                 </li>
               ))}
             </ul>
-            {few.length > 0 && (
-              <>
-                <h2 style={{ fontSize: "1.125rem" }}>{t("Not enough properties yet", "अभी पर्याप्त संपत्तियाँ नहीं हैं")}</h2>
-                <ul className={ui.links}>
-                  {few.map((row) => (
-                    <li key={row.id}>
-                      <a href={`/${lang}/locality/${row.id}`}>
-                        {nameOf(row)}{" "}
-                        <span>
-                          {row.records}
-                          <span className={ui.hidden}> {t("properties", "संपत्ति")}</span>
-                        </span>
-                      </a>
-                    </li>
-                  ))}
-                </ul>
-              </>
-            )}
           </>
-        )}
-        {prices && (
-          <p className={ui.help}>
-            {t(
-              `Per square foot${monthly}. Low and high are the 25th and 75th percentiles. Figures need at least ${prices.minimum} different properties.`,
-              `प्रति वर्ग फुट${monthly}। कम और अधिक 25वें और 75वें प्रतिशतक हैं। आँकड़ों के लिए कम से कम ${prices.minimum} अलग संपत्तियाँ चाहिए।`,
-            )}
-          </p>
         )}
       </section>
       <RegisteredPrices lang={lang} rows={prices?.registered ?? []} places />

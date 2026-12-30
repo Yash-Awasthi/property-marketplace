@@ -10,16 +10,21 @@ const value = (page: Page, key: string) => new URL(page.url()).searchParams.get(
 
 async function draw(page: Page) {
   await page.getByRole("button", { name: "Draw an area" }).click();
-  await surface(page).focus();
-  for (const key of ["ArrowRight", "ArrowUp", "ArrowLeft"]) {
-    await page.keyboard.press("Enter");
-    await page.keyboard.press(`Shift+${key}`);
-  }
+  const corner = page.getByRole("button", { name: "Corner 1 of 4" });
+  const at = (await corner.boundingBox())!;
+  await page.mouse.move(at.x + 22, at.y + 22);
+  await page.mouse.down();
+  await page.mouse.move(at.x - 8, at.y + 2, { steps: 4 });
+  await page.mouse.up();
+  const now = (await corner.boundingBox())!;
+  expect(now.x).toBeCloseTo(at.x - 30, 0);
+  expect(now.y).toBeCloseTo(at.y - 20, 0);
 }
 
 test("a drawn shape outlives a filter, the other language, sharing and going back", async ({ page, browser }) => {
   test.skip(keyed, "the build has the supplier's map");
   await page.goto("/en/search?intent=sale&view=map");
+  await page.getByRole("button", { name: "Zoom in", exact: true }).click();
   await draw(page);
   // The address follows the map once it rests.
   await expect(page).toHaveURL(/at=/);
@@ -103,6 +108,7 @@ test("the map asks once after quick moves, and a group known by its locality ope
   await surface(page).focus();
   for (let presses = 0; presses < 5; presses++) await page.keyboard.press("ArrowRight");
   await expect.poll(() => asked.length).toBe(2);
+  await page.getByRole("button", { name: "Large map" }).click();
   await page.getByText("Places on the map (1)").click();
   await expect(page.locator("details li").getByRole("link", { name: "4 properties together" })).toHaveAttribute(
     "href",

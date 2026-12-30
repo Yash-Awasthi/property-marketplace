@@ -90,6 +90,7 @@ export function menusOf(lang: Language, usual: Budgets = {}): Menu[] {
         ...(["interiors", "painter", "movers", "cleaning"] satisfies (keyof typeof BUSINESS_KINDS)[]).map(
           (kind): [string, string] => [`services?category=${kind}`, businessKind(lang, kind)],
         ),
+        ["advertise", t("Advertise your business", "अपने व्यवसाय का विज्ञापन दें")],
       ],
     },
     {

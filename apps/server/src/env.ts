@@ -60,8 +60,8 @@ const schema = z.object({
   MESSAGE_MODEL: z.string().default("claude-haiku-5-5"),
   /** Lets anyone read the last code sent to a number. */
   DEV_INBOX: z.enum(["on", "off"]).default("off"),
-  /** The paid map and our key for it. */
-  MAP_SUPPLIER: z.enum(["mappls", "google"]).optional(),
+  /** Our own map with the address of its folder, or a paid one with our key for it. */
+  MAP_SUPPLIER: z.enum(["own", "mappls", "google"]).optional(),
   MAP_KEY: z.string().optional(),
   /** Another key, for the server alone: the one above is seen by every visitor. */
   MAP_SERVER_KEY: z.string().trim().optional(),

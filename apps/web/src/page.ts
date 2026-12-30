@@ -43,8 +43,71 @@ for (const link of document.querySelectorAll<HTMLAnchorElement>("a[data-other-la
 const opinion = document.querySelector<HTMLAnchorElement>("footer a[href$='/feedback']");
 if (opinion && location.pathname !== opinion.pathname) opinion.search = `from=${encodeURIComponent(location.pathname)}`;
 
+/** The header leaves while somebody scrolls down and is back as soon as they scroll up a little. */
+const page = document.documentElement;
+const place = document.querySelector<HTMLElement>("[data-header]");
+const header = place?.querySelector("header");
+if (place && header) {
+  let last = scrollY;
+  let ending: ReturnType<typeof setTimeout>;
+  const settle = () => {
+    clearTimeout(ending);
+    delete page.dataset.top;
+    place.style.height = "";
+    page.style.setProperty("--under", "0px");
+  };
+  addEventListener(
+    "scroll",
+    () => {
+      const now = Math.max(0, scrollY);
+      if (now === 0) {
+        last = 0;
+        if (page.dataset.top) settle();
+        return;
+      }
+      // A finger trembles.
+      if (Math.abs(now - last) < 6) return;
+      const up = now < last;
+      last = now;
+      if (up && page.dataset.top !== "back" && now > place.offsetHeight) {
+        clearTimeout(ending);
+        // Its place stays as high as it was, so that the page does not jump.
+        place.style.height = `${place.offsetHeight}px`;
+        page.dataset.top = "back";
+        page.style.setProperty("--under", `${header.offsetHeight}px`);
+      } else if (!up && page.dataset.top === "back" && !header.matches(":has(details[open], :focus-visible)")) {
+        page.dataset.top = "going";
+        page.style.setProperty("--under", "0px");
+        ending = setTimeout(settle, 320);
+      }
+    },
+    { passive: true },
+  );
+}
+
 /** Open menus of the header close when the person goes on elsewhere or presses Escape. */
 const menus = [...document.querySelectorAll<HTMLDetailsElement>("details[data-menu]")];
+/** With a mouse the groups open when it rests on them. A click then keeps the menu, and the next one closes it. */
+for (const menu of document.querySelectorAll<HTMLDetailsElement>("nav > details[data-key]")) {
+  let timer: ReturnType<typeof setTimeout>;
+  let passing = false;
+  const later = (ms: number, open: boolean) => (event: PointerEvent) => {
+    if (event.pointerType !== "mouse") return;
+    clearTimeout(timer);
+    if (menu.open === open || (!open && !passing)) return;
+    timer = setTimeout(() => {
+      menu.open = open;
+      passing = open;
+    }, ms);
+  };
+  menu.addEventListener("pointerenter", later(80, true));
+  menu.addEventListener("pointerleave", later(200, false));
+  menu.querySelector("summary")?.addEventListener("click", (event) => {
+    clearTimeout(timer);
+    if (passing && menu.open && event.detail) event.preventDefault();
+    passing = false;
+  });
+}
 addEventListener("click", ({ target }) => {
   for (const menu of menus) if (menu.open && !menu.contains(target as Node)) menu.open = false;
 });
@@ -71,18 +134,26 @@ document.addEventListener("click", ({ target }) => {
   grown.style.viewTransitionName = "photo";
 });
 /** The button stands on every card. What it opens is loaded once a finger or the pointer is on it. */
-for (const card of document.querySelectorAll<HTMLElement>("[data-look]")) {
-  const button = document.createElement("button");
-  button.className = card.dataset.look!;
-  button.type = "button";
-  button.innerHTML = `<svg class="icon" aria-hidden="true"><use href="/icons/ui-1.svg#eye"/></svg>`;
-  button.append(t("Quick look", "झलक"));
-  button.ariaLabel = `${t("Quick look", "झलक")}: ${card.querySelector("h2, h3")?.textContent}`;
-  const load = () => import("./quick-look");
-  button.addEventListener("pointerenter", load, { once: true });
-  button.addEventListener("click", async () => (await load()).look(card));
-  card.append(button);
+function addLooks() {
+  for (const card of document.querySelectorAll<HTMLElement>("[data-look]:not([data-with-look])")) {
+    card.dataset.withLook = "";
+    const button = document.createElement("button");
+    button.className = card.dataset.look!;
+    button.type = "button";
+    button.innerHTML = `<svg class="icon" aria-hidden="true"><use href="/icons/ui-1.svg#eye"/></svg>`;
+    button.append(t("Quick look", "झलक"));
+    button.ariaLabel = `${t("Quick look", "झलक")}: ${card.querySelector("h2, h3")?.textContent}`;
+    const load = () => import("./quick-look");
+    button.addEventListener("pointerenter", load, { once: true });
+    button.addEventListener("click", async () => (await load()).look(card));
+    card.append(button);
+  }
 }
+addLooks();
+// The large map turns the pages of its list without loading this one again.
+document.addEventListener("new-cards", addLooks);
+
+if (document.querySelector("[data-show]")) void import("./adverts");
 
 /** Pages are the same for everyone, so the browser finds out who is looking. */
 async function account(link: HTMLAnchorElement) {

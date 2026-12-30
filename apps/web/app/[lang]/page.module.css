@@ -183,6 +183,12 @@
   outline: none;
 }
 
+.field select {
+  padding-right: 26px;
+  background: var(--sign-more) right center / 18px no-repeat;
+  cursor: pointer;
+}
+
 .field input::placeholder {
   color: #6b585e;
   font-weight: 440;
@@ -221,7 +227,10 @@
 }
 
 .dawn {
-  background: var(--dawn);
+  padding-block: clamp(84px, 10vw, 148px);
+  background:
+    linear-gradient(180deg, var(--white), rgb(255 255 255 / 0%) 34% 66%, var(--white)),
+    linear-gradient(in oklch 100deg, #ffeeda, #fde2e4 52%, #f6e6f0);
 }
 
 .pale {
@@ -511,6 +520,29 @@
 
 .list a:focus-visible {
   outline-color: var(--white);
+}
+
+/* A phone on its side has little height, so the search must come up into it. */
+@media (max-height: 520px) and (orientation: landscape) {
+  .intro {
+    gap: 18px;
+    padding-block: 8px 20px;
+  }
+
+  .intro h1,
+  :lang(hi) .intro h1 {
+    font-size: 2rem;
+  }
+
+  .intro h1 span {
+    display: inline;
+  }
+
+  .lead {
+    max-width: none;
+    margin-top: 8px;
+    font-size: 1rem;
+  }
 }
 
 @media (max-width: 960px) {

@@ -68,8 +68,8 @@ test("percentiles of live offers only", async () => {
   expect(await item(full.id)).toMatchObject({ records: 30, low: 30_000, middle: 55_000, high: 80_000 });
 });
 
-test("under thirty records gives no figures", async () => {
-  expect(await item(few.id)).toMatchObject({ records: 2, low: null, middle: null, high: null });
+test("a place with two properties has a price too, and says that there are two", async () => {
+  expect(await item(few.id)).toMatchObject({ records: 2, low: 12_500, middle: 15_000, high: 17_500 });
 });
 
 test("an estimate multiplies the same rates by the area", async () => {
@@ -91,5 +91,5 @@ test("a disputed property is in no figure", async () => {
     "update property set status = 'frozen' where id = (select property_id from offer where id = $1)",
     [full.offers[0]],
   );
-  expect(await item(full.id)).toMatchObject({ records: 29, low: null, middle: null, high: null });
+  expect(await item(full.id)).toMatchObject({ records: 29, low: 30_000, middle: 60_000, high: 80_000 });
 });

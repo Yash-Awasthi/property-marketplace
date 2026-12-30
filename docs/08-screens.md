@@ -188,6 +188,7 @@ Staff work is reached by a button on the first page of the account. No menu name
 | Address | Who | What it holds |
 | --- | --- | --- |
 | `/en/account/<path>` | Signed in | My account, with the tabs of section 6 |
+| `/en/advertise` | Anyone | How a local business puts an advert here, what it costs and what is not accepted. An empty place for adverts leads to it |
 | `/en/appeal` | Anyone | Why an account is restricted or banned, which offers were removed, and the appeal. Its content needs a sign-in, which a banned person can do |
 | `/en/back-soon` | Anyone | Shown in place of every page while `MAINTENANCE` is on, with the answer 503 |
 | `/en/business/<id>` | Anyone | One local business: what it offers, website, public phone number, place |
@@ -387,7 +388,7 @@ An empty list for campaigns, second looks at passes and differing land records i
 | `/staff/money` Money | Admin | Refunds that are stuck, differences with the payment company |
 | `/staff/numbers` Numbers | Admin | Monthly figures of listings, answers, visits, refunds and checks |
 | `/staff/audit` Audit | Admin | Every staff action, by person, action or item |
-| `/staff/switches` Switches | Admin | Adverts, on or off |
+| `/staff/switches` Switches | Admin | Adverts, on or off, and each of their places: beside the page, in the page, and a window on the first page |
 
 <!-- end of list -->
 

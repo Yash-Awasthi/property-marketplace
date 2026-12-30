@@ -56,29 +56,36 @@ export function Header({
       <a className={styles.skip} href="#content">
         {copy.skip}
       </a>
-      <header className={styles.header}>
-        <a className={styles.logo} href={`/${lang}`}>
-          <Logo />
-          {SITE_NAME}
-        </a>
-        <nav className={styles.nav} aria-label={copy.nav.label}>
-          {groups("menu", styles.group)}
-          <a href={`/${lang}/sign-in`} data-account={styles.account} data-count={styles.count} data-hidden={ui.hidden}>
-            <span>{t("Sign in", "साइन इन")}</span>
+      <div className={styles.place} data-header="">
+        <header className={styles.header}>
+          <a className={styles.logo} href={`/${lang}`}>
+            <Logo />
+            {SITE_NAME}
           </a>
-          <a href={`/${other}${path}`} hrefLang={other} lang={other} data-other-language="">
-            {copy.nav.otherLanguage}
-          </a>
-          <details className={styles.menu} data-menu="">
-            <summary>
-              <Icon name="list" />
-              <span>{t("Menu", "मेन्यू")}</span>
-            </summary>
-            <div>{groups("menu-phone", styles.step)}</div>
-          </details>
-        </nav>
-        <div className={styles.holder} data-restriction="" />
-      </header>
+          <nav className={styles.nav} aria-label={copy.nav.label}>
+            {groups("menu", styles.group)}
+            <a
+              href={`/${lang}/sign-in`}
+              data-account={styles.account}
+              data-count={styles.count}
+              data-hidden={ui.hidden}
+            >
+              <span>{t("Sign in", "साइन इन")}</span>
+            </a>
+            <a href={`/${other}${path}`} hrefLang={other} lang={other} data-other-language="">
+              {copy.nav.otherLanguage}
+            </a>
+            <details className={styles.menu} data-menu="">
+              <summary>
+                <Icon name="list" />
+                <span>{t("Menu", "मेन्यू")}</span>
+              </summary>
+              <div>{groups("menu-phone", styles.step)}</div>
+            </details>
+          </nav>
+          <div className={styles.holder} data-restriction="" />
+        </header>
+      </div>
     </>
   );
 }
@@ -104,6 +111,9 @@ export function BottomBar({ lang }: { lang: Language }) {
     </nav>
   );
 }
+
+/** The police, and the national line for fraud with money. */
+const EMERGENCY = ["112", "1930"];
 
 export function Footer({ copy, lang }: { copy: Copy; lang: Language }) {
   const t = pick(lang);
@@ -162,7 +172,13 @@ export function Footer({ copy, lang }: { copy: Copy; lang: Language }) {
           <p>
             <strong>{SITE_NAME}</strong> {copy.footer.about}
           </p>
-          <p>{copy.footer.emergency}</p>
+          <ul className={styles.urgent}>
+            {copy.footer.emergency.map((when, index) => (
+              <li key={when}>
+                {when} <a href={`tel:${EMERGENCY[index]}`}>{EMERGENCY[index]}</a>
+              </li>
+            ))}
+          </ul>
         </div>
       </div>
     </footer>
