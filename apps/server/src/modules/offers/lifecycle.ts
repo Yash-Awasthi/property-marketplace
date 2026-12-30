@@ -156,10 +156,16 @@ export async function updateTerms(
     body = rest;
   }
   const newText = body.description !== undefined && body.description !== offer.description;
-  if (newText && (await changeWaits(trx, offer))) {
+  if (newText) {
+    const waits = await changeWaits(trx, offer);
     const { description, ...rest } = body;
-    body = rest;
-    await trx.updateTable("offer").set({ waitingDescription: description! }).where("id", "=", id).execute();
+    if (waits) body = rest;
+    // An older text that still waits would replace this one later.
+    await trx
+      .updateTable("offer")
+      .set({ waitingDescription: waits ? description! : null })
+      .where("id", "=", id)
+      .execute();
   }
   // Before saving: the database refuses a public offer without its terms.
   if (offer.status !== "draft") await refuseCleared(trx, id, body);
@@ -221,7 +227,7 @@ export async function submitOffer(trx: Trx, person: Person, id: string) {
   // Whoever sends it in says that it is available.
   await trx.updateTable("offer").set({ availabilityConfirmedAt: now }).where("id", "=", id).execute();
   await setStatus(trx, id, "checking");
-  await evaluateOffer(trx, id);
+  await evaluateOffer(trx, id, { sent: true });
   return fullOffer(trx, person, id);
 }
 

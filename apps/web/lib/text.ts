@@ -141,6 +141,7 @@ export const checkLimit = label({
 
 export const reasonText = label({
   not_needed: ["Not needed here", "यहाँ ज़रूरी नहीं"],
+  switched_off: ["Not asked now", "अभी नहीं पूछा जाता"],
   not_started: ["You need to start this", "इसे आपको शुरू करना है"],
   with_reviewer: ["With a reviewer", "जाँचकर्ता के पास"],
   ended: ["The old check has ended. Send a new one", "पुरानी जाँच समाप्त हो गई। नई भेजें"],

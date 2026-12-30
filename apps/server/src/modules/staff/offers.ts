@@ -9,7 +9,7 @@ import { evaluateOffer, setStatus } from "../../publishing.ts";
 import { LAND } from "../../settings.ts";
 import { rulesFor } from "../../state-rules.ts";
 import { captureOf } from "../offers.ts";
-import { approvePrice, reason, refuseOwnCase, verdict } from "./shared.ts";
+import { approvalMark, approvePrice, reason, refuseOwnCase, verdict } from "./shared.ts";
 
 const DECIDABLE = [
   "location",
@@ -85,8 +85,15 @@ async function summary(trx: Trx, id: string) {
   if (!offer) throw new AppError("NOT_FOUND");
   const checks = await trx
     .selectFrom("offerCheck")
+    .innerJoin("offer", "offer.id", "offerCheck.offerId")
     .where("offerId", "=", id)
-    .select(["kind", "result", "reason", "decidedAt", sql<string | null>`encode(evidence, 'hex')`.as("mark")])
+    .select([
+      "kind",
+      "result",
+      "reason",
+      "decidedAt",
+      sql<string | null>`case when kind = 'approval' then ${approvalMark} else encode(evidence, 'hex') end`.as("mark"),
+    ])
     .execute();
   const media = await trx
     .selectFrom("media")
@@ -240,9 +247,12 @@ export function offers(app: FastifyInstance) {
       // The seller may have changed the text, a photo or the pin since the reviewer opened the case.
       const seen = await trx
         .selectFrom("offerCheck")
+        .innerJoin("offer", "offer.id", "offerCheck.offerId")
         .where("offerId", "=", id)
         .where("kind", "=", body.check)
-        .select(sql<string | null>`encode(evidence, 'hex')`.as("mark"))
+        .select(
+          body.check === "approval" ? approvalMark.as("mark") : sql<string | null>`encode(evidence, 'hex')`.as("mark"),
+        )
         .executeTakeFirst();
       if ((seen?.mark ?? null) !== body.mark) throw new AppError("CHANGED");
 

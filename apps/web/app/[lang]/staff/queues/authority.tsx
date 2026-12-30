@@ -108,7 +108,7 @@ export function AuthorityRow({ lang, row, done }: { lang: Language; row: Row; do
           </span>
         </label>
       )}
-      {row.sameWaiting > 0 && (
+      {row.sameWaiting > 0 && !signed && (
         <label className={ui.tick}>
           <input type="checkbox" checked={all} onChange={(event) => setAll(event.target.checked)} />
           <span>
@@ -128,7 +128,7 @@ export function AuthorityRow({ lang, row, done }: { lang: Language; row: Row; do
             ? [
                 {
                   label: t("Pass and approve the listing", "सही है, और प्रस्ताव मंज़ूर"),
-                  body: { result: "passed", approve: true },
+                  body: { result: "passed", approve: true, mark: approval.mark },
                 },
               ]
             : []),

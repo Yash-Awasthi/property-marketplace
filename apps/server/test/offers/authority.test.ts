@@ -465,6 +465,31 @@ test("an owner who lists nothing proves the property, and takes others down by t
   expect(await make.statusOf(third.offerId)).toBe("closed");
 });
 
+test("the title of another gives no rights before the person is checked, also when the claim becomes a draft", async () => {
+  const broker = await t.signIn("Broker with a letter");
+  const { offerId, propertyId } = await make.live(broker, { role: "broker" });
+  await sql("update authority set revoked_at = now() where offer_id = $1", [offerId]);
+  await sql(
+    "insert into authority (offer_id, kind, document_id, result, price_low_paise, price_high_paise, expires_at) values ($1, 'signed_consent', $2, 'passed', 1, 1000000000000, now() + interval '90 days')",
+    [offerId, await make.document(broker, "signed_consent")],
+  );
+  expect(await make.evaluate(offerId)).toBe("live");
+  const thief = await t.signIn("Has a copy of the deed");
+  const { id } = (await thief.post(`/properties/${propertyId}/claim`)).body;
+  const paper = await make.paper(thief, id);
+  const [reviewer] = await make.reviewers();
+  await reviewer.get("/staff/queues/authority?limit=200");
+  await reviewer.post(`/staff/authority/${paper.id}/decision`, { result: "passed", reason: "Deed read" });
+  await thief.post(`/offers/${id}/list`);
+  const takeDown = () => thief.post(`/properties/${propertyId}/other-offers/${offerId}/take-down`);
+  expect((await others(thief, propertyId)).proven).toBe(false);
+  expect((await takeDown()).status).toBe(404);
+  // With both proofs a yes on paper ends as one that was given here.
+  await make.verify(thief);
+  expect((await takeDown()).body).toEqual({ result: "taken_down" });
+  expect(await make.statusOf(offerId)).toBe("checking");
+});
+
 test("two claims that do not fit together freeze the property, and one paper with both names does not", async () => {
   const frozen = async (id: string) =>
     (await sql("select status::text from property where id = $1", [id])).rows[0].status === "frozen";

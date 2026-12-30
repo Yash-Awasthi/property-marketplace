@@ -283,7 +283,8 @@ export function ListingRow({ lang, row, done }: { lang: Language; row: Row; done
   const [together, setTogether] = useState(false);
   if (!data) return <Waiting error={error} lang={lang} retry={reload} />;
   const [pass, refuse] = passFailChoices(t);
-  const body = { check: "approval", mark: row.mark };
+  // Of what stands here, which can be newer than the list.
+  const body = { check: "approval", mark: data.checks.find((check) => check.kind === "approval")?.mark ?? null };
   return (
     <>
       <h2>

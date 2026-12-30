@@ -20,7 +20,7 @@ export function Checks({ lang, offer }: { lang: Language; offer: OwnOffer }) {
       {todo.length === 0 && <p>{t("Every check has passed.", "सभी जाँचें सही रहीं।")}</p>}
       <ul className={ui.items}>
         {offer.checks
-          .filter((check) => check.reason !== "not_needed")
+          .filter((check) => check.reason !== "not_needed" && check.reason !== "switched_off")
           .sort((a, b) => Number(a.result === "passed") - Number(b.result === "passed"))
           .map((check) => (
             <li key={check.kind}>

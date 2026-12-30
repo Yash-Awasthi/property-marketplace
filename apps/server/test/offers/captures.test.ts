@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { deleteOldData } from "../../src/clock.ts";
 import { stores } from "../../src/files.ts";
+import { evaluateOffer } from "../../src/publishing.ts";
 import { switches } from "../../src/settings.ts";
 import { type Client, startTest, type Test } from "../help.ts";
 import { maker, picture } from "../make.ts";
@@ -145,10 +146,18 @@ test("a new seller is asked, one with three approved listings mostly not, and an
   const made = [];
   for (let at = 0; at < 4; at++) made.push((await make.live(seller)).offerId);
   const needed = async (offerId: string) => (await seller.get(`/offers/${offerId}/capture`)).body.needed;
+  const { offerId: early } = await make.live(await t.signIn("First Listing"));
   switches.capture = true;
   try {
     // What was public before captures were asked for stays.
     expect(await needed(made[0]!)).toBe(false);
+    for (let look = 0; look < 3; look++) {
+      await t.db.transaction().execute((trx) => evaluateOffer(trx, early));
+      expect(
+        await rows("select kind, reason from offer_check where offer_id = $1 and result <> 'passed'", [early]),
+      ).toEqual([]);
+      expect(await statusOf(early)).toBe("live");
+    }
     const last = made[3]!;
     await rows("update offer set published_at = null, status = 'checking' where id = $1", [last]);
     const sampled = Number.parseInt(last.slice(-6), 16) % 20 === 0;

@@ -218,8 +218,8 @@ const titlesOf = (trx: Trx, propertyId: string) =>
     .where("authority.revokedAt", "is", null)
     .where(sql<boolean>`coalesce(authority.expires_at > now(), true)`)
     .where((eb) => eb.or([eb("authority.grantedBy", "is not", null), eb("offer.sellerRole", "=", "owner")]))
-    // A claim gives its rights only with both proofs. An offer cannot be public without them either.
-    .where((eb) => eb.or([eb("offer.claim", "=", false), eb("authority.grantedBy", "is not", null), identified(eb)]));
+    // Both proofs, also for a draft: anybody can send the title of another.
+    .where((eb) => eb.or([eb("authority.grantedBy", "is not", null), identified(eb)]));
 
 /** Everybody whose title for this property counts. Ask as the program: a person sees only their own papers. */
 export async function ownersOf(trx: Trx, propertyId: string): Promise<string[]> {
@@ -313,6 +313,9 @@ async function landChecks(trx: Trx, offer: Loaded, rule: StateRules["landChecks"
   return { live_video: video, site_visit: visit };
 }
 
+/** What the check of a capture says of an offer that went public while none was asked for. */
+const NEVER_ASKED = ["public_before", "switched_off"];
+
 /** Whether this offer needs photos made on the spot: asked by staff, all land, and sellers who are new here. */
 export async function captureNeeded(
   trx: Trx,
@@ -321,7 +324,7 @@ export async function captureNeeded(
   if (offer.captureAskedAt) return true;
   if (!switches.capture) return false;
   const { rows } = await sql<{ before: boolean; flagged: boolean; approved: number; upheld: boolean }>`select
-    exists (select 1 from offer_check where offer_id = ${offer.id} and kind = 'capture') as before,
+    exists (select 1 from offer_check where offer_id = ${offer.id} and kind = 'capture' and coalesce(reason, '') <> all(${NEVER_ASKED}::text[])) as before,
     exists (select 1 from fraud_signal where offer_id = ${offer.id} and decided_at is null) as flagged,
     (select count(*)::int from offer o where o.seller_id = ${offer.sellerId} and o.id <> ${offer.id}
       and o.published_at is not null and o.status <> 'removed') as approved,
@@ -337,7 +340,18 @@ export async function captureNeeded(
 
 /** Photos and a video that were made at the pin. One made elsewhere goes to a reviewer. */
 async function capture(trx: Trx, offer: Loaded): Promise<Outcome> {
-  if (!(await captureNeeded(trx, offer))) return notNeeded;
+  if (!(await captureNeeded(trx, offer))) {
+    if (!switches.capture) return { ...passed, reason: "switched_off" };
+    // Saved with its reason, or the next look would take it for one that was asked.
+    const old = await trx
+      .selectFrom("offerCheck")
+      .where("offerId", "=", offer.id)
+      .where("kind", "=", "capture")
+      .select("reason")
+      .executeTakeFirst();
+    const before = offer.publishedAt && (!old || NEVER_ASKED.includes(old.reason ?? ""));
+    return before ? { ...passed, reason: "public_before" } : notNeeded;
+  }
   const asked = offer.captureAskedAt;
   const row = await trx
     .selectFrom("capture")
@@ -751,7 +765,11 @@ async function settleClaim(trx: Trx, propertyId: string) {
  * the facts it was based on are the same.
  */
 export const evaluateOffer = bySystem(evaluate);
-async function evaluate(trx: Trx, offerId: string, spread = true): Promise<OfferStatus | null> {
+async function evaluate(
+  trx: Trx,
+  offerId: string,
+  { spread = true, sent = false }: { spread?: boolean /** It was a draft until now. */; sent?: boolean } = {},
+): Promise<OfferStatus | null> {
   const first = await loadOffer(trx, offerId);
   if (first?.claim && first.status === "draft") await settleClaim(trx, first.propertyId);
   if (!first || !["checking", "live", "paused"].includes(first.status)) return first?.status ?? null;
@@ -780,7 +798,8 @@ async function evaluate(trx: Trx, offerId: string, spread = true): Promise<Offer
   const earlier = new Map(settled.map((row) => [row.kind, row]));
   const approve = await approval(trx, offer);
   // From before listings were approved: what was public stays.
-  const approvedBefore = switches.approval && offer.publishedAt !== null && !earlier.has("approval");
+  const last = earlier.get("approval");
+  const approvedBefore = switches.approval && offer.publishedAt !== null && (!last || last.reason === "not_needed");
   let rewritten = false;
   const saved = CHECKS.map((kind) => {
     if (kind === "approval") {
@@ -791,12 +810,13 @@ async function evaluate(trx: Trx, offerId: string, spread = true): Promise<Offer
     const { facts, until, ...found } = results[kind];
     const evidence = facts === undefined ? null : evidenceOf(facts);
     const old = earlier.get(kind);
-    // The reviewer approved these words and photos. After that a change waits alone.
-    if ((kind === "words" || kind === "media") && !offer.publishedAt && old?.evidence && evidence) {
+    // The reviewer approved these words and photos. On a public listing a change waits alone, but in a draft it does not.
+    if ((kind === "words" || kind === "media") && (sent || !offer.publishedAt) && old?.evidence && evidence) {
       rewritten ||= !evidence.equals(old.evidence);
     }
     const kept =
-      (old?.decidedBy || (kind === "approval" && old?.result === "passed" && facts !== undefined)) &&
+      (old?.decidedBy ||
+        (kind === "approval" && old?.result === "passed" && old.reason !== "not_needed" && facts !== undefined)) &&
       !(kind === "approval" && rewritten) &&
       // An earlier yes says nothing about a new dispute. A no is the answer to it.
       !(kind === "dispute" && offer.propertyStatus === "frozen" && old.result !== "failed") &&
@@ -859,7 +879,7 @@ async function evaluate(trx: Trx, offerId: string, spread = true): Promise<Offer
       .orderBy("id")
       .select("id")
       .execute();
-    for (const { id } of group) await evaluateOffer(trx, id, false);
+    for (const { id } of group) await evaluateOffer(trx, id, { spread: false });
   }
 
   const status = await move(trx, offer, results, set);

@@ -36,7 +36,11 @@ beforeAll(async () => {
     category: "movers",
     about: "We move homes inside the city.",
   });
-  await admin.post(`/staff/businesses/${business.body.id}/decision`, { approve: true, reason: "A real business" });
+  await admin.post(`/staff/businesses/${business.body.id}/decision`, {
+    approve: true,
+    reason: "A real business",
+    seen: (await row("select updated_at as seen from business where id = $1", [business.body.id])).seen,
+  });
   const place = await row("select id, latitude, longitude from locality where name_en = 'Saddu'");
   localityId = place.id;
   const made = await owner.post("/me/business/adverts", {
