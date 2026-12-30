@@ -529,9 +529,15 @@ html:not([data-top]) [data-over-photo] .header {
 }
 
 html:is(:not([data-top]), [data-clear]) [data-over-photo] .nav > a:hover,
-html:is(:not([data-top]), [data-clear]) [data-over-photo] .nav > details > summary:hover,
-html:is(:not([data-top]), [data-clear]) [data-over-photo] .nav > details[open] > summary {
+html:is(:not([data-top]), [data-clear]) [data-over-photo] .nav > details:not([data-key="list"]) > summary:hover,
+html:is(:not([data-top]), [data-clear]) [data-over-photo] .nav > details[open]:not([data-key="list"]) > summary {
   background-color: rgb(255 255 255 / 18%);
+}
+
+/* The button stays solid, as its words are dark. */
+html:is(:not([data-top]), [data-clear]) [data-over-photo] .nav .group[data-key="list"]:is(:hover, [open]) > summary {
+  background: var(--brand-tint);
+  filter: none;
 }
 
 html:not([data-top]) [data-over-photo] .nav .group[data-key="list"] > summary {

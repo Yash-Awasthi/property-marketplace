@@ -288,3 +288,16 @@ test("a mouse that only passes the menus opens none, and one that rests changes 
   await page.mouse.move(second.x, 800);
   await expect(groups.nth(1)).not.toHaveAttribute("open", "");
 });
+
+test("the button on the photo stays solid below the mouse", async ({ page }) => {
+  test.skip(test.info().project.name !== "desktop", "A phone has no mouse");
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/en", { waitUntil: "networkidle" });
+  const button = page.locator("nav > details[data-key=list] > summary");
+  const solid = () => button.evaluate((it) => getComputedStyle(it).backgroundColor.startsWith("rgb("));
+  expect(await solid()).toBe(true);
+  await button.hover();
+  expect(await solid()).toBe(true);
+  await expect(page.locator("nav > details[data-key=list]")).toHaveAttribute("open", "");
+  expect(await solid()).toBe(true);
+});
