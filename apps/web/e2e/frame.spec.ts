@@ -205,3 +205,28 @@ test("the header slides in as far as somebody scrolls up", async ({ page }) => {
   await scroll(0);
   await expect(page.locator("html[data-top]")).toHaveCount(0);
 });
+
+test("scrolling up slowly brings the header a little at a time, with less motion too", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/en/trust", { waitUntil: "networkidle" });
+  await page.evaluate(() => scrollTo({ top: 700, behavior: "instant" }));
+  await page.waitForTimeout(400);
+  // Every frame counts: a header that is seen whole for one of them is a flash.
+  const seen = await page.evaluate(async () => {
+    const header = document.querySelector("[data-header] > header")!;
+    const frame = () => new Promise(requestAnimationFrame);
+    const frames: number[] = [];
+    const places: number[] = [];
+    for (let top = 699; top > 680; top--) {
+      scrollTo({ top, behavior: "instant" });
+      for (let i = 0; i < 4; i++) {
+        await frame();
+        frames.push(header.getBoundingClientRect().bottom);
+      }
+      places.push(scrollY - top);
+    }
+    return { most: Math.max(...frames), moved: places.filter(Boolean).length };
+  });
+  expect(seen.most).toBeLessThanOrEqual(20);
+  expect(seen.moved).toBe(0);
+});

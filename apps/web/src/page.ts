@@ -48,8 +48,6 @@ const page = document.documentElement;
 const place = document.querySelector<HTMLElement>("[data-header]");
 const header = place?.querySelector("header");
 if (place && header) {
-  // Its shadow leaves the window with it.
-  const SHADOW = 18;
   // One notch of a mouse wheel is a long way. A finger moves the header exactly as far as the page.
   const share = matchMedia("(pointer: coarse)").matches ? 1 : 0.5;
   let last = scrollY;
@@ -77,19 +75,20 @@ if (place && header) {
       // Its place stays as high as it was, so that the page does not jump.
       place.style.height = `${place.offsetHeight}px`;
       page.dataset.top = "ready";
-      header.style.transform = `translateY(${-header.offsetHeight - SHADOW}px)`;
+      header.style.transform = `translateY(${-header.offsetHeight}px)`;
       header.getBoundingClientRect();
       page.dataset.top = "back";
     }
-    const height = header.offsetHeight;
-    const whole = height + SHADOW;
+    const whole = header.offsetHeight;
     const used = header.matches(":has(details[open], :focus-visible)");
     // Near the top of the page it is all there, ready to lie in its own place again.
     shown = used ? whole : Math.min(whole, Math.max(0, shown + moved * share, whole - now));
-    const lower = Math.max(0, (place.offsetHeight - height) / 2 - now);
+    const lower = Math.max(0, (place.offsetHeight - whole) / 2 - now);
     header.style.transform = `translateY(${shown - whole + lower}px)`;
     header.style.setProperty("--glass-in", String(Math.min(1, now / 48)));
-    const under = shown > SHADOW + 20 ? `${height}px` : "0px";
+    // The shadow reaches far below it, and would be seen before the header is.
+    header.style.setProperty("--shade", String(shown / whole));
+    const under = shown > 20 ? `${whole}px` : "0px";
     if (page.style.getPropertyValue("--under") !== under) page.style.setProperty("--under", under);
     if (shown > 0) {
       clearTimeout(ending);

@@ -26,6 +26,13 @@
   padding: 16px var(--gutter);
 }
 
+/* With less motion every change on the site still takes one frame (see globals.css). Here that frame would show the whole
+   header and move the page. */
+.place,
+.header {
+  transition: none !important;
+}
+
 /* It slides in from the top as far as somebody scrolls up. See src/page.ts. */
 [data-top] .header {
   position: fixed;
@@ -48,7 +55,9 @@
   inset: 0 calc(50% - 50vw);
   z-index: -1;
   background: var(--glass);
-  box-shadow: var(--lift-2);
+  box-shadow:
+    0 2px 4px rgb(90 13 39 / calc(5% * var(--shade, 1))),
+    0 16px 36px -14px rgb(90 13 39 / calc(24% * var(--shade, 1)));
   backdrop-filter: var(--blur);
   opacity: var(--glass-in, 1);
   content: "";
