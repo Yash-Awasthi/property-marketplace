@@ -90,7 +90,7 @@ test("a buyer saves a house, talks, plans a visit and tells a friend", async ({ 
   await see(page.locator("main")).toContainText(owner.address);
   await fits(page);
   await go(page, chatPath);
-  await page.getByRole("button", { name: "रद्द करें", exact: true }).click();
+  await page.getByRole("button", { name: "रद्द करें", exact: true }).click({ delay: 750 });
   await see(page.getByText("पक्की", { exact: true })).toHaveCount(0);
   await go(page, "/hi/account/saved");
   await page.getByRole("button", { name: `हटाएँ ${owner.address}` }).click();

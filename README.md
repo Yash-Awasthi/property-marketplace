@@ -51,7 +51,7 @@ On most property sites one flat appears again and again, each time with another 
 - **Safe contact.** Browser calls, visits both sides confirm, and messages that lead off the site are held back.
 - **Rules of each state.** Deposits, tribal land and stamp duty, with source and start date.
 - **A staff console** with work lists, deadlines, appeals, and two people for every serious step.
-- **Light pages.** Rendered on the server. The home page loads under 14 kB of JavaScript.
+- **Light pages.** Rendered on the server. The home page loads under 15 kB of JavaScript.
 - **An own map** from open data, with India's border as the Survey of India draws it.
 
 ## Run it

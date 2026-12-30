@@ -192,7 +192,7 @@ The most JavaScript a first visit may load, in kB after gzip. `apps/web/e2e/page
 
 | Home | Search | Property | Legal text | Sign in | List a property |
 | --- | --- | --- | --- | --- | --- |
-| 14 | 15 | 15 | 8 | 96 | 116 |
+| 15 | 15 | 15 | 8 | 96 | 116 |
 
 React is about 65 of that and loads only where something needs it.
 

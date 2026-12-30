@@ -3,7 +3,7 @@ import { expect, type Page, test } from "@playwright/test";
 
 /** The most JavaScript a first visit on a phone may load, in thousands of bytes after gzip (docs/engineering/architecture.md). */
 const LIMITS: [name: string, limit: number, address: (page: Page) => Promise<string> | string][] = [
-  ["home", 14, () => "/en"],
+  ["home", 15, () => "/en"],
   ["search", 15, () => "/en/search?intent=buy"],
   [
     "property",

@@ -110,7 +110,7 @@ function AdvertShow({
           <button
             type="button"
             className={styles.hold}
-            data-hold=""
+            data-pause=""
             aria-pressed="false"
             aria-label={t("Stop the change of adverts", "विज्ञापनों का बदलना रोकें")}
           >
