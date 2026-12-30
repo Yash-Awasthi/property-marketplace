@@ -3,8 +3,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Problem } from "@/components/forms";
 import ui from "@/components/ui.module.css";
-import { leaving, useAction, useLoad } from "@/components/use";
+import { useAction, useLoad } from "@/components/use";
 import { ApiError, api } from "@/lib/api";
+import { leaving } from "@/lib/leaving";
 import { type CallStart, connect, type LiveMessage, type Medium, setCallDesk, startCall } from "@/lib/live";
 import { pick } from "@/lib/pick";
 import type { Language } from "@/lib/site";

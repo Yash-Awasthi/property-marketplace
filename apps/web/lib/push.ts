@@ -1,4 +1,5 @@
 import { ApiError, api } from "./api";
+import { leaving } from "./leaving";
 
 export type PushState = "off" | "on" | "refused" | "unsupported" | "home" | "failed";
 
@@ -54,7 +55,12 @@ export async function signOut(): Promise<void> {
       () => {},
     );
   }
-  await api("/auth/sessions/current", { method: "DELETE" });
+  // The page hears of the end too, and must not take the person to the sign-in.
+  leaving.now = true;
+  await api("/auth/sessions/current", { method: "DELETE" }).catch((problem) => {
+    leaving.now = false;
+    throw problem;
+  });
   forgetPush();
   await subscription?.unsubscribe().catch(() => {});
 }

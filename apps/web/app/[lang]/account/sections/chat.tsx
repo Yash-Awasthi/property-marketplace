@@ -7,6 +7,7 @@ import ui from "@/components/ui.module.css";
 import { useAction, useKept, useLoad } from "@/components/use";
 import { ApiError, api } from "@/lib/api";
 import { priceRange } from "@/lib/format";
+import { leaving } from "@/lib/leaving";
 import { connect, type LiveMessage } from "@/lib/live";
 import { pick } from "@/lib/pick";
 import type { Conversation, Me, Message } from "@/lib/types";
@@ -125,7 +126,7 @@ export function Chat({ lang, id }: SectionProps) {
       else if (type === "visit.changed" && data.conversationId === id) reloadChat();
       else if (type === "call.changed" && data.conversationId === id && "permission" in data) reloadChat();
       else if (type === "error" && data.id) fail(data.id, data.code, data.message);
-      else if (type === "session.ended") location.assign(`/${lang}/sign-in`);
+      else if (type === "session.ended" && !leaving.now) location.assign(`/${lang}/sign-in`);
     };
     const connection = connect({
       onEvent,
