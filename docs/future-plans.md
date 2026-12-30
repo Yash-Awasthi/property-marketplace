@@ -28,7 +28,7 @@ What makes it different from the large portals:
 | Enquiries | Owners are helped by staff when they ask or do not answer. Brokers handle their own |
 | Approval | By hand for each broker and advert, and for each listing until the seller is verified |
 | Brokers | Allowed, never needed |
-| Plots | Video and automatic checks first. A personal visit only when something is flagged |
+| Plots | Live video and automatic checks. A personal visit only when a reviewer asks for one |
 | Phases | They change the places and the load, not the features |
 
 ## 3. Sellers of one property
@@ -47,7 +47,7 @@ Approval by hand is the limit on growth. Each decision is timed, so that the cli
 
 Built: photos and a video made on the spot, the page of the reviewer with all of it, new photos on request, the owner's confirmation and the mark on a reported photo ([08](08-screens.md)). Left:
 
-- Land in Chhattisgarh still needs a video call and a visit besides. The client can change that in the rules of the state now ([questions](questions.md)).
+- What the [legal cases](legal-lessons.md) show, in this order: a warning for many plots of one seller side by side without a RERA number, four questions about ownership (all owners, a dead owner, a loan, a case in court), RERA numbers checked again every three months, plainer reminders, and the public page of the yearly check for dark patterns.
 - Photos from a GPS camera app as extra evidence. The position inside a photo can be edited, so they would never be enough alone.
 
 Comparison with satellite pictures was considered and dropped: old and missing data would flag too many honest sellers.
@@ -81,9 +81,9 @@ Built and switched off: the business with its category, approval by an administr
 
 Built: areas learned from typed names, the city of the buyer, search near a point and "near me", results that lack one typed word under their own heading, and choosing a place by steps, from the state down ([04](04-architecture.md)). What is left:
 
-1. **Official places.** Import states, districts, tehsils, villages and wards with codes from the [Local Government Directory](https://www.data.gov.in/catalog/local-government-directory-lgd). The import with a trial run, approval and way back exists. The 25 places of today were typed by hand and have provisional codes.
+1. **Official places.** Import states, districts, tehsils, villages and wards with codes from the [Local Government Directory](https://www.data.gov.in/catalog/local-government-directory-lgd). The import with a trial run, approval and way back exists. The 25 places of today were typed by hand and have provisional codes. The towns of the assembly seats stand in for the rest (`apps/server/places`). Their positions come from Wikipedia and are approximate.
 2. **Boundaries** where one is available, instead of a centre and a radius. Open map boundaries are under the ODbL, which asks for attribution and can require sharing of a derived database. Keep that data in its own tables.
-3. **Google Maps.** The map itself is built beside Mappls and is chosen by a setting. It was tried only with a stand-in, because there is no key. Left: finding a name that our listings do not know. The Google terms do not allow its results on another supplier's map, and they limit how long a found position may be kept. So the found position serves that one search and is not saved. The monthly limit on map loads also covers lookups. Without it the middle of the city is used, as today.
+3. **Google Maps** is the second choice, because it costs money. The map and the search for a place that our listings do not know ("near" and a name) are built and switched off ([20](20-data-suppliers.md)). They were tried only with a stand-in, because there is no key.
 
 ### Hexagons
 
@@ -178,7 +178,7 @@ The rules on keeping data in the documents and the law come before these periods
 
 This is a list for the lawyer, not legal advice.
 
-- **RERA.** The definition of an agent includes introducing buyers and sellers [through any medium](https://ksandk.com/newsletter/maharashtra-real-estate-and-maharera-order/) for a fee. The client asks a lawyer whether the business must register.
+- **RERA.** The definition of an agent includes introducing buyers and sellers [through any medium](https://ksandk.com/newsletter/maharashtra-real-estate-and-maharera-order/) for a fee. The business registers before the first project is shown for a fee, unless a lawyer says that it need not. Cases and sources are in [legal-lessons](legal-lessons.md).
 - **Online trade.** The [E-Commerce Rules of 2020](https://www.khaitanco.com/sites/default/files/2026-03/Consumer%20Protection%20(E-Commerce)%20Rules,%202020.pdf) reportedly ask for a named grievance officer, a contact person living in India, complaints acknowledged in 48 hours and settled in one month, the legal name and address of the business on the site, details of the seller, and an explanation of the ranking. We found no exception for small companies. How much of an owner's name and address must be shown is a question for the lawyer, because contacts are never shared.
 - **Dark patterns.** No nagging, hidden adverts, hidden charges or difficult cancelling. A yearly check by the business itself, with a public statement, is reportedly required from 1 January 2027.
 - **Terms and privacy text.** They must cover message checks, held messages, bans and appeals, the meaning of the badge, the seller's duty to mark a sale, automatic renewal, refunds and advert budgets. The terms and the site call the service free today and promise 30 days' notice of any charge (the number is a draft).
@@ -291,9 +291,7 @@ The expected values are first guesses (start). They are set before a trial begin
 
 ## 18. Still open
 
-1. Which payment company, after quotes.
-2. The current price of Google Maps for India, and a spending limit.
-3. The name of the site. "Naksha" stays for the prototype. The central government runs a land survey of cities called [NAKSHA](https://naksha.dolr.gov.in/NakshaPortal/), with an [app of the same name](https://play.google.com/store/apps/details?id=com.dolr.naksha), so people could take the site for an official one. Another name is advised before the domain is bought. The trademark register has not been searched.
-4. The lawyer's answers to section 14, and the accountant's on GST.
-5. Whose name is shown as grievance officer. The client's, unless he names someone else.
-6. Who the second administrator is. Nobody is named yet. The prototype works with two test accounts, but no state can be opened on the real site until there is a second person (section 4).
+1. The test keys of Razorpay, then its quote against another company.
+2. The name of the site. "Naksha" stays for the prototype. The central government runs a land survey of cities called [NAKSHA](https://naksha.dolr.gov.in/NakshaPortal/), with an [app of the same name](https://play.google.com/store/apps/details?id=com.dolr.naksha), so people could take the site for an official one. Another name is advised before the domain is bought. The trademark register has not been searched.
+3. The lawyer's answers to section 14, and the accountant's on GST.
+4. The real name of the grievance officer. The administrators are Yash and Swastik.
