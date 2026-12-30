@@ -836,6 +836,31 @@ select[data-open],
   background: #96290a;
 }
 
+/* A button that acts only after a short hold fills while it is held. */
+button[data-hold] {
+  isolation: isolate;
+  overflow: hidden;
+  -webkit-touch-callout: none;
+  touch-action: manipulation;
+  user-select: none;
+}
+
+button[data-hold="on"]::before {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: #f3c3ae;
+  transform-origin: left;
+  content: "";
+  animation: held 600ms linear forwards !important;
+}
+
+@keyframes held {
+  from {
+    transform: scaleX(0);
+  }
+}
+
 /* What a button says about its work. The class of each module stands behind these. */
 button[data-work][data-work] {
   isolation: isolate;
@@ -858,7 +883,12 @@ button[data-work="busy"]::before {
   background: var(--brand-deep);
   transform-origin: left;
   content: "";
-  animation: fill 9s cubic-bezier(0.1, 0.72, 0.2, 1) forwards !important;
+  animation: fill 3s cubic-bezier(0.1, 0.8, 0.2, 1) forwards !important;
+}
+
+/* It is full already. */
+button[data-held][data-work="busy"]::before {
+  animation: none !important;
 }
 
 button[data-work="done"][data-work],

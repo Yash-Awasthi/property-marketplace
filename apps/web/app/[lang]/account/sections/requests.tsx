@@ -161,6 +161,7 @@ export function Requests({ lang }: SectionProps) {
                   {given && (
                     <button
                       type="button"
+                      data-hold=""
                       className={`${ui.button} ${ui.danger}`}
                       disabled={busy}
                       onClick={() => withdraw(item)}

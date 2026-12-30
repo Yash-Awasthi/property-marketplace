@@ -107,7 +107,7 @@ test.describe("a seller", () => {
     await expect(page.getByLabel("Use it for").getByRole("option", { name: "Dear 91" })).toHaveCount(0);
     await page.getByLabel("Use it for").selectOption(id(90));
     await expect.poll(() => moved).toEqual([{ offerId: id(90) }]);
-    await page.getByRole("button", { name: "End it and get the money back" }).click();
+    await page.getByRole("button", { name: "End it and get the money back" }).click({ delay: 750 });
     await expect(page.getByText("₹199 goes back to you.")).toBeVisible();
   });
 });

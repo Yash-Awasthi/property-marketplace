@@ -1,5 +1,6 @@
 "use client";
 
+import "@/lib/hold";
 import type { ComponentType } from "react";
 import { Guard } from "@/components/guard";
 import { NoticeFirst } from "@/components/privacy-notice";

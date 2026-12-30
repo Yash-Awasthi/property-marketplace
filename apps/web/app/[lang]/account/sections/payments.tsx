@@ -247,6 +247,7 @@ function Campaigns({ lang }: { lang: Language }) {
               {item.status !== "ended" && item.status !== "refused" && (
                 <button
                   type="button"
+                  data-hold=""
                   className={`${ui.button} ${ui.danger}`}
                   disabled={busy}
                   onClick={() => end(item.id)}

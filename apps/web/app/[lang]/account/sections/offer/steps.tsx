@@ -201,13 +201,13 @@ function Closing({
       <Field
         label={sale ? t("Who bought it?", "किसने खरीदी?") : t("Who rented it?", "किसने किराए पर ली?")}
         help={t(
-          "We ask this person once whether it is right. Three confirmed deals make you a verified seller.",
-          "हम इस व्यक्ति से एक बार पूछेंगे कि क्या यह सही है। तीन पुष्ट सौदों से आप सत्यापित विक्रेता बनते हैं।",
+          "If the person wrote to you here, choose the name. We ask them once whether it is right. Three confirmed deals make you a verified seller.",
+          "अगर उस व्यक्ति ने आपको यहाँ लिखा था, तो नाम चुनें। हम उनसे एक बार पूछेंगे कि क्या यह सही है। तीन पुष्ट सौदों से आप सत्यापित विक्रेता बनते हैं।",
         )}
       >
         {(field) => (
           <select {...field} className={ui.input} value={who} onChange={(event) => setWho(event.target.value)}>
-            <option value="">{t("Somebody who did not write here", "कोई, जिसने यहाँ नहीं लिखा")}</option>
+            <option value="">{t("Someone I found outside this site", "कोई और, जो इस साइट से नहीं मिला")}</option>
             {data?.items.map((buyer) => (
               <option key={buyer.id} value={buyer.id}>
                 {buyer.name}

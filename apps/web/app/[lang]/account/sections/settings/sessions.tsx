@@ -62,7 +62,13 @@ export function Sessions({ lang }: { lang: Language }) {
       </ul>
       {data && data.items.length > 1 && (
         <p>
-          <button type="button" className={`${ui.button} ${ui.danger}`} disabled={busy} onClick={endOthers}>
+          <button
+            type="button"
+            data-hold=""
+            className={`${ui.button} ${ui.danger}`}
+            disabled={busy}
+            onClick={endOthers}
+          >
             {t("Sign out on all other devices", "बाकी सभी डिवाइसों से साइन आउट करें")}
           </button>
         </p>

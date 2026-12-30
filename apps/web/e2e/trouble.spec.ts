@@ -44,7 +44,7 @@ test.describe("somebody who lost a phone", () => {
     });
     await page.goto("/en/account/settings");
     const button = page.getByRole("button", { name: "Sign out on all other devices" });
-    await button.click();
+    await button.click({ delay: 750 });
     await expect(button).toHaveCount(0);
   });
 });

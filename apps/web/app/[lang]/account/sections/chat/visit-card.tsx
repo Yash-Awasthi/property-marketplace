@@ -140,6 +140,7 @@ export function VisitBox({
   const cancel = (id: string, label: string) => (
     <button
       type="button"
+      data-hold=""
       className={`${ui.button} ${ui.danger}`}
       disabled={busy}
       onClick={() => act(`/visits/${id}/cancel`)}

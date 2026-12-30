@@ -340,6 +340,7 @@ function Adverts({ lang, data, business }: { lang: Language; data: Reply; busine
                 {!["ended", "refused"].includes(item.status) && (
                   <button
                     type="button"
+                    data-hold=""
                     className={`${ui.button} ${ui.danger}`}
                     disabled={busy}
                     onClick={() => set(item.id, "ended")}
