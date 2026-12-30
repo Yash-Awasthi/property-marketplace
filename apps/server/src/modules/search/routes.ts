@@ -5,9 +5,11 @@ import { type Db, type RawBuilder, sql } from "../../db.ts";
 import { AppError } from "../../errors.ts";
 import { topOffers } from "../../fees.ts";
 import { filtersOff, settings } from "../../settings.ts";
+import { countTops, saveTopsRegularly } from "../../top-counts.ts";
+import { isRobot } from "../../views.ts";
 import { placesOf } from "../places.ts";
 import { facetCounts } from "./facets.ts";
-import { and, conditions, FACETS, type Filters, filters, number, source } from "./filters.ts";
+import { and, conditions, FACETS, type Filters, filters, number, source, spellings } from "./filters.ts";
 import { count, search } from "./query.ts";
 import { rowCount, rowMap } from "./rows.ts";
 import { findNamed, understand } from "./words.ts";
@@ -78,9 +80,10 @@ async function noteMiss(db: Db, said: string, rest: string, city: string | undef
 }
 
 /** The cards above the results, each with the price and name of the seller it stands for. */
-async function topOf(db: Db, input: Filters) {
+async function topOf(db: Db, input: Filters, agent: string | undefined) {
   const chosen = await topOffers(db, { from: source(), where: and(conditions(input)) });
   if (!chosen.length) return [];
+  if (!isRobot(agent)) countTops(chosen.map((one) => one.offerId));
   const cards = await search(db, input, chosen.length, 0, [
     sql`s.property_id = any(${chosen.map((one) => one.propertyId)}::uuid[])`,
   ]);
@@ -90,8 +93,15 @@ async function topOf(db: Db, input: Filters) {
   });
 }
 
+/** When no property has all the typed words, the best few that lack only one of them. */
+async function closeTo(db: Db, input: Filters) {
+  if (spellings(input.words ?? "").length < 2) return [];
+  return search(db, { ...input, lacking: 1 }, 10, 0);
+}
+
 export function routes(app: FastifyInstance) {
   const { db } = app;
+  saveTopsRegularly(app);
   const most = settings.searchMost;
 
   app.get("/search", async (request) => {
@@ -107,7 +117,7 @@ export function routes(app: FastifyInstance) {
     const [found, total, top] = await Promise.all([
       search(db, input, Math.min(take, most - after), after, [], counted),
       counted,
-      after === 0 ? topOf(db, input) : [],
+      after === 0 ? topOf(db, input, request.headers["user-agent"]) : [],
     ]);
     // Their order is the same with and without the places above, and nothing stands twice on a page.
     const items = found.filter((item) => !top.some((one) => one.id === item.id));
@@ -123,6 +133,7 @@ export function routes(app: FastifyInstance) {
       // Sponsored or suggested, kept apart from the results.
       top,
       relax: total === 0 ? await whatToRelax(db, input) : null,
+      close: total === 0 ? await closeTo(db, input) : [],
     };
   });
 

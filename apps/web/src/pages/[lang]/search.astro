@@ -1,6 +1,7 @@
 ---
 import { Facets } from "@/app/[lang]/search/facets";
 import {
+  Close,
   Count,
   DistanceNote,
   Held,
@@ -137,6 +138,7 @@ const refused = Object.keys(unfielded).filter((key) => faults[key]);
         <div>
           <Top shown={shown} />
           <Results shown={shown} />
+          <Close shown={shown} />
           <nav class={`${ui.row} ${ui.between}`} aria-label={t("More results", "और नतीजे")}>
             {after > 0 ? (
               <KeptLink href={address({ after: String(Math.max(0, after - 20)) })}>{t("Previous page", "पिछला पेज")}</KeptLink>

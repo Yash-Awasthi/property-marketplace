@@ -1,13 +1,13 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { audit } from "../../audit.ts";
-import { asAccount, now, type Trx } from "../../db.ts";
+import { asAccount, now, sql, type Trx } from "../../db.ts";
 import { AppError } from "../../errors.ts";
 import { change, idParam, staff } from "../../http.ts";
 import { notify } from "../../notify.ts";
 import { evaluateOffer, evaluateSeller, ownersOf } from "../../publishing.ts";
 import { sameFile } from "./papers.ts";
-import { keepUntil, reason, refuseOwnCase, verdict } from "./shared.ts";
+import { approvePrice, keepUntil, reason, refuseOwnCase, verdict } from "./shared.ts";
 import { endOfDay, wrongEnd } from "./verifications.ts";
 
 const load = (trx: Trx, id: string) =>
@@ -30,6 +30,22 @@ const load = (trx: Trx, id: string) =>
 /** Whether the person who said yes has a title of their own that passed. */
 const ownerTitlePassed = async (trx: Trx, propertyId: string, owner: string | null) =>
   owner !== null && (await ownersOf(trx, propertyId)).includes(owner);
+
+/** The other listings of this seller that wait for the same file. */
+const sameWaiting = (trx: Trx, id: string, row: { documentId: string | null; kind: string; sellerId: string }) =>
+  trx
+    .selectFrom("authority")
+    .innerJoin("offer", "offer.id", "authority.offerId")
+    .where("authority.documentId", "=", row.documentId)
+    .where(sql<boolean>`authority.kind = ${row.kind}`)
+    .where("authority.id", "!=", id)
+    .where("authority.result", "=", "pending")
+    .where("authority.revokedAt", "is", null)
+    .where("offer.sellerId", "=", row.sellerId)
+    .select(["authority.id", "authority.offerId", "offer.propertyId"])
+    .orderBy("authority.id")
+    .forUpdate("authority")
+    .execute();
 
 export function authority(app: FastifyInstance) {
   app.get("/staff/authority/:id", async (request) => {
@@ -55,6 +71,8 @@ export function authority(app: FastifyInstance) {
         joint: z.boolean().optional(),
         /** The reviewer saw the whole listing beside the paper, and it can be public too. */
         approve: z.boolean().optional(),
+        /** The paper names every listing it was sent for, so all are decided. */
+        all: z.boolean().optional(),
       })
       .parse(request.body);
     return change(request, async (trx, person) => {
@@ -115,13 +133,35 @@ export function authority(app: FastifyInstance) {
           .returning("kind")
           .executeTakeFirst();
         if (approved) {
+          await approvePrice(trx, row.offerId);
           await audit(trx, person.id, "offer.check.approval", { type: "offer", id: row.offerId }, body.reason, {
             result: "passed",
           });
           status = await evaluateOffer(trx, row.offerId);
         }
       }
-      return { result: body.result, status };
+      const others = body.all && row.documentId ? await sameWaiting(trx, id, row) : [];
+      for (const other of others) {
+        await refuseOwnCase(trx, person, row.sellerId, other.propertyId);
+        await trx
+          .updateTable("authority")
+          .set({
+            result: body.result,
+            note: body.reason,
+            checkedBy: person.id,
+            checkedAt: now,
+            expiresAt,
+            reviewedDocumentId: row.documentId,
+          })
+          .where("id", "=", other.id)
+          .execute();
+        await audit(trx, person.id, `authority.${body.result}`, { type: "offer", id: other.offerId }, body.reason, {
+          kind: row.kind,
+          with: id,
+        });
+        await evaluateOffer(trx, other.offerId);
+      }
+      return { result: body.result, status, others: others.length };
     });
   });
 

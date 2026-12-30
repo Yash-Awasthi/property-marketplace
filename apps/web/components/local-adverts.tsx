@@ -8,20 +8,30 @@ export interface LocalAdvert {
   headline: string;
   body: string;
   picture: string | null;
-  opens: "website" | "map" | "phone" | "page";
+  opens: "website" | "map" | "phone" | "whatsapp" | "page";
   business: string;
   category: string;
   token: string;
 }
 
 /** Businesses near this place. src/adverts.ts counts what was in view and opens what was clicked. */
-export function LocalAdverts({ lang, items }: { lang: Language; items: LocalAdvert[] | undefined }) {
+export function LocalAdverts({
+  lang,
+  items,
+  closable,
+}: {
+  lang: Language;
+  items: LocalAdvert[] | undefined;
+  /** On the first page, where nobody asked for it. */
+  closable?: boolean;
+}) {
   const t = pick(lang);
   if (!items?.length) return null;
   const opens = {
     website: t("Opens their website", "उनकी वेबसाइट खुलेगी"),
     map: t("Opens the map", "नक्शा खुलेगा"),
     phone: t("Call them", "उन्हें कॉल करें"),
+    whatsapp: t("Write to them on WhatsApp", "उन्हें WhatsApp पर लिखें"),
     page: t("More about them", "उनके बारे में"),
   };
   return (
@@ -44,6 +54,11 @@ export function LocalAdverts({ lang, items }: { lang: Language; items: LocalAdve
         </div>
       ))}
       <a href={`/${lang}/services`}>{t("All services for the home", "घर की सभी सेवाएँ")}</a>
+      {closable && (
+        <button type="button" data-close-advert>
+          {t("Close this advert", "यह विज्ञापन बंद करें")}
+        </button>
+      )}
     </aside>
   );
 }

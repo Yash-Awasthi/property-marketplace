@@ -75,6 +75,8 @@ export interface SearchReply {
   /** Above the results: places that were paid for, and those an administrator picked. */
   top: (SearchCard & { label: "sponsored" | "suggested"; seller: string; sellerRole: string })[];
   relax: { filter: string; results: number } | null;
+  /** They lack one of the typed words. Only when nothing has them all. */
+  close: SearchCard[];
 }
 
 export interface MediaItem {
@@ -225,6 +227,8 @@ export interface Locality {
 }
 
 export interface OwnOffer {
+  /** Eight of ten listings were approved within this time lately. Null while there are too few to say. */
+  approvalHours?: number | null;
   id: string;
   propertyId: string;
   sellerId: string;

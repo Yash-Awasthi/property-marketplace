@@ -141,7 +141,10 @@ export const filters = z.strictObject({
   within: number.positive().max(100).default(5),
   sort: z.enum(["best", "newest", "price_low", "price_high", "area_low", "area_high"]).default("best"),
 });
-export type Filters = z.infer<typeof filters>;
+export type Filters = z.infer<typeof filters> & {
+  /** How many of the typed words a property may lack. Set by the program, never by the address. */
+  lacking?: number;
+};
 
 export const and = (parts: RawBuilder<unknown>[]) => sql.join(parts, sql` and `);
 
@@ -165,8 +168,13 @@ export const spellings = (text: string): string[][] =>
     });
 
 /** What the column with the words of a property must hold. */
-export function wordConditions(text: string, column: RawBuilder<unknown>): RawBuilder<unknown>[] {
+export function wordConditions(text: string, column: RawBuilder<unknown>, lacking = 0): RawBuilder<unknown>[] {
   const words = spellings(text);
+  if (lacking) {
+    const met = words.map((word) => sql`(${column} && ${word}::text[])::int`);
+    // The first part finds the rows by their index, the second counts.
+    return [sql`${column} && ${words.flat()}::text[]`, sql`${sql.join(met, sql` + `)} >= ${words.length - lacking}`];
+  }
   const single = words.filter((word) => word.length === 1).flat();
   return [
     ...(single.length ? [sql`${column} @> ${single}::text[]`] : []),
@@ -282,7 +290,7 @@ export function conditions(
       }),
     ),
   );
-  const words = wordConditions(input.words ?? "", sql`w.words`);
+  const words = wordConditions(input.words ?? "", sql`w.words`, input.lacking);
   // The words of a property are only in its prepared row, also when everything else is read live.
   if (words.length) {
     parts.push(sql`exists (select 1 from search_row w where w.property_id = p.id and w.intent = o.intent

@@ -16,12 +16,14 @@ export function HomeView({
   header,
   map,
   recent,
+  advert,
 }: {
   lang: Language;
   home: HomeReply | null;
   header?: ReactNode;
   map?: ReactNode;
   recent?: ReactNode;
+  advert?: ReactNode;
 }) {
   const copy = COPY[lang];
   const { search } = copy;
@@ -167,6 +169,8 @@ export function HomeView({
             ))}
           </dl>
         </section>
+
+        {advert}
 
         <section className={styles.list}>
           <div className={styles.inner}>

@@ -9,6 +9,10 @@ import { why } from "./why";
 
 export function Checks({ lang, offer }: { lang: Language; offer: OwnOffer }) {
   const t = pick(lang);
+  const hours = (count: number) =>
+    count > 48
+      ? t(`${Math.ceil(count / 24)} days`, `${Math.ceil(count / 24)} दिन`)
+      : t(`${count} ${count === 1 ? "hour" : "hours"}`, `${count} घंटे`);
   const todo = offer.checks.filter((check) => check.result !== "passed");
   return (
     <section className={ui.section}>
@@ -27,6 +31,14 @@ export function Checks({ lang, offer }: { lang: Language; offer: OwnOffer }) {
                 </Badge>
               </div>
               {check.reason && check.result !== "passed" && <p>{why(lang, check.reason)}</p>}
+              {check.kind === "approval" && check.result !== "passed" && Boolean(offer.approvalHours) && (
+                <p className={ui.help}>
+                  {t(
+                    `In the last four weeks 8 of 10 were approved within ${hours(offer.approvalHours!)}.`,
+                    `पिछले चार हफ़्तों में 10 में से 8 को ${hours(offer.approvalHours!)} में मंज़ूरी मिली।`,
+                  )}
+                </p>
+              )}
             </li>
           ))}
       </ul>

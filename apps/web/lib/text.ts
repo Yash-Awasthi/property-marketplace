@@ -164,8 +164,8 @@ export const reasonText = label({
   ],
   capture_answer: ["Confirm on this page that the property is yours", "इसी पेज पर पुष्टि करें कि संपत्ति आपकी है"],
   to_approve: [
-    "Our staff look at the whole listing before it is public, usually within a day",
-    "सबको दिखने से पहले हमारे कर्मचारी पूरा प्रस्ताव देखते हैं, आम तौर पर एक दिन में",
+    "Our staff look at the whole listing before it is public",
+    "सबको दिखने से पहले हमारे कर्मचारी पूरा प्रस्ताव देखते हैं",
   ],
   after_checks: ["It follows when the other checks have passed", "बाकी जाँचें सही होने के बाद यह होगी"],
   verified_seller: ["Not needed for a verified seller", "सत्यापित विक्रेता के लिए ज़रूरी नहीं"],

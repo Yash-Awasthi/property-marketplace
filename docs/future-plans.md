@@ -33,20 +33,13 @@ What makes it different from the large portals:
 
 ## 3. Sellers of one property
 
-Built: the order of sellers, the limits of a consent, brokerage, claims without a listing and what an owner can take down. [08](08-screens.md) describes them. This is left:
-
-| ID | Requirement | Acceptance test |
-| --- | --- | --- |
-| P-SEL-12 | Control over a property stays free when fees start (section 7) | Given fees are on, then claiming a property, answering a broker and taking an offer down cost nothing |
+Built: the order of sellers, the limits of a consent, brokerage, claims without a listing and what an owner can take down, which stays free when fees start. [08](08-screens.md) describes them. This is left:
 
 **An owner without a phone** signs a paper, and a reviewer checks it. Today the owner needs a mobile number or an email address.
 
 ## 4. Approval
 
-Built: the last check `approval`, confirmed deals, the mark of a verified seller, and a rule of each state for the kinds of property that brokers may offer without a RERA number. [08](08-screens.md) describes them. The strict rule stays until the lawyer has answered ([questions](questions.md)). Left:
-
-- Lists of staff that can be sorted by price, expiry and city. Today the oldest case comes first.
-- The usual waiting time, measured from the decisions of the last weeks. Today the page says "usually within a day".
+Built: the last check `approval`, confirmed deals, the mark of a verified seller, the usual waiting time from the last weeks, lists that staff can sort and limit to a city, and a rule of each state for the kinds of property that brokers may offer without a RERA number. [08](08-screens.md) describes them. The strict rule stays until the lawyer has answered ([questions](questions.md)).
 
 **Two people from the first day.** The code lets nobody open a state, bring in places, give a staff role or ban a person alone. Nobody decides about an own listing either. The client and one more trusted person are both made administrators before launch. With one person nothing can be published in Chhattisgarh.
 
@@ -71,41 +64,33 @@ Built: messages that are held, the reasons, the review, and the language model, 
 
 ## 7. Listing fees
 
-Built and switched off: the price table, the first day with its notice, places that pass from one listing to another, one day of renewal for all places of a seller, reminders, the call list, hiding after three days, refunds, and the adapter for Razorpay ([08](08-screens.md), [20](20-data-suppliers.md)). The prices of the plan (₹199 for the first listing, down to ₹100 from the 51st, ₹100 more for a sponsored one) are what the form for a new price suggests. What is left:
+Built and switched off: the price table, the first day with its notice, places that pass from one listing to another, one day of renewal for all places of a seller, reminders, the call list, hiding after three days, refunds, a whole society from one file with one paper, and the adapter for Razorpay ([08](08-screens.md), [20](20-data-suppliers.md)). The prices of the plan (₹199 for the first listing, down to ₹100 from the 51st, ₹100 more for a sponsored one) are what the form for a new price suggests. What is left:
 
 - **Automatic payment.** Today a seller pays by hand and is reminded. UPI AutoPay needs a contract. Recurring payments reportedly need [notice 24 hours before each debit](https://paymentsecuritypros.com/rbi-e-mandate-framework-2026/) and allow up to ₹15,000 without a PIN. The seller agrees to a highest sum. When more places would go above it, the seller agrees again. A hidden listing and one whose availability was not confirmed are never debited.
-- **A whole society at once.** The seller enters the society once and uploads a table of the units, with a test run as in the present import. One proof can cover them all if it names them all. Every unit still needs its own number, price and at least one own photo, and a reviewer approves the group on one page. Today each unit is a row of the import and is approved alone.
 - **The old plans.** Plans for an account stay in the code, switched off, so that their bills can be read. They are removed once no bill needs them.
 - **Before the first day:** GST is added only when the tax number is set. Services reportedly need registration [above ₹20 lakh of turnover a year](https://razorpay.com/learn/gst-registration-limits/). An accountant confirms this and the rate. A lawyer reads the new terms.
 
 ## 8. Sponsored places
 
-Built: at most three labelled places above the results, sponsored ones first and then those that an administrator suggested, with a limit of 15 of one kind in a city, so that each shows on at least one search in five. The ranking policy and the terms are changed. What is left:
-
-- The limit counts sellers, not searches. Once there are figures, each seller sees how often the listing really stood above.
-- The seller who sponsors is named on the card. The property page keeps its order, with the owner first. Brokers are told this in the terms, not yet on the page where they pay.
+Built: at most three labelled places above the results, sponsored ones first and then those that an administrator suggested, with a limit of 15 of one kind in a city, so that each shows on at least one search in five. The ranking policy and the terms are changed. Each seller sees how often the listing stood above, and is told before paying that the property page keeps its order. Nothing is left except the size of the limit: it counts sellers, not searches, and is set again once there are figures.
 
 ## 9. Local adverts
 
-Built and switched off: the business with its category, approval by an administrator, adverts with a picture, the choice of what a click opens, areas with a radius, billing by view and click, the adverts on search, property and locality pages, and the page of services. The screens are in [08](08-screens.md). What is left:
+Built and switched off: the business with its category, approval by an administrator, adverts with a picture, the choice of what a click opens, areas with a radius, billing by view and click, the adverts on search, property and locality pages, one on the home page that can be closed, a click that opens a WhatsApp chat, a request to check the count of a day, and the page of services. The screens are in [08](08-screens.md). What is left:
 
 - **Videos** in an advert, approved like the picture.
 - **A point on the map** as an area, and a map that shows what the areas cover. Today an area starts from a named place.
-- **A review of a day** that an advertiser asks for. Until then they write to customer care.
-- **One banner on the home page** that can be closed. No pop-ups anywhere.
-- **Write to a phone number** by WhatsApp as a choice for a click. Today a click can call it.
 
 **Not accepted.** Anyone who offers property or finds buyers: they list and pay as sellers. Also lawyers, whose professional rules restrict advertising (the lawyer confirms this), loans without proof of a licence, alcohol, tobacco, gambling and medicine. The free list of lawyers and surveyors stays as it is and cannot be bought.
 
 ## 10. Places and distance search
 
-Built: areas learned from typed names, the city of the buyer, search near a point and "near me" ([04](04-architecture.md)). What is left:
+Built: areas learned from typed names, the city of the buyer, search near a point and "near me", and results that lack one typed word under their own heading ([04](04-architecture.md)). What is left:
 
 1. **Official places.** Import states, districts, tehsils, villages and wards with codes from the [Local Government Directory](https://www.data.gov.in/catalog/local-government-directory-lgd). The import with a trial run, approval and way back exists. The 25 places of today were typed by hand and have provisional codes.
 2. **Boundaries** where one is available, instead of a centre and a radius. Open map boundaries are under the ODbL, which asks for attribution and can require sharing of a derived database. Keep that data in its own tables.
 3. **Choosing by steps.** State, district, then city, town or village, for a buyer who does not find the place by name.
 4. **Google Maps**, for the map and for finding a name that our listings do not know. The code knows only Mappls today, so an adapter is needed. The Google terms do not allow its results on another supplier's map, and they limit how long a found position may be kept. So the found position serves that one search and is not saved. The monthly limit on map loads also covers lookups. Without it the middle of the city is used, as today.
-5. **Order of words.** Listings with all typed words come first, as today. If none has all, those with most of them follow under a heading that says so.
 
 ### Hexagons
 
@@ -144,11 +129,10 @@ Many reports from linked accounts never remove a listing by themselves.
 
 ### Navigation
 
-Built: the menus of [08](08-screens.md), in the structure of 99acres and MagicBricks as read on 30 December 2026, and the bar at the bottom of a phone. Left:
+Built: the menus of [08](08-screens.md), in the structure of 99acres and MagicBricks as read on 30 December 2026, the bar at the bottom of a phone, and the city, which is chosen once and kept. Left:
 
-1. The city is chosen once and every menu link keeps it. Today the search page asks for it.
-2. The budgets come from real prices in the chosen city. Today they are fixed amounts.
-3. Menu links for furnished, available now, and projects by state, once enough listings fill them.
+1. The budgets come from real prices in the chosen city. Today they are fixed amounts.
+2. Menu links for furnished, available now, and projects by state, once enough listings fill them.
 
 [99acres forbids automated collection](https://www.99acres.com/info/terms-and-conditions) without written permission, so no listing, photo or contact is copied.
 

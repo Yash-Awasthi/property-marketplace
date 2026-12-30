@@ -252,7 +252,7 @@ Buy or rent, type and place, with a drawn map of land. Then, each only when it h
 - Map with groups, search in the part shown, a drawn area, and a distance around a point (5 km at first, at most 100). It needs a map key. Without one the page shows the list.
 - At most three places above the first page of results: sponsored ones, which are paid for and take turns, then ones that an administrator suggested. They match every filter and carry their label. The order below is the same without them.
 - Order: best checked, newest, price or area up or down. The default order is explained at `/legal/ranking`.
-- Each filter is shown as a chip and can be removed. An empty result names the filter that removes most.
+- Each filter is shown as a chip and can be removed. An empty result names the filter that removes most. When no property has all typed words, those that lack one word follow under a heading that says so.
 - 20 results on a page. A search can be saved, with alerts at once, daily, weekly or never.
 
 ### Property
@@ -301,13 +301,13 @@ The yes to the exact place is compulsory. An offer without it cannot be sent, al
 | `/account/saved` | Saved | Saved searches with how often to be told, saved properties |
 | `/account/requests` | Broker requests | For owners: say yes or no to a broker with the lowest and highest price, answer a price outside it, send the ownership paper, take the yes back, answer whether it was sold |
 | `/account/reports` | Reports | Own reports with state, deadline and answers, one appeal |
-| `/account/places` | Places of listings | Paid places with their last days, listings that need one, the whole price before paying, sponsoring, changing the listing and getting money back. In the menu only once a first day is set |
-| `/account/business` | Advertise a business | The own business, its adverts with views and clicks, and a form for a new one. In the menu only while adverts are on |
+| `/account/places` | Places of listings | Paid places with their last days, how often each listing stood above the results, listings that need one, the whole price before paying, sponsoring, changing the listing and getting money back. In the menu only once a first day is set |
+| `/account/business` | Advertise a business | The own business, its adverts with views and clicks, and a form for a new one. A click opens a website, a call or a WhatsApp chat. Customer care can be asked to check the count of a day. In the menu only while adverts are on |
 | `/account/care` | Customer care | Ask in writing and read the answers. Owners can ask for a call |
 | `/account/experts` | Lawyers and surveyors | Ask a listed lawyer or surveyor, see the answers. A payment to this site is named |
 | `/account/payments` | Plans and payments | Plans, payments, invoices, and adverts for a property from before. Off today |
 | `/account/office` | Office | Open or join an office, people and their rights, invitations, registrations of the office |
-| `/account/import` | Many listings at once | Upload a table and pictures, test it, start it, take it back |
+| `/account/import` | Many listings at once | Upload a table and pictures, test it, start it, take it back. For a building or society: one paper for all rows, and one press that sends every complete listing for checking |
 | `/account/partners` | Own programs | Keys for programs, addresses for events, team sign-in |
 | `/account/settings` | Settings | Name, quiet hours, language, mobile number and email, identity check, notices, consents, passkeys, where one is signed in, nominee, copy of the data, correction, deletion |
 
@@ -331,7 +331,7 @@ A builder also keeps unit types, progress and registrations of a project here. A
 
 ## 7. Staff work
 
-An empty list for campaigns, second looks at passes and differing land records is not shown. One person takes a case for 20 minutes, and nobody else can decide it meanwhile.
+An empty list for campaigns, second looks at passes and differing land records is not shown. One person takes a case for 20 minutes, and nobody else can decide it meanwhile. The lists of listings, descriptions, papers, video calls and visits can be sorted by price or age and limited to a city.
 
 <!-- list: staff. Written by scripts/check-docs.mjs, only the last column by hand -->
 
@@ -343,13 +343,13 @@ An empty list for campaigns, second looks at passes and differing land records i
 | `/staff/appeals` Appeals | Reviewer | A second look by someone who did not decide first |
 | `/staff/care` Customer care | Support, Reviewer | Answer questions, call owners who asked for it, move a complaint to the reports |
 | `/staff/held-messages` Messages kept back | Reviewer | Messages not delivered whose sender asked for a look or had several, and samples the program was unsure about |
-| `/staff/listings` Listings to approve | Reviewer | Photos, map, price against the usual one, open checks and history of the seller on one page, then approve or refuse. Also one in twenty listings of verified sellers, and those of a seller who lost the mark |
+| `/staff/listings` Listings to approve | Reviewer | Photos, map, price against the usual one, open checks and history of the seller on one page, then approve or refuse. Also one in twenty listings of verified sellers, and those of a seller who lost the mark. Listings of one uploaded file can be approved together, except those that still wait for another check |
 | `/staff/texts` New descriptions | Reviewer | The new description of a public listing beside the old one |
 | `/staff/offers` Offers | Reviewer | Pin, words, tribal land, RERA, ownership questions and copied pictures that the program was not sure of |
 | `/staff/matches` Same property? | Reviewer | Two properties that look alike, side by side with map and photos |
 | `/staff/verifications` Identity and registration | Reviewer | Identity cards, broker, business and project registrations |
 | `/staff/identity-samples` Look again at passes | Reviewer | Passes that only a company gave, looked at again |
-| `/staff/authority` Right to offer | Reviewer | Ownership papers, powers of attorney, project certificates, consents of owners |
+| `/staff/authority` Right to offer | Reviewer | Ownership papers, powers of attorney, project certificates, consents of owners. A paper sent for many listings of one seller can be decided once for all |
 | `/staff/papers` Checklist papers | Reviewer | Papers that buyers ask for, such as deed, B-1 or tax receipt |
 | `/staff/signals` Unusual behaviour | Reviewer | Odd prices, repeated messages, accounts that may be one person |
 | `/staff/live-video` Live video | Reviewer | Accept a time, call the seller, fill in what was seen |
@@ -402,7 +402,7 @@ draft ── checking ── live ── closed (sold, let, withdrawn)
 removed   by staff, with one appeal
 ```
 
-It becomes public when every check has passed. The last one, `approval`, is a person who looks at the whole listing.
+It becomes public when every check has passed. The last one, `approval`, is a person who looks at the whole listing. The seller sees how long that usually took in the last four weeks, once there are 20 decisions.
 
 **What changes later.** On a public listing a new description or picture waits for a reviewer, and what was approved stays. A price more than 20% from the approved one is a case under Unusual behaviour, and the listing stays public. A new place or size hides it until it is approved again, unless a reviewer decided about that correction.
 
@@ -519,7 +519,7 @@ The settings of the server hold these. An administrator can also turn the listin
 
 - **Off until a supplier or decision:** payment, automatic identity checks, RERA registers, official land records, registered prices, travel time, calls to ordinary phones. Until then staff do the checks by hand, and the rest is not shown.
 - **Built, but not what the plan needs:** the old plans are for an account and control no listing. They stay off and only keep old bills readable. The rules of the first state ask for both a video call and a visit by staff for land. The rules can also ask for one of them, or only when a reviewer or an open signal asks for it.
-- **Not built:** payments that renew by themselves, the upload of a whole society on one page, videos in local adverts, a picture with feedback.
+- **Not built:** payments that renew by themselves, videos in local adverts, a picture with feedback.
 - **Not done:** the usability test of section 16, the lawyer's review of state rules and legal texts, and any run on a hosted server.
 
 ## 14. Main journeys

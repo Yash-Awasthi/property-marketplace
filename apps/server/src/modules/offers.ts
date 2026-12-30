@@ -5,6 +5,7 @@ import { captures } from "./offers/captures.ts";
 import { claims } from "./offers/claims.ts";
 import { create } from "./offers/create.ts";
 import { deals, provenByPaper } from "./offers/deals.ts";
+import { group } from "./offers/group.ts";
 import { lifecycle } from "./offers/lifecycle.ts";
 import { list } from "./offers/list.ts";
 import { papers } from "./offers/papers.ts";
@@ -24,6 +25,7 @@ export async function offers(app: FastifyInstance) {
   await list(app);
   await lifecycle(app);
   await authority(app);
+  group(app);
   await claims(app);
   await deals(app);
   await papers(app);

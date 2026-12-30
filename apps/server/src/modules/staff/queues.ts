@@ -1,6 +1,7 @@
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import type { AliasableExpression } from "kysely";
 import { z } from "zod";
+import { asSystem } from "../../acting.ts";
 import { audit } from "../../audit.ts";
 import { asAccount, now, sql, type Trx } from "../../db.ts";
 import type { RoleName } from "../../db-types.ts";
@@ -109,6 +110,23 @@ const QUEUES: Record<string, Queue> = {
           dueAt("offer_check.updated_at").as("due"),
           keyOf("offer_check.offer_id").as("key"),
         ]),
+    /** The file that made it, when others of the same file wait too. */
+    finish: async (trx, rows) => {
+      const ids = rows.map((row) => row.caseId);
+      if (!ids.length) return rows;
+      const { rows: found } = await asSystem(() =>
+        sql<{ offerId: string; importId: string; waiting: number }>`
+          select r.offer_id, r.import_id, (select count(*)::int from listing_import_row x join offer_check c on c.offer_id = x.offer_id
+              join offer o on o.id = x.offer_id
+            where x.import_id = r.import_id and o.status = 'checking' and c.kind = 'approval' and c.result = 'pending'
+              and c.reason = 'to_approve' and c.decided_by is null) as waiting
+          from listing_import_row r where r.offer_id = any(${ids}::uuid[])`.execute(trx),
+      );
+      return rows.map((row) => {
+        const upload = found.find((one) => one.offerId === row.caseId && one.waiting > 1);
+        return upload ? { ...row, importId: upload.importId, uploadWaiting: upload.waiting } : row;
+      });
+    },
   },
   texts: {
     roles: ["reviewer"],
@@ -257,6 +275,9 @@ const QUEUES: Record<string, Queue> = {
           "authority.documentId",
           "authority.reference",
           "authority.saysJoint",
+          sql<number>`(select count(*)::int from authority s join offer so on so.id = s.offer_id
+            where s.document_id = authority.document_id and s.kind = authority.kind and s.id <> authority.id
+              and s.result = 'pending' and s.revoked_at is null and so.seller_id = offer.seller_id)`.as("sameWaiting"),
           sql<string[]>`array(select distinct a.display_name from authority t join offer o on o.id = t.offer_id
               join account a on a.id = coalesce(t.granted_by, o.seller_id)
             where o.property_id = property.id and t.kind = 'title' and t.result = 'passed' and t.revoked_at is null
@@ -783,7 +804,26 @@ function readCursor(text: string) {
   }
 }
 
-async function readPage(trx: Trx, name: string, queue: Queue, after: ReturnType<typeof readCursor> | undefined) {
+/** Queues whose rows are about a listing, so they can be read by its price and city. */
+const OF_LISTINGS = ["offers", "listings", "texts", "authority", "live-video", "site-visits"];
+const ordered = z.object({
+  after: z.string().max(300).optional(),
+  sort: z.enum(["oldest", "price"]).default("oldest"),
+  city: z.uuid().optional(),
+});
+
+async function readPage(
+  trx: Trx,
+  name: string,
+  queue: Queue,
+  after: ReturnType<typeof readCursor> | undefined,
+  { sort, city }: z.infer<typeof ordered>,
+) {
+  // The highest price comes first when its negative is counted up, so the cursor stays the same.
+  const rank =
+    sort === "price"
+      ? sql<number>`(select -o.price_paise from offer o where o.id = q.offer_id)::float8`
+      : sql<number>`q.rank::float8`;
   const found = await trx
     .selectFrom(queue.rows(trx).as("q"))
     .leftJoin("queueClaim", (join) =>
@@ -800,11 +840,20 @@ async function readPage(trx: Trx, name: string, queue: Queue, after: ReturnType<
       "queueClaim.endsAt as claimedUntil",
       // As text, because a Date loses the microseconds and the next page would repeat rows.
       sql<string>`q.due::text`.as("at"),
+      rank.as("place"),
     ])
-    .$if(after !== undefined, (query) =>
-      query.where(sql<boolean>`(q.rank, q.due, q.key) > (${after![0]}, ${after![1]}::timestamptz, ${after![2]})`),
+    .$if(city !== undefined, (query) =>
+      query.where(
+        sql<boolean>`exists (select 1 from offer o join property p on p.id = o.property_id join locality l on l.id = p.locality_id
+          where o.id = q.offer_id and coalesce(l.parent_id, l.id) = ${city})`,
+      ),
     )
-    .orderBy("q.rank")
+    .$if(after !== undefined, (query) =>
+      query.where(
+        sql<boolean>`(${rank}, q.due, q.key) > (${after![0]}::float8, ${after![1]}::timestamptz, ${after![2]})`,
+      ),
+    )
+    .orderBy(rank)
     .orderBy("q.due")
     .orderBy("q.key")
     .limit(PAGE + 1)
@@ -813,9 +862,9 @@ async function readPage(trx: Trx, name: string, queue: Queue, after: ReturnType<
   const last = shown.at(-1);
   const next =
     found.length > PAGE && last
-      ? Buffer.from(JSON.stringify([last.rank, last.at, last.key])).toString("base64url")
+      ? Buffer.from(JSON.stringify([last.place, last.at, last.key])).toString("base64url")
       : null;
-  const rows = shown.map(({ at: _at, ...row }) => row);
+  const rows = shown.map(({ at: _at, place: _place, ...row }) => row);
   const full = queue.finish ? await queue.finish(trx, rows) : rows;
   return { items: full.map((row) => ({ ...row, rank: undefined, key: undefined })), next };
 }
@@ -876,11 +925,13 @@ export function queues(app: FastifyInstance) {
     const queue = queueOf(name);
     if (!queue) throw new AppError("NOT_FOUND");
     const person = staff(request, ...queue.roles);
-    const { after } = z.object({ after: z.string().max(300).optional() }).parse(request.query);
+    const asked = ordered.parse(request.query);
+    const { after } = asked;
+    if ((asked.sort !== "oldest" || asked.city) && !OF_LISTINGS.includes(name)) throw new AppError("BAD_REQUEST");
     const from = after === undefined ? undefined : readCursor(after);
     return asAccount(db, person.id, async (trx) => {
       await audit(trx, person.id, "queue.read", { type: "queue", id: null }, null, { queue: name });
-      return readPage(trx, name, queue, from);
+      return readPage(trx, name, queue, from, asked);
     });
   });
 

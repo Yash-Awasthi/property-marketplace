@@ -1,6 +1,6 @@
 "use client";
 
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useEffect, useState } from "react";
 import { Badge, Choices, Field, Problem, Waiting } from "@/components/forms";
 import ui from "@/components/ui.module.css";
 import { useAction, useLoad } from "@/components/use";
@@ -83,6 +83,13 @@ function Ask({ lang, list, done }: { lang: Language; list: List; done: () => voi
   const [body, setBody] = useState("");
   const [when, setWhen] = useState("");
   const [sent, setSent] = useState<number | null>(null);
+  // Another page of the account may say what the question is about.
+  useEffect(() => {
+    const given = new URLSearchParams(location.search);
+    const about = given.get("topic");
+    if (about && about in CARE_TOPICS) setTopic(about);
+    setSubject((given.get("subject") ?? "").slice(0, 120));
+  }, []);
   const { busy, error, run } = useAction();
   const { from, to, days } = list.hours;
   const calling = kind === "call";

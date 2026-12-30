@@ -202,9 +202,83 @@ function CaptureFiles({ lang, capture }: { lang: Language; capture: NonNullable<
   );
 }
 
+interface Unit {
+  offerId: string;
+  typedAddress: string;
+  type: string;
+  intent: "sale" | "rent";
+  pricePaise: number;
+  areaSqft: number;
+  bedrooms: number | null;
+  photos: number;
+  photo: Variant[] | null;
+  open: string[];
+  mark: string | null;
+}
+
+/** All listings of one uploaded file that wait, for one yes. Those that still lack something cannot be chosen. */
+function Upload({ lang, id, done }: { lang: Language; id: string; done: () => void }) {
+  const t = pick(lang);
+  const { data, error, reload } = useLoad<{ seller: string; most: number; items: Unit[] }>(`/staff/uploads/${id}`);
+  const [left, setLeft] = useState<string[]>([]);
+  if (!data) return <Waiting error={error} lang={lang} retry={reload} />;
+  const ready = data.items.filter((unit) => !unit.open.length);
+  const chosen = ready.filter((unit) => !left.includes(unit.offerId)).slice(0, data.most);
+  return (
+    <>
+      <ul className={ui.items}>
+        {data.items.map((unit) => (
+          <li key={unit.offerId} className={ui.row}>
+            {unit.photo?.[0] && <img src={unit.photo[0].url} width={96} height={72} alt="" loading="lazy" />}
+            <label className={ui.tick}>
+              <input
+                type="checkbox"
+                disabled={unit.open.length > 0}
+                checked={chosen.includes(unit)}
+                onChange={(event) =>
+                  setLeft(event.target.checked ? left.filter((one) => one !== unit.offerId) : [...left, unit.offerId])
+                }
+              />
+              <span>
+                {unit.typedAddress}, {typeName(lang, unit.type)}, {unit.areaSqft.toLocaleString("en-IN")}{" "}
+                {t("sq ft", "वर्ग फ़ुट")}, {money(unit.pricePaise, lang)},{" "}
+                {t(`${unit.photos} photos`, `${unit.photos} फ़ोटो`)}
+              </span>
+            </label>
+            {unit.open.length > 0 && (
+              <Badge tone="wait">
+                {t("Waits for", "बाकी जाँच")}: {unit.open.map((kind) => checkName(lang, kind)).join(", ")}
+              </Badge>
+            )}
+          </li>
+        ))}
+      </ul>
+      {chosen.length > 0 ? (
+        <Decide
+          lang={lang}
+          path={`/staff/uploads/${id}/approve`}
+          done={() => {
+            reload();
+            done();
+          }}
+          choices={[
+            {
+              label: t(`Approve these ${chosen.length}`, `ये ${chosen.length} मंज़ूर करें`),
+              body: { offers: chosen.map(({ offerId, mark }) => ({ offerId, mark })) },
+            },
+          ]}
+        />
+      ) : (
+        <p>{t("None of them is ready for approval.", "इनमें से कोई अभी मंज़ूरी के लिए तैयार नहीं।")}</p>
+      )}
+    </>
+  );
+}
+
 export function ListingRow({ lang, row, done }: { lang: Language; row: Row; done: () => void }) {
   const t = pick(lang);
   const { data, error, reload } = useLoad<Summary>(`/staff/offers/${row.offerId}/summary`);
+  const [together, setTogether] = useState(false);
   if (!data) return <Waiting error={error} lang={lang} retry={reload} />;
   const [pass, refuse] = passFailChoices(t);
   const body = { check: "approval", mark: row.mark };
@@ -215,6 +289,17 @@ export function ListingRow({ lang, row, done }: { lang: Language; row: Row; done
         {row.reason !== "to_approve" && `: ${reasonText(lang, row.reason)}`}
       </h2>
       <ListingFacts lang={lang} data={data} />
+      {row.importId && (
+        <details onToggle={(event) => setTogether(event.currentTarget.open)}>
+          <summary>
+            {t(
+              `${row.uploadWaiting} listings of the same file wait. Look at them together`,
+              `एक ही फ़ाइल के ${row.uploadWaiting} प्रस्ताव बाकी हैं। इन्हें साथ देखें`,
+            )}
+          </summary>
+          {together && <Upload lang={lang} id={row.importId} done={done} />}
+        </details>
+      )}
       <Decide
         lang={lang}
         path={`/staff/offers/${row.offerId}/decision`}

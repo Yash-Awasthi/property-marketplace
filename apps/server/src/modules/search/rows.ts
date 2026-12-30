@@ -113,7 +113,7 @@ export function rowConditions(input: Wanted, inSquares = false): RawBuilder<unkn
   if (input.maxArea !== undefined) parts.push(sql`s.area_sqft <= ${input.maxArea}`);
   if (input.bedrooms !== undefined) parts.push(sql`s.bedrooms >= ${input.bedrooms}`);
   parts.push(...Object.values(facetConditions(input, FACTS)));
-  parts.push(...wordConditions(input.words ?? "", sql`s.words`));
+  parts.push(...wordConditions(input.words ?? "", sql`s.words`, input.lacking));
   const at = position();
   const area: RawBuilder<unknown>[] = [];
   if (input.box) {

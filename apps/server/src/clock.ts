@@ -1,5 +1,6 @@
 import { endAccounts } from "./account-end.ts";
 import { sendSearchAlerts } from "./clock/alerts.ts";
+import { measureApprovals } from "./clock/approval-time.ts";
 import { learnAreas } from "./clock/areas.ts";
 import { reviewAvailability } from "./clock/availability.ts";
 import { endUnansweredCalls } from "./clock/calls.ts";
@@ -142,6 +143,7 @@ export const TASKS: readonly Task[] = [
   },
   { name: "imports", every: 15, limit: 600, run: runImports, on: () => switches.bulkImport },
   { name: "lead-reminders", every: 60, limit: 60, run: remindLeads },
+  { name: "approval-time", every: 24 * HOUR, limit: 300, run: (db) => measureApprovals(db) },
   { name: "seller-answers", every: 24 * HOUR, limit: 600, run: countAnswers, heavy: true },
   {
     name: "trust-report",

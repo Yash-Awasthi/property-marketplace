@@ -92,7 +92,7 @@ Status: draft 3, 30 December 2026. The list in section 2 is compared with the co
 | DELETE `/me/places/{id}` | Signed in, also restricted | Ends a place for a full refund, before the first publication or within 48 hours of a payment |
 | POST `/me/places/orders` | Signed in | Orders what was quoted, with the total that was seen. Another total is refused with `PRICE_CHANGED` |
 | POST `/me/places/quote` | Signed in | The whole price with tax for chosen listings and places. Changes nothing |
-| GET `/me/places` | Signed in | Own paid places with their last days, and own listings that need one |
+| GET `/me/places` | Signed in | Own paid places with their last days, own listings that need one, and how often each stood above the results |
 | DELETE `/me/push-subscriptions` | Signed in, also banned | No more notices in this browser. Signing out sends it first |
 | POST `/me/push-subscriptions` | Signed in, also restricted | Allow notices in this browser. They end with the session |
 | GET `/me/referrals` | Signed in | Own requests to lawyers and surveyors, with their answers |
@@ -312,6 +312,8 @@ Status: draft 3, 30 December 2026. The list in section 2 is compared with the co
 | POST `/capture/files` | Anyone | One photo or the video, as bytes. The place stands in the header `x-capture` |
 | POST `/capture/open` | Anyone | What the holder of the link has to make, and what arrived already |
 | POST `/capture/send` | Anyone | Finish. The link has then ended |
+| POST `/imports/{id}/paper` | Signed in | Gives one ownership paper or power of attorney to every listing of the file that has none |
+| POST `/imports/{id}/submit` | Signed in | Sends 50 drafts of the file for checking and names those that lack something. `more` says to ask again |
 | POST `/me/consent-requests/{id}/price` | Signed in, also restricted | Say yes or no to a price outside the agreed range. Names the price that was seen |
 | POST `/me/consent-requests/{id}/title` | Signed in | Send one's own ownership paper with the yes |
 | POST `/me/consent-requests/{id}` | Signed in, also restricted | Say yes or no to a broker. A yes may name the lowest and highest price, else a tenth around the present one, and lasts six months |
@@ -462,7 +464,7 @@ Status: draft 3, 30 December 2026. The list in section 2 is compared with the co
 | GET `/search/facets` | Anyone | How many results each choice of the further filters would leave, up to the most a search lists |
 | GET `/search/map` | Anyone | Points and groups for the map |
 | GET `/search/words` | Anyone | How a search written in words is understood, as filters to send |
-| GET `/search` | Anyone | Results by words, filters and map area, in the published order |
+| GET `/search` | Anyone | Results by words, filters and map area, in the published order. When nothing has all words, `close` holds those that lack one |
 | GET `/sitemap/{group}` | Anyone | One list of at most 10,000 addresses, with the date of the last change |
 | GET `/sitemap` | Anyone | The names of those lists. Without demonstration properties and private owners |
 
@@ -480,7 +482,7 @@ Status: draft 3, 30 December 2026. The list in section 2 is compared with the co
 | POST `/staff/areas/{id}/separate` | Staff | Takes a name out of an area it does not belong to |
 | GET `/staff/areas` | Staff | Learned areas with their other names and number of properties |
 | GET `/staff/audit` | Admin | Search the record of decisions |
-| POST `/staff/authority/{id}/decision` | Reviewer | Pass or refuse a right to sell. A power of attorney needs its last day, a title may have one |
+| POST `/staff/authority/{id}/decision` | Reviewer | Pass or refuse a right to sell. A power of attorney needs its last day, a title may have one. `all` decides every listing the same paper was sent for |
 | POST `/staff/authority/{id}/revoke` | Reviewer | Withdraw a passed one |
 | GET `/staff/authority/{id}` | Reviewer | One right to sell with its papers |
 | POST `/staff/care/{id}/answer` | Support, Reviewer | Answer in writing, and close if nothing is left |
@@ -527,7 +529,7 @@ Status: draft 3, 30 December 2026. The list in section 2 is compared with the co
 | GET `/staff/properties/{id}` | Reviewer, Support | All about a property: offers, checks, photos, reports and history |
 | DELETE `/staff/queues/{name}/{id}/claim` | Staff | Give a case back |
 | POST `/staff/queues/{name}/{id}/claim` | Staff | Take a case, for 20 minutes |
-| GET `/staff/queues/{name}` | Staff | One work list, the most urgent first |
+| GET `/staff/queues/{name}` | Staff | One work list, the most urgent first. Lists about listings can be sorted by price or age and limited to a city |
 | GET `/staff/queues` | Reviewer, Support | How much waits in each list, without reports about oneself |
 | GET `/staff/restrictions` | Reviewer | Restrictions that a second reviewer should look at |
 | POST `/staff/reviews/{id}/action` | Reviewer | Hide or show a review or its reply |
@@ -547,6 +549,8 @@ Status: draft 3, 30 December 2026. The list in section 2 is compared with the co
 | POST `/staff/state-rules/proposals/{id}` | Admin | Approve or refuse opening or closing a state |
 | GET `/staff/state-rules` | Admin | Rules of all states in all versions, with proposals and the number of people waiting |
 | POST `/staff/state-rules` | Admin | Add a version. Opening or closing a state needs a second administrator |
+| POST `/staff/uploads/{id}/approve` | Reviewer | Approves the chosen listings of one file, each as it was seen. If one changed, none is approved |
+| GET `/staff/uploads/{id}` | Reviewer | The listings of one file that wait for approval, with what each still waits for |
 | POST `/staff/verifications/{id}/decision` | Reviewer | Pass or refuse a check of a person. A risky one passes only after two different reviewers |
 | POST `/staff/verifications/{id}/revoke` | Reviewer | Withdraw a passed one |
 

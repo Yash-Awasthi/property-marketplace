@@ -454,6 +454,22 @@ export function Results({ shown: { lang, reply, rent } }: Props) {
   );
 }
 
+/** Kept apart from the results, because they are not what was asked for. */
+export function Close({ shown: { lang, reply, rent } }: Props) {
+  const t = pick(lang);
+  if (!reply?.close.length) return null;
+  return (
+    <section>
+      <h2>{t("Most of your words match these", "आपके ज़्यादातर शब्द इनसे मिलते हैं")}</h2>
+      <div className={styles.results}>
+        {reply.close.map((item) => (
+          <PropertyCard key={item.id} {...cardOf(lang, item, rent)} />
+        ))}
+      </div>
+    </section>
+  );
+}
+
 export function LastNote({ shown: { lang, reply, chips, filterNames } }: Props) {
   const t = pick(lang);
   if (!reply || reply.next !== null || !reply.items.length || !(reply.more || chips.length)) return null;
