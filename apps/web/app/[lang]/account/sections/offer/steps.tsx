@@ -73,6 +73,7 @@ export function Status({ lang, offer }: { lang: Language; offer: OwnOffer }) {
 /** Where on the page each missing part is put right. */
 const PLACE: Record<string, string> = {
   price: "terms",
+  rooms: "rooms",
   deposit: "terms",
   maintenance: "terms",
   available_from: "terms",
@@ -241,26 +242,36 @@ export function Availability({
   // What staff paused, only staff bring back.
   const confirmable = ["live", "paused"].includes(offer.status) && !offer.staffHold;
   const [closing, setClosing] = useState(false);
+  const pg = offer.type === "pg";
+  const full = offer.status === "paused" && offer.closedReason === "full";
   return (
     <section className={ui.section}>
       <h2>{t("Is it still available?", "क्या यह अभी उपलब्ध है?")}</h2>
+      {pg && open && (
+        <p>
+          {t("When beds are taken or become free,", "बेड भरने या खाली होने पर")}{" "}
+          <a href="#rooms">{t("change the free beds", "खाली बेड बदलें")}</a>.
+        </p>
+      )}
       <div className={ui.row}>
-        {confirmable && (
+        {confirmable && !full && (
           <button type="button" className={ui.button} disabled={busy} onClick={() => act("confirm-availability")}>
             {t("Yes, still available", "हाँ, अभी उपलब्ध है")}
           </button>
         )}
         {open && (
           <>
-            <button
-              type="button"
-              className={`${ui.button} ${ui.quiet}`}
-              disabled={busy}
-              aria-expanded={closing}
-              onClick={() => setClosing(!closing)}
-            >
-              {offer.intent === "sale" ? t("It is sold", "बिक गई") : t("It is let", "किराए पर दे दी")}
-            </button>
+            {!pg && (
+              <button
+                type="button"
+                className={`${ui.button} ${ui.quiet}`}
+                disabled={busy}
+                aria-expanded={closing}
+                onClick={() => setClosing(!closing)}
+              >
+                {offer.intent === "sale" ? t("It is sold", "बिक गई") : t("It is let", "किराए पर दे दी")}
+              </button>
+            )}
             <button
               type="button"
               className={`${ui.button} ${ui.danger}`}

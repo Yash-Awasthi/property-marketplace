@@ -16,6 +16,7 @@ type Kind = LiveCheck["kind"];
 type Check = LiveCheck & { callId: string | null };
 interface Reply {
   needs: "video" | "visit" | "either" | "both" | null;
+  asked: string | null;
   mayBook: Record<Kind, boolean>;
   items: Check[];
 }
@@ -57,6 +58,7 @@ export function Appointments({
     data.needs === "video" ? ["video"] : data.needs === null || data.needs === "visit" ? ["visit"] : ["video", "visit"];
   return (
     <div className={ui.stack}>
+      {data.asked && <p>{why(lang, data.asked)}</p>}
       {data.needs === "either" && (
         <p className={ui.help}>{t("One of these two checks is enough.", "इन दो जाँचों में से एक काफ़ी है।")}</p>
       )}

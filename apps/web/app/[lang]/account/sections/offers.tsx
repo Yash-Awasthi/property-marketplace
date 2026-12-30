@@ -5,7 +5,7 @@ import { Badge, Problem, toneOf, Waiting } from "@/components/forms";
 import ui from "@/components/ui.module.css";
 import { useAction, useLoad } from "@/components/use";
 import { api } from "@/lib/api";
-import { day, priceRange, sizeOf } from "@/lib/format";
+import { askedPrice, day, sizeOf } from "@/lib/format";
 import type { Language } from "@/lib/site";
 import { pick, statusName, typeName } from "@/lib/text";
 import type { OwnOffer, Page } from "@/lib/types";
@@ -195,7 +195,7 @@ function OfferList({ lang, query, filtered }: ListProps) {
             </div>
             <p>
               {offer.pricePaise
-                ? `${priceRange(offer.pricePaise, offer.pricePaise, lang, offer.intent === "rent")}, `
+                ? `${askedPrice(offer.type, offer.pricePaise, offer.pricePaise, lang, offer.intent === "rent")}, `
                 : !offer.claim && `${t("No price yet", "अभी कीमत नहीं")}, `}
               {sizeOf(offer, lang)}
             </p>

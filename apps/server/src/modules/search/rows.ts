@@ -6,7 +6,7 @@
 import { type RawBuilder, sql } from "../../db.ts";
 import { settings, switches } from "../../settings.ts";
 import { chosenPlaces } from "../places.ts";
-import { and, type Filters, facetConditions, reach, wordConditions } from "./filters.ts";
+import { and, chosenType, type Filters, facetConditions, reach, wordConditions } from "./filters.ts";
 import { FACTORS, FULL, settled } from "./order.ts";
 
 export type Wanted = Partial<Filters> & { intent: Filters["intent"] };
@@ -101,7 +101,7 @@ const position = () =>
 /** Everything a row `s` must meet. With `inSquares` the rows come from the squares of the area already. */
 export function rowConditions(input: Wanted, inSquares = false): RawBuilder<unknown>[] {
   const parts: RawBuilder<unknown>[] = [sql`s.intent = ${input.intent}::offer_intent`];
-  if (input.type?.length) parts.push(sql`s.type = any(${input.type}::property_type[])`);
+  parts.push(chosenType(input.type, sql`s.type`));
   if (input.locality?.length) {
     parts.push(
       input.around

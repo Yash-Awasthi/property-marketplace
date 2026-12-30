@@ -12,7 +12,7 @@ import dynamic from "@/lib/dynamic";
 import { latin, sizeOf } from "@/lib/format";
 import { FACTS, factsOf, NUMBERS, OPTIONS, YES_NO } from "@/lib/listing-facts";
 import type { Language } from "@/lib/site";
-import { factName, factValue, pick, ROLES, roleName, typeChoices } from "@/lib/text";
+import { factName, factValue, pick, ROLES, roleFor, typeChoices } from "@/lib/text";
 import type { Intent, Locality } from "@/lib/types";
 import { AreaInput } from "./area-input";
 import { PinStep } from "./pin-step";
@@ -103,7 +103,9 @@ export function ListForm({ lang }: { lang: Language }) {
   const aim = useRef<Spot | null>(null);
   const land = form.type === "plot" || form.type === "farmland";
   const unit = form.type === "flat" || form.type === "commercial_unit";
-  const bedrooms = !land && form.type !== "project" && form.type !== "commercial_unit";
+  const pg = form.type === "pg";
+  const bedrooms = !land && !pg && form.type !== "project" && form.type !== "commercial_unit";
+  const facts = (FACTS[form.type ?? ""] ?? []).filter((key) => key !== "forWhom" || consent.data?.pgForWhom);
   /** Its number names one place, so no seller can have another with the same one. */
   const oneEach = land || form.type === "project";
   // The pin is not stored, so after a reload it is placed again before the last step.
@@ -240,20 +242,36 @@ export function ListForm({ lang }: { lang: Language }) {
               ["sale", t("Sale", "बिक्री")],
               ["rent", t("Rent", "किराया")],
             ]}
-            onChange={(intent) => change({ intent })}
+            onChange={(intent) => change({ intent, ...(pg && intent === "sale" && { type: null }) })}
           />
           <Choices
             label={t("Type", "प्रकार")}
             value={form.type}
             options={typeChoices(lang)}
             onChange={(type) =>
-              change({ type, details: {}, identity: {}, boundary: [], projectName: "", bedrooms: "" })
+              change({
+                ...{ type, details: {}, identity: {}, boundary: [], projectName: "", bedrooms: "" },
+                ...(type === "pg" && {
+                  intent: "rent",
+                  role: ["owner", "representative"].includes(form.role ?? "") ? form.role : null,
+                }),
+              })
             }
           />
           <Choices
             label={t("You are the", "आप हैं")}
             value={form.role}
-            options={Object.keys(ROLES).map((key) => [key, roleName(lang, key)] as const)}
+            help={
+              pg
+                ? t(
+                    "The operator shows a lease that allows a PG. The owner shows the ownership papers.",
+                    "संचालक पीजी की अनुमति वाला पट्टा दिखाता है। मालिक मालिकाना कागज़ दिखाता है।",
+                  )
+                : undefined
+            }
+            options={Object.keys(ROLES)
+              .filter((key) => !pg || key === "owner" || key === "representative")
+              .map((key) => [key, roleFor(lang, key, form.type ?? "")] as const)}
             onChange={(role) => change({ role })}
           />
           <button type="submit" className={ui.button} disabled={!form.intent || !form.type || !form.role}>
@@ -406,8 +424,9 @@ export function ListForm({ lang }: { lang: Language }) {
               {text("reraNumber", t("RERA number", "रेरा नंबर"))}
             </>
           )}
-          {(form.type === "home" || form.type === "building") && (
+          {(form.type === "home" || form.type === "building" || pg) && (
             <>
+              {pg && text("building", t("Name of the PG, if it has one", "पीजी का नाम, यदि हो"))}
               {text("municipalNumber", t("Municipal property number, if you have it", "नगर निगम का संपत्ति नंबर, यदि हो"))}
               <div className={ui.two}>
                 {text("house", t("House or building number", "मकान या इमारत नंबर"))}
@@ -418,7 +437,10 @@ export function ListForm({ lang }: { lang: Language }) {
           )}
 
           <div className={ui.two}>
-            <Field label={t("Area", "क्षेत्रफल")} fault={fault("area.value")}>
+            <Field
+              label={pg ? t("Area of the whole house", "पूरे घर का क्षेत्रफल") : t("Area", "क्षेत्रफल")}
+              fault={fault("area.value")}
+            >
               {(field) => (
                 <input
                   {...field}
@@ -539,10 +561,14 @@ export function ListForm({ lang }: { lang: Language }) {
             </div>
           )}
 
-          <details>
-            <summary>{t("More facts", "और जानकारी")}</summary>
+          <details key={form.type} open={pg}>
+            <summary>
+              {pg
+                ? t("What the price includes, and the house rules", "कीमत में क्या शामिल है, और घर के नियम")
+                : t("More facts", "और जानकारी")}
+            </summary>
             <div className={`${ui.two} ${ui.section}`}>
-              {(FACTS[form.type ?? ""] ?? []).map((key) => (
+              {facts.map((key) => (
                 <Field key={key} label={factName(lang, key)} fault={fault(`details.${key}`)}>
                   {(field) => {
                     const value = form.details[key] ?? "";
@@ -561,7 +587,15 @@ export function ListForm({ lang }: { lang: Language }) {
                       <input
                         {...field}
                         className={ui.input}
-                        type={key === "readyBy" ? "date" : NUMBERS.includes(key) ? "number" : "text"}
+                        type={
+                          key === "readyBy"
+                            ? "date"
+                            : key === "closesAt"
+                              ? "time"
+                              : NUMBERS.includes(key)
+                                ? "number"
+                                : "text"
+                        }
                         step={NUMBERS.includes(key) ? "any" : undefined}
                         value={value}
                         onChange={(event) => set(event.target.value)}

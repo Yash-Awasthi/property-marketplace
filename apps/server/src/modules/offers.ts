@@ -7,6 +7,7 @@ import { deals, provenByPaper } from "./offers/deals.ts";
 import { lifecycle } from "./offers/lifecycle.ts";
 import { list } from "./offers/list.ts";
 import { papers } from "./offers/papers.ts";
+import { roomRoutes } from "./offers/rooms.ts";
 
 export { ownerText } from "./offers/authority.ts";
 export { checkedOwner } from "./offers/claims.ts";
@@ -24,5 +25,6 @@ export async function offers(app: FastifyInstance) {
   await claims(app);
   await deals(app);
   await papers(app);
+  roomRoutes(app);
   await appointments(app);
 }

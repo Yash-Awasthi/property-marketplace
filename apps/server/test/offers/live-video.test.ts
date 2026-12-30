@@ -23,11 +23,11 @@ const hours = (count: number) => new Date(Date.now() + count * 3_600_000).toISOS
 let khasra = 0;
 
 /** A plot with everything but its live checks. */
-async function plot(name: string) {
+async function plot(name: string, status = "checking") {
   const seller = await t.signIn(name);
   const property = await make.plot(`610/${++khasra}`);
   const made = await make.live(seller, { property, landChecks: false });
-  expect(made.status).toBe("checking");
+  expect(made.status).toBe(status);
   return { seller, ...made };
 }
 
@@ -223,6 +223,36 @@ test("the rule set can take either of the two", () =>
     await make.passVideo(second.seller, second.offerId);
     expect(await make.statusOf(second.offerId)).toBe("live");
   }));
+
+test("the rule set can leave it to the reviewer, who asks for one of the two in a case of doubt", () =>
+  withLandChecks("asked", async () => {
+    const { seller, offerId } = await plot("Asked", "live");
+    const before = (await seller.get(`/offers/${offerId}/live-checks`)).body;
+    expect(before).toMatchObject({ needs: null, asked: null, mayBook: { video: false, visit: true } });
+    expect((await reviewer.get(`/staff/offers/${offerId}/summary`)).body.mayAskCheck).toBe(true);
+    expect((await seller.post(`/staff/offers/${offerId}/live-check`, { reason: "No boundary seen" })).status).toBe(403);
+
+    const asked = await reviewer.post(`/staff/offers/${offerId}/live-check`, { reason: "No boundary seen" });
+    expect(asked.body).toEqual({ status: "checking" });
+    expect(await notices(seller)).toContain("live_check_asked");
+    const again = await reviewer.post(`/staff/offers/${offerId}/live-check`, { reason: "No boundary seen" });
+    expect(again.body.code).toBe("WRONG_STEP");
+    const after = (await seller.get(`/offers/${offerId}/live-checks`)).body;
+    expect(after).toMatchObject({ needs: "either", asked: "No boundary seen", mayBook: { video: true, visit: true } });
+    await make.passVideo(seller, offerId);
+    expect(await make.statusOf(offerId)).toBe("live");
+  }));
+
+test("a check cannot be asked for where the state decides for all land, or for a home", async () => {
+  const { offerId } = await plot("Not asked");
+  const land = await reviewer.post(`/staff/offers/${offerId}/live-check`, { reason: "No boundary seen" });
+  expect(land.body.code).toBe("WRONG_STEP");
+  await withLandChecks("asked", async () => {
+    const home = await make.live(await t.signIn("Home of doubt"));
+    const refused = await reviewer.post(`/staff/offers/${home.offerId}/live-check`, { reason: "No boundary seen" });
+    expect(refused.body.code).toBe("WRONG_STEP");
+  });
+});
 
 test("when both are asked, one is not enough", async () => {
   const { seller, offerId } = await plot("Both");

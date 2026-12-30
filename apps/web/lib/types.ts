@@ -89,6 +89,14 @@ export interface MediaItem {
   position: number;
 }
 
+/** A kind of room in a PG. Prices are for one bed. */
+export interface Room {
+  sharing: number;
+  pricePaise: number;
+  depositPaise: number;
+  freeBeds: number;
+}
+
 export interface Seller {
   offerId: string;
   sellerId: string;
@@ -103,6 +111,7 @@ export interface Seller {
   role: string;
   intent: Intent;
   pricePaise: number;
+  rooms?: Room[] | null | undefined;
   depositPaise: number | null;
   maintenancePaise: number | null;
   brokeragePaise: number | null;
@@ -228,6 +237,7 @@ export interface OwnOffer {
   typedAddress: string;
   areaSqft: number;
   propertyStatus: string;
+  rooms?: Room[];
   pricePaise: number | null;
   depositPaise: number | null;
   maintenancePaise: number | null;

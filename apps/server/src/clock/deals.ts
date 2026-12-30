@@ -13,6 +13,7 @@ export async function askAboutDeals(db: Db): Promise<void> {
       from visit v join conversation c on c.id = v.conversation_id join offer o on o.id = c.offer_id
         join account b on b.id = c.buyer_id
       where v.status = 'completed' and b.status = 'active' and o.seller_id <> c.buyer_id
+        and not exists (select 1 from property p where p.id = o.property_id and p.type = 'pg')
         and v.starts_at between now() - make_interval(days => ${settings.dealAskDays} + 7) and now() - make_interval(days => ${settings.dealAskDays})
         -- One that is settled with somebody else asks nobody.
         and not exists (select 1 from deal d where d.offer_id = o.id and (d.buyer_id = c.buyer_id or d.confirmed_at is not null))

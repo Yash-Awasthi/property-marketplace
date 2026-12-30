@@ -52,6 +52,21 @@ test("a broker needs a registration and an owner's consent, and the owner can wi
   expect((await broker.get("/me/consent-requests")).body.items).toHaveLength(0);
   expect((await owner.post(`/me/consent-requests/${asked[0].id}`, { allow: true })).body.ownershipChecked).toBe(true);
   expect((await broker.get(`/offers/${made.body.id}`)).body.status).toBe("checking");
+  // The rules of the state can free a kind of property from the registration.
+  const free = (types: string[]) =>
+    t.owner.query("update state_rule_set set rules = rules || jsonb_build_object('brokerWithoutRera', $1::jsonb)", [
+      JSON.stringify(types),
+    ]);
+  const { type } = (await t.client().get(`/properties/${propertyId}`)).body;
+  for (const [types, status] of [
+    [[type], "live"],
+    [["farmland"], "checking"],
+  ] as const) {
+    await free([...types]);
+    await make.evaluate(made.body.id);
+    expect(await make.statusOf(made.body.id)).toBe(status);
+  }
+  await free([]);
   await make.verify(broker, "rera_agent");
   expect((await broker.get(`/offers/${made.body.id}`)).body.status).toBe("live");
   const page = (await t.client().get(`/properties/${propertyId}`)).body;

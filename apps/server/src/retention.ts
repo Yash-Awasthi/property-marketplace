@@ -49,6 +49,13 @@ const ended = (id: Condition): Condition => sql`exists (
 const deleted = (id: Condition): Condition =>
   sql`exists (select 1 from account a where a.id = ${id} and a.status = 'deleted')`;
 
+/** A question to customer care is kept for one year after it was closed, or until its account is deleted. */
+const careOver = (id: Condition): Condition => sql`exists (
+  select 1 from care_request c where c.id = ${id} and (${deleted(sql`c.account_id`)}
+    or (c.state = 'closed' and c.updated_at < now() - interval '1 year')))`;
+const careHeld = (id: Condition): Condition =>
+  sql`exists (select 1 from care_request c where c.id = ${id} and is_held(c.account_id))`;
+
 const yearAfterDeletion = (id: Condition): Condition => sql`exists (
   select 1 from account a where a.id = ${id} and a.status = 'deleted' and a.deleted_at < now() - interval '1 year')`;
 
@@ -162,6 +169,11 @@ export const RULES: Record<keyof DB, Rule> = {
   },
 
   complaintFile: simple(complaintOver(sql`r.complaint_id`), complaintHeld(sql`r.complaint_id`)),
+  careMessage: simple(careOver(sql`r.request_id`), careHeld(sql`r.request_id`)),
+  careRequest: simple(
+    sql`${careOver(sql`r.id`)} and not exists (select 1 from care_message m where m.request_id = r.id)`,
+    careHeld(sql`r.id`),
+  ),
   complaintReply: simple(complaintOver(sql`r.complaint_id`), complaintHeld(sql`r.complaint_id`)),
   complaintAppeal: simple(complaintOver(sql`r.complaint_id`), complaintHeld(sql`r.complaint_id`)),
   complaint: simple(
@@ -267,6 +279,7 @@ export const RULES: Record<keyof DB, Rule> = {
     ],
   },
 
+  pgRoom: simple(ended(sql`r.offer_id`), offerHeld(sql`r.offer_id`)),
   projectUnitType: simple(ended(sql`r.offer_id`), offerHeld(sql`r.offer_id`)),
   projectRegistration: simple(ended(sql`r.offer_id`), offerHeld(sql`r.offer_id`)),
   offerCheck: simple(ended(sql`r.offer_id`), offerHeld(sql`r.offer_id`)),

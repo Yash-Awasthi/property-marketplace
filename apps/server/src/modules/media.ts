@@ -33,6 +33,7 @@ const DOCUMENT_KINDS = [
   "title",
   "tax_receipt",
   "power_of_attorney",
+  "lease",
   "rera_certificate",
   "business_registration",
   "land_record",

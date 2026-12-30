@@ -4,7 +4,8 @@ import { asAccount, type Trx } from "../../db.ts";
 import { AppError } from "../../errors.ts";
 import { change, idParam, limit, signedIn } from "../../http.ts";
 import { notify } from "../../notify.ts";
-import { LAND, settings } from "../../settings.ts";
+import { liveChecksNeeded } from "../../publishing.ts";
+import { settings } from "../../settings.ts";
 import { rulesFor } from "../../state-rules.ts";
 import { startCheckCall } from "../calls.ts";
 import {
@@ -43,21 +44,22 @@ const proposal = z
     params: { code: "needed" },
   });
 
-async function landNeeds(trx: Trx, propertyId: string) {
-  const property = await trx
-    .selectFrom("property")
-    .where("id", "=", propertyId)
-    .select(["type", "stateCode"])
+async function landNeeds(trx: Trx, offerId: string) {
+  const offer = await trx
+    .selectFrom("offer")
+    .innerJoin("property", "property.id", "offer.propertyId")
+    .where("offer.id", "=", offerId)
+    .select(["type", "stateCode", "liveCheckAsked"])
     .executeTakeFirstOrThrow();
-  if (!LAND.has(property.type)) return null;
-  return (await rulesFor(trx, property.stateCode))?.rules.landChecks ?? "both";
+  const set = await rulesFor(trx, offer.stateCode);
+  return { needs: liveChecksNeeded(offer, set?.rules.landChecks), asked: offer.liveCheckAsked };
 }
 
 const holds = (check: { result: string; expiresAt: Date | null }, days = 0) =>
   check.result === "passed" && (!check.expiresAt || check.expiresAt.getTime() > Date.now() + days * 86_400_000);
 
 /** Whether the seller may offer times for this check now. */
-async function mayBook(trx: Trx, offerId: string, kind: Kind, needs: Awaited<ReturnType<typeof landNeeds>>) {
+async function mayBook(trx: Trx, offerId: string, kind: Kind, needs: Awaited<ReturnType<typeof landNeeds>>["needs"]) {
   if (!needs) return kind === "visit";
   const passed = await checksOf(trx, kind, "offerId", offerId);
   if (passed.some((check) => !check.cancelledAt && holds(check, settings.checkReminderDays))) return false;
@@ -85,7 +87,7 @@ export async function appointments(app: FastifyInstance) {
       const saved = await change(request, async (trx, person) => {
         const offer = await ownOffer(trx, person, id);
         if (!(OPEN as readonly string[]).includes(offer.status)) throw new AppError("WRONG_STEP");
-        if (!(await mayBook(trx, id, kind, await landNeeds(trx, offer.propertyId)))) throw new AppError("WRONG_STEP");
+        if (!(await mayBook(trx, id, kind, (await landNeeds(trx, id)).needs))) throw new AppError("WRONG_STEP");
         // Until one is accepted, the earliest time is what staff sort and see.
         const set = { proposedTimes: times, scheduledAt: first, acceptedAt: null };
         const answer = (checkId: string) => ({ id: checkId, at: first.toISOString(), times });
@@ -159,7 +161,7 @@ export async function appointments(app: FastifyInstance) {
     const person = signedIn(request);
     return asAccount(db, person.id, async (trx) => {
       const offer = await ownOffer(trx, person, id);
-      const needs = await landNeeds(trx, offer.propertyId);
+      const { needs, asked } = await landNeeds(trx, id);
       const open = (OPEN as readonly string[]).includes(offer.status);
       const items = [];
       for (const kind of ["video", "visit"] as const) {
@@ -170,6 +172,8 @@ export async function appointments(app: FastifyInstance) {
       }
       return {
         needs,
+        /** What the reviewer wants to see. */
+        asked: needs && asked,
         mayBook: {
           video: open && (await mayBook(trx, id, "video", needs)),
           visit: open && (await mayBook(trx, id, "visit", needs)),

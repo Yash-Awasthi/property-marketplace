@@ -73,8 +73,8 @@ export function authority(app: FastifyInstance) {
         throw new AppError("WRONG_STEP");
       }
       const expiresAt = body.result === "passed" ? endOfDay(body.expiresOn) : null;
-      if (body.result === "passed" && row.kind === "power_of_attorney" && !expiresAt) {
-        throw wrongEnd("needed", "Enter the day the power of attorney ends");
+      if (body.result === "passed" && (row.kind === "power_of_attorney" || row.kind === "lease") && !expiresAt) {
+        throw wrongEnd("needed", "Enter the day this paper ends");
       }
       await trx
         .updateTable("authority")

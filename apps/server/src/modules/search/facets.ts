@@ -1,6 +1,6 @@
 import { type Db, type RawBuilder, sql } from "../../db.ts";
 import { filtersOff, settings } from "../../settings.ts";
-import { and, CHOICES, FACETS, type Facet, type Filters, facetConditions } from "./filters.ts";
+import { and, CHOICES, FACETS, type Facet, type Filters, facetConditions, OF_PG, SEVERAL } from "./filters.ts";
 import { FACTS, rowConditions, rowCount } from "./rows.ts";
 
 /** Rows that are looked at once for all choices together. In a larger result the common choices are over the limit anyway. */
@@ -9,11 +9,12 @@ const SAMPLE = 20_000;
 /** Of offers, not of the property, so it cannot be counted from the columns. */
 const ALONE: Facet = "noBrokerage";
 
-export const offered = () => FACETS.filter((facet) => !filtersOff.has(facet));
+export const offered = (types: Filters["type"]) =>
+  FACETS.filter((facet) => !filtersOff.has(facet) && (types?.join() === "pg" || !OF_PG.includes(facet)));
 
 /** How the filter looks with only this choice. */
 const only = (facet: Facet, choice: string) =>
-  ({ [facet]: ["beds", "furnishing", "floor", "facing"].includes(facet) ? [choice] : choice }) as Partial<Filters>;
+  ({ [facet]: SEVERAL.includes(facet) ? [choice] : choice }) as Partial<Filters>;
 
 /**
  * How many results each choice would give, together with the filters of the other groups. Counting stops above what a
@@ -21,7 +22,9 @@ const only = (facet: Facet, choice: string) =>
  */
 export async function facetCounts(db: Db, input: Filters): Promise<Partial<Record<Facet, Record<string, number>>>> {
   const most = settings.searchMost + 1;
-  const all = offered().flatMap((facet) => CHOICES[facet].map((choice) => ({ facet, choice: choice as string })));
+  const all = offered(input.type).flatMap((facet) =>
+    CHOICES[facet].map((choice) => ({ facet, choice: choice as string })),
+  );
   const found: Partial<Record<Facet, Record<string, number>>> = {};
   const put = ({ facet, choice }: (typeof all)[number], count: number) => {
     found[facet] = { ...found[facet], [choice]: Math.min(count, most) };

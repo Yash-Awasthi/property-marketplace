@@ -19,7 +19,7 @@ import { checkedOwner } from "./claims.ts";
 import { setPrice } from "./lifecycle.ts";
 import { OPEN, ownOffer, paise } from "./shared.ts";
 
-type Kind = "title" | "owner_consent" | "power_of_attorney" | "rera_project";
+type Kind = "title" | "owner_consent" | "power_of_attorney" | "rera_project" | "lease";
 type Role = "owner" | "representative" | "broker" | "builder";
 
 /** What an owner agrees to: the range that they give, or a tenth around the price. It always holds the price itself. */
@@ -41,7 +41,7 @@ function rangeFor(price: number | null, lowest?: number, highest?: number) {
 const allowedPapers = (role: Role, type: string): Kind[] =>
   ({
     owner: ["title"],
-    representative: ["power_of_attorney", "title"],
+    representative: type === "pg" ? ["lease"] : ["power_of_attorney", "title"],
     broker: ["owner_consent"],
     builder: [type === "project" ? "rera_project" : "title"],
   })[role] as Kind[];
@@ -140,7 +140,7 @@ export async function authority(app: FastifyInstance) {
     const body = z
       .discriminatedUnion("kind", [
         z.object({
-          kind: z.enum(["title", "power_of_attorney", "rera_project"]),
+          kind: z.enum(["title", "power_of_attorney", "rera_project", "lease"]),
           documentId: z.uuid(),
           reference: z.string().trim().min(1).max(60).optional(),
           /** The seller owns it together with somebody. A reviewer compares the names on the paper. */

@@ -19,6 +19,8 @@ Status: draft 2, 24 December 2026. The schema is in [001_core.sql](../database/0
 | `campaign` | private | Adverts, off until fees are switched on |
 | `campaign_day` |  | Views, contacts and cost of an advert for each day |
 | `campaign_view` |  | Coded marks that count a visitor of an advert once a day. Deleted after two days |
+| `care_message` | private | What the person and customer care wrote about one question |
+| `care_request` | private | A question to customer care, or a call that an owner asked for, with its number, state and time |
 | `city_around` | public | The places outside a city that people of that city also mean, such as Birgaon for Raipur |
 | `comparison_item` | private | Properties a person compares |
 | `complaint` | private | Reports about anything, with their time limits, the group they belong to and the decision |
@@ -70,6 +72,7 @@ Status: draft 2, 24 December 2026. The schema is in [001_core.sql](../database/0
 | `payment` | private | Payments with their invoice number |
 | `payment_difference` |  | Differences between our payments and those of the payment company, and who explained them |
 | `payment_notice` | staff | Signed notices of the payment company, each used once |
+| `pg_room` | private | The kinds of room of a PG by sharing: price of a bed, deposit and free beds. The offer carries the lowest price with a free bed |
 | `phone_call` |  | Calls to ordinary phones through a lent number. No phone number is in it |
 | `place` | public | Schools, stations and other landmarks, with their source |
 | `place_import` | staff | Files of places that an administrator sent and another approved, and what they changed |

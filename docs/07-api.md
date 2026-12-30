@@ -58,6 +58,16 @@ Status: draft 3, 30 December 2026. The list in section 2 is compared with the co
 | GET `/uploads/import/{id}` | Signed in | How much of the archive has arrived |
 | PATCH `/uploads/import/{id}` | Signed in | Sends the next part of the archive |
 
+### Care
+
+| Request | Who | Purpose |
+| --- | --- | --- |
+| POST `/me/care/{number}/close` | Signed in, also restricted | Settled, or the call is no longer wanted |
+| POST `/me/care/{number}/messages` | Signed in, also restricted | Write more. An answered question is open again |
+| GET `/me/care/{number}` | Signed in | One own question with all that was written |
+| GET `/me/care` | Signed in | Own questions, whether a call may be asked for, and the hours for it |
+| POST `/me/care` | Signed in, also restricted | Ask in writing. An owner may ask for a call at a time instead, one open request at a time |
+
 ### Commerce
 
 | Request | Who | Purpose |
@@ -292,6 +302,7 @@ Status: draft 3, 30 December 2026. The list in section 2 is compared with the co
 | PATCH `/offers/{id}/property` | Signed in | Correct the property while no one else shares it, or propose the change |
 | POST `/offers/{id}/public-place` | Signed in | Say whether the exact place may be shown |
 | POST `/offers/{id}/reopen` | Signed in | Back to a draft after closing |
+| PUT `/offers/{id}/rooms` | Signed in | All kinds of room of a PG with price of a bed, deposit and free beds. No free bed hides the offer, a free one brings it back |
 | POST `/offers/{id}/site-visits/cancel` | Signed in, also restricted | Cancel the visit of staff |
 | POST `/offers/{id}/site-visits` | Signed in | Offer times for the visit of staff |
 | POST `/offers/{id}/submit` | Signed in | Send for checks |
@@ -434,6 +445,11 @@ Status: draft 3, 30 December 2026. The list in section 2 is compared with the co
 | POST `/staff/authority/{id}/decision` | Reviewer | Pass or refuse a right to sell. A power of attorney needs its last day, a title may have one |
 | POST `/staff/authority/{id}/revoke` | Reviewer | Withdraw a passed one |
 | GET `/staff/authority/{id}` | Reviewer | One right to sell with its papers |
+| POST `/staff/care/{id}/answer` | Support, Reviewer | Answer in writing, and close if nothing is left |
+| POST `/staff/care/{id}/called` | Support, Reviewer | Whether the owner was reached, with a note for staff |
+| POST `/staff/care/{id}/number` | Support, Reviewer | The number to call, only for the one who took the case. Each look is recorded |
+| POST `/staff/care/{id}/report` | Support, Reviewer | It is a complaint: move it to the reports with their deadline |
+| GET `/staff/care/{id}` | Support, Reviewer | One question with all that was written |
 | PUT `/staff/cities/{id}/around` | Admin | Sets the places that people of a city also mean |
 | GET `/staff/conversations/{id}/messages` | Reviewer | The part of a chat that a report is about, while the case is open |
 | POST `/staff/corrections/{id}/decision` | Reviewer | Apply or refuse a proposed correction |
@@ -452,6 +468,7 @@ Status: draft 3, 30 December 2026. The list in section 2 is compared with the co
 | GET `/staff/merges` | Reviewer | Joined properties |
 | POST `/staff/offers/{id}/action` | Reviewer | Pause, resume or remove an offer |
 | POST `/staff/offers/{id}/decision` | Reviewer | Decide one check of an offer, or remove it. A check needs the `mark` of its queue row, and an old mark is refused with `CHANGED` |
+| POST `/staff/offers/{id}/live-check` | Reviewer | Ask to see the land first, with a reason, where the state asks only when flagged |
 | POST `/staff/offers/{id}/own-property` | Reviewer | Give an offer a property of its own, with a second person |
 | GET `/staff/offers/{id}/summary` | Reviewer | Photos, place, price, checks and history of the seller, for one decision |
 | POST `/staff/offers/{id}/text` | Reviewer | Take or refuse the new description of a public listing |

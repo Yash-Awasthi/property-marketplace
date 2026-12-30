@@ -14,6 +14,7 @@ const PAGES = [
   "/prices",
   "/list",
   "/trust",
+  "/help",
   "/guides",
   "/tools",
   "/rera",

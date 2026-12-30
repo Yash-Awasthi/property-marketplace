@@ -51,6 +51,29 @@ export interface Listing {
   terms: Partial<ReturnType<typeof terms.parse>>;
 }
 
+/** A paying guest house is only to let, by its owner or by an operator with a lease. */
+async function refusePg(trx: Trx, propertyId: string, { intent, sellerRole, terms: given }: Listing) {
+  const { type } = await trx
+    .selectFrom("property")
+    .where("id", "=", propertyId)
+    .select("type")
+    .executeTakeFirstOrThrow();
+  if (type !== "pg") return;
+  const field =
+    intent !== "rent"
+      ? "intent"
+      : sellerRole !== "owner" && sellerRole !== "representative"
+        ? "sellerRole"
+        : given.pricePaise || given.depositPaise
+          ? "terms.pricePaise"
+          : null;
+  if (!field) return;
+  throw new AppError("BAD_REQUEST", {
+    fields: { [field]: "A paying guest house is to let, by its owner or operator, with a price for each kind of room" },
+    problems: { [field]: { code: "wrong_choice" } },
+  });
+}
+
 /** Saves the draft, on the property its facts describe or on the one that was chosen. */
 export async function saveOffer(trx: Trx, person: Person, yes: ReturnType<typeof agreed>, listing: Listing) {
   const { property, intent, sellerRole, different } = listing;
@@ -59,6 +82,7 @@ export async function saveOffer(trx: Trx, person: Person, yes: ReturnType<typeof
   if (property) target = await joinOrCreate(trx, person, property, different);
   else if (!(await mayJoin(trx, person, listing.propertyId!))) throw new AppError("NOT_FOUND");
   else if (listing.projectId) await checkProject(trx, listing.propertyId!, listing.projectId);
+  await refusePg(trx, target.propertyId, listing);
   // An order about a removed offer of this seller holds against a new one for the same place too.
   const removed = await trx
     .selectFrom("offer")

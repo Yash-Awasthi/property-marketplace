@@ -4,7 +4,8 @@ import { VerifiedSeller } from "@/components/verified-seller";
 import { answerTime } from "@/lib/answer-time";
 import { day } from "@/lib/format";
 import type { Language } from "@/lib/site";
-import { checkLimit, checkName, pick, roleName } from "@/lib/text";
+import { checkLimit, checkName, pick, roleFor } from "@/lib/text";
+import { Beds } from "./beds";
 import { Costs } from "./costs";
 import styles from "./property.module.css";
 import type { PageData, ShownSeller } from "./shown";
@@ -56,7 +57,7 @@ export function SellerRow({ seller, lang, property, contact }: Props) {
           {seller.proven ? (
             <strong>{t("Owner, papers checked", "मालिक, कागज़ जाँचे गए")}</strong>
           ) : (
-            roleName(lang, seller.role)
+            roleFor(lang, seller.role, property.type)
           )}
           , {rent ? t("for rent", "किराए के लिए") : t("for sale", "बिक्री के लिए")}
           {seller.reviews &&
@@ -68,7 +69,11 @@ export function SellerRow({ seller, lang, property, contact }: Props) {
         </p>
         {typeof seller.answerMinutes === "number" && <p>{answerTime(seller.answerMinutes, lang)}</p>}
       </div>
-      <Costs seller={seller} lang={lang} property={property} />
+      {property.type === "pg" ? (
+        <Beds seller={seller} lang={lang} />
+      ) : (
+        <Costs seller={seller} lang={lang} property={property} />
+      )}
       <div className={styles.badges}>
         {seller.verified && <VerifiedSeller lang={lang} deals={seller.deals ?? 3} />}
         {badges.map((badge) => (

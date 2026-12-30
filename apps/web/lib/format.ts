@@ -20,8 +20,10 @@ export function money(paise: number, lang: Language, exact = false): string {
   return `₹${rounded.toLocaleString("en-IN")} ${unit}`;
 }
 
-export function priceRange(low: number, high: number, lang: Language, rent = false): string {
-  const month = rent ? (lang === "hi" ? " प्रति माह" : " a month") : "";
+/** `rent`: for a month, or for a bed and a month. */
+export function priceRange(low: number, high: number, lang: Language, rent: boolean | "bed" = false): string {
+  const each = rent === "bed" ? [" a bed", " प्रति बेड"] : rent ? [" a month", " प्रति माह"] : ["", ""];
+  const month = each[lang === "hi" ? 1 : 0];
   const dash = lang === "hi" ? " से " : " to ";
   return `${low === high ? money(low, lang) : `${money(low, lang)}${dash}${money(high, lang)}`}${month}`;
 }
@@ -38,13 +40,13 @@ export function area(sqft: number, lang: Language, land = false): string {
 export const sizeOf = (property: { type: string; areaSqft: number }, lang: Language) =>
   area(property.areaSqft, lang, property.type === "farmland");
 
-/** What is asked for one property. A project has only the price it starts at. */
+/** What is asked for one property. A project has only the price it starts at, and a PG that of its cheapest bed. */
 export const askedPrice = (type: string, low: number, high: number, lang: Language, rent = false) =>
   type === "project"
     ? lang === "hi"
       ? `${money(low, lang)} से शुरू`
       : `From ${money(low, lang)}`
-    : priceRange(low, high, lang, rent);
+    : priceRange(low, high, lang, type === "pg" ? "bed" : rent);
 
 const date = (value: string | Date, lang: Language, options: Intl.DateTimeFormatOptions) =>
   new Intl.DateTimeFormat(LOCALE[lang], { timeZone: ZONE, ...options }).format(new Date(value));

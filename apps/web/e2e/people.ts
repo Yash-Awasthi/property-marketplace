@@ -93,9 +93,15 @@ export async function newPerson(browser: Browser, role: string, options?: Parame
   return { page, phone: number, name } satisfies Person;
 }
 
-export type Kind = "house" | "flat" | "plot" | "project";
+export type Kind = "house" | "flat" | "plot" | "project" | "pg";
 
-const TYPE: Record<Kind, string> = { house: "मकान", flat: "फ़्लैट", plot: "प्लॉट", project: "प्रोजेक्ट" };
+const TYPE: Record<Kind, string> = {
+  house: "मकान",
+  flat: "फ़्लैट",
+  plot: "प्लॉट",
+  project: "प्रोजेक्ट",
+  pg: "पीजी या हॉस्टल",
+};
 const between = (low: number, high: number) => String(low + Math.floor(Math.random() * (high - low)));
 
 /** The corners of a plot, put under the pin while the map is moved with its keys. Gives the size in square feet. */
@@ -146,6 +152,11 @@ export async function list(page: Page, kind: Kind, role: string, intent: "sale" 
     await page.getByLabel("सड़क या गली").fill("नहर रोड");
     await area.fill(between(800, 4800));
     await page.getByLabel("बेडरूम").fill("3");
+  } else if (kind === "pg") {
+    await page.getByLabel("पीजी का नाम, यदि हो").fill(`सागर पीजी ${number}`);
+    await page.getByLabel("मकान या इमारत नंबर").fill(number);
+    await page.getByLabel("सड़क या गली").fill("नहर रोड");
+    await page.getByLabel("पूरे घर का क्षेत्रफल").fill(between(1200, 4800));
   } else if (kind === "flat") {
     await page.getByLabel("इमारत या प्रोजेक्ट").fill(`सागर भवन ${number}`);
     await page.getByLabel("फ़्लैट या यूनिट नंबर").fill(between(101, 999));

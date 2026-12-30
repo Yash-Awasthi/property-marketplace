@@ -40,6 +40,8 @@ export interface Summary {
   upheld: number;
   deals: number;
   signals: string[];
+  liveCheckAsked: string | null;
+  mayAskCheck: boolean;
   checks: { kind: string; result: string; reason: string | null; mark: string | null }[];
   media: { id: string; kind: string; variants: Variant[]; altered: boolean; label: string | null }[];
 }
@@ -82,6 +84,7 @@ export function ListingFacts({ lang, data }: { lang: Language; data: Summary }) 
               `${data.earlierPublic} प्रस्ताव सार्वजनिक, ${data.earlierRemoved} हटाए गए, ${data.upheld} शिकायतें सही, ${data.deals} सौदे पुष्ट`,
             ),
           ],
+          [t("Live check asked for", "लाइव जाँच माँगी गई"), data.liveCheckAsked],
           [t("Unusual behaviour", "असामान्य व्यवहार"), data.signals.map((kind) => signalName(lang, kind)).join(", ")],
         ]}
       />
@@ -156,6 +159,17 @@ export function ListingRow({ lang, row, done }: { lang: Language; row: Row; done
           { ...refuse!, label: t("Refuse", "मना करें"), body: { ...refuse!.body, ...body } },
         ]}
       />
+      {data.mayAskCheck && (
+        <details>
+          <summary>{t("Ask to see the land first", "पहले ज़मीन देखने के लिए कहें")}</summary>
+          <Decide
+            lang={lang}
+            path={`/staff/offers/${row.offerId}/live-check`}
+            done={done}
+            choices={[{ label: t("Ask for a video call or a visit", "वीडियो कॉल या विज़िट माँगें"), body: {} }]}
+          />
+        </details>
+      )}
     </>
   );
 }

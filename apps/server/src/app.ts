@@ -1,6 +1,7 @@
 import type { Db } from "./db.ts";
 import { buildHttp } from "./http.ts";
 import { bulkImport } from "./modules/bulk-import.ts";
+import { care } from "./modules/care.ts";
 import { commerce } from "./modules/commerce.ts";
 import { conversations } from "./modules/conversations.ts";
 import { duties } from "./modules/duties.ts";
@@ -36,6 +37,7 @@ const MODULES = [
   liveSocket,
   trust,
   staffModule,
+  care,
   duties,
   commerce,
   projects,

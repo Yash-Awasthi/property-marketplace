@@ -503,6 +503,32 @@ const QUEUES: Record<string, Queue> = {
           keyOf("campaign.id").as("key"),
         ]),
   },
+  care: {
+    roles: ["support", "reviewer"],
+    // A call waits for its time, a question from when it was last written to.
+    planned: true,
+    rows: (trx) =>
+      trx
+        .selectFrom("careRequest")
+        .innerJoin("account", "account.id", "careRequest.accountId")
+        .where("careRequest.state", "=", "open")
+        .select([
+          "careRequest.id",
+          "careRequest.number",
+          "careRequest.kind",
+          "careRequest.topic",
+          "careRequest.subject",
+          "careRequest.offerId",
+          "careRequest.accountId",
+          "careRequest.callAt",
+          "careRequest.createdAt as since",
+          "account.displayName as name",
+          "careRequest.id as caseId",
+          first.as("rank"),
+          sql<Date>`coalesce(care_request.call_at, care_request.updated_at)`.as("due"),
+          keyOf("care_request.id").as("key"),
+        ]),
+  },
   "place-reviews": {
     roles: ["reviewer"],
     rows: (trx) =>

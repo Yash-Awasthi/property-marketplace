@@ -21,5 +21,6 @@ export const TYPES = {
   plot: ["Plot", "प्लॉट"],
   farmland: ["Farmland", "खेती की ज़मीन"],
   project: ["Project", "प्रोजेक्ट"],
+  pg: ["PG or hostel", "पीजी या हॉस्टल"],
 } as const satisfies Record<string, Pair>;
 export const typeName = label(TYPES);

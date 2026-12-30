@@ -44,6 +44,9 @@ const HELD = [
   "since",
   "seen",
   "noBrokerage",
+  "sharing",
+  "meals",
+  "forWhom",
   "words",
   "box",
   "shape",
@@ -57,7 +60,10 @@ const HELD = [
   "fromWords",
 ] as const;
 /** Several ticks of one group arrive as several values. */
-const MANY = ["beds", "furnishing", "floor", "facing"];
+const MANY = ["beds", "furnishing", "floor", "facing", "sharing", "forWhom"];
+/** The further filters that mean something for a PG, and those that only a PG has. */
+const PG_FILTERS = ["sharing", "meals", "forWhom", "furnishing", "since", "seen"];
+const ONLY_PG = ["sharing", "meals", "forWhom"];
 /** These say how the page looks or which saved search it came from. The search itself does not know them. */
 /** `from` and `fromWords`: the search by name that a search by distance came from. */
 const PAGE_ONLY = ["view", "at", "saved", "from", "fromWords", "city"];
@@ -103,6 +109,11 @@ async function read(raw: Raw, lang: Language, get: Get, kept: string | undefined
   for (const key of HELD) if (one(key)) chosen[key] = one(key).slice(0, 4000);
   for (const key of MANY) if (Array.isArray(raw[key])) chosen[key] = [...new Set(raw[key])].join(",").slice(0, 200);
   if (chosen.type === "any") delete chosen.type;
+  // A bed is only ever to let.
+  if (chosen.type === "pg") {
+    chosen.intent = "rent";
+    delete chosen.bedrooms;
+  } else for (const key of ONLY_PG) delete chosen[key];
 
   const typed = one("place").slice(0, 200);
   const ids = chosen.locality?.split(",").slice(0, 5) ?? [];
@@ -337,6 +348,9 @@ export async function searchOf(raw: Raw, lang: Language, get: Get, kept?: string
     since: t("Offered since", "कब से सूची में"),
     seen: t("Checks", "जाँच"),
     noBrokerage: t("Brokerage", "ब्रोकरेज"),
+    sharing: t("People in a room", "एक कमरे में लोग"),
+    meals: t("Meals", "खाना"),
+    forWhom: t("For", "किसके लिए"),
     words: t("Words", "शब्द"),
     box: t("Map area", "नक्शे का हिस्सा"),
     shape: t("Drawn area", "बनाया हुआ हिस्सा"),
@@ -351,7 +365,7 @@ export async function searchOf(raw: Raw, lang: Language, get: Get, kept?: string
     locality: filterNames.locality!,
     after: t("Page number", "पेज संख्या"),
     ...Object.fromEntries(
-      MANY.concat("bathrooms", "age", "parking", "stage", "since", "seen", "noBrokerage").map((key) => [
+      MANY.concat("bathrooms", "age", "parking", "stage", "since", "seen", "noBrokerage", "meals").map((key) => [
         key,
         filterNames[key]!,
       ]),
@@ -367,7 +381,22 @@ export async function searchOf(raw: Raw, lang: Language, get: Get, kept?: string
     ["area_high", t("Largest area first", "सबसे बड़ा क्षेत्रफल पहले")],
   ];
   const orMore = (count: string) => t(`${count} or more`, `${count} या अधिक`);
-  const facets: { name: string; many: boolean; choices: [string, string][] }[] = [
+  const every: { name: string; many: boolean; choices: [string, string][] }[] = [
+    {
+      name: "sharing",
+      many: true,
+      choices: [
+        ["1", t("Single", "एक")],
+        ["2", t("Two", "दो")],
+        ["3", t("Three or more", "तीन या ज़्यादा")],
+      ],
+    },
+    { name: "meals", many: false, choices: [["1", t("Meals included", "खाना शामिल")]] },
+    {
+      name: "forWhom",
+      many: true,
+      choices: ["women", "men", "everyone"].map((whom) => [whom, factValue(lang, whom)]),
+    },
     {
       name: "beds",
       many: true,
@@ -428,6 +457,8 @@ export async function searchOf(raw: Raw, lang: Language, get: Get, kept?: string
       choices: [["1", t("No brokerage, says the seller", "विक्रेता के अनुसार ब्रोकरेज नहीं")]],
     },
   ];
+  const pg = chosen.type === "pg";
+  const facets = every.filter(({ name }) => (pg ? PG_FILTERS.includes(name) : !ONLY_PG.includes(name)));
   const chips = Object.keys(filterNames)
     .filter((key) => chosen[key] && !(key === "around" && chosen[key] !== "1"))
     .map((key) => {

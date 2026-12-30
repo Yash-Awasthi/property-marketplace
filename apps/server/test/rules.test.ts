@@ -128,9 +128,10 @@ test("a limit set by law is shown as the rule set has it", () => {
 });
 
 test("an older rule set gets the first values of the newer fields", () => {
-  const { landChecks, boundaryNeeded, officialLinks, registrationFormat, ...older } = chhattisgarh;
+  const { landChecks, brokerWithoutRera, boundaryNeeded, officialLinks, registrationFormat, ...older } = chhattisgarh;
   expect(stateRules.parse(older)).toMatchObject({
     landChecks: "both",
+    brokerWithoutRera: [],
     boundaryNeeded: [],
     officialLinks: [],
     registrationFormat: { agent: null, project: null },

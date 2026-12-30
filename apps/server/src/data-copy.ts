@@ -98,6 +98,16 @@ export const DOWNLOAD: Record<keyof DB, Part> = {
     "विज्ञापन के व्यू एक बार गिनने के कोड वाले निशान। ये दो दिन बाद मिट जाते हैं।",
   ),
   comparisonItem: give("comparison", "r.slot, r.property_id", account),
+  careRequest: give(
+    "careRequests",
+    "r.id, r.number, r.kind, r.topic, r.subject, r.offer_id, r.state, r.call_at, r.created_at, r.updated_at",
+    own("account_id"),
+  ),
+  careMessage: give(
+    "careMessages",
+    "r.request_id, r.from_staff, r.body, r.created_at",
+    (me) => sql`r.request_id in (select id from care_request where account_id = ${me})`,
+  ),
   complaint: give(
     "complaints",
     "r.id, r.number, r.category, r.subject_type, r.subject_id, r.description, r.created_at, r.acknowledged_at, r.resolved_at, r.outcome",
@@ -266,6 +276,7 @@ export const DOWNLOAD: Record<keyof DB, Part> = {
     ofMyOffer,
   ),
   projectRegistration: give("projectRegistrations", "r.offer_id, r.number, r.covers, r.ends_on", ofMyOffer),
+  pgRoom: give("pgRooms", "r.offer_id, r.sharing, r.price_paise, r.deposit_paise, r.free_beds", ofMyOffer),
   projectUnitType: give(
     "unitTypes",
     `r.offer_id, r.name, r.bedrooms, r.carpet_sqft, r.built_up_sqft, r.price_paise, r.price_on, r.units_total,

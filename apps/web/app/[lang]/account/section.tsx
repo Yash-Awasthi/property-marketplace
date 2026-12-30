@@ -35,6 +35,10 @@ const PARTS: Record<string, { view: Part; one?: Part }> = {
     view: dynamic(() => import("./sections/reports").then((m) => m.Reports)),
     one: dynamic(() => import("./sections/reports").then((m) => m.OneReport)),
   },
+  care: {
+    view: dynamic(() => import("./sections/care").then((m) => m.Care)),
+    one: dynamic(() => import("./sections/care").then((m) => m.OneQuestion)),
+  },
   experts: { view: dynamic(() => import("./sections/experts").then((m) => m.Experts)) },
   payments: { view: dynamic(() => import("./sections/payments").then((m) => m.Payments)) },
   office: { view: dynamic(() => import("./sections/team").then((m) => m.Team)) },

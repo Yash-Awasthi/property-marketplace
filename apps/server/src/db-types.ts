@@ -46,7 +46,7 @@ export type Point = {
 
 export type PropertyStatus = "frozen" | "merged" | "open";
 
-export type PropertyType = "building" | "commercial_unit" | "farmland" | "flat" | "home" | "plot" | "project";
+export type PropertyType = "building" | "commercial_unit" | "farmland" | "flat" | "home" | "pg" | "plot" | "project";
 
 export type RoleName = "admin" | "broker" | "builder" | "member" | "reviewer" | "support";
 
@@ -205,6 +205,30 @@ export interface CampaignView {
   campaignId: string;
   day: Generated<string>;
   visitor: Buffer;
+}
+
+export interface CareMessage {
+  authorId: string | null;
+  body: string;
+  createdAt: Generated<Timestamp>;
+  fromStaff: boolean;
+  id: Generated<string>;
+  requestId: string;
+}
+
+export interface CareRequest {
+  accountId: string;
+  callAt: Timestamp | null;
+  calledBy: string | null;
+  createdAt: Generated<Timestamp>;
+  id: Generated<string>;
+  kind: string;
+  number: Generated<number>;
+  offerId: string | null;
+  state: Generated<string>;
+  subject: string;
+  topic: string;
+  updatedAt: Generated<Timestamp>;
 }
 
 export interface CityAround {
@@ -731,6 +755,10 @@ export interface Offer {
   description: Generated<string>;
   id: Generated<string>;
   intent: OfferIntent;
+  /**
+   * What the reviewer wants to see. Empty when nobody asked.
+   */
+  liveCheckAsked: string | null;
   lockInMonths: number | null;
   maintenancePaise: number | null;
   noticePeriodDays: number | null;
@@ -956,6 +984,21 @@ export interface PaymentNotice {
   processedAt: Timestamp | null;
   providerEventId: string;
   receivedAt: Generated<Timestamp>;
+}
+
+export interface PgRoom {
+  depositPaise: number;
+  freeBeds: number;
+  offerId: string;
+  /**
+   * For one bed and one month
+   */
+  pricePaise: number;
+  /**
+   * People in one room
+   */
+  sharing: number;
+  updatedAt: Generated<Timestamp>;
 }
 
 export interface PhoneCall {
@@ -1632,6 +1675,8 @@ export interface DB {
   campaign: Campaign;
   campaignDay: CampaignDay;
   campaignView: CampaignView;
+  careMessage: CareMessage;
+  careRequest: CareRequest;
   cityAround: CityAround;
   comparisonItem: ComparisonItem;
   complaint: Complaint;
@@ -1683,6 +1728,7 @@ export interface DB {
   payment: Payment;
   paymentDifference: PaymentDifference;
   paymentNotice: PaymentNotice;
+  pgRoom: PgRoom;
   phoneCall: PhoneCall;
   place: Place;
   placeImport: PlaceImport;

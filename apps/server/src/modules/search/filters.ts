@@ -72,7 +72,10 @@ const place = z.string().transform((value, ctx): Point => {
   return point as Point;
 });
 
-/** The choices of each filter, in the order they are shown. Never religion, caste, food or who may live there. */
+/**
+ * The choices of each filter, in the order they are shown. Never religion, caste, food or who may live there. A
+ * paying guest house for women or for men is the one exception, and it waits behind a switch.
+ */
 export const CHOICES = {
   beds: ["1", "2", "3", "4", "5"],
   bathrooms: ["1", "2", "3", "4"],
@@ -85,7 +88,14 @@ export const CHOICES = {
   since: ["1", "7", "30"],
   seen: ["1"],
   noBrokerage: ["1"],
+  sharing: ["1", "2", "3"],
+  meals: ["1"],
+  forWhom: ["women", "men", "everyone"],
 } as const;
+/** Of paying guest houses only. */
+export const OF_PG: Facet[] = ["sharing", "meals", "forWhom"];
+/** The filters that take several choices. */
+export const SEVERAL: Facet[] = ["beds", "furnishing", "floor", "facing", "sharing", "forWhom"];
 export type Facet = keyof typeof CHOICES;
 export const FACETS = Object.keys(CHOICES) as Facet[];
 
@@ -118,6 +128,10 @@ export const filters = z.strictObject({
   /** Our own staff saw the place, or a live video of it. */
   seen: z.enum(CHOICES.seen).optional(),
   noBrokerage: z.enum(CHOICES.noBrokerage).optional(),
+  /** People in one room, with a free bed. The last one means so many or more. */
+  sharing: list(z.enum(CHOICES.sharing)).optional(),
+  meals: z.enum(CHOICES.meals).optional(),
+  forWhom: list(z.enum(CHOICES.forWhom)).optional(),
   /** Every word must be among the names of the property: address, project, places and builders. */
   words: z.string().trim().max(200).optional(),
   box: box.optional(),
@@ -204,6 +218,9 @@ export function facetConditions(input: Partial<Filters>, seen: Seen): Partial<Re
   any("furnishing", "furnishing", input.furnishing);
   any("floor", "floor", input.floor);
   any("facing", "facing", input.facing);
+  any("sharing", "share", input.sharing);
+  any("forWhom", "for", input.forWhom);
+  if (input.meals) found.meals = sql`${seen.marks} @> '{meals}'::text[]`;
   if (input.bathrooms) any("bathrooms", "bath", [input.bathrooms]);
   if (input.parking) found.parking = sql`${seen.marks} @> '{parking}'::text[]`;
   if (input.seen) found.seen = seen.byStaff;
@@ -226,15 +243,22 @@ export function reach([lng, lat]: Point, kilometres: number) {
   return { lng, lat, reachLat, reachLng: reachLat / Math.cos((lat * Math.PI) / 180) };
 }
 
-/** For a query over `source()`. */
-export function conditions(input: Partial<Filters> & { intent: Filters["intent"] }): RawBuilder<unknown>[] {
+/** A bed is not a home: without a chosen type, paying guest houses do not stand among flats. */
+export const chosenType = (types: Filters["type"], column: RawBuilder<unknown>) =>
+  types?.length ? sql`${column} = any(${types}::property_type[])` : sql`${column} <> 'pg'`;
+
+/** For a query over `source()`. `every`: of all types, for the prepared rows. */
+export function conditions(
+  input: Partial<Filters> & { intent: Filters["intent"] },
+  every = false,
+): RawBuilder<unknown>[] {
   const parts: RawBuilder<unknown>[] = [
     sql`o.status = 'live'`,
     sql`o.intent = ${input.intent}::offer_intent`,
     sql`p.status <> 'merged'`,
   ];
   const shown = sql`point(seen.longitude, seen.latitude)`;
-  if (input.type?.length) parts.push(sql`p.type = any(${input.type}::property_type[])`);
+  if (!every) parts.push(chosenType(input.type, sql`p.type`));
   if (input.locality?.length) {
     const wanted = insideAny(chosenPlaces(input.locality, input.around));
     parts.push(sql`(p.locality_id in ${wanted} or p.area_id in ${wanted})`);
@@ -249,7 +273,7 @@ export function conditions(input: Partial<Filters> & { intent: Filters["intent"]
   parts.push(
     ...Object.values(
       facetConditions(input, {
-        marks: sql`property_marks(p.bedrooms, p.details)`,
+        marks: sql`(property_marks(p.bedrooms, p.details) || room_marks(p.id))`,
         type: sql`p.type`,
         builtYear: sql`(p.details ->> 'builtYear')::int`,
         readyBy: sql`(p.details ->> 'readyBy')::date`,

@@ -44,7 +44,7 @@ Send:
 - `intent` (required): "sale" or "rent"
 - `sellerRole` (required): "broker" or "builder"
 - `property`: object
-  - `type` (required): "home" or "flat" or "building" or "commercial_unit" or "plot" or "farmland" or "project"
+  - `type` (required): "home" or "flat" or "building" or "commercial_unit" or "plot" or "farmland" or "project" or "pg"
   - `localityId` (required): string
   - `typedAddress` (required): string
   - `pinCode` (required): string
@@ -84,6 +84,12 @@ Send:
     - `lifts`: integer
     - `fireApproval`: boolean
     - `fitOut`: "bare_shell" or "warm_shell" or "fitted"
+    - `meals`: "none" or "breakfast" or "two" or "three"
+    - `laundry`: boolean
+    - `cleaning`: boolean
+    - `internet`: boolean
+    - `closesAt`: string
+    - `forWhom`: "women" or "men" or "everyone"
     - `formerUse`: "shop" or "office" or "food" or "clinic" or "school" or "storage" or "workshop" or "never_used"
   - `identity` (required): object
     - `ulpin`: string
