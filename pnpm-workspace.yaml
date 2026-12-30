@@ -22,3 +22,5 @@ overrides:
   # svgo asks for older ones with known weaknesses. Goes when svgo asks for these itself.
   svgo>css-select: ^7.0.0
   svgo>css-what: ^8.1.0
+  # The same for glob, until @fastify/static asks for it itself.
+  "@fastify/static>glob": ^15.0.5
