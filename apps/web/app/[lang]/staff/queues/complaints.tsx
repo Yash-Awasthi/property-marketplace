@@ -16,14 +16,18 @@ import { PlaceReviewCase } from "./place-reviews";
 // biome-ignore lint/suspicious/noExplicitAny: every queue has its own columns, read only in its own row
 export type Row = any;
 
-export const Facts = ({ rows }: { rows: [string, ReactNode][] }) => (
+/** A list as a value stands on lines of its own. */
+export const Facts = ({ rows }: { rows: [string, ReactNode | string[]][] }) => (
   <dl className={ui.facts}>
     {rows
-      .filter(([, value]) => value !== null && value !== undefined && value !== "")
+      .filter(
+        ([, value]) =>
+          value !== null && value !== undefined && value !== "" && !(Array.isArray(value) && value.length === 0),
+      )
       .map(([key, value]) => (
         <div key={key}>
           <dt>{key}</dt>
-          <dd>{value}</dd>
+          <dd>{Array.isArray(value) ? value.map((line) => <div key={String(line)}>{line}</div>) : value}</dd>
         </div>
       ))}
   </dl>

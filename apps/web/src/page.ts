@@ -153,6 +153,20 @@ addLooks();
 // The large map turns the pages of its list without loading this one again.
 document.addEventListener("new-cards", addLooks);
 
+document.addEventListener("click", async (event) => {
+  const button = (event.target as Element).closest?.<HTMLButtonElement>("[data-sign-out]");
+  if (!button) return;
+  button.disabled = true;
+  try {
+    const { signOut } = await import("@/lib/push");
+    await signOut();
+    location.assign(`/${lang}`);
+  } catch {
+    button.disabled = false;
+    button.lastChild!.textContent = t("Not signed out. Try again.", "साइन आउट नहीं हुआ। फिर कोशिश करें।");
+  }
+});
+
 if (document.querySelector("[data-show]")) void import("./adverts");
 
 /** Pages are the same for everyone, so the browser finds out who is looking. */

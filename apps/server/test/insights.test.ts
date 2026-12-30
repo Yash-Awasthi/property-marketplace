@@ -72,6 +72,21 @@ test("a place with two properties has a price too, and says that there are two",
   expect(await item(few.id)).toMatchObject({ records: 2, low: 12_500, middle: 15_000, high: 17_500 });
 });
 
+test("prices keep to one district", async () => {
+  const { rows } = await t.owner.query(
+    `insert into locality (official_code, kind, state_code, district, name_en, latitude, longitude, radius_km, search_keys)
+     values ('d-1', 'district', 'CG', 'Raipur', 'Raipur District', 21.8, 82.2, 40, 'raipur'),
+            ('d-2', 'district', 'CG', 'Korba', 'Korba District', 22.3, 82.7, 40, 'korba') returning id`,
+  );
+  const inside = async (id: string) => viewer.get(`/prices?intent=sale&type=home&district=${id}`);
+  const ids = (await inside(rows[0].id)).body.items.map(({ id }: { id: string }) => id);
+  expect(ids).toEqual(expect.arrayContaining([full.id, few.id]));
+  expect((await inside(rows[1].id)).body.items).toEqual([]);
+  // A place that is no district, and an address that is no id.
+  expect((await inside(full.id)).status).toBe(404);
+  expect((await inside("raipur")).status).toBe(400);
+});
+
 test("an estimate multiplies the same rates by the area", async () => {
   const { body } = await viewer.get(`/estimate?locality=${full.id}&type=home&intent=sale&area=500`);
   expect(body).toEqual({

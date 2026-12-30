@@ -39,12 +39,12 @@ export function AuthorityRow({ lang, row, done }: { lang: Language; row: Row; do
       <h2>{checkName(lang, row.kind)}</h2>
       <Facts
         rows={[
-          [t("Seller", "विक्रेता"), `${row.seller}, ${roleName(lang, row.sellerRole)}`],
+          [t("Seller", "विक्रेता"), [row.seller, roleName(lang, row.sellerRole)]],
           [t("Address", "पता"), row.typedAddress],
           [t("Khasra", "खसरा"), row.details?.identity?.khasra],
           [t("Registration number", "पंजीकरण संख्या"), row.reference],
           [t("Note", "टिप्पणी"), row.note && reasonText(lang, row.note)],
-          [t("Proven owners", "सिद्ध मालिक"), owners.join(", ")],
+          [t("Proven owners", "सिद्ध मालिक"), owners],
         ]}
       />
       <Paper key={row.documentId} lang={lang} id={row.documentId} refused={done} />

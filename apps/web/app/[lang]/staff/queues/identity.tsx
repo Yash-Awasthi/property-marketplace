@@ -60,7 +60,7 @@ export function IdentityRow({ lang, row, myId, done }: { lang: Language; row: Ro
         rows={[
           [t("Name on the account", "खाते का नाम"), row.name],
           [t("Number given", "दिया गया नंबर"), row.reference],
-          [t("Why a person checks", "व्यक्ति क्यों जाँचे"), why.join(". ")],
+          [t("Why a person checks", "व्यक्ति क्यों जाँचे"), why],
           [
             t("In the register", "रजिस्टर में"),
             register &&
@@ -68,9 +68,7 @@ export function IdentityRow({ lang, row, myId, done }: { lang: Language; row: Ro
                 register.found ? (register.holder ?? t("Found", "मिला")) : t("Not found", "नहीं मिला"),
                 register.validTo && `${t("valid until", "मान्य तब तक")} ${day(register.validTo, lang)}`,
                 `${t("seen", "देखा गया")} ${day(register.lookedAt, lang)}`,
-              ]
-                .filter(Boolean)
-                .join(", "),
+              ].filter((line) => line !== undefined && line !== null && line !== ""),
           ],
         ]}
       />

@@ -17,7 +17,7 @@ export function BusinessRow({ lang, row, done }: { lang: Language; row: Row; don
       <Facts
         rows={[
           [t("Kind", "प्रकार"), businessKind(lang, row.category)],
-          [t("Person", "व्यक्ति"), `${row.person}, ${row.accountId}`],
+          [t("Person", "व्यक्ति"), [row.person, row.accountId]],
           [t("What they offer", "क्या देते हैं"), row.about],
           [
             t("Website", "वेबसाइट"),

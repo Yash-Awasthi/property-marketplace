@@ -138,14 +138,14 @@ export function SignalRow({ lang, row, done }: { lang: Language; row: Row; done:
       <h2>{signalName(lang, row.kind)}</h2>
       <Facts
         rows={[
-          [t("Person", "व्यक्ति"), `${row.name}, ${row.accountId}`],
+          [t("Person", "व्यक्ति"), [row.name, row.accountId]],
           [t("Price", "कीमत"), row.details.pricePaise && money(row.details.pricePaise, lang)],
           [t("Approved price", "मंज़ूर कीमत"), row.details.fromPaise && money(row.details.fromPaise, lang)],
           [t("Usual price", "सामान्य कीमत"), row.details.usualPaise && money(row.details.usualPaise, lang)],
           [t("Chats in a day", "एक दिन में बातचीत"), row.details.chats],
           [t("Messages kept back", "रोके गए संदेश"), row.details.messages],
-          [t("Other accounts", "दूसरे खाते"), row.details.others?.join(", ")],
-          [t("In common", "क्या एक जैसा है"), row.details.reasons?.map((why: string) => reasonName(lang, why)).join(", ")],
+          [t("Other accounts", "दूसरे खाते"), row.details.others],
+          [t("In common", "क्या एक जैसा है"), row.details.reasons?.map((why: string) => reasonName(lang, why))],
           [t("Score, of 100", "अंक, 100 में से"), row.score],
         ]}
       />

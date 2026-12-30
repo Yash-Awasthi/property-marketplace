@@ -28,7 +28,7 @@ export function namesOf(path: string): string[] | null {
     [];
   if (id) return [`${kind === "properties" ? "property" : "place"}:${id.toLowerCase()}`];
   if (path === "/budgets") return ["budgets"];
-  return /^\/(home|projects|prices|place-steps)(\?|$)/.test(path) ? ["lists"] : null;
+  return /^\/(home|projects|prices|place-steps|districts)(\?|$)/.test(path) ? ["lists"] : null;
 }
 
 let alsoForget: ((gone: Set<string>) => void) | undefined;

@@ -459,7 +459,7 @@ function QueueRow({
         )}
         <Facts
           rows={[
-            [t("Business", "व्यवसाय"), row.business && `${row.business}, ${statusName(lang, row.businessState)}`],
+            [t("Business", "व्यवसाय"), row.business && [row.business, statusName(lang, row.businessState)]],
             [t("Advert text", "विज्ञापन का विवरण"), row.body],
             [
               t("A click opens", "क्लिक करने पर खुलेगा"),
@@ -474,9 +474,9 @@ function QueueRow({
             ],
             [
               t("Where", "कहाँ"),
-              row.area?.circles
-                ?.map((one: { name: string; km: number }) => `${one.name}, ${one.km} ${t("km", "किमी")}`)
-                .join("; "),
+              row.area?.circles?.map(
+                (one: { name: string; km: number }) => `${one.name}, ${one.km} ${t("km", "किमी")}`,
+              ),
             ],
             [t("Seller", "विक्रेता"), row.seller],
             [t("Budget", "बजट"), money(row.budgetPaise, lang)],

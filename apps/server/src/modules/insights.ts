@@ -1,6 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { sql } from "../db.ts";
+import { AppError } from "../errors.ts";
 import { PROPERTY_TYPES } from "../matching.ts";
 import { registeredByPlace } from "../registered-prices.ts";
 import { settings, switches } from "../settings.ts";
@@ -26,14 +27,24 @@ export async function insights(app: FastifyInstance) {
 
   /** Asking prices per square foot by locality, each with how many properties it comes from. */
   app.get("/prices", async (request) => {
-    const { intent, type, page } = z
+    const { intent, type, page, district } = z
       .strictObject({
         intent: z.enum(["sale", "rent"]),
         type: z.enum(RATED),
         /** Of the registered sales. */
         page: z.coerce.number().int().min(1).max(1000).default(1),
+        district: z.uuid().optional(),
       })
       .parse(request.query);
+    const inside = district
+      ? await db
+          .selectFrom("locality")
+          .where("id", "=", district)
+          .where("kind", "=", "district")
+          .select(["stateCode", "district"])
+          .executeTakeFirst()
+      : undefined;
+    if (district && !inside) throw new AppError("NOT_FOUND");
     const { rows } = await sql<{
       id: string;
       nameEn: string;
@@ -45,6 +56,7 @@ export async function insights(app: FastifyInstance) {
         ${QUARTILES} as rates
       from ${askingRates(intent)} r join locality l on l.id = r.locality_id
       where r.type = ${type}::property_type
+        ${inside ? sql`and l.state_code = ${inside.stateCode} and l.district = ${inside.district}` : sql``}
       group by l.id order by records desc, l.name_en limit 100`.execute(db);
     const items = rows.map(({ rates, ...row }) => {
       const [low, middle, high] = rates.map((rate) => Math.round(rate));
@@ -52,7 +64,7 @@ export async function insights(app: FastifyInstance) {
     });
     // Apart from the asking prices, and only of sales.
     const registered =
-      switches.registeredPrices && intent === "sale" ? await registeredByPlace(db, type, page) : undefined;
+      switches.registeredPrices && intent === "sale" ? await registeredByPlace(db, type, page, inside) : undefined;
     return { items, registered: registered?.items, moreRegistered: registered?.more };
   });
 }

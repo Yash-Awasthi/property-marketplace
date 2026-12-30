@@ -45,6 +45,10 @@ export function AccountView({ lang, name, id, features, experts, section }: Prop
               {t(...item.name)}
             </a>
           ))}
+        <button type="button" className={styles.leave} data-sign-out="">
+          <Icon name="door" />
+          {t("Sign out", "साइन आउट")}
+        </button>
       </nav>
       <div className={styles.body}>{section}</div>
     </div>

@@ -194,6 +194,7 @@ async function end(db: Db, accountId: string): Promise<void> {
         displayName: "Deleted user",
         phoneHash: null,
         emailHash: null,
+        homeDistrictId: null,
       })
       .where("id", "=", accountId)
       .execute();

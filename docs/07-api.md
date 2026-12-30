@@ -222,7 +222,7 @@ The list in section 2 is compared with the code in `apps/server/src/modules` by 
 | POST `/me/notifications/read` | Signed in, also leaving | All notices are read |
 | GET `/me/notifications` | Signed in, also banned | Notices, newest first |
 | GET `/me` | Signed in, also banned | Profile, checks, contacts and what is restricted |
-| PATCH `/me` | Signed in, also restricted | Change name, languages and quiet hours |
+| PATCH `/me` | Signed in, also restricted | Change name, languages, quiet hours and the own district |
 | GET `/whatsapp/notices` | Anyone | Asked once by Meta when the address is entered there. Answers only to the agreed word |
 | POST `/whatsapp/notices` | Anyone | The fate of WhatsApp messages, signed by Meta. A code that could not be delivered goes again by SMS |
 
@@ -239,7 +239,7 @@ The list in section 2 is compared with the code in `apps/server/src/modules` by 
 
 | Request | Who | Purpose |
 | --- | --- | --- |
-| GET `/prices` | Anyone | Asking price for each square foot by locality, and registered prices by place, 100 at a time with `page` |
+| GET `/prices` | Anyone | Asking price for each square foot by locality, and registered prices by place, 100 at a time with `page`. `district` keeps to one district |
 
 ### Leads
 
@@ -414,6 +414,7 @@ The list in section 2 is compared with the code in `apps/server/src/modules` by 
 | --- | --- | --- |
 | GET `/budgets` | Anyone | For each city three usual prices for sale and rent, measured each day. Cities with fewer than 20 priced homes are left out |
 | GET `/cities` | Anyone | The cities to choose from, those with the most properties first |
+| GET `/districts` | Anyone | The states and their districts |
 | GET `/localities/{id}/areas` | Anyone | Names of colonies, societies and sectors in this city that begin or sound like `q`, for the listing form |
 | GET `/localities/{id}/prices` | Anyone | Asking prices by month, with the number of records |
 | GET `/localities/{id}` | Anyone | A place with its counts and neighbours |

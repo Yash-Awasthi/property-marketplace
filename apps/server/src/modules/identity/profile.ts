@@ -82,7 +82,7 @@ export function profile(app: FastifyInstance) {
     const account = await db
       .selectFrom("account")
       .where("id", "=", person.id)
-      .select(["quietFrom", "quietTo", "noticeLanguage", "deleteAfter"])
+      .select(["quietFrom", "quietTo", "noticeLanguage", "deleteAfter", "homeDistrictId"])
       .executeTakeFirstOrThrow();
     const { quietFrom, quietTo, deleteAfter } = account;
     return {
@@ -94,6 +94,7 @@ export function profile(app: FastifyInstance) {
       quietFrom,
       quietTo,
       noticeLanguage: account.noticeLanguage ?? person.language,
+      homeDistrictId: account.homeDistrictId,
       ...(await restrictionOf(db, person)),
       deleteAfter,
       noticeNeeded: person.state !== "suspended" && (await noticeNeeded(db, person.id)),
@@ -112,6 +113,7 @@ export function profile(app: FastifyInstance) {
         noticeLanguage: language,
         quietFrom: z.int().min(0).max(23),
         quietTo: z.int().min(0).max(23),
+        homeDistrictId: z.uuid().nullable(),
       })
       .partial()
       .strict()
@@ -123,6 +125,15 @@ export function profile(app: FastifyInstance) {
       });
     }
     if (body.name) checkName("name", body.name);
+    if (body.homeDistrictId) {
+      const found = await db
+        .selectFrom("locality")
+        .where("id", "=", body.homeDistrictId)
+        .where("kind", "=", "district")
+        .select("id")
+        .executeTakeFirst();
+      if (!found) throw new AppError("BAD_REQUEST", { fields: { homeDistrictId: "Choose a district from the list" } });
+    }
     return change(request, (trx, person) =>
       trx
         .updateTable("account")
@@ -133,6 +144,7 @@ export function profile(app: FastifyInstance) {
           noticeLanguage: body.noticeLanguage ?? (body.language && sql<string>`coalesce(notice_language, language)`),
           quietFrom: body.quietFrom,
           quietTo: body.quietTo,
+          homeDistrictId: body.homeDistrictId,
         })
         .where("id", "=", person.id)
         .returning([
@@ -141,6 +153,7 @@ export function profile(app: FastifyInstance) {
           sql<string>`coalesce(notice_language, language)`.as("noticeLanguage"),
           "quietFrom",
           "quietTo",
+          "homeDistrictId",
         ])
         .executeTakeFirstOrThrow(),
     );

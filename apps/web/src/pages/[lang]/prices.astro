@@ -1,15 +1,33 @@
 ---
+import { type Districts, PricePlace } from "@/app/[lang]/prices/place";
 import { about, askedOf, type Prices, PricesView } from "@/app/[lang]/prices/view";
 import { none, queryOf, reader } from "@/lib/server-api";
 import { isLanguage } from "@/lib/site";
+import type { Me } from "@/lib/types";
 import Layout from "~/Layout.astro";
 
 const { lang = "" } = Astro.params;
 if (!isLanguage(lang)) return new Response(null, { status: 404 });
 const asked = askedOf(queryOf(Astro.url));
 const { intent, type, page } = asked;
-const prices = await reader(Astro, lang)<Prices>(`/prices?intent=${intent}&type=${type}&page=${page}`).catch(none);
+const read = reader(Astro, lang);
+/** The district in the address, then the person's own one, then that of the first city. */
+const [places, own] = await Promise.all([
+  read<Districts>("/districts").catch(none),
+  !asked.district && Astro.cookies.has("signed_in") ? read<Me>("/me", true).catch(none) : null,
+]);
+const known = (id: string | null | undefined) => places?.districts.find((one) => one.id === id);
+const district =
+  known(asked.district) ?? known(own?.homeDistrictId) ?? places?.districts.find(({ nameEn }) => nameEn === "Raipur");
+const prices = await read<Prices>(
+  `/prices?intent=${intent}&type=${type}&page=${page}${district ? `&district=${district.id}` : ""}`,
+).catch(none);
 ---
 <Layout lang={lang} adverts path="/prices" about={about(lang, !Astro.url.search)}>
-  <PricesView lang={lang} asked={asked} prices={prices} />
+  <PricesView lang={lang} asked={asked} prices={prices} district={district}>
+    {places && district && <PricePlace client:load lang={lang} places={places} chosen={district.id} />}
+  </PricesView>
 </Layout>
+<script>
+  import "~/prices";
+</script>

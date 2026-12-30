@@ -14,7 +14,7 @@ export function HeldRow({ lang, row, done }: { lang: Language; row: Row; done: (
       <blockquote style={{ whiteSpace: "pre-wrap" }}>{row.body}</blockquote>
       <Facts
         rows={[
-          [t("From", "किससे"), `${row.name}, ${row.accountId}`],
+          [t("From", "किससे"), [row.name, row.accountId]],
           [t("Why", "क्यों"), heldFor(lang, row.reason)],
           [t("Rightly kept back before", "पहले सही रोके गए"), String(row.confirmed)],
         ]}

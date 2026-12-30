@@ -75,9 +75,9 @@ export function ListingFacts({ lang, data }: { lang: Language; data: Summary }) 
         rows={[
           [
             t("Property", "संपत्ति"),
-            `${typeName(lang, data.type)}, ${sizeOf(data, lang)}${data.bedrooms ? `, ${data.bedrooms} BHK` : ""}`,
+            [typeName(lang, data.type), sizeOf(data, lang), ...(data.bedrooms ? [`${data.bedrooms} BHK`] : [])],
           ],
-          [t("Address", "पता"), `${data.typedAddress}, ${(lang === "hi" && data.nameHi) || data.nameEn}`],
+          [t("Address", "पता"), [data.typedAddress, (lang === "hi" && data.nameHi) || data.nameEn]],
           [
             data.intent === "sale" ? t("Price", "कीमत") : t("Rent a month", "किराया प्रति माह"),
             price === null
@@ -92,14 +92,20 @@ export function ListingFacts({ lang, data }: { lang: Language; data: Summary }) 
           [t("The seller says", "विक्रेता का कहना"), ownershipLines(lang, data.ownership)],
           [
             t("Seller", "विक्रेता"),
-            `${data.seller}, ${roleName(lang, data.sellerRole)}, ${t("since", "सदस्य")} ${day(data.sellerSince, lang)}`,
+            [
+              data.seller,
+              roleName(lang, data.sellerRole),
+              t(`Since ${day(data.sellerSince, lang)}`, `${day(data.sellerSince, lang)} से सदस्य`),
+            ],
           ],
           [
             t("Earlier", "पहले"),
-            t(
-              `${data.earlierPublic} listings public, ${data.earlierRemoved} removed, ${data.upheld} reports upheld, ${data.deals} deals confirmed`,
-              `${data.earlierPublic} प्रस्ताव सार्वजनिक, ${data.earlierRemoved} हटाए गए, ${data.upheld} शिकायतें सही, ${data.deals} सौदे पुष्ट`,
-            ),
+            [
+              t(`${data.earlierPublic} listings public`, `${data.earlierPublic} प्रस्ताव सार्वजनिक`),
+              t(`${data.earlierRemoved} removed`, `${data.earlierRemoved} हटाए गए`),
+              t(`${data.upheld} reports upheld`, `${data.upheld} शिकायतें सही`),
+              t(`${data.deals} deals confirmed`, `${data.deals} सौदे पुष्ट`),
+            ],
           ],
           [t("Live check asked for", "लाइव जाँच माँगी गई"), data.liveCheckAsked],
           [t("New photos asked for", "नई फ़ोटो माँगी गई"), data.captureAsked],
@@ -107,7 +113,7 @@ export function ListingFacts({ lang, data }: { lang: Language; data: Summary }) 
             t("The owner answers for it", "मालिक की पुष्टि"),
             data.captureAnsweredAt && dayTime(data.captureAnsweredAt, lang),
           ],
-          [t("Unusual behaviour", "असामान्य व्यवहार"), data.signals.map((kind) => signalName(lang, kind)).join(", ")],
+          [t("Unusual behaviour", "असामान्य व्यवहार"), data.signals.map((kind) => signalName(lang, kind))],
         ]}
       />
       <div className={ui.row}>

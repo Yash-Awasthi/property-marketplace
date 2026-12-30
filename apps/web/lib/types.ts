@@ -194,6 +194,8 @@ export interface Me {
   quietFrom: number;
   quietTo: number;
   noticeLanguage?: string;
+  /** Whose prices are shown first. */
+  homeDistrictId?: string | null;
   status?: "active" | "restricted" | "suspended" | "leaving";
   restriction?: { reason: string; until: string | null } | null;
   /** The privacy notice has changed since this person last agreed to it. */

@@ -127,6 +127,10 @@ export function PanelMenu({ lang, groups, current }: { lang: Language; groups: P
           ))}
         </details>
       ))}
+      <button type="button" className={account.leave} data-sign-out="">
+        <Icon name="door" />
+        {t("Sign out", "साइन आउट")}
+      </button>
     </nav>
   );
 }

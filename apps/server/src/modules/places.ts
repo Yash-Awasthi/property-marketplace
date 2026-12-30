@@ -190,6 +190,33 @@ export async function places(app: FastifyInstance) {
     return { items: rows };
   });
 
+  /** States and their districts, by name. */
+  app.get("/districts", async (_request, reply) => {
+    const { rows } = await sql<{
+      id: string;
+      parentId: string | null;
+      kind: string;
+      nameEn: string;
+      nameHi: string | null;
+      district: string;
+    }>`
+      select id, parent_id, kind, name_en, name_hi, district from locality
+      where kind in ('state', 'district') and merged_into is null order by name_en`.execute(db);
+    reply.header("cache-control", "public, max-age=3600");
+    return {
+      states: rows.filter(({ kind }) => kind === "state").map(({ id, nameEn, nameHi }) => ({ id, nameEn, nameHi })),
+      districts: rows
+        .filter(({ kind, parentId }) => kind === "district" && parentId)
+        // "Raipur District" is the full name. In a list of districts its own name is enough.
+        .map(({ id, parentId, nameEn, nameHi }) => ({
+          id,
+          stateId: parentId,
+          nameEn: nameEn.replace(/ District$/, ""),
+          nameHi: nameHi?.replace(/ ज़िला$/, "") ?? null,
+        })),
+    };
+  });
+
   /** Usual prices of each city in rupees, for the links of the menu. */
   app.get("/budgets", async (_request, reply) => {
     reply.header("cache-control", "public, max-age=3600");

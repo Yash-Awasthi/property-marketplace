@@ -250,6 +250,21 @@ test("the language of notices is a choice of its own", async () => {
   expect((await person.get("/me")).body).toMatchObject({ language: "en", noticeLanguage: "hi" });
 });
 
+test("the own district is a district, and can be taken back", async () => {
+  const person = await t.signIn("Meena");
+  const { rows } = await t.owner.query(
+    `insert into locality (official_code, kind, state_code, district, name_en, latitude, longitude, radius_km, search_keys)
+     values ('own-d', 'district', 'CG', 'Durg', 'Durg District', 21.2, 81.3, 40, 'durg'),
+            ('own-l', 'locality', 'CG', 'Durg', 'Durg Nagar', 21.2, 81.3, 5, 'durg nagar') returning id`,
+  );
+  expect((await person.get("/me")).body.homeDistrictId).toBeNull();
+  await person.patch("/me", { homeDistrictId: rows[0].id });
+  expect((await person.get("/me")).body.homeDistrictId).toBe(rows[0].id);
+  expect((await person.patch("/me", { homeDistrictId: rows[1].id })).status).toBe(400);
+  await person.patch("/me", { homeDistrictId: null });
+  expect((await person.get("/me")).body.homeDistrictId).toBeNull();
+});
+
 test("the own account says where each check stands", async () => {
   const person = await t.signIn("Checks");
   const add = (kind: string, result: string, days: number | null) =>

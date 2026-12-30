@@ -15,9 +15,7 @@ export const PlaceMap = dynamic(() => import("@/components/map").then((module) =
 
 /** The four answers of the seller. */
 export const ownershipLines = (lang: Language, said: Partial<Ownership> | null | undefined) =>
-  Object.entries(said ?? {})
-    .map(([key, value]) => `${ownershipName(lang, key)}: ${answerName(lang, value)}`)
-    .join(", ");
+  Object.entries(said ?? {}).map(([key, value]) => `${ownershipName(lang, key)}: ${answerName(lang, value)}`);
 
 export function OfferRow({ lang, row, done }: { lang: Language; row: Row; done: () => void }) {
   const t = pick(lang);
@@ -32,7 +30,7 @@ export function OfferRow({ lang, row, done }: { lang: Language; row: Row; done: 
         rows={[
           [
             t("Property", "संपत्ति"),
-            `${typeName(lang, row.type)}, ${sizeOf({ type: row.type, areaSqft: row.areaSqft }, lang)}`,
+            [typeName(lang, row.type), sizeOf({ type: row.type, areaSqft: row.areaSqft }, lang)],
           ],
           [t("Address", "पता"), row.typedAddress],
           [t("Seller", "विक्रेता"), row.seller],
