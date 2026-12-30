@@ -36,6 +36,7 @@ Status: draft 2, 24 December 2026. The schema is in [001_core.sql](../database/0
 | `deal` | private | What was sold or let, what seller and buyer say about it, and whether it counts for the mark of a verified seller |
 | `document` | private | Private papers and files of chats. The file itself is encrypted |
 | `fraud_signal` | staff | Unusual behaviour for a reviewer to look at. It never hides or blocks by itself |
+| `held_message` | private | Chat messages that were not delivered, with the reason and what a reviewer decided. One that is released becomes a message with the same id |
 | `invoice_series` |  | The last number of each series of invoices, so that none is left out |
 | `land_record` | staff | A saved official land record with its source and date |
 | `lead` |  | Where the seller's side stands with an enquiry. The buyer never sees it |

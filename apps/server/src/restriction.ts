@@ -76,6 +76,7 @@ const TABLE: Record<Who, string[]> = {
     "POST /offers/:id/close",
     "DELETE /media/:id",
     "POST /conversations/:id/messages",
+    "POST /me/held-messages/:id/review",
     "PUT /conversations/:id/read",
     "PUT /conversations/:id/call-permission",
     "POST /calls/:id/:action",

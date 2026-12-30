@@ -8,6 +8,7 @@ import { officeFor, sellsAs } from "../../office.ts";
 import { type Cursor, cursor, exactTime, page, search } from "../../pages.ts";
 import { saleWaits } from "../../sales.ts";
 import { settings } from "../../settings.ts";
+import { refuseHeld } from "./held.ts";
 import { chatClosedAt, messageInput, refuseBlocked, saveMessage } from "./shared.ts";
 
 interface Filters {
@@ -67,6 +68,7 @@ export function chats(app: FastifyInstance) {
   app.post("/offers/:id/conversations", async (request, reply) => {
     const { id } = idParam.parse(request.params);
     const body = z.object({ message: messageInput }).parse(request.body);
+    refuseHeld(body.message.body);
     // An existing chat takes the message too, so this counts with the others.
     await limit(db, `message:${signedIn(request).id}`, settings.messagesPerMinute, 60);
     const saved = await change(request, async (trx, person) => {

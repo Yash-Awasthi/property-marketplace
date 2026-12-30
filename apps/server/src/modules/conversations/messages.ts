@@ -5,7 +5,8 @@ import { idParam, limit, type Person, signedIn } from "../../http.ts";
 import { announce } from "../../live.ts";
 import { sellerSide } from "../../office.ts";
 import { settings } from "../../settings.ts";
-import { member, messageInput, saveMessage } from "./shared.ts";
+import { sendMessage } from "./held.ts";
+import { member, messageInput } from "./shared.ts";
 
 export async function readMessages(trx: Trx, person: Person, conversationId: string, after: number, before?: number) {
   await member(trx, person, conversationId);
@@ -72,7 +73,7 @@ export function messages(app: FastifyInstance) {
     const body = messageInput.parse(request.body);
     const person = signedIn(request);
     await limit(db, `message:${person.id}`, settings.messagesPerMinute, 60);
-    return reply.status(201).send(await asAccount(db, person.id, (trx) => saveMessage(trx, person, id, body)));
+    return reply.status(201).send(await sendMessage(db, person, id, body));
   });
 
   app.put("/conversations/:id/read", async (request, reply) => {

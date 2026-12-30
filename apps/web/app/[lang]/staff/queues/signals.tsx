@@ -23,6 +23,7 @@ export const signalName = (lang: Language, kind: string) => {
       "A buyer says it is theirs, the seller still offers it",
       "खरीदार कहता है कि संपत्ति उसकी है, विक्रेता अब भी दिखा रहा है",
     ),
+    contact_sharing: t("Several messages with contacts or outside deals", "संपर्क या बाहर के सौदों वाले कई संदेश"),
     false_sales: t("Owners denied several sales it reported", "बताई गई कई बिक्रियों को मालिकों ने गलत बताया"),
     linked_accounts: t("Two accounts that may be one person", "दो खाते जो शायद एक ही व्यक्ति के हैं"),
   };
@@ -141,6 +142,7 @@ export function SignalRow({ lang, row, done }: { lang: Language; row: Row; done:
           [t("Approved price", "मंज़ूर कीमत"), row.details.fromPaise && money(row.details.fromPaise, lang)],
           [t("Usual price", "सामान्य कीमत"), row.details.usualPaise && money(row.details.usualPaise, lang)],
           [t("Chats in a day", "एक दिन में बातचीत"), row.details.chats],
+          [t("Messages kept back", "रोके गए संदेश"), row.details.messages],
           [t("Other accounts", "दूसरे खाते"), row.details.others?.join(", ")],
           [t("In common", "क्या एक जैसा है"), row.details.reasons?.map((why: string) => reasonName(lang, why)).join(", ")],
           [t("Score, of 100", "अंक, 100 में से"), row.score],

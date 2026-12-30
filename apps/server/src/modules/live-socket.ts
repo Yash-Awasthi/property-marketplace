@@ -11,7 +11,7 @@ import { announce, checkSessions, type LiveEvent } from "../live.ts";
 import { refusal } from "../restriction.ts";
 import { settings } from "../settings.ts";
 import { endCallsBetween, endSilentCalls, findCall, finishCall, mayGoOn, stopOutcome } from "./calls.ts";
-import { markRead, messageInput, saveMessage } from "./conversations.ts";
+import { markRead, messageInput, sendMessage } from "./conversations.ts";
 
 const incoming = z.discriminatedUnion("type", [
   z.object({ type: z.literal("message.send"), conversationId: z.uuid(), message: messageInput }),
@@ -321,9 +321,7 @@ export async function liveSocket(app: FastifyInstance) {
         if (event.type === "message.send") {
           id = event.message.id;
           await limit(db, `message:${person.id}`, settings.messagesPerMinute, 60);
-          const saved = await asAccount(db, person.id, (trx) =>
-            saveMessage(trx, person, event.conversationId, event.message),
-          );
+          const saved = await sendMessage(db, person, event.conversationId, event.message);
           send(connection, { type: "message.saved", data: { conversationId: event.conversationId, ...saved } });
         } else if (event.type === "conversation.read") {
           await limit(db, `read:${person.id}`, READS_PER_MINUTE, 60);

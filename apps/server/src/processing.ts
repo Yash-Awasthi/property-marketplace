@@ -416,7 +416,13 @@ async function checkIdentity(kind: string, path: string, type: string, data: Buf
     if (found && pages.length === seen.count) covered = await joined(pages.map(({ page, clean }) => clean ?? page));
     if (card && !covered) lookFirst = true;
   }
-  return { covered, lookFirst, count: seen.count };
+  return { covered, lookFirst, count: seen.count, text, pages: seen.pages };
+}
+
+/** A visiting card or a code to scan leads away from the site like a typed number. */
+async function refuseContacts({ text, pages }: { text: string; pages: Buffer[] }) {
+  if (showsContact([{ text, confidence: 100 }])) throw new Refused("contact_in_file");
+  for (const page of pages) if (await coverCodes(page)) throw new Refused("code_in_file");
 }
 
 /** Looks at an uploaded paper and, when it may be kept, stores it encrypted. */
@@ -431,6 +437,7 @@ async function checkPaper(db: Db, item: Selectable<DB["document"]>, path: string
     try {
       if (await givenUp(db, "documentId", item.id)) throw new Refused("unreadable");
       const checked = await checkIdentity(item.kind, path, contentType!, data);
+      if (item.kind === "chat" && switches.holdMessages) await refuseContacts(checked);
       lookFirst = checked.lookFirst;
       // Counted here once, so that opening a paper need not load it.
       if (contentType === "application/pdf") pageCount = checked.count;

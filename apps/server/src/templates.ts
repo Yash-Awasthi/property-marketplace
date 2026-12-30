@@ -52,6 +52,15 @@ const TEXTS: Record<string, [english: string, hindi: string]> = {
     "One check on your offer did not pass. Open it to see the reason.",
     "आपके प्रस्ताव की एक जाँच सही नहीं रही। कारण देखने के लिए खोलें।",
   ],
+  message_released: ["Your message was checked and is delivered.", "आपका संदेश देख लिया गया और पहुँच गया है।"],
+  message_kept_back: [
+    "Your message was checked and stays undelivered. Contacts and deals outside the site are not passed on.",
+    "आपका संदेश देखा गया और नहीं पहुँचाया जाएगा। संपर्क और साइट से बाहर के सौदे आगे नहीं भेजे जाते।",
+  ],
+  message_too_late: [
+    "Your message was fine, but the chat had ended before we could deliver it.",
+    "आपका संदेश सही था, पर हमारे पहुँचाने से पहले बातचीत बंद हो गई।",
+  ],
   care_answered: ["Customer care has answered you.", "ग्राहक सेवा ने आपको जवाब दिया है।"],
   care_called: [
     "Thank you for the call. Write to us if anything is still open.",

@@ -12,6 +12,7 @@ import type { Conversation, Me, Message } from "@/lib/types";
 import type { SectionProps } from "../section";
 import { CallPanel } from "./call";
 import { Composer } from "./chat/composer";
+import { type Held, HeldMessages } from "./chat/held";
 import { MessageList, type Unsent } from "./chat/list";
 import { VisitBox } from "./chat/visit-card";
 import styles from "./chat.module.css";
@@ -20,6 +21,7 @@ export function Chat({ lang, id }: SectionProps) {
   const t = pick(lang);
   const me = useLoad<Me>("/me");
   const chat = useLoad<Conversation>(`/conversations/${id}`);
+  const held = useLoad<{ items: Held[] }>(`/conversations/${id}/held`);
   const [messages, setMessages] = useState<Message[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [connected, setConnected] = useState(false);
@@ -37,6 +39,7 @@ export function Chat({ lang, id }: SectionProps) {
   waiting.current = unsent;
   const myId = me.data?.id;
   const reloadChat = chat.reload;
+  const reloadHeld = held.reload;
 
   /** Asks for everything after the last message this page has, so nothing is missed. */
   const catchUp = useCallback(async () => {
@@ -53,6 +56,17 @@ export function Chat({ lang, id }: SectionProps) {
       if (items.length < 50) return;
     }
   }, [id, setUnsent]);
+
+  /** The server has the message, delivered or kept back. */
+  const settled = useCallback(
+    (saved: { id: string; held?: string }) => {
+      setStopped(false);
+      if (!saved.held) return;
+      setUnsent((old) => old.filter((item) => item.id !== saved.id));
+      reloadHeld();
+    },
+    [reloadHeld, setUnsent],
+  );
 
   /** The message stays on the page with the reason, and a button to send it again. */
   const fail = useCallback(
@@ -73,8 +87,9 @@ export function Chat({ lang, id }: SectionProps) {
       setUnsent((old) => old.map((item) => (item.id === messageId ? message : item)));
       if (live.current?.send({ type: "message.send", conversationId: id, message })) return;
       try {
-        await api(`/conversations/${id}/messages`, { method: "POST", body: message });
-        setStopped(false);
+        settled(
+          await api<{ id: string; held?: string }>(`/conversations/${id}/messages`, { method: "POST", body: message }),
+        );
         // It is saved. If the list cannot be read now, the next look finds it.
         await catchUp().catch(() => {});
       } catch (problem) {
@@ -82,7 +97,7 @@ export function Chat({ lang, id }: SectionProps) {
         fail(messageId, problem.code, problem.message);
       }
     },
-    [id, catchUp, fail, setUnsent],
+    [id, catchUp, fail, settled, setUnsent],
   );
 
   // A message with no answer must not say "sending" for ever.
@@ -101,7 +116,7 @@ export function Chat({ lang, id }: SectionProps) {
   useEffect(() => {
     const onEvent = ({ type, data }: LiveMessage) => {
       if (type === "message.saved") {
-        setStopped(false);
+        settled(data);
         catchUp().catch(() => {});
       } else if (type === "message.new" && data.conversationId === id) catchUp().catch(() => {});
       else if (type === "conversation.read" && data.conversationId === id)
@@ -125,7 +140,7 @@ export function Chat({ lang, id }: SectionProps) {
     live.current = connection;
     catchUp().catch(() => {});
     return () => connection.close();
-  }, [id, lang, catchUp, send, fail, reloadChat]);
+  }, [id, lang, catchUp, send, fail, settled, reloadChat]);
 
   useEffect(() => {
     if (connected) return;
@@ -252,6 +267,12 @@ export function Chat({ lang, id }: SectionProps) {
           send={send}
           setUnsent={setUnsent}
         />
+        <HeldMessages
+          lang={lang}
+          items={(held.data?.items ?? []).filter((item) => !messages.some((message) => message.id === item.id))}
+          edit={setText}
+          reload={held.reload}
+        />
         {(data.blocked || stopped) && (
           <p className={ui.note} role="status">
             {t(
@@ -272,7 +293,6 @@ export function Chat({ lang, id }: SectionProps) {
           <Composer
             lang={lang}
             data={data}
-            otherName={otherName}
             text={text}
             setText={setText}
             submit={submit}

@@ -175,6 +175,14 @@ export const reasonText = label({
   too_small: ["The picture is too small", "तस्वीर बहुत छोटी है"],
   damaged: ["The file is damaged", "फ़ाइल खराब है"],
   not_a_panorama: ["A 360 photo is twice as wide as it is high", "360 फ़ोटो की चौड़ाई ऊँचाई से दोगुनी होती है"],
+  contact_in_file: [
+    "A phone number, email or link can be read in the file. Cover it and send the file again",
+    "फ़ाइल में फ़ोन नंबर, ईमेल या लिंक दिख रहा है। उसे ढककर फिर भेजें",
+  ],
+  code_in_file: [
+    "The file shows a QR code. Cover it and send the file again",
+    "फ़ाइल में QR कोड दिख रहा है। उसे ढककर फिर भेजें",
+  ],
   contact_in_picture: ["A phone number or link can be read in the picture", "तस्वीर में फ़ोन नंबर या लिंक दिख रहा है"],
   not_a_video: ["Not an MP4, MOV or WebM video", "यह MP4, MOV या WebM वीडियो नहीं है"],
   extra_data_track: [
@@ -324,6 +332,31 @@ export const restrictionReason = label({
   ],
   under_age: ["We were told that you are under 18.", "हमें बताया गया कि आपकी उम्र 18 साल से कम है।"],
   other: ["Our team made this decision.", "यह फ़ैसला हमारी टीम ने लिया।"],
+});
+
+/** Why a message was not delivered. */
+export const heldFor = label({
+  contact: [
+    "Not delivered: it holds a phone number, email, link or account elsewhere.",
+    "नहीं पहुँचाया गया: इसमें फ़ोन नंबर, ईमेल, लिंक या कहीं और का खाता है।",
+  ],
+  split_number: [
+    "Not delivered: together with your last messages it makes a phone number.",
+    "नहीं पहुँचाया गया: आपके पिछले संदेशों के साथ मिलकर यह फ़ोन नंबर बनता है।",
+  ],
+  unlisted: [
+    "Not delivered: it offers a property that is not listed here.",
+    "नहीं पहुँचाया गया: इसमें ऐसी संपत्ति की बात है जो यहाँ नहीं डाली गई।",
+  ],
+  leaving: [
+    "Not delivered: it asks to continue outside this site.",
+    "नहीं पहुँचाया गया: इसमें साइट से बाहर बात करने को कहा गया है।",
+  ],
+  model: [
+    "Not delivered: it seems to lead to a contact or a deal outside this site.",
+    "नहीं पहुँचाया गया: लगता है कि यह साइट से बाहर संपर्क या सौदे की ओर ले जाता है।",
+  ],
+  unsure: ["Delivered. The program was not sure about it.", "पहुँचा दिया गया। प्रोग्राम को पक्का नहीं था।"],
 });
 
 /** What a question to customer care is about. */

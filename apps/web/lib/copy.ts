@@ -73,7 +73,7 @@ const en = {
   },
   safety: {
     heading: "Talk without giving out your number",
-    body: "Chat, call and book visits on the site. In each chat you choose whether the other person may call you, and you can take it back. A call shows no phone number. A message that asks for a gate pass or a one-time code reaches you with a warning. A phone number typed in a chat is still shown, with a warning.",
+    body: "Chat, call and book visits on the site. In each chat you choose whether the other person may call you, and you can take it back. A call shows no phone number. A message that asks for a gate pass or a one-time code reaches you with a warning. A phone number typed in a chat is not delivered.",
     chatLabel: "Example conversation",
     seller: "Broker",
     you: "You",
@@ -196,7 +196,7 @@ const hi: Copy = {
   },
   safety: {
     heading: "अपना नंबर दिए बिना बात करें",
-    body: "चैट, कॉल और मुलाकात, सब साइट पर। हर चैट में आप तय करते हैं कि सामने वाला आपको कॉल कर सकता है या नहीं, और यह अनुमति वापस ले सकते हैं। कॉल में फ़ोन नंबर नहीं दिखता। गेट पास या ओटीपी माँगने वाला संदेश आप तक चेतावनी के साथ पहुँचता है। चैट में लिखा फ़ोन नंबर फिर भी दिखता है, चेतावनी के साथ।",
+    body: "चैट, कॉल और मुलाकात, सब साइट पर। हर चैट में आप तय करते हैं कि सामने वाला आपको कॉल कर सकता है या नहीं, और यह अनुमति वापस ले सकते हैं। कॉल में फ़ोन नंबर नहीं दिखता। गेट पास या ओटीपी माँगने वाला संदेश आप तक चेतावनी के साथ पहुँचता है। चैट में लिखा फ़ोन नंबर नहीं पहुँचाया जाता।",
     chatLabel: "बातचीत का उदाहरण",
     seller: "ब्रोकर",
     you: "आप",

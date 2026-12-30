@@ -54,6 +54,9 @@ const schema = z.object({
   GRIEVANCE_OFFICER: z.string().trim().optional(),
   /** For people who cannot sign in. The number only when somebody answers it. */
   CARE_EMAIL: z.email().optional(),
+  MESSAGE_MODEL_KEY: z.string().trim().optional(),
+  MESSAGE_MODEL_URL: z.url().default("https://api.anthropic.com/v1/messages"),
+  MESSAGE_MODEL: z.string().default("claude-haiku-5-5"),
   CARE_PHONE: z.string().trim().optional(),
   /** Lets anyone read the last code sent to a number. */
   DEV_INBOX: z.enum(["on", "off"]).default("off"),

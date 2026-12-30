@@ -27,6 +27,8 @@ export const settings = {
   newAccountConversations: 10,
   conversationsPerDay: 50,
   messagesPerMinute: 30,
+  /** Messages kept back within `days`: from `look` on a person sees them, and `confirmed` make a case about the sender. */
+  held: { days: 30, look: 3, confirmed: 3 },
   complaint: { acknowledgeHours: 48, resolveDays: 7, urgentHours: 2, takedownHours: 36, escalateAt: 0.75 },
   /** Calls to owners, in India time, and what one person may ask in a day. */
   care: { fromHour: 9, toHour: 20, daysAhead: 7, perDay: 5, messagesPerDay: 30 },
@@ -181,6 +183,10 @@ export const switches = {
    * confirms the exception. Without it the form does not ask and the server refuses the fact.
    */
   pgForWhom: false,
+  /** Chat messages with contacts, or that lead to a deal outside the site, are not delivered. */
+  holdMessages: true,
+  /** A language model reads what the fixed rules let through. It needs MESSAGE_MODEL_KEY. */
+  messageModel: false,
   /** A person approves each listing of a seller who is not verified yet. Tests turn it on where they are about it. */
   approval: process.env.NODE_ENV !== "test",
   /** Off by decision of the owner: pictures and videos are public at once, and reports are what stops a bad one. */

@@ -71,6 +71,10 @@ export const FIELD_TEXTS = {
   available_needed: ["Enter the date from which it is available", "कब से उपलब्ध है, वह तारीख लिखें"],
   notice_needed: ["Enter the notice period in days", "नोटिस की अवधि दिनों में लिखें"],
   words: ["Change the marked words", "चिह्नित शब्द बदलें"],
+  stay_here: [
+    "Keep to the property shown here. Other property and deals outside the site are not passed on",
+    "यहाँ दिखाई गई संपत्ति की ही बात करें। दूसरी संपत्ति और साइट से बाहर के सौदे आगे नहीं भेजे जाते",
+  ],
   contact_in_text: ["Leave out phone numbers, emails and links", "फ़ोन नंबर, ईमेल और लिंक न लिखें"],
 
   contact: ["Enter a mobile number or an email address", "मोबाइल नंबर या ईमेल पता लिखें"],

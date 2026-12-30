@@ -112,7 +112,7 @@ test("a message that could not be sent is kept and sent again", async ({ browser
   const messages = `**/v1/conversations/${chatId}/messages`;
   await page.route(messages, (route) => (route.request().method() === "POST" ? route.abort() : route.fallback()));
   await page.goto(`/en/account/messages/${chatId}`);
-  await expect(page.getByText(/A phone number you write in a message is visible to/)).toBeVisible();
+  await expect(page.getByText(/A program checks messages before they are delivered/)).toBeVisible();
 
   await page.getByLabel("Message", { exact: true }).fill("Can I call on Sunday?");
   await page.getByRole("button", { name: "Send", exact: true }).click();
@@ -193,4 +193,32 @@ test("a block is explained without saying who blocked", async ({ browser }) => {
   await expect(broker.getByText(/stopped between the two of you/)).toHaveCount(0);
   await buyer.context().close();
   await broker.context().close();
+});
+
+test("a message with a number is not delivered, and its sender can edit it or ask for a look", async ({ browser }) => {
+  const buyer = await open(browser, "buyer");
+  await buyer.goto(`/en/account/messages/${chatId}`);
+  const box = buyer.getByLabel("Message", { exact: true });
+  const say = async (text: string) => {
+    await box.fill(text);
+    await buyer.getByRole("button", { name: "Send", exact: true }).click();
+  };
+  const number = `98765 ${String(Math.random()).slice(2, 7)}`;
+  await say(`Call me on ${number}`);
+  const kept = buyer.getByRole("region", { name: "Not delivered" });
+  const item = kept.getByRole("listitem").filter({ hasText: number });
+  await expect(item.getByText(/it holds a phone number/)).toBeVisible();
+  await item.getByRole("button", { name: "Edit" }).click();
+  await expect(box).toHaveValue(`Call me on ${number}`);
+  await say(`Call me here at ${number.slice(-2)} past ten`);
+  await expect(buyer.getByText(`Call me here at ${number.slice(-2)} past ten`)).toBeVisible();
+  await item.getByRole("button", { name: "This is a mistake" }).click();
+  await expect(item.getByText(/One of our staff looks at it/)).toBeVisible();
+
+  const broker = await open(browser, "broker");
+  await broker.goto(`/en/account/messages/${chatId}`);
+  await expect(broker.getByText(`Call me here at ${number.slice(-2)} past ten`)).toBeVisible();
+  await expect(broker.getByText(number)).toHaveCount(0);
+  await broker.context().close();
+  await buyer.context().close();
 });

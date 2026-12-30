@@ -32,6 +32,7 @@ const OWN: Record<string, Record<string, unknown>> = {
   authority: { offer_id: OFFER },
   campaign: { id: CAMPAIGN },
   care_request: { id: CARE },
+  held_message: { conversation_id: CHAT, sender_id: VICTIM },
   care_message: { request_id: CARE },
   campaign_day: { campaign_id: CAMPAIGN },
   call_record: { id: CALL, conversation_id: CHAT, live_video_check_id: null },
