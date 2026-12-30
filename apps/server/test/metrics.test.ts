@@ -34,7 +34,7 @@ async function rules() {
       name: rule.split(/\r?\n/)[0]!.trim(),
       text: rule,
       owner: /owner: ([a-z-]+)/.exec(rule)?.[1],
-      page: /runbook: "docs\/16-runbooks\.md#([a-z]+)"/.exec(rule)?.[1],
+      page: /runbook: "docs\/operations\/runbooks\.md#([a-z]+)"/.exec(rule)?.[1],
     }));
 }
 

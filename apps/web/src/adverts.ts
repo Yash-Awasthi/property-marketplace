@@ -37,7 +37,7 @@ const still = matchMedia("(prefers-reduced-motion: reduce)");
 for (const [place, show] of document.querySelectorAll<HTMLElement>("[data-show]").entries()) {
   const slides = [...show.querySelectorAll<HTMLElement>("[data-slide]")];
   const dots = [...show.querySelectorAll<HTMLElement>("[data-dot]")];
-  const hold = show.querySelector("[data-hold]");
+  const hold = show.querySelector("[data-pause]");
   if (!hold) continue;
   let now = slides.findIndex((slide) => !slide.hidden);
   let settle = () => {};
