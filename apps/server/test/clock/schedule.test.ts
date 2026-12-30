@@ -116,6 +116,8 @@ test("a slow or failing task holds up only itself", async () => {
   await expect.poll(() => quick.runs.count).toBe(1);
   await expect.poll(async () => (await lastOf("test-broken"))?.error).toBe("no luck");
   expect((await lastOf("test-slow")).ended).not.toBe(true);
+  // It has run before its end is written down, and until then it is not started again.
+  await expect.poll(async () => (await lastOf("test-quick")).ended).toBe(true);
   await age("test-quick", "2 minutes");
   await worker.look();
   await expect.poll(() => quick.runs.count).toBe(2);
