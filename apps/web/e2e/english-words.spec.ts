@@ -98,7 +98,6 @@ const STAFF = [
   "/joined",
   "/people",
   "/professionals",
-  "/plans",
   "/rules",
   "/places",
   "/incidents",

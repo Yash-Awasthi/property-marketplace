@@ -1,7 +1,7 @@
 /** Money that arrives and goes back: each step once, whoever tells us of it and however often. */
-import { type Db, lock, now, sql, type Trx } from "./db.ts";
+import { type Db, now, sql, type Trx } from "./db.ts";
 import { AppError } from "./errors.ts";
-import { beginOrder, endPaidPlaces } from "./fee-orders.ts";
+import { beginOrder } from "./fee-orders.ts";
 import { notify, tellAdmins } from "./notify.ts";
 import { company, dayList, type Entry, paymentState, refundState, sendRefund } from "./payment-company.ts";
 import { settings } from "./settings.ts";
@@ -41,7 +41,6 @@ async function invoice(
     accountId: string;
     amountPaise: number;
     billTo: unknown;
-    subscriptionId: string | null;
     feeOrderId: string | null;
   },
 ) {
@@ -50,20 +49,14 @@ async function invoice(
     .where("id", "=", payment.accountId)
     .select("displayName")
     .executeTakeFirstOrThrow();
-  const plan = payment.subscriptionId
+  const order = payment.feeOrderId
     ? await trx
-        .selectFrom("subscription")
-        .where("id", "=", payment.subscriptionId)
-        .select(sql<number>`(terms_copy ->> 'taxPercent')::float8`.as("percent"))
+        .selectFrom("feeOrder")
+        .where("id", "=", payment.feeOrderId)
+        .select(sql<number>`tax_percent::float8`.as("percent"))
         .executeTakeFirst()
-    : payment.feeOrderId
-      ? await trx
-          .selectFrom("feeOrder")
-          .where("id", "=", payment.feeOrderId)
-          .select(sql<number>`tax_percent::float8`.as("percent"))
-          .executeTakeFirst()
-      : null;
-  const taxPercent = plan?.percent ?? settings.tax.advertPercent;
+    : null;
+  const taxPercent = order?.percent ?? settings.tax.advertPercent;
   const bill = (payment.billTo as BillTo | null) ?? { name: displayName, stateCode: settings.tax.homeState };
   const { series, serial, number } = await nextNumber(trx, "INV");
   await trx
@@ -119,32 +112,6 @@ export async function askRefund(trx: Trx, paymentId: string, amountPaise: number
     .executeTakeFirstOrThrow();
 }
 
-/** A plan ends when all of its money goes back. What was bought to follow it begins so much earlier. */
-export async function endPlan(trx: Trx, paymentId: string): Promise<void> {
-  await endPaidPlaces(trx, paymentId);
-  const plan = await trx
-    .selectFrom("payment")
-    .innerJoin("subscription", "subscription.id", "payment.subscriptionId")
-    .where("payment.id", "=", paymentId)
-    .where("payment.secondOf", "is", null)
-    .where("subscription.endsAt", ">", now)
-    .where(
-      sql<boolean>`payment.amount_paise = (select sum(amount_paise) from refund r where r.payment_id = payment.id and r.status <> 'failed')`,
-    )
-    .select(["subscription.id", "subscription.accountId"])
-    .executeTakeFirst();
-  if (!plan) return;
-  await lock(trx, `plans|${plan.accountId}`);
-  await sql`
-    with gone as (select id, account_id, plan_id, ends_at, ends_at - greatest(now(), starts_at) as days
-      from subscription where id = ${plan.id}),
-    next as (update subscription s set starts_at = s.starts_at - gone.days, ends_at = s.ends_at - gone.days
-      from gone where s.account_id = gone.account_id and s.plan_id = gone.plan_id and s.id <> gone.id
-        and s.starts_at >= gone.ends_at)
-    update subscription set cancelled_at = coalesce(cancelled_at, now()), ends_at = now(),
-      starts_at = least(starts_at, now() - interval '1 microsecond') where id = ${plan.id}`.execute(trx);
-}
-
 /** Gives back what an advert did not use. */
 export async function refundUnused(trx: Trx, campaignId: string, reason: string) {
   const { rows } = await sql<{ id: string; rest: number }>`
@@ -156,30 +123,9 @@ export async function refundUnused(trx: Trx, campaignId: string, reason: string)
   if (rows[0] && rows[0].rest >= 100) await askRefund(trx, rows[0].id, rows[0].rest, reason);
 }
 
-/**
- * What was bought begins now, and a plan that is bought again before it ends when the days that are left are
- * over. False when it was taken back before the money came.
- */
-async function begin(
-  trx: Trx,
-  payment: { accountId: string; subscriptionId: string | null; campaignId: string | null; feeOrderId: string | null },
-) {
+/** What was bought begins now. False when it was taken back before the money came. */
+async function begin(trx: Trx, payment: { campaignId: string | null; feeOrderId: string | null }) {
   if (payment.feeOrderId) return beginOrder(trx, payment.feeOrderId);
-  if (payment.subscriptionId) {
-    // Two orders paid at the same moment follow each other too.
-    await lock(trx, `plans|${payment.accountId}`);
-    const { rows } = await sql`
-      with start as (
-        select s.id, greatest(now(), (
-          select max(o.ends_at) from subscription o join payment p on p.subscription_id = o.id
-          where o.account_id = s.account_id and o.plan_id = s.plan_id and o.id <> s.id and o.cancelled_at is null
-            and p.status = 'paid' and p.second_of is null)) as at
-        from subscription s where s.id = ${payment.subscriptionId} and s.cancelled_at is null)
-      update subscription s set starts_at = start.at, ends_at = start.at
-        + make_interval(days => coalesce((s.terms_copy ->> 'days')::int, extract(day from s.ends_at - s.starts_at)::int))
-      from start where s.id = start.id returning s.id`.execute(trx);
-    return rows.length > 0;
-  }
   // An advert of a listing that left the site since is over before it began.
   const { rows } = await sql<{ status: string }>`
     update campaign c set status = case when c.business_id is not null or exists (select 1 from offer o where o.id = c.offer_id and o.status = 'live')
@@ -205,7 +151,6 @@ export async function settlePayment(trx: Trx, id: string, news: PaymentNews): Pr
       .insertInto("payment")
       .values({
         accountId: payment.accountId,
-        subscriptionId: payment.subscriptionId,
         campaignId: payment.campaignId,
         feeOrderId: payment.feeOrderId,
         supplier: payment.supplier,

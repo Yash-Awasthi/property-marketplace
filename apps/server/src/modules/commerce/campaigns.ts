@@ -31,6 +31,9 @@ export function campaigns(app: FastifyInstance) {
         "headline",
         "body",
         "picture",
+        "videoId",
+        "videoState",
+        "videoReason",
         "opens",
         "status",
         "pausedReason",
@@ -102,6 +105,9 @@ export function campaigns(app: FastifyInstance) {
     const body = z.object({ approve: z.boolean(), reason: z.string().trim().min(5).max(500) }).parse(request.body);
     return change(request, async (trx, person) => {
       await refuseClaimed(trx, person, "campaigns", id);
+      // The reviewer has to see the video first.
+      const video = await trx.selectFrom("campaign").where("id", "=", id).select("videoState").executeTakeFirst();
+      if (body.approve && video?.videoState === "checking") throw new AppError("WRONG_STEP");
       const row = await trx
         .updateTable("campaign")
         .set({ status: body.approve ? "running" : "refused" })

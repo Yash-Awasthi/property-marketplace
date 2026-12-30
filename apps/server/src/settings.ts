@@ -3,7 +3,16 @@ export const settings = {
   /** What an advertiser pays for one person who saw the advert, on one day. */
   adverts: { viewPaise: 10 },
   /** Adverts of local businesses: price of a view and of a click, how many on a page, and when a website is looked at again. */
-  localAdverts: { viewPaise: 10, clickPaise: 300, shown: 2, mostAreas: 10, mostKm: 50, websiteDays: 30 },
+  localAdverts: {
+    viewPaise: 10,
+    clickPaise: 300,
+    shown: 2,
+    mostAreas: 10,
+    mostKm: 50,
+    websiteDays: 30,
+    videoSeconds: 30,
+    videoBytes: 60 * 2 ** 20,
+  },
   /**
    * Places of listings: days of a period, days a listing stays without a payment, days between the notice and the start,
    * hours in which a payment goes back in full, changes to another listing in a period, the least days of a new place

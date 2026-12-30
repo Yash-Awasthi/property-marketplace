@@ -5,7 +5,7 @@ import type { Language } from "@/lib/site";
 import { TABS } from "./tabs";
 
 export interface Offered {
-  features: { platformFee: boolean; advertising: boolean; listingFee?: string | null } | null;
+  features: { advertising: boolean; listingFee?: string | null } | null;
   experts: { states: string[] } | null;
 }
 
@@ -18,7 +18,7 @@ interface Props extends Offered {
 
 export function AccountView({ lang, name, features, experts, section }: Props) {
   const t = pick(lang);
-  const paid = features?.platformFee || features?.advertising || features?.listingFee;
+  const paid = features?.advertising || features?.listingFee;
   const shown = (key: string) => {
     const { within } = TABS[key]!;
     if (key === name) return true;

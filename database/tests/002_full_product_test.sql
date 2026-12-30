@@ -19,13 +19,11 @@ insert into call_record (id, conversation_id, started_by, outcome, medium) value
 select expect_error('no recording without both agreements', $$insert into recording (call_id, buyer_agreed_at, delete_after) values ('00000000-0000-7000-8000-000000000111', now(), now())$$);
 select expect_error('recording cannot start before agreement', $$insert into recording (call_id, buyer_agreed_at, seller_agreed_at, started_at, delete_after) values ('00000000-0000-7000-8000-000000000111', now(), now(), now() - interval '1 minute', now())$$);
 
-select expect('fee and advertising start switched off', (select bool_and(not enabled) and count(*) = 3 from product_setting));
+select expect('fee and advertising start switched off', (select bool_and(not enabled) and count(*) = 2 from product_setting));
 
-insert into plan (id, name, price_paise, tax_percent, days, promises, refund_terms, active_from)
-  values ('00000000-0000-7000-8000-000000000121', 'Test plan', 50000, 18, 30, '[]', 'Full refund if a promise is missed', now());
-insert into subscription (id, account_id, plan_id, terms_copy, starts_at, ends_at)
-  values ('00000000-0000-7000-8000-000000000122', '00000000-0000-7000-8000-000000000001', '00000000-0000-7000-8000-000000000121', '{}', now(), now() + interval '30 days');
-insert into payment (id, account_id, subscription_id, amount_paise) values
+insert into fee_order (id, account_id, tax_percent, total_paise)
+  values ('00000000-0000-7000-8000-000000000122', '00000000-0000-7000-8000-000000000001', 18, 59000);
+insert into payment (id, account_id, fee_order_id, amount_paise) values
   ('00000000-0000-7000-8000-000000000123', '00000000-0000-7000-8000-000000000001', '00000000-0000-7000-8000-000000000122', 59000);
 select expect_error('pending payment cannot be refunded', $$insert into refund (payment_id, amount_paise, reason, automatic, due_at) values ('00000000-0000-7000-8000-000000000123', 100, 'x', false, now())$$);
 select expect_error('payment is not paid without provider proof', $$update payment set status = 'paid', paid_at = now() where id = '00000000-0000-7000-8000-000000000123'$$);

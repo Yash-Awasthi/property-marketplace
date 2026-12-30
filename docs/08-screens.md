@@ -101,7 +101,7 @@ Each needs a passkey: a session started with a code opens no staff page. Nobody 
 | Open a private paper or the reported part of a chat, for a named case and 30 minutes | No | Yes | Yes |
 | Restrict a person | No | Yes | Yes |
 | Record and carry out legal orders | No | Yes | Yes |
-| Places, state rules, plans, switches, roles, money, incidents, security log, audit | No | No | Yes |
+| Places, state rules, fees, switches, roles, money, incidents, security log, audit | No | No | Yes |
 | Take over a case that a colleague holds | No | No | Yes |
 
 ### What needs two different people
@@ -213,7 +213,7 @@ Staff work is reached by a button on the first page of the account. No menu name
 | `/en/seller/<id>` | Anyone | A seller: checks, public offers, reviews after visits |
 | `/en/services` | Anyone | Local businesses that advertise now, by category and name. Linked from the adverts |
 | `/en/shared-visit/<token>` | Anyone | Time, place and first name of a planned visit, for someone trusted. Ends after the visit |
-| `/en/sign-in` | Anyone | Code to a mobile number or email, or a passkey. New people give a name. With WhatsApp switched on the code goes there first, an SMS is offered after 30 seconds, and numbers from abroad work |
+| `/en/sign-in` | Anyone | Code to a mobile number or email, or a passkey. New people give a name. With WhatsApp switched on the code goes there first, an SMS follows when WhatsApp says that the number does not have it and is offered after 30 seconds, and numbers from abroad work |
 | `/en/site.webmanifest` | Anyone | Lets a phone put the site on the home screen |
 | `/en/staff/<path>` | Signed in | Staff work, section 7. People without a staff role are refused |
 | `/en/stop-change/<token>` | Anyone | Stops a change of mobile number or email, from the old one |
@@ -303,10 +303,10 @@ The yes to the exact place is compulsory. An offer without it cannot be sent, al
 | `/account/requests` | Broker requests | For owners: say yes or no to a broker with the lowest and highest price, answer a price outside it, send the ownership paper, take the yes back, answer whether it was sold |
 | `/account/reports` | Reports | Own reports with state, deadline and answers, one appeal |
 | `/account/places` | Places of listings | Paid places with their last days, how often each listing stood above the results, listings that need one, the whole price before paying, sponsoring, changing the listing and getting money back. In the menu only once a first day is set |
-| `/account/business` | Advertise a business | The own business, its adverts with views and clicks, and a form for a new one. A click opens a website, a call or a WhatsApp chat. Customer care can be asked to check the count of a day. In the menu only while adverts are on |
+| `/account/business` | Advertise a business | The own business, its adverts with views and clicks, and a form for a new one, with a picture or a video of at most 30 seconds that never plays by itself. A click opens a website, a call or a WhatsApp chat. Customer care can be asked to check the count of a day. In the menu only while adverts are on |
 | `/account/care` | Customer care | Ask in writing and read the answers. Owners can ask for a call |
 | `/account/experts` | Lawyers and surveyors | Ask a listed lawyer or surveyor, see the answers. A payment to this site is named |
-| `/account/payments` | Plans and payments | Plans, payments, invoices, and adverts for a property from before. Off today |
+| `/account/payments` | Payments | Payments, invoices, and adverts for a property from before. Off today |
 | `/account/office` | Office | Open or join an office, people and their rights, invitations, registrations of the office |
 | `/account/import` | Many listings at once | Upload a table and pictures, test it, start it, take it back. For a building or society: one paper for all rows, and one press that sends every complete listing for checking |
 | `/account/partners` | Own programs | Keys for programs, addresses for events, team sign-in |
@@ -314,7 +314,7 @@ The yes to the exact place is compulsory. An offer without it cannot be sent, al
 
 <!-- end of list -->
 
-Lawyers and surveyors shows only when one is listed, and Plans and payments only when fees or adverts are on. Places of listings shows once a first day of the fee is set. Many listings at once and Own programs are reached from the page of the office. Uploading many listings also works without an office.
+Lawyers and surveyors shows only when one is listed, and Payments only when fees or adverts are on. Places of listings shows once a first day of the fee is set. Many listings at once and Own programs are reached from the page of the office. Uploading many listings also works without an office.
 
 ### One offer
 
@@ -377,7 +377,6 @@ An empty list for campaigns, second looks at passes and differing land records i
 | `/staff/people` People | Reviewer, Support | Find a person. Reviewers restrict and ask for a ban, administrators also change roles, reset passkeys and refund |
 | `/staff/professionals` Lawyers and surveyors | Admin | Add, change and take off lawyers and surveyors |
 | `/staff/listing-fees` Fee for listings | Admin | The price table, the first day of the fee, and the listings suggested above the results |
-| `/staff/plans` Plans | Admin | Plans of the platform fee with price, tax and refund terms |
 | `/staff/rules` State rules | Admin | Every rule of a state in versions, opening and closing a state |
 | `/staff/places` Places | Admin | Bring in localities and landmarks from a file, take a file back |
 | `/staff/signal-review` Signals looked at | Admin | How often signals were wrong, and who is hit more often |
@@ -386,7 +385,7 @@ An empty list for campaigns, second looks at passes and differing land records i
 | `/staff/money` Money | Admin | Refunds that are stuck, differences with the payment company |
 | `/staff/numbers` Numbers | Admin | Monthly figures of listings, answers, visits, refunds and checks |
 | `/staff/audit` Audit | Admin | Every staff action, by person, action or item |
-| `/staff/switches` Switches | Admin | Platform fee and adverts, on or off |
+| `/staff/switches` Switches | Admin | Adverts, on or off |
 
 <!-- end of list -->
 
@@ -474,7 +473,7 @@ Six subjects: security, messages, visits, own offers, saved searches, reports. E
 
 ## 12. Switches
 
-The settings of the server hold these. An administrator can also turn the listing plans and the adverts on and off, on the page Switches, and set the first day of the fee for listings on its own page. All are off at first.
+The settings of the server hold these. An administrator can also turn the adverts on and off, on the page Switches, and set the first day of the fee for listings on its own page. All are off at first.
 
 <!-- list: switches. Written by scripts/check-docs.mjs, only the last column by hand -->
 
@@ -519,8 +518,8 @@ The settings of the server hold these. An administrator can also turn the listin
 ## 13. Not there today
 
 - **Off until a supplier or decision:** payment, automatic identity checks, RERA registers, official land records, registered prices, travel time, calls to ordinary phones. Until then staff do the checks by hand, and the rest is not shown.
-- **Built, but not what the plan needs:** the old plans are for an account and control no listing. They stay off and only keep old bills readable. The rules of the first state ask for both a video call and a visit by staff for land. The rules can also ask for one of them, or only when a reviewer or an open signal asks for it.
-- **Not built:** payments that renew by themselves, videos in local adverts, a picture with feedback.
+- **Built, but not what the plan needs:** the rules of the first state ask for both a video call and a visit by staff for land. The rules can also ask for one of them, or only when a reviewer or an open signal asks for it.
+- **Not built:** payments that renew by themselves, a picture with feedback.
 - **Not done:** the usability test of section 16, the lawyer's review of state rules and legal texts, and any run on a hosted server.
 
 ## 14. Main journeys

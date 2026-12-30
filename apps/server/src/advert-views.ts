@@ -2,6 +2,7 @@
 import type { FastifyRequest } from "fastify";
 import { asSystem, bySystem } from "./acting.ts";
 import { type Circle, cellOf, inside } from "./advert-area.ts";
+import { videoOf } from "./advert-video.ts";
 import { keyedHash, same } from "./crypto.ts";
 import { type Db, sql } from "./db.ts";
 import { AppError } from "./errors.ts";
@@ -25,6 +26,7 @@ export interface LocalAdvert {
   headline: string;
   body: string;
   picture: string | null;
+  video: { url: string; poster: string } | null;
   opens: string;
   business: string;
   category: string;
@@ -33,15 +35,27 @@ export interface LocalAdvert {
 
 /** Adverts of businesses for one place, taking turns. Nothing is charged here. */
 export const localAdverts = bySystem(async (db: Db, at: { latitude: number; longitude: number }) => {
-  const { rows } = await sql<Omit<LocalAdvert, "token"> & { area: { circles: Circle[] } }>`
-    select c.id, c.headline, c.body, c.picture, c.opens, c.area, b.name as business, b.category
+  const { rows } = await sql<
+    Omit<LocalAdvert, "token" | "video"> & {
+      videoId: string | null;
+      videoState: string | null;
+      area: { circles: Circle[] };
+    }
+  >`
+    select c.id, c.headline, c.body, c.picture, c.video_id, c.video_state, c.opens, c.area, b.name as business, b.category
     from campaign c join business b on b.id = c.business_id
     where c.business_id is not null and c.cells @> array[${cellOf(at)}::bigint] and ${hasRoom}
     order by random() limit 20`.execute(db);
   return rows
     .filter((row) => inside(row.area.circles, at))
     .slice(0, settings.localAdverts.shown)
-    .map(({ area: _, ...row }): LocalAdvert => ({ ...row, token: tokenOf(row.id).toString("hex") }));
+    .map(
+      ({ area: _, videoId, videoState, ...row }): LocalAdvert => ({
+        ...row,
+        video: videoOf({ videoId, videoState }),
+        token: tokenOf(row.id).toString("hex"),
+      }),
+    );
 });
 
 /** So many paid views a day come from one part of a network, a /24 of IPv4 or a /48 of IPv6. */

@@ -10,7 +10,6 @@ import { maker } from "../make.ts";
 let t: Test;
 let make: ReturnType<typeof maker>;
 let admin: Client;
-let planId: string;
 
 const rows = async (text: string, values: unknown[] = []) => (await t.owner.query(text, values)).rows;
 const row = async (text: string, values: unknown[] = []) => (await rows(text, values))[0];
@@ -29,14 +28,27 @@ function notice(type: string, ourId: string, amountPaise: number, reference = `r
   });
 }
 
+/** An order for ₹100 and tax, without the listing that it would be for. */
+async function newOrder(person: Client & { id: string }) {
+  const { id } = await row(
+    "insert into fee_order (account_id, tax_percent, total_paise) values ($1, 18, 11800) returning id",
+    [person.id],
+  );
+  const payment = await row(
+    "insert into payment (account_id, fee_order_id, amount_paise) values ($1, $2, 11800) returning id",
+    [person.id, id],
+  );
+  return { id: id as string, payment: payment as { id: string } };
+}
+
 async function buy(name: string, pay = true) {
   const person = await t.signIn(name);
-  const { id, payment } = (await person.post("/subscriptions", { planId })).body;
+  const { id, payment } = await newOrder(person);
   if (pay) {
     expect((await person.post(`/payments/${payment.id}/page`, BILL)).status).toBe(200);
     expect((await notice("payment.paid", payment.id, 118_00)).statusCode).toBe(200);
   }
-  return { person, subscriptionId: id as string, paymentId: payment.id as string };
+  return { person, orderId: id, paymentId: payment.id };
 }
 /** An advert for a property, as they were booked before sponsored places. */
 async function oldAdvert(person: Client & { id: string }, offerId: string) {
@@ -60,18 +72,7 @@ beforeAll(async () => {
   await t.makeStaff((admin as unknown as { id: string }).id, "admin");
   Object.assign(switches, { payments: true });
   use();
-  for (const name of ["platform_fee", "advertising"]) {
-    expect((await admin.put(`/staff/features/${name}`, { enabled: true, reason: "Testing money" })).status).toBe(200);
-  }
-  const plan = await admin.post("/staff/plans", {
-    name: "Seller plus",
-    pricePaise: 100_00,
-    taxPercent: 18,
-    days: 30,
-    promises: {},
-    refundTerms: "No refund after the first day.",
-  });
-  planId = plan.body.id;
+  expect((await admin.put("/staff/features/advertising", { enabled: true, reason: "Testing money" })).status).toBe(200);
 });
 afterEach(() => use());
 afterAll(async () => {
@@ -91,20 +92,13 @@ test("tax is split into halves at home and is one sum for another state", () => 
   expect(splitTax(118_01, 18, false)).toEqual({ netPaise: 100_01, centralPaise: 0, statePaise: 0, jointPaise: 18_00 });
 });
 
-test("a plan begins when it is paid, and a second press makes no second order", async () => {
-  const { person, subscriptionId, paymentId } = await buy("First buyer", false);
-  const again = (await person.post("/subscriptions", { planId })).body;
-  expect([again.id, again.payment.id]).toEqual([subscriptionId, paymentId]);
-  await t.owner.query("update subscription set starts_at = now() - interval '9 days' where id = $1", [subscriptionId]);
+test("an order begins when it is paid, and its bill is for its owner alone", async () => {
+  const { person, orderId, paymentId } = await buy("First buyer", false);
   const page = await person.post(`/payments/${paymentId}/page`, BILL);
   expect(page.body.url).toContain(`back=${paymentId}`);
   expect((await person.post(`/payments/${paymentId}/refresh`, {})).body.status).toBe("pending");
   await notice("payment.paid", paymentId, 118_00);
-  const dates = await row(
-    "select extract(day from ends_at - starts_at)::int as days, starts_at > now() - interval '1 minute' as fresh from subscription where id = $1",
-    [subscriptionId],
-  );
-  expect(dates).toEqual({ days: 30, fresh: true });
+  expect((await row("select begun_at is not null as begun from fee_order where id = $1", [orderId])).begun).toBe(true);
   expect((await person.post(`/payments/${paymentId}/page`, BILL)).body.code).toBe("WRONG_STEP");
   const stranger = await t.signIn("Stranger");
   expect((await stranger.get(`/me/invoices/${paymentId}/document`)).status).toBe(404);
@@ -113,23 +107,6 @@ test("a plan begins when it is paid, and a second press makes no second order", 
   expect(text).toContain("Asha &#60;Homes&#62;");
   expect(text).toContain("IGST 18%");
   expect(text).not.toContain("CGST");
-});
-
-test("two presses at once make one order", async () => {
-  const person = await t.signIn("Double press");
-  const other = await t.owner.connect();
-  try {
-    // Nobody can save an order until both have looked for an open one.
-    await other.query("begin; lock table subscription in share mode");
-    const both = Promise.all([1, 2].map(() => person.post("/subscriptions", { planId })));
-    await expect
-      .poll(async () => (await row("select count(*)::int as n from pg_locks where not granted")).n, { timeout: 10_000 })
-      .toBeGreaterThan(1);
-    await other.query("commit");
-    expect(new Set((await both).map((reply) => reply.body.payment.id)).size).toBe(1);
-  } finally {
-    other.release();
-  }
 });
 
 test("numbers of invoices follow each other without a gap, also when many arrive at once", async () => {
@@ -154,7 +131,6 @@ test("paid twice: the second sum goes back and gets no invoice", async () => {
   expect(items).toHaveLength(2);
   const second = items.find((item: { twice: boolean }) => item.twice);
   expect(second).toMatchObject({ invoiceNumber: null, refunds: [{ amountPaise: 118_00, status: "approved" }] });
-  expect((await person.get("/me/subscriptions")).body.items).toHaveLength(1);
 });
 
 test("a lost message is asked for, and a late one still counts", async () => {
@@ -218,27 +194,6 @@ test("those not asked about longest come first, so more than one round fits", as
   expect(asked.filter((id) => waiting.includes(id))).toEqual([waiting[1], waiting[0], waiting[1], waiting[0]]);
 });
 
-test("the same plan bought again begins when the first one ends", async () => {
-  const { person, subscriptionId } = await buy("Buys again");
-  const second = (await person.post("/subscriptions", { planId })).body;
-  expect(second.id).not.toBe(subscriptionId);
-  await person.post(`/payments/${second.payment.id}/page`, BILL);
-  await notice("payment.paid", second.payment.id, 118_00);
-  const days = await row(
-    `select b.starts_at = a.ends_at as follows, extract(day from b.ends_at - b.starts_at)::int as days
-     from subscription a, subscription b where a.id = $1 and b.id = $2`,
-    [subscriptionId, second.id],
-  );
-  expect(days).toEqual({ follows: true, days: 30 });
-  // One that was cancelled holds nothing up.
-  await t.owner.query("update subscription set cancelled_at = now() where account_id = $1", [person.id]);
-  const third = (await person.post("/subscriptions", { planId })).body;
-  await person.post(`/payments/${third.payment.id}/page`, BILL);
-  await notice("payment.paid", third.payment.id, 118_00);
-  const { fresh } = await row("select starts_at <= now() as fresh from subscription where id = $1", [third.id]);
-  expect(fresh).toBe(true);
-});
-
 test("a tax number of another state is refused", async () => {
   const { person, paymentId } = await buy("Other state", false);
   const wrong = await person.post(`/payments/${paymentId}/page`, { ...BILL, stateCode: "CG" });
@@ -248,9 +203,9 @@ test("a tax number of another state is refused", async () => {
 });
 
 test("an order cancelled before the money came is paid back", async () => {
-  const { person, subscriptionId, paymentId } = await buy("Changed mind", false);
+  const { person, orderId, paymentId } = await buy("Changed mind", false);
   expect((await mine(person))[0].payable).toBe(true);
-  await person.delete(`/subscriptions/${subscriptionId}`);
+  await t.owner.query("update fee_order set cancelled_at = now() where id = $1", [orderId]);
   expect((await mine(person))[0].payable).toBe(false);
   expect((await person.post(`/payments/${paymentId}/page`, BILL)).body.code).toBe("WRONG_STEP");
   await notice("payment.paid", paymentId, 118_00);
@@ -515,42 +470,17 @@ test("staff give back only what an advert did not use, and it cannot be spent as
   expect((await back(1_00)).body.code).toBe("WRONG_STEP");
 });
 
-const subscription = (id: string) =>
-  row(
-    `select cancelled_at is not null as cancelled, ends_at <= now() as over, starts_at <= now() as begun,
-      round(extract(epoch from ends_at - starts_at) / 86400)::int as days from subscription where id = $1`,
-    [id],
-  );
 const giveBack = (paymentId: string, amountPaise: number) =>
   admin.post(`/staff/payments/${paymentId}/refund`, { amountPaise, reason: "They asked for it" });
 
-test("a plan ends when staff give all of it back, also in parts, and the one bought after it begins", async () => {
-  const { person, subscriptionId, paymentId } = await buy("All of it back");
-  const next = (await person.post("/subscriptions", { planId })).body;
-  await notice("payment.paid", next.payment.id, 118_00);
-  expect((await giveBack(paymentId, 59_00)).status).toBe(201);
-  expect(await subscription(subscriptionId)).toMatchObject({ cancelled: false, over: false });
-  expect(await subscription(next.id)).toMatchObject({ begun: false });
-  expect((await giveBack(paymentId, 59_00)).status).toBe(201);
-  expect(await subscription(subscriptionId)).toMatchObject({ cancelled: true, over: true });
-  expect(await subscription(next.id)).toEqual({ cancelled: false, over: false, begun: true, days: 30 });
-  // One that has not begun ends as well.
-  const third = (await person.post("/subscriptions", { planId })).body;
-  await notice("payment.paid", third.payment.id, 118_00);
-  expect(await subscription(third.id)).toMatchObject({ begun: false });
-  expect((await giveBack(third.payment.id, 118_00)).status).toBe(201);
-  expect(await subscription(third.id)).toMatchObject({ cancelled: true, over: true });
-});
-
-test("two halves at the same moment end the plan, and more than was paid is refused", async () => {
-  const { subscriptionId, paymentId } = await buy("Both halves");
+test("two halves at the same moment go back, and more than was paid is refused", async () => {
+  const { paymentId } = await buy("Both halves");
   const replies = await Promise.all([59_00, 59_00, 59_00].map((sum) => giveBack(paymentId, sum)));
   expect(replies.map((reply) => reply.status).sort()).toEqual([201, 201, 409]);
-  expect(await subscription(subscriptionId)).toMatchObject({ cancelled: true, over: true });
 });
 
 test("a refused refund is not sent again when the sum went back another way", async () => {
-  const { subscriptionId, paymentId } = await buy("Refused, then again");
+  const { paymentId } = await buy("Refused, then again");
   const { id } = (await giveBack(paymentId, 59_00)).body;
   await t.owner.query("update refund set status = 'failed' where id = $1", [id]);
   const again = () => admin.post(`/staff/refunds/${id}/again`, { reason: "The bank is open again" });
@@ -558,9 +488,7 @@ test("a refused refund is not sent again when the sum went back another way", as
   expect((await again()).body.code).toBe("WRONG_STEP");
   await t.owner.query("update refund set status = 'failed' where id = $1", [half.id]);
   await giveBack(paymentId, 59_00);
-  expect(await subscription(subscriptionId)).toMatchObject({ cancelled: false });
   expect((await again()).status).toBe(200);
-  expect(await subscription(subscriptionId)).toMatchObject({ cancelled: true, over: true });
 });
 
 test("an advert of a listing that is not live cannot be paid for, and money under way goes back", async () => {
@@ -591,7 +519,7 @@ test("what is bought changes neither the order of results nor the checks", async
   const before = await state();
   expect(before.order.length).toBeGreaterThanOrEqual(3);
   const last = sellers[0]!.person;
-  const { payment } = (await last.post("/subscriptions", { planId })).body;
+  const { payment } = await newOrder(last);
   await notice("payment.paid", payment.id, 118_00);
   expect(await state()).toEqual(before);
 });

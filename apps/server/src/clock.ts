@@ -1,4 +1,5 @@
 import { endAccounts } from "./account-end.ts";
+import { endAdvertVideos } from "./advert-video.ts";
 import { sendSearchAlerts } from "./clock/alerts.ts";
 import { measureApprovals } from "./clock/approval-time.ts";
 import { learnAreas } from "./clock/areas.ts";
@@ -20,7 +21,6 @@ import { warnOnCall } from "./clock/on-call.ts";
 import { endOwnerRequests } from "./clock/owner-requests.ts";
 import { measurePrices } from "./clock/prices.ts";
 import { endUnansweredReferrals } from "./clock/referrals.ts";
-import { refundBrokenPromises } from "./clock/refunds.ts";
 import { countOldData, deleteOldData } from "./clock/retention.ts";
 import { endUnansweredSales, findFalseSales } from "./clock/sales.ts";
 import { tellSavedChanges } from "./clock/saved.ts";
@@ -75,7 +75,6 @@ export {
   raiseDuties,
   raiseLateComplaints,
   rebuildSearch,
-  refundBrokenPromises,
   remindVisits,
   reviewAvailability,
   sendNotices,
@@ -110,12 +109,12 @@ export const TASKS: readonly Task[] = [
   { name: "deals", every: 3600, limit: 60, run: askAboutDeals },
   { name: "owner-requests", every: 300, limit: 60, run: endOwnerRequests },
   { name: "referrals", every: 300, limit: 60, run: endUnansweredReferrals },
-  { name: "refunds", every: 300, limit: 60, run: refundBrokenPromises },
   { name: "refunds-sent", every: 300, limit: 900, run: sendRefunds },
   { name: "payments", every: 300, limit: 900, run: askPayments },
   { name: "payments-compared", every: 24 * HOUR, limit: 300, run: comparePayments },
   { name: "fees", every: HOUR, limit: 900, run: runFees, heavy: true },
   { name: "adverts-ended", every: 300, limit: 60, run: endCampaigns },
+  { name: "advert-videos", every: HOUR, limit: 60, run: endAdvertVideos },
   { name: "sales", every: 300, limit: 300, run: endUnansweredSales },
   { name: "false-sales", every: 3600, limit: 3600, run: findFalseSales },
   { name: "areas", every: 300, limit: 600, run: learnAreas, heavy: true },

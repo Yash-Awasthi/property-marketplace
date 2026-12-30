@@ -293,7 +293,6 @@ export const DOWNLOAD: Record<keyof DB, Part> = {
   ),
   place: NOTHING,
   placeImport: NOTHING,
-  plan: NOTHING,
   priceHistory: give("priceHistory", "r.offer_id, r.price_paise, r.recorded_at", ofMyOffer),
   productSetting: NOTHING,
   professional: left(
@@ -391,7 +390,6 @@ export const DOWNLOAD: Record<keyof DB, Part> = {
   stateInterest: give("stateInterest", "r.state_code, r.created_at", account),
   stateRuleProposal: NOTHING,
   stateRuleSet: NOTHING,
-  subscription: give("subscriptions", "r.id, r.plan_id, r.starts_at, r.ends_at, r.cancelled_at, r.terms_copy", account),
   systemRun: NOTHING,
   taxInvoice: give(
     "invoices",

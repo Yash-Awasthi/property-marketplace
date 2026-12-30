@@ -1,13 +1,12 @@
 insert into account (id, phone_hash, display_name) values ('00000000-0000-7000-8000-000000000481', '\x0481', 'Nobody special');
 set role marketplace_app;
 set app.account_id = '00000000-0000-7000-8000-000000000481';
-select expect_refused('only staff change a plan', $$update plan set price_paise = 1$$, 'a person does not decide this in plan');
 select expect_refused('only staff change a place', $$delete from place$$, 'a person does not decide this in place');
 select expect_refused('only staff change the rules of a state', $$update state_rule_set set rules = rules$$, 'a person does not decide this in state_rule_set');
 select expect_refused('nobody lifts their own restriction', $$update account set status = 'restricted' where id = '00000000-0000-7000-8000-000000000481'$$, 'a person does not decide this in account');
 select expect_refused('nobody writes the published figures', $$insert into trust_report (month) values (current_date)$$, 'permission denied for table trust_report');
 set app.system = 'on';
-update plan set price_paise = price_paise;
+update state_rule_set set rules = rules;
 select expect('the program knows about openings', (select count(*) >= 0 from security_event));
 reset app.system;
 reset app.account_id;

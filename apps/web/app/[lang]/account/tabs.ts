@@ -21,7 +21,7 @@ export const TABS: Record<string, Tab> = {
   business: { name: ["Advertise a business", "व्यवसाय का विज्ञापन"] },
   care: { name: ["Customer care", "ग्राहक सेवा"], one: true },
   experts: { name: ["Lawyers and surveyors", "वकील और सर्वेयर"] },
-  payments: { name: ["Plans and payments", "प्लान और भुगतान"] },
+  payments: { name: ["Payments", "भुगतान"] },
   office: { name: ["Office", "दफ़्तर"] },
   import: { name: ["Many listings at once", "एक साथ कई प्रस्ताव"], within: "office", one: true },
   partners: { name: ["Own programs", "अपने प्रोग्राम"], within: "office" },

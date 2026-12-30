@@ -167,9 +167,7 @@ const LISTS: List[] = [
   {
     path: "/payments",
     replies: (count) => ({
-      "/features": { platformFee: true, advertising: false },
-      "/plans": { free: false, items: [] },
-      "/me/subscriptions": { items: [] },
+      "/features": { advertising: false, listingFee: "2026-01-01" },
       "/me/invoices": { items: many(invoice, count) },
       "/campaigns": { open: false, items: [] },
     }),

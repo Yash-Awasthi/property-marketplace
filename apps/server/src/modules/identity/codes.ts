@@ -8,7 +8,7 @@ import { AppError } from "../../errors.ts";
 import { languageOf } from "../../http.ts";
 import { addressOf, codesRunLow, count, countSms, limit, today, untilMidnight } from "../../limits.ts";
 import { settings } from "../../settings.ts";
-import { type CodeWay, canReach, sendCodeText } from "../../sms.ts";
+import { type CodeWay, canReach, sendCodeText, sendText, smsToo } from "../../sms.ts";
 import { accountOf, browserKnows } from "./shared.ts";
 
 const HOUR = 3600;
@@ -101,10 +101,16 @@ export async function mayText(db: Db, request: FastifyRequest, { kind, value }: 
   }
 }
 
-export async function textCode(request: FastifyRequest, to: string, code: string, by?: "sms"): Promise<CodeWay> {
+export async function textCode(
+  request: FastifyRequest,
+  to: string,
+  code: string,
+  by?: "sms",
+  took?: (messageId: string) => void,
+): Promise<CodeWay> {
   const language = languageOf(request) === "hi" ? "hi" : "en";
   try {
-    return await sendCodeText(to, CODE_TEXT[language](code), code, language, by);
+    return await sendCodeText(to, CODE_TEXT[language](code), code, language, by, took);
   } catch (error) {
     request.log.error({ err: error }, "code not sent");
     throw new AppError("NOT_SENT");
@@ -129,14 +135,65 @@ async function makeCode(
     .values({
       contactHash: keyedHash(to),
       codeHash: secret(use, to, code),
+      usedFor: use,
       expiresAt: sql`now() + make_interval(mins => ${MINUTES})`,
     })
     .returning("id")
     .executeTakeFirstOrThrow();
-  const way = await textCode(request, to, code, by);
+  let messageId: string | undefined;
+  const way = await textCode(request, to, code, by, (given) => {
+    messageId = given;
+  });
+  if (messageId) await db.updateTable("signInCode").set({ messageId }).where("id", "=", id).execute();
   reply.setCookie(ASKED, id, { ...cookie, maxAge: MINUTES * 60 });
   return way;
 }
+
+/**
+ * WhatsApp could not deliver a code, so an SMS takes its place. We keep no code, only its hash, so it is a new one:
+ * the browser that asked still holds the row. Only the last code of a number that nobody used counts.
+ */
+export const codeUndelivered = bySystem(async (db: Db, messageId: string, to: string): Promise<boolean> => {
+  if (!smsToo(to, "whatsapp")) return false;
+  const code = newCode();
+  const row = await db
+    .updateTable("signInCode")
+    .set({ messageId: null })
+    .where("messageId", "=", messageId)
+    .where("contactHash", "=", keyedHash(to))
+    .where("usedAt", "is", null)
+    .where("expiresAt", ">", now)
+    .where((eb) =>
+      eb.not(
+        eb.exists(
+          eb
+            .selectFrom("signInCode as later")
+            .whereRef("later.contactHash", "=", "signInCode.contactHash")
+            .whereRef("later.createdAt", ">", "signInCode.createdAt")
+            .select("later.id"),
+        ),
+      ),
+    )
+    .returning(["id", "usedFor"])
+    .executeTakeFirst();
+  if (!row?.usedFor || !(await countSms(db, "code"))) return false;
+  await db
+    .updateTable("signInCode")
+    .set({ codeHash: secret(row.usedFor as Use, to, code) })
+    .where("id", "=", row.id)
+    .execute();
+  const { account } = await db.transaction().execute(async (trx) => ({ account: await accountOf(trx, to) }));
+  const person =
+    account &&
+    (await db
+      .selectFrom("account")
+      .where("id", "=", account)
+      .select(["language", "noticeLanguage"])
+      .executeTakeFirst());
+  const language = person && (person.noticeLanguage ?? person.language) === "hi" ? "hi" : "en";
+  await sendText(to, CODE_TEXT[language](code), "sign_in_code", language);
+  return true;
+});
 
 /** The id of the code if it is right. Counted outside of any transaction, so a wrong try is never forgotten. */
 export const tryCode = bySystem(checkCode);

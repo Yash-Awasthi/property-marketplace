@@ -84,7 +84,6 @@ const OWN: Record<string, Record<string, unknown>> = {
   sale_report: { owner_id: VICTIM },
   site_visit: { offer_id: OFFER },
   staff_access: { staff_id: STAFF, complaint_id: COMPLAINT },
-  subscription: { starts_at: new Date() },
   tax_invoice: { payment_id: PAYMENT, kind: "invoice" },
   travel_time: { spot: "21.25,81.63" },
   visit: { id: VISIT, conversation_id: CHAT },

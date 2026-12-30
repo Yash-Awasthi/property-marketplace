@@ -8,6 +8,7 @@ export interface LocalAdvert {
   headline: string;
   body: string;
   picture: string | null;
+  video?: { url: string; poster: string } | null;
   opens: "website" | "map" | "phone" | "whatsapp" | "page";
   business: string;
   category: string;
@@ -38,7 +39,21 @@ export function LocalAdverts({
     <aside className={styles.local} aria-label={t("Adverts", "विज्ञापन")}>
       {items.map((item) => (
         <div key={item.id} className={styles.card} data-advert={item.id} data-token={item.token}>
-          {item.picture && <img src={item.picture} width={160} height={120} alt="" loading="lazy" />}
+          {item.video ? (
+            // biome-ignore lint/a11y/useMediaCaption: a business sends no captions, and the text beside it says the same
+            <video
+              src={item.video.url}
+              poster={item.video.poster}
+              controls
+              playsInline
+              preload="none"
+              width={320}
+              height={180}
+              aria-label={t(`Video of ${item.business}`, `${item.business} का वीडियो`)}
+            />
+          ) : (
+            item.picture && <img src={item.picture} width={160} height={120} alt="" loading="lazy" />
+          )}
           <div>
             <small>
               {t("Advert", "विज्ञापन")}, {item.business}, {businessKind(lang, item.category)}

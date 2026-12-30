@@ -250,6 +250,10 @@ export const reasonText = label({
   locked_file: ["The PDF is locked with a password", "PDF पासवर्ड से बंद है"],
   too_many_pages: ["The PDF has too many pages", "PDF में बहुत अधिक पेज हैं"],
   too_long_video: ["The video is too long", "वीडियो बहुत लंबा है"],
+  too_long_advert: [
+    "The video of an advert can be 30 seconds long at most",
+    "विज्ञापन का वीडियो ज़्यादा से ज़्यादा 30 सेकंड का हो सकता है",
+  ],
   looked_at: ["A person looks at it before it is public", "सबको दिखने से पहले एक व्यक्ति इसे देखता है"],
   not_suitable: ["The picture does not fit a property listing", "यह तस्वीर संपत्ति की सूची के लायक नहीं है"],
   hidden_by_staff: ["Hidden by our staff", "हमारे कर्मचारी ने छिपाया"],

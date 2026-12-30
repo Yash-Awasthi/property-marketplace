@@ -470,13 +470,11 @@ export const RULES: Record<keyof DB, Rule> = {
   dataIncidentPerson: { keep: "Proof of who was told of an incident." },
   payment: { keep: TAX },
   refund: { keep: TAX },
-  subscription: { keep: TAX },
   campaign: { keep: TAX },
   business: simple(
     sql`${deleted(sql`r.account_id`)} and not exists (select 1 from campaign c where c.business_id = r.id)`,
     accountHeld,
   ),
-  plan: { keep: TAX },
   feedback: simple(sql`r.created_at < now() - interval '2 years' or ${deleted(sql`r.account_id`)}`),
   feePrice: { keep: TAX },
   feePlace: { keep: TAX },

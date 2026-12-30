@@ -9,6 +9,8 @@ export interface Jobs {
   /** Videos and 3D models, which can take long. */
   "video.process": { mediaId: string };
   "document.process": { documentId: string };
+  /** The video of a local advert. */
+  "advert.process": { videoId: string };
   "message.notify": { conversationId: string; sequence: number };
   /** Tells the website which kept pages are out of date, by the names it gave them. */
   "pages.refresh": { names: string[] };
@@ -32,6 +34,7 @@ const QUEUES = {
   "media.process": long,
   "video.process": long,
   "document.process": long,
+  "advert.process": long,
   "message.notify": usual,
   // A website server that does not answer is asked again for longer than it may keep a page.
   "pages.refresh": { retryLimit: 200, retryDelay: 2, retryBackoff: false, expireInSeconds: 60 },

@@ -54,7 +54,6 @@ async function isEmpty(trx: Trx, id: string): Promise<boolean> {
       and not exists (select 1 from fraud_signal where account_id = a.id and decided_at is null)
       and not exists (select 1 from locality_review where author_id = a.id)
       and not exists (select 1 from referral where account_id = a.id)
-      and not exists (select 1 from subscription where account_id = a.id)
       and not exists (select 1 from campaign where account_id = a.id)
       and not exists (select 1 from payment where account_id = a.id)`.execute(trx),
   );

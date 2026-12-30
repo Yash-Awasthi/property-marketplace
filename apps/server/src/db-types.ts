@@ -218,6 +218,13 @@ export interface Campaign {
   spentPaise: Generated<number>;
   startsAt: Timestamp | null;
   status: Generated<string>;
+  videoAt: Timestamp | null;
+  /**
+   * Names the folder of its files: small.mp4 and poster.webp.
+   */
+  videoId: string | null;
+  videoReason: string | null;
+  videoState: string | null;
   viewPaise: number | null;
 }
 
@@ -1095,7 +1102,6 @@ export interface Payment {
   providerReference: string | null;
   secondOf: string | null;
   status: Generated<string>;
-  subscriptionId: string | null;
   supplier: string | null;
 }
 
@@ -1171,18 +1177,6 @@ export interface PlaceImport {
   requestedBy: string;
   rows: Json;
   undoneAt: Timestamp | null;
-}
-
-export interface Plan {
-  activeFrom: Timestamp;
-  activeTo: Timestamp | null;
-  days: number;
-  id: Generated<string>;
-  name: string;
-  pricePaise: number;
-  promises: Json;
-  refundTerms: string;
-  taxPercent: Numeric;
 }
 
 export interface PriceHistory {
@@ -1603,7 +1597,12 @@ export interface SignInCode {
   createdAt: Generated<Timestamp>;
   expiresAt: Timestamp;
   id: Generated<string>;
+  /**
+   * The number WhatsApp gave the message, until its fate is known.
+   */
+  messageId: string | null;
   usedAt: Timestamp | null;
+  usedFor: string | null;
 }
 
 export interface SiteVisit {
@@ -1692,16 +1691,6 @@ export interface StateRuleSet {
   sources: Json;
   stateCode: string;
   version: number;
-}
-
-export interface Subscription {
-  accountId: string;
-  cancelledAt: Timestamp | null;
-  endsAt: Timestamp;
-  id: Generated<string>;
-  planId: string;
-  startsAt: Timestamp;
-  termsCopy: Json;
 }
 
 export interface SuggestedPick {
@@ -1884,7 +1873,6 @@ export interface DB {
   phoneCall: PhoneCall;
   place: Place;
   placeImport: PlaceImport;
-  plan: Plan;
   priceHistory: PriceHistory;
   productSetting: ProductSetting;
   professional: Professional;
@@ -1925,7 +1913,6 @@ export interface DB {
   stateInterest: StateInterest;
   stateRuleProposal: StateRuleProposal;
   stateRuleSet: StateRuleSet;
-  subscription: Subscription;
   suggestedPick: SuggestedPick;
   systemRun: SystemRun;
   taxInvoice: TaxInvoice;

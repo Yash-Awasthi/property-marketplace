@@ -87,13 +87,17 @@ async function namedKeysOfAll(db: Db, keys: string[]): Promise<Set<string>> {
     select m.id from media m join offer o on o.id = m.offer_id
     where m.id = any(${ofMedia}::uuid[]) and (m.state <> 'rejected' or m.hidden_until is not null
       or m.rejected_reason = any(${HELD_FILES}::text[]) or is_held(o.seller_id))`.execute(db);
+  const { rows: adverts } = await sql<{ id: string }>`
+    select video_id as id from campaign where video_id = any(${[...ofMedia, ...incoming]}::uuid[]) and video_state <> 'refused'
+    union all select id::uuid from (select substring(picture from '/([0-9a-f-]{36})/[^/]+$') as id from campaign where picture is not null) p
+      where id = any(${ofMedia}::text[])`.execute(db);
   const { rows: uploads } = await sql<{ id: string }>`
     select id from media where id = any(${incoming}::uuid[]) and state in ('uploading', 'checking')
     union all select id from document where id = any(${incoming}::uuid[]) and state in ('uploading', 'checking')`.execute(
     db,
   );
-  const media = new Set(pictures.map((row) => row.id));
-  const waiting = new Set(uploads.map((row) => row.id));
+  const media = new Set([...pictures, ...adverts].map((row) => row.id));
+  const waiting = new Set([...uploads, ...adverts].map((row) => row.id));
   const named = new Set(stored.map((row) => row.name));
   for (const key of keys) {
     const [folder = "", id = ""] = key.split("/");

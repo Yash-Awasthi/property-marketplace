@@ -1,3 +1,6 @@
+import { createWriteStream } from "node:fs";
+import type { Readable } from "node:stream";
+import { pipeline } from "node:stream/promises";
 import type { FastifyInstance } from "fastify";
 import sharp from "sharp";
 import { z } from "zod";
@@ -7,8 +10,9 @@ import { countAdvert, localAdverts } from "../../advert-views.ts";
 import { audit } from "../../audit.ts";
 import { asAccount, now, sql } from "../../db.ts";
 import { AppError } from "../../errors.ts";
-import { publicAddress, remove, save } from "../../files.ts";
+import { inTemp, publicAddress, remove, save, stores } from "../../files.ts";
 import { change, idParam, limit, signedIn, staff } from "../../http.ts";
+import { enqueue } from "../../jobs.ts";
 import { addressOf } from "../../limits.ts";
 import { notify } from "../../notify.ts";
 import { settings } from "../../settings.ts";
@@ -119,6 +123,8 @@ export function localAdvertRoutes(app: FastifyInstance) {
       prices: { viewPaise, clickPaise },
       mostAreas,
       mostKm,
+      videoSeconds: settings.localAdverts.videoSeconds,
+      videoBytes: settings.localAdverts.videoBytes,
     };
   });
 
@@ -252,6 +258,59 @@ export function localAdvertRoutes(app: FastifyInstance) {
       return saved;
     },
   );
+
+  /** One short video, while the advert is not paid. The worker makes it smaller, and an answer comes at once. */
+  app.put("/me/business/adverts/:id/video", { config: { who: "active" } }, async (request, reply) => {
+    const { id } = idParam.parse(request.params);
+    const person = signedIn(request);
+    await limit(db, `advert-video:${person.id}`, 10, 86_400);
+    const most = settings.localAdverts.videoBytes;
+    const videoId = crypto.randomUUID();
+    const incoming = `incoming/${videoId}`;
+    await inTemp(async (path) => {
+      let bytes = 0;
+      await pipeline(
+        request.body as Readable,
+        async function* (parts: AsyncIterable<Buffer>) {
+          for await (const part of parts) {
+            bytes += part.length;
+            if (bytes > most) throw new AppError("FILE_REFUSED", { extra: { most } });
+            yield part;
+          }
+        },
+        createWriteStream(path),
+      );
+      await (stores.remote ?? stores.local).put(incoming, { path });
+    });
+    const saved = await asAccount(db, person.id, async (trx) => {
+      const before = await trx
+        .selectFrom("campaign")
+        .where("id", "=", id)
+        .where("accountId", "=", person.id)
+        .where("businessId", "is not", null)
+        .where("status", "=", "draft")
+        .select("videoId")
+        .forUpdate()
+        .executeTakeFirst();
+      if (!before) return null;
+      await trx
+        .updateTable("campaign")
+        .set({ videoId, videoState: "checking", videoReason: null, videoAt: now })
+        .where("id", "=", id)
+        .execute();
+      await enqueue(trx, "advert.process", { videoId });
+      return before;
+    }).catch(async (error) => {
+      await remove(incoming);
+      throw error;
+    });
+    if (!saved) {
+      await remove(incoming);
+      throw new AppError("WRONG_STEP");
+    }
+    if (saved.videoId) await remove(`public/${saved.videoId}`);
+    return reply.status(202).send({ videoState: "checking" });
+  });
 
   /** People who opened a listing in this area in the last seven days, as a guess for the next seven. */
   app.post("/me/business/estimate", { config: { who: "active" } }, async (request) => {

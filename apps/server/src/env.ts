@@ -130,6 +130,9 @@ const schema = z.object({
   WHATSAPP_TOKEN: z.string().trim().optional(),
   /** The approved authentication template, in English and Hindi under the same name. */
   WHATSAPP_TEMPLATE: z.string().trim().optional(),
+  /** Meta signs what it tells us with the secret of the app, and shows the second word when the address is set up. */
+  WHATSAPP_APP_SECRET: z.string().trim().min(16).optional(),
+  WHATSAPP_VERIFY: z.string().trim().min(16).optional(),
   EMAIL_PROVIDER: z.enum(["inbox", "smtp", "off"]).default("inbox"),
   SMTP_URL: z.string().optional(),
   EMAIL_FROM: z.string().optional(),
