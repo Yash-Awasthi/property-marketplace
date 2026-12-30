@@ -132,10 +132,13 @@ test("signing out is in the menu of the account", async ({ browser }) => {
   if (await page.getByText("All pages", { exact: true }).isVisible())
     await page.getByLabel("All pages", { exact: true }).check({ force: true });
   // The page can hear that the session ended before the answer is there.
-  await page.route("**/v1/auth/sessions/current", async (route) => {
-    const response = await route.fetch();
-    await new Promise((done) => setTimeout(done, 1500));
-    await route.fulfill({ response });
+  await page.evaluate(() => {
+    const ask = window.fetch;
+    window.fetch = async (...asked) => {
+      const answer = await ask(...asked);
+      if (String(asked[0]).endsWith("/sessions/current")) await new Promise((done) => setTimeout(done, 1500));
+      return answer;
+    };
   });
   await page.locator("[data-sign-out]").click();
   await page.waitForURL(/\/en$/);
