@@ -3,9 +3,10 @@
 import { type FormEvent, useEffect, useState } from "react";
 import { Field, Problem, Waiting } from "@/components/forms";
 import ui from "@/components/ui.module.css";
-import { leaving, useAction, useLoad } from "@/components/use";
+import { useAction, useLoad } from "@/components/use";
 import { api } from "@/lib/api";
 import { day, dayTime } from "@/lib/format";
+import { leaving } from "@/lib/leaving";
 import { pick } from "@/lib/pick";
 import type { Language } from "@/lib/site";
 import type { Me } from "@/lib/types";

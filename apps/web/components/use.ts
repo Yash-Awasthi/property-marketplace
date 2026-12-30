@@ -42,9 +42,6 @@ export function useConsent() {
   return useLoad<{ publicPlace: { version: string; en: string; hi: string }; pgForWhom?: boolean }>("/features");
 }
 
-/** True while this page asks for the end of the account: it stays and says when, though its session is over. */
-export const leaving = { now: false };
-
 /** Runs one action at a time and keeps its error for the page to show. */
 export function useAction() {
   const [busy, setBusy] = useState(false);
