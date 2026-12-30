@@ -9,15 +9,15 @@ How property portals, builders and sellers in India and abroad came into trouble
 | # | Mistake seen | What this site does | State |
 | --- | --- | --- | --- |
 | 1 | A person who is not the owner sells: false identity card, dead owner, forged power of attorney | Identity, ownership paper, live video for land, limits and an end date on every power of attorney, a warning when two accounts send one paper | Built |
-| 2 | Plots are sold in a layout without RERA registration | A project needs its number. Many single plots of one seller side by side are not noticed yet | **Gap, section 6** |
+| 2 | Plots are sold in a layout without RERA registration | A project needs its number. Five small plots side by side, from one khasra or one seller, wait for a reviewer | Built |
 | 3 | Land once held by a tribal owner is sold and later given back | The question is asked for land, and the answer goes to a reviewer | Built. No question about a sale in another person's name |
-| 4 | Buyers rely on an agreement, a power of attorney or a will in place of a registered deed | The form asks for the papers, and buyers are reminded | Built. The reminder can say it more plainly |
+| 4 | Buyers rely on an agreement, a power of attorney or a will in place of a registered deed | The form asks for the papers, and buyers read that only a registered deed makes an owner | Built |
 | 5 | A portal calls itself an advertiser while it acts as an agent | No commission, and the rules of RERA for agents are followed as if they applied | Lawyer to confirm |
 | 6 | A portal is paid, cancels, and keeps the money or argues about it | A full refund within 48 hours of paying for a place, written into the terms, and the reason for each refund kept | Built |
 | 7 | One enquiry is sold to many brokers, and calls do not stop | An enquiry goes to one chosen seller. Numbers are never shown | Built |
 | 8 | Photos and listings are taken from another portal | Nothing is copied. A photo can be reported as stolen | Built |
 | 9 | A platform writes the unlawful choice itself, for example a filter by religion or family | No such filter or question. Words of this kind are refused | Built. The filter for women or men in a PG is the exception, and the lawyer must confirm it |
-| 10 | Hidden costs, items added to the basket, difficult cancelling | None in the design | A yearly check and a public certificate are due from 1 January 2027 |
+| 10 | Hidden costs, items added to the basket, difficult cancelling | None found in the [check of all thirteen patterns](legal/fair-design.md) | The certificate, due from 1 January 2027, needs a name and the lawyer |
 
 ## 2. Property portals and online platforms in India
 
@@ -52,7 +52,7 @@ No confirmed data leak of a large Indian property portal was found.
 | 2017 to now | [Unitech](https://www.pressreader.com/india/hindustan-times-st-mumbai/20200121/282226602683329) | About ₹5,000 crore of buyers was not used for their homes | The government replaced the board in January 2020 | The same |
 | 2021 | [Supertech twin towers](https://www.businesstoday.in/latest/top-story/story/sc-orders-demolition-of-40-storey-twin-towers-of-supertechs-emerald-court-in-noida-305565-2021-08-31), Supreme Court | Two towers were built on land that the first plan kept open, with help from officials | Pulled down in August 2022. Buyers got their money back with 12% interest | An approval can be wrong. The page says "paper seen", never "legal" |
 | 2026 | [Mahaganpati Developers, Raipur](https://bccnews24.com/raipur-strict-action-by-cgrera-mahaganpati-developers-fined-%E2%82%B98-lakh-for-selling-plots-without-rera-registration/), and [Balaji Builders, Bhilai](https://dispatchnews.in/balaji-builders-penalized-%E2%82%B920-lakh-for-selling-unregistered-plots/), CG-RERA | Plots were sold without registration | Fines of ₹8 lakh and ₹20 lakh | The most likely trouble in our own city. See section 6 |
-| 2026 | [Refund for a plot buyer](https://lawnotify.in/chhattisgarh-rera-directs-refund-to-plot-buyer-says-builder-cannot-enforce-unfair-deduction-beyond-supreme-court-norm/) and [₹51.97 lakh after ten years](https://lawnotify.in/chhattisgarh-rera-orders-refund-of-%E2%82%B951-97-lakh-with-interest-to-homebuyer-after-10-year-delay/), CG-RERA | A 25% deduction for cancelling, and a flat that never came | At most 10% may be kept. Money back with interest | The page of a project does not yet tell buyers of these rights |
+| 2026 | [Refund for a plot buyer](https://lawnotify.in/chhattisgarh-rera-directs-refund-to-plot-buyer-says-builder-cannot-enforce-unfair-deduction-beyond-supreme-court-norm/) and [₹51.97 lakh after ten years](https://lawnotify.in/chhattisgarh-rera-orders-refund-of-%E2%82%B951-97-lakh-with-interest-to-homebuyer-after-10-year-delay/), CG-RERA | A 25% deduction for cancelling, and a flat that never came | At most 10% may be kept. Money back with interest | The page of a project tells buyers to ask in writing what is kept on cancelling |
 
 ## 4. How property disputes begin
 
@@ -65,7 +65,7 @@ No confirmed data leak of a large Indian property portal was found.
 | Papers that are not a sale | [Suraj Lamp, 2011](https://legalup.in/insights/judgments/suraj-lamp), and [Ramesh Chand, 2025](https://www.scobserver.in/cases/ownership-claims-based-on-gpa-and-will/), Supreme Court: a power of attorney, an agreement and a will do not make an owner | "Ownership" shown by an agreement or a power of attorney |
 | A registered deed taken as final proof | [Samiullah, 2025](https://www.legalbites.in/landmark-judgements/case-summary-samiullah-v-state-of-bihar-ors-2025-property-registration-cannot-depend-on-mutation-records-1208959), Supreme Court: neither the deed nor the entry in the land record settles who owns. A civil court does | The page never says "clear title" |
 | Tribal land bought through another person | Section 170-B of the land law. The High Court has decided both ways: [fresh inquiry, August 2026](https://lawnotify.in/chhattisgarh-hc-orders-fresh-inquiry-into-alleged-fraudulent-tribal-land-transfer-clarifies-scope-of-section-170-b-protection/), [no return, April 2026](https://lawnotify.in/chhattisgarh-high-court-rejects-land-restoration-claim-rules-revenue-authorities-cannot-decide-benami-transactions/) | A tribal name in any earlier entry. A low price. A buyer who does not hold the land |
-| Deposit of a tenant | [Bengaluru](https://urbanacres.in/bengaluru-tenant-wins-rs-80000-deposit-refund-in-landmark-order/): ₹80,000 back with 9% interest and costs | The reminder for rent asks for a written agreement. It does not yet say to write down the deposit and the state of the home |
+| Deposit of a tenant | [Bengaluru](https://urbanacres.in/bengaluru-tenant-wins-rs-80000-deposit-refund-in-landmark-order/): ₹80,000 back with 9% interest and costs | The reminder for rent asks to write down the deposit, when it returns and the state of the home |
 
 ## 5. Does RERA apply to us and to brokers?
 
@@ -74,16 +74,13 @@ No confirmed data leak of a large Indian property portal was found.
 - **The site.** The word agent covers whoever introduces buyers and sellers "through any medium" for a fee. The site takes a fee for a listing, not for a deal, but its staff also answer enquiries and arrange visits.
   **Choice:** the business registers as an agent with CG-RERA before the first project is shown for a fee. It costs little beside the risk. The lawyer confirms the form and whether resale alone would need it.
 
-## 6. What is still missing here
+## 6. Built because of these cases
 
-In the order in which it should be built:
-
-1. **Many plots of one seller side by side.** A layout over 500 square metres or eight plots needs RERA registration. When one seller, or accounts that share a number or paper, list several plots within a few hundred metres without a project number, a reviewer gets a warning, and the next plot waits.
-2. **Four questions about ownership** for a sale: is every owner named, is an owner dead, is there a loan on it, is there a case in court? A false answer is then a clear reason to end an account, and a "yes" goes to a reviewer. Buyers see the answers with their date.
-3. **RERA numbers checked again** every three months, because a registration can be withdrawn.
-4. **Plainer words for buyers** on every sale: only a registered deed passes ownership. A power of attorney does not.
-5. **Two reminders**: for rent, to write down the deposit and the state of the home, and for a project, that at most 10% may be kept when a buyer cancels.
-6. **The yearly check for dark patterns** with its public page, due from 1 January 2027.
+1. **Many plots side by side.** A layout over 500 square metres or eight plots needs RERA registration. Five small plots within 300 metres and a year, with one parent khasra or one seller, office or owner, wait for a reviewer. Nobody is banned for it.
+2. **Four questions about ownership** for a sale: do all owners agree, has an owner died, is there a loan, is there a case or dispute. Buyers see the answers with their date, as the words of the seller. A loan is only shown. The other answers, also "I do not know", go to a reviewer first.
+3. **RERA numbers looked up again** every 90 days while listings rest on them.
+4. **Plainer words for buyers:** only a registered deed makes an owner. For rent, the deposit and the state of the home are written down. For a project, what the builder keeps on cancelling is asked in writing. The 10% of the order in section 3 is not quoted, because it is one decision and not a general rule.
+5. **The yearly check for dark patterns** with its [public page](legal/fair-design.md). It is a draft until the lawyer has read it and a person signs the certificate.
 
 ## 7. Abroad
 

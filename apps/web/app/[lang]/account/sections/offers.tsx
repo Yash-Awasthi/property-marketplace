@@ -170,8 +170,8 @@ function OfferList({ lang, query, filtered }: ListProps) {
           {filtered
             ? t("No offer matches. Change the words or the filter.", "कोई प्रस्ताव नहीं मिला। शब्द या फ़िल्टर बदलें।")
             : t(
-                "You have not listed anything. It is free, and one property needs about ten minutes.",
-                "आपने अभी कुछ नहीं डाला। यह मुफ़्त है और लगभग दस मिनट लगते हैं।",
+                "You have not listed anything. One property needs about ten minutes.",
+                "आपने अभी कुछ नहीं डाला। एक संपत्ति में लगभग दस मिनट लगते हैं।",
               )}
         </p>
       )}

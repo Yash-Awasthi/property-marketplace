@@ -118,6 +118,8 @@ export async function preview(db: Db, person: Person, offerId: string) {
         lockInMonths: offer.lockInMonths,
         yearlyIncreasePercent: offer.yearlyIncreasePercent,
         description: offer.description,
+        ownership: offer.ownership,
+        ownershipAt: offer.ownershipAt,
         publishedAt: offer.publishedAt,
         updatedAt: offer.updatedAt,
         availabilityConfirmedAt: offer.availabilityConfirmedAt,

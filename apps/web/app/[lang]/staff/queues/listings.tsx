@@ -7,10 +7,10 @@ import { useLoad } from "@/components/use";
 import { day, dayTime, money, sizeOf } from "@/lib/format";
 import type { Language } from "@/lib/site";
 import { checkName, pick, reasonText, roleName, statusName, typeName } from "@/lib/text";
-import type { Variant } from "@/lib/types";
+import type { Ownership, Variant } from "@/lib/types";
 import { Decide } from "../decide";
 import { Facts, type Row } from "./complaints";
-import { PlaceMap } from "./offers";
+import { ownershipLines, PlaceMap } from "./offers";
 import { passFailChoices } from "./papers";
 import { signalName } from "./signals";
 
@@ -26,6 +26,7 @@ export interface Summary {
   usualPaise: number | null;
   brokeragePaise: number | null;
   description: string;
+  ownership: Ownership | null;
   type: string;
   typedAddress: string;
   areaSqft: number;
@@ -88,6 +89,7 @@ export function ListingFacts({ lang, data }: { lang: Language; data: Summary }) 
             data.brokeragePaise ? money(data.brokeragePaise, lang, true) : t("None", "कुछ नहीं"),
           ],
           [t("Description", "विवरण"), data.description],
+          [t("The seller says", "विक्रेता का कहना"), ownershipLines(lang, data.ownership)],
           [
             t("Seller", "विक्रेता"),
             `${data.seller}, ${roleName(lang, data.sellerRole)}, ${t("since", "सदस्य")} ${day(data.sellerSince, lang)}`,

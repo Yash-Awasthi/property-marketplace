@@ -4,7 +4,7 @@ import { VerifiedSeller } from "@/components/verified-seller";
 import { answerTime } from "@/lib/answer-time";
 import { day } from "@/lib/format";
 import type { Language } from "@/lib/site";
-import { checkLimit, checkName, pick, roleFor } from "@/lib/text";
+import { answerName, checkLimit, checkName, ownershipName, pick, roleFor } from "@/lib/text";
 import { Beds } from "./beds";
 import { Costs } from "./costs";
 import styles from "./property.module.css";
@@ -94,6 +94,23 @@ export function SellerRow({ seller, lang, property, contact }: Props) {
         )}
       </div>
       {seller.description && <p className={styles.words}>{seller.description}</p>}
+      {seller.ownership && (
+        <div className={styles.words}>
+          <p>
+            {t("What the seller says about ownership", "मालिकाना के बारे में विक्रेता का कहना")}
+            {seller.ownershipAt && `, ${day(seller.ownershipAt, lang)}`}.{" "}
+            {t("We have not checked these answers.", "हमने इन जवाबों की जाँच नहीं की है।")}
+          </p>
+          <dl className={ui.facts}>
+            {(["allAgree", "ownerDied", "loan", "courtCase"] as const).map((key) => (
+              <div key={key}>
+                <dt>{ownershipName(lang, key)}</dt>
+                <dd>{answerName(lang, seller.ownership![key])}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+      )}
       {rules && rules.papers.length > 0 && (
         <details className={styles.words}>
           <summary>

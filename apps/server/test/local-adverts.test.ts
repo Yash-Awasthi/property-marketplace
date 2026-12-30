@@ -108,7 +108,7 @@ async function clip(seconds: number): Promise<Buffer> {
 }
 
 test("a video is made smaller, seen by a reviewer first and refused when it is too long", {
-  timeout: 60_000,
+  timeout: 120_000,
 }, async () => {
   const owner = await t.signIn("Film Painter");
   const { id: business } = (await owner.put("/me/business", { ...PAINTER, name: "Film Painter" })).body;

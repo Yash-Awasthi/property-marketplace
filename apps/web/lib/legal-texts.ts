@@ -7,6 +7,7 @@ export const DOCS = {
   terms: { file: "terms-of-use.md", name: ["Terms of use", "उपयोग की शर्तें"] },
   grievance: { file: "grievance-policy.md", name: ["Complaints policy", "शिकायत नीति"] },
   ranking: { file: "listing-ranking-policy.md", name: ["How results are ordered", "नतीजों का क्रम"] },
+  fair: { file: "fair-design.md", name: ["Fair design", "निष्पक्ष डिज़ाइन"] },
 } as const;
 export type Doc = keyof typeof DOCS;
 

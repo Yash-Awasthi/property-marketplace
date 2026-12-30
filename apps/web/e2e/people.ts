@@ -200,9 +200,21 @@ export async function giveRentTerms(page: Page) {
   return rent;
 }
 
+/** The question on tribal land, and for a sale of one property the four on ownership. */
+export async function giveAnswers(page: Page, no = "नहीं", yes = "हाँ") {
+  const answer = (question: RegExp, text: string) =>
+    page.getByRole("group", { name: question }).last().getByRole("radio", { name: text, exact: true }).check();
+  await answer(/^(Has a tribal owner|क्या यह ज़मीन कभी)/, no);
+  if (!(await page.getByRole("group", { name: /^(Ownership|मालिकाना)$/ }).count())) return;
+  await answer(/^(Do all owners agree|क्या सभी मालिक)/, yes);
+  await answer(/^(Has an owner named|क्या कागज़ों में)/, no);
+  await answer(/^(Is a loan open|क्या इस संपत्ति पर)/, no);
+  await answer(/^(Is there a court case|क्या इस पर कोई मुकदमा)/, no);
+}
+
 async function saveTerms(page: Page) {
   await page.getByLabel("विवरण", { exact: true }).fill("तीन कमरे, छोटा बगीचा और ढकी हुई पार्किंग।");
-  await page.getByRole("radio", { name: "नहीं", exact: true }).check();
+  await giveAnswers(page);
   await page.getByRole("button", { name: "सहेजें", exact: true }).click();
   await see(page.getByText("सहेजा गया।", { exact: true })).toBeVisible();
   await fits(page);

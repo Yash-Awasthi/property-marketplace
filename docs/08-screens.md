@@ -156,6 +156,7 @@ An administrator counts as a reviewer in this table. Two active administrators a
 | `/legal/terms` | Footer | Terms |
 | `/legal/privacy` | Footer | Privacy |
 | `/legal/ranking` | Footer | How results are ordered |
+| `/legal/fair` | Footer | The yearly check for dark patterns, with its certificate |
 | `/legal/grievance` | Footer | Complaints policy |
 
 <!-- end of list -->
@@ -198,7 +199,7 @@ Staff work is reached by a button on the first page of the account. No menu name
 | `/en/guides` | Anyone | How to check land, rent safely and notice fraud |
 | `/en/help` | Anyone | Answers on listing, checks, payment, refund and sign-in, then customer care with email, hours and grievance officer |
 | `/en/in/<place>` | Anyone | Listings of one kind in one place, such as `/en/in/flat-for-sale/<place>`: count, prices, near places. For search engines from five listings on |
-| `/en/legal/<doc>` | Anyone | `terms`, `privacy`, `ranking` and `grievance`. Drafts, which production does not show |
+| `/en/legal/<doc>` | Anyone | `terms`, `privacy`, `ranking`, `fair` and `grievance`. Drafts, which production does not show |
 | `/en/list` | Anyone | The listing form. After the first step it asks to sign in |
 | `/en/listing-prices` | Anyone | What a listing costs, from when, and how money goes back. Says that it is free while the fee is off |
 | `/en/locality/<id>` | Anyone | Facts of a place, asking prices by month, links to its listings, what residents say, own review |
@@ -346,10 +347,11 @@ An empty list for campaigns, second looks at passes and differing land records i
 | `/staff/held-messages` Messages kept back | Reviewer | Messages not delivered whose sender asked for a look or had several, and samples the program was unsure about |
 | `/staff/listings` Listings to approve | Reviewer | Photos, map, price against the usual one, open checks and history of the seller on one page, then approve or refuse. Also one in twenty listings of verified sellers, and those of a seller who lost the mark. Listings of one uploaded file can be approved together, except those that still wait for another check |
 | `/staff/texts` New descriptions | Reviewer | The new description of a public listing beside the old one |
-| `/staff/offers` Offers | Reviewer | Pin, words, tribal land, RERA, ownership questions and copied pictures that the program was not sure of |
+| `/staff/offers` Offers | Reviewer | Pin, words, tribal land, answers about ownership, RERA, rival owners and copied pictures that the program was not sure of |
 | `/staff/matches` Same property? | Reviewer | Two properties that look alike, side by side with map and photos |
 | `/staff/verifications` Identity and registration | Reviewer | Identity cards, broker, business and project registrations |
 | `/staff/identity-samples` Look again at passes | Reviewer | Passes that only a company gave, looked at again |
+| `/staff/registrations` Look again at RERA numbers | Reviewer | Numbers of brokers and projects with open listings that nobody has looked up for 90 days. The listings stay public meanwhile |
 | `/staff/authority` Right to offer | Reviewer | Ownership papers, powers of attorney, project certificates, consents of owners. A paper sent for many listings of one seller can be decided once for all |
 | `/staff/papers` Checklist papers | Reviewer | Papers that buyers ask for, such as deed, B-1 or tax receipt |
 | `/staff/signals` Unusual behaviour | Reviewer | Odd prices, repeated messages, accounts that may be one person |
@@ -422,7 +424,8 @@ It becomes public when every check has passed. The last one, `approval`, is a pe
 | `media` | Not published. When public: hidden | Enough real photos, none copied from another property. The program, else a reviewer |
 | `words` | Not published. When public: hidden | No contacts, no wishes about caste, religion, region, food or family, no promise about the title. The program, else a reviewer |
 | `tribal_land` | Not published. When public: hidden | The seller said that no tribal owner ever held it. Otherwise a reviewer |
-| `rera` | Not published. When public: hidden | A project has a passed registration. Five small plots from one khasra within a year are held together. A reviewer |
+| `ownership` | Not published. When public: hidden | For a sale: all owners agree, no owner has died, and there is no case or dispute. Any other answer, also "I do not know", goes to a reviewer. A loan is only shown |
+| `rera` | Not published. When public: hidden | A project has a passed registration. Five small plots within a year are held: from one khasra, or side by side within 300 metres with the same parent number or the same seller, office or owner. A reviewer, whose yes for a plot stays when the next one comes |
 | `live_video` | Not published. When public: hidden | Land only: a video call in which the seller walks the boundary. A reviewer. 12 months |
 | `site_visit` | Not published. When public: hidden | Land only: staff go there. A reviewer. The state's rules say which of the two are needed, or neither until something is flagged, and both when they say nothing. 12 months |
 | `capture` | Not published. When public: hidden | Photos and a video made on the spot, near the pin. Needed for new sellers, all land, flagged listings and when staff ask. The program, else a reviewer |
@@ -431,7 +434,7 @@ It becomes public when every check has passed. The last one, `approval`, is a pe
 
 <!-- end of list -->
 
-- A changed price does not start a new check. A new description, answer on tribal land, photo, pin, area or boundary does.
+- A changed price does not start a new check. A new description, answer on tribal land or ownership, photo, pin, area or boundary does.
 - Availability is asked 12 days after the last confirmation. Without an answer the offer is hidden on day 14, at the earliest 48 hours after the question, and ends 30 days later.
 - When an owner with a passed title marks it sold or let, all offers of that kind close. When a broker does, the broker's own closes and the owner who agreed is asked. Without an answer within 7 days nothing more closes, and every other seller is asked whether the property is still available. The third report of a seller that owners denied goes to a reviewer.
 - When several people own it together and one marks it sold, the others are asked, and nobody new can make contact until they have answered. The offers close with the last yes.

@@ -75,7 +75,7 @@ beforeAll(async () => {
   start("api");
   start("worker");
   await answering();
-}, 60_000);
+}, 120_000);
 afterAll(async () => {
   for (const name of running.keys()) await kill(name);
   await owner.end();

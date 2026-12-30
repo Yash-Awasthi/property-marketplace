@@ -31,7 +31,7 @@ const NOT_WORDS = [
   /⟦[^⟧]*(⟧|$)/g,
   // Identifiers and web addresses.
   /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g,
-  /\b[\w-]+(\.[\w-]+)*\.(in|com|org)\b\S*/g,
+  /\b([\w-]+@)?[\w-]+(\.[\w-]+)*\.(in|com|org)\b\S*/g,
   PHRASES,
 ];
 
@@ -52,6 +52,7 @@ const PUBLIC = [
   "/legal/terms",
   "/legal/privacy",
   "/legal/ranking",
+  "/legal/fair",
   "/listing-prices",
   "/feedback",
   "/services",
@@ -164,7 +165,10 @@ let shared: (string | undefined)[];
 test.beforeAll(async () => {
   test.setTimeout(180_000);
   shared = [process.env.E2E_URL, process.env.E2E_DATABASE];
-  stop = await runStack({ DEMO_MARK: "on" }, "test-results/stack-words.log");
+  stop = await runStack(
+    { DEMO_MARK: "on", GRIEVANCE_OFFICER: "नमूना अधिकारी", CARE_PHONE: "0000 000 000" },
+    "test-results/stack-words.log",
+  );
 });
 
 test.afterAll(async () => {

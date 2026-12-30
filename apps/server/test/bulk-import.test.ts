@@ -46,13 +46,19 @@ const HEADINGS = [
   "available_from",
   "description",
   "tribal_land",
+  "all_owners_agree",
+  "owner_died",
+  "loan",
+  "court_case",
   "pictures",
 ];
 type Cells = Record<string, string | number>;
+const CLEAR: Cells = { all_owners_agree: "yes", owner_died: "no", loan: "no", court_case: "no" };
 
 const csv = (rows: Cells[], headings = HEADINGS) => {
   const cell = (value: string | number = "") => `"${String(value).replaceAll('"', '""')}"`;
-  return [headings.join(","), ...rows.map((row) => headings.map((name) => cell(row[name])).join(","))].join("\r\n");
+  const full = rows.map((row): Cells => ({ ...(row.intent === "sale" && CLEAR), ...row }));
+  return [headings.join(","), ...full.map((row) => headings.map((name) => cell(row[name])).join(","))].join("\r\n");
 };
 
 /** A home nobody has listed, far enough from the others to match none. */
@@ -241,6 +247,9 @@ const FAULTS: [Cells, string, string][] = [
   [{ price: 0.5 }, "terms.pricePaise", "too_small"],
   [{ available_from: "soon" }, "terms.availableFrom", "not_a_date"],
   [{ description: "x".repeat(5001) }, "terms.description", "too_long"],
+  [{ loan: "perhaps" }, "terms.ownership.loan", "wrong_choice"],
+  [{ owner_died: "" }, "terms.ownership.ownerDied", "wrong_choice"],
+  [{ intent: "rent", ...CLEAR }, "terms.ownership", "wrong_choice"],
   [{ pictures: "front.jpg" }, "", ""],
 ];
 
@@ -274,6 +283,8 @@ test("a test run of 500 rows names every problem of every row and changes nothin
   const price = at(FAULTS.findIndex(([change]) => change.price === 0.5) + 2).problems[0];
   expect(price).toMatchObject({ column: { en: "Price in rupees", hi: "कीमत रुपये में" }, values: { least: 1 } });
   expect(at(next + 1).problems[0].hi).toBeTruthy();
+  const forRent = at(FAULTS.findIndex(([change]) => change.intent === "rent") + 2).problems[0];
+  expect(forRent.column.en).toBe("All owners agree");
 });
 
 test("a file is refused as a whole for unknown headings and for more than 500 rows", async () => {

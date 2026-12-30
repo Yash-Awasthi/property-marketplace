@@ -531,6 +531,7 @@ Status: draft 3, 30 December 2026. The list in section 2 is compared with the co
 | POST `/staff/queues/{name}/{id}/claim` | Staff | Take a case, for 20 minutes |
 | GET `/staff/queues/{name}` | Staff | One work list, the most urgent first. Lists about listings can be sorted by price or age and limited to a city |
 | GET `/staff/queues` | Reviewer, Support | How much waits in each list, without reports about oneself |
+| POST `/staff/registrations/{id}/decision` | Reviewer | A RERA number was looked up again in the register of the state: it still holds, or it is withdrawn |
 | GET `/staff/restrictions` | Reviewer | Restrictions that a second reviewer should look at |
 | POST `/staff/reviews/{id}/action` | Reviewer | Hide or show a review or its reply |
 | POST `/staff/roles/remove` | Admin | Ask to take a staff role away |

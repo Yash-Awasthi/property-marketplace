@@ -11,7 +11,17 @@ import { rulesFor } from "../../state-rules.ts";
 import { captureOf } from "../offers.ts";
 import { approvePrice, reason, refuseOwnCase, verdict } from "./shared.ts";
 
-const DECIDABLE = ["location", "media", "words", "tribal_land", "rera", "capture", "dispute", "approval"] as const;
+const DECIDABLE = [
+  "location",
+  "media",
+  "words",
+  "tribal_land",
+  "ownership",
+  "rera",
+  "capture",
+  "dispute",
+  "approval",
+] as const;
 
 /** Everything a reviewer needs for one decision about a listing. */
 async function summary(trx: Trx, id: string) {
@@ -30,6 +40,7 @@ async function summary(trx: Trx, id: string) {
       "offer.pricePaise",
       "offer.brokeragePaise",
       "offer.description",
+      "offer.ownership",
       "offer.createdAt",
       "offer.liveCheckAsked",
       "offer.captureAsked",

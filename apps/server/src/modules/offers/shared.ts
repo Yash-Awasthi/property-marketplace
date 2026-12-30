@@ -1,7 +1,7 @@
 import type { FastifyRequest } from "fastify";
 import { z } from "zod";
 import { asSystem } from "../../acting.ts";
-import { sql, type Trx } from "../../db.ts";
+import { now, sql, type Trx } from "../../db.ts";
 import { AppError } from "../../errors.ts";
 import { ownFacts } from "../../facts.ts";
 import type { Person } from "../../http.ts";
@@ -9,7 +9,7 @@ import { columnsOf, type PropertyInput } from "../../matching.ts";
 import { approvalHours } from "../../measured.ts";
 import { numberKey } from "../../names.ts";
 import { sellsAs } from "../../office.ts";
-import { isFull, loadOffer } from "../../publishing.ts";
+import { asksOwnership, isFull, loadOffer } from "../../publishing.ts";
 import { HOMES, LAND, settings } from "../../settings.ts";
 import { rulesFor } from "../../state-rules.ts";
 import { type Visibility, visibility } from "../../visibility.ts";
@@ -18,6 +18,7 @@ import { type Visibility, visibility } from "../../visibility.ts";
 const notEnded = sql<boolean>`(expires_at is null or expires_at > now())`;
 
 export const paise = z.int().min(0).max(1e15);
+const answer = z.enum(["no", "yes", "unknown"]);
 export const terms = z.strictObject({
   pricePaise: paise.min(100).nullable(),
   depositPaise: paise.nullable(),
@@ -34,8 +35,33 @@ export const terms = z.strictObject({
     .transform((value) => Math.round(value * 100) / 100)
     .nullable(),
   description: z.string().trim().max(5000),
-  tribalLand: z.enum(["no", "yes", "unknown"]).nullable(),
+  tribalLand: answer.nullable(),
+  /** Asked for a sale. Buyers see it as the words of the seller, with its day. */
+  ownership: z.strictObject({ allAgree: answer, ownerDied: answer, loan: answer, courtCase: answer }).nullable(),
 });
+
+const QUESTIONS = ["allAgree", "ownerDied", "loan", "courtCase"] as const;
+type Ownership = z.infer<typeof terms>["ownership"];
+
+/** The day of the answers changes only with an answer. */
+export function ownershipOf<T extends { ownership?: Ownership }>(
+  offer: { type: string; intent: string; ownership?: unknown },
+  given: T,
+  field = "ownership",
+) {
+  const { ownership } = given;
+  if (ownership === undefined) return given;
+  if (ownership === null) return { ...given, ownershipAt: null };
+  if (!asksOwnership(offer)) {
+    throw new AppError("BAD_REQUEST", {
+      fields: { [field]: "Only asked when a single property is for sale" },
+      problems: { [field]: { code: "wrong_choice" } },
+    });
+  }
+  const before = offer.ownership as Ownership | undefined;
+  const same = before && QUESTIONS.every((key) => before[key] === ownership[key]);
+  return { ...given, ...(!same && { ownershipAt: now }) };
+}
 
 /** On the listing of an owner the buyer pays no brokerage, so only a broker can ask for it. */
 export function brokerageOf<T extends { brokeragePaise?: number | null }>(
@@ -136,6 +162,7 @@ export async function missing(trx: Trx, offerId: string): Promise<string[]> {
     rent && !house && row.availableFrom === null && "available_from",
     rent && row.noticePeriodDays === null && "notice_period",
     row.tribalLand === null && "tribal_land",
+    asksOwnership(offer) && row.ownership === null && "ownership",
     bedrooms === null && "bedrooms",
     photos < settings.photosNeeded[LAND.has(offer.type) ? "land" : "building"] && "photos",
     !proof && "authority",

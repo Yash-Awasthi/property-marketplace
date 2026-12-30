@@ -140,6 +140,7 @@ export function maker(t: Test) {
     pricePaise: 45_00_000_00,
     brokeragePaise: 0,
     tribalLand: "no",
+    ownership: { allAgree: "yes", ownerDied: "no", loan: "no", courtCase: "no" },
     description: "Quiet lane, clear title.",
   };
   const RENT = {
@@ -232,7 +233,11 @@ export function maker(t: Test) {
       intent,
       sellerRole: options.role ?? "owner",
       ...(property ? { property } : { propertyId: options.propertyId }),
-      terms: { ...(intent === "sale" ? SALE : RENT), ...options.terms },
+      terms: {
+        ...(intent === "sale" ? SALE : RENT),
+        ...((property as { type?: string } | undefined)?.type === "project" && { ownership: undefined }),
+        ...options.terms,
+      },
     });
     if (made.status !== 201) throw new Error(`offer refused: ${JSON.stringify(made.body)}`);
     const offerId = made.body.id as string;

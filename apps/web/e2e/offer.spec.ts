@@ -1,5 +1,5 @@
 import { type Browser, expect, type Page, test } from "@playwright/test";
-import { approve, exactly, stateOf } from "./people";
+import { approve, exactly, giveAnswers, stateOf } from "./people";
 
 /** A brand-new owner, broker and builder, each from sign-up to public, in Hindi on a phone. */
 
@@ -95,7 +95,7 @@ async function giveTerms(page: Page) {
   const brokerage = page.getByLabel("ग्राहक से ब्रोकरेज");
   if (await brokerage.isVisible()) await brokerage.fill("0");
   await page.getByLabel("विवरण", { exact: true }).fill("तीन कमरे, छोटा बगीचा और ढकी हुई पार्किंग।");
-  await page.getByRole("radio", { name: "नहीं", exact: true }).check();
+  await giveAnswers(page);
   await page.getByRole("button", { name: "सहेजें", exact: true }).click();
   await expect(page.getByText("सहेजा गया।", { exact: true })).toBeVisible();
 }

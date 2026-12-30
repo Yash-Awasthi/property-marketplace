@@ -7,7 +7,15 @@ import { change, idParam, limit, type Person, signedIn } from "../../http.ts";
 import { announce } from "../../live.ts";
 import { notify } from "../../notify.ts";
 import { publicChanged } from "../../public-change.ts";
-import { consentsOf, evaluateOffer, loadOffer, missingTerms, refuseUnlawful, setStatus } from "../../publishing.ts";
+import {
+  asksOwnership,
+  consentsOf,
+  evaluateOffer,
+  loadOffer,
+  missingTerms,
+  refuseUnlawful,
+  setStatus,
+} from "../../publishing.ts";
 import { refuseOrderedOffer } from "../../removal-orders.ts";
 import { lockSubject, regroup } from "../../report-groups.ts";
 import { askAgain, askOwner, consentingOwner, lockSale, ownerSays, type SaleReason } from "../../sales.ts";
@@ -17,7 +25,7 @@ import { checkedOwner } from "./claims.ts";
 import { reportDeal, undoDeals } from "./deals.ts";
 import { preview } from "./preview.ts";
 import { changeProperty, propertyChange } from "./property.ts";
-import { brokerageOf, checkVersion, fullOffer, missing, OPEN, ownOffer, terms } from "./shared.ts";
+import { brokerageOf, checkVersion, fullOffer, missing, OPEN, ownershipOf, ownOffer, terms } from "./shared.ts";
 
 const FIELD: Record<string, string> = {
   price: "pricePaise",
@@ -26,13 +34,16 @@ const FIELD: Record<string, string> = {
   available_from: "availableFrom",
   notice_period: "noticePeriodDays",
   tribal_land: "tribalLand",
+  ownership: "ownership",
   brokerage: "brokeragePaise",
 };
 
 /** After draft a price or a compulsory term can be changed, never cleared. */
 async function refuseCleared(trx: Trx, offerId: string, body: Partial<z.infer<typeof terms>>) {
-  const left = missingTerms({ ...(await loadOffer(trx, offerId))!, ...body });
+  const offer = (await loadOffer(trx, offerId))!;
+  const left = missingTerms({ ...offer, ...body });
   if (body.tribalLand === null) left.push("tribal_land");
+  if (body.ownership === null && asksOwnership(offer)) left.push("ownership");
   if (body.brokeragePaise === null) left.push("brokerage");
   if (!left.length) return;
   const fields = left.map((item) => FIELD[item]!);
@@ -136,6 +147,10 @@ export async function updateTerms(
   if (given.pricePaise !== undefined || given.depositPaise !== undefined)
     await refuseForRooms(trx, offer.propertyId, given);
   let body = "brokeragePaise" in given ? brokerageOf(offer.sellerRole, given) : given;
+  if (body.ownership !== undefined) {
+    const { type } = (await loadOffer(trx, id))!;
+    body = ownershipOf({ type, intent: offer.intent, ownership: offer.ownership }, body);
+  }
   if (body.pricePaise && body.pricePaise !== offer.pricePaise && (await priceWaits(trx, offer, body.pricePaise))) {
     const { pricePaise: _, ...rest } = body;
     body = rest;

@@ -25,7 +25,7 @@ export interface RuleSet {
     registrationPercent?: number | null;
     papers?: { kind: string; for: string; en: string; hi: string }[];
     farmlandBuyers?: { en: string; hi: string } | null;
-    reminders?: Partial<Record<"sale" | "rent" | "land", { en: string[]; hi: string[] }>>;
+    reminders?: Partial<Record<(typeof USES)[number], { en: string[]; hi: string[] }>>;
     landChecks?: string;
     brokerWithoutRera?: string[];
     boundaryNeeded?: string[];
@@ -40,7 +40,7 @@ export interface RuleSet {
 }
 
 const BROKER_FREE = ["home", "flat", "building", "commercial_unit", "plot", "farmland"];
-const USES = ["sale", "rent", "land"] as const;
+const USES = ["sale", "rent", "land", "project"] as const;
 type ReminderKey = `${(typeof USES)[number]}${"En" | "Hi"}`;
 
 type Row<T> = T & { row: string };
@@ -209,6 +209,8 @@ function labels(t: Pick) {
     rentHi: t("Reminders for rent, in Hindi", "किराये की याद दिलाने वाली बातें, हिंदी में"),
     landEn: t("Reminders for land, in English", "ज़मीन की याद दिलाने वाली बातें, अंग्रेज़ी में"),
     landHi: t("Reminders for land, in Hindi", "ज़मीन की याद दिलाने वाली बातें, हिंदी में"),
+    projectEn: t("Reminders for a project, in English", "प्रोजेक्ट की याद दिलाने वाली बातें, अंग्रेज़ी में"),
+    projectHi: t("Reminders for a project, in Hindi", "प्रोजेक्ट की याद दिलाने वाली बातें, हिंदी में"),
     landChecks: t("Live checks land needs", "ज़मीन के लिए कौन सी लाइव जाँच चाहिए"),
     boundary: t("Land that needs a drawn boundary", "जिस ज़मीन की सीमा खींचना ज़रूरी है"),
     brokerFree: t(

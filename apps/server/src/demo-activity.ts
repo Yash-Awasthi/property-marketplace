@@ -122,7 +122,12 @@ async function waitingListing(client: pg.Client, owner: Send) {
       bedrooms: 3,
       identity: { house: "DEMO-9", street: "Lane 9" },
     },
-    terms: { pricePaise: 72_00_000_00, tribalLand: "no", description: "Demonstration only. Waits for a reviewer." },
+    terms: {
+      pricePaise: 72_00_000_00,
+      tribalLand: "no",
+      ownership: { allAgree: "yes", ownerDied: "no", loan: "no", courtCase: "no" },
+      description: "Demonstration only. Waits for a reviewer.",
+    },
   });
   const upload = async (table: "media" | "document", id: string, file: Buffer) => {
     await owner("PATCH", `/uploads/${table}/${id}`, file);

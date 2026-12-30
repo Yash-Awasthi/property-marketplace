@@ -79,6 +79,7 @@ const PLACE: Record<string, string> = {
   available_from: "terms",
   notice_period: "terms",
   tribal_land: "terms",
+  ownership: "terms",
   photos: "media",
   authority: "proof",
   identity: "proof",

@@ -27,7 +27,7 @@ test("a home goes from draft to public only after every check", async () => {
   });
   const early = await seller.post(`/offers/${made.body.id}/submit`);
   expect(early).toMatchObject({ status: 422, body: { code: "INCOMPLETE" } });
-  expect(early.body.missing).toEqual(["price", "tribal_land", "photos", "authority", "identity"]);
+  expect(early.body.missing).toEqual(["price", "tribal_land", "ownership", "photos", "authority", "identity"]);
   expect((await t.client().get(`/properties/${made.body.propertyId}`)).status).toBe(404);
 
   const other = await t.signIn("Owner Bela");
@@ -170,6 +170,12 @@ const reasonOf = async (offerId: string, kind: string) =>
     .rows[0];
 
 test("land goes back to review when a live check ends", async () => {
+  const wanted = (checks: string) =>
+    sql(
+      "update state_rule_set set rules = jsonb_set(rules, '{landChecks}', to_jsonb($1::text)) where state_code = 'CG'",
+      [checks],
+    );
+  await wanted("both");
   const seller = await t.signIn("Ending checks");
   const { offerId, status } = await make.live(seller, { property: await make.plot("77/1") });
   expect(status).toBe("live");
@@ -180,6 +186,7 @@ test("land goes back to review when a live check ends", async () => {
   expect(await make.statusOf(offerId)).toBe("live");
   await sql("update live_video_check set result = 'failed' where offer_id = $1", [offerId]);
   expect(await make.evaluate(offerId)).toBe("checking");
+  await wanted("video");
 });
 
 test("each role needs its own papers", async () => {

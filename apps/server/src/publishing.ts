@@ -27,6 +27,7 @@ export const CHECKS = [
   "media",
   "words",
   "tribal_land",
+  "ownership",
   "rera",
   "live_video",
   "site_visit",
@@ -127,6 +128,7 @@ const loadOffer = (trx: Trx, id: string) =>
       "offer.closedReason",
       "offer.description",
       "offer.tribalLand",
+      "offer.ownership",
       "offer.propertyId",
       "offer.publishedAt",
       "offer.availabilityConfirmedAt",
@@ -418,7 +420,22 @@ async function wording(trx: Trx, offer: Loaded): Promise<Outcome> {
   return { ...(problem ? waiting(problem) : passed), facts: texts };
 }
 
-/** A project shows its own registration. Many small plots from one survey number can mean an unapproved layout. */
+/** A home or plot for sale. A project says it in its registration. */
+export const asksOwnership = (offer: { type: string; intent: string }) =>
+  offer.intent === "sale" && offer.type !== "project";
+
+/** A loan is common and is only shown. The other answers can end a sale, so a person looks. */
+function ownershipAnswers(offer: Loaded): Outcome {
+  if (!asksOwnership(offer)) return notNeeded;
+  const said = offer.ownership as { allAgree: string; ownerDied: string; courtCase: string } | null;
+  // From before it was asked: what was public stays.
+  if (!said) return offer.publishedAt ? { ...passed, reason: "public_before" } : waiting("ownership_needed");
+  const { allAgree, ownerDied, courtCase } = said;
+  const clear = allAgree === "yes" && ownerDied === "no" && courtCase === "no";
+  return { ...(clear ? passed : waiting("ownership_answers")), facts: [allAgree, ownerDied, courtCase] };
+}
+
+/** A project shows its own registration. Many small plots side by side can mean a layout without one. */
 async function registration(trx: Trx, offer: Loaded): Promise<Outcome> {
   if (offer.type === "project") {
     const { identity, noReraReason } = offer.details as { identity?: { reraNumber?: string }; noReraReason?: string };
@@ -428,14 +445,75 @@ async function registration(trx: Trx, offer: Loaded): Promise<Outcome> {
     const own = offer.sellerRole === "builder" && (await verification(trx, offer, "rera_project", number));
     return own && own.result === "passed" ? { ...own, facts } : { ...waiting("check_number"), facts };
   }
-  const group = await smallPlots(trx, offer);
-  return group.length >= settings.smallPlots.count ? { ...waiting("many_small_plots"), facts: group } : notNeeded;
+  const { identity } = offer.details as { identity?: { khasra?: string } };
+  // Not the group: a yes for this plot stays when the next one is added.
+  const facts = [identity?.khasra ?? null, offer.latitude, offer.longitude, offer.areaSqft];
+  return (await manyPlots(trx, offer)) ? { ...waiting("many_small_plots"), facts } : notNeeded;
+}
+
+/** The plots that may be one layout with this one, when there are enough of them. */
+async function manyPlots(trx: Trx, offer: Loaded): Promise<string[] | null> {
+  if (!LAND.has(offer.type)) return null;
+  for (const group of [await sameNumber(trx, offer), await sideBySide(trx, offer)]) {
+    if (group.length >= settings.smallPlots.count) return group;
+  }
+  return null;
+}
+
+/**
+ * Plots of the size of a layout close to this one, with the same parent survey number (48/1 and 48/2), or offered
+ * by the same seller, office or owner. Drafts do not count.
+ */
+async function sideBySide(trx: Trx, offer: Loaded): Promise<string[]> {
+  const { near } = settings.smallPlots;
+  if (offer.areaSqft >= near.sqft) return [];
+  const parent = parentNumber(offer.details);
+  const north = near.metres / 111_200;
+  const east = north / Math.cos((offer.latitude * Math.PI) / 180);
+  const { rows } = await sql<{
+    id: string;
+    latitude: number;
+    longitude: number;
+    details: unknown;
+    together: boolean;
+  }>`
+    with circle as (
+      select granted_by, owner_contact_hash from authority where offer_id = ${offer.id} and revoked_at is null)
+    select p.id, p.latitude, p.longitude, p.details, exists (
+        select 1 from offer o where o.property_id = p.id and o.status not in ('draft', 'removed') and (
+          o.seller_id = ${offer.sellerId} or o.organisation_id = ${offer.organisationId}
+          or exists (select 1 from authority a join circle c
+            on c.granted_by in (a.granted_by, o.seller_id) or c.owner_contact_hash = a.owner_contact_hash
+            where a.offer_id = o.id and a.revoked_at is null))) as together
+    from property p
+    where point(p.longitude, p.latitude) <@ box(point(${offer.longitude - east}, ${offer.latitude - north}),
+        point(${offer.longitude + east}, ${offer.latitude + north}))
+      and p.type in ('plot', 'farmland') and p.status <> 'merged' and p.area_sqft < ${near.sqft}
+      and (p.id = ${offer.propertyId}
+        or (p.created_at > now() - make_interval(days => ${settings.smallPlots.days})
+          and exists (select 1 from offer o where o.property_id = p.id and o.status not in ('draft', 'removed'))))
+    order by p.id`.execute(trx);
+  return rows
+    .filter(
+      (row) =>
+        row.id === offer.propertyId ||
+        (metresBetween([row.longitude, row.latitude], [offer.longitude, offer.latitude]) <= near.metres &&
+          (row.together || (parent !== null && parentNumber(row.details) === parent))),
+    )
+    .map((row) => row.id);
+}
+
+/** Of 48/1 and 48/2 it is 48. A number that was never divided has none. */
+function parentNumber(details: unknown): string | null {
+  const { khasra } = (details as { identity?: { khasra?: string } }).identity ?? {};
+  const [parent, part] = khasra ? numberKey(khasra).split("/") : [];
+  return parent && part ? parent : null;
 }
 
 /** Small plots cut from the same survey number, however it is written. */
-async function smallPlots(trx: Trx, offer: Loaded): Promise<string[]> {
+async function sameNumber(trx: Trx, offer: Loaded): Promise<string[]> {
   const { identity } = offer.details as { identity?: { khasra?: string } };
-  if (!identity?.khasra || !LAND.has(offer.type) || offer.areaSqft >= settings.smallPlots.sqft) return [];
+  if (!identity?.khasra || offer.areaSqft >= settings.smallPlots.sqft) return [];
   const rows = await trx
     .selectFrom("property")
     .where("localityId", "=", offer.localityId)
@@ -554,6 +632,7 @@ async function check(trx: Trx, offer: Loaded, rules: StateRules | undefined) {
       ...(rules?.tribalLandReview === false || offer.tribalLand === "no" ? passed : waiting("tribal_land")),
       facts: [offer.tribalLand, offer.localityId, identity?.khasra ?? null],
     },
+    ownership: ownershipAnswers(offer),
     rera: await registration(trx, offer),
     ...(await landChecks(trx, offer, rules?.landChecks)),
     capture: await capture(trx, offer),
@@ -774,7 +853,7 @@ async function evaluate(trx: Trx, offerId: string, spread = true): Promise<Offer
   if (spread && results.rera.reason === "many_small_plots" && earlier.get("rera")?.reason !== "many_small_plots") {
     const group = await trx
       .selectFrom("offer")
-      .where("propertyId", "in", await smallPlots(trx, offer))
+      .where("propertyId", "in", (await manyPlots(trx, offer)) ?? [offer.propertyId])
       .where("id", "!=", offer.id)
       .where("status", "in", ["checking", "live"])
       .orderBy("id")

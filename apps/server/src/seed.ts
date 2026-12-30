@@ -103,17 +103,24 @@ export const chhattisgarh: StateRules = {
       en: [
         "Check the seller's name on the land record and the registered deed.",
         "Pay only by bank transfer to the person named on the deed.",
+        "Only a registered sale deed makes you the owner. A power of attorney, an agreement to sell or a will does not.",
       ],
-      hi: ["भूमि रिकॉर्ड और रजिस्ट्री में विक्रेता का नाम जाँचें।", "भुगतान केवल रजिस्ट्री में दर्ज व्यक्ति के बैंक खाते में करें।"],
+      hi: [
+        "भूमि रिकॉर्ड और रजिस्ट्री में विक्रेता का नाम जाँचें।",
+        "भुगतान केवल रजिस्ट्री में दर्ज व्यक्ति के बैंक खाते में करें।",
+        "केवल पंजीकृत विक्रय पत्र (रजिस्ट्री) से आप मालिक बनते हैं। मुख्तारनामा, बिक्री का इकरारनामा या वसीयत से नहीं।",
+      ],
     },
     rent: {
       en: [
         "Make a written, notarised rent agreement.",
+        "Write down the deposit, when it comes back, what may be kept from it, and the state of the home on the first day.",
         "Give the police notice of a new tenant within 7 days.",
         "Never pay for a visit, a gate pass or a token before you have seen the place.",
       ],
       hi: [
         "लिखित और नोटरी किया हुआ किरायानामा बनाएँ।",
+        "जमा राशि, वह कब लौटेगी, उसमें से क्या काटा जा सकता है और पहले दिन घर की हालत लिखकर रखें।",
         "नए किरायेदार की सूचना 7 दिन के भीतर पुलिस को दें।",
         "जगह देखने से पहले विज़िट, गेट पास या टोकन के लिए पैसे न दें।",
       ],
@@ -124,6 +131,12 @@ export const chhattisgarh: StateRules = {
         "Ask whether the land was ever held by a tribal owner.",
       ],
       hi: ["भुइयाँ पर बी-1, पी-II और नक्शा जाँचें और प्रमाणित प्रति लें।", "पूछें कि क्या ज़मीन कभी आदिवासी मालिक के नाम थी।"],
+    },
+    project: {
+      en: [
+        "Before you book, ask in writing how much the builder keeps if you cancel, and by when the rest comes back.",
+      ],
+      hi: ["बुकिंग से पहले लिखित में पूछें कि रद्द करने पर बिल्डर कितना रखेगा और बाकी पैसा कब तक लौटेगा।"],
     },
   },
 };

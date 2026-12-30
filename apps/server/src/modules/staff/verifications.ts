@@ -145,6 +145,28 @@ export function verifications(app: FastifyInstance) {
     });
   });
 
+  /** The register of the state was looked at again. "failed" says that the registration no longer holds. */
+  app.post("/staff/registrations/:id/decision", async (request) => {
+    staff(request, "reviewer");
+    const { id } = idParam.parse(request.params);
+    const body = verdict.parse(request.body);
+    return change(request, async (trx, person) => {
+      const row = await trx.selectFrom("verification").where("id", "=", id).selectAll().forUpdate().executeTakeFirst();
+      if (!row) throw new AppError("NOT_FOUND");
+      await refuseOwnCase(trx, person, row.accountId);
+      if (!row.kind.startsWith("rera_") || row.result !== "passed" || row.revokedAt) throw new AppError("WRONG_STEP");
+      if (body.result === "failed") {
+        await revoke(trx, person.id, id, body.reason);
+        return { result: "revoked" };
+      }
+      await trx.updateTable("verification").set({ lookedAgainAt: now }).where("id", "=", id).execute();
+      await audit(trx, person.id, "verification.look_again", { type: "account", id: row.accountId }, body.reason, {
+        kind: row.kind,
+      });
+      return { result: "passed" };
+    });
+  });
+
   /** The look afterwards at a pass that no person saw. "failed" says it was wrong. */
   app.post("/staff/identity-samples/:id/decision", async (request) => {
     staff(request, "reviewer");

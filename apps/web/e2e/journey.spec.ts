@@ -1,6 +1,6 @@
 import { type Browser, expect, type Page, test } from "@playwright/test";
 import { inspect } from "./inspect";
-import { approve, stateOf, type Who } from "./people";
+import { approve, giveAnswers, stateOf, type Who } from "./people";
 
 const PDF = Buffer.from("%PDF-1.4\n1 0 obj<</Type/Catalog>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF");
 const paper = { name: "paper.pdf", mimeType: "application/pdf", buffer: PDF };
@@ -84,7 +84,13 @@ test("an owner lists a house and it becomes public after the checks", async ({ b
   await owner.getByLabel("Price", { exact: true }).fill("41.5 lakh");
   await expect(owner.getByText("₹41,50,000")).toBeVisible();
   await owner.getByLabel("Description").fill("Three rooms, a small garden and a covered parking place.");
-  await owner.getByText("No", { exact: true }).click();
+  await expect(owner.getByRole("link", { name: "Answers about ownership" })).toBeVisible();
+  // One answer of the four is not enough to save.
+  const loan = owner.getByRole("group", { name: "Is a loan open on this property?" });
+  await loan.getByRole("radio", { name: "Yes" }).check();
+  await expect(owner.getByText("Not saved until you correct: Ownership")).toBeVisible();
+  await giveAnswers(owner, "No", "Yes");
+  await loan.getByRole("radio", { name: "Yes" }).check();
   await owner.getByRole("button", { name: "Save", exact: true }).click();
   await expect(owner.getByText("Saved.", { exact: true })).toBeVisible();
 
@@ -118,6 +124,10 @@ test("an owner lists a house and it becomes public after the checks", async ({ b
   await owner.waitForURL(/\/en\/property\//);
   propertyPath = new URL(owner.url()).pathname;
   await expect(owner.locator("main")).toContainText("₹41.5 lakh");
+  const said = owner.locator("dl > div");
+  await expect(said.filter({ hasText: "A loan is open on it" })).toContainText("Yes");
+  await expect(said.filter({ hasText: "A court case or dispute is open" })).toContainText("No");
+  await expect(owner.getByText("We have not checked these answers.")).toBeVisible();
   await owner.context().close();
   await reviewer.context().close();
 });
