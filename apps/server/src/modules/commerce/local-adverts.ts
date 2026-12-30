@@ -83,7 +83,7 @@ const advertInput = z
   .strictObject({
     headline: words(3, 60),
     body: words(3, 160),
-    opens: z.enum(["website", "map", "phone", "page"]),
+    opens: z.enum(["website", "map", "phone", "whatsapp", "page"]),
     areas: circles,
     /** What is paid for. */
     pays: z.enum(["views", "clicks", "both"]),
@@ -158,7 +158,7 @@ export function localAdvertRoutes(app: FastifyInstance) {
       if (!business) throw new AppError("NOT_FOUND");
       const missing =
         (body.opens === "website" && !business.website) ||
-        (body.opens === "phone" && !business.phone) ||
+        (["phone", "whatsapp"].includes(body.opens) && !business.phone) ||
         (body.opens === "map" && business.latitude === null);
       if (missing) {
         throw new AppError("BAD_REQUEST", {
@@ -318,6 +318,7 @@ export function localAdvertRoutes(app: FastifyInstance) {
     const targets: Record<string, string | null> = {
       website: row.website,
       phone: row.phone && `tel:${row.phone}`,
+      whatsapp: row.phone && `https://wa.me/${row.phone.slice(1)}`,
       map: `https://www.google.com/maps/search/?api=1&query=${row.latitude},${row.longitude}`,
       page: null,
     };

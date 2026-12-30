@@ -65,7 +65,7 @@ Status: draft 2, 24 December 2026. The schema is in [001_core.sql](../database/0
 | `notification_choice` | private | Which notices a person wants, and how |
 | `offer` | private | Price, terms and state of one seller for one property. Drafts show only to their seller |
 | `offer_check` | private | The result of each of the twelve checks, with the facts it was decided on |
-| `offer_day` | public | Views and contacts of an offer for each day |
+| `offer_day` | public | Views and contacts of an offer for each day, and how often it stood above the results |
 | `offer_event` | public | Each change of state of an offer. Added to only |
 | `offer_paper` | private | Papers of the state's checklist, with their review |
 | `offer_view` | public | Who has seen an offer today, as a hash, so that a person counts once |

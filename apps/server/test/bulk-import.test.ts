@@ -4,7 +4,7 @@ import { afterAll, beforeAll, expect, test } from "vitest";
 import { pathOf, replace } from "../src/files.ts";
 import { runImports } from "../src/modules/bulk-import.ts";
 import { processMedia } from "../src/processing.ts";
-import { settings } from "../src/settings.ts";
+import { settings, switches } from "../src/settings.ts";
 import { type Client, startTest, type Test } from "./help.ts";
 import { maker, picture } from "./make.ts";
 
@@ -94,6 +94,58 @@ async function imported(who: Client, rows: Cells[]) {
   await run();
   return sent.body.id as string;
 }
+
+test("one paper and one press serve a whole file, and a reviewer decides it together", {
+  timeout: 60_000,
+}, async () => {
+  switches.approval = true;
+  try {
+    const seller = await t.signIn("Owner of a building");
+    await m.verify(seller);
+    const id = await imported(seller, [await home(), await home(), await home()]);
+    const offers = (await seen(seller, id)).rows.map((row: { offerId: string }) => row.offerId) as string[];
+    // The third has no photo, so it stays a draft and holds up nobody.
+    for (const offerId of offers.slice(0, 2)) for (let i = 0; i < 3; i++) await m.photo(seller, offerId);
+
+    const documentId = await m.document(seller, "title");
+    const stranger = await t.signIn("Somebody else");
+    expect((await stranger.post(`/imports/${id}/paper`, { kind: "title", documentId })).status).toBe(404);
+    expect((await seller.post(`/imports/${id}/paper`, { kind: "title", documentId })).body).toEqual({ given: 3 });
+    expect((await seller.post(`/imports/${id}/paper`, { kind: "title", documentId })).body.code).toBe("WRONG_STEP");
+    const sent = (await seller.post(`/imports/${id}/submit`, {})).body;
+    expect(sent).toMatchObject({ sent: 2, more: false, lacking: [{ id: offers[2], code: "INCOMPLETE" }] });
+
+    const [reviewer] = await m.reviewers();
+    const rows = async (name: string) =>
+      (await reviewer!.get(`/staff/queues/${name}`)).body.items.filter((row: { offerId: string }) =>
+        offers.includes(row.offerId),
+      );
+    const [paper] = await rows("authority");
+    expect(paper.sameWaiting).toBeGreaterThan(0);
+    const decision = { result: "passed", reason: "The deed names every unit", all: true };
+    const decided = await reviewer!.post(`/staff/authority/${paper.id}/decision`, { ...decision, documentId });
+    expect(decided.body.others).toBe(2);
+    expect(await rows("authority")).toEqual([]);
+
+    const [listing] = await rows("listings");
+    expect(listing).toMatchObject({ importId: id, uploadWaiting: 2 });
+    const group = (await reviewer!.get(`/staff/uploads/${id}`)).body;
+    expect(group.items.map((unit: { offerId: string }) => unit.offerId)).toEqual(offers.slice(0, 2));
+    expect(group.items[0]).toMatchObject({ open: [], photos: 3 });
+    const chosen = group.items.map(({ offerId, mark }: { offerId: string; mark: string }) => ({ offerId, mark }));
+    const approve = (list: object[]) =>
+      reviewer!.post(`/staff/uploads/${id}/approve`, { reason: "Looked at each", offers: list });
+    expect((await approve([{ ...chosen[0], mark: "00" }])).body.code).toBe("CHANGED");
+    expect(
+      (await seller.post(`/staff/uploads/${id}/approve`, { reason: "Mine are fine", offers: chosen })).status,
+    ).toBe(403);
+    expect((await approve(chosen)).body).toEqual({ approved: 2 });
+    expect(await count("offer where id = any($1) and status = 'live'", [offers])).toBe(2);
+    expect((await reviewer!.get(`/staff/uploads/${id}`)).status).toBe(404);
+  } finally {
+    switches.approval = false;
+  }
+});
 
 /** Stored and deflated entries, with the marks that a harmful archive carries. */
 function zip(files: { name: string; data: Buffer; deflate?: boolean; mode?: number; flags?: number; size?: number }[]) {

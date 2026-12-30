@@ -249,7 +249,7 @@ export const DOWNLOAD: Record<keyof DB, Part> = {
     own("seller_id"),
   ),
   offerCheck: give("offerChecks", "r.offer_id, r.kind, r.result, r.reason, r.decided_at, r.expires_at", ofMyOffer),
-  offerDay: give("offerCounts", "r.offer_id, r.day, r.views, r.contacts, r.saves, r.visits", ofMyOffer),
+  offerDay: give("offerCounts", "r.offer_id, r.day, r.views, r.contacts, r.saves, r.visits, r.tops", ofMyOffer),
   offerEvent: give("offerHistory", "r.offer_id, r.from_status, r.to_status, r.recorded_at", ofMyOffer),
   offerPaper: give(
     "offerPapers",

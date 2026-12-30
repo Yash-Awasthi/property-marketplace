@@ -180,6 +180,46 @@ function Work({ lang, name, id }: Asked) {
 /** Queues whose deadline is not simply the day the case came in. Reports show their own. */
 const DEADLINES = ["data-requests", "live-video", "site-visits", "campaigns"];
 
+/** Lists of listings, which can be read by price and city. */
+const OF_LISTINGS = ["offers", "listings", "texts", "authority", "live-video", "site-visits"];
+
+function Sorting({
+  lang,
+  sort,
+  city,
+  choose,
+}: {
+  lang: Language;
+  sort: string;
+  city: string;
+  choose: (sort: string, city: string) => void;
+}) {
+  const t = pick(lang);
+  const { data } = useLoad<{ items: { id: string; nameEn: string; nameHi: string | null }[] }>("/cities");
+  return (
+    <div className={ui.row}>
+      <label className={ui.field}>
+        {t("Order", "क्रम")}
+        <select className={ui.input} value={sort} onChange={(event) => choose(event.target.value, city)}>
+          <option value="oldest">{t("Oldest first", "पुराने पहले")}</option>
+          <option value="price">{t("Highest price first", "सबसे महँगे पहले")}</option>
+        </select>
+      </label>
+      <label className={ui.field}>
+        {t("City", "शहर")}
+        <select className={ui.input} value={city} onChange={(event) => choose(sort, event.target.value)}>
+          <option value="">{t("All", "सभी")}</option>
+          {data?.items.map((one) => (
+            <option key={one.id} value={one.id}>
+              {(lang === "hi" && one.nameHi) || one.nameEn}
+            </option>
+          ))}
+        </select>
+      </label>
+    </div>
+  );
+}
+
 function Queue({
   lang,
   name,
@@ -195,9 +235,14 @@ function Queue({
 }) {
   const t = pick(lang);
   const [after, setAfter] = useState<string | null>(null);
-  const { data, error, reload } = useLoad<Page<Row>>(
-    `/staff/queues/${name}${after ? `?after=${encodeURIComponent(after)}` : ""}`,
-  );
+  const [sort, setSort] = useState("oldest");
+  const [city, setCity] = useState("");
+  const asked = new URLSearchParams({
+    ...(after && { after }),
+    ...(sort !== "oldest" && { sort }),
+    ...(city && { city }),
+  }).toString();
+  const { data, error, reload } = useLoad<Page<Row>>(`/staff/queues/${name}${asked && `?${asked}`}`);
   const [news, setNews] = useState("");
   const around = useMemo(
     () => ({
@@ -227,6 +272,18 @@ function Queue({
         {news}
       </p>
       <Problem error={error} lang={lang} retry={reload} />
+      {OF_LISTINGS.includes(name) && (data.items.length > 1 || sort !== "oldest" || city) && (
+        <Sorting
+          lang={lang}
+          sort={sort}
+          city={city}
+          choose={(order, place) => {
+            setAfter(null);
+            setSort(order);
+            setCity(place);
+          }}
+        />
+      )}
       {data.items.length === 0 && <p>{t("Nothing is waiting here.", "यहाँ कुछ बाकी नहीं है।")}</p>}
       <ul className={ui.items}>
         {data.items.map((row) => {

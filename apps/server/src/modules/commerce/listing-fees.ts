@@ -102,6 +102,7 @@ export function listingFees(app: FastifyInstance) {
     const { rows: places } = await asSystem(() =>
       sql`
       select t.id, t.offer_id, t.sponsored, t.days_waiting, t.started_at, t.stopped_at, t.moves, p.typed_address, o.status as offer_status,
+        case when t.sponsored then (select coalesce(sum(d.tops), 0)::int from offer_day d where d.offer_id = t.offer_id and d.day > current_date - 30) end as tops,
         case when t.stopped_at is null then t.paid_until else now() + (t.paid_until - t.stopped_at) end as paid_until,
         exists (select 1 from fee_line l join payment y on y.fee_order_id = l.order_id where l.place_id = t.id and y.status = 'paid'
           and y.second_of is null and (t.started_at is null or y.paid_at > now() - make_interval(hours => ${settings.fees.refundHours}::int)))

@@ -52,6 +52,34 @@ async function every(who: Client, name: string) {
 
 const claim = (who: Client, id: string, body: object = {}) => who.post(`/staff/queues/signals/${id}/claim`, body);
 
+test("a list of listings can be read by price and by city", async () => {
+  const [one] = await make.reviewers();
+  const seller = await t.signIn("Three prices");
+  const ids: string[] = [];
+  for (const lakh of [30, 90, 60]) {
+    const { offerId } = await make.live(seller);
+    await t.owner.query("update offer set price_paise = $2 where id = $1", [offerId, lakh * 100_000_00]);
+    ids.push(offerId);
+  }
+  await t.owner.query(
+    "update offer_check set result = 'pending', decided_by = null where offer_id = any($1) and kind = 'location'",
+    [ids],
+  );
+  const read = async (query: string) =>
+    (await one.get(`/staff/queues/offers?${query}`)).body.items
+      .map((row: { offerId: string }) => row.offerId)
+      .filter((id: string) => ids.includes(id));
+  expect(await read("")).toEqual(ids);
+  expect(await read("sort=price")).toEqual([ids[1], ids[2], ids[0]]);
+  const { rows } = await t.owner.query(
+    "select coalesce(l.parent_id, l.id) as city from offer o join property p on p.id = o.property_id join locality l on l.id = p.locality_id where o.id = $1",
+    [ids[0]],
+  );
+  expect(await read(`sort=price&city=${rows[0].city}`)).toHaveLength(3);
+  expect(await read("city=00000000-0000-4000-8000-000000000000")).toEqual([]);
+  expect((await one.get("/staff/queues/verifications?sort=price")).status).toBe(400);
+});
+
 test("the number beside a queue is the number of rows in its pages", async () => {
   const [one] = await make.reviewers();
   const seller = await t.signIn("Many signals");

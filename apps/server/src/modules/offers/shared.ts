@@ -1,6 +1,7 @@
 import type { FastifyRequest } from "fastify";
 import { z } from "zod";
 import { asSystem } from "../../acting.ts";
+import { approvalHours } from "../../clock/approval-time.ts";
 import { sql, type Trx } from "../../db.ts";
 import { AppError } from "../../errors.ts";
 import { ownFacts } from "../../facts.ts";
@@ -302,6 +303,9 @@ export async function fullOffer(trx: Trx, person: Person, id: string) {
     ...shown,
     ...(rooms && { rooms }),
     checks,
+    ...(checks.some((check) => check.kind === "approval" && check.result !== "passed") && {
+      approvalHours: await approvalHours(trx),
+    }),
     media,
     authority,
     checklist,

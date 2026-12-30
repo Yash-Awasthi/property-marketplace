@@ -86,6 +86,14 @@ test("a reported business goes to an admin until somebody decides", async () => 
   await stop(id);
 });
 
+test("a click can open WhatsApp of the public number", async () => {
+  const { id } = await running("Lane Painter", { opens: "whatsapp" });
+  const [{ token }] = await shown();
+  const click = await t.client().post(`/adverts/${id}/click`, { token }, BROWSER);
+  expect(click.body.url).toBe("https://wa.me/919826012345");
+  await stop(id);
+});
+
 test("the hexagons cover the whole circle, and the exact distance decides", () => {
   const circle = { name: "", latitude: 21.25, longitude: 81.63, km: 3 };
   const cells = new Set(cellsOf([circle]));

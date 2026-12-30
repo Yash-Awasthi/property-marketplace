@@ -68,6 +68,15 @@ test("a local business is approved, advertises near a place, and a click opens i
   await visitor.waitForURL(/\/en\/business\//);
   await expect(visitor.getByRole("heading", { level: 1 })).toHaveText(name);
   await fits(visitor);
+  // On the first page one advert at most, and none for a month after it was closed.
+  await visitor.context().addCookies([{ name: "city", value: items[0].id, url: new URL(visitor.url()).origin }]);
+  await go(visitor, "/en");
+  await expect(card).toBeVisible();
+  await fits(visitor);
+  await visitor.getByRole("button", { name: "Close this advert" }).click();
+  await expect(card).toHaveCount(0);
+  await go(visitor, "/en");
+  await expect(card).toHaveCount(0);
   await go(visitor, "/en/services?category=painter");
   await expect(visitor.getByRole("link", { name })).toBeVisible();
   await fits(visitor);

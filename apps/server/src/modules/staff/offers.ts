@@ -9,17 +9,9 @@ import { evaluateOffer, setStatus } from "../../publishing.ts";
 import { LAND } from "../../settings.ts";
 import { rulesFor } from "../../state-rules.ts";
 import { captureOf } from "../offers.ts";
-import { reason, refuseOwnCase, verdict } from "./shared.ts";
+import { approvePrice, reason, refuseOwnCase, verdict } from "./shared.ts";
 
 const DECIDABLE = ["location", "media", "words", "tribal_land", "rera", "capture", "dispute", "approval"] as const;
-
-/** The reviewer saw the price of today. */
-const approvePrice = (trx: Trx, id: string) =>
-  trx
-    .updateTable("offer")
-    .set((eb) => ({ approvedPricePaise: eb.ref("pricePaise") }))
-    .where("id", "=", id)
-    .execute();
 
 /** Everything a reviewer needs for one decision about a listing. */
 async function summary(trx: Trx, id: string) {

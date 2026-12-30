@@ -21,6 +21,7 @@ import { queues } from "./staff/queues.ts";
 import { roles } from "./staff/roles.ts";
 import { signals } from "./staff/signals.ts";
 import { stateRuleSets } from "./staff/state-rules.ts";
+import { uploads } from "./staff/uploads.ts";
 import { verifications } from "./staff/verifications.ts";
 import { visits } from "./staff/visits.ts";
 import { workspace } from "./staff/workspace.ts";
@@ -58,6 +59,7 @@ export async function staffModule(app: FastifyInstance) {
   stateRuleSets(app);
   auditLog(app);
   figures(app);
+  uploads(app);
   workspace(app);
   places(app);
   areas(app);

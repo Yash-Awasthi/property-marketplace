@@ -22,6 +22,8 @@ interface Place {
   stoppedAt: string | null;
   moves: number;
   canEnd: boolean;
+  /** How often it stood above the results in 30 days. Only for a sponsored place. */
+  tops: number | null;
 }
 interface Reply {
   start: string | null;
@@ -141,6 +143,14 @@ export function Places({ lang }: SectionProps) {
           <span className={ui.hidden}> {address}</span>
         </label>
       )}
+      {chosen[id]?.sponsored && (
+        <p className={ui.help}>
+          {t(
+            "It takes turns above the search results, with your name. On the page of the property the owner stays first.",
+            "यह खोज के नतीजों के ऊपर बारी-बारी से आपके नाम के साथ दिखेगी। संपत्ति के पेज पर मालिक ही सबसे पहले रहेगा।",
+          )}
+        </p>
+      )}
     </>
   );
   return (
@@ -222,6 +232,12 @@ export function Places({ lang }: SectionProps) {
                     t(
                       "The days stand still while the listing is hidden for a check.",
                       "जाँच के लिए छिपे रहने तक दिन रुके हैं।",
+                    )}{" "}
+                  {place.tops !== null &&
+                    !free &&
+                    t(
+                      `Stood above the results ${place.tops} ${place.tops === 1 ? "time" : "times"} in 30 days.`,
+                      `30 दिनों में ${place.tops} बार नतीजों के ऊपर दिखी।`,
                     )}
                 </p>
                 <div className={ui.row}>

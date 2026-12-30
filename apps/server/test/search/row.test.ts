@@ -27,6 +27,25 @@ const empty = async () => {
 const rowsOf = async (id: string) =>
   (await t.owner.query("select intent, low, high, sellers from search_row where property_id = $1", [id])).rows;
 
+test("when nothing has all the words, what lacks one of them is shown apart", { timeout: 90_000 }, async () => {
+  await addDemo(`postgres://owner:dev-only@localhost:${PORT}/${DATABASE}`, env.FILES_DIR);
+  await empty();
+  const ask = async (words: string) => (await t.client().get(`/search?words=${encodeURIComponent(words)}`)).body;
+  const all = await ask("shankar nagar");
+  expect(all.total).toBeGreaterThan(0);
+  expect(all.close).toEqual([]);
+  const some = await ask("shankar nagar zzzz");
+  expect(some).toMatchObject({ total: 0, items: [] });
+  expect(some.close.map((one: { id: string }) => one.id)).toEqual(
+    all.items.slice(0, 10).map((one: { id: string }) => one.id),
+  );
+  // Two of the three are missing, and one word alone has nothing to lack.
+  expect((await ask("shankar yyyy zzzz")).close).toEqual([]);
+  expect((await ask("zzzz")).close).toEqual([]);
+  // The address cannot ask for it.
+  expect((await t.client().get("/search?words=shankar%20zzzz&lacking=1")).body.total ?? 0).toBe(0);
+});
+
 test("the rows of all demonstration properties equal the live search", { timeout: 90_000 }, async () => {
   await addDemo(`postgres://owner:dev-only@localhost:${PORT}/${DATABASE}`, env.FILES_DIR);
   await empty();

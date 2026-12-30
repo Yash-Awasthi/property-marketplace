@@ -332,6 +332,95 @@ test("a stopped import asks for no answer that it cannot take", async ({ browser
   }
 });
 
+test("one paper and one press serve a whole file", async ({ browser }) => {
+  const page = await open(browser, "broker");
+  await answer(page, `**/v1/imports/${ID}1`, {
+    id: `${ID}1`,
+    fileName: "tower.csv",
+    state: "done",
+    rowsTotal: 60,
+    rowsWrong: 0,
+    createdAt: "2026-01-02T04:30:00Z",
+    stoppedCode: null,
+    archiveReady: false,
+    counts: { made: 60 },
+    rows: [],
+    day: { perDay: 100, left: 40 },
+  });
+  // The second answer carries on after the last listing that lacked something.
+  const replies = [
+    { sent: 49, lacking: [{ id: `${ID}7`, code: "INCOMPLETE" }], more: true },
+    { sent: 10, lacking: [], more: false },
+  ];
+  const sent = await answer(page, `**/v1/imports/${ID}1/submit`, () => replies.shift(), "POST");
+  await page.goto(`/en/account/import/${ID}1`);
+  await page.getByRole("button", { name: "Send all for checking" }).click();
+  await expect(page.getByText("59 sent, 1 lack something.")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Complete listing 1" })).toHaveAttribute(
+    "href",
+    `/en/account/offers/${ID}7`,
+  );
+  expect(sent.map((body) => body.after)).toEqual([undefined, `${ID}7`]);
+  await page.context().close();
+});
+
+test("a reviewer approves the finished listings of one file together", async ({ browser }) => {
+  const page = await open(browser, "reviewer");
+  const row = {
+    caseId: `${ID}1`,
+    offerId: `${ID}1`,
+    kind: "approval",
+    reason: "to_approve",
+    mark: "0a",
+    propertyId: `${ID}5`,
+  };
+  await answer(page, "**/v1/staff/queues/listings*", {
+    items: [{ ...row, since: "2026-01-02T04:30:00Z", importId: `${ID}9`, uploadWaiting: 3 }],
+    next: null,
+  });
+  await answer(page, `**/v1/staff/offers/${ID}1/summary`, {
+    ...{ id: `${ID}1`, propertyId: `${ID}5`, sellerId: `${ID}6`, seller: "Asha", sellerRole: "owner", intent: "sale" },
+    ...{ sellerSince: "2026-01-01", pricePaise: 400000000, usualPaise: null, brokeragePaise: null, description: "" },
+    ...{ type: "apartment", typedAddress: "Tower A", areaSqft: 900, bedrooms: 2, latitude: 21.25, longitude: 81.63 },
+    ...{
+      boundaryGeojson: null,
+      nameEn: "Raipur",
+      nameHi: null,
+      earlierPublic: 0,
+      earlierRemoved: 0,
+      upheld: 0,
+      deals: 0,
+    },
+    ...{ signals: [], liveCheckAsked: null, mayAskCheck: false, captureAsked: null, captureAnsweredAt: null },
+    ...{ capture: null, checks: [], media: [] },
+  });
+  const unit = (number: number, waits: string[]) => ({
+    offerId: `${ID}${number}`,
+    typedAddress: `Tower A, unit ${number}`,
+    type: "apartment",
+    intent: "sale",
+    pricePaise: 400000000,
+    areaSqft: 900,
+    bedrooms: 2,
+    photos: 3,
+    photo: null,
+    open: waits,
+    mark: "0a",
+  });
+  const items = [unit(1, []), unit(2, []), unit(3, ["location"])];
+  await answer(page, `**/v1/staff/uploads/${ID}9`, { seller: "Asha", most: 100, items });
+  const sent = await answer(page, `**/v1/staff/uploads/${ID}9/approve`, { approved: 1 }, "POST");
+  await page.goto("/en/staff/listings");
+  await page.getByText("3 listings of the same file wait").click();
+  await expect(page.getByLabel("Tower A, unit 3")).toBeDisabled();
+  await page.getByLabel("Tower A, unit 2").uncheck();
+  const group = page.locator("details[open]");
+  await group.getByLabel("Reason", { exact: true }).fill("Looked at each photo and price.");
+  await group.getByRole("button", { name: "Approve these 1" }).click();
+  await expect.poll(() => sent.map((body) => body.offers)).toEqual([[{ offerId: `${ID}1`, mark: "0a" }]]);
+  await page.context().close();
+});
+
 test("a draft of state rules knows which version it came from and loses no rule", async ({ browser }) => {
   const page = await open(browser, "admin");
   const version = (number: number) => ({

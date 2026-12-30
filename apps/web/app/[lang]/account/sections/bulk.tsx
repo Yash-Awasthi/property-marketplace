@@ -1,6 +1,7 @@
 "use client";
 
 import { type ChangeEvent, useEffect, useState } from "react";
+import { DocumentUpload } from "@/components/document-upload";
 import { Badge, Field, Problem, Waiting } from "@/components/forms";
 import ui from "@/components/ui.module.css";
 import { useAction, useConsent, useLoad } from "@/components/use";
@@ -8,7 +9,7 @@ import { api, upload } from "@/lib/api";
 import { type FieldProblem, fieldText } from "@/lib/field-text";
 import { day } from "@/lib/format";
 import type { Language } from "@/lib/site";
-import { pick } from "@/lib/text";
+import { checkName, pick } from "@/lib/text";
 import type { SectionProps } from "../section";
 
 type State = "checked" | "running" | "done" | "failed" | "undone";
@@ -303,6 +304,8 @@ export function OneImport({ lang, id }: SectionProps) {
         </section>
       )}
 
+      {data.state === "done" && (counts.made ?? 0) > 0 && <Together lang={lang} id={id!} changed={reload} />}
+
       <section className={ui.section}>
         <h2>{t("Rows", "पंक्तियाँ")}</h2>
         <label className={ui.tick}>
@@ -364,6 +367,97 @@ export function OneImport({ lang, id }: SectionProps) {
         </section>
       )}
     </>
+  );
+}
+
+/** One paper and one press for all listings of the file. */
+function Together({ lang, id, changed }: { lang: Language; id: string; changed: () => void }) {
+  const t = pick(lang);
+  const { busy, error, run } = useAction();
+  const [kind, setKind] = useState<"title" | "power_of_attorney">("title");
+  const [given, setGiven] = useState<number | null>(null);
+  const [sent, setSent] = useState<{ sent: number; lacking: string[] } | null>(null);
+  const submit = () =>
+    run(async () => {
+      const all = { sent: 0, lacking: [] as string[] };
+      for (let more = true; more; ) {
+        const after = all.lacking.at(-1);
+        const reply = await api<{ sent: number; lacking: { id: string }[]; more: boolean }>(`/imports/${id}/submit`, {
+          method: "POST",
+          body: { after },
+        });
+        all.sent += reply.sent;
+        all.lacking.push(...reply.lacking.map((one) => one.id));
+        more = reply.more;
+        setSent({ ...all });
+      }
+      changed();
+    });
+  return (
+    <section className={ui.section}>
+      <h2>{t("All of them together", "सब एक साथ")}</h2>
+      <p>
+        {t(
+          "If one paper names every unit, send it once here. It goes to each listing of this file that has none yet.",
+          "अगर एक ही कागज़ में हर इकाई का नाम है, तो उसे यहाँ एक बार भेजें। वह इस फ़ाइल के हर उस प्रस्ताव में लगेगा जिसमें अभी कागज़ नहीं है।",
+        )}
+      </p>
+      <Field label={t("Kind of paper", "कागज़ का प्रकार")}>
+        {(field) => (
+          <select
+            {...field}
+            className={ui.input}
+            value={kind}
+            onChange={(event) => setKind(event.target.value as typeof kind)}
+          >
+            <option value="title">{checkName(lang, "title")}</option>
+            <option value="power_of_attorney">{checkName(lang, "power_of_attorney")}</option>
+          </select>
+        )}
+      </Field>
+      <DocumentUpload
+        lang={lang}
+        kind={kind}
+        label={t("The paper for all", "सबके लिए कागज़")}
+        onUploaded={async (documentId) => {
+          const reply = await api<{ given: number }>(`/imports/${id}/paper`, {
+            method: "POST",
+            body: { kind, documentId },
+          });
+          setGiven(reply.given);
+        }}
+      />
+      {given !== null && <p role="status">{t(`Added to ${given} listings.`, `${given} प्रस्तावों में लगाया गया।`)}</p>}
+      <p>
+        {t(
+          "Each listing also needs a photo of its own. What lacks something stays a draft.",
+          "हर प्रस्ताव में उसकी अपनी एक फ़ोटो भी चाहिए। जिसमें कुछ कमी है, वह ड्राफ़्ट रहेगा।",
+        )}
+      </p>
+      <div>
+        <button type="button" className={ui.button} disabled={busy} onClick={submit}>
+          {t("Send all for checking", "सब जाँच के लिए भेजें")}
+        </button>
+      </div>
+      {sent && (
+        <div role="status">
+          <p>
+            {t(
+              `${sent.sent} sent, ${sent.lacking.length} lack something.`,
+              `${sent.sent} भेजे गए, ${sent.lacking.length} में कुछ कमी है।`,
+            )}
+          </p>
+          {sent.lacking.slice(0, 20).map((offerId, index) => (
+            <p key={offerId}>
+              <a href={`/${lang}/account/offers/${offerId}`}>
+                {t(`Complete listing ${index + 1}`, `प्रस्ताव ${index + 1} पूरा करें`)}
+              </a>
+            </p>
+          ))}
+        </div>
+      )}
+      <Problem error={error} lang={lang} />
+    </section>
   );
 }
 

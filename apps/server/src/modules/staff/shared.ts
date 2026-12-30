@@ -22,6 +22,14 @@ export async function refuseOwnCase(trx: Trx, person: Person, accountId: string 
   if (own) throw new AppError("NOT_ALLOWED");
 }
 
+/** What a reviewer agreed to. A large step away from it is a case for a person again. */
+export const approvePrice = (trx: Trx, id: string) =>
+  trx
+    .updateTable("offer")
+    .set((eb) => ({ approvedPricePaise: eb.ref("pricePaise") }))
+    .where("id", "=", id)
+    .execute();
+
 const reader = sql`(select current_account())`;
 /**
  * A report that somebody else made about the staff member who reads: about their account, their words, their chat or

@@ -4,6 +4,7 @@ import { priceAt } from "../src/fees.ts";
 import { company, standIn, useCompany } from "../src/payment-company.ts";
 import { settlePayment } from "../src/payments.ts";
 import { switches } from "../src/settings.ts";
+import { saveTops } from "../src/top-counts.ts";
 import { type Client, startTest, type Test } from "./help.ts";
 import { maker } from "./make.ts";
 
@@ -139,6 +140,27 @@ test("a listing without a paid place is hidden after the days of grace, and come
   // A second notice of the same payment adds nothing.
   await runFees(make.worker);
   expect((await status(offerId)).status).toBe("live");
+});
+
+test("control over the own property stays free while the fee is on", async () => {
+  await off();
+  const broker = await t.signIn("Broker who pays");
+  const { offerId, propertyId } = await make.live(broker, { role: "broker" });
+  await begin(4);
+  const owner = await t.signIn("Owner who lists nothing");
+  await make.verify(owner);
+  const { id: claim } = (await owner.post(`/properties/${propertyId}/claim`)).body;
+  const paper = await make.paper(owner, claim);
+  const [reviewer] = await make.reviewers();
+  await reviewer!.get("/staff/queues/authority");
+  const decision = { result: "passed", reason: "Deed read" };
+  expect((await reviewer!.post(`/staff/authority/${paper.id}/decision`, decision)).status).toBe(200);
+  expect((await owner.get("/me/places")).body).toMatchObject({ places: [], waiting: [] });
+  const removed = await owner.post(`/properties/${propertyId}/other-offers/${offerId}/take-down`);
+  expect(removed.status).toBeLessThan(300);
+  await runFees(make.worker);
+  expect((await status(claim)).reason).not.toBe("unpaid");
+  expect(await row("select count(*)::int as n from fee_order where account_id = $1", [owner.id])).toEqual({ n: 0 });
 });
 
 test("the switch off shows again what waited for money", async () => {
@@ -310,6 +332,15 @@ test("sponsored and suggested listings stand above the results, labelled, and ch
     [picked.propertyId, "suggested"],
   ]);
   expect(page.top[0]).toMatchObject({ seller: "Pays for the top", sellerRole: "owner" });
+  // The seller sees how often. A robot does not count, and saving twice adds nothing.
+  await saveTops(t.db);
+  const tops = async () =>
+    (await row("select sum(tops)::int as n from offer_day where offer_id = $1", [paid.offerId])).n;
+  const counted = await tops();
+  expect(counted).toBeGreaterThan(0);
+  await t.app.inject({ url: "/search?intent=sale", headers: { "user-agent": "Googlebot/2.1" } });
+  await saveTops(t.db);
+  expect(await tops()).toBe(counted);
   expect(page.items.map((one: { id: string }) => one.id)).toEqual([plain.propertyId]);
   expect(page.total).toBe(3);
   // The order of the others is the one without any payment.

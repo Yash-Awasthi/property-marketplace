@@ -2,6 +2,7 @@
 import { about, HomeView } from "@/app/[lang]/view";
 import { Header } from "@/components/chrome";
 import { LandMap } from "@/components/land-map";
+import { type LocalAdvert, LocalAdverts } from "@/components/local-adverts";
 import { RecentBox } from "@/components/recent";
 import { COPY } from "@/lib/copy";
 import { none, reader } from "@/lib/server-api";
@@ -12,13 +13,21 @@ import Layout from "~/Layout.astro";
 const { lang = "" } = Astro.params;
 if (!isLanguage(lang)) return new Response(null, { status: 404 });
 const copy = COPY[lang];
-const home = await reader(Astro, lang)<HomeReply>("/home").catch(none);
+const read = reader(Astro, lang);
+const city = Astro.cookies.get("city")?.value;
+// One advert at most, only for a known city, and not for 30 days after it was closed.
+const wanted = /^[0-9a-f-]{36}$/.test(city ?? "") && !Astro.cookies.has("advert_closed");
+const [home, adverts] = await Promise.all([
+  read<HomeReply>("/home").catch(none),
+  wanted ? read<{ items: LocalAdvert[] }>(`/local-adverts?locality=${city}`).catch(none) : null,
+]);
 ---
 <Layout lang={lang} about={about(lang)} bare>
   <HomeView lang={lang} home={home}>
     <Header slot="header" copy={copy} lang={lang} />
     <LandMap slot="map" text={copy.map} locale={LOCALE[lang]} />
     <RecentBox slot="recent" lang={lang} />
+    <LocalAdverts slot="advert" lang={lang} items={adverts?.items.slice(0, 1)} closable />
   </HomeView>
 </Layout>
 <script>

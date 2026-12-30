@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, expect, test } from "vitest";
+import { measureApprovals } from "../../src/clock/approval-time.ts";
 import { askAboutDeals } from "../../src/clock/deals.ts";
 import { switches } from "../../src/settings.ts";
 import { type Client, startTest, type Test } from "../help.ts";
@@ -59,6 +60,20 @@ test("a listing waits for a person when everything else has passed", async () =>
   expect((await make.decideCheck(offerId, "approval")).body.status).toBe("live");
 });
 
+test("a seller reads how long approvals took lately, once there are enough of them", async () => {
+  const seller = await t.signIn("Asks how long");
+  const { offerId } = await make.live(seller);
+  const other = await t.signIn("Was approved");
+  const past = await approved(other);
+  const hours = async () => (await seller.get(`/offers/${offerId}`)).body.approvalHours;
+  await measureApprovals(make.worker, 1000);
+  expect(await hours()).toBeNull();
+  await measureApprovals(make.worker, 1);
+  expect(await hours()).toBe(1);
+  // Nobody waits for it once it is public.
+  expect((await other.get(`/offers/${past.offerId}`)).body).not.toHaveProperty("approvalHours");
+});
+
 test("the paper and the listing are decided with one yes", async () => {
   const seller = await t.signIn("Decided at once");
   const made = (
@@ -81,7 +96,7 @@ test("the paper and the listing are decided with one yes", async () => {
     reason: "Deed and photos fit",
     approve: true,
   });
-  expect(reply.body).toEqual({ result: "passed", status: "live" });
+  expect(reply.body).toEqual({ result: "passed", status: "live", others: 0 });
 });
 
 test("on a public listing a new text or photo waits alone, and a large step of the price is looked at", async () => {

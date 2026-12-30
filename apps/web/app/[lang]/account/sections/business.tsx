@@ -281,6 +281,13 @@ function Adverts({ lang, data, business }: { lang: Language; data: Reply; busine
                   `${money(item.budgetPaise, lang, true)} में से ${money(item.spentPaise, lang, true)} खर्च।`,
                 )}
               </p>
+              {item.spentPaise > 0 && (
+                <p className={ui.help}>
+                  <a href={`/${lang}/account/care?topic=advert&subject=${encodeURIComponent(item.headline)}`}>
+                    {t("Ask us to check the count of a day", "किसी दिन की गिनती जाँचने को कहें")}
+                  </a>
+                </p>
+              )}
               <p className={ui.help}>
                 {day(item.startsAt, lang)} {t("to", "से")} {day(item.endsAt, lang)}
               </p>
@@ -369,6 +376,7 @@ function NewAdvert({
     ["page", t("The page of the business here", "यहाँ व्यवसाय का पेज"), true],
     ["website", t("The website", "वेबसाइट"), Boolean(business.website)],
     ["phone", t("A call to the public number", "सार्वजनिक नंबर पर कॉल"), Boolean(business.phone)],
+    ["whatsapp", t("WhatsApp of the public number", "सार्वजनिक नंबर का WhatsApp"), Boolean(business.phone)],
     ["map", t("The place in Google Maps", "गूगल मैप में जगह"), business.latitude !== null],
   ] as const;
   const save = (event: FormEvent) => {

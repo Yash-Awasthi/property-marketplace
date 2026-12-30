@@ -939,6 +939,7 @@ export interface OfferDay {
   day: Generated<string>;
   offerId: string;
   saves: Generated<number>;
+  tops: Generated<number>;
   views: Generated<number>;
   visits: Generated<number>;
 }

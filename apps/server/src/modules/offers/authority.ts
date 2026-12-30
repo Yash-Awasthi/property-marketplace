@@ -38,7 +38,7 @@ function rangeFor(price: number | null, lowest?: number, highest?: number) {
 }
 
 /** The papers each seller may send for this property. */
-const allowedPapers = (role: Role, type: string): Kind[] =>
+export const allowedPapers = (role: Role, type: string): Kind[] =>
   ({
     owner: ["title"],
     representative: type === "pg" ? ["lease"] : ["power_of_attorney", "title"],

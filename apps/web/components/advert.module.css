@@ -40,7 +40,16 @@
   color: var(--ink-soft);
 }
 
-.card button {
+.local > a {
+  align-self: center;
+}
+
+.local > button {
+  justify-self: start;
+}
+
+.card button,
+.local > button {
   min-height: 44px;
   padding: 0;
   border: 0;

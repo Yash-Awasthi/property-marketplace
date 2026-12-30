@@ -19,6 +19,7 @@ export function AuthorityRow({ lang, row, done }: { lang: Language; row: Row; do
   const ends = attorney || row.kind === "lease";
   const [expiresOn, setExpiresOn] = useState("");
   const [joint, setJoint] = useState(Boolean(row.saysJoint));
+  const [all, setAll] = useState(false);
   const owners: string[] = row.owners ?? [];
   const { data } = useLoad<{ ownerTitlePassed: boolean | null }>(consent ? `/staff/authority/${row.id}` : null);
   const early = consent && data?.ownerTitlePassed === false;
@@ -88,6 +89,17 @@ export function AuthorityRow({ lang, row, done }: { lang: Language; row: Row; do
           </span>
         </label>
       )}
+      {row.sameWaiting > 0 && (
+        <label className={ui.tick}>
+          <input type="checkbox" checked={all} onChange={(event) => setAll(event.target.checked)} />
+          <span>
+            {t(
+              `The same paper was sent for ${row.sameWaiting} more. It names them all, so decide them together.`,
+              `यही कागज़ ${row.sameWaiting} और प्रस्तावों के लिए भेजा गया है। इसमें सबका नाम है, इसलिए सब पर साथ फ़ैसला करें।`,
+            )}
+          </span>
+        </label>
+      )}
       <Decide
         lang={lang}
         path={`/staff/authority/${row.id}/decision`}
@@ -110,6 +122,7 @@ export function AuthorityRow({ lang, row, done }: { lang: Language; row: Row; do
             body: {
               ...choice.body,
               ...(row.documentId && { documentId: row.documentId }),
+              ...(all && { all }),
               ...(passing && expiresOn && { expiresOn }),
               ...(passing && row.kind === "title" && joint && { joint }),
             },
