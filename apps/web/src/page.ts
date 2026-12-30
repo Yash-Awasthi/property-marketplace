@@ -121,23 +121,65 @@ if (place && header) {
 
 /** Open menus of the header close when the person goes on elsewhere or presses Escape. */
 const menus = [...document.querySelectorAll<HTMLDetailsElement>("details[data-menu]")];
-/** With a mouse the groups open when it rests on them. A click then keeps the menu, and the next one closes it. */
-for (const menu of document.querySelectorAll<HTMLDetailsElement>("nav > details[data-key]")) {
-  let timer: ReturnType<typeof setTimeout>;
+/**
+ * With a mouse the groups open when it rests on them, and not when it only passes. Once one is open its neighbour takes its
+ * place at once, so that never two are seen. A click keeps the menu, and the next one closes it.
+ */
+const groups = [...document.querySelectorAll<HTMLDetailsElement>("nav > details[data-key]")];
+/** In pixels for each millisecond. Faster than this the mouse is on its way to somewhere else. */
+const PASSING = 0.35;
+let opening: ReturnType<typeof setTimeout> | undefined;
+for (const menu of groups) {
+  const bar = menu.parentElement!;
+  let closing: ReturnType<typeof setTimeout>;
   let passing = false;
-  const later = (ms: number, open: boolean) => (event: PointerEvent) => {
-    if (event.pointerType !== "mouse") return;
-    clearTimeout(timer);
-    if (menu.open === open || (!open && !passing)) return;
-    timer = setTimeout(() => {
-      menu.open = open;
-      passing = open;
-    }, ms);
+  let last = { x: 0, y: 0, at: 0 };
+  const rest = () => {
+    clearTimeout(opening);
+    const another = groups.some((one) => one !== menu && one.open);
+    opening = setTimeout(
+      () => {
+        opening = undefined;
+        bar.toggleAttribute("data-quick", another && groups.some((one) => one.open));
+        for (const one of groups) if (one !== menu) one.open = false;
+        menu.open = true;
+        passing = true;
+      },
+      another ? 50 : 100,
+    );
   };
-  menu.addEventListener("pointerenter", later(80, true));
-  menu.addEventListener("pointerleave", later(200, false));
+  menu.addEventListener("pointerenter", (event) => {
+    if (event.pointerType !== "mouse") return;
+    clearTimeout(closing);
+    last = { x: event.clientX, y: event.clientY, at: event.timeStamp };
+    if (!menu.open) rest();
+  });
+  menu.addEventListener("pointermove", (event) => {
+    if (opening === undefined || event.pointerType !== "mouse") return;
+    const speed = Math.hypot(event.clientX - last.x, event.clientY - last.y) / Math.max(1, event.timeStamp - last.at);
+    last = { x: event.clientX, y: event.clientY, at: event.timeStamp };
+    if (speed > PASSING) rest();
+  });
+  menu.addEventListener("pointerleave", (event) => {
+    if (event.pointerType !== "mouse") return;
+    clearTimeout(opening);
+    opening = undefined;
+    clearTimeout(closing);
+    if (!menu.open || !passing) return;
+    // Long enough for a slanted way down into the open menu.
+    closing = setTimeout(() => {
+      // Its neighbour may have taken its place.
+      if (!menu.open) return;
+      bar.removeAttribute("data-quick");
+      menu.open = false;
+    }, 160);
+  });
+  menu.addEventListener("toggle", () => {
+    if (!menu.open) passing = false;
+  });
   menu.querySelector("summary")?.addEventListener("click", (event) => {
-    clearTimeout(timer);
+    clearTimeout(opening);
+    opening = undefined;
     if (passing && menu.open && event.detail) event.preventDefault();
     passing = false;
   });
