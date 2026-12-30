@@ -31,6 +31,7 @@ Status: draft 2, 24 December 2026. The schema is in [001_core.sql](../database/0
 | `data_incident` | staff | An incident with its report times and the message to people |
 | `data_incident_person` | staff | Who is affected, and when each was told |
 | `data_request` | private | Copy, correction, deletion or nomination, with its time limit and result |
+| `deal` | private | What was sold or let, what seller and buyer say about it, and whether it counts for the mark of a verified seller |
 | `document` | private | Private papers and files of chats. The file itself is encrypted |
 | `fraud_signal` | staff | Unusual behaviour for a reviewer to look at. It never hides or blocks by itself |
 | `invoice_series` |  | The last number of each series of invoices, so that none is left out |

@@ -10,7 +10,7 @@ import { pick } from "@/lib/text";
 import { Decide } from "../decide";
 import { Facts, type Row } from "./complaints";
 
-const signalName = (lang: Language, kind: string) => {
+export const signalName = (lang: Language, kind: string) => {
   const t = pick(lang);
   const what: Record<string, string> = {
     odd_price: t("Price far from the usual one", "कीमत सामान्य से बहुत अलग"),
@@ -18,6 +18,11 @@ const signalName = (lang: Language, kind: string) => {
     same_number: t("One registration number on two accounts", "दो खातों पर एक ही पंजीकरण नंबर"),
     same_paper: t("One paper on two accounts", "दो खातों पर एक ही कागज़"),
     far_area: t("A colony name used far from that colony", "कॉलोनी का नाम उस कॉलोनी से दूर इस्तेमाल हुआ"),
+    price_jump: t("Large step of an approved price", "मंज़ूर कीमत में बड़ा बदलाव"),
+    deal_disputed: t(
+      "A buyer says it is theirs, the seller still offers it",
+      "खरीदार कहता है कि संपत्ति उसकी है, विक्रेता अब भी दिखा रहा है",
+    ),
     false_sales: t("Owners denied several sales it reported", "बताई गई कई बिक्रियों को मालिकों ने गलत बताया"),
     linked_accounts: t("Two accounts that may be one person", "दो खाते जो शायद एक ही व्यक्ति के हैं"),
   };
@@ -133,6 +138,7 @@ export function SignalRow({ lang, row, done }: { lang: Language; row: Row; done:
         rows={[
           [t("Person", "व्यक्ति"), `${row.name}, ${row.accountId}`],
           [t("Price", "कीमत"), row.details.pricePaise && money(row.details.pricePaise, lang)],
+          [t("Approved price", "मंज़ूर कीमत"), row.details.fromPaise && money(row.details.fromPaise, lang)],
           [t("Usual price", "सामान्य कीमत"), row.details.usualPaise && money(row.details.usualPaise, lang)],
           [t("Chats in a day", "एक दिन में बातचीत"), row.details.chats],
           [t("Other accounts", "दूसरे खाते"), row.details.others?.join(", ")],

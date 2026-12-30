@@ -50,6 +50,10 @@ export const settings = {
   checkReminderDays: 30,
   pauseAfterAskHours: 48,
   ownerRequests: { perDay: 3, endDays: 30 },
+  /** One in `sample` listings of verified sellers is looked at when it is live already. */
+  approval: { pricePercent: 20, newContactDays: 14, sample: 20 },
+  /** When both sides of a visit are asked whether a deal was made. */
+  dealAskDays: 14,
   /** An owner's yes to a broker: its length, when it can be asked for again, and the range around the price. */
   consent: { days: 183, renewDays: 30, percent: 10, pricesPerDay: 5 },
   saleAnswerDays: 7,
@@ -170,6 +174,8 @@ export const switches = {
   maskedAadhaar: process.env.NODE_ENV !== "production",
   calls: true,
   exactPin: true,
+  /** A person approves each listing of a seller who is not verified yet. Tests turn it on where they are about it. */
+  approval: process.env.NODE_ENV !== "test",
   /** Off by decision of the owner: pictures and videos are public at once, and reports are what stops a bad one. */
   pictureCheck: false,
   /** Sends every new picture to a person first. */

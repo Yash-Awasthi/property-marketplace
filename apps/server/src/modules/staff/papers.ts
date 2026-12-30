@@ -7,6 +7,7 @@ import { remove } from "../../files.ts";
 import { change, idParam, type Person, staff } from "../../http.ts";
 import { notify } from "../../notify.ts";
 import { evaluateOffer, evaluateSeller } from "../../publishing.ts";
+import { provenByPaper } from "../offers.ts";
 import { keepUntil, reason, refuseClaimed, refuseOwnCase, verdict } from "./shared.ts";
 
 /** A decision is about the file the reviewer saw. */
@@ -19,7 +20,7 @@ const load = (trx: Trx, id: string) =>
     .selectFrom("offerPaper")
     .innerJoin("offer", "offer.id", "offerPaper.offerId")
     .where("offerPaper.id", "=", id)
-    .select(["offer.sellerId", "offer.propertyId", "offerPaper.documentId", "offerPaper.result"]);
+    .select(["offer.sellerId", "offer.propertyId", "offerPaper.documentId", "offerPaper.result", "offerPaper.offerId"]);
 
 /** The cases that a refused file would decide belong to whoever holds them. */
 async function refuseHeld(trx: Trx, person: Person, documentId: string) {
@@ -80,7 +81,16 @@ export function papers(app: FastifyInstance) {
         .where("id", "=", id)
         .returning(["id", "kind", "result"])
         .executeTakeFirstOrThrow();
-      await keepUntil(trx, row.documentId);
+      // It can name a buyer, so of a deal only the result is kept.
+      const deal = saved.kind === "deal";
+      await keepUntil(trx, row.documentId, deal ? 0 : undefined);
+      if (deal) {
+        if (body.result === "passed") await provenByPaper(trx, row.offerId);
+        await notify(trx, row.sellerId, "offers", `deal_paper_${body.result}`, `paper:${id}`, {
+          offerId: row.offerId,
+          reason: body.reason,
+        });
+      }
       await audit(trx, person.id, `paper.${body.result}`, { type: "paper", id }, body.reason);
       return saved;
     });

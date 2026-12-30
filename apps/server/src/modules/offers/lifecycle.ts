@@ -12,7 +12,9 @@ import { refuseOrderedOffer } from "../../removal-orders.ts";
 import { lockSubject, regroup } from "../../report-groups.ts";
 import { askAgain, askOwner, consentingOwner, lockSale, ownerSays, type SaleReason } from "../../sales.ts";
 import { settings } from "../../settings.ts";
+import { changeWaits, lookAtPrice } from "../../trust.ts";
 import { checkedOwner } from "./claims.ts";
+import { reportDeal, undoDeals } from "./deals.ts";
 import { preview } from "./preview.ts";
 import { changeProperty, propertyChange } from "./property.ts";
 import { brokerageOf, checkVersion, fullOffer, missing, OPEN, ownOffer, terms } from "./shared.ts";
@@ -98,6 +100,12 @@ export async function updateTerms(
     const { pricePaise: _, ...rest } = body;
     body = rest;
   }
+  const newText = body.description !== undefined && body.description !== offer.description;
+  if (newText && (await changeWaits(trx, offer))) {
+    const { description, ...rest } = body;
+    body = rest;
+    await trx.updateTable("offer").set({ waitingDescription: description! }).where("id", "=", id).execute();
+  }
   // Before saving: the database refuses a public offer without its terms.
   if (offer.status !== "draft") await refuseCleared(trx, id, body);
   await trx
@@ -109,6 +117,7 @@ export async function updateTerms(
     await refuseUnlawful(trx, (await loadOffer(trx, id))!);
     const changed = [
       body.description !== undefined && body.description !== offer.description && "words",
+      body.description !== undefined && body.description !== offer.description && !offer.publishedAt && "approval",
       body.tribalLand !== undefined && body.tribalLand !== offer.tribalLand && "tribal_land",
     ].filter((kind): kind is string => Boolean(kind));
     // A reviewer approved the old text, not the new one.
@@ -119,6 +128,7 @@ export async function updateTerms(
     }
     await evaluateOffer(trx, id);
     if (body.pricePaise !== undefined && body.pricePaise !== offer.pricePaise) {
+      await lookAtPrice(trx, id);
       await announce(trx, {
         type: "offer.changed",
         property: offer.propertyId,
@@ -141,6 +151,7 @@ export async function setPrice(trx: Trx, offer: { offerId: string; propertyId: s
   if (loaded.status === "draft") return;
   await refuseUnlawful(trx, loaded);
   await evaluateOffer(trx, id);
+  await lookAtPrice(trx, id);
   await announce(trx, { type: "offer.changed", property: propertyId, data: { offerId: id, pricePaise } });
 }
 
@@ -171,7 +182,14 @@ export async function confirmAvailability(trx: Trx, person: Person, id: string) 
   return fullOffer(trx, person, id);
 }
 
-export async function closeOffer(trx: Trx, person: Person, id: string, reason: "sold" | "let" | "withdrawn") {
+export async function closeOffer(
+  trx: Trx,
+  person: Person,
+  id: string,
+  reason: "sold" | "let" | "withdrawn",
+  /** The chat with the buyer, when it was sold through this site. */
+  conversationId?: string,
+) {
   const sale = await trx.selectFrom("offer").where("id", "=", id).select(["propertyId", "intent"]).executeTakeFirst();
   if (sale) await lockSale(trx, sale);
   const offer = await ownOffer(trx, person, id);
@@ -186,6 +204,7 @@ export async function closeOffer(trx: Trx, person: Person, id: string, reason: "
   const wasPublic = offer.publishedAt !== null;
   await setStatus(trx, id, "closed", reason);
   if (reason === "withdrawn" || !wasPublic) return { closed: [id] };
+  await reportDeal(trx, offer, reason, conversationId);
 
   if (await checkedOwnerOf(trx, offer)) {
     const said = await ownerSays(trx, offer, reason, person.id);
@@ -243,8 +262,10 @@ export async function lifecycle(app: FastifyInstance) {
 
   app.post("/offers/:id/close", async (request) => {
     const { id } = idParam.parse(request.params);
-    const { reason } = z.object({ reason: z.enum(["sold", "let", "withdrawn"]) }).parse(request.body);
-    return change(request, (trx, person) => closeOffer(trx, person, id, reason));
+    const { reason, conversationId } = z
+      .object({ reason: z.enum(["sold", "let", "withdrawn"]), conversationId: z.uuid().optional() })
+      .parse(request.body);
+    return change(request, (trx, person) => closeOffer(trx, person, id, reason, conversationId));
   });
 
   /** The questions that wait for this person as the owner. */
@@ -349,6 +370,7 @@ export async function lifecycle(app: FastifyInstance) {
         .executeTakeFirst();
       if (other) throw new AppError("ALREADY_LISTED", { extra: { offerId: other.id } });
       if (offer.closedReason === "sold") await askAgain(trx, id);
+      await undoDeals(trx, id);
       await setStatus(trx, id, "draft");
       return fullOffer(trx, person, id);
     });

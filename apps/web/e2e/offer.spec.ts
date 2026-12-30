@@ -1,5 +1,5 @@
 import { type Browser, expect, type Page, test } from "@playwright/test";
-import { exactly, stateOf } from "./people";
+import { approve, exactly, stateOf } from "./people";
 
 /** A brand-new owner, broker and builder, each from sign-up to public, in Hindi on a phone. */
 
@@ -125,6 +125,7 @@ async function pass(browser: Browser, queue: "verifications" | "authority", word
 const nextYear = () => new Date(Date.now() + 365 * 86_400_000).toISOString().slice(0, 10);
 
 async function becomesPublic(page: Page) {
+  await approve(page);
   await expect(page.getByText("यह प्रस्ताव सबको दिख रहा है।")).toBeVisible({ timeout: 60_000 });
 }
 

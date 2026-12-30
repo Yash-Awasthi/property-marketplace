@@ -28,6 +28,7 @@ const PARTS: Record<string, { view: Part; one?: Part }> = {
   },
   leads: { view: dynamic(() => import("./sections/leads").then((m) => m.Leads)) },
   visits: { view: dynamic(() => import("./sections/visits").then((m) => m.Visits)) },
+  deals: { view: dynamic(() => import("./sections/deals").then((m) => m.Deals)) },
   saved: { view: dynamic(() => import("./sections/saved").then((m) => m.Saved)) },
   requests: { view: dynamic(() => import("./sections/requests").then((m) => m.Requests)) },
   reports: {

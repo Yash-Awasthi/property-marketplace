@@ -1,9 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { Problem, Waiting } from "@/components/forms";
+import { Field, Problem, Waiting } from "@/components/forms";
 import ui from "@/components/ui.module.css";
-import { useAction, useConsent } from "@/components/use";
+import { useAction, useConsent, useLoad } from "@/components/use";
 import { api } from "@/lib/api";
 import { day } from "@/lib/format";
 import type { Language } from "@/lib/site";
@@ -165,6 +165,65 @@ function PublicPlace({ lang, id, reload }: { lang: Language; id: string; reload:
   );
 }
 
+interface Buyer {
+  id: string;
+  name: string;
+  visited: boolean;
+}
+
+/** Who took it. A buyer from a chat is asked once, and three confirmed deals make a verified seller. */
+function Closing({
+  lang,
+  offer,
+  act,
+  busy,
+}: {
+  lang: Language;
+  offer: OwnOffer;
+  act: (path: string, body?: object) => void;
+  busy: boolean;
+}) {
+  const t = pick(lang);
+  const sale = offer.intent === "sale";
+  const { data } = useLoad<{ items: Buyer[] }>(`/offers/${offer.id}/buyers`);
+  const [who, setWho] = useState("");
+  return (
+    <form
+      className={ui.stack}
+      onSubmit={(event) => {
+        event.preventDefault();
+        act("close", { reason: sale ? "sold" : "let", ...(who && { conversationId: who }) });
+      }}
+    >
+      <Field
+        label={sale ? t("Who bought it?", "किसने खरीदी?") : t("Who rented it?", "किसने किराए पर ली?")}
+        help={t(
+          "We ask this person once whether it is right. Three confirmed deals make you a verified seller.",
+          "हम इस व्यक्ति से एक बार पूछेंगे कि क्या यह सही है। तीन पुष्ट सौदों से आप सत्यापित विक्रेता बनते हैं।",
+        )}
+      >
+        {(field) => (
+          <select {...field} className={ui.input} value={who} onChange={(event) => setWho(event.target.value)}>
+            <option value="">{t("Somebody who did not write here", "कोई, जिसने यहाँ नहीं लिखा")}</option>
+            {data?.items.map((buyer) => (
+              <option key={buyer.id} value={buyer.id}>
+                {buyer.name}
+                {buyer.visited && t(", visited", ", देखने आए")}
+              </option>
+            ))}
+          </select>
+        )}
+      </Field>
+      <div className={ui.row}>
+        <button type="submit" className={ui.button} disabled={busy}>
+          {t("Close the offer", "प्रस्ताव बंद करें")}
+        </button>
+        <span className={ui.help}>{t("You can open it again later.", "बाद में फिर खोल सकते हैं।")}</span>
+      </div>
+    </form>
+  );
+}
+
 export function Availability({
   lang,
   offer,
@@ -181,6 +240,7 @@ export function Availability({
   const t = pick(lang);
   // What staff paused, only staff bring back.
   const confirmable = ["live", "paused"].includes(offer.status) && !offer.staffHold;
+  const [closing, setClosing] = useState(false);
   return (
     <section className={ui.section}>
       <h2>{t("Is it still available?", "क्या यह अभी उपलब्ध है?")}</h2>
@@ -196,10 +256,8 @@ export function Availability({
               type="button"
               className={`${ui.button} ${ui.quiet}`}
               disabled={busy}
-              onClick={() =>
-                confirm(t("Close this offer? You can open it again later.", "यह प्रस्ताव बंद करें? बाद में फिर खोल सकते हैं।")) &&
-                act("close", { reason: offer.intent === "sale" ? "sold" : "let" })
-              }
+              aria-expanded={closing}
+              onClick={() => setClosing(!closing)}
             >
               {offer.intent === "sale" ? t("It is sold", "बिक गई") : t("It is let", "किराए पर दे दी")}
             </button>
@@ -223,6 +281,7 @@ export function Availability({
           </button>
         )}
       </div>
+      {open && closing && <Closing lang={lang} offer={offer} act={act} busy={busy} />}
     </section>
   );
 }

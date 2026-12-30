@@ -133,5 +133,5 @@ export async function claimCase(trx: Trx, person: Person, queue: string, caseId:
 }
 
 /** The paper has done its work. It is deleted later, unless a case holds it. */
-export const keepUntil = (trx: Trx, documentId: string) =>
-  sql`select set_document_end(${documentId}::uuid, ${settings.documentKeepDays}::int)`.execute(trx);
+export const keepUntil = (trx: Trx, documentId: string, days: number = settings.documentKeepDays) =>
+  sql`select set_document_end(${documentId}::uuid, ${days}::int)`.execute(trx);

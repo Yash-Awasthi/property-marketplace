@@ -7,6 +7,7 @@ import { endUnansweredCalls } from "./clock/calls.ts";
 import { endOldChecks } from "./clock/checks.ts";
 import { raiseLateComplaints } from "./clock/complaints.ts";
 import { finishContactChanges } from "./clock/contacts.ts";
+import { askAboutDeals } from "./clock/deals.ts";
 import { listDeletions } from "./clock/deletions.ts";
 import { raiseDuties } from "./clock/duties.ts";
 import { checkFilesAgain, sweepFiles } from "./clock/files.ts";
@@ -49,6 +50,7 @@ export { attentionText } from "./clock/on-call.ts";
 export { buildAllSearch } from "./clock/search-row.ts";
 export {
   applyStateRules,
+  askAboutDeals,
   buildSearch,
   checkFilesAgain,
   checkLandAppointments,
@@ -103,6 +105,7 @@ export const TASKS: readonly Task[] = [
   { name: "files", every: 60, limit: 60, run: checkFilesAgain },
   { name: "file-sweep", every: 24 * HOUR, limit: 1800, run: sweepFiles },
   { name: "states", every: 60, limit: 300, run: applyStateRules },
+  { name: "deals", every: 3600, limit: 60, run: askAboutDeals },
   { name: "owner-requests", every: 300, limit: 60, run: endOwnerRequests },
   { name: "referrals", every: 300, limit: 60, run: endUnansweredReferrals },
   { name: "refunds", every: 300, limit: 60, run: refundBrokenPromises },

@@ -89,6 +89,7 @@ export const checkName = label({
   live_video: ["Live video of the land", "ज़मीन का लाइव वीडियो"],
   site_visit: ["Visit by our staff", "हमारे कर्मचारी की विज़िट"],
   dispute: ["Ownership question", "मालिकाना सवाल"],
+  approval: ["Look at the whole listing", "पूरे प्रस्ताव की जाँच"],
   rera_agent: ["Broker’s RERA registration", "ब्रोकर का रेरा पंजीकरण"],
   rera_project: ["Project’s RERA registration", "प्रोजेक्ट का रेरा पंजीकरण"],
   business: ["Business registration", "कारोबार का पंजीकरण"],
@@ -139,6 +140,18 @@ export const reasonText = label({
     "संपत्ति बिक चुकी है, इसलिए यह कागज़ अब मान्य नहीं है",
   ],
   sale_undone: ["The seller says that the sale fell through", "विक्रेता कहता है कि बिक्री पूरी नहीं हुई"],
+  to_approve: [
+    "Our staff look at the whole listing before it is public, usually within a day",
+    "सबको दिखने से पहले हमारे कर्मचारी पूरा प्रस्ताव देखते हैं, आम तौर पर एक दिन में",
+  ],
+  after_checks: ["It follows when the other checks have passed", "बाकी जाँचें सही होने के बाद यह होगी"],
+  verified_seller: ["Not needed for a verified seller", "सत्यापित विक्रेता के लिए ज़रूरी नहीं"],
+  sampled: ["One in twenty listings of verified sellers", "सत्यापित विक्रेताओं के बीस में से एक प्रस्ताव"],
+  trust_lost: ["The seller lost the mark of a verified seller", "विक्रेता का सत्यापित निशान हट गया"],
+  deal_disputed: [
+    "A buyer says that they took this property. Our staff ask both of you",
+    "एक खरीदार कहता है कि यह संपत्ति उसने ली है। हमारे कर्मचारी दोनों से पूछेंगे",
+  ],
   owner_objects: [
     "The owner says that you may no longer offer it. Our staff check the power of attorney",
     "मालिक कहता है कि आप इसे अब नहीं दिखा सकते। हमारे कर्मचारी मुख्तारनामा जाँच रहे हैं",

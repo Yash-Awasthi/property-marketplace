@@ -8,6 +8,7 @@ import type { Language } from "@/lib/site";
 import { checkName, pick, reasonText, roleName } from "@/lib/text";
 import { Decide } from "../decide";
 import { Facts, type Row } from "./complaints";
+import { ListingFacts, type Summary } from "./listings";
 import { Paper, passFailChoices } from "./papers";
 
 export function AuthorityRow({ lang, row, done }: { lang: Language; row: Row; done: () => void }) {
@@ -20,6 +21,12 @@ export function AuthorityRow({ lang, row, done }: { lang: Language; row: Row; do
   const owners: string[] = row.owners ?? [];
   const { data } = useLoad<{ ownerTitlePassed: boolean | null }>(consent ? `/staff/authority/${row.id}` : null);
   const early = consent && data?.ownerTitlePassed === false;
+  // With the paper in hand the whole listing can be decided too, so that it is opened once and not twice.
+  const { data: listing } = useLoad<Summary>(`/staff/offers/${row.offerId}/summary`);
+  const approval = listing?.checks.find((check) => check.kind === "approval");
+  // Photos that nobody can see yet would ask for the approval again.
+  const unseen = listing?.checks.some((check) => check.kind === "media" && check.reason === "processing");
+  const both = approval?.result === "pending" && !early && !unseen;
   return (
     <>
       <h2>{checkName(lang, row.kind)}</h2>
@@ -34,6 +41,7 @@ export function AuthorityRow({ lang, row, done }: { lang: Language; row: Row; do
         ]}
       />
       <Paper key={row.documentId} lang={lang} id={row.documentId} refused={done} />
+      {both && <ListingFacts lang={lang} data={listing!} />}
       {early && (
         <p className={`${ui.note} ${ui.alarm}`}>
           {t(
@@ -77,7 +85,17 @@ export function AuthorityRow({ lang, row, done }: { lang: Language; row: Row; do
         lang={lang}
         path={`/staff/authority/${row.id}/decision`}
         done={done}
-        choices={passFail.map((choice) => {
+        choices={[
+          ...(both
+            ? [
+                {
+                  label: t("Pass and approve the listing", "सही है, और प्रस्ताव मंज़ूर"),
+                  body: { result: "passed", approve: true },
+                },
+              ]
+            : []),
+          ...passFail,
+        ].map((choice) => {
           const passing = choice.body.result === "passed";
           return {
             ...choice,

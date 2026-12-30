@@ -52,6 +52,7 @@ for (const large of [false, true]) {
     await go(page, offerPath);
     await page.getByRole("button", { name: "हाँ, अभी उपलब्ध है" }).click();
     await page.getByRole("button", { name: "बिक गई" }).click();
+    await page.getByRole("button", { name: "प्रस्ताव बंद करें" }).click();
     await see(page.getByRole("button", { name: "फिर खोलें" })).toBeVisible();
     await go(page, propertyPath);
     await see(page.getByText("यह संपत्ति अब उपलब्ध नहीं है।")).toBeVisible();

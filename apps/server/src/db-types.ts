@@ -368,6 +368,24 @@ export interface DataRequest {
   result: string | null;
 }
 
+export interface Deal {
+  buyerId: string | null;
+  buyerSaid: string | null;
+  byPaper: Generated<boolean>;
+  confirmedAt: Timestamp | null;
+  conversationId: string | null;
+  /**
+   * Proven by a paper, or by a buyer with a checked phone who visited. Three such deals make a verified seller.
+   */
+  counts: Generated<boolean>;
+  createdAt: Generated<Timestamp>;
+  id: Generated<string>;
+  offerId: string;
+  reason: string;
+  sellerId: string;
+  sellerSaid: string | null;
+}
+
 export interface Document {
   accountId: string;
   bytes: Generated<number>;
@@ -694,6 +712,10 @@ export interface NotificationChoice {
 }
 
 export interface Offer {
+  /**
+   * The last price that was approved or shown to a reviewer. A large step from it is a case for a person.
+   */
+  approvedPricePaise: number | null;
   authorityCheckedAt: Timestamp | null;
   availabilityConfirmedAt: Timestamp | null;
   availableFrom: string | null;
@@ -730,6 +752,10 @@ export interface Offer {
   tribalLand: string | null;
   updatedAt: Generated<Timestamp>;
   version: Generated<number>;
+  /**
+   * A new text of a public listing. The old one stays until a reviewer has read it.
+   */
+  waitingDescription: string | null;
   yearlyIncreasePercent: Numeric | null;
 }
 
@@ -1618,6 +1644,7 @@ export interface DB {
   dataIncident: DataIncident;
   dataIncidentPerson: DataIncidentPerson;
   dataRequest: DataRequest;
+  deal: Deal;
   document: Document;
   fraudSignal: FraudSignal;
   invoiceSeries: InvoiceSeries;

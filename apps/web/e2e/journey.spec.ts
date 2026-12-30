@@ -1,6 +1,6 @@
 import { type Browser, expect, type Page, test } from "@playwright/test";
 import { inspect } from "./inspect";
-import { stateOf, type Who } from "./people";
+import { approve, stateOf, type Who } from "./people";
 
 const PDF = Buffer.from("%PDF-1.4\n1 0 obj<</Type/Catalog>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF");
 const paper = { name: "paper.pdf", mimeType: "application/pdf", buffer: PDF };
@@ -112,6 +112,7 @@ test("an owner lists a house and it becomes public after the checks", async ({ b
   await row.getByRole("button", { name: "Pass", exact: true }).click();
   await expect(row).toHaveCount(0);
 
+  await approve(owner);
   await expect(owner.getByText("Everyone can see this offer.")).toBeVisible({ timeout: 40_000 });
   await owner.getByRole("link", { name: "Open the public page" }).click();
   await owner.waitForURL(/\/en\/property\//);
@@ -300,6 +301,7 @@ test("members cannot open the staff pages or another person's offer", async ({ b
 test("the owner closes the offer and the page says so", async ({ browser }) => {
   const owner = await open(browser, "owner", offerPath);
   await owner.getByRole("button", { name: "It is sold" }).click();
+  await owner.getByRole("button", { name: "Close the offer" }).click();
   await expect(owner.getByRole("button", { name: "Open it again" })).toBeVisible();
   await owner.goto(propertyPath);
   await expect(owner.getByRole("button", { name: "Contact" })).toHaveCount(0);

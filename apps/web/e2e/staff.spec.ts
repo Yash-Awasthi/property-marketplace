@@ -183,8 +183,14 @@ test("a full day: identity, title, photos, a report and an appeal by another rev
   await reviewer.goto("/en/staff/authority");
   const title = reviewer.getByRole("listitem").filter({ hasText: owner.address });
   const workspace = (await title.getByRole("link", { name: "Open the property" }).getAttribute("href"))!;
+  // The listing is beside the paper, so both are decided at once when its photos are ready.
+  const both = title.getByRole("button", { name: "Pass and approve the listing" });
+  await expect(async () => {
+    await reviewer.reload();
+    await expect(both).toBeVisible({ timeout: 5000 });
+  }).toPass({ timeout: 60_000 });
   await title.getByLabel("Reason", { exact: true }).fill("The name and the address match the deed.");
-  await title.getByRole("button", { name: "Pass", exact: true }).click();
+  await both.click();
   await expect(title).toHaveCount(0);
   await expect(owner.page.getByText("Everyone can see this offer.")).toBeVisible({ timeout: 60_000 });
 

@@ -55,6 +55,7 @@ test("a tenant finds a flat, talks, agrees on a visit and it is let", async ({ b
 
   await go(owner.page, owner.offerPath);
   await owner.page.getByRole("button", { name: "किराए पर दे दी" }).click();
+  await owner.page.getByRole("button", { name: "प्रस्ताव बंद करें" }).click();
   await see(owner.page.getByRole("button", { name: "फिर खोलें" })).toBeVisible();
   await gone(browser, owner.propertyPath);
   await close(owner, tenant);

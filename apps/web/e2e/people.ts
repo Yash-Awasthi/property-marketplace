@@ -261,8 +261,32 @@ export async function pass(
   await page.context().close();
 }
 
+/** A reviewer looks at the whole listing of the open offer page, once every other check has passed. */
+export async function approve(page: Page, as?: SignedIn) {
+  const id = /offers\/([\w-]+)/.exec(page.url())![1];
+  const offer = async () => (await page.request.get(`/v1/offers/${id}`)).json();
+  const ready = async () => {
+    const { status, checks } = await offer();
+    const reason = checks.find((check: { kind: string }) => check.kind === "approval")?.reason;
+    return status === "live" || reason === "to_approve";
+  };
+  await expect.poll(ready, { timeout: 90_000 }).toBe(true);
+  const { status, propertyId } = await offer();
+  if (status === "live") return;
+  const staff = await staffPage(page.context().browser()!, "/en/staff/listings", as);
+  const row = staff
+    .getByRole("listitem")
+    .filter({ has: staff.locator(`a[href$="/staff/property/${propertyId}"]`) })
+    .filter({ has: staff.getByRole("button", { name: "Approve", exact: true }) });
+  await row.getByLabel("Reason", { exact: true }).fill("तस्वीरें, जगह और कीमत मेल खाती हैं।");
+  await row.getByRole("button", { name: "Approve", exact: true }).click();
+  await see(row).toHaveCount(0);
+  await staff.context().close();
+}
+
 /** Waits for the offer to be public and gives the address of its page. */
-export async function publicPath(page: Page) {
+export async function publicPath(page: Page, as?: SignedIn) {
+  await approve(page, as);
   await expect(page.getByText("यह प्रस्ताव सबको दिख रहा है।")).toBeVisible({ timeout: 90_000 });
   await fits(page);
   return (await page.getByRole("link", { name: "सार्वजनिक पेज खोलें" }).getAttribute("href"))!;
@@ -289,7 +313,7 @@ export async function seller(
   await send(page);
   await pass(browser, "verifications", [person.name], { as });
   await pass(browser, "authority", [made.address], { as });
-  return { ...person, ...made, rent, propertyPath: await publicPath(page) };
+  return { ...person, ...made, rent, propertyPath: await publicPath(page, as) };
 }
 
 /** Opens the message box of the only seller and sends the text that is already in it. */

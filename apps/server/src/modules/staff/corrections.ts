@@ -268,6 +268,14 @@ async function apply(trx: Trx, id: string, propertyId: string, proposed: Propose
         if (error.code === "PLOT_TOO_SMALL") throw error;
       });
     }
+    // The reviewer of the correction has seen the new place, so the approval holds.
+    await trx
+      .updateTable("offerCheck")
+      .set({ evidence: null })
+      .where("offerId", "=", offer.id)
+      .where("kind", "=", "approval")
+      .where("result", "=", "passed")
+      .execute();
     await evaluateOffer(trx, offer.id);
   }
   return offers.map((offer) => offer.sellerId);

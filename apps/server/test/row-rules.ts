@@ -37,6 +37,7 @@ const OWN: Record<string, Record<string, unknown>> = {
   complaint_file: { complaint_id: COMPLAINT },
   complaint_reply: { complaint_id: COMPLAINT },
   conversation: { id: CHAT, buyer_id: OTHER, seller_id: VICTIM },
+  deal: { seller_id: VICTIM, buyer_id: OTHER, conversation_id: CHAT },
   lead: { conversation_id: CHAT },
   lead_note: { conversation_id: CHAT, author_id: VICTIM },
   legal_order: { received_at: new Date(), subject_id: OFFER },

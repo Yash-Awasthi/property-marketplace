@@ -272,10 +272,14 @@ Status: draft 3, 30 December 2026. The list in section 2 is compared with the co
 | POST `/me/consent-requests/{id}/title` | Signed in | Send one's own ownership paper with the yes |
 | POST `/me/consent-requests/{id}` | Signed in, also restricted | Say yes or no to a broker. A yes may name the lowest and highest price, else a tenth around the present one, and lasts six months |
 | GET `/me/consent-requests` | Signed in | Brokers who name this person as the owner |
+| POST `/me/deals/{id}/paper` | Signed in | Send a registered deed or agreement as proof of a deal |
+| POST `/me/deals/{id}` | Signed in, also restricted | Yes or no, once, from the buyer or the seller |
+| GET `/me/deals` | Signed in | Own deals as seller and as buyer, and how far the mark of a verified seller is |
 | GET `/me/offers` | Signed in, also banned | Own offers with what is missing |
 | POST `/me/sale-reports/{id}` | Signed in, also restricted | Say whether the property is sold or let. While other owners have not answered the reply has `ownersMustConfirm`, and the offers close with the last yes |
 | GET `/me/sale-reports` | Signed in | Those questions |
 | POST `/offers/{id}/authority` | Signed in | Send an ownership paper, or ask the owner for a yes |
+| GET `/offers/{id}/buyers` | Signed in | The people who wrote about this listing, those who visited first |
 | POST `/offers/{id}/close` | Signed in, also restricted | Sold, let or withdrawn |
 | POST `/offers/{id}/confirm-availability` | Signed in | Still available |
 | POST `/offers/{id}/list` | Signed in | Turn a claim into an ordinary draft, with its papers |
@@ -449,6 +453,8 @@ Status: draft 3, 30 December 2026. The list in section 2 is compared with the co
 | POST `/staff/offers/{id}/action` | Reviewer | Pause, resume or remove an offer |
 | POST `/staff/offers/{id}/decision` | Reviewer | Decide one check of an offer, or remove it. A check needs the `mark` of its queue row, and an old mark is refused with `CHANGED` |
 | POST `/staff/offers/{id}/own-property` | Reviewer | Give an offer a property of its own, with a second person |
+| GET `/staff/offers/{id}/summary` | Reviewer | Photos, place, price, checks and history of the seller, for one decision |
+| POST `/staff/offers/{id}/text` | Reviewer | Take or refuse the new description of a public listing |
 | POST `/staff/papers/{id}/decision` | Reviewer | Pass or refuse a paper of the checklist |
 | POST `/staff/papers/{id}/revoke` | Reviewer | Withdraw a passed one |
 | POST `/staff/passkey-resets` | Admin | Ask to remove the passkeys of a colleague who lost them |
