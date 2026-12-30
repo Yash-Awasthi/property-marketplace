@@ -1,6 +1,6 @@
 import { type Browser, expect, type Page, test } from "@playwright/test";
 import { inspect } from "./inspect";
-import { stateOf, type Who } from "./people";
+import { capture, stateOf, type Who } from "./people";
 import { forgetAddress } from "./stack";
 
 const LANGUAGES = ["en", "hi"] as const;
@@ -170,6 +170,7 @@ async function sendHouse(browser: Browser) {
 test("a full day: identity, title, photos, a report and an appeal by another reviewer", async ({ browser }) => {
   test.setTimeout(240_000);
   const owner = await sendHouse(browser);
+  await capture(owner.page);
 
   const reviewer = await staffPage(browser, "reviewer", "/en/staff/verifications");
   const identity = reviewer.getByRole("listitem").filter({ hasText: owner.name });

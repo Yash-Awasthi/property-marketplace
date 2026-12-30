@@ -207,6 +207,29 @@ export interface CampaignView {
   visitor: Buffer;
 }
 
+export interface Capture {
+  code: string;
+  createdAt: Generated<Timestamp>;
+  expiresAt: Timestamp;
+  id: Generated<string>;
+  madeBy: string;
+  offerId: string;
+  sentAt: Timestamp | null;
+  tokenHash: Buffer;
+}
+
+export interface CaptureFile {
+  accuracyM: number;
+  captureId: string;
+  contentType: string;
+  createdAt: Generated<Timestamp>;
+  id: Generated<string>;
+  kind: string;
+  latitude: number;
+  longitude: number;
+  storageKey: string;
+}
+
 export interface CareMessage {
   authorId: string | null;
   body: string;
@@ -757,6 +780,9 @@ export interface Offer {
   availabilityConfirmedAt: Timestamp | null;
   availableFrom: string | null;
   brokeragePaise: number | null;
+  captureAnsweredAt: Timestamp | null;
+  captureAsked: string | null;
+  captureAskedAt: Timestamp | null;
   /**
    * The owner proves the property without offering it. It gives the rights of an owner, and nobody else sees it.
    */
@@ -1688,6 +1714,8 @@ export interface DB {
   campaign: Campaign;
   campaignDay: CampaignDay;
   campaignView: CampaignView;
+  capture: Capture;
+  captureFile: CaptureFile;
   careMessage: CareMessage;
   careRequest: CareRequest;
   cityAround: CityAround;

@@ -70,6 +70,10 @@ const TEXTS: Record<string, [english: string, hindi: string]> = {
     "We called and could not reach you. Ask for another time when it suits you.",
     "हमने कॉल की, पर बात नहीं हो पाई। अपने समय के हिसाब से फिर समय चुनें।",
   ],
+  capture_asked: [
+    "We need new photos made at your property. Open your offer to get the link.",
+    "हमें आपकी संपत्ति पर खींची गई नई फ़ोटो चाहिए। लिंक पाने के लिए अपना प्रस्ताव खोलें।",
+  ],
   live_check_asked: [
     "We need to see your land in a video call or a visit. Open your offer to choose a time.",
     "हमें आपकी ज़मीन वीडियो कॉल या विज़िट में देखनी है। समय चुनने के लिए अपना प्रस्ताव खोलें।",

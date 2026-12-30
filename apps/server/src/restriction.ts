@@ -92,6 +92,8 @@ const TABLE: Record<Who, string[]> = {
     "POST /offers",
     "PATCH /offers/:id",
     "PUT /offers/:id/rooms",
+    "POST /offers/:id/capture",
+    "POST /offers/:id/capture/answer",
     "POST /offers/:id/submit",
     "POST /offers/:id/reopen",
     "POST /offers/:id/confirm-availability",

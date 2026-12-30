@@ -8,9 +8,10 @@ import { notify } from "../../notify.ts";
 import { evaluateOffer, setStatus } from "../../publishing.ts";
 import { LAND } from "../../settings.ts";
 import { rulesFor } from "../../state-rules.ts";
+import { captureOf } from "../offers.ts";
 import { reason, refuseOwnCase, verdict } from "./shared.ts";
 
-const DECIDABLE = ["location", "media", "words", "tribal_land", "rera", "dispute", "approval"] as const;
+const DECIDABLE = ["location", "media", "words", "tribal_land", "rera", "capture", "dispute", "approval"] as const;
 
 /** The reviewer saw the price of today. */
 const approvePrice = (trx: Trx, id: string) =>
@@ -39,6 +40,8 @@ async function summary(trx: Trx, id: string) {
       "offer.description",
       "offer.createdAt",
       "offer.liveCheckAsked",
+      "offer.captureAsked",
+      "offer.captureAnsweredAt",
       "property.stateCode",
       "property.type",
       "property.typedAddress",
@@ -91,7 +94,8 @@ async function summary(trx: Trx, id: string) {
     .orderBy("position")
     .orderBy("id")
     .execute();
-  return { ...offer, checks, media, mayAskCheck: !offer.liveCheckAsked && (await asksLiveCheck(trx, offer)) };
+  const capture = await captureOf(trx, offer);
+  return { ...offer, checks, media, capture, mayAskCheck: !offer.liveCheckAsked && (await asksLiveCheck(trx, offer)) };
 }
 
 /** Elsewhere the state asks every seller of land, or nobody. */
@@ -140,6 +144,32 @@ export function offers(app: FastifyInstance) {
         offerId: id,
         reason: body.reason,
       });
+      return { status: await evaluateOffer(trx, id) };
+    });
+  });
+
+  /** Something looks wrong: the seller makes new photos on the spot, and an owner answers for the property. */
+  app.post("/staff/offers/:id/capture", async (request) => {
+    staff(request, "reviewer");
+    const { id } = idParam.parse(request.params);
+    const body = z.object({ reason }).parse(request.body);
+    return change(request, async (trx, person) => {
+      const offer = await trx
+        .selectFrom("offer")
+        .where("id", "=", id)
+        .select(["sellerId", "propertyId", "status"])
+        .forUpdate()
+        .executeTakeFirst();
+      if (!offer) throw new AppError("NOT_FOUND");
+      await refuseOwnCase(trx, person, offer.sellerId, offer.propertyId);
+      if (!["checking", "live", "paused"].includes(offer.status)) throw new AppError("WRONG_STEP");
+      await trx
+        .updateTable("offer")
+        .set({ captureAsked: body.reason, captureAskedAt: now, updatedAt: now })
+        .where("id", "=", id)
+        .execute();
+      await audit(trx, person.id, "offer.capture", { type: "offer", id }, body.reason);
+      await notify(trx, offer.sellerId, "offers", "capture_asked", `capture:${id}:${Date.now()}`, { offerId: id });
       return { status: await evaluateOffer(trx, id) };
     });
   });

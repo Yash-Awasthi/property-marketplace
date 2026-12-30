@@ -1,4 +1,5 @@
 import type { FastifyInstance } from "fastify";
+import { captureCases } from "./offers.ts";
 import { access } from "./staff/access.ts";
 import { accounts } from "./staff/accounts.ts";
 import { approvals } from "./staff/approvals.ts";
@@ -37,6 +38,7 @@ export async function staffModule(app: FastifyInstance) {
   queues(app);
   careCases(app);
   heldCases(app);
+  captureCases(app);
   offers(app);
   matches(app);
   accounts(app);

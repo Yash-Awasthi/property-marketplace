@@ -55,6 +55,21 @@ export const settings = {
   pauseAfterAskHours: 48,
   ownerRequests: { perDay: 3, endDays: 30 },
   /** One in `sample` listings of verified sellers is looked at when it is live already. */
+  /**
+   * Capture on the spot: how long a link works, how near the pin, how many photos, for how long the files stay after
+   * they were sent, and after how many approved listings one in `sample` is asked for.
+   */
+  capture: {
+    hours: 24,
+    metres: 250,
+    photos: 3,
+    mostPhotos: 10,
+    seconds: 20,
+    days: 90,
+    freeAfter: 3,
+    sample: 20,
+    linksPerDay: 10,
+  },
   approval: { pricePercent: 20, newContactDays: 14, sample: 20 },
   /** When both sides of a visit are asked whether a deal was made. */
   dealAskDays: 14,
@@ -183,6 +198,8 @@ export const switches = {
    * confirms the exception. Without it the form does not ask and the server refuses the fact.
    */
   pgForWhom: false,
+  /** The first listings of a seller, and every plot, need photos and a video made on the spot. Staff can always ask. */
+  capture: process.env.NODE_ENV !== "test",
   /** Chat messages with contacts, or that lead to a deal outside the site, are not delivered. */
   holdMessages: true,
   /** A language model reads what the fixed rules let through. It needs MESSAGE_MODEL_KEY. */

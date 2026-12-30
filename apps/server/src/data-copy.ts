@@ -98,6 +98,12 @@ export const DOWNLOAD: Record<keyof DB, Part> = {
     "विज्ञापन के व्यू एक बार गिनने के कोड वाले निशान। ये दो दिन बाद मिट जाते हैं।",
   ),
   comparisonItem: give("comparison", "r.slot, r.property_id", account),
+  capture: give("captures", "r.offer_id, r.created_at, r.sent_at", own("made_by")),
+  captureFile: give(
+    "captureFiles",
+    "r.capture_id, r.kind, r.latitude, r.longitude, r.accuracy_m, r.created_at",
+    (me) => sql`r.capture_id in (select id from capture where made_by = ${me})`,
+  ),
   heldMessage: give("heldMessages", "r.conversation_id, r.body, r.reason, r.state, r.created_at", own("sender_id")),
   careRequest: give(
     "careRequests",

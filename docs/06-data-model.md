@@ -19,6 +19,8 @@ Status: draft 2, 24 December 2026. The schema is in [001_core.sql](../database/0
 | `campaign` | private | Adverts, off until fees are switched on |
 | `campaign_day` |  | Views, contacts and cost of an advert for each day |
 | `campaign_view` |  | Coded marks that count a visitor of an advert once a day. Deleted after two days |
+| `capture` | private | A link that opens the camera at a property, once and for 24 hours, with the number to say in the video |
+| `capture_file` | private | A photo or video made with it: where and when. The file is encrypted, never public, and deleted after 90 days |
 | `care_message` | private | What the person and customer care wrote about one question |
 | `care_request` | private | A question to customer care, or a call that an owner asked for, with its number, state and time |
 | `city_around` | public | The places outside a city that people of that city also mean, such as Birgaon for Raipur |

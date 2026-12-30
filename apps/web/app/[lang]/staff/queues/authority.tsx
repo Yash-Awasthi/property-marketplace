@@ -25,8 +25,12 @@ export function AuthorityRow({ lang, row, done }: { lang: Language; row: Row; do
   // With the paper in hand the whole listing can be decided too, so that it is opened once and not twice.
   const { data: listing } = useLoad<Summary>(`/staff/offers/${row.offerId}/summary`);
   const approval = listing?.checks.find((check) => check.kind === "approval");
-  // Photos that nobody can see yet would ask for the approval again.
-  const unseen = listing?.checks.some((check) => check.kind === "media" && check.reason === "processing");
+  // Photos that nobody can see yet would ask for the approval again, and those made on the spot belong to it.
+  const unseen = listing?.checks.some(
+    (check) =>
+      (check.kind === "media" && check.reason === "processing") ||
+      (check.kind === "capture" && check.result !== "passed"),
+  );
   const both = approval?.result === "pending" && !early && !unseen;
   return (
     <>

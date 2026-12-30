@@ -188,6 +188,11 @@ const ERRORS = {
     "The number of new listings for today is reached. Go on tomorrow.",
     "आज के नए प्रस्तावों की संख्या पूरी हो गई। कल आगे बढ़ें।",
   ],
+  LINK_ENDED: [
+    410,
+    "This link was used or has ended. Ask the seller for a new one.",
+    "यह लिंक इस्तेमाल हो चुका है या खत्म हो गया। विक्रेता से नया लिंक माँगें।",
+  ],
   KEY_ENDED: [401, "This key does not exist or has ended.", "यह कुंजी मौजूद नहीं है या खत्म हो गई।"],
   TRY_LATER: [
     503,

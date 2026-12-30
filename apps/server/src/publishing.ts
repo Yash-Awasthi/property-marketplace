@@ -6,7 +6,7 @@ import { now, sql, type Trx } from "./db.ts";
 import type { CheckResult, DB, OfferStatus } from "./db-types.ts";
 import { AppError } from "./errors.ts";
 import { settleFacts } from "./facts.ts";
-import type { Point } from "./geo.ts";
+import { metresBetween, type Point } from "./geo.ts";
 import { announce } from "./live.ts";
 import { boundaryDiffers, findPlace, kmOutside } from "./matching.ts";
 import { numberKey } from "./names.ts";
@@ -29,6 +29,7 @@ export const CHECKS = [
   "rera",
   "live_video",
   "site_visit",
+  "capture",
   "dispute",
   // The last one: it is about what the others have let through.
   "approval",
@@ -131,6 +132,8 @@ const loadOffer = (trx: Trx, id: string) =>
       "offer.claimedProjectId",
       "offer.claim",
       "offer.liveCheckAsked",
+      "offer.captureAskedAt",
+      "offer.captureAnsweredAt",
       "property.type",
       "property.projectId",
       "property.status as propertyStatus",
@@ -298,6 +301,61 @@ async function landChecks(trx: Trx, offer: Loaded, rule: StateRules["landChecks"
     if (visit.result === "passed") return { live_video: notNeeded, site_visit: visit };
   }
   return { live_video: video, site_visit: visit };
+}
+
+/** Whether this offer needs photos made on the spot: asked by staff, all land, and sellers who are new here. */
+export async function captureNeeded(
+  trx: Trx,
+  offer: Pick<Loaded, "id" | "sellerId" | "type" | "publishedAt" | "captureAskedAt">,
+): Promise<boolean> {
+  if (offer.captureAskedAt) return true;
+  if (!switches.capture) return false;
+  const { rows } = await sql<{ before: boolean; flagged: boolean; approved: number; upheld: boolean }>`select
+    exists (select 1 from offer_check where offer_id = ${offer.id} and kind = 'capture') as before,
+    exists (select 1 from fraud_signal where offer_id = ${offer.id} and decided_at is null) as flagged,
+    (select count(*)::int from offer o where o.seller_id = ${offer.sellerId} and o.id <> ${offer.id}
+      and o.published_at is not null and o.status <> 'removed') as approved,
+    exists (select 1 from complaint c where c.outcome = 'upheld'
+      and c.category in ('fraud', 'fake_listing', 'false_photo', 'wrong_details')
+      and about_seller(c.subject_id, ${offer.sellerId})) as upheld`.execute(trx);
+  const { before, flagged, approved, upheld } = rows[0]!;
+  // From before captures were asked for: what was public stays.
+  if (offer.publishedAt && !before) return false;
+  if (LAND.has(offer.type) || flagged || upheld || approved < settings.capture.freeAfter) return true;
+  return Number.parseInt(offer.id.slice(-6), 16) % settings.capture.sample === 0;
+}
+
+/** Photos and a video that were made at the pin. One made elsewhere goes to a reviewer. */
+async function capture(trx: Trx, offer: Loaded): Promise<Outcome> {
+  if (!(await captureNeeded(trx, offer))) return notNeeded;
+  const asked = offer.captureAskedAt;
+  const row = await trx
+    .selectFrom("capture")
+    .where("offerId", "=", offer.id)
+    .where("sentAt", "is not", null)
+    .$if(asked !== null, (query) => query.where("createdAt", ">", asked!))
+    .orderBy("sentAt", "desc")
+    .select("id")
+    .limit(1)
+    .executeTakeFirst();
+  if (!row) return waiting("capture_needed");
+  const shots = await trx
+    .selectFrom("captureFile")
+    .where("captureId", "=", row.id)
+    .select(["latitude", "longitude", "accuracyM"])
+    .execute();
+  // A large field is entered far from its middle.
+  const near = settings.capture.metres + Math.sqrt(offer.areaSqft * 0.0929);
+  const far = shots.some(
+    (shot) =>
+      metresBetween([shot.longitude, shot.latitude], [offer.longitude, offer.latitude]) >
+      near + Math.min(shot.accuracyM, 200),
+  );
+  const facts = [row.id, offer.latitude, offer.longitude];
+  if (asked && offer.sellerRole === "owner" && (!offer.captureAnsweredAt || offer.captureAnsweredAt < asked)) {
+    return { ...waiting("capture_answer"), facts };
+  }
+  return { ...(far ? waiting("capture_far") : passed), facts };
 }
 
 async function photos(trx: Trx, offer: Loaded): Promise<Outcome> {
@@ -490,6 +548,7 @@ async function check(trx: Trx, offer: Loaded, rules: StateRules | undefined) {
     },
     rera: await registration(trx, offer),
     ...(await landChecks(trx, offer, rules?.landChecks)),
+    capture: await capture(trx, offer),
     dispute: disputed,
     approval: notNeeded,
   };

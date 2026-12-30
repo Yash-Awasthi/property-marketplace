@@ -9,6 +9,7 @@ import { AppError } from "../../errors.ts";
 import { change, limit, type Person, signedIn, staff } from "../../http.ts";
 import { addressOf } from "../../limits.ts";
 import { notify } from "../../notify.ts";
+import { pictureChanged } from "../../public-change.ts";
 import { lockSubject, regroup } from "../../report-groups.ts";
 import { settings } from "../../settings.ts";
 import { restrictForWarnings } from "../../standing.ts";
@@ -28,6 +29,7 @@ export const CATEGORIES = {
   /** An account of a person under 18. A reviewer closes it, and nothing is asked of the child. */
   under_age: hours.urgentHours,
   fake_listing: usualHours,
+  false_photo: usualHours,
   already_sold: usualHours,
   wrong_details: usualHours,
   discrimination: usualHours,
@@ -171,6 +173,7 @@ export function complaints(app: FastifyInstance) {
           .executeTakeFirstOrThrow(),
       );
       await regroup(trx, body.subjectType, body.subjectId ?? null);
+      if (body.subjectType === "media") await pictureChanged(trx, body.subjectId!);
       const { id, ...made } = row;
       if (request.person)
         await notify(trx, request.person.id, "complaints", "complaint_received", `received:${id}`, {
@@ -474,6 +477,7 @@ export function complaints(app: FastifyInstance) {
       }
       if (body.outcome === "upheld") await loseTrust(trx, row);
       await regroup(trx, row.subjectType, row.subjectId);
+      if (row.subjectType === "media") await pictureChanged(trx, row.subjectId!);
       return { outcome: body.outcome, numbers: cases.map((found) => found.number) };
     });
     // After the commit, and before the answer, so the reviewer finds the result.

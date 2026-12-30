@@ -84,6 +84,8 @@ export interface MediaItem {
   publicKey: string | null;
   hostedUrl: string | null;
   altered: boolean;
+  /** Somebody reported it as false, and a reviewer has not decided yet. */
+  inDoubt?: boolean;
   label: string | null;
   hotspots: { to: string; yaw: number; pitch: number }[];
   position: number;

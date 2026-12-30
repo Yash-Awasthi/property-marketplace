@@ -51,6 +51,7 @@ If you delete your account, your listings close at once and your data is no long
 | A copy of an identity card or another paper | 1 year; a paper of a listing also as long as the listing is open and 1 year after |
 | Sign-ins, devices and security events | 1 year |
 | Notices to you | 90 days after you read them, at most 1 year |
+| Photos and videos made on the spot, with their position | 90 days after they were sent |
 | Messages that were kept back | 90 days |
 | Messages, chats, visits, call details and enquiries | 1 year after the last of them |
 | Reports, appeals and their files | 1 year after the decision |

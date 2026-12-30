@@ -90,3 +90,14 @@ export async function refreshPages(db: Db, names: string[]): Promise<void> {
       started_at = coalesce(r.started_at, now())`.execute(db);
   throw new Error(`pages.refresh: ${problem}`);
 }
+
+/** The page of a property says when one of its pictures is being checked. */
+export async function pictureChanged(trx: Trx, mediaId: string): Promise<void> {
+  const row = await trx
+    .selectFrom("media")
+    .innerJoin("offer", "offer.id", "media.offerId")
+    .where("media.id", "=", mediaId)
+    .select("offer.propertyId")
+    .executeTakeFirst();
+  if (row) await publicChanged(trx, [row.propertyId]);
+}

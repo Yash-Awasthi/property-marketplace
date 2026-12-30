@@ -134,7 +134,13 @@ export function Gallery({ media, title, lang }: { media: MediaItem[]; title: str
   const describe = (item: MediaItem, index: number) =>
     (item.label && photoLabel(lang, item.label)) || `${title}, ${names[item.kind]} ${index + 1}`;
   const mark = (item: MediaItem) =>
-    item.altered && <span className={styles.altered}>{t("Edited or staged image", "बदली या सजाई हुई तस्वीर")}</span>;
+    (item.inDoubt || item.altered) && (
+      <span className={styles.altered}>
+        {item.inDoubt
+          ? t("Reported, being checked", "शिकायत हुई, जाँच चल रही है")
+          : t("Edited or staged image", "बदली या सजाई हुई तस्वीर")}
+      </span>
+    );
 
   // Opened only once its content is there, so that it is announced by name.
   useLayoutEffect(() => {

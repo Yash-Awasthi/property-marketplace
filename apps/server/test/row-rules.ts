@@ -20,6 +20,7 @@ const CALL = randomUUID();
 const PAYMENT = randomUUID();
 const COMPLAINT = randomUUID();
 const CARE = randomUUID();
+const CAPTURE = randomUUID();
 const OTHER = randomUUID();
 const OFFICE = randomUUID();
 const CAMPAIGN = randomUUID();
@@ -31,6 +32,8 @@ const OWN: Record<string, Record<string, unknown>> = {
   account_block: { blocker_id: VICTIM },
   authority: { offer_id: OFFER },
   campaign: { id: CAMPAIGN },
+  capture: { id: CAPTURE, offer_id: OFFER, made_by: VICTIM, code: "1234" },
+  capture_file: { capture_id: CAPTURE, latitude: 21, longitude: 81 },
   care_request: { id: CARE },
   held_message: { conversation_id: CHAT, sender_id: VICTIM },
   care_message: { request_id: CARE },
