@@ -52,6 +52,19 @@ const TEXTS: Record<string, [english: string, hindi: string]> = {
     "One check on your offer did not pass. Open it to see the reason.",
     "आपके प्रस्ताव की एक जाँच सही नहीं रही। कारण देखने के लिए खोलें।",
   ],
+  care_answered: ["Customer care has answered you.", "ग्राहक सेवा ने आपको जवाब दिया है।"],
+  care_called: [
+    "Thank you for the call. Write to us if anything is still open.",
+    "कॉल के लिए धन्यवाद। कुछ बाकी हो तो हमें लिखें।",
+  ],
+  care_missed: [
+    "We called and could not reach you. Ask for another time when it suits you.",
+    "हमने कॉल की, पर बात नहीं हो पाई। अपने समय के हिसाब से फिर समय चुनें।",
+  ],
+  live_check_asked: [
+    "We need to see your land in a video call or a visit. Open your offer to choose a time.",
+    "हमें आपकी ज़मीन वीडियो कॉल या विज़िट में देखनी है। समय चुनने के लिए अपना प्रस्ताव खोलें।",
+  ],
   file_refused: [
     "One of your files was not accepted. Open the offer to see why.",
     "आपकी एक फ़ाइल स्वीकार नहीं हुई। कारण देखने के लिए खोलें।",

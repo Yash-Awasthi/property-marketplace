@@ -15,7 +15,7 @@ import { type SellerOffer, why } from "./why";
 export const papersFor = (role: string, type: string): string[] =>
   ({
     owner: ["title"],
-    representative: ["power_of_attorney", "title"],
+    representative: type === "pg" ? ["lease"] : ["power_of_attorney", "title"],
     broker: ["owner_consent"],
     builder: [type === "project" ? "rera_project" : "title"],
   })[role] ?? [];
@@ -139,7 +139,12 @@ function Paper({
                   "Registered deed, B-1 or a municipal tax receipt, in the owner’s name.",
                   "मालिक के नाम की रजिस्ट्री, बी-1 या नगर निगम की कर रसीद।",
                 )
-              : t("A clear copy of every page.", "हर पन्ने की साफ़ प्रति।")
+              : kind === "lease"
+                ? t(
+                    "The lease of the house, which allows a PG or comes with a letter of the owner that does.",
+                    "घर का पट्टा, जिसमें पीजी की अनुमति हो, या साथ में मालिक का ऐसा पत्र।",
+                  )
+                : t("A clear copy of every page.", "हर पन्ने की साफ़ प्रति।")
           }
           onUploaded={async (documentId) => {
             await api(`/offers/${offer.id}/authority`, {

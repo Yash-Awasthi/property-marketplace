@@ -20,6 +20,7 @@ import { Numbers } from "./numbers";
 import { PlaceImports } from "./places";
 import { ApprovalRow } from "./queues/approvals";
 import { AuthorityRow } from "./queues/authority";
+import { CareRow } from "./queues/care";
 import { AppealRow, Complaint, ComplaintRow, Facts, type Row } from "./queues/complaints";
 import { CorrectionRow } from "./queues/corrections";
 import { IdentityRow, SampleRow } from "./queues/identity";
@@ -78,6 +79,7 @@ function Work({ lang, name, id }: Asked) {
   const names: Record<string, string> = {
     complaints: t("Reports", "शिकायतें"),
     appeals: t("Appeals", "अपीलें"),
+    care: t("Customer care", "ग्राहक सेवा"),
     listings: t("Listings to approve", "मंज़ूरी के प्रस्ताव"),
     texts: t("New descriptions", "नए विवरण"),
     offers: t("Offers", "प्रस्ताव"),
@@ -342,6 +344,7 @@ function QueueRow({
   done: () => void;
 }) {
   const t = pick(lang);
+  if (name === "care") return <CareRow lang={lang} row={row} myId={myId} done={done} />;
   if (name === "listings") return <ListingRow lang={lang} row={row} done={done} />;
   if (name === "texts") return <TextRow lang={lang} row={row} done={done} />;
   if (name === "offers") return <OfferRow lang={lang} row={row} done={done} />;

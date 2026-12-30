@@ -80,6 +80,7 @@ const KINDS: Record<string, [en: string, hi: string]> = {
   plot: ["plot", "प्लॉट"],
   farmland: ["farmland", "खेत"],
   commercial_unit: ["commercial space", "दुकान या दफ़्तर"],
+  pg: ["paying guest house", "पीजी"],
   building: ["building", "इमारत"],
   project: ["project", "प्रोजेक्ट"],
 };

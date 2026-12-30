@@ -43,7 +43,7 @@ Built: the order of sellers, the limits of a consent, brokerage, claims without 
 
 ## 4. Approval
 
-Built: the last check `approval`, confirmed deals and the mark of a verified seller, as [08](08-screens.md) describes. Left:
+Built: the last check `approval`, confirmed deals, the mark of a verified seller, and a rule of each state for the kinds of property that brokers may offer without a RERA number. [08](08-screens.md) describes them. The strict rule stays until the lawyer has answered ([questions](questions.md)). Left:
 
 - Lists of staff that can be sorted by price, expiry and city. Today the oldest case comes first.
 - The usual waiting time, measured from the decisions of the last weeks. Today the page says "usually within a day".
@@ -52,15 +52,9 @@ Built: the last check `approval`, confirmed deals and the mark of a verified sel
 
 Approval by hand is the limit on growth. Each decision is timed, so that the client can see how many staff the next phase needs.
 
-### Brokers and RERA
-
-A broker needs an approved identity and the owner's consent. A RERA number is required for property in a registered project. For other resale it is optional and shown as a badge. The code asks every broker for it today, so this becomes a rule of each state that names the kinds of property. Sources disagree on resale. Until the lawyer has answered, the present strict rule stays.
-
 ## 5. Checking that a property is real
 
-In this order. A flag sends the listing to a person and never refuses it alone.
-
-Today all land in Chhattisgarh needs both a live video call and a visit by staff. The rules of a state can ask for one, the other or both, but not for "only when flagged". That fourth choice is added, and until then no plot can go live without a visit.
+In this order. A flag sends the listing to a person and never refuses it alone. The rules of a state can already ask for a video call or visit only when something is flagged. Chhattisgarh asks for both until capture on the spot is built.
 
 1. **Facts.** The drawn boundary against the stated area, the pin against the chosen place, duplicates, and the khasra number against the official record, looked up by a reviewer.
 2. **Capture on the spot.** The seller opens a link on a phone at the property. The page takes photos and a short video with position and time, and shows a code that the seller says aloud. Photos from a GPS camera app are accepted as extra evidence, because the position inside a photo can be edited.
@@ -241,41 +235,10 @@ Many reports from linked accounts never remove a listing by themselves.
 | --- | --- |
 | Buy, rent, commercial, projects, map, filters, alerts, compare, price trends, calculators, reviews of places | Built |
 | Owner, broker and builder accounts, bulk import, lead list | Built |
+| PG and co-living, a call back for owners, customer care | Built |
 | Local services, sponsored places, fee for each listing | This plan |
-| PG and co-living, a call back for owners | This plan, at launch |
 | Home loan enquiries, rent agreement, property management | Later, each with a partner |
 | Selling one enquiry to many brokers, repeated sales calls | Never |
-
-### PG and co-living
-
-A new property type, for rent only. One listing is one house, with a fee like any other listing.
-
-- It holds room kinds by sharing (single, double, three or more), each with its monthly price for a bed, deposit and free beds.
-- It says what is included, such as meals, laundry, cleaning and internet, and the house rules, such as closing time and notice period.
-- It says whether the house is for women, for men or for everyone, and this can be filtered. This is the only exception to the rule that no filter says who may live somewhere. Religion, caste and region stay forbidden, here too. The lawyer confirms the exception.
-- Search shows the lowest price for a bed. The seller confirms free beds with the usual question about availability.
-- The operator proves the right to the house by a title, or by a lease with the owner's consent. This is a new role of a seller with a kind of paper of its own.
-- A house can be a PG and be for sale by its owner at the same time. The PG is one offer on that property.
-
-| ID | Requirement | Acceptance test |
-| --- | --- | --- |
-| P-PG-1 | Prices are for a bed and say so | Given a double room at ₹6,000 a bed, then the card says "₹6,000 a bed" |
-| P-PG-2 | A full house leaves search | Given no free bed, then it is hidden until the operator changes that |
-| P-PG-3 | A flat search never shows a PG | Given a search for flats to rent, then no PG appears |
-
-### Call back for owners
-
-An owner can ask staff to call, with a subject and a time between 9 am and 8 pm (start). The request goes to a staff list, the oldest first. Only the staff member who takes it sees the number, and the view is recorded. Buyers, brokers and advertisers do not have this button. One open request for each owner at a time.
-
-### Customer care
-
-Everyone can reach customer care: buyers, owners, brokers and advertisers.
-
-- A Help page answers the common questions first: listing, approval, payment, refund, sign-in.
-- Below them, "Write to us" opens a request with a subject and a number. The answers come on the site and as a notice, and the person sees the state: open, answered or closed.
-- Someone who cannot sign in can write by email. The page shows this address, the working hours and the name of the grievance officer.
-- Staff see one list, the oldest first, with the listing or payment that it is about. A complaint about a person or listing is moved to the reports with its deadline.
-- There is no public phone line at first, because someone must answer it. Owners have the call back. A care number can be added in the settings when there are staff for it.
 
 ### Navigation
 
@@ -407,17 +370,15 @@ WhatsApp first, then SMS when the person has no WhatsApp or the code does not ar
 
 Each step ends with tests, and the site runs after every step.
 
-Before step 1 come the first three trials of section 17, so that new screens are built the light way from the beginning.
-
 **Keeping what works.** All tests run before the first change, to know the starting point. Each speed change is made alone, measured, and kept only if all tests still pass and it is faster. It has its own commit, so it can be taken back alone. Changes to the database add first and remove later. New behaviour that can fail, such as fees or the language model, has a switch.
 
 1. Official places down to town and village, areas learned from listings, spelling rules, the buyer's city, order of matching, cells, search near me, the note and search by distance with Google Maps.
-2. The side list of sellers, owner first, approval, confirmed deals and the badge, rules for brokers and plots, PG and co-living, call back for owners.
+2. Sellers, approval, confirmed deals, PG, customer care: built. What is left stands in sections 3 and 4.
 3. Message checks.
 4. Capture on the spot, review page, false photo flow.
 5. Advertisers and local adverts.
 6. Listing fees, prices for many listings, upload of a whole society, reminders, sponsored places, payment company. Switched off until the client starts charging.
-7. Navigation, home page, error pages, feedback, customer care, less JavaScript.
+7. Navigation, home page, error pages, feedback, less JavaScript.
 8. WhatsApp codes, containers, Grafana boards, load test, security review, prototype, then launch.
 
 ## 17. Migrations and trials
@@ -431,17 +392,14 @@ These are needed for the plan and are not in question. Each is built in the step
 | M-1 | Places: official states, districts, tehsils, villages and wards, with the 25 Raipur places kept | 1 |
 | M-2 | Areas learned from listings, corrected sound keys worked out again for all names, H3 cells for all pins | 1 |
 | M-3 | Map supplier: Google Maps beside Mappls, chosen by a setting | 1 |
-| M-4 | The last check `approval`, with waiting photos and texts. Offers that are live stay live | 2 |
-| M-5 | Confirmed deals, the badge, PG as a property type, call back | 2 |
 | M-6 | Held messages, with reason and review | 3 |
 | M-7 | Captures with position and time, and the state "being checked" for photos | 4 |
 | M-8 | Advertiser role, businesses, areas and clicks. The counting of views is used again | 5 |
 | M-9 | Paid places for each listing, price table, renewals. Present plans and invoices stay readable | 6 |
-| M-10 | Customer care requests and feedback | 7 |
+| M-10 | Feedback | 7 |
 | M-11 | WhatsApp as a way to send codes, containers, Grafana | 8 |
 | M-12 | Every use of a locality moved to an official place and an optional learned area, by the table in section 10 | 1 |
 | M-13 | Titles and consents that end with a sale, joint owners, claims without an offer, price range and last day of a consent. Consents given before stay valid for six months | 2 |
-| M-14 | State rules: land checked "only when flagged", and broker registration by kind of property | 2 |
 | M-15 | Sponsored places and suggested picks. The property adverts of today are switched off, their bills stay readable | 6 |
 
 ### Trials, each in its own branch
@@ -452,9 +410,6 @@ A trial answers one question. One bullet is one branch, started from the newest 
 2. The same measurement runs on the branch, on the same machine with the same data, three times. The middle value counts.
 3. The branch is merged only if the expectation is met, all tests, lint, type check and build pass, and no feature is missing. Otherwise it is closed.
 4. The result goes into [18](18-speed.md), also when the trial failed. After a merge the next trial measures its starting point again.
-
-**Before step 1**
-
 
 **When its step comes**
 

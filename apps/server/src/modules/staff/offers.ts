@@ -6,6 +6,8 @@ import { AppError } from "../../errors.ts";
 import { change, idParam, staff } from "../../http.ts";
 import { notify } from "../../notify.ts";
 import { evaluateOffer, setStatus } from "../../publishing.ts";
+import { LAND } from "../../settings.ts";
+import { rulesFor } from "../../state-rules.ts";
 import { reason, refuseOwnCase, verdict } from "./shared.ts";
 
 const DECIDABLE = ["location", "media", "words", "tribal_land", "rera", "dispute", "approval"] as const;
@@ -36,6 +38,8 @@ async function summary(trx: Trx, id: string) {
       "offer.brokeragePaise",
       "offer.description",
       "offer.createdAt",
+      "offer.liveCheckAsked",
+      "property.stateCode",
       "property.type",
       "property.typedAddress",
       "property.pinCode",
@@ -87,8 +91,12 @@ async function summary(trx: Trx, id: string) {
     .orderBy("position")
     .orderBy("id")
     .execute();
-  return { ...offer, checks, media };
+  return { ...offer, checks, media, mayAskCheck: !offer.liveCheckAsked && (await asksLiveCheck(trx, offer)) };
 }
+
+/** Elsewhere the state asks every seller of land, or nobody. */
+const asksLiveCheck = async (trx: Trx, offer: { type: string; stateCode: string }) =>
+  LAND.has(offer.type) && (await rulesFor(trx, offer.stateCode))?.rules.landChecks === "asked";
 
 export function offers(app: FastifyInstance) {
   app.get("/staff/offers/:id/summary", async (request) => {
@@ -132,6 +140,34 @@ export function offers(app: FastifyInstance) {
         offerId: id,
         reason: body.reason,
       });
+      return { status: await evaluateOffer(trx, id) };
+    });
+  });
+
+  /** Land in doubt: the seller shows it in a video call or to a visitor, and the offer waits for that. */
+  app.post("/staff/offers/:id/live-check", async (request) => {
+    staff(request, "reviewer");
+    const { id } = idParam.parse(request.params);
+    const body = z.object({ reason }).parse(request.body);
+    return change(request, async (trx, person) => {
+      const offer = await trx
+        .selectFrom("offer")
+        .innerJoin("property", "property.id", "offer.propertyId")
+        .where("offer.id", "=", id)
+        .select(["sellerId", "propertyId", "offer.status", "liveCheckAsked", "type", "stateCode"])
+        .forUpdate("offer")
+        .executeTakeFirst();
+      if (!offer) throw new AppError("NOT_FOUND");
+      await refuseOwnCase(trx, person, offer.sellerId, offer.propertyId);
+      const open = ["checking", "live", "paused"].includes(offer.status);
+      if (!open || offer.liveCheckAsked || !(await asksLiveCheck(trx, offer))) throw new AppError("WRONG_STEP");
+      await trx
+        .updateTable("offer")
+        .set({ liveCheckAsked: body.reason, updatedAt: now })
+        .where("id", "=", id)
+        .execute();
+      await audit(trx, person.id, "offer.live_check", { type: "offer", id }, body.reason);
+      await notify(trx, offer.sellerId, "offers", "live_check_asked", `live-check:${id}`, { offerId: id });
       return { status: await evaluateOffer(trx, id) };
     });
   });

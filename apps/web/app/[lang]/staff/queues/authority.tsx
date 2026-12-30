@@ -16,6 +16,7 @@ export function AuthorityRow({ lang, row, done }: { lang: Language; row: Row; do
   const passFail = passFailChoices(t);
   const consent = row.kind === "owner_consent";
   const attorney = row.kind === "power_of_attorney";
+  const ends = attorney || row.kind === "lease";
   const [expiresOn, setExpiresOn] = useState("");
   const [joint, setJoint] = useState(Boolean(row.saysJoint));
   const owners: string[] = row.owners ?? [];
@@ -50,13 +51,15 @@ export function AuthorityRow({ lang, row, done }: { lang: Language; row: Row; do
           )}
         </p>
       )}
-      {(attorney || row.kind === "title") && (
+      {(ends || row.kind === "title") && (
         <Field
           label={t("Ends on", "अंतिम तारीख")}
           help={
             attorney
               ? t("The last day of the power of attorney", "मुख्तारनामे का आखिरी दिन")
-              : t("Only if the paper names an end, as a lease does", "केवल तब, जब कागज़ में अंतिम तारीख हो, जैसे पट्टे में")
+              : ends
+                ? t("The last day of the lease", "पट्टे का आखिरी दिन")
+                : t("Only if the paper names an end, as a lease does", "केवल तब, जब कागज़ में अंतिम तारीख हो, जैसे पट्टे में")
           }
         >
           {(field) => (
@@ -99,7 +102,7 @@ export function AuthorityRow({ lang, row, done }: { lang: Language; row: Row; do
           const passing = choice.body.result === "passed";
           return {
             ...choice,
-            disabled: passing && (early || (attorney && !expiresOn)),
+            disabled: passing && (early || (ends && !expiresOn)),
             body: {
               ...choice.body,
               ...(row.documentId && { documentId: row.documentId }),

@@ -5,8 +5,11 @@ import { PROPERTY_TYPES } from "../matching.ts";
 import { registeredByPlace } from "../registered-prices.ts";
 import { settings, switches } from "../settings.ts";
 
-/** A project is left out: its first price is for one unit and its area is the whole site. */
-export const RATED = PROPERTY_TYPES.filter((type) => type !== "project");
+/**
+ * A project is left out: its first price is for one unit and its area is the whole site. So is a paying guest house,
+ * whose price is for a bed.
+ */
+export const RATED = PROPERTY_TYPES.filter((type) => type !== "project" && type !== "pg");
 
 export const MINIMUM = settings.trendMinimumRecords;
 

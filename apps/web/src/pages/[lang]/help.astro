@@ -1,0 +1,13 @@
+---
+import { about, type CareFacts, HelpView } from "@/app/[lang]/help/view";
+import { none, reader } from "@/lib/server-api";
+import { isLanguage } from "@/lib/site";
+import Layout from "~/Layout.astro";
+
+const { lang = "" } = Astro.params;
+if (!isLanguage(lang)) return new Response(null, { status: 404 });
+const facts = await reader(Astro, lang)<{ care: CareFacts }>("/features").catch(none);
+---
+<Layout lang={lang} path="/help" about={about(lang)}>
+  <HelpView lang={lang} care={facts?.care ?? null} />
+</Layout>

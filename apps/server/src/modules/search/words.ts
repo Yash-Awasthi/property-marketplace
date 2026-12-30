@@ -5,6 +5,7 @@
  */
 import type { Db } from "../../db.ts";
 import { plain, soundsOf } from "../../names.ts";
+import { switches } from "../../settings.ts";
 import { splitWords } from "./filters.ts";
 
 export interface Named {
@@ -35,6 +36,7 @@ export type Understood = Partial<
     | "near"
     | "within"
     | "around"
+    | "forWhom"
     | "words",
     string
   >
@@ -148,7 +150,19 @@ const SELLERS: [string, string[][]][] = [
   ["broker", phrases("from_broker by_broker broker_se ब्रोकर_से broker brokers dealer ब्रोकर दलाल")],
 ];
 
+const PG = phrases(
+  "pg pgs paying_guest paying_guests co_living coliving hostel hostels पीजी पी_जी पेइंग_गेस्ट हॉस्टल होस्टल छात्रावास",
+);
+/** Who a house is for. A filter where it may be one, and otherwise words that ask for nothing. */
+const FOR_WHOM: [string, string[][]][] = [
+  [
+    "women",
+    phrases("for_girls for_women for_ladies girls girl ladies women womens ladkiyon लड़कियों गर्ल्स महिला महिलाओं लेडीज़"),
+  ],
+  ["men", phrases("for_boys for_men for_gents boys boy gents men mens ladkon लड़कों बॉयज़ पुरुष पुरुषों")],
+];
 const TYPES: [string, string[][]][] = [
+  ["pg", PG],
   ["flat", phrases("flat flats apartment apartments फ्लैट फ़्लैट अपार्टमेंट")],
   [
     "home",
@@ -542,6 +556,10 @@ export async function understand(text: string, find: Find, city?: string): Promi
   if (paise(price.least)) found.minPrice = paise(price.least)!;
   if (paise(price.most)) found.maxPrice = paise(price.most)!;
 
+  const house = says(PG);
+  if (house) {
+    for (const [whom, list] of FOR_WHOM) if (takeAll(all, list) && switches.pgForWhom) found.forWhom ??= whom;
+  }
   for (const [seller, list] of SELLERS) {
     if (takeAll(all, list)) found.seller ??= seller;
   }
@@ -557,6 +575,8 @@ export async function understand(text: string, find: Find, city?: string): Promi
   );
   if (land && !types.includes("farmland")) types.push("plot");
   if (types.length) found.type = [...new Set(types)].join(",");
+  // A bed is only ever to let.
+  if (types.join() === "pg") found.intent = "rent";
 
   const choices = await places(all, found, find, city);
 

@@ -23,7 +23,7 @@ There is one kind of account. A person is a buyer or a seller by what they do, n
 | Reviewer | Two administrators | Decides checks, listings, reports, restrictions |
 | Administrator | The first two at the server, further ones by two administrators | Everything of a reviewer and support, and the settings |
 
-There is no role for an advertiser and none for the operator of a PG.
+The operator of a PG is the representative of the owner, with a lease that allows a PG. There is no role for an advertiser.
 
 ## 2. What each role may do
 
@@ -145,6 +145,7 @@ An administrator counts as a reviewer in this table. Two active administrators a
 | `/rera` | Footer | Check RERA |
 | `/guides` | Footer | Guides |
 | `/trust` | Footer | Trust report |
+| `/help` | Footer | Common questions, and how to reach customer care |
 | `/report` | Footer | Report a problem, or follow a report |
 | `/legal/terms` | Footer | Terms |
 | `/legal/privacy` | Footer | Privacy |
@@ -185,6 +186,7 @@ Staff work is reached by a button on the first page of the account. No menu name
 | `/en/compare` | Anyone | Up to four properties side by side. A shared link names them, otherwise those of the account |
 | `/en/expert-request` | Anyone | A lawyer or surveyor reads one request and accepts or declines. Needs the link of the message |
 | `/en/guides` | Anyone | How to check land, rent safely and notice fraud |
+| `/en/help` | Anyone | Answers on listing, checks, payment, refund and sign-in, then customer care with email, hours and grievance officer |
 | `/en/in/<place>` | Anyone | Listings of one kind in one place, such as `/en/in/flat-for-sale/<place>`: count, prices, near places. For search engines from five listings on |
 | `/en/legal/<doc>` | Anyone | `terms`, `privacy`, `ranking` and `grievance`. Drafts, which production does not show |
 | `/en/list` | Anyone | The listing form. After the first step it asks to sign in |
@@ -234,7 +236,7 @@ Buy or rent, type and place, with a drawn map of land. Then, each only when it h
 
 - One box reads a sentence in English, Hindi or both and turns it into filters.
 - Main fields: buy or rent, place, type, lowest and highest price, bedrooms. A place name that exists more than once shows the others with their district.
-- More filters: seller role, area, exact bedrooms, bathrooms, furnishing, floor, age, parking, facing, ready or being built, offered since, seen by our staff, no brokerage. Each choice shows how many results it leaves.
+- More filters: seller role, area, exact bedrooms, bathrooms, furnishing, floor, age, parking, facing, ready or being built, offered since, seen by our staff, no brokerage. For a PG: people in one room and meals. Each choice shows how many results it leaves.
 - Map with groups, search in the part shown, a drawn area, and a distance around a point (5 km at first, at most 100). It needs a map key. Without one the page shows the list.
 - Order: best checked, newest, price or area up or down. The default order is explained at `/legal/ranking`.
 - Each filter is shown as a chip and can be removed. An empty result names the filter that removes most.
@@ -264,7 +266,9 @@ Three steps, kept on the device while typing. The pin, the boundary and the numb
 | 2. Where | Locality from the list, address, PIN code, pin on the map |
 | 3. Which one | Khasra, ULPIN, unit or municipal number, area, bedrooms, boundary, facts of the type, and the yes to show the exact place to everyone |
 
-Types: plot, farmland, project, house, flat, whole building, shop or office. If the property is known already, the seller joins it. If one looks alike, the seller says whether it is the same. After that the draft is on the page of the offer, where the rest is added.
+Types: plot, farmland, project, house, flat, whole building, shop or office, PG or hostel. If the property is known already, the seller joins it. If one looks alike, the seller says whether it is the same. After that the draft is on the page of the offer, where the rest is added.
+
+**PG or hostel.** For rent only, by the owner or by an operator whose lease allows it. The form asks for meals, laundry, cleaning, internet and the hour at which the house closes. Its kinds of room stand on the page of the offer: people in one room, price of a bed, deposit and free beds. The price that people see is the lowest with a free bed, and it says "a bed". With no free bed the listing is hidden until the seller changes that. A PG appears only in searches for a PG. The same house can also be for sale.
 
 The yes to the exact place is compulsory. An offer without it cannot be sent, also for a home that is lived in. Flat numbers stay private.
 
@@ -284,6 +288,7 @@ The yes to the exact place is compulsory. An offer without it cannot be sent, al
 | `/account/saved` | Saved | Saved searches with how often to be told, saved properties |
 | `/account/requests` | Broker requests | For owners: say yes or no to a broker with the lowest and highest price, answer a price outside it, send the ownership paper, take the yes back, answer whether it was sold |
 | `/account/reports` | Reports | Own reports with state, deadline and answers, one appeal |
+| `/account/care` | Customer care | Ask in writing and read the answers. Owners can ask for a call |
 | `/account/experts` | Lawyers and surveyors | Ask a listed lawyer or surveyor, see the answers. A payment to this site is named |
 | `/account/payments` | Plans and payments | Plans, payments, invoices, adverts. Off today |
 | `/account/office` | Office | Open or join an office, people and their rights, invitations, registrations of the office |
@@ -321,6 +326,7 @@ An empty list for campaigns, second looks at passes and differing land records i
 | --- | --- | --- |
 | `/staff/complaints` Reports | Reviewer, Support | Reports, nearest deadline first. Support answers, a reviewer decides |
 | `/staff/appeals` Appeals | Reviewer | A second look by someone who did not decide first |
+| `/staff/care` Customer care | Support, Reviewer | Answer questions, call owners who asked for it, move a complaint to the reports |
 | `/staff/listings` Listings to approve | Reviewer | Photos, map, price against the usual one, open checks and history of the seller on one page, then approve or refuse. Also one in twenty listings of verified sellers, and those of a seller who lost the mark |
 | `/staff/texts` New descriptions | Reviewer | The new description of a public listing beside the old one |
 | `/staff/offers` Offers | Reviewer | Pin, words, tribal land, RERA, ownership questions and copied pictures that the program was not sure of |
@@ -398,7 +404,7 @@ It becomes public when every check has passed. The last one, `approval`, is a pe
 | `tribal_land` | Not published. When public: hidden | The seller said that no tribal owner ever held it. Otherwise a reviewer |
 | `rera` | Not published. When public: hidden | A project has a passed registration. Five small plots from one khasra within a year are held together. A reviewer |
 | `live_video` | Not published. When public: hidden | Land only: a video call in which the seller walks the boundary. A reviewer. 12 months |
-| `site_visit` | Not published. When public: hidden | Land only: staff go there. A reviewer. The state's rules say which of the two are needed, and both when they say nothing. 12 months |
+| `site_visit` | Not published. When public: hidden | Land only: staff go there. A reviewer. The state's rules say which of the two are needed, or neither until something is flagged, and both when they say nothing. 12 months |
 | `dispute` | Not published. When public: stays, new contact stops | Nobody else has proved to own it. Two proven owners freeze the property, unless a reviewer saw both names on one paper. A reviewer |
 | `approval` | Not published. When public: hidden | Do photos, place and price fit together? A reviewer, after the other checks or together with the ownership paper. Not needed for a verified seller, except for land and listings with an open signal. A new place or size asks again |
 
@@ -454,6 +460,7 @@ The settings of the server hold these. An administrator can also turn the listin
 | `maskedAadhaar` | Off in production | Accepts Aadhaar cards with covered numbers, until a lawyer has answered only for trying out |
 | `calls` | On | Calls in the browser |
 | `exactPin` | On | Shows the exact place. Off: every page shows the centre of the locality |
+| `pgForWhom` | Off | Say and filter whether a PG is for women, for men or for everyone. Off until the lawyer agrees |
 | `approval` | On | A person approves each listing of a seller who is not verified. Off: public as soon as the checks pass |
 | `pictureCheck` | Off | A model looks for unsuitable pictures before they are public |
 | `peopleLookFirst` | Off | A person looks at every new picture first |
@@ -481,8 +488,8 @@ The settings of the server hold these. An administrator can also turn the listin
 ## 13. Not there today
 
 - **Off until a supplier or decision:** payment, automatic identity checks, RERA registers, official land records, registered prices, travel time, calls to ordinary phones. Until then staff do the checks by hand, and the rest is not shown.
-- **Built, but not what the plan needs:** plans are for an account and control no listing. Adverts are for live properties only, billed by view. The rules of the first state name no choice of checks for land, so both a video call and a visit by staff are needed.
-- **Not built:** a fee for each listing, sponsored places, local advertisers, PG and co-living, approval by hand, the badge for proven sellers, holding of messages, search near me, a city that stays chosen, a help page, requests to customer care, feedback, a call back, sign-in by WhatsApp or with a foreign number.
+- **Built, but not what the plan needs:** plans are for an account and control no listing. Adverts are for live properties only, billed by view. The rules of the first state ask for both a video call and a visit by staff for land. The rules can also ask for one of them, or only when a reviewer or an open signal asks for it.
+- **Not built:** a fee for each listing, sponsored places, local advertisers, holding of messages, feedback, sign-in by WhatsApp or with a foreign number.
 - **Not done:** the usability test of section 16, the lawyer's review of state rules and legal texts, and any run on a hosted server.
 
 ## 14. Main journeys

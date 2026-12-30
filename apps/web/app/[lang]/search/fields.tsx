@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { cardOf, PropertyCard } from "@/components/property-card";
 import ui from "@/components/ui.module.css";
 import { COPY } from "@/lib/copy";
-import { priceRange } from "@/lib/format";
+import { askedPrice } from "@/lib/format";
 import { pick, ROLES, roleName, typeChoices } from "@/lib/text";
 import { inTown, type Shown } from "./read";
 import styles from "./search.module.css";
@@ -168,28 +168,40 @@ export function MainFields({ shown }: Props) {
               {...field}
               defaultValue={text(key)}
               placeholder={
-                index ? (rent ? "25,000" : t("60 lakh", "60 लाख")) : rent ? "10,000" : t("20 lakh", "20 लाख")
+                chosen.type === "pg"
+                  ? index
+                    ? "10,000"
+                    : "4,000"
+                  : index
+                    ? rent
+                      ? "25,000"
+                      : t("60 lakh", "60 लाख")
+                    : rent
+                      ? "10,000"
+                      : t("20 lakh", "20 लाख")
               }
             />
           )}
         </Filter>
       ))}
-      <Filter name="bedrooms" label={filterNames.bedrooms!} fault={faults.bedrooms}>
-        {(field) => (
-          <select {...field} defaultValue={chosen.bedrooms ?? ""}>
-            {options(
-              [
-                ["", t("Any", "कोई भी")],
-                ...[1, 2, 3, 4, 5].map((count): [string, string] => [
-                  String(count),
-                  t(`${count} or more`, `${count} या अधिक`),
-                ]),
-              ],
-              chosen.bedrooms,
-            )}
-          </select>
-        )}
-      </Filter>
+      {chosen.type !== "pg" && (
+        <Filter name="bedrooms" label={filterNames.bedrooms!} fault={faults.bedrooms}>
+          {(field) => (
+            <select {...field} defaultValue={chosen.bedrooms ?? ""}>
+              {options(
+                [
+                  ["", t("Any", "कोई भी")],
+                  ...[1, 2, 3, 4, 5].map((count): [string, string] => [
+                    String(count),
+                    t(`${count} or more`, `${count} या अधिक`),
+                  ]),
+                ],
+                chosen.bedrooms,
+              )}
+            </select>
+          )}
+        </Filter>
+      )}
       <button type="submit" className={ui.button}>
         {search.submit}
       </button>
@@ -397,7 +409,7 @@ export function Results({ shown: { lang, reply, rent } }: Props) {
                 `All ${item.allSellers} ${item.allSellers === 1 ? "seller" : "sellers"}: `,
                 `सभी ${item.allSellers} विक्रेता: `,
               )}
-              {priceRange(item.allLow, item.allHigh, lang, rent)}
+              {askedPrice(item.type, item.allLow, item.allHigh, lang, rent)}
             </p>
           )}
           {!item.exactPlace && (

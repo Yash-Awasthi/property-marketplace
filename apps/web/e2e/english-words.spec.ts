@@ -47,6 +47,7 @@ const PUBLIC = [
   "/rera",
   "/compare",
   "/trust",
+  "/help",
   "/guides",
   "/legal/terms",
   "/legal/privacy",

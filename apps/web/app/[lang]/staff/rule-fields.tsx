@@ -3,7 +3,7 @@
 import { Field } from "@/components/forms";
 import ui from "@/components/ui.module.css";
 import type { Language } from "@/lib/site";
-import { type Pick, pick } from "@/lib/text";
+import { type Pick, pick, typeName } from "@/lib/text";
 
 export interface Source {
   title: string;
@@ -27,6 +27,7 @@ export interface RuleSet {
     farmlandBuyers?: { en: string; hi: string } | null;
     reminders?: Partial<Record<"sale" | "rent" | "land", { en: string[]; hi: string[] }>>;
     landChecks?: string;
+    brokerWithoutRera?: string[];
     boundaryNeeded?: string[];
     registrationFormat?: { agent: string | null; project: string | null };
     officialLinks?: { for: string; en: string; hi: string; url: string }[];
@@ -38,6 +39,7 @@ export interface RuleSet {
   effectiveFrom: string;
 }
 
+const BROKER_FREE = ["home", "flat", "building", "commercial_unit", "plot", "farmland"];
 const USES = ["sale", "rent", "land"] as const;
 type ReminderKey = `${(typeof USES)[number]}${"En" | "Hi"}`;
 
@@ -63,6 +65,7 @@ export type Draft = Record<ReminderKey, string> & {
   farmEn: string;
   farmHi: string;
   landChecks: string;
+  brokerFree: string[];
   boundaryPlot: boolean;
   boundaryFarm: boolean;
   agentPattern: string;
@@ -102,6 +105,7 @@ export function toDraft(set?: RuleSet): Draft {
     farmEn: rules.farmlandBuyers?.en ?? "",
     farmHi: rules.farmlandBuyers?.hi ?? "",
     landChecks: rules.landChecks ?? "both",
+    brokerFree: rules.brokerWithoutRera ?? [],
     boundaryPlot: rules.boundaryNeeded?.includes("plot") ?? false,
     boundaryFarm: rules.boundaryNeeded?.includes("farmland") ?? false,
     agentPattern: rules.registrationFormat?.agent ?? "",
@@ -159,6 +163,7 @@ export function toVersion(draft: Draft) {
         USES.map((use) => [use, { en: lines(draft[`${use}En`]), hi: lines(draft[`${use}Hi`]) }]),
       ),
       landChecks: draft.landChecks,
+      brokerWithoutRera: draft.brokerFree,
       boundaryNeeded: [...(draft.boundaryPlot ? ["plot"] : []), ...(draft.boundaryFarm ? ["farmland"] : [])],
       registrationFormat: { agent: draft.agentPattern || null, project: draft.projectPattern || null },
       officialLinks: draft.links.map(({ row: _, ...link }) => link),
@@ -175,6 +180,7 @@ const choices = (t: Pick) => ({
     visit: t("Site visit", "मौके की विज़िट"),
     either: t("Either of the two", "दोनों में से कोई एक"),
     both: t("Both", "दोनों"),
+    asked: t("One of the two, only when a reviewer asks", "दोनों में से एक, सिर्फ़ जाँचकर्ता के माँगने पर"),
   } as Record<string, string>,
   use: { land: t("Land", "ज़मीन"), building: t("Building", "इमारत") } as Record<string, string>,
   link: { land: t("Land record", "भूमि रिकॉर्ड"), rera: t("RERA", "रेरा") } as Record<string, string>,
@@ -205,6 +211,10 @@ function labels(t: Pick) {
     landHi: t("Reminders for land, in Hindi", "ज़मीन की याद दिलाने वाली बातें, हिंदी में"),
     landChecks: t("Live checks land needs", "ज़मीन के लिए कौन सी लाइव जाँच चाहिए"),
     boundary: t("Land that needs a drawn boundary", "जिस ज़मीन की सीमा खींचना ज़रूरी है"),
+    brokerFree: t(
+      "What a broker may offer without a RERA registration, outside projects",
+      "प्रोजेक्ट के बाहर ब्रोकर रेरा पंजीकरण के बिना क्या दे सकता है",
+    ),
     agentPattern: t("Pattern of an agent's RERA number", "एजेंट के रेरा नंबर का पैटर्न"),
     projectPattern: t("Pattern of a project's RERA number", "प्रोजेक्ट के रेरा नंबर का पैटर्न"),
     registerLook: t("The program may ask the state's register", "प्रोग्राम राज्य के रजिस्टर से पूछ सकता है"),
@@ -224,6 +234,7 @@ export function ruleLines(set: RuleSet, lang: Language): [string, string][] {
     open: yes(draft.open),
     tribal: yes(draft.tribal),
     landChecks: picks.landChecks[draft.landChecks],
+    brokerFree: draft.brokerFree.map((type) => typeName(lang, type)).join(", "),
     registerLook: yes(draft.started.registerLook ?? false),
     boundary: [draft.boundaryPlot && t("Plot", "प्लॉट"), draft.boundaryFarm && t("Farmland", "खेती की ज़मीन")]
       .filter(Boolean)
@@ -343,6 +354,25 @@ export function RuleFields({
         <legend>{names.boundary}</legend>
         {tick("boundaryPlot", t("Plot", "प्लॉट"))}
         {tick("boundaryFarm", t("Farmland", "खेती की ज़मीन"))}
+      </fieldset>
+      <fieldset className={ui.group}>
+        <legend>{names.brokerFree}</legend>
+        {BROKER_FREE.map((type) => (
+          <label key={type} className={ui.tick}>
+            <input
+              type="checkbox"
+              checked={draft.brokerFree.includes(type)}
+              onChange={(event) =>
+                set({
+                  brokerFree: event.target.checked
+                    ? [...draft.brokerFree, type]
+                    : draft.brokerFree.filter((other) => other !== type),
+                })
+              }
+            />
+            <span>{typeName(lang, type)}</span>
+          </label>
+        ))}
       </fieldset>
       <Rows
         lang={lang}

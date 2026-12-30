@@ -65,14 +65,14 @@ async function factsOf(trx: Trx, ids: string[], intent: OfferIntent) {
         array_remove(array[case when bool_or(o.brokerage_paise = 0) then 'free' end,
           case when bool_and(coalesce(o.brokerage_paise = 0, false)) then 'all_free' end], null) as free
       from ${source()}
-      where ${and(conditions(input))} and o.property_id = any(${ids}::uuid[])
+      where ${and(conditions(input, true))} and o.property_id = any(${ids}::uuid[])
       group by o.property_id
     ), ${published(input)}
     select r.id as property_id, p.type, above.places, above.names as place_names, r.latitude, r.longitude, r.exact_place,
       p.area_sqft, p.bedrooms, r.low, r.high, r.sellers, r.offers, r.confirmed, r.published, r.latest, p.status = 'frozen' as frozen,
       ${settled(sql`r.score`)} as order_value,
       r.score + ${newer("r.latest", "r.published")} as order_most, p.typed_address, p.project_name, p.area_name,
-      property_marks(p.bedrooms, p.details) || r.free || case when ${seenByStaff("p.id")} then '{seen}'::text[] else '{}' end as marks,
+      property_marks(p.bedrooms, p.details) || room_marks(p.id) || r.free || case when ${seenByStaff("p.id")} then '{seen}'::text[] else '{}' end as marks,
       (p.details ->> 'builtYear')::int as built_year, (p.details ->> 'readyBy')::date::text as ready_by,
       ${sql.join(ROLES.map(orderOf))},
       (select array_agg(distinct a.display_name) from offer o join account a on a.id = o.seller_id

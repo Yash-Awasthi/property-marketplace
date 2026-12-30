@@ -17,7 +17,7 @@ import {
 import type { Person } from "./http.ts";
 import { buildingKey, floorKey, namesUnit, numberKey, oneName, plain, soundKey, unitOf } from "./names.ts";
 import { publicChanged } from "./public-change.ts";
-import { LAND, settings, UNITS } from "./settings.ts";
+import { LAND, settings, switches, UNITS } from "./settings.ts";
 import { rulesFor } from "./state-rules.ts";
 import { visibility, visibilityOf } from "./visibility.ts";
 
@@ -29,6 +29,7 @@ export const PROPERTY_TYPES = [
   "plot",
   "farmland",
   "project",
+  "pg",
 ] as const satisfies PropertyType[];
 
 const short = z.string().trim().min(1).max(60);
@@ -65,6 +66,18 @@ export const propertyFacts = z.strictObject({
   lifts: z.int().min(0).max(200).optional(),
   fireApproval: z.boolean().optional(),
   fitOut: z.enum(["bare_shell", "warm_shell", "fitted"]).optional(),
+  /** Of a paying guest house: what the price of a bed includes, and the rules of the house. */
+  meals: z.enum(["none", "breakfast", "two", "three"]).optional(),
+  laundry: z.boolean().optional(),
+  cleaning: z.boolean().optional(),
+  internet: z.boolean().optional(),
+  /** When the gate closes at night. */
+  closesAt: z
+    .string()
+    .regex(/^([01]\d|2[0-3]):[0-5]\d$/)
+    .optional(),
+  /** The one exception to the rule that no listing says who may live there. */
+  forWhom: z.enum(["women", "men", "everyone"]).optional(),
   formerUse: z.enum(["shop", "office", "food", "clinic", "school", "storage", "workshop", "never_used"]).optional(),
 });
 
@@ -121,6 +134,9 @@ export const propertyInput = z
     const { identity } = input;
     if (input.projectId && !UNITS.has(input.type)) {
       need("projectId", "wrong_choice", "Only a flat or a shop belongs to a project");
+    }
+    if (input.details.forWhom && (input.type !== "pg" || !switches.pgForWhom)) {
+      need("details.forWhom", "wrong_choice", "A listing does not say who may live there");
     }
     const { carpetSqft, builtUpSqft } = input.details;
     if (carpetSqft && builtUpSqft && carpetSqft > builtUpSqft) {
@@ -192,6 +208,8 @@ export function identityKeys(input: PropertyInput, place: Pick<Place, "officialC
   const keys: Identity[] = [];
   const add = (kind: Identity["kind"], ...parts: string[]) => keys.push({ kind, key: [kind, ...parts].join("|") });
   if (id.ulpin) add("ulpin", id.ulpin);
+  // A paying guest house has a page of its own beside that of the building, which its owner may be selling.
+  const house = type === "pg" ? ["pg"] : [];
   if (LAND.has(type)) {
     const plot = id.plot ? numberKey(id.plot) : "";
     // A part without its own number has no exact key. Its boundary is compared instead.
@@ -205,9 +223,16 @@ export function identityKeys(input: PropertyInput, place: Pick<Place, "officialC
   } else if (type === "project") {
     if (id.reraNumber) add("rera_project", place.stateCode, registrationKey(id.reraNumber));
   } else if (id.municipalNumber) {
-    add("municipal", place.officialCode, "number", numberKey(id.municipalNumber));
+    add("municipal", place.officialCode, ...house, "number", numberKey(id.municipalNumber));
   } else {
-    add("municipal", place.officialCode, soundKey(id.street ?? ""), numberKey(id.ward ?? ""), numberKey(id.house!));
+    add(
+      "municipal",
+      place.officialCode,
+      ...house,
+      soundKey(id.street ?? ""),
+      numberKey(id.ward ?? ""),
+      numberKey(id.house!),
+    );
   }
   return keys;
 }

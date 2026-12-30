@@ -1,7 +1,8 @@
 import { day } from "./format";
+// What every page loads takes these from there, and not all the names below with them.
+import { pick } from "./pick";
 import type { Language } from "./site";
 
-// What every page loads takes these from there, and not all the names below with them.
 export { type Pick, pick } from "./pick";
 
 import { label, type Pair, TYPES, typeName } from "./names";
@@ -28,6 +29,15 @@ export const ROLES = {
   builder: ["Builder", "बिल्डर"],
 } as const satisfies Record<string, Pair>;
 export const roleName = label(ROLES);
+/** Who runs a PG without owning the house. The paper is a lease, not a power of attorney. */
+export const roleFor = (lang: Language, role: string, type: string) =>
+  type === "pg" && role === "representative" ? pick(lang)("Operator", "संचालक") : roleName(lang, role);
+
+/** A kind of room by how many share it. */
+export const roomName = (lang: Language, sharing: number) =>
+  sharing === 1
+    ? pick(lang)("Single room", "एक व्यक्ति का कमरा")
+    : pick(lang)(`${sharing} people in a room`, `एक कमरे में ${sharing} लोग`);
 
 export const statusName = label({
   draft: ["Draft", "ड्राफ़्ट"],
@@ -96,6 +106,7 @@ export const checkName = label({
   title: ["Ownership papers", "मालिकाना कागज़"],
   owner_consent: ["Owner’s consent", "मालिक की सहमति"],
   power_of_attorney: ["Power of attorney", "मुख्तारनामा"],
+  lease: ["Lease that allows it", "इसकी अनुमति वाला पट्टा"],
 });
 
 /** What a check cannot prove. Shown beside every badge. */
@@ -107,6 +118,7 @@ export const checkLimit = label({
   title: ["Does not prove that nobody else has a claim.", "इससे यह साबित नहीं होता कि किसी और का दावा नहीं है।"],
   owner_consent: ["The owner can withdraw it at any time.", "मालिक इसे कभी भी वापस ले सकता है।"],
   power_of_attorney: ["Ask to see the original before you pay.", "पैसे देने से पहले मूल कागज़ देखें।"],
+  lease: ["Does not prove that the rent to the owner is paid.", "इससे मालिक को किराया मिलना साबित नहीं होता।"],
   live_video: ["Does not prove the legal boundary.", "इससे कानूनी सीमा साबित नहीं होती।"],
   site_visit: ["Shows what was there on that day, not who owns it.", "यह उस दिन की स्थिति बताता है, मालिक नहीं।"],
 });
@@ -123,6 +135,7 @@ export const reasonText = label({
     "जाँचकर्ता इसकी तुलना पास की संपत्ति से कर रहा है",
   ],
   processing: ["Photos are being prepared", "फ़ोटो तैयार हो रही हैं"],
+  full: ["No bed is free. Change the rooms below to show it again", "कोई बेड खाली नहीं है। फिर दिखाने के लिए नीचे कमरे बदलें"],
   more_photos: ["Add more photos", "और फ़ोटो जोड़ें"],
   copied_photo: ["One photo also appears on another property", "एक फ़ोटो दूसरी संपत्ति पर भी है"],
   contact_details: ["Remove phone numbers, emails and links from the text", "विवरण से फ़ोन नंबर, ईमेल और लिंक हटाएँ"],
@@ -226,6 +239,7 @@ export const missingText = label({
   boundary: ["Boundary of the land", "ज़मीन की सीमा"],
   price: ["Price", "कीमत"],
   brokerage: ["Brokerage, or 0", "ब्रोकरेज, या 0"],
+  rooms: ["Rooms, with a free bed", "कमरे, जिनमें बेड खाली हो"],
   deposit: ["Deposit", "जमा राशि"],
   maintenance: ["Maintenance", "रखरखाव"],
   available_from: ["Available from", "कब से उपलब्ध"],
@@ -312,6 +326,18 @@ export const restrictionReason = label({
   other: ["Our team made this decision.", "यह फ़ैसला हमारी टीम ने लिया।"],
 });
 
+/** What a question to customer care is about. */
+export const CARE_TOPICS = {
+  listing: ["A listing", "कोई लिस्टिंग"],
+  approval: ["Approval and checks", "मंज़ूरी और जाँच"],
+  payment: ["A payment", "भुगतान"],
+  refund: ["A refund", "पैसे वापसी"],
+  sign_in: ["Signing in", "साइन इन"],
+  advert: ["Advertising", "विज्ञापन"],
+  other: ["Something else", "कुछ और"],
+} as const satisfies Record<string, Pair>;
+export const careTopic = label(CARE_TOPICS);
+
 export const factName = label({
   landUse: ["Land use", "ज़मीन का उपयोग"],
   diverted: ["Converted from farm use", "डायवर्टेड"],
@@ -338,6 +364,12 @@ export const factName = label({
   fireApproval: ["Fire department approval", "अग्निशमन विभाग की मंज़ूरी"],
   fitOut: ["Fit-out", "अंदर का काम"],
   formerUse: ["Used before as", "पहले का उपयोग"],
+  meals: ["Meals", "खाना"],
+  laundry: ["Laundry", "कपड़ों की धुलाई"],
+  cleaning: ["Cleaning", "सफ़ाई"],
+  internet: ["Internet", "इंटरनेट"],
+  closesAt: ["The gate closes at", "गेट बंद होने का समय"],
+  forWhom: ["For", "किसके लिए"],
 });
 
 export const factValue = label({
@@ -373,6 +405,12 @@ export const factValue = label({
   storage: ["Storage", "गोदाम"],
   workshop: ["Workshop", "वर्कशॉप"],
   never_used: ["Never used", "कभी उपयोग नहीं हुआ"],
+  breakfast: ["Breakfast", "नाश्ता"],
+  two: ["Two meals a day", "दिन में दो बार"],
+  three: ["Three meals a day", "दिन में तीन बार"],
+  women: ["Women", "महिलाएँ"],
+  men: ["Men", "पुरुष"],
+  everyone: ["Everyone", "सभी"],
   true: ["Yes", "हाँ"],
   false: ["No", "नहीं"],
 });

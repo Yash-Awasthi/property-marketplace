@@ -69,6 +69,21 @@ async function priceWaits(trx: Trx, offer: { id: string; sellerRole: string }, p
   return true;
 }
 
+/** In a paying guest house each kind of room has its own price and deposit. */
+async function refuseForRooms(trx: Trx, propertyId: string, given: object) {
+  const { type } = await trx
+    .selectFrom("property")
+    .where("id", "=", propertyId)
+    .select("type")
+    .executeTakeFirstOrThrow();
+  if (type !== "pg") return;
+  const field = "pricePaise" in given ? "pricePaise" : "depositPaise";
+  throw new AppError("BAD_REQUEST", {
+    fields: { [field]: "Set the price and deposit of each kind of room" },
+    problems: { [field]: { code: "wrong" } },
+  });
+}
+
 /** An owner whose title still holds. */
 async function checkedOwnerOf(trx: Trx, offer: { id: string; sellerRole: string }) {
   if (offer.sellerRole !== "owner") return false;
@@ -95,6 +110,8 @@ export async function updateTerms(
   const offer = await ownOffer(trx, person, id);
   if (request) checkVersion(request, offer.version);
   if (!(OPEN as readonly string[]).includes(offer.status)) throw new AppError("WRONG_STEP");
+  if (given.pricePaise !== undefined || given.depositPaise !== undefined)
+    await refuseForRooms(trx, offer.propertyId, given);
   let body = "brokeragePaise" in given ? brokerageOf(offer.sellerRole, given) : given;
   if (body.pricePaise && body.pricePaise !== offer.pricePaise && (await priceWaits(trx, offer, body.pricePaise))) {
     const { pricePaise: _, ...rest } = body;
@@ -195,6 +212,8 @@ export async function closeOffer(
   const offer = await ownOffer(trx, person, id);
   if (!(OPEN as readonly string[]).includes(offer.status)) throw new AppError("WRONG_STEP");
   if ((reason === "sold") !== (offer.intent === "sale") && reason !== "withdrawn") throw new AppError("WRONG_STEP");
+  // Its beds are let one by one, and none of them is a deal about the house.
+  if (reason !== "withdrawn" && (await loadOffer(trx, id))!.type === "pg") throw new AppError("WRONG_STEP");
   if (offer.claim && reason !== "withdrawn") {
     if (!(await checkedOwner(trx, person.id, offer.propertyId))) throw new AppError("WRONG_STEP");
     const said = await ownerSays(trx, offer, reason, person.id);

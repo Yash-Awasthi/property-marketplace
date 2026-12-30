@@ -7,6 +7,7 @@ What waits for an answer of the owner of the project. Each has the choice that t
 | Question | Until then |
 | --- | --- |
 | Which payment company: Razorpay or Cashfree? | Nothing is charged |
+| Which email address, and later which phone number, does customer care use? | The help page shows none. Questions reach staff through the site |
 | Google Maps: who opens the account, and what is the monthly limit? | Lists without a map, and search by distance without looking a name up |
 | May a language model read chat messages, and what may it cost? | Fixed rules alone |
 | WhatsApp Business, SMS sender and email service | Codes show on the page in development only |
@@ -16,7 +17,9 @@ What waits for an answer of the owner of the project. Each has the choice that t
 | Question | Until then |
 | --- | --- |
 | Does the lawyer allow the filter for women or men in a PG? | It is switched off |
-| Is a RERA number needed from brokers for ordinary resale? | It is needed |
+| Is a RERA number needed from brokers for ordinary resale, and for which kinds of property not? | It is needed for all. Each kind can be freed in the rules of the state |
+| Must all land in Chhattisgarh be seen by video and by a visit, or only when something is flagged? | Both, for all land. One choice in the rules of the state changes it |
+| May an operator list a PG with a lease alone, or is a written yes of the owner needed too? | A lease that says a PG is allowed |
 | Must the business register as an agent under RERA? | Not decided |
 | From when is GST charged, and at which rate? | 18% in the settings |
 

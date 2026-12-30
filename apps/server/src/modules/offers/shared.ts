@@ -8,7 +8,7 @@ import type { Person } from "../../http.ts";
 import { columnsOf, type PropertyInput } from "../../matching.ts";
 import { numberKey } from "../../names.ts";
 import { sellsAs } from "../../office.ts";
-import { loadOffer } from "../../publishing.ts";
+import { isFull, loadOffer } from "../../publishing.ts";
 import { HOMES, LAND, settings } from "../../settings.ts";
 import { rulesFor } from "../../state-rules.ts";
 import { type Visibility, visibility } from "../../visibility.ts";
@@ -122,15 +122,17 @@ export async function missing(trx: Trx, offerId: string): Promise<string[]> {
       .executeTakeFirst(),
   );
   const rent = offer.intent === "rent";
+  const house = offer.type === "pg";
   // On a page that is not public yet this seller cannot change what another left out, but may have said it.
   const bedrooms =
     HOMES.has(offer.type) && (offer.bedrooms ?? (await asSystem(() => ownFacts(trx, offerId)))?.bedrooms ?? null);
   return [
-    row.pricePaise === null && "price",
+    house && (row.pricePaise === null || (await isFull(trx, offerId))) && "rooms",
+    !house && row.pricePaise === null && "price",
     row.sellerRole === "broker" && row.brokeragePaise === null && "brokerage",
-    rent && row.depositPaise === null && "deposit",
-    rent && row.maintenancePaise === null && "maintenance",
-    rent && row.availableFrom === null && "available_from",
+    rent && !house && row.depositPaise === null && "deposit",
+    rent && !house && row.maintenancePaise === null && "maintenance",
+    rent && !house && row.availableFrom === null && "available_from",
     rent && row.noticePeriodDays === null && "notice_period",
     row.tribalLand === null && "tribal_land",
     bedrooms === null && "bedrooms",
@@ -174,6 +176,15 @@ function asOnPage(
     }),
   };
 }
+
+/** The kinds of room of a paying guest house, by how many share one. */
+export const roomsOf = (trx: Trx, offerId: string) =>
+  trx
+    .selectFrom("pgRoom")
+    .where("offerId", "=", offerId)
+    .select(["sharing", "pricePaise", "depositPaise", "freeBeds"])
+    .orderBy("sharing")
+    .execute();
 
 export async function fullOffer(trx: Trx, person: Person, id: string) {
   const offer = await trx
@@ -286,5 +297,15 @@ export async function fullOffer(trx: Trx, person: Person, id: string) {
       result: papers.find((paper) => paper.kind === kind)?.result ?? null,
       note: papers.find((paper) => paper.kind === kind)?.note ?? null,
     }));
-  return { ...shown, checks, media, authority, checklist, last30Days: activity, missing: await missing(trx, id) };
+  const rooms = offer.type === "pg" ? await roomsOf(trx, id) : undefined;
+  return {
+    ...shown,
+    ...(rooms && { rooms }),
+    checks,
+    media,
+    authority,
+    checklist,
+    last30Days: activity,
+    missing: await missing(trx, id),
+  };
 }

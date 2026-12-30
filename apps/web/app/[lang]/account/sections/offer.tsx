@@ -19,6 +19,7 @@ import { ProjectEditor } from "./offer/project";
 import { Proofs } from "./offer/proof";
 import { EditProperty } from "./offer/property";
 import { Removed } from "./offer/removal";
+import { Rooms } from "./offer/rooms";
 import { Availability, Status, Submit } from "./offer/steps";
 import { Terms } from "./offer/terms";
 import { Appointments } from "./offer/video-check";
@@ -155,6 +156,14 @@ export function Offer({ lang, id }: SectionProps) {
 
       {open && (
         <>
+          {offer.type === "pg" && (
+            <Rooms
+              key={`rooms:${offer.id}`}
+              lang={lang}
+              offer={offer}
+              onSaved={(next) => setData(next as SellerOffer)}
+            />
+          )}
           <Terms key={offer.id} lang={lang} offer={offer} onSaved={(next) => setData(next as SellerOffer)} />
           <section className={ui.section} id="media">
             <h2>{t("Photos and other media", "फ़ोटो और दूसरी चीज़ें")}</h2>

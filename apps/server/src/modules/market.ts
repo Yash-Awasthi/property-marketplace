@@ -90,7 +90,7 @@ export async function market(app: FastifyInstance) {
 
   app.get("/home", async () => {
     const [recent, rentals, projects, forSale, toRent, [localities, counts]] = await Promise.all([
-      newest(db, { type: PROPERTY_TYPES.filter((type) => type !== "project").join(",") }, 8),
+      newest(db, { type: RATED.join(",") }, 8),
       newest(db, { intent: "rent", type: "home,flat" }, 4),
       newest(db, { type: "project" }, 4).then((cards) => asProjects(db, cards)),
       newest(db, { type: "commercial_unit,building" }, 2),

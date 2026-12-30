@@ -13,7 +13,7 @@ export const NUMBERS = [
   "powerKw",
   "lifts",
 ];
-export const YES_NO = ["diverted", "partOfKhasra", "electricity", "fireApproval"];
+export const YES_NO = ["diverted", "partOfKhasra", "electricity", "fireApproval", "laundry", "cleaning", "internet"];
 export const OPTIONS: Record<string, string[]> = {
   landUse: ["residential", "commercial", "industrial", "agricultural"],
   facing: ["n", "ne", "e", "se", "s", "sw", "w", "nw"],
@@ -21,6 +21,8 @@ export const OPTIONS: Record<string, string[]> = {
   furnishing: ["none", "part", "full"],
   areaKind: ["carpet", "built_up", "super_built_up"],
   fitOut: ["bare_shell", "warm_shell", "fitted"],
+  meals: ["none", "breakfast", "two", "three"],
+  forWhom: ["women", "men", "everyone"],
   formerUse: ["shop", "office", "food", "clinic", "school", "storage", "workshop", "never_used"],
 };
 const AREAS = ["areaKind", "carpetSqft", "builtUpSqft", "floorPlateSqft"];
@@ -31,6 +33,18 @@ export const FACTS: Record<string, string[]> = {
   project: ["totalUnits", "readyBy", "noReraReason"],
   home: ["bathrooms", "totalFloors", "furnishing", "builtYear", "parking", "facing", "water", "electricity"],
   flat: ["bathrooms", "floor", "totalFloors", "furnishing", "builtYear", "parking", "facing", "water"],
+  pg: [
+    "forWhom",
+    "meals",
+    "laundry",
+    "cleaning",
+    "internet",
+    "closesAt",
+    "furnishing",
+    "parking",
+    "water",
+    "electricity",
+  ],
   building: [...AREAS, "totalFloors", "builtYear", "parking", ...BUSINESS, "water", "electricity"],
   commercial_unit: [...AREAS, "floor", "totalFloors", "furnishing", "builtYear", "parking", ...BUSINESS, "electricity"],
 };

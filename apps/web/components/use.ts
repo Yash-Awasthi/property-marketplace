@@ -35,7 +35,7 @@ export function useLoad<T>(path: string | null) {
 
 /** The words beside the box of the exact place, and the version that a yes is given to. */
 export function useConsent() {
-  return useLoad<{ publicPlace: { version: string; en: string; hi: string } }>("/features");
+  return useLoad<{ publicPlace: { version: string; en: string; hi: string }; pgForWhom?: boolean }>("/features");
 }
 
 /** True while this page asks for the end of the account: it stays and says when, though its session is over. */

@@ -29,6 +29,8 @@ export function Terms({
   const rent = offer.intent === "rent";
   const business = rent && isBusiness(offer.type);
   const broker = offer.sellerRole === "broker";
+  // Its price and deposit are those of its rooms.
+  const pg = offer.type === "pg";
   const waits = offer.authority.find((row) => row.askedPricePaise && !row.revokedAt)?.askedPricePaise;
   const stored = {
     price: typed(offer.pricePaise),
@@ -71,9 +73,9 @@ export function Terms({
   const between = (text: string, most: number) => Number(text) >= 0 && Number(text) <= most;
   const number = (text: string) => (text === "" ? null : Number(text));
   const faults = {
-    price: amountFault("price"),
-    deposit: rent ? amountFault("deposit") : undefined,
-    maintenance: rent ? amountFault("maintenance") : undefined,
+    price: pg ? undefined : amountFault("price"),
+    deposit: rent && !pg ? amountFault("deposit") : undefined,
+    maintenance: rent && !pg ? amountFault("maintenance") : undefined,
     brokerage: broker ? amountFault("brokerage") : undefined,
     availableFrom: rent && needed && !form.availableFrom ? give : undefined,
     notice: !rent
@@ -126,13 +128,12 @@ export function Terms({
         method: "PATCH",
         headers: { "if-match": `"${offer.version}"` },
         body: {
-          pricePaise: paise(form.price),
+          ...(!pg && { pricePaise: paise(form.price) }),
           ...(broker && { brokeragePaise: paise(form.brokerage) }),
           description: form.description,
           tribalLand: form.tribalLand,
           ...(rent && {
-            depositPaise: paise(form.deposit),
-            maintenancePaise: paise(form.maintenance),
+            ...(!pg && { depositPaise: paise(form.deposit), maintenancePaise: paise(form.maintenance) }),
             availableFrom: form.availableFrom || null,
             noticePeriodDays: form.notice === "" ? null : notice,
           }),
@@ -148,13 +149,14 @@ export function Terms({
   };
   return (
     <section className={ui.section} id="terms">
-      <h2>{t("Price and terms", "कीमत और शर्तें")}</h2>
+      <h2>{pg ? t("Terms and description", "शर्तें और विवरण") : t("Price and terms", "कीमत और शर्तें")}</h2>
       <form className={ui.stack} onSubmit={save} noValidate>
         <div className={ui.two}>
-          {amount("price", t("For example 45 lakh", "जैसे 45 लाख"))}
+          {!pg && amount("price", t("For example 45 lakh", "जैसे 45 लाख"))}
           {rent &&
+            !pg &&
             amount("deposit", t("At most 3 months’ rent in most towns", "ज़्यादातर शहरों में अधिकतम 3 महीने का किराया"))}
-          {rent && amount("maintenance", t("Write 0 if none", "न हो तो 0 लिखें"))}
+          {rent && !pg && amount("maintenance", t("Write 0 if none", "न हो तो 0 लिखें"))}
           {broker &&
             amount(
               "brokerage",

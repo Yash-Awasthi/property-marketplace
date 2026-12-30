@@ -11,6 +11,7 @@ export const PLACE_KINDS = {
   plot: { one: "plot", many: "plots", en: "Plots", hi: "प्लॉट" },
   farmland: { one: "farmland", many: "farmland", en: "Farmland", hi: "खेती की ज़मीन" },
   project: { one: "project", many: "projects", en: "Projects", hi: "प्रोजेक्ट" },
+  pg: { one: "pg", many: "pg-and-hostels", en: "PG and hostels", hi: "पीजी और हॉस्टल" },
 } as const;
 
 export type Kind = keyof typeof PLACE_KINDS;
@@ -95,7 +96,7 @@ export function homeName(
   intents: Intent[] = [],
 ) {
   const kind = typeName(lang, home.type);
-  const small = kind.toLowerCase();
+  const small = home.type === "pg" ? kind : kind.toLowerCase();
   const what =
     home.type === "plot" || home.type === "farmland"
       ? `${sizeOf(home, lang)} ${small}`

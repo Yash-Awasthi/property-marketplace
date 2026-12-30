@@ -55,6 +55,11 @@ const ERRORS = {
     "You already have an open offer for this property.",
     "इस संपत्ति के लिए आपका एक प्रस्ताव पहले से खुला है।",
   ],
+  CALL_WAITS: [
+    409,
+    "You already asked for a call. We call at the time you chose.",
+    "आपने पहले ही कॉल माँगी है। हम आपके चुने समय पर कॉल करेंगे।",
+  ],
   INCOMPLETE: [422, "Finish the missing parts first.", "पहले बाकी जानकारी पूरी करें।"],
   DEPOSIT_TOO_HIGH: [
     422,

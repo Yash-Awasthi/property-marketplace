@@ -108,7 +108,9 @@ export function HomeSections({ lang, home }: { lang: Language; home: HomeReply |
               .filter((entry) => entry.count > 0)
               .map((entry) => (
                 <li key={entry.type}>
-                  <a href={`/${lang}/search?intent=buy&type=${encodeURIComponent(entry.type)}`}>
+                  <a
+                    href={`/${lang}/search?intent=${entry.type === "pg" ? "rent" : "buy"}&type=${encodeURIComponent(entry.type)}`}
+                  >
                     <span>{typeName(lang, entry.type)}</span>
                     <span className={styles.soft}>{entry.count.toLocaleString("en-IN")}</span>
                   </a>

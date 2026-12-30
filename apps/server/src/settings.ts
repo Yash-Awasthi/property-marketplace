@@ -28,6 +28,8 @@ export const settings = {
   conversationsPerDay: 50,
   messagesPerMinute: 30,
   complaint: { acknowledgeHours: 48, resolveDays: 7, urgentHours: 2, takedownHours: 36, escalateAt: 0.75 },
+  /** Calls to owners, in India time, and what one person may ask in a day. */
+  care: { fromHour: 9, toHour: 20, daysAhead: 7, perDay: 5, messagesPerDay: 30 },
   /** Used when a court or authority gives no time of its own. */
   orderHours: 3,
   incident: { certInHours: 6, boardHours: 72 },
@@ -174,6 +176,11 @@ export const switches = {
   maskedAadhaar: process.env.NODE_ENV !== "production",
   calls: true,
   exactPin: true,
+  /**
+   * A paying guest house may say that it is for women or for men, and people can filter by that. Off until the lawyer
+   * confirms the exception. Without it the form does not ask and the server refuses the fact.
+   */
+  pgForWhom: false,
   /** A person approves each listing of a seller who is not verified yet. Tests turn it on where they are about it. */
   approval: process.env.NODE_ENV !== "test",
   /** Off by decision of the owner: pictures and videos are public at once, and reports are what stops a bad one. */
@@ -213,6 +220,7 @@ for (const part of (process.env.SWITCHES ?? "").split(",").filter((text) => text
 
 /** Search filters that are not offered and not applied: FILTERS_OFF="facing,age". */
 export const filtersOff = new Set((process.env.FILTERS_OFF ?? "").split(",").map((name) => name.trim()));
+if (!switches.pgForWhom) filtersOff.add("forWhom");
 
 /** Tables that old rows are really deleted from, "all" or "none". For the others the worker only counts them. */
 export const deleteFrom = (process.env.DELETE_FROM ?? (process.env.NODE_ENV === "production" ? "" : "all"))

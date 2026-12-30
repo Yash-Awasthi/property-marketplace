@@ -130,7 +130,9 @@ const loadOffer = (trx: Trx, id: string) =>
       "offer.availabilityConfirmedAt",
       "offer.claimedProjectId",
       "offer.claim",
+      "offer.liveCheckAsked",
       "property.type",
+      "property.projectId",
       "property.status as propertyStatus",
       "property.stateCode",
       "property.localityId",
@@ -238,7 +240,7 @@ async function authority(trx: Trx, offer: Loaded): Promise<Outcome> {
   const of = (kind: string) => bestOf(rows.filter((row) => row.kind === kind));
   const needed: Record<string, string[]> = {
     owner: ["title"],
-    representative: ["power_of_attorney", "title"],
+    representative: offer.type === "pg" ? ["lease"] : ["power_of_attorney", "title"],
     broker: ["owner_consent"],
     builder: [offer.type === "project" ? "rera_project" : "title"],
   };
@@ -261,9 +263,20 @@ async function authority(trx: Trx, offer: Loaded): Promise<Outcome> {
   return title ? allOf([outcome, { ...passed, until: title.until }]) : waiting("owner_title_needed");
 }
 
-/** Which live checks the state wants for land, and how each one stands. */
-async function landChecks(trx: Trx, offer: Loaded, wanted: NonNullable<StateRules["landChecks"]>) {
-  if (!LAND.has(offer.type)) return { live_video: notNeeded, site_visit: notNeeded };
+/** Which live checks this offer needs. */
+export function liveChecksNeeded(
+  offer: { type: string; liveCheckAsked: string | null },
+  rule: StateRules["landChecks"] = "both",
+) {
+  if (!LAND.has(offer.type)) return null;
+  if (rule !== "asked") return rule;
+  return offer.liveCheckAsked ? "either" : null;
+}
+
+/** How each live check stands. */
+async function landChecks(trx: Trx, offer: Loaded, rule: StateRules["landChecks"]) {
+  const wanted = liveChecksNeeded(offer, rule);
+  if (!wanted) return { live_video: notNeeded, site_visit: notNeeded };
   const last = async (table: "liveVideoCheck" | "siteVisit", reason: string): Promise<Outcome> => {
     const row = await trx
       .selectFrom(table)
@@ -427,11 +440,17 @@ async function dispute(trx: Trx, offer: Loaded): Promise<Outcome & { rivals: str
   return { ...(owners.length ? waiting("rival_claim") : passed), facts, rivals: [] };
 }
 
+/** Where the state lets a broker offer this kind of property without a RERA registration. */
+const brokerFree = (offer: Loaded, rules: StateRules | undefined) =>
+  !offer.projectId && !offer.claimedProjectId && Boolean(rules?.brokerWithoutRera?.some((type) => type === offer.type));
+
 async function check(trx: Trx, offer: Loaded, rules: StateRules | undefined) {
   const { sellerRole } = offer;
   const roles =
     sellerRole === "broker"
-      ? ["rera_agent"]
+      ? brokerFree(offer, rules)
+        ? []
+        : ["rera_agent"]
       : sellerRole === "builder"
         ? ["business", ...(offer.type === "project" ? ["rera_project"] : [])]
         : [];
@@ -470,7 +489,7 @@ async function check(trx: Trx, offer: Loaded, rules: StateRules | undefined) {
       facts: [offer.tribalLand, offer.localityId, identity?.khasra ?? null],
     },
     rera: await registration(trx, offer),
-    ...(await landChecks(trx, offer, rules?.landChecks ?? "both")),
+    ...(await landChecks(trx, offer, rules?.landChecks)),
     dispute: disputed,
     approval: notNeeded,
   };
@@ -703,6 +722,18 @@ async function evaluate(trx: Trx, offerId: string, spread = true): Promise<Offer
   return status;
 }
 
+/** A paying guest house without a free bed is not shown until its operator has one. */
+export async function isFull(trx: Trx, offerId: string): Promise<boolean> {
+  const free = await trx
+    .selectFrom("pgRoom")
+    .where("offerId", "=", offerId)
+    .where("freeBeds", ">", 0)
+    .select("sharing")
+    .limit(1)
+    .executeTakeFirst();
+  return !free;
+}
+
 /** What must be true besides the checks. An offer held for it comes back when it is over. */
 function heldFor(offer: Loaded, set: Awaited<ReturnType<typeof rulesFor>>): string | null {
   if (offer.sellerStatus !== "active" || offer.sellerLeaves) return "account_restricted";
@@ -748,6 +779,10 @@ async function move(
     return status;
   }
 
+  if (offer.type === "pg" && (await isFull(trx, offer.id))) {
+    await setStatus(trx, offer.id, "paused", "full");
+    return "paused";
+  }
   // An offer that comes back is asked about again and has its two days, or it would be paused at once.
   await sql`update notification n set dedupe_key = n.dedupe_key || ':' || extract(epoch from now())
     from offer where offer.id = ${offer.id} and n.account_id = offer.seller_id and n.dedupe_key = ${confirmKey}`.execute(

@@ -14,6 +14,7 @@ const PATHS = [
   "/rera",
   "/compare",
   "/trust",
+  "/help",
   "/guides",
   "/legal/privacy",
   "/legal/ranking",

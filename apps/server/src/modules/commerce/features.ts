@@ -48,6 +48,14 @@ export function features(app: FastifyInstance) {
       registeredPrices: switches.registeredPrices,
       travelTime: switches.travelTime,
       pushKey: env.PUSH_PUBLIC_KEY ?? null,
+      pgForWhom: switches.pgForWhom,
+      care: {
+        email: env.CARE_EMAIL ?? null,
+        phone: env.CARE_PHONE ?? null,
+        officer: env.GRIEVANCE_OFFICER || null,
+        from: settings.care.fromHour,
+        to: settings.care.toHour,
+      },
       publicPlace: { version: settings.publicPlaceText, ...settings.publicPlaceWords[settings.publicPlaceText] },
     }),
   );

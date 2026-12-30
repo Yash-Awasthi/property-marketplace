@@ -31,7 +31,7 @@ async function measure(trx: Trx): Promise<void> {
       select m.month, m.missed, p.locality_id, p.type, o.intent, p.status = 'open' as open,
         d.id is not null as disputed, avg(was.price / p.area_sqft) as rate
       from months m cross join offer o
-      join property p on p.id = o.property_id and p.type <> 'project'
+      join property p on p.id = o.property_id and p.type not in ('project', 'pg')
       left join disputed d on d.id = p.id
       cross join lateral (
         select

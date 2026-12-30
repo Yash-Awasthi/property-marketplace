@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { Scroll } from "@/components/scroll";
 import ui from "@/components/ui.module.css";
 import { confirmedOn } from "@/lib/compare";
-import { day, priceRange, sizeOf } from "@/lib/format";
+import { askedPrice, day, sizeOf } from "@/lib/format";
 import { propertyPath } from "@/lib/paths";
 import type { Language } from "@/lib/site";
 import { factName, factText, pick, typeName } from "@/lib/text";
@@ -27,8 +27,8 @@ export function CompareView({
   const t = pick(lang);
   const unknown = <span className={ui.help}>{t("Not given", "नहीं बताया")}</span>;
   const gone = <span className={ui.help}>{t("Not available", "अब उपलब्ध नहीं")}</span>;
-  const price = (low: number | null, high: number | null, rent: boolean) =>
-    low === null || high === null ? t("Not offered", "उपलब्ध नहीं") : priceRange(low, high, lang, rent);
+  const price = (type: string, low: number | null, high: number | null, rent: boolean) =>
+    low === null || high === null ? t("Not offered", "उपलब्ध नहीं") : askedPrice(type, low, high, lang, rent);
   const confirmed = (item: CompareCard) => {
     const at = confirmedOn(item);
     return at ? day(at, lang) : gone;
@@ -61,11 +61,11 @@ export function CompareView({
                 [
                   [
                     t("To buy", "खरीदने की कीमत"),
-                    (item) => (item.page === "closed" ? gone : price(item.saleLow, item.saleHigh, false)),
+                    (item) => (item.page === "closed" ? gone : price(item.type, item.saleLow, item.saleHigh, false)),
                   ],
                   [
                     t("To rent", "किराया"),
-                    (item) => (item.page === "closed" ? gone : price(item.rentLow, item.rentHigh, true)),
+                    (item) => (item.page === "closed" ? gone : price(item.type, item.rentLow, item.rentHigh, true)),
                   ],
                   [t("Area", "क्षेत्रफल"), (item) => sizeOf(item, lang)],
                   [t("Bedrooms", "बेडरूम"), (item) => item.bedrooms ?? unknown],

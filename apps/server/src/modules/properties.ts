@@ -40,6 +40,10 @@ export const sellersOf = bySystem(async (db: Db, propertyId: string) => {
       "offer.intent",
       "offer.pricePaise",
       "offer.depositPaise",
+      sql<
+        { sharing: number; pricePaise: number; depositPaise: number; freeBeds: number }[] | undefined
+      >`(select json_agg(json_build_object('sharing', g.sharing, 'pricePaise', g.price_paise, 'depositPaise', g.deposit_paise, 'freeBeds', g.free_beds) order by g.sharing)
+        from pg_room g where g.offer_id = ${eb.ref("offer.id")})`.as("rooms"),
       "offer.maintenancePaise",
       "offer.brokeragePaise",
       "offer.availableFrom",

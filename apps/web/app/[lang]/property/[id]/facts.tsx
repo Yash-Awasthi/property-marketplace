@@ -56,7 +56,7 @@ export function KeyFacts({
   }
   const bedrooms = bedroomsOf(property, lang);
   if (bedrooms) keyFacts.push([t("Bedrooms", "बेडरूम"), bedrooms]);
-  for (const key of ["floor", "facing", "furnishing", "readyBy"]) {
+  for (const key of ["forWhom", "meals", "closesAt", "floor", "facing", "furnishing", "readyBy"]) {
     const value = property.details[key];
     if (value === undefined || value === null || value === "") continue;
     keyFacts.push([factName(lang, key), factText(lang, key, value)]);
@@ -109,7 +109,7 @@ export function Facts({ property, lang }: { property: PageData; lang: Language }
         [t("Khasra number", "खसरा नंबर"), property.identity.khasra],
         [t("Plot number", "प्लॉट नंबर"), property.identity.plot],
         ["ULPIN", property.identity.ulpin],
-        [t("Building", "इमारत"), property.identity.building],
+        [property.type === "pg" ? t("Name", "नाम") : t("Building", "इमारत"), property.identity.building],
         [t("Tower", "टावर"), property.identity.tower],
         [t("RERA number", "रेरा नंबर"), property.identity.reraNumber],
       ] as const

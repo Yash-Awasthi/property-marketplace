@@ -109,6 +109,7 @@ export async function preview(db: Db, person: Person, offerId: string) {
         role: offer.sellerRole,
         intent: offer.intent,
         pricePaise: offer.pricePaise,
+        rooms: offer.rooms,
         depositPaise: offer.depositPaise,
         maintenancePaise: offer.maintenancePaise,
         brokeragePaise: offer.brokeragePaise,

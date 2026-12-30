@@ -26,7 +26,7 @@ export const sumsShape = z.object({
         source: z.string().trim().min(3).max(100),
         sourceDate: z.iso.date(),
         officialCode: z.string().min(1).max(60),
-        type: z.enum(PROPERTY_TYPES.filter((type) => type !== "project")),
+        type: z.enum(PROPERTY_TYPES.filter((type) => type !== "project" && type !== "pg")),
         periodFrom: z.iso.date(),
         periodTo: z.iso.date(),
         sales: z.int().min(0).max(1e7),

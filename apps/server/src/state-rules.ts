@@ -39,8 +39,10 @@ export const stateRules = z.strictObject({
   /** Who may buy farmland. Shown on every farmland page. */
   farmlandBuyers: z.object({ en: z.string(), hi: z.string() }).nullable().default(null),
   reminders: z.object({ sale: bothLanguages, rent: bothLanguages, land: bothLanguages }),
-  /** Which live checks land needs before it is public. */
-  landChecks: z.enum(["video", "visit", "either", "both"]).default("both"),
+  /** Which live checks land needs before it is public. `asked`: one of the two, and only when a reviewer asks for it. */
+  landChecks: z.enum(["video", "visit", "either", "both", "asked"]).default("both"),
+  /** Property that a broker may offer without a RERA registration, when it is in no project. */
+  brokerWithoutRera: z.array(z.enum(["home", "flat", "building", "commercial_unit", "plot", "farmland"])).default([]),
   /** Land that must come with a drawn boundary. */
   boundaryNeeded: z.array(z.enum(["plot", "farmland"])).default([]),
   /** What a registration number of this state looks like. */

@@ -19,6 +19,7 @@ const VISIT = randomUUID();
 const CALL = randomUUID();
 const PAYMENT = randomUUID();
 const COMPLAINT = randomUUID();
+const CARE = randomUUID();
 const OTHER = randomUUID();
 const OFFICE = randomUUID();
 const CAMPAIGN = randomUUID();
@@ -30,6 +31,8 @@ const OWN: Record<string, Record<string, unknown>> = {
   account_block: { blocker_id: VICTIM },
   authority: { offer_id: OFFER },
   campaign: { id: CAMPAIGN },
+  care_request: { id: CARE },
+  care_message: { request_id: CARE },
   campaign_day: { campaign_id: CAMPAIGN },
   call_record: { id: CALL, conversation_id: CHAT, live_video_check_id: null },
   complaint: { id: COMPLAINT, raised_by: VICTIM },
@@ -61,6 +64,7 @@ const OWN: Record<string, Record<string, unknown>> = {
   phone_call: { call_id: CALL },
   project_progress: { offer_id: OFFER },
   project_registration: { offer_id: OFFER },
+  pg_room: { offer_id: OFFER, price_paise: 600_000 },
   project_unit_type: { offer_id: OFFER },
   property_correction: { requested_by: VICTIM },
   recording: { call_id: CALL, buyer_agreed_at: new Date(), seller_agreed_at: new Date() },
