@@ -192,11 +192,9 @@ export function maker(t: Test) {
   /** A decision on one check, about the case as it stands now. */
   async function decideCheck(offerId: string, check: string, result = "passed", reason = "Looked at it") {
     const [reviewer] = await reviewers();
-    const { rows } = await t.owner.query(
-      "select encode(evidence, 'hex') as mark from offer_check where offer_id = $1 and kind = $2",
-      [offerId, check],
-    );
-    return reviewer.post(`/staff/offers/${offerId}/decision`, { check, result, reason, mark: rows[0]?.mark ?? null });
+    const { checks } = (await reviewer.get(`/staff/offers/${offerId}/summary`)).body;
+    const mark = checks?.find((row: { kind: string }) => row.kind === check)?.mark ?? null;
+    return reviewer.post(`/staff/offers/${offerId}/decision`, { check, result, reason, mark });
   }
 
   /** The yes of an owner whose title a reviewer has seen. */

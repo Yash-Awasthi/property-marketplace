@@ -30,6 +30,10 @@ export const approvePrice = (trx: Trx, id: string) =>
     .where("id", "=", id)
     .execute();
 
+/** Of everything a yes to the whole listing is about: place, words, photos, answers and price. */
+export const approvalMark = sql<string>`(select md5(coalesce(string_agg(x.kind || encode(x.evidence, 'hex'), ',' order by x.kind), '')
+  || ':' || coalesce(max(l.price_paise), 0)) from offer l left join offer_check x on x.offer_id = l.id where l.id = offer.id)`;
+
 const reader = sql`(select current_account())`;
 /**
  * A report that somebody else made about the staff member who reads: about their account, their words, their chat or

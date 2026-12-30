@@ -6,6 +6,7 @@ import { promisify } from "node:util";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { cellOf, cellsOf, inside } from "../src/advert-area.ts";
 import { endAdvertVideos, processAdvertVideo } from "../src/advert-video.ts";
+import { buildSearch } from "../src/clock/search-row.ts";
 import { converter } from "../src/convert.ts";
 import { type Client, startTest, type Test } from "./help.ts";
 import { maker, picture } from "./make.ts";
@@ -56,11 +57,16 @@ const advert = (more: object = {}) => ({
 });
 const shown = async (path = `/local-adverts?locality=${place.id}`) => (await t.client().get(path)).body.items;
 
+const decideBusiness = async (id: string, reason = "A real business") => {
+  const [{ seen }] = await rows("select updated_at as seen from business where id = $1", [id]);
+  return admin.post(`/staff/businesses/${id}/decision`, { approve: true, reason, seen });
+};
+
 /** A business whose advert is paid, approved and running. */
 async function running(name: string, more: object = {}) {
   const owner = await t.signIn(name);
   const { id: business } = (await owner.put("/me/business", { ...PAINTER, name })).body;
-  await admin.post(`/staff/businesses/${business}/decision`, { approve: true, reason: "A real business" });
+  await decideBusiness(business);
   const made = await owner.post("/me/business/adverts", advert(more));
   expect(made.status).toBe(201);
   const { id } = made.body;
@@ -87,7 +93,7 @@ test("a reported business goes to an admin until somebody decides", async () => 
   });
   expect(made.status).toBe(201);
   expect(await inList()).toMatchObject({ reported: true, state: "approved" });
-  await admin.post(`/staff/businesses/${business}/decision`, { approve: true, reason: "Looked at it again" });
+  expect((await decideBusiness(business, "Looked at it again")).status).toBe(200);
   expect(await inList()).toBeUndefined();
   expect((await owner.get("/me/business")).status).toBe(200);
   await stop(id);
@@ -112,7 +118,7 @@ test("a video is made smaller, seen by a reviewer first and refused when it is t
 }, async () => {
   const owner = await t.signIn("Film Painter");
   const { id: business } = (await owner.put("/me/business", { ...PAINTER, name: "Film Painter" })).body;
-  await admin.post(`/staff/businesses/${business}/decision`, { approve: true, reason: "A real business" });
+  await decideBusiness(business);
   const { id } = (await owner.post("/me/business/adverts", advert())).body;
   const send = async (data: Buffer, who = owner) =>
     who.put(`/me/business/adverts/${id}/video`, data, { "content-type": "application/octet-stream" });
@@ -198,9 +204,11 @@ test("a business and its advert are approved before anybody sees them, and a cha
   expect(saved.body.state).toBe("checking");
   expect((await t.client().get(`/businesses/${saved.body.id}`)).status).toBe(404);
   // Only an administrator approves a business.
-  const decision = { approve: true, reason: "A real business" };
+  const decision = { approve: true, reason: "A real business", seen: new Date(0).toISOString() };
   expect((await reviewer.post(`/staff/businesses/${saved.body.id}/decision`, decision)).status).toBe(403);
-  await admin.post(`/staff/businesses/${saved.body.id}/decision`, decision);
+  // The business changed after the administrator had looked.
+  expect((await admin.post(`/staff/businesses/${saved.body.id}/decision`, decision)).body.code).toBe("WRONG_STEP");
+  await decideBusiness(saved.body.id);
   expect((await t.client().get(`/businesses/${saved.body.id}`)).body.name).toBe("Rang Painters");
 
   const { id } = (await owner.post("/me/business/adverts", advert())).body;
@@ -217,7 +225,7 @@ test("a business and its advert are approved before anybody sees them, and a cha
 
   await owner.put("/me/business", { ...PAINTER, website: "https://other.example" });
   expect(await shown()).toEqual([]);
-  await admin.post(`/staff/businesses/${saved.body.id}/decision`, decision);
+  await decideBusiness(saved.body.id);
   expect(await shown()).toHaveLength(1);
   // After a month somebody looks at the website again.
   const queue = async () =>
@@ -287,7 +295,22 @@ test("contacts stand only in their own fields, and a click needs what it opens",
   expect(missing.body.problems.opens.code).toBe("add_first");
   const words = await owner.post("/me/business/adverts", advert({ headline: "WhatsApp us" }));
   expect(words.body.problems.headline.code).toBe("contact_in_text");
-  expect((await owner.post("/me/business/estimate", { areas: advert().areas })).body.views).toBeGreaterThanOrEqual(0);
+  // A circle around a hidden pin says nothing. The one around the locality counts it.
+  const seller = await t.signIn("Hidden Pin");
+  const { offerId, propertyId } = await make.live(seller, { property: await make.home(await make.spot("Saddu")) });
+  await rows(
+    "insert into offer_day (offer_id, views) values ($1, 700) on conflict (offer_id, day) do update set views = 700",
+    [offerId],
+  );
+  await rows("update property set latitude = 21.9, longitude = 82.9 where id = $1", [propertyId]);
+  await buildSearch(make.worker);
+  await rows("update search_row set latitude = 21.3, longitude = 81.7, exact_place = false where property_id = $1", [
+    propertyId,
+  ]);
+  const estimate = async (latitude: number, longitude: number) =>
+    (await owner.post("/me/business/estimate", { areas: [{ name: "Here", latitude, longitude, km: 0.5 }] })).body.views;
+  expect(await estimate(21.9, 82.9)).toBe(0);
+  expect(await estimate(21.3, 81.7)).toBeGreaterThanOrEqual(700);
 });
 
 test("nothing of it is there while advertising is switched off", async () => {

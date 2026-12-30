@@ -319,8 +319,9 @@ export function localAdvertRoutes(app: FastifyInstance) {
     await limit(db, `advert-estimate:${person.id}`, 120, 3600);
     const { rows } = await asSystem(() =>
       sql<{ views: number }>`
-        select coalesce(sum(d.views), 0)::int as views from offer_day d
-        join offer o on o.id = d.offer_id join property p on p.id = o.property_id
+        select coalesce(sum(d.views), 0)::int as views from offer_day d join offer o on o.id = d.offer_id
+        -- The place that everybody sees. By the pin, small circles would find one that is hidden.
+        join search_row p on p.property_id = o.property_id and p.intent = o.intent
         where d.day > (now() at time zone 'Asia/Kolkata')::date - 7 and exists (
           select 1 from jsonb_to_recordset(${JSON.stringify(areas)}::jsonb) as c(latitude float8, longitude float8, km float8)
           where p.latitude between c.latitude - c.km / 111.0 and c.latitude + c.km / 111.0
@@ -428,7 +429,12 @@ export function localAdvertRoutes(app: FastifyInstance) {
     staff(request, "admin");
     const { id } = idParam.parse(request.params);
     const body = z
-      .strictObject({ approve: z.boolean(), reason: z.string().trim().min(5).max(500) })
+      .strictObject({
+        approve: z.boolean(),
+        reason: z.string().trim().min(5).max(500),
+        /** When what was looked at was saved. A change after it needs another look. */
+        seen: z.iso.datetime(),
+      })
       .parse(request.body);
     return change(request, async (trx, person) => {
       const state = body.approve ? "approved" : "refused";
@@ -444,6 +450,7 @@ export function localAdvertRoutes(app: FastifyInstance) {
         .where("id", "=", id)
         .where("accountId", "!=", person.id)
         .where("state", "!=", "refused")
+        .where(sql<boolean>`date_trunc('milliseconds', updated_at) = ${body.seen}::timestamptz`)
         .returning(["accountId"])
         .executeTakeFirst();
       if (!row) throw new AppError("WRONG_STEP");

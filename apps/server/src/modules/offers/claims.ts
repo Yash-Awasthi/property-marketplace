@@ -18,7 +18,7 @@ import { OPEN, ownOffer } from "./shared.ts";
 export const checkedOwner = async (trx: Trx, accountId: string, propertyId: string): Promise<boolean> =>
   (await asSystem(() => ownersOf(trx, propertyId))).includes(accountId);
 
-/** Takes back the yes to a broker. Whoever proved to own the property may end that of another owner too. */
+/** Takes back the yes to a broker, given here or on paper. A proven owner may end that of another owner too. */
 async function withdrawConsent(trx: Trx, person: Person, propertyId: string, offerId: string) {
   const owns = await checkedOwner(trx, person.id, propertyId);
   await asSystem(async () => {
@@ -26,8 +26,8 @@ async function withdrawConsent(trx: Trx, person: Person, propertyId: string, off
     const [consent] = await trx
       .updateTable("authority")
       .set({ revokedAt: now, note: "owner_withdrew", askedPricePaise: null })
-      .where("kind", "=", "owner_consent")
-      .$if(!owns, (query) => query.where("grantedBy", "=", person.id))
+      .where("kind", "in", ["owner_consent", "signed_consent"])
+      .$if(!owns, (query) => query.where("kind", "=", "owner_consent").where("grantedBy", "=", person.id))
       .where("revokedAt", "is", null)
       .where("offerId", "=", (eb) =>
         eb.selectFrom("offer").where("id", "=", offerId).where("propertyId", "=", propertyId).select("id"),

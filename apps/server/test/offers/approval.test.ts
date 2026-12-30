@@ -3,6 +3,7 @@ import { measureApprovals } from "../../src/clock/approval-time.ts";
 import { measureBudgets } from "../../src/clock/budgets.ts";
 import { askAboutDeals } from "../../src/clock/deals.ts";
 import { buildSearch } from "../../src/clock/search-row.ts";
+import { evaluateOffer } from "../../src/publishing.ts";
 import { switches } from "../../src/settings.ts";
 import { type Client, startTest, type Test } from "../help.ts";
 import { maker } from "../make.ts";
@@ -35,6 +36,20 @@ const approvalOf = async (offerId: string) =>
     .rows[0];
 const edit = async (who: Client, offerId: string, body: object) =>
   who.patch(`/offers/${offerId}`, body, await make.version(offerId));
+
+test("what was public before approvals began stays, and what was not is looked at", async () => {
+  switches.approval = false;
+  const seller = await t.signIn("From before approvals");
+  const [shown, held] = [await make.live(seller), await make.live(seller)];
+  await sql("update offer set status = 'checking', published_at = null where id = $1", [held.offerId]);
+  switches.approval = true;
+  const look = async (offerId: string) => {
+    await t.db.transaction().execute((trx) => evaluateOffer(trx, offerId));
+    return (await sql("select status::text from offer where id = $1", [offerId])).rows[0].status;
+  };
+  for (let time = 0; time < 3; time++) expect(await look(shown.offerId)).toBe("live");
+  expect(await look(held.offerId)).toBe("checking");
+});
 
 /** A listing that a person has approved. */
 async function approved(who: Client, options: Parameters<typeof make.live>[1] = {}) {
@@ -92,6 +107,50 @@ test("each city has budgets from its own prices, once it has enough of them", as
   expect(sale).toEqual([...sale].sort((a, b) => a - b));
 });
 
+const markOf = async (offerId: string): Promise<string> =>
+  (await reviewer.get(`/staff/offers/${offerId}/summary`)).body.checks.find(
+    (check: { kind: string }) => check.kind === "approval",
+  ).mark;
+
+test("a yes counts only for the words, photos and price that the reviewer saw", async () => {
+  const seller = await t.signIn("Changes it meanwhile");
+  const { offerId } = await make.live(seller);
+  const decide = (mark: string) =>
+    reviewer.post(`/staff/offers/${offerId}/decision`, {
+      check: "approval",
+      result: "passed",
+      reason: "Fits together",
+      mark,
+    });
+  for (const change of [{ description: "Quite another text." }, { pricePaise: 90_00_000_00 }]) {
+    const seen = await markOf(offerId);
+    await edit(seller, offerId, change);
+    expect((await decide(seen)).body.code).toBe("CHANGED");
+  }
+  const seen = await markOf(offerId);
+  expect((await inQueue("listings", offerId)) as object).toMatchObject({ mark: seen });
+  await make.photo(seller, offerId);
+  expect((await decide(seen)).body.code).toBe("CHANGED");
+  expect((await decide(await markOf(offerId))).body.status).toBe("live");
+});
+
+test("a listing that was taken back and rewritten is looked at again, and one that was not is public at once", async () => {
+  const seller = await t.signIn("Rewrites it");
+  const { offerId } = await approved(seller);
+  const again = async (change?: object) => {
+    await seller.post(`/offers/${offerId}/close`, { reason: "withdrawn" });
+    await seller.post(`/offers/${offerId}/reopen`);
+    if (change) await edit(seller, offerId, change);
+    const sent = await seller.post(`/offers/${offerId}/submit`);
+    expect(sent.status).toBe(200);
+    return sent.body.status;
+  };
+  expect(await again()).toBe("live");
+  expect(await again({ description: "Words that nobody has read." })).toBe("checking");
+  expect(await approvalOf(offerId)).toEqual({ result: "pending", reason: "to_approve" });
+  expect((await make.decideCheck(offerId, "approval")).body.status).toBe("live");
+});
+
 test("the paper and the listing are decided with one yes", async () => {
   const seller = await t.signIn("Decided at once");
   const made = (
@@ -113,6 +172,7 @@ test("the paper and the listing are decided with one yes", async () => {
     result: "passed",
     reason: "Deed and photos fit",
     approve: true,
+    mark: await markOf(made.id),
   });
   expect(reply.body).toEqual({ result: "passed", status: "live", others: 0 });
 });
@@ -220,6 +280,17 @@ test("three buyers and one deed make a verified seller, who loses it with a fals
   expect((await dealOf(seller)).trust).toEqual({ deals: 3, byPaper: true, verified: true });
   const left = await sql("select delete_after <= now() as over from document where id = $1", [documentId]);
   expect(left.rows[0].over).toBe(true);
+
+  // A deed that was read wrongly takes its deal with it.
+  const revoke = (id: string) =>
+    reviewer.post(`/staff/papers/${id}/revoke`, { reason: "The deed is of another house" });
+  expect((await revoke(paper.body.id)).status).toBe(200);
+  expect((await dealOf(seller)).trust).toEqual({ deals: 2, byPaper: false, verified: false });
+  const better = await seller.post(`/me/deals/${deal.id}/paper`, {
+    documentId: await make.document(seller, "checklist"),
+  });
+  await reviewer.post(`/staff/papers/${better.body.id}/decision`, { result: "passed", reason: "The right deed" });
+  expect((await dealOf(seller)).trust).toEqual({ deals: 3, byPaper: true, verified: true });
 
   const free = await make.live(seller);
   expect(free.status).toBe("live");

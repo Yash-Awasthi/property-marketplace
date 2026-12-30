@@ -6,7 +6,7 @@ import { asAccount, now, sql, type Trx } from "../../db.ts";
 import { AppError } from "../../errors.ts";
 import { change, idParam, staff } from "../../http.ts";
 import { evaluateOffer } from "../../publishing.ts";
-import { approvePrice, reason, refuseOwnCase } from "./shared.ts";
+import { approvalMark, approvePrice, reason, refuseOwnCase } from "./shared.ts";
 
 const MOST = 100;
 
@@ -32,14 +32,14 @@ interface Unit {
 const waitingOf = async (trx: Trx, importId: string) => {
   const { rows } = await asSystem(() =>
     sql<Unit>`
-      select o.id as offer_id, o.property_id, o.seller_id, p.typed_address, p.type, o.intent, o.price_paise, p.area_sqft, p.bedrooms,
-        encode(c.evidence, 'hex') as mark,
-        (select count(*)::int from media m where m.offer_id = o.id and m.kind = 'photo' and m.state = 'ready') as photos,
-        (select m.variants from media m where m.offer_id = o.id and m.kind = 'photo' and m.state = 'ready' order by m.position, m.id limit 1) as photo,
-        array(select x.kind from offer_check x where x.offer_id = o.id and x.kind <> 'approval' and x.result <> 'passed' order by x.kind) as open
-      from listing_import_row r join offer o on o.id = r.offer_id join property p on p.id = o.property_id
-        join offer_check c on c.offer_id = o.id and c.kind = 'approval'
-      where r.import_id = ${importId} and o.status = 'checking' and c.result = 'pending' and c.reason = 'to_approve' and c.decided_by is null
+      select offer.id as offer_id, offer.property_id, offer.seller_id, p.typed_address, p.type, offer.intent, offer.price_paise, p.area_sqft, p.bedrooms,
+        ${approvalMark} as mark,
+        (select count(*)::int from media m where m.offer_id = offer.id and m.kind = 'photo' and m.state = 'ready') as photos,
+        (select m.variants from media m where m.offer_id = offer.id and m.kind = 'photo' and m.state = 'ready' order by m.position, m.id limit 1) as photo,
+        array(select x.kind from offer_check x where x.offer_id = offer.id and x.kind <> 'approval' and x.result <> 'passed' order by x.kind) as open
+      from listing_import_row r join offer on offer.id = r.offer_id join property p on p.id = offer.property_id
+        join offer_check c on c.offer_id = offer.id and c.kind = 'approval'
+      where r.import_id = ${importId} and offer.status = 'checking' and c.result = 'pending' and c.reason = 'to_approve' and c.decided_by is null
       order by r.line`.execute(trx),
   );
   return rows;

@@ -81,6 +81,21 @@ export const provenByPaper = (trx: Trx, offerId: string) =>
       .execute(),
   );
 
+/** The paper was wrong. What is left is the word of both sides. */
+export const unproveByPaper = (trx: Trx, offerId: string) =>
+  asSystem(() =>
+    trx
+      .updateTable("deal")
+      .set({
+        byPaper: false,
+        counts: sql<boolean>`(deal.seller_said is not distinct from 'yes' and deal.buyer_said is not distinct from 'yes' and ${proves})`,
+        confirmedAt: sql<Date | null>`case when deal.buyer_said is not distinct from 'yes' and deal.seller_said is not distinct from 'yes' then deal.confirmed_at end`,
+      })
+      .where("offerId", "=", offerId)
+      .where("byPaper", "=", true)
+      .execute(),
+  );
+
 export async function deals(app: FastifyInstance) {
   const { db } = app;
 

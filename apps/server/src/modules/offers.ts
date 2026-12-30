@@ -4,7 +4,7 @@ import { authority } from "./offers/authority.ts";
 import { captures } from "./offers/captures.ts";
 import { claims } from "./offers/claims.ts";
 import { create } from "./offers/create.ts";
-import { deals, provenByPaper } from "./offers/deals.ts";
+import { deals, provenByPaper, unproveByPaper } from "./offers/deals.ts";
 import { group } from "./offers/group.ts";
 import { lifecycle } from "./offers/lifecycle.ts";
 import { list } from "./offers/list.ts";
@@ -18,7 +18,7 @@ export { closeOffer, confirmAvailability, submitOffer, updateTerms } from "./off
 export { changeProperty, propertyChange } from "./offers/property.ts";
 export { agreed, forOffice, INTENTS, type Listing, SELLER_ROLES, saveOffer } from "./offers/save.ts";
 export { belongs, brokerageOf, checkVersion, OPEN, ownershipOf, ownOffer, terms } from "./offers/shared.ts";
-export { provenByPaper };
+export { provenByPaper, unproveByPaper };
 
 export async function offers(app: FastifyInstance) {
   await create(app);

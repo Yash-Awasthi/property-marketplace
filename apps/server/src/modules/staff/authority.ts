@@ -9,7 +9,7 @@ import { evaluateOffer, evaluateSeller, ownersOf } from "../../publishing.ts";
 import { settings } from "../../settings.ts";
 import { rangeFor } from "../offers.ts";
 import { sameFile } from "./papers.ts";
-import { approvePrice, keepUntil, reason, refuseOwnCase, verdict } from "./shared.ts";
+import { approvalMark, approvePrice, keepUntil, reason, refuseOwnCase, verdict } from "./shared.ts";
 import { endOfDay, wrongEnd } from "./verifications.ts";
 
 const load = (trx: Trx, id: string) =>
@@ -74,6 +74,8 @@ export function authority(app: FastifyInstance) {
         joint: z.boolean().optional(),
         /** The reviewer saw the whole listing beside the paper, and it can be public too. */
         approve: z.boolean().optional(),
+        /** Of the listing that the reviewer saw. */
+        mark: z.string().max(100).optional(),
         /** The paper names every listing it was sent for, so all are decided. */
         all: z.boolean().optional(),
       })
@@ -85,6 +87,15 @@ export function authority(app: FastifyInstance) {
       if (row.grantedBy === person.id) throw new AppError("NOT_ALLOWED");
       if (row.result !== "pending" || row.revokedAt) throw new AppError("WRONG_STEP");
       sameFile(row.documentId, body.documentId);
+      if (body.approve) {
+        const now = await trx
+          .selectFrom("offer")
+          .where("id", "=", row.offerId)
+          .select(approvalMark.as("mark"))
+          .forUpdate()
+          .executeTakeFirstOrThrow();
+        if (now.mark !== body.mark) throw new AppError("CHANGED");
+      }
       if (body.joint && row.kind !== "title") throw new AppError("PAPER_KIND");
       if (
         body.result === "passed" &&
@@ -156,7 +167,9 @@ export function authority(app: FastifyInstance) {
           status = await evaluateOffer(trx, row.offerId);
         }
       }
-      const others = body.all && row.documentId ? await sameWaiting(trx, id, row) : [];
+      // Each letter of an owner names one price, so those are read one by one.
+      const together = body.all && row.documentId && row.kind !== "signed_consent";
+      const others = together ? await sameWaiting(trx, id, row) : [];
       for (const other of others) {
         await refuseOwnCase(trx, person, row.sellerId, other.propertyId);
         await trx
@@ -167,6 +180,7 @@ export function authority(app: FastifyInstance) {
             checkedBy: person.id,
             checkedAt: now,
             expiresAt,
+            joint: body.result === "passed" && body.joint === true,
             reviewedDocumentId: row.documentId,
           })
           .where("id", "=", other.id)

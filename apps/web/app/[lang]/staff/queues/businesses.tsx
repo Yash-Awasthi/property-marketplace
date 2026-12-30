@@ -42,8 +42,8 @@ export function BusinessRow({ lang, row, done }: { lang: Language; row: Row; don
         path={`/staff/businesses/${row.id}/decision`}
         done={done}
         choices={[
-          { label: t("Approve", "मंज़ूर करें"), body: { approve: true } },
-          { label: t("Refuse", "मना करें"), body: { approve: false }, danger: true },
+          { label: t("Approve", "मंज़ूर करें"), body: { approve: true, seen: row.since } },
+          { label: t("Refuse", "मना करें"), body: { approve: false, seen: row.since }, danger: true },
         ]}
       />
     </>

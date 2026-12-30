@@ -9,7 +9,7 @@ import type { RoleName } from "../../db-types.ts";
 import { AppError } from "../../errors.ts";
 import { change, type Person, staff } from "../../http.ts";
 import { settings } from "../../settings.ts";
-import { aboutReader, activeClaim, claimCase, claimedByOther } from "./shared.ts";
+import { aboutReader, activeClaim, approvalMark, claimCase, claimedByOther } from "./shared.ts";
 
 /**
  * Every row of a queue names its case, which is what is claimed. The queue is read by
@@ -104,7 +104,7 @@ const QUEUES: Record<string, Queue> = {
           "offerCheck.offerId",
           "offerCheck.kind",
           "offerCheck.reason",
-          sql<string | null>`encode(offer_check.evidence, 'hex')`.as("mark"),
+          approvalMark.as("mark"),
           "offerCheck.updatedAt as since",
           "offer.propertyId",
           "account.displayName as seller",

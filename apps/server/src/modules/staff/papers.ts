@@ -7,7 +7,7 @@ import { remove } from "../../files.ts";
 import { change, idParam, type Person, staff } from "../../http.ts";
 import { notify } from "../../notify.ts";
 import { evaluateOffer, evaluateSeller } from "../../publishing.ts";
-import { provenByPaper } from "../offers.ts";
+import { provenByPaper, unproveByPaper } from "../offers.ts";
 import { keepUntil, reason, refuseClaimed, refuseOwnCase, verdict } from "./shared.ts";
 
 /** A decision is about the file the reviewer saw. */
@@ -20,7 +20,14 @@ const load = (trx: Trx, id: string) =>
     .selectFrom("offerPaper")
     .innerJoin("offer", "offer.id", "offerPaper.offerId")
     .where("offerPaper.id", "=", id)
-    .select(["offer.sellerId", "offer.propertyId", "offerPaper.documentId", "offerPaper.result", "offerPaper.offerId"]);
+    .select([
+      "offer.sellerId",
+      "offer.propertyId",
+      "offerPaper.documentId",
+      "offerPaper.result",
+      "offerPaper.offerId",
+      "offerPaper.kind",
+    ]);
 
 /** The cases that a refused file would decide belong to whoever holds them. */
 async function refuseHeld(trx: Trx, person: Person, documentId: string) {
@@ -110,6 +117,7 @@ export function papers(app: FastifyInstance) {
         .set({ result: "failed", note: body.reason, revokedAt: now, revokedBy: person.id, revokeReason: body.reason })
         .where("id", "=", id)
         .execute();
+      if (row.kind === "deal") await unproveByPaper(trx, row.offerId);
       await audit(trx, person.id, "paper.revoke", { type: "paper", id }, body.reason);
       await notify(trx, row.sellerId, "offers", "check_revoked", `revoked:${id}`, { reason: body.reason });
       await evaluateSeller(trx, row.sellerId);
