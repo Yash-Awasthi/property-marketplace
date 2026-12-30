@@ -1,4 +1,6 @@
 import { defineMiddleware } from "astro:middleware";
+import type { MiddlewareNext } from "astro";
+import { keepPage, keptPage, keyOf } from "@/lib/kept-pages";
 import { pagePolicy, REPORT_ONLY } from "@/lib/page-policy";
 
 /** Astro names the hashes of its own scripts and styles in a policy, of which only they are used. */
@@ -10,7 +12,14 @@ const hashes = (policy: string, rule: string) =>
 /** Set while the site is worked on: every page then says so, and the API answers for itself. */
 const CLOSED = process.env.MAINTENANCE === "on";
 
-export const onRequest = defineMiddleware(async ({ url }, next) => {
+export const onRequest = defineMiddleware(async (visit, next) => {
+  const place =
+    CLOSED || visit.isPrerendered ? null : keyOf(visit.url, visit.request.method, visit.cookies.get("city")?.value);
+  if (!place) return made(visit.url, next);
+  return keptPage(place) ?? keepPage(place, () => made(visit.url, next));
+});
+
+async function made(url: URL, next: MiddlewareNext): Promise<Response> {
   const page = CLOSED && /^\/(en|hi)?(\/|$)/.test(url.pathname);
   let answer = await (page ? next(`/${url.pathname.startsWith("/hi") ? "hi" : "en"}/back-soon`) : next());
   const told = Number(answer.headers.get("x-page-status"));
@@ -33,4 +42,4 @@ export const onRequest = defineMiddleware(async ({ url }, next) => {
   headers.set("reporting-endpoints", 'page="/page-report"');
   headers.set("speculation-rules", '"/next-page.json"');
   return answer;
-});
+}
