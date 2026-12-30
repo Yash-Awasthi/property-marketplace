@@ -43,6 +43,10 @@ const env = {
   SITE_NAME: process.env.SITE_NAME ?? "Naksha",
   API_URL: `http://127.0.0.1:${apiPort}`,
   FILES_DIR: files,
+  // Not real. The live site does not start without a real officer.
+  GRIEVANCE_OFFICER: process.env.GRIEVANCE_OFFICER ?? "Sample Officer (not a real person)",
+  CARE_EMAIL: process.env.CARE_EMAIL ?? "care@example.com",
+  CARE_PHONE: process.env.CARE_PHONE ?? "0000 000 000 (sample)",
   STAFF_PASSKEY: process.env.STAFF_PASSKEY ?? "off",
   DEV_INBOX: process.env.DEV_INBOX ?? "on",
   PUSH_PUBLIC_KEY: keys.publicKey,

@@ -176,7 +176,7 @@ export function toVersion(draft: Draft) {
 
 const choices = (t: Pick) => ({
   landChecks: {
-    video: t("Live video", "लाइव वीडियो"),
+    video: t("Live video, and a visit when a reviewer asks", "लाइव वीडियो, और जाँचकर्ता के माँगने पर विज़िट"),
     visit: t("Site visit", "मौके की विज़िट"),
     either: t("Either of the two", "दोनों में से कोई एक"),
     both: t("Both", "दोनों"),

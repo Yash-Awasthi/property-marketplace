@@ -29,7 +29,8 @@ PostgreSQL does not start from an administrator or root shell, so use an ordinar
 | 9000000004   | Buyer           |
 | 9000000005   | Reviewer        |
 | 9000000006   | Second reviewer |
-| 9000000007   | Administrator   |
+| 9000000007   | Administrator (Yash) |
+| 9000000008   | Second administrator (Swastik) |
 
 The code appears on the sign-in page. Staff work is at `/en/staff`.
 

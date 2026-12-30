@@ -103,17 +103,22 @@ test("people filter by who shares a room and by meals, and only a free bed count
   const counts = async (type: string) =>
     (await t.client().get(`/search/facets?intent=rent&type=${type}`)).body.counts as Record<string, object>;
   expect(await counts("pg")).toMatchObject({ sharing: { 3: 1 } });
-  expect(await counts("pg")).not.toHaveProperty("forWhom");
   expect(await counts("flat")).not.toHaveProperty("sharing");
 });
 
 test("who a house is for is asked, kept and searched only with the switch", async () => {
   const seller = await t.signIn("For whom");
-  const refused = await draft(seller, "owner", { forWhom: "women" });
-  expect(refused.body.problems["property.details.forWhom"].code).toBe("wrong_choice");
-  switches.pgForWhom = true;
-  filtersOff.delete("forWhom");
+  switches.pgForWhom = false;
+  filtersOff.add("forWhom");
   try {
+    const refused = await draft(seller, "owner", { forWhom: "women" });
+    expect(refused.body.problems["property.details.forWhom"].code).toBe("wrong_choice");
+    expect((await t.client().get("/search/facets?intent=rent&type=pg")).body.counts).not.toHaveProperty("forWhom");
+  } finally {
+    switches.pgForWhom = true;
+    filtersOff.delete("forWhom");
+  }
+  {
     const { propertyId } = await open("Women", [TWO], { forWhom: "women" });
     expect(await found({ intent: "rent", type: "pg", forWhom: "women" }, propertyId)).toBe(true);
     expect(await found({ intent: "rent", type: "pg", forWhom: "men" }, propertyId)).toBe(false);
@@ -122,9 +127,6 @@ test("who a house is for is asked, kept and searched only with the switch", asyn
       property: { ...(await make.home()), details: { forWhom: "women" } },
     });
     expect(home.status).toBe(400);
-  } finally {
-    switches.pgForWhom = false;
-    filtersOff.add("forWhom");
   }
 });
 

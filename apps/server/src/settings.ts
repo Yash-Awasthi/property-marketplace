@@ -227,10 +227,10 @@ export const switches = {
   calls: true,
   exactPin: true,
   /**
-   * A paying guest house may say that it is for women or for men, and people can filter by that. Off until the lawyer
-   * confirms the exception. Without it the form does not ask and the server refuses the fact.
+   * A paying guest house may say that it is for women or for men, and people can filter by that. The owner of
+   * the site chose this. The lawyer has yet to confirm it. Off, the form does not ask and the server refuses the fact.
    */
-  pgForWhom: false,
+  pgForWhom: true,
   /** The first listings of a seller, and every plot, need photos and a video made on the spot. Staff can always ask. */
   capture: process.env.NODE_ENV !== "test",
   /** Chat messages with contacts, or that lead to a deal outside the site, are not delivered. */

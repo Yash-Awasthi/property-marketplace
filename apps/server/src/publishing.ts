@@ -279,6 +279,7 @@ export function liveChecksNeeded(
   rule: StateRules["landChecks"] = "both",
 ) {
   if (!LAND.has(offer.type)) return null;
+  if (rule === "video" && offer.liveCheckAsked) return "both";
   if (rule !== "asked") return rule;
   return offer.liveCheckAsked ? "either" : null;
 }

@@ -65,6 +65,8 @@ const schema = z.object({
   /** The paid map and our key for it. */
   MAP_SUPPLIER: z.enum(["mappls", "google"]).optional(),
   MAP_KEY: z.string().optional(),
+  /** Another key, for the server alone: the one above is seen by every visitor. */
+  MAP_SERVER_KEY: z.string().trim().optional(),
   /** Browser notices are free, but need a pair of keys made once: pnpm --filter server manage keys */
   PUSH_PUBLIC_KEY: z.string().optional(),
   PUSH_PRIVATE_KEY: z.string().optional(),
