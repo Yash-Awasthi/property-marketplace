@@ -16,7 +16,9 @@ Each is off in `settings.ts`, and there is no contract with any supplier. An ada
 
 ## Payments
 
-Payments, invoices and refunds, switched off. payment-company.ts is the one place that talks to a payment company: payment page, state of a payment, refund, list of a day, and the message signed on the bytes as they came. There is no company yet, only a stand-in that production refuses. To switch on: an adapter there, PAYMENT_COMPANY, PAYMENT_SECRET, TAX_NUMBER, TAX_ADDRESS and SWITCHES=payments=on, then the switch for the platform fee or adverts.
+Payments, invoices and refunds, switched off. payment-company.ts is the one place that talks to a payment company: payment page, state of a payment, refund, list of a day, and the message signed on the bytes as they came. The adapter for Razorpay (payment-razorpay.ts) uses its payment links and was written from its public documentation. It was tested against a copy of their answers, not yet with their test keys. There is also a stand-in, which production refuses.
+
+To switch on with Razorpay: PAYMENT_COMPANY=razorpay, RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET, PAYMENT_SECRET (the secret of the webhook), TAX_NUMBER, TAX_ADDRESS and SWITCHES=payments=on. The webhook address is `/v1/payments/notices` with the events payment_link.paid, refund.processed and refund.failed. Try it with test keys first: pay, pay twice, refund. Then set prices and the first day under Fee for listings, or switch adverts on.
 
 A plan begins when it is paid. A payment whose message is lost is asked for, a second payment of the same order goes back, and an order cancelled before the money came is paid back. A refused advert is paid back, an ended one what it did not use. A plan that is paid back in full ends at once, by staff or for a missed promise, and an advert whose listing is no longer live is not taken: money already under way goes back. Refunds are sent every five minutes, also with the switch off; after five refusals an admin decides under Money. Each day the list of the company is laid beside ours.
 

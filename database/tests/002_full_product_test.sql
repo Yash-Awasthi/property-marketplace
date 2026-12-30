@@ -19,7 +19,7 @@ insert into call_record (id, conversation_id, started_by, outcome, medium) value
 select expect_error('no recording without both agreements', $$insert into recording (call_id, buyer_agreed_at, delete_after) values ('00000000-0000-7000-8000-000000000111', now(), now())$$);
 select expect_error('recording cannot start before agreement', $$insert into recording (call_id, buyer_agreed_at, seller_agreed_at, started_at, delete_after) values ('00000000-0000-7000-8000-000000000111', now(), now(), now() - interval '1 minute', now())$$);
 
-select expect('fee and advertising start switched off', (select bool_and(not enabled) and count(*) = 2 from product_setting));
+select expect('fee and advertising start switched off', (select bool_and(not enabled) and count(*) = 3 from product_setting));
 
 insert into plan (id, name, price_paise, tax_percent, days, promises, refund_terms, active_from)
   values ('00000000-0000-7000-8000-000000000121', 'Test plan', 50000, 18, 30, '[]', 'Full refund if a promise is missed', now());

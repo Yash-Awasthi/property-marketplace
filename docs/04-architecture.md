@@ -429,7 +429,7 @@ The crash test in `apps/server/test/crash.test.ts` runs the real programs. While
 | Identity checks | Staff review of an encrypted paper. Full Aadhaar numbers are refused, masked cards are refused until the lawyer has answered | A licensed identity provider |
 | Calls | Voice and video directly between two browsers, recording by agreement | A server for the relay. Its passwords and settings are ready. Without it some networks fail, and each browser can learn the other's internet address |
 | Masked calls | The work around them is built and switched off. The adapter for a real supplier is not | A licensed telephony provider |
-| Payments | Plans, campaigns, invoices, refunds and signed notices, switched off. The adapter for a real payment company is not built | A payment company and a decision to charge |
+| Payments | Fee for listings, sponsored places, local adverts, invoices, refunds and signed notices, switched off. The adapter for Razorpay is built and not yet tried with test keys | Razorpay test keys, then a contract and a decision to charge |
 | Files | A folder or an S3-compatible store, direct uploads that resume, encrypted papers | A store in India. The real service of a supplier was not tried yet |
 | Pictures and videos | Checks of type, size, malware, place data and text. Unsuitable content is taken back on a report | Nothing. A model can be added if the owner asks |
 | Video | MP4 and MOV as uploaded | FFmpeg for smaller copies |

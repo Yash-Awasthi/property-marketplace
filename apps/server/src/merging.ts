@@ -19,6 +19,7 @@ const REFS = [
   { table: "property_correction", column: "property_id" },
   { table: "land_record", column: "property_id" },
   { table: "referral", column: "property_id" },
+  { table: "fee_place", column: "refunded_property" },
   { table: "complaint", column: "subject_id", subject: true },
   { table: "legal_order", column: "subject_id", subject: true },
   // Records merged into this one earlier.

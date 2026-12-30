@@ -53,6 +53,8 @@ const schema = z.object({
   /** Named to everyone who reports something, as the law asks. */
   GRIEVANCE_OFFICER: z.string().trim().optional(),
   /** For people who cannot sign in. The number only when somebody answers it. */
+  RAZORPAY_KEY_ID: z.string().trim().optional(),
+  RAZORPAY_KEY_SECRET: z.string().trim().optional(),
   CARE_EMAIL: z.email().optional(),
   MESSAGE_MODEL_KEY: z.string().trim().optional(),
   MESSAGE_MODEL_URL: z.url().default("https://api.anthropic.com/v1/messages"),

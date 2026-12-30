@@ -17,6 +17,7 @@ export const TABS: Record<string, Tab> = {
   saved: { name: ["Saved", "सहेजी हुई"] },
   requests: { name: ["Broker requests", "ब्रोकर के अनुरोध"] },
   reports: { name: ["Reports", "शिकायतें"], one: true },
+  places: { name: ["Places of listings", "लिस्टिंग की जगहें"] },
   business: { name: ["Advertise a business", "व्यवसाय का विज्ञापन"] },
   care: { name: ["Customer care", "ग्राहक सेवा"], one: true },
   experts: { name: ["Lawyers and surveyors", "वकील और सर्वेयर"] },

@@ -4,6 +4,26 @@ export const settings = {
   adverts: { viewPaise: 10 },
   /** Adverts of local businesses: price of a view and of a click, how many on a page, and when a website is looked at again. */
   localAdverts: { viewPaise: 10, clickPaise: 300, shown: 2, mostAreas: 10, mostKm: 50, websiteDays: 30 },
+  /**
+   * Places of listings: days of a period, days a listing stays without a payment, days between the notice and the start,
+   * hours in which a payment goes back in full, changes to another listing in a period, the least days of a new place
+   * that ends with the others, days before the end on which the seller hears of it, how many stand above the results,
+   * how many of one kind are sold in a city, and days of a pick by an administrator.
+   */
+  fees: {
+    days: 30,
+    graceDays: 3,
+    noticeDays: 30,
+    refundHours: 48,
+    moves: 2,
+    shortestDays: 10,
+    remindDays: [10, 3, 1],
+    lowestPaise: 100_00,
+    taxPercent: 18,
+    top: 3,
+    sponsoredMost: 15,
+    pickDays: 30,
+  },
   /** Our own state decides between one tax and two halves. The percent for adverts needs the word of an accountant. */
   tax: { homeState: "CG", advertPercent: 18 },
   /** The version of the text a seller agrees to before the exact place is public. */

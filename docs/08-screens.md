@@ -145,6 +145,7 @@ An administrator counts as a reviewer in this table. Two active administrators a
 | `/rera` | Footer | Check RERA |
 | `/guides` | Footer | Guides |
 | `/trust` | Footer | Trust report |
+| `/listing-prices` | Footer | What a listing costs |
 | `/help` | Footer | Common questions, and how to reach customer care |
 | `/report` | Footer | Report a problem, or follow a report |
 | `/legal/terms` | Footer | Terms |
@@ -192,6 +193,7 @@ Staff work is reached by a button on the first page of the account. No menu name
 | `/en/in/<place>` | Anyone | Listings of one kind in one place, such as `/en/in/flat-for-sale/<place>`: count, prices, near places. For search engines from five listings on |
 | `/en/legal/<doc>` | Anyone | `terms`, `privacy`, `ranking` and `grievance`. Drafts, which production does not show |
 | `/en/list` | Anyone | The listing form. After the first step it asks to sign in |
+| `/en/listing-prices` | Anyone | What a listing costs, from when, and how money goes back. Says that it is free while the fee is off |
 | `/en/locality/<id>` | Anyone | Facts of a place, asking prices by month, links to its listings, what residents say, own review |
 | `/en/prices` | Anyone | Asking prices by locality for sale or rent and by type, from 30 records on |
 | `/en/projects/<id>` | Anyone | One project: unit types to compare, plans, progress, registrations, flats listed in it |
@@ -241,6 +243,7 @@ Buy or rent, type and place, with a drawn map of land. Then, each only when it h
 - Main fields: buy or rent, place, type, lowest and highest price, bedrooms. A place name that exists more than once shows the others with their district.
 - More filters: seller role, area, exact bedrooms, bathrooms, furnishing, floor, age, parking, facing, ready or being built, offered since, seen by our staff, no brokerage. For a PG: people in one room and meals. Each choice shows how many results it leaves.
 - Map with groups, search in the part shown, a drawn area, and a distance around a point (5 km at first, at most 100). It needs a map key. Without one the page shows the list.
+- At most three places above the first page of results: sponsored ones, which are paid for and take turns, then ones that an administrator suggested. They match every filter and carry their label. The order below is the same without them.
 - Order: best checked, newest, price or area up or down. The default order is explained at `/legal/ranking`.
 - Each filter is shown as a chip and can be removed. An empty result names the filter that removes most.
 - 20 results on a page. A search can be saved, with alerts at once, daily, weekly or never.
@@ -291,10 +294,11 @@ The yes to the exact place is compulsory. An offer without it cannot be sent, al
 | `/account/saved` | Saved | Saved searches with how often to be told, saved properties |
 | `/account/requests` | Broker requests | For owners: say yes or no to a broker with the lowest and highest price, answer a price outside it, send the ownership paper, take the yes back, answer whether it was sold |
 | `/account/reports` | Reports | Own reports with state, deadline and answers, one appeal |
+| `/account/places` | Places of listings | Paid places with their last days, listings that need one, the whole price before paying, sponsoring, changing the listing and getting money back. In the menu only once a first day is set |
 | `/account/business` | Advertise a business | The own business, its adverts with views and clicks, and a form for a new one. In the menu only while adverts are on |
 | `/account/care` | Customer care | Ask in writing and read the answers. Owners can ask for a call |
 | `/account/experts` | Lawyers and surveyors | Ask a listed lawyer or surveyor, see the answers. A payment to this site is named |
-| `/account/payments` | Plans and payments | Plans, payments, invoices, adverts. Off today |
+| `/account/payments` | Plans and payments | Plans, payments, invoices, and adverts for a property from before. Off today |
 | `/account/office` | Office | Open or join an office, people and their rights, invitations, registrations of the office |
 | `/account/import` | Many listings at once | Upload a table and pictures, test it, start it, take it back |
 | `/account/partners` | Own programs | Keys for programs, addresses for events, team sign-in |
@@ -302,7 +306,7 @@ The yes to the exact place is compulsory. An offer without it cannot be sent, al
 
 <!-- end of list -->
 
-Lawyers and surveyors shows only when one is listed, and Plans and payments only when fees or adverts are on. Many listings at once and Own programs are reached from the page of the office. Uploading many listings also works without an office.
+Lawyers and surveyors shows only when one is listed, and Plans and payments only when fees or adverts are on. Places of listings shows once a first day of the fee is set. Many listings at once and Own programs are reached from the page of the office. Uploading many listings also works without an office.
 
 ### One offer
 
@@ -346,6 +350,7 @@ An empty list for campaigns, second looks at passes and differing land records i
 | `/staff/corrections` Corrections | Reviewer | Proposed changes of shared facts, with the old and new boundary |
 | `/staff/approvals` Second approval | Reviewer | Requests of colleagues that need a second person |
 | `/staff/data-requests` Data requests | Support | Corrections of personal data and nominees |
+| `/staff/fee-calls` Paid days that end | Support | Sellers whose paid days end within 10 days or ended lately, to call them |
 | `/staff/campaigns` Campaigns | Reviewer | Adverts that wait. Empty while adverts are off |
 | `/staff/businesses` Businesses that advertise | Admin | Businesses that wait for approval, and approved ones whose website was not looked at for 30 days |
 | `/staff/place-reviews` Reviews of places | Reviewer | Reviews of localities that wait |
@@ -362,6 +367,7 @@ An empty list for campaigns, second looks at passes and differing land records i
 | `/staff/joined` Joined properties | Reviewer | Joined properties, and the request to separate them |
 | `/staff/people` People | Reviewer, Support | Find a person. Reviewers restrict and ask for a ban, administrators also change roles, reset passkeys and refund |
 | `/staff/professionals` Lawyers and surveyors | Admin | Add, change and take off lawyers and surveyors |
+| `/staff/listing-fees` Fee for listings | Admin | The price table, the first day of the fee, and the listings suggested above the results |
 | `/staff/plans` Plans | Admin | Plans of the platform fee with price, tax and refund terms |
 | `/staff/rules` State rules | Admin | Every rule of a state in versions, opening and closing a state |
 | `/staff/places` Places | Admin | Bring in localities and landmarks from a file, take a file back |
@@ -459,7 +465,7 @@ Six subjects: security, messages, visits, own offers, saved searches, reports. E
 
 ## 12. Switches
 
-The settings of the server hold these. An administrator can also turn the listing plans and the adverts on and off, on the page Switches. Both are off at first.
+The settings of the server hold these. An administrator can also turn the listing plans and the adverts on and off, on the page Switches, and set the first day of the fee for listings on its own page. All are off at first.
 
 <!-- list: switches. Written by scripts/check-docs.mjs, only the last column by hand -->
 
@@ -504,8 +510,8 @@ The settings of the server hold these. An administrator can also turn the listin
 ## 13. Not there today
 
 - **Off until a supplier or decision:** payment, automatic identity checks, RERA registers, official land records, registered prices, travel time, calls to ordinary phones. Until then staff do the checks by hand, and the rest is not shown.
-- **Built, but not what the plan needs:** plans are for an account and control no listing. Adverts for a property are billed by view and will be replaced by sponsored places. The rules of the first state ask for both a video call and a visit by staff for land. The rules can also ask for one of them, or only when a reviewer or an open signal asks for it.
-- **Not built:** a fee for each listing, sponsored places, videos in local adverts, feedback, sign-in by WhatsApp or with a foreign number.
+- **Built, but not what the plan needs:** the old plans are for an account and control no listing. They stay off and only keep old bills readable. The rules of the first state ask for both a video call and a visit by staff for land. The rules can also ask for one of them, or only when a reviewer or an open signal asks for it.
+- **Not built:** payments that renew by themselves, the upload of a whole society on one page, videos in local adverts, feedback, sign-in by WhatsApp or with a foreign number.
 - **Not done:** the usability test of section 16, the lawyer's review of state rules and legal texts, and any run on a hosted server.
 
 ## 14. Main journeys

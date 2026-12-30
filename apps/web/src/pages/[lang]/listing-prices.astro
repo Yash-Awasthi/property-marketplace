@@ -1,0 +1,13 @@
+---
+import { about, ListingPrices, type Prices } from "@/app/[lang]/listing-prices/view";
+import { none, reader } from "@/lib/server-api";
+import { isLanguage } from "@/lib/site";
+import Layout from "~/Layout.astro";
+
+const { lang = "" } = Astro.params;
+if (!isLanguage(lang)) return new Response(null, { status: 404 });
+const reply = await reader(Astro, lang)<Prices>("/listing-prices").catch(none);
+---
+<Layout lang={lang} path="/listing-prices" about={about(lang)}>
+  <ListingPrices lang={lang} reply={reply} />
+</Layout>

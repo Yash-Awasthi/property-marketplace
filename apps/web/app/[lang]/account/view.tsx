@@ -5,7 +5,7 @@ import { pick } from "@/lib/text";
 import { TABS } from "./tabs";
 
 export interface Offered {
-  features: { platformFee: boolean; advertising: boolean } | null;
+  features: { platformFee: boolean; advertising: boolean; listingFee?: string | null } | null;
   experts: { states: string[] } | null;
 }
 
@@ -18,11 +18,12 @@ interface Props extends Offered {
 
 export function AccountView({ lang, name, features, experts, section }: Props) {
   const t = pick(lang);
-  const paid = features?.platformFee || features?.advertising;
+  const paid = features?.platformFee || features?.advertising || features?.listingFee;
   const shown = (key: string) => {
     const { within } = TABS[key]!;
     if (key === name) return true;
     if (key === "payments") return paid;
+    if (key === "places") return Boolean(features?.listingFee);
     if (key === "business") return features?.advertising;
     return !within && (key !== "experts" || experts?.states.length);
   };

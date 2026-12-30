@@ -2,6 +2,7 @@ import { createHmac, randomUUID } from "node:crypto";
 import { z } from "zod";
 import { same } from "./crypto.ts";
 import { env } from "./env.ts";
+import { razorpay } from "./payment-razorpay.ts";
 import { switches } from "./settings.ts";
 
 const WAIT_MS = 10_000;
@@ -59,7 +60,7 @@ export interface PaymentCompany {
   refundState(ourId: string, signal: AbortSignal): Promise<unknown>;
   /** All payments and refunds that ended on one day, Indian time. */
   day(day: string, signal: AbortSignal): Promise<unknown>;
-  /** The message as we use it, or null when the signature on the bytes is wrong. */
+  /** The message as we use it, null when the signature on the bytes is wrong, undefined when it is not for us. */
   notice(raw: Buffer, headers: Record<string, unknown>): unknown;
 }
 
@@ -90,8 +91,15 @@ export function standIn(script: Partial<PaymentCompany> = {}): PaymentCompany {
   };
 }
 
-/** Companies with a contract. There are none yet. */
-const ADAPTERS: Partial<Record<string, () => PaymentCompany>> = {};
+const ADAPTERS: Partial<Record<string, () => PaymentCompany>> = {
+  razorpay: () => {
+    const { RAZORPAY_KEY_ID: id, RAZORPAY_KEY_SECRET: secret, PAYMENT_SECRET: noticeSecret } = env;
+    if (!id || !secret || !noticeSecret) {
+      throw new Error("Razorpay needs RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET and PAYMENT_SECRET");
+    }
+    return razorpay({ id, secret, noticeSecret });
+  },
+};
 
 export function pickCompany(
   source: { NODE_ENV: string; PAYMENT_COMPANY?: string; TAX_NUMBER?: string },
@@ -136,8 +144,9 @@ export const sendRefund = (by: PaymentCompany, what: RefundAsk) => ask(refund, (
 export const refundState = (by: PaymentCompany, id: string) => ask(refund, (signal) => by.refundState(id, signal));
 export const dayList = (by: PaymentCompany, day: string) => ask(z.array(entry), (signal) => by.day(day, signal));
 
-/** Null for a message that is not from the company. */
-export function readNotice(raw: Buffer, headers: Record<string, unknown>): Notice | null {
+/** Null for a message that is not from the company, "other" for one that changes nothing. */
+export function readNotice(raw: Buffer, headers: Record<string, unknown>): Notice | "other" | null {
   const body = chosen ? chosen.notice(raw, headers) : signedNotice(raw, headers);
+  if (body === undefined) return "other";
   return body === null ? null : notice.parse(body);
 }

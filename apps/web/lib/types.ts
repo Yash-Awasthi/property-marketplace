@@ -72,7 +72,8 @@ export interface SearchReply {
   /** The filter to set when there are more. */
   suggest: string | null;
   next: number | null;
-  advert: Advert | null;
+  /** Above the results: places that were paid for, and those an administrator picked. */
+  top: (SearchCard & { label: "sponsored" | "suggested"; seller: string; sellerRole: string })[];
   relax: { filter: string; results: number } | null;
 }
 
@@ -383,14 +384,4 @@ export interface Message {
   warning: string | null;
   details: { documentId?: string };
   sentAt: string;
-}
-
-export interface Advert {
-  id: string;
-  propertyId: string;
-  pricePaise: number;
-  typedAddress: string;
-  advertiser: string;
-  why: "place" | "search";
-  token: string;
 }

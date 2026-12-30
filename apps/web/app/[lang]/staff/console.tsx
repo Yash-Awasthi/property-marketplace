@@ -14,6 +14,7 @@ import type { Me, Page } from "@/lib/types";
 import { Audit, StateRules, Switches } from "./admin";
 import { Around, Decide } from "./decide";
 import { DataRequestRow, Incidents, Orders, SecurityLog } from "./duties";
+import { ListingFees } from "./listing-fees";
 import { Money } from "./money";
 import { LandDifferenceRow, LandRecordForm, Merges, People, Plans, Professionals } from "./more";
 import { Numbers } from "./numbers";
@@ -24,6 +25,7 @@ import { BusinessRow } from "./queues/businesses";
 import { CareRow } from "./queues/care";
 import { AppealRow, Complaint, ComplaintRow, Facts, type Row } from "./queues/complaints";
 import { CorrectionRow } from "./queues/corrections";
+import { FeeCallRow } from "./queues/fee-calls";
 import { HeldRow } from "./queues/held-messages";
 import { IdentityRow, SampleRow } from "./queues/identity";
 import { ListingRow, TextRow } from "./queues/listings";
@@ -97,6 +99,7 @@ function Work({ lang, name, id }: Asked) {
     corrections: t("Corrections", "सुधार"),
     approvals: t("Second approval", "दूसरी मंज़ूरी"),
     "data-requests": t("Data requests", "डेटा अनुरोध"),
+    "fee-calls": t("Paid days that end", "ख़त्म होते भुगतान वाले दिन"),
     campaigns: t("Campaigns", "विज्ञापन अभियान"),
     businesses: t("Businesses that advertise", "विज्ञापन देने वाले व्यवसाय"),
     "place-reviews": t("Reviews of places", "जगहों की समीक्षाएँ"),
@@ -117,6 +120,7 @@ function Work({ lang, name, id }: Asked) {
     ],
     ...(admin && {
       professionals: [t("Lawyers and surveyors", "वकील और सर्वेयर"), <Professionals key="professionals" lang={lang} />],
+      "listing-fees": [t("Fee for listings", "लिस्टिंग की फ़ीस"), <ListingFees key="listing-fees" lang={lang} />],
       plans: [t("Plans", "प्लान"), <Plans key="plans" lang={lang} />],
       rules: [t("State rules", "राज्य के नियम"), <StateRules key="rules" lang={lang} myId={me.data.id} />],
       places: [t("Places", "जगहें"), <PlaceImports key="places" lang={lang} myId={me.data.id} />],
@@ -133,7 +137,8 @@ function Work({ lang, name, id }: Asked) {
     ...Object.entries(names).filter(
       ([key]) =>
         waiting.has(key) &&
-        (!["campaigns", "businesses", "identity-samples", "land-records"].includes(key) || waiting.get(key)),
+        (!["campaigns", "fee-calls", "businesses", "identity-samples", "land-records"].includes(key) ||
+          waiting.get(key)),
     ),
     ...Object.entries(tools).map(([key, [label]]): [string, string] => [key, label]),
   ];
@@ -349,6 +354,7 @@ function QueueRow({
   done: () => void;
 }) {
   const t = pick(lang);
+  if (name === "fee-calls") return <FeeCallRow lang={lang} row={row} done={done} />;
   if (name === "businesses") return <BusinessRow lang={lang} row={row} done={done} />;
   if (name === "held-messages") return <HeldRow lang={lang} row={row} done={done} />;
   if (name === "care") return <CareRow lang={lang} row={row} myId={myId} done={done} />;

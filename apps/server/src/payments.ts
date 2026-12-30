@@ -1,6 +1,7 @@
 /** Money that arrives and goes back: each step once, whoever tells us of it and however often. */
 import { type Db, lock, now, sql, type Trx } from "./db.ts";
 import { AppError } from "./errors.ts";
+import { beginOrder, endPaidPlaces } from "./fee-orders.ts";
 import { notify, tellAdmins } from "./notify.ts";
 import { company, dayList, type Entry, paymentState, refundState, sendRefund } from "./payment-company.ts";
 import { settings } from "./settings.ts";
@@ -35,7 +36,14 @@ export function splitTax(totalPaise: number, percent: number, sameState: boolean
 
 async function invoice(
   trx: Trx,
-  payment: { id: string; accountId: string; amountPaise: number; billTo: unknown; subscriptionId: string | null },
+  payment: {
+    id: string;
+    accountId: string;
+    amountPaise: number;
+    billTo: unknown;
+    subscriptionId: string | null;
+    feeOrderId: string | null;
+  },
 ) {
   const { displayName } = await trx
     .selectFrom("account")
@@ -48,7 +56,13 @@ async function invoice(
         .where("id", "=", payment.subscriptionId)
         .select(sql<number>`(terms_copy ->> 'taxPercent')::float8`.as("percent"))
         .executeTakeFirst()
-    : null;
+    : payment.feeOrderId
+      ? await trx
+          .selectFrom("feeOrder")
+          .where("id", "=", payment.feeOrderId)
+          .select(sql<number>`tax_percent::float8`.as("percent"))
+          .executeTakeFirst()
+      : null;
   const taxPercent = plan?.percent ?? settings.tax.advertPercent;
   const bill = (payment.billTo as BillTo | null) ?? { name: displayName, stateCode: settings.tax.homeState };
   const { series, serial, number } = await nextNumber(trx, "INV");
@@ -107,6 +121,7 @@ export async function askRefund(trx: Trx, paymentId: string, amountPaise: number
 
 /** A plan ends when all of its money goes back. What was bought to follow it begins so much earlier. */
 export async function endPlan(trx: Trx, paymentId: string): Promise<void> {
+  await endPaidPlaces(trx, paymentId);
   const plan = await trx
     .selectFrom("payment")
     .innerJoin("subscription", "subscription.id", "payment.subscriptionId")
@@ -147,8 +162,9 @@ export async function refundUnused(trx: Trx, campaignId: string, reason: string)
  */
 async function begin(
   trx: Trx,
-  payment: { accountId: string; subscriptionId: string | null; campaignId: string | null },
+  payment: { accountId: string; subscriptionId: string | null; campaignId: string | null; feeOrderId: string | null },
 ) {
+  if (payment.feeOrderId) return beginOrder(trx, payment.feeOrderId);
   if (payment.subscriptionId) {
     // Two orders paid at the same moment follow each other too.
     await lock(trx, `plans|${payment.accountId}`);
@@ -191,6 +207,7 @@ export async function settlePayment(trx: Trx, id: string, news: PaymentNews): Pr
         accountId: payment.accountId,
         subscriptionId: payment.subscriptionId,
         campaignId: payment.campaignId,
+        feeOrderId: payment.feeOrderId,
         supplier: payment.supplier,
         amountPaise: news.amountPaise,
         status: "paid",

@@ -26,13 +26,22 @@ In order of weight:
 
 You can also sort by price, area or date. Payment does not change this order.
 
+## Sponsored and suggested places
+
+At most three listings can stand above the results. They match every filter you set, and each one carries its label.
+
+- **Sponsored:** the seller pays a fixed price to stand there, and the card names the seller. When more sellers have paid than there are places, they take turns.
+- **Suggested:** our staff picked the listing and recorded why. Nothing was paid or given for it.
+
+The order below them is the same with and without them. A sponsored listing passes the same checks as any other, and is taken down from there while a question about it is open.
+
 ## How sellers of one property are ordered
 
 First the owner whose papers we checked, then by checks passed, then by the latest confirmation that it is available. Payment does not change this order.
 
 ## Advertising
 
-Advertising is not running now. If it starts, each advert will be marked "Advert", kept separate from normal results, and refused if required RERA details are missing. An advert never gives a verification badge.
+Local businesses, such as painters and movers, can advertise beside results and on pages of a property or place. Each advert is marked "Advert" and names the business. Nobody who offers property can advertise there, and an advert never gives a verification badge.
 
 ## Price reductions
 

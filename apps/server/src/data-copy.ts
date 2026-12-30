@@ -203,6 +203,23 @@ export const DOWNLOAD: Record<keyof DB, Part> = {
      r.known_by, r.state, r.hidden_reason, r.created_at`,
     own("author_id"),
   ),
+  feeLine: give(
+    "listingOrderLines",
+    "r.order_id, r.place_id, r.days, r.sponsored, r.only_extra, r.total_paise",
+    (me) => sql`r.order_id in (select id from fee_order where account_id = ${me})`,
+  ),
+  feeOrder: give(
+    "listingOrders",
+    "r.id, r.tax_percent, r.total_paise, r.created_at, r.cancelled_at, r.begun_at",
+    account,
+  ),
+  feePlace: give(
+    "listingPlaces",
+    "r.id, r.offer_id, r.sponsored, r.days_waiting, r.started_at, r.paid_until, r.stopped_at, r.ended_at, r.created_at",
+    account,
+  ),
+  feePrice: NOTHING,
+  suggestedPick: STAFF,
   matchDecision: FRAUD,
   media: give(
     "media",

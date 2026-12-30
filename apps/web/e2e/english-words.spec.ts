@@ -52,6 +52,8 @@ const PUBLIC = [
   "/legal/terms",
   "/legal/privacy",
   "/legal/ranking",
+  "/listing-prices",
+  "/services",
   "/legal/grievance",
   "/report",
   "/sign-in",

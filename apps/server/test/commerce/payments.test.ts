@@ -38,6 +38,19 @@ async function buy(name: string, pay = true) {
   }
   return { person, subscriptionId: id as string, paymentId: payment.id as string };
 }
+/** An advert for a property, as they were booked before sponsored places. */
+async function oldAdvert(person: Client & { id: string }, offerId: string) {
+  const { id } = await row(
+    `insert into campaign (account_id, offer_id, is_project, area, budget_paise, starts_at, ends_at)
+     values ($1, $2, false, '{}', 50000, now(), now() + interval '1 day') returning id`,
+    [person.id, offerId],
+  );
+  const payment = await row(
+    "insert into payment (account_id, campaign_id, amount_paise) values ($1, $2, 50000) returning id",
+    [person.id, id],
+  );
+  return { body: { id: id as string, payment: payment as { id: string } } };
+}
 const mine = async (person: Client) => (await person.get("/me/invoices")).body.items;
 
 beforeAll(async () => {
@@ -440,14 +453,7 @@ test("days that were missed are compared later, each once", async () => {
 async function advert(name: string) {
   const person = await t.signIn(name);
   const { offerId } = await make.live(person);
-  const { id: localityId } = await make.place("Saddu");
-  const made = await person.post("/campaigns", {
-    offerId,
-    localities: [localityId],
-    budgetPaise: 500_00,
-    startsAt: new Date(Date.now() - 1000).toISOString(),
-    endsAt: new Date(Date.now() + 86_400_000).toISOString(),
-  });
+  const made = await oldAdvert(person, offerId);
   await notice("payment.paid", made.body.payment.id, 500_00);
   return { person, id: made.body.id as string };
 }
@@ -480,16 +486,7 @@ test("a refused advert gives all back, an ended one what it did not use", async 
 test("nobody can pay for an advert whose time is over", async () => {
   const person = await t.signIn("Late advertiser");
   const { offerId } = await make.live(person);
-  const { id: localityId } = await make.place("Saddu");
-  const { id, payment } = (
-    await person.post("/campaigns", {
-      offerId,
-      localities: [localityId],
-      budgetPaise: 500_00,
-      startsAt: new Date(Date.now() - 1000).toISOString(),
-      endsAt: new Date(Date.now() + 86_400_000).toISOString(),
-    })
-  ).body;
+  const { id, payment } = (await oldAdvert(person, offerId)).body;
   expect((await mine(person))[0].payable).toBe(true);
   await t.owner.query(
     "update campaign set starts_at = now() - interval '3 days', ends_at = now() - interval '1 day' where id = $1",
@@ -569,16 +566,7 @@ test("a refused refund is not sent again when the sum went back another way", as
 test("an advert of a listing that is not live cannot be paid for, and money under way goes back", async () => {
   const person = await t.signIn("Sold meanwhile");
   const { offerId } = await make.live(person);
-  const { id: localityId } = await make.place("Saddu");
-  const { id, payment } = (
-    await person.post("/campaigns", {
-      offerId,
-      localities: [localityId],
-      budgetPaise: 500_00,
-      startsAt: new Date(Date.now() - 1000).toISOString(),
-      endsAt: new Date(Date.now() + 86_400_000).toISOString(),
-    })
-  ).body;
+  const { id, payment } = (await oldAdvert(person, offerId)).body;
   expect((await person.post(`/payments/${payment.id}/page`, BILL)).status).toBe(200);
   expect((await person.post(`/offers/${offerId}/close`, { reason: "withdrawn" })).status).toBe(200);
   expect((await mine(person))[0].payable).toBe(false);

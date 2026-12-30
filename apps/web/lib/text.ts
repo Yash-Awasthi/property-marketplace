@@ -180,6 +180,7 @@ export const reasonText = label({
     "मालिक कहता है कि आप इसे अब नहीं दिखा सकते। हमारे कर्मचारी मुख्तारनामा जाँच रहे हैं",
   ],
   owner_withdrew: ["The owner withdrew consent", "मालिक ने सहमति वापस ली"],
+  unpaid: ["The checks are done. It is shown once its place is paid", "जाँच पूरी हो गई। जगह का भुगतान होते ही दिखेगा"],
   not_confirmed: ["Availability was not confirmed", "उपलब्धता की पुष्टि नहीं हुई"],
   not_a_picture: ["Not a JPEG, PNG, WebP or HEIC picture", "यह JPEG, PNG, WebP या HEIC तस्वीर नहीं है"],
   too_small: ["The picture is too small", "तस्वीर बहुत छोटी है"],
