@@ -1,4 +1,5 @@
 import type { ClientDirective } from "astro";
+import { fit } from "@/lib/scale";
 import { looksSignedIn } from "@/lib/signed-in";
 
 export interface Wanted {
@@ -34,7 +35,7 @@ const wanted: ClientDirective = (load, { value }, part) => {
     now ||
     (signedIn && looksSignedIn()) ||
     (kept && holds(kept)) ||
-    (wide && matchMedia("(min-width: 960px)").matches) ||
+    (wide && matchMedia(fit("(min-width: 960px)")).matches) ||
     part.querySelector("details[open]")
   )
     void start();

@@ -2,11 +2,13 @@
 
 import { reportFault } from "@/lib/page-fault";
 import { pick } from "@/lib/pick";
+import { boxOf, inner, scale } from "@/lib/scale";
 import { looksSignedIn } from "@/lib/signed-in";
 import type { Language } from "@/lib/site";
 import type { Me } from "@/lib/types";
 import { INSTALL_LATER, USEFUL_ACT } from "@/lib/useful";
 import "./own/controls";
+import "./zoom";
 
 addEventListener("error", (event) => reportFault(event.error));
 addEventListener("unhandledrejection", (event) => reportFault(event.reason));
@@ -62,7 +64,7 @@ if (place && header) {
     header.style.setProperty("--dark", (photo ? Math.min(1, Math.max(0, (glass - 0.47) / 0.06)) : 1).toFixed(3));
     page.toggleAttribute("data-clear", photo && glass < 0.5);
   };
-  let last = scrollY;
+  let last = scrollY / scale();
   let shown = 0;
   let ending: ReturnType<typeof setTimeout> | undefined;
   const settle = () => {
@@ -76,7 +78,7 @@ if (place && header) {
     page.style.setProperty("--under", "0px");
   };
   const follow = () => {
-    const now = Math.min(Math.max(0, scrollY), page.scrollHeight - innerHeight);
+    const now = Math.min(Math.max(0, scrollY / scale()), page.scrollHeight - inner().height);
     const moved = last - now;
     last = now;
     if (now <= 0) {
@@ -90,7 +92,7 @@ if (place && header) {
       // The heading on the photo must not pass below the words without glass between them.
       const heading = photo && document.querySelector("h1");
       if (heading) {
-        const free = heading.getBoundingClientRect().top + scrollY - place.offsetHeight;
+        const free = boxOf(heading).top + now - place.offsetHeight;
         stretch = Math.min(280, Math.max(48, free));
       }
       dissolve(now);

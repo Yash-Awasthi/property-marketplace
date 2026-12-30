@@ -1,5 +1,5 @@
-import { AxeBuilder } from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
+import { axe } from "./inspect";
 import { stateOf } from "./people";
 
 // The build has no key, so on localhost it draws the stand-in map.
@@ -29,7 +29,7 @@ test.describe("the stand-in map", () => {
     await page.goto(SEARCH);
     await expect(drawn(page)).toBeVisible();
     await expect(drawn(page)).toHaveAttribute("data-zoom", "12");
-    const { violations } = await new AxeBuilder({ page }).analyze();
+    const { violations } = await axe(page).analyze();
     expect(violations.map((fault) => `${fault.id}: ${fault.nodes[0]?.html}`)).toEqual([]);
     expect(errors).toEqual([]);
   });
@@ -107,7 +107,7 @@ test.describe("the stand-in map", () => {
     await page.reload();
     await expect(whole).toBeVisible();
     await expect(lit.first()).toBeVisible();
-    const { violations } = await new AxeBuilder({ page }).analyze();
+    const { violations } = await axe(page).analyze();
     expect(violations.map((fault) => `${fault.id}: ${fault.nodes[0]?.html}`)).toEqual([]);
     await page.keyboard.press("Escape");
     await expect(whole).toHaveCount(0);

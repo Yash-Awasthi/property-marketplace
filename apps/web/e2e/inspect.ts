@@ -1,6 +1,9 @@
 import { AxeBuilder } from "@axe-core/playwright";
 import { expect, type Page } from "@playwright/test";
 
+/** The page can be enlarged to 200%, as WCAG asks. One rule would rather have 500%, and is left out. */
+export const axe = (page: Page) => new AxeBuilder({ page }).disableRules("meta-viewport-large");
+
 /** Every screen must work without errors, fit the width and pass the accessibility rules. */
 export async function inspect(page: Page, path: string): Promise<string[]> {
   const faults: string[] = [];
@@ -21,7 +24,7 @@ export async function inspect(page: Page, path: string): Promise<string[]> {
   if ((await page.locator("h1").count()) !== 1) faults.push("needs exactly one main heading");
   const over = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
   if (over > 0) faults.push(`is ${over} pixels too wide`);
-  const { violations } = await new AxeBuilder({ page }).analyze();
+  const { violations } = await axe(page).analyze();
   faults.push(...violations.map((fault) => `${fault.id}: ${fault.nodes[0]?.html.slice(0, 160)}`));
   page.off("console", onConsole);
   page.off("pageerror", onError);

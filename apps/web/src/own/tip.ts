@@ -1,3 +1,4 @@
+import { boxOf, inner } from "@/lib/scale";
 import { make } from "./layer";
 
 /** The words of a title, in our own look and sooner than the browser shows them. */
@@ -34,9 +35,9 @@ function stand(target: Element, words: string) {
   tip = make("p", { class: "own-tip", popover: "manual" }, words);
   (target.closest("dialog[open]") ?? document.body).append(tip);
   tip.showPopover();
-  const box = target.getBoundingClientRect();
+  const box = boxOf(target);
   const middle = box.left + box.width / 2 - tip.offsetWidth / 2;
-  tip.style.left = `${Math.max(8, Math.min(middle, innerWidth - tip.offsetWidth - 8))}px`;
+  tip.style.left = `${Math.max(8, Math.min(middle, inner().width - tip.offsetWidth - 8))}px`;
   tip.style.top = `${box.top > tip.offsetHeight + 16 ? box.top - tip.offsetHeight - 8 : box.bottom + 8}px`;
   return tip;
 }
