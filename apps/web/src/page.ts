@@ -43,46 +43,61 @@ for (const link of document.querySelectorAll<HTMLAnchorElement>("a[data-other-la
 const opinion = document.querySelector<HTMLAnchorElement>("footer a[href$='/feedback']");
 if (opinion && location.pathname !== opinion.pathname) opinion.search = `from=${encodeURIComponent(location.pathname)}`;
 
-/** The header leaves while somebody scrolls down and is back as soon as they scroll up a little. */
+/** The header follows the scrolling: a little way up shows a little of it, and the way down takes it along again. */
 const page = document.documentElement;
 const place = document.querySelector<HTMLElement>("[data-header]");
 const header = place?.querySelector("header");
 if (place && header) {
+  // One notch of a mouse wheel is a long way. A finger moves the header exactly as far as the page.
+  const share = matchMedia("(pointer: coarse)").matches ? 1 : 0.5;
   let last = scrollY;
-  let ending: ReturnType<typeof setTimeout>;
+  let shown = 0;
+  let ending: ReturnType<typeof setTimeout> | undefined;
   const settle = () => {
     clearTimeout(ending);
+    ending = undefined;
+    shown = 0;
     delete page.dataset.top;
     place.style.height = "";
+    header.style.transform = "";
     page.style.setProperty("--under", "0px");
   };
-  addEventListener(
-    "scroll",
-    () => {
-      const now = Math.max(0, scrollY);
-      if (now === 0) {
-        last = 0;
-        if (page.dataset.top) settle();
-        return;
-      }
-      // A finger trembles.
-      if (Math.abs(now - last) < 6) return;
-      const up = now < last;
-      last = now;
-      if (up && page.dataset.top !== "back" && now > place.offsetHeight) {
-        clearTimeout(ending);
-        // Its place stays as high as it was, so that the page does not jump.
-        place.style.height = `${place.offsetHeight}px`;
-        page.dataset.top = "back";
-        page.style.setProperty("--under", `${header.offsetHeight}px`);
-      } else if (!up && page.dataset.top === "back" && !header.matches(":has(details[open], :focus-visible)")) {
-        page.dataset.top = "going";
-        page.style.setProperty("--under", "0px");
-        ending = setTimeout(settle, 320);
-      }
-    },
-    { passive: true },
-  );
+  const follow = () => {
+    const now = Math.min(Math.max(0, scrollY), page.scrollHeight - innerHeight);
+    const moved = last - now;
+    last = now;
+    if (now <= 0) {
+      if (page.dataset.top) settle();
+      return;
+    }
+    if (!page.dataset.top) {
+      if (moved <= 0 || now <= place.offsetHeight) return;
+      // Its place stays as high as it was, so that the page does not jump.
+      place.style.height = `${place.offsetHeight}px`;
+      page.dataset.top = "ready";
+      header.style.transform = `translateY(${-header.offsetHeight}px)`;
+      header.getBoundingClientRect();
+      page.dataset.top = "back";
+    }
+    const whole = header.offsetHeight;
+    const used = header.matches(":has(details[open], :focus-visible)");
+    // Near the top of the page it is all there, ready to lie in its own place again.
+    shown = used ? whole : Math.min(whole, Math.max(0, shown + moved * share, whole - now));
+    const lower = Math.max(0, (place.offsetHeight - whole) / 2 - now);
+    header.style.transform = `translateY(${shown - whole + lower}px)`;
+    header.style.setProperty("--glass-in", String(Math.min(1, now / 48)));
+    // The shadow reaches far below it, and would be seen before the header is.
+    header.style.setProperty("--shade", String(shown / whole));
+    const under = shown > 20 ? `${whole}px` : "0px";
+    if (page.style.getPropertyValue("--under") !== under) page.style.setProperty("--under", under);
+    if (shown > 0) {
+      clearTimeout(ending);
+      ending = undefined;
+    } else ending ??= setTimeout(settle, 260);
+  };
+  addEventListener("scroll", follow, { passive: true });
+  // Somebody who comes to it with the keyboard sees all of it.
+  header.addEventListener("focusin", () => page.dataset.top && follow());
 }
 
 /** Open menus of the header close when the person goes on elsewhere or presses Escape. */
