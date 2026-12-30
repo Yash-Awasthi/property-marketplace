@@ -13,10 +13,10 @@ Working document for the privacy assessment, incident plan and lawyer review. Th
 | Ownership documents | Check the right to sell or rent | The uploader, and a reviewer with a case | One year after the check or offer closing, whichever is later. Longer under a legal order or an open case |
 | Property location and media | The listing itself | Public. The exact place only with the seller's yes | While listed. Photos and videos go 90 days after a sale or a removal, except one small photo, and all of them after a year. History is kept without personal details |
 | Device location | Placing the pin, if allowed | Nobody. Only the chosen pin is saved | Not kept separately |
-| Messages                    | Communication and complaints        | The two people. Staff only after a report or legal order | One year after the last message                                                                          |
+| Messages | Communication and complaints | The two people. Staff after a report, a legal order, or when a message was kept back and its sender asked or had several | One year after the last message |
 | Reports and appeals         | Complaints and safety               | The reporter and staff                                   | One year after the decision                                             |
 | Call details                | Safety and faults                   | The two people and limited staff                         | One year                                                                                                 |
-| Recordings                  | Only if both agree                  | The two people. Staff in a dispute                       | One year                                                                                                 |
+| Recordings | Only if both agree | Only the person who made it, on the own device. We keep only that both agreed | One year for the agreement |
 | Visits and shared links     | Safety                              | The two people and the chosen trusted person             | One year. The link ends after the visit                                                                  |
 | Payments and invoices       | Tax and refunds                     | The person and finance staff                             | As tax law requires                                                                                      |
 | Device and access logs | Security and legal duties | Security staff | One year |

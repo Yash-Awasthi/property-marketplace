@@ -2,7 +2,7 @@
 
 A website to buy, sell and rent homes, buildings and land. It starts in one city and expands across India. Each real property has one page that shows all of its approved sellers.
 
-The website, API, background worker and staff console work on a developer's machine in English and Hindi. Nothing is hosted. [Section 17 of the architecture](docs/04-architecture.md) lists what waits for a supplier, a lawyer or hosting. "Naksha" is a working name, changed with `SITE_NAME`.
+The website, API, background worker and staff console work on a developer's machine in English and Hindi. Nothing is hosted. [The architecture](docs/04-architecture.md#16-what-waits-for-somebody-outside) lists what waits for a supplier, a lawyer or hosting. "Naksha" is a working name, changed with `SITE_NAME`.
 
 ## Run it
 
@@ -13,11 +13,14 @@ git clone https://github.com/Yash-Awasthi/property-marketplace.git
 cd property-marketplace
 pnpm install
 pnpm dev                     everything, on http://localhost:4310
+pnpm demo                    the same with a full market, to show to people
 pnpm check                   lint, borders, documents, types, tests and build
 pnpm --filter web e2e        browser tests, after a build and with pnpm dev stopped
 ```
 
 `pnpm dev` starts its own PostgreSQL. The first start takes about a minute: it makes the database and fills it with invented properties, people, chats, visits, a report and a listing that waits for a reviewer. Everything is kept in `.data`. Delete that folder to start again.
+
+`pnpm demo` builds the site and fills a copy of its own in `.data/demo`, once, which takes some minutes: about 370 invented properties in Raipur and other towns, with several sellers on many of them, projects, PGs, reviews, a year of prices and verified sellers. Every property page says that it is a demonstration. Listings are confirmed again at each start, so it looks the same on every day. Not at the same time as `pnpm dev`.
 
 PostgreSQL does not start from an administrator or root shell, so use an ordinary one. If a port is taken, set `PORTS`, for example to `55433,4330,4311`, for the database, the API and the website.
 
@@ -59,22 +62,24 @@ The [deploy folder](deploy/README.md) has the files for two application servers 
 
 | Document | Read it for |
 | --- | --- |
-| [Future plans](docs/future-plans.md) | What is to be built next, and why |
-| [04 Architecture](docs/04-architecture.md) | Technology, storage, failure handling, speed, security, law, what waits |
+| [08 Screens](docs/08-screens.md) | The site today: roles, what each may do, all pages, menus, options and limits |
+| [Future plans](docs/future-plans.md) | What is left to build, to try and to do before launch |
+| [Questions](docs/questions.md) | What the client, a lawyer or an accountant must still answer |
+| [03 Listing](docs/03-requirements.md) and [05 Platform requirements](docs/05-platform-requirements.md) | Decisions, scope and rules |
+| [04 Architecture](docs/04-architecture.md) | Technology, storage, failure handling, security, law, cost |
 | [06 Data model](docs/06-data-model.md) | Every table, and who may see its rows |
 | [07 Interface](docs/07-api.md) | Every request, errors and live events |
-| [08 Screens](docs/08-screens.md) | The site today: roles, what each may do, all pages, menus, options and limits |
+| [26 Import file](docs/26-import-format.md) and [28 Partner interface](docs/28-partner-interface.md) | Many listings at once, and programs of offices |
 | [09 Privacy and security](docs/09-privacy-security.md) | Personal data, risks, incident plan |
 | [10 Testing and operations](docs/10-testing-operations.md) | Tests, releases, alerts, keys |
-| [16 Runbooks](docs/16-runbooks.md) | One page for each alarm |
-| [17 Recovery](docs/17-recovery.md) | What to do when something is lost |
+| [16 Runbooks](docs/16-runbooks.md) and [17 Recovery](docs/17-recovery.md) | One page for each alarm, and what to do when something is lost |
 | [18 Speed](docs/18-speed.md) | What was measured on a full database |
-| [03 Listing](docs/03-requirements.md) and [05 Platform requirements](docs/05-platform-requirements.md) | Scope, features, compliance and rules |
-| [01 User research](docs/01-user-research.md) | What people like and dislike, fraud, land |
+| [20 Suppliers](docs/20-data-suppliers.md) | How each outside service is switched on |
+| [Legal lessons](docs/legal-lessons.md) and [01 User research](docs/01-user-research.md) | Court cases since 2006, and what people like, dislike and lose money to |
 
 ### Legal drafts, not for publication
 
-[Privacy notice](docs/legal/privacy-notice.md), [terms of use](docs/legal/terms-of-use.md), [grievance policy](docs/legal/grievance-policy.md), [listing and ranking policy](docs/legal/listing-ranking-policy.md). A lawyer must review them.
+[Privacy notice](docs/legal/privacy-notice.md), [terms of use](docs/legal/terms-of-use.md), [grievance policy](docs/legal/grievance-policy.md), [listing and ranking policy](docs/legal/listing-ranking-policy.md), [fair design](docs/legal/fair-design.md). A lawyer must review them.
 
 ## Database
 

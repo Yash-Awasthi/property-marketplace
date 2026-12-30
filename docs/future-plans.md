@@ -1,295 +1,60 @@
 # Future plans
 
-Status: approved 30 December 2026. This document holds what is still to be built. A part that is finished leaves it and is described in [08](08-screens.md) and [07](07-api.md). Where this plan differs from [03](03-requirements.md), [05](05-platform-requirements.md) or the [ranking policy](legal/listing-ranking-policy.md), this plan wins, and those documents change together with the code. What the site does today, for each role and page, is in [08](08-screens.md).
+Only what is not done yet. What the site does today is in [08](08-screens.md), and what people outside must supply or decide is in [questions](questions.md). When a point here is finished, delete it and describe the result in the document it belongs to.
 
-Numbers marked (start) are first guesses. They are settings, not fixed in code.
+Numbers marked (start) are first guesses.
 
-## 1. What we are building
+## 1. To build
 
-A property website for Raipur first, then Chhattisgarh, then India, with the same features everywhere. Owners list directly, and on an owner's listing the buyer pays no brokerage. Brokers may list, but only with the owner's consent, and must state what they ask of the buyer. The site earns from monthly listing fees, sponsored places and local adverts. It takes no commission.
-
-What makes it different from the large portals:
-
-1. One page for each real property, with all its sellers on it.
-2. The owner controls who may sell the property.
-3. An enquiry goes to one chosen seller and is never sold on.
-4. Phone numbers of sellers and buyers are never shown.
-5. Paid places are labelled, and paid days on which we did not show the listing are given back (section 7).
-
-## 2. Decisions
-
-| Subject | Decision |
+| What | Why, and what it needs |
 | --- | --- |
-| Income | Listing fee for each month, sponsored places, local adverts. No commission |
-| Fees start | When the client turns the switch on. Listings are free until then |
-| First price | ₹199 a month for each listing, ₹299 when sponsored, both plus GST |
-| Contacts | Those of sellers and buyers are never shared. Chat, browser calls and visits stay on the site. Local advertisers choose what a click opens, also a phone number |
-| Exact place | Every listing shows it, as today. Flat numbers stay private |
-| Enquiries | Owners are helped by staff when they ask or do not answer. Brokers handle their own |
-| Approval | By hand for each broker and advert, and for each listing until the seller is verified |
-| Brokers | Allowed, never needed |
-| Plots | Live video and automatic checks. A personal visit only when a reviewer asks for one |
-| Phases | They change the places and the load, not the features |
-
-## 3. Sellers of one property
-
-Built: the order of sellers, the limits of a consent, brokerage, claims without a listing and what an owner can take down, which stays free when fees start. [08](08-screens.md) describes them. An owner without a phone or an email signs a letter, which a reviewer checks.
-
-## 4. Approval
-
-Built: the last check `approval`, confirmed deals, the mark of a verified seller, the usual waiting time from the last weeks, lists that staff can sort and limit to a city, and a rule of each state for the kinds of property that brokers may offer without a RERA number. [08](08-screens.md) describes them. The strict rule stays until the lawyer has answered ([questions](questions.md)).
-
-**Two people from the first day.** The code lets nobody open a state, bring in places, give a staff role or ban a person alone. Nobody decides about an own listing either. The client and one more trusted person are both made administrators before launch. With one person nothing can be published in Chhattisgarh.
-
-Approval by hand is the limit on growth. Each decision is timed, so that the client can see how many staff the next phase needs.
-
-## 5. Checking that a property is real
-
-Built: photos and a video made on the spot, the page of the reviewer with all of it, new photos on request, the owner's confirmation and the mark on a reported photo ([08](08-screens.md)). Left:
-
-- Plots inside a registered layout. Today only flats and shops can belong to a project, so a reviewer passes the plots of a registered colony one by one.
-- The certificate on the page about [fair design](legal/fair-design.md) needs a name, a date and the lawyer.
-- Photos from a GPS camera app as extra evidence. The position inside a photo can be edited, so they would never be enough alone.
-
-Comparison with satellite pictures was considered and dropped: old and missing data would flag too many honest sellers.
-
-## 6. Chat
-
-Built: messages that are held, the reasons, the review, and the language model, which is switched off ([08](08-screens.md)). Left:
-
-- The rules are tested on more than 500 labelled messages that were written for the test. Before launch they are tested on real messages of people who agreed to that, and the share of wrong holds is reported.
-- The language model is switched on only after the supplier's place of processing and time of keeping are checked and the privacy text names them. At the reported price of Claude Haiku 5.5 a million messages cost about $75.
-- Calls are not listened to, so numbers can be said there, and people who meet at a visit can exchange them. No software prevents that.
-
-## 7. Listing fees
-
-Built and switched off: the price table, the first day with its notice, places that pass from one listing to another, one day of renewal for all places of a seller, reminders, the call list, hiding after three days, refunds, a whole society from one file with one paper, and the adapter for Razorpay ([08](08-screens.md), [20](20-data-suppliers.md)). The prices of the plan (₹199 for the first listing, down to ₹100 from the 51st, ₹100 more for a sponsored one) are what the form for a new price suggests. What is left:
-
-- **Automatic payment.** Today a seller pays by hand and is reminded. UPI AutoPay needs a contract. Recurring payments reportedly need [notice 24 hours before each debit](https://paymentsecuritypros.com/rbi-e-mandate-framework-2026/) and allow up to ₹15,000 without a PIN. The seller agrees to a highest sum. When more places would go above it, the seller agrees again. A hidden listing and one whose availability was not confirmed are never debited.
-- **Before the first day:** GST is added only when the tax number is set. Services reportedly need registration [above ₹20 lakh of turnover a year](https://razorpay.com/learn/gst-registration-limits/). An accountant confirms this and the rate. A lawyer reads the new terms.
-
-## 8. Sponsored places
-
-Built: at most three labelled places above the results, sponsored ones first and then those that an administrator suggested, with a limit of 15 of one kind in a city, so that each shows on at least one search in five. The ranking policy and the terms are changed. Each seller sees how often the listing stood above, and is told before paying that the property page keeps its order. Nothing is left except the size of the limit: it counts sellers, not searches, and is set again once there are figures.
-
-## 9. Local adverts
-
-Built and switched off: the business with its category, approval by an administrator, adverts with a picture, the choice of what a click opens, areas with a radius around a named place or a point on the map, billing by view and click, the adverts on search, property and locality pages, one on the home page that can be closed, a click that opens a WhatsApp chat, a request to check the count of a day, and the page of services. The screens are in [08](08-screens.md). An advert can carry a short video too, which a reviewer sees first and which plays only when it is pressed. Nothing is left here.
-
-**Not accepted.** Anyone who offers property or finds buyers: they list and pay as sellers. Also lawyers, whose professional rules restrict advertising (the lawyer confirms this), loans without proof of a licence, alcohol, tobacco, gambling and medicine. The free list of lawyers and surveyors stays as it is and cannot be bought.
-
-## 10. Places and distance search
-
-Built: areas learned from typed names, the city of the buyer, search near a point and "near me", results that lack one typed word under their own heading, and choosing a place by steps, from the state down ([04](04-architecture.md)). What is left:
-
-1. **Official places.** Import states, districts, tehsils, villages and wards with codes from the [Local Government Directory](https://www.data.gov.in/catalog/local-government-directory-lgd). The import with a trial run, approval and way back exists. The 25 places of today were typed by hand and have provisional codes. The towns of the assembly seats stand in for the rest (`apps/server/places`). Their positions come from Wikipedia and are approximate.
-2. **Boundaries** where one is available, instead of a centre and a radius. Open map boundaries are under the ODbL, which asks for attribution and can require sharing of a derived database. Keep that data in its own tables.
-3. **Google Maps** is the second choice, because it costs money. The map and the search for a place that our listings do not know ("near" and a name) are built and switched off ([20](20-data-suppliers.md)). They were tried only with a stand-in, because there is no key.
-
-### Hexagons
-
-H3 is used for grouping, not for exact distance.
-
-| Use | Cell size, average edge |
-| --- | --- |
-| Adverts and demand in a city | 8, about 0.5 km |
-| Adverts with a large radius | 7, about 1.4 km |
-| Prices and counts of a region on the map | 5 to 7 |
-
-Cells are computed in the server with `h3-js` and saved as plain numbers. The database that `pnpm dev` starts has no extra extensions, so this keeps the simple start. An advert's area is saved as a set of cells, which makes "which adverts cover this pin" one index lookup. The exact distance is then checked with the present code.
-
-A hidden pin is never turned into a cell that others can see. The centre of its learned area is used, or the centre of the town or village when the area has fewer than three listings, because the centre of one or two pins would give the pin away.
-
-### Proof of scale
-
-Load all places of Chhattisgarh and one million test properties, and two million before the India phase, then repeat the measurements of [18](18-speed.md). Targets: 95% of searches within 500 ms and of place suggestions within 100 ms.
-
-## 11. Reports, feedback and error pages
-
-Built: reports on every photo, listing, message, seller, review and local business, feedback with a staff list, the error pages with maintenance, and empty results that name the filter to loosen. Left: a picture with feedback, once visitors ask for it. It would need the malware scan and a deletion rule for people without an account.
-
-Many reports from linked accounts never remove a listing by themselves.
-
-## 12. Features of the large portals
-
-| Feature | State |
-| --- | --- |
-| Buy, rent, commercial, projects, map, filters, alerts, compare, price trends, calculators, reviews of places | Built |
-| Owner, broker and builder accounts, bulk import, lead list | Built |
-| PG and co-living, a call back for owners, customer care | Built |
-| Local services, sponsored places, fee for each listing | Built, switched off until there is a payment company |
+| Automatic payment of listing fees | Sellers pay by hand today and are reminded. UPI AutoPay needs a contract, reportedly [notice 24 hours before each debit](https://paymentsecuritypros.com/rbi-e-mandate-framework-2026/), and no PIN up to ₹15,000. The seller agrees to a highest sum, and again when more places would exceed it. A hidden listing, or one whose availability was not confirmed, is never debited |
+| Plots inside a registered layout | Only flats and shops can belong to a project today, so a reviewer passes the plots of a registered colony one by one |
+| Official places | Import states, districts, tehsils, villages and wards from the [Local Government Directory](https://www.data.gov.in/catalog/local-government-directory-lgd). The import is ready, the data is not. The 25 places of Raipur and the towns of the assembly seats have provisional codes and approximate positions. Every use of a locality then moves to an official place |
+| Boundaries of places | In place of a centre and a radius, where one is available. Open map boundaries are under the ODbL, which asks for attribution and can require sharing of a derived database, so they stay in their own tables |
+| Menu links for "available now" and for projects by state | Once enough listings fill them |
+| A picture with feedback | Once visitors ask for it. It needs the malware scan and a deletion rule for people without an account |
 | Home loan enquiries, rent agreement, property management | Later, each with a partner |
-| Selling one enquiry to many brokers, repeated sales calls | Never |
 
-### Navigation
+## 2. To try
 
-Built: the menus of [08](08-screens.md), in the structure of 99acres and MagicBricks as read on 30 December 2026, the bar at the bottom of a phone, the city, which is chosen once and kept, and budgets from the prices of that city. Left:
+Each trial has its own branch from the newest `main` and answers one question. The same measurement runs before and after, three times, on the same machine and data, and the middle value counts. It is merged only when the expected value is met, all tests pass and no feature is missing. The result goes into [18](18-speed.md), also when it failed.
 
-1. Menu links for available now and projects by state, once enough listings fill them.
-
-[99acres forbids automated collection](https://www.99acres.com/info/terms-and-conditions) without written permission, so no listing, photo or contact is copied.
-
-## 13. Speed and technology
-
-The present stack stays: Astro, React, Node.js and PostgreSQL. Nothing that is built today may be lost for speed. In the project's own test 95% of property pages took up to 38 ms and searches in a place up to 84 ms, with a million properties. Another language would not make the database or the visitor's connection faster.
-
-The work is in the browser:
-
-1. **Less JavaScript in forms.** Public pages send under 10 kB. Sign-in sends 89 and the listing form 108, of which about 65 is React. Preact was tried and refused ([18-speed.md](18-speed.md)), so what is left is to load the rarer steps of a form later, and the words of errors only when one is shown. Target: under 85 kB (start).
-2. **Photos from India.** They are WebP in three sizes already. What is missing is a content network. A free Cloudflare plan is not taken for granted: [one test on Airtel](https://deepakness.com/blog/cloudflare-india-routing/) was served from France, with 133 ms against 36 ms. Cloudflare and Bunny are both measured on Jio, Airtel and BSNL before the choice.
-3. The largest part of a page appears within 2.5 s on a mid-range phone, checked on each change.
-
-On the server:
-
-1. The monthly figures and the trust report slowed pages to about 0.4 s while they ran. They run between one and five at night now. Smaller parts or a copy of the database come only if that is not enough on the real server.
-2. The answers for public pages are kept for five minutes and dropped when a listing changes. This is built. The page itself is still put together for each visitor. A trial shows whether keeping the whole page helps.
-3. Reads by a fixed key use named prepared statements. One [test with Fastify](https://dev.to/rudratosh/fastapi-vs-nodejs-vs-bun-one-postgresql-setting-was-worth-up-to-31-no-runtime-changed-4b1h) gained 10%. Searches keep a plan of their own each time, because their filters differ too much.
-
-**Other languages, looked at on 30 December 2026.**
-
-| Choice | Finding |
-| --- | --- |
-| Blood | Public since 22 December 2026. Its [own page](https://github.com/anomalyco/blood) says early pre-alpha, no compatibility before 1.0, and cryptography not to be used in production. Windows is experimental. Not for this site now; looked at again after 1.0 and a security audit |
-| Go or Rust | Faster at computing, but in one [small test with PostgreSQL](https://github.com/tappe9/simple-api-benchmark) the mean was 1.8 and 2.2 ms against 3.1 ms for Fastify. A visitor does not notice 1 ms. The server is about 42,000 lines that would be written and tested again |
-| Bun | Faster than Node.js in some tests and slower in others. It runs mostly the same code, so it can be tried in the load test without a rewrite. We found nothing on whether the job queue, pg-boss, works with it |
-
-One part is moved to Go or Rust only when a measurement shows that the processor, not the database, holds it back. The parts that compute most, pictures and video, already use native programs.
-
-### Less storage
-
-Built today: the uploaded original is deleted once the smaller copies are made. A video is kept in 720p and 480p with a limit on its data rate. Ninety days after a sale or a removal the photos and videos go, except one small photo. The video that proves the place goes after 90 days too. After a letting the photos stay for a year, because the home is often listed again.
-
-1. The largest photo size becomes AVIF, reported at [about 20% smaller than WebP](https://imgcruncher.com/blog/avif-vs-webp-2026), and the two small sizes stay WebP. Nothing is stored twice: the few browsers without AVIF show the middle size. Quality and time are tried on real photos first.
-2. The limits on photos, videos, 360 views and 3D models stay as they are today ([08](08-screens.md)). An earlier idea of 20 photos and one short video would have taken features away. Storage for each account is limited already.
-3. Database: large tables that only grow, such as messages and advert views, are split by month, as the audit records are today. Single advert views already become daily totals and are deleted after two days.
-
-The rules on keeping data in the documents and the law come before these periods.
-
-### Accounts and traffic at a large size
-
-| Subject | Today | Still to do |
+| Trial | Expected (start) | When |
 | --- | --- | --- |
-| Accounts | Sessions that can be ended, passkeys for staff, offices with members and invitations, a list of own sessions that ends one or all others, row rules in the database | Nothing |
-| Sudden traffic | Limits on requests, kept in PostgreSQL | Ready pages from the content network, so most visitors never reach the server. The limits move to memory if the load test shows that they slow the database |
-| Many connections | PgBouncer settings, copies for reading, 20,000 live connections on one process with 95% of events within 2.8 ms ([18](18-speed.md)) | The same over a real network |
-| Failure | Backups, alarm rules, return to the former version | A standby database from the Chhattisgarh phase. On one server a fault stops the site, so no uptime is promised before that. Then the goal is 99.9% a month (start) |
-| Security | Papers and pictures scanned, supplier secrets kept from the website, no known serious flaw in a package | A test by an outside company before fees are switched on. `minimatch` (moderate, [GHSA-p9q2-3w37-w9wr](https://github.com/advisories/GHSA-p9q2-3w37-w9wr)) goes to 11.0.25 after 2 January 2027, when it is seven days old: only our own patterns reach it |
+| Largest photo size as AVIF, on 50 real photos. Browsers without it show the middle size | At least 15% smaller, no visible difference, a new photo ready within 120 s | With real photos |
+| Lighter forms: load the rarer steps, and the words of errors, only when needed | Sign-in and the listing form under 85 kB of JavaScript. They send 97 and 109 | Any time |
+| Language model for chat, on 500 labelled messages | Finds 90% of evasion, holds at most 2% of honest messages | With a key |
+| Content network: Cloudflare and Bunny on Jio, Airtel and BSNL. [One test](https://deepakness.com/blog/cloudflare-india-routing/) of the free Cloudflare plan on Airtel was served from France | A photo starts within 100 ms in 75% of tries. The cheaper one is taken | Before launch |
+| Bun in place of Node.js | 25% more requests a second, the job queue works, memory does not grow in three days | Only if the processor is the limit |
 
-## 14. Rules that apply
+## 3. Before launch
 
-This is a list for the lawyer, not legal advice.
+1. **Load test on a real server**, with the figures of [18](18-speed.md) that are still open: twice the peak for an hour, a jump to ten times, live connections over a real network.
+2. **Security test** by an outside company, before fees are switched on.
+3. **Backup** restored on another machine, with the time it takes written down. Again every three months (start).
+4. **Chat rules** tried on real messages of people who agreed to that. So far they were tried on 500 messages written for the test.
+5. **Usability test** as described in [08](08-screens.md#16-usability-test).
+6. **Two administrators**, each with a passkey on two devices. With one person nothing can be published.
+7. **First listings.** 200 real ones in Raipur (start) before the site is advertised, from owners, builders and brokers whom the client's staff approach. Nothing is copied from other portals.
+8. **Alarms.** Choose between a Grafana of our own and the free Grafana Cloud, reportedly [10,000 series kept for 14 days](https://monitoringcost.com/grafana-cloud-pricing). Only counts are sent there. Choose the outside watcher that calls when the site is silent.
+9. **Limit of sponsored places** set again from real figures. Today it counts sellers in a city, not searches.
+10. **`minimatch`** goes to 11.0.25 after 2 January 2027, when it is seven days old ([GHSA-p9q2-3w37-w9wr](https://github.com/advisories/GHSA-p9q2-3w37-w9wr), moderate). Only our own patterns reach it.
 
-- **RERA.** The definition of an agent includes introducing buyers and sellers [through any medium](https://ksandk.com/newsletter/maharashtra-real-estate-and-maharera-order/) for a fee. The business registers before the first project is shown for a fee, unless a lawyer says that it need not. Cases and sources are in [legal-lessons](legal-lessons.md).
-- **Online trade.** The [E-Commerce Rules of 2020](https://www.khaitanco.com/sites/default/files/2026-03/Consumer%20Protection%20(E-Commerce)%20Rules,%202020.pdf) reportedly ask for a named grievance officer, a contact person living in India, complaints acknowledged in 48 hours and settled in one month, the legal name and address of the business on the site, details of the seller, and an explanation of the ranking. We found no exception for small companies. How much of an owner's name and address must be shown is a question for the lawyer, because contacts are never shared.
-- **Dark patterns.** No nagging, hidden adverts, hidden charges or difficult cancelling. A yearly check by the business itself, with a public statement, is reportedly required from 1 January 2027.
-- **Terms and privacy text.** They must cover message checks, held messages, bans and appeals, the meaning of the badge, the seller's duty to mark a sale, automatic renewal, refunds and advert budgets. The terms and the site call the service free today and promise 30 days' notice of any charge (the number is a draft).
-- **Personal data.** Main duties reportedly start on 13 May 2027. Checking messages needs a clear notice, and possibly consent.
-- **Farmland, tribal land and stamp duty.** The state's rules in the code are not reviewed yet.
+## 4. Growing from Raipur to India
 
-## 15. Hosting
-
-**Prototype.** On the developer's computer with `pnpm dev`. It costs nothing. The development mode shows sign-in codes on the page and has known staff numbers, so it is never put on the open internet as it is.
-
-**Launch.** One virtual server in India with 8 GB of memory runs everything: website, API, worker, PostgreSQL and the malware scanner. This size is an estimate, to be confirmed by the load test. Shared web hosting cannot run it.
-
-| Choice | Reported cost each month | Remark |
-| --- | --- | --- |
-| Hostinger KVM 2, 8 GB | ₹779 at first, ₹1,199 on renewal, before tax | Chosen. The first price needs two years paid ahead. Confirm the Indian data centre before paying |
-| AWS Lightsail Mumbai, 8 GB | $44, about ₹4,930 with tax | Same work, about three times the price |
-| AWS Lambda with a small managed database | About $20 to $100, without live connections or the worker | Needs a rewrite of chat, calls and the worker |
-
-Lambda itself is almost free at a small size. The database, the network parts around it and the live connections are not, and this site holds connections open for chat and has a worker that never stops.
-
-**Keeping it low.** Photos and encrypted backups go to an S3-compatible store with a free allowance, such as Cloudflare R2, reported at 10 GB free and no charge for traffic. Its place of storage must be checked first. Videos are the largest cost: only smaller copies are kept, and each account has a limit. Codes cost money each time, so people stay signed in on their own device and are offered a passkey after the first code. At the renewal price with tax, about eight paid listings pay for the server.
-
-### Working at the size of India
-
-The measure is 99acres, which reportedly had [1.49 million listings](https://www.medianama.com/2026/10/223-info-edge-q2-results-profit-rises-87-percent/) in the whole country in autumn 2026, and about 2,650 for sale in Raipur earlier that year. We build for 2 million live listings. The project was measured with 1 million properties on one laptop, so the design is near the goal, but real servers and visitors are still to be tried.
+The features stay the same. Places and load change. The goal is two million live listings. 99acres reportedly had [1.49 million](https://www.medianama.com/2026/10/223-info-edge-q2-results-profit-rises-87-percent/) in autumn 2026.
 
 | Part | Raipur | Chhattisgarh | India |
 | --- | --- | --- | --- |
-| Website and API | One server | Two servers | Several copies in managed Kubernetes, more at busy hours |
-| Worker | Same server | Own server | Media, notices and calculations apart, each with its own number of copies |
+| Website and API | One server | Two servers | Several copies in managed Kubernetes |
+| Worker | Same server | Own server | Media, notices and calculations apart |
 | Database | Same server | Own server with a standby | Managed PostgreSQL with a standby and copies for reading |
 | Files | Object store with a content network | The same | The same |
-| Live chat | Events through PostgreSQL | The same. 20,000 connections on one process were tried | The same, and a message broker only if a measurement asks for it |
-| Search | PostgreSQL | The same | The same, and a search engine only if measurements ask for it |
-| Approval | Everything by hand | Everything by hand | By hand for sellers without the badge, plots and flags. Samples for verified sellers |
+| Search and live chat | PostgreSQL | The same | The same. A search engine or message broker only if a measurement asks for it |
+| Approval | By hand | By hand | By hand for sellers without the mark, plots and flags. Samples for the others |
 
-**Containers and Kubernetes.** Built: two images and a file that starts the whole site on one machine ([deploy/containers](../deploy/containers/README.md)). They were tried on a laptop, not on a server. The same images run later in Kubernetes, which starts when more than three application servers are needed. Before that it takes memory and care and gives nothing. A managed one costs about [$84 to $180 a month](https://hostingx.solutions/articles/cheapest-managed-kubernetes) for a small start, against ₹1,199 for the first server. The database stays outside the cluster.
-
-**Watching it.** Built: the figures of the program, 36 alarm rules, and four Grafana boards (visitors and speed, database, waiting work, business) in [deploy/grafana](../deploy/grafana). They start beside the site with `--profile watch`. Left: choose between a Grafana of our own and the free Grafana Cloud, which reportedly takes [10,000 series and keeps 14 days](https://monitoringcost.com/grafana-cloud-pricing). Only counts are sent there. Logs can hold personal data and stay on our server.
-
-A new state opens only when the load test for its expected size has passed, its rules are reviewed, and approvals are done within one day.
-
-### Sign-in codes
-
-Built: a code goes by WhatsApp first and by SMS when that fails or 30 seconds pass, both under the same limits. Mobile numbers from abroad work by WhatsApp only. It is switched off until Meta approves a WhatsApp Business account and the template ([20](20-data-suppliers.md)). A WhatsApp code reportedly costs [₹0.115](https://quickauth.in/blog/otp-cost-india) before tax, against ₹0.11 to ₹0.25 by SMS. When Meta tells us that a number has no WhatsApp, the SMS goes at once.
-
-### Before launch, besides the program
-
-| Subject | What is needed |
-| --- | --- |
-| First listings | An empty site brings no buyers. Aim for 200 real listings in Raipur (start) before it is advertised, from owners, builders and brokers whom the client's staff approach. Staff may enter a listing for an owner who agrees. Nothing is copied from other portals |
-| Staff | The client does approvals and complaints at first, and his staff take over later, each with an own account and role. Working hours are shown, and the site promises only what they allow. Two administrators are needed from the first day (section 4), so the client names one trusted person before launch. Each has a passkey on two devices, or one lost phone stops all staff work |
-| Backups | A backup is restored on another machine before launch and every three months (start), and the time it takes is written down |
-| Checks by hand | No company for identity checks is connected, so staff look at every identity card. The first listing of an owner means three decisions: identity, ownership paper and approval. The time is measured in the prototype |
-| Accounts | Domain, email that reaches inboxes, WhatsApp Business, SMS sender, Google Maps, payment company and hosting, all in the name of the client's business. Several need its registration papers and take time, so they are started early |
-
-## 16. Order of work
-
-Each step ends with tests, and the site runs after every step.
-
-**Keeping what works.** All tests run before the first change, to know the starting point. Each speed change is made alone, measured, and kept only if all tests still pass and it is faster. It has its own commit, so it can be taken back alone. Changes to the database add first and remove later. New behaviour that can fail, such as fees or the language model, has a switch.
-
-1. Official places down to town and village, areas learned from listings, spelling rules, the buyer's city, order of matching, cells, search near me, the note and search by distance with Google Maps.
-2. Sellers, approval, confirmed deals, PG, customer care: built. What is left stands in sections 3 and 4.
-3. Message checks: built, except for the test on real messages (section 6).
-4. Capture on the spot, review page, false photo flow: built.
-5. Advertisers and local adverts: built. What is left stands in section 9.
-6. Listing fees, prices for many listings, reminders, sponsored places, payment company: built and switched off. What is left stands in sections 7 and 8.
-7. Navigation, error pages, feedback: built. Less JavaScript in forms stands in section 13.
-8. WhatsApp codes, containers and Grafana boards: built. What is left is a load test on a real server, a security test by an outside company, the prototype, then launch.
-
-## 17. Migrations and trials
-
-### Must be done
-
-These are needed for the plan and are not in question. Each is built in the step named, with numbered SQL files where the database changes. New columns and tables come first, old ones go only after the new code has run without fault. Each is tried on a copy with data, with a way back.
-
-| ID | Migration | Step |
-| --- | --- | --- |
-| M-1 | Places: official states, districts, tehsils, villages and wards, with the 25 Raipur places kept | 1 |
-| M-2 | Areas learned from listings, corrected sound keys worked out again for all names, H3 cells for all pins | 1 |
-| M-12 | Every use of a locality moved to an official place and an optional learned area, by the table in section 10 | 1 |
-
-### Trials, each in its own branch
-
-A trial answers one question. One bullet is one branch, started from the newest `main`, and nothing else is changed in it.
-
-1. Before the first trial, all tests run on `main`, and the page sizes and times are written down as the starting point.
-2. The same measurement runs on the branch, on the same machine with the same data, three times. The middle value counts.
-3. The branch is merged only if the expectation is met, all tests, lint, type check and build pass, and no feature is missing. Otherwise it is closed.
-4. The result goes into [18](18-speed.md), also when the trial failed. After a merge the next trial measures its starting point again.
-
-**When its step comes**
-
-- `trial/avif`: largest photo size as AVIF, on 50 real photos. Expected: at least 15% smaller, no difference seen side by side, and a new photo is still ready within the target of 120 s.
-- `trial/message-model`: the language model for chat, on 500 labelled messages. Expected: it finds at least 90% of evasion and holds at most 2% of honest messages.
-
-**Before launch**
-
-- `trial/content-network`: Cloudflare and Bunny from phones on Jio, Airtel and BSNL. Expected: a photo starts within 100 ms for 75% of tries. The cheaper one that meets this is taken.
-
-**Only if needed**
-
-- `trial/bun`: only if the processor is the limit in the load test. Expected: at least 25% more requests a second, the job queue works, and memory does not grow in three days.
-
-The expected values are first guesses (start). They are set before a trial begins and are not changed after its result is known. A trial that deletes data runs only on a copy.
-
-## 18. Still open
-
-1. The test keys of Razorpay, then its quote against another company.
-2. The name of the site. "Naksha" stays for the prototype. The central government runs a land survey of cities called [NAKSHA](https://naksha.dolr.gov.in/NakshaPortal/), with an [app of the same name](https://play.google.com/store/apps/details?id=com.dolr.naksha), so people could take the site for an official one. Another name is advised before the domain is bought. The trademark register has not been searched.
-3. The lawyer's answers to section 14, and the accountant's on GST.
-4. The real name of the grievance officer. The administrators are Yash and Swastik.
+- Kubernetes starts when more than three application servers are needed. A small managed one reportedly costs [$84 to $180 a month](https://hostingx.solutions/articles/cheapest-managed-kubernetes). The database stays outside it.
+- On one server a fault stops the site, so no uptime is promised before the Chhattisgarh phase.
+- Messages stay in one table: splitting them by month made reading slower ([18](18-speed.md)).
+- A new state opens only when the load test for its size has passed, a lawyer has reviewed its rules, and approvals are done within one day.

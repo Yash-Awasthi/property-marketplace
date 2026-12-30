@@ -1,6 +1,6 @@
 # Interface between website and server
 
-Status: draft 3, 30 December 2026. The list in section 2 is compared with the code in `apps/server/src/modules` by `node scripts/check-docs.mjs`. Every request is checked there with a schema.
+The list in section 2 is compared with the code in `apps/server/src/modules` by `node scripts/check-docs.mjs`. Every request is checked there with a schema.
 
 ## 1. General rules
 

@@ -8,7 +8,7 @@ Scripts that show whether the service keeps its targets when it is full. They ne
 | `run.ts` | Mixed use at a chosen rate, with the times of each request against the targets |
 | `public.ts`, `search.ts`, `chat.ts`, `upload.ts` | What one visit does. `run.ts` mixes them |
 | `live.ts` | Thousands of live connections to one server process |
-| `show.ts` | Opens a filled database with the website, to look at or to show |
+| `show.ts` | Opens a filled database with the website, to look at. To show the site to people use `pnpm demo` |
 
 ## On one computer
 

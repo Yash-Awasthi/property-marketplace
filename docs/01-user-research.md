@@ -1,6 +1,6 @@
 # User research: property marketplaces
 
-Status: draft 1, 24 December 2026. Market assumed: India. Scope: homes, buildings and land.
+Desk research of December 2026. Market: India. Scope: homes, buildings and land.
 
 ## 1. How to read this
 
@@ -131,8 +131,6 @@ On duplicates: Idealista in Spain reportedly groups adverts for one home, while 
 - CBRE India: research on office, retail and industrial space. We found no public listing prices.
 - Square Yards: projects and developers, a rate heatmap, asking against registered prices, valuation and rent documents. It sells its own brokerage, loans and interiors next to the results.
 - UP RERA portal: the official register of promoters, projects and agents, complaint status, judgments and collection accounts. Search needs a captcha, progress reports are declared by the promoter and there is no download.
-
-The list of sources, and how far each was read, is kept with the plans outside the repository.
 
 ## 11. Still unknown
 

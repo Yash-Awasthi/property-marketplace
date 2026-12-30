@@ -8,7 +8,9 @@ import { startLocal } from "./local-postgres.ts";
 
 /** Starts the database, API, worker and website together. Everything is kept in the .data folder. */
 const root = fileURLToPath(new URL("../../../", import.meta.url));
-const data = resolve(process.env.DATA_DIR ?? join(root, ".data"));
+// A copy with a full market, to show to people. It has a folder of its own.
+const show = process.argv.includes("--show");
+const data = resolve(process.env.DATA_DIR ?? join(root, show ? ".data/demo" : ".data"));
 const [dbPort, apiPort, webPort] = (process.env.PORTS ?? "55432,4320,4310").split(",").map(Number) as [
   number,
   number,
@@ -21,6 +23,7 @@ process.env.NODE_ENV ||= "development";
 // Read only now, because it loads the settings.
 const { addDemo } = await import("./demo.ts");
 const { addActivity } = await import("./demo-activity.ts");
+const { addMarket, freshen } = await import("./demo-market.ts");
 // Only a named test copy may be thrown away.
 if (process.env.DATA_DIR && process.argv.includes("--fresh")) await rm(data, { recursive: true, force: true });
 await mkdir(data, { recursive: true });
@@ -29,6 +32,7 @@ const { server, ownerUrl, apiUrl, workerUrl, applied } = await startLocal(join(d
 console.log(`Database ready on port ${dbPort}. New migrations: ${applied.join(", ") || "none"}.`);
 const files = join(data, "files");
 if (!process.argv.includes("--empty")) await addDemo(ownerUrl, files);
+if (show) await freshen(ownerUrl);
 
 const keyFile = join(data, "push-keys.json");
 if (!existsSync(keyFile)) await writeFile(keyFile, JSON.stringify(webpush.generateVAPIDKeys()));
@@ -84,7 +88,7 @@ start(
 
 // The browser tests, which name a folder of their own, begin with nobody having done anything.
 if (!process.env.DATA_DIR && !process.argv.includes("--empty")) {
-  void addActivity(ownerUrl, env.API_URL, env.SITE_URL);
+  void addActivity(ownerUrl, env.API_URL, env.SITE_URL).then(() => (show ? addMarket(ownerUrl, files) : undefined));
 }
 
 process.on("SIGINT", () => stop());

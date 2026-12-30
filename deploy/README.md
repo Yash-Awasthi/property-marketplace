@@ -29,7 +29,7 @@ The database owner's address is only in `owner.env`, in the backup service, in t
 
 ## The user of the backup
 
-The backup and the migrations run as `marketplace-backup`, because a program can read the settings of every other program of the same user. It shares the group `marketplace`, so each reads and removes files that the other made. On a server that ran the backup as `marketplace` before, stop the services first and start them again afterwards:
+The backup and the migrations run as `marketplace-backup`, because a program can read the settings of every other program of the same user. It shares the group `marketplace`, so each reads and removes files that the other made:
 
 ```sh
 sudo useradd --system --gid marketplace --no-create-home --shell /usr/sbin/nologin marketplace-backup

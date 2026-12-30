@@ -1,6 +1,6 @@
 # Requirements: accounts, search, conversations, trust and staff
 
-Status: draft 1, 24 December 2026. Completes [03-requirements.md](03-requirements.md), which covers property, offers, location, media and rent. Numbers marked (start) are settings to tune in the pilot.
+Completes [03-requirements.md](03-requirements.md), which covers property, offers, location, media and rent. Numbers marked (start) are settings to tune in the pilot.
 
 ## 1. Accounts and consent
 

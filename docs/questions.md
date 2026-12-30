@@ -1,42 +1,40 @@
-# Questions
+# Open questions
 
-Answered by the owner on 30 December 2026, with what the code does now. What still needs somebody outside is in the second part.
+Only what is still unanswered. Decisions already made are in [03](03-requirements.md#decisions). When a point here is settled, delete it and write the answer where it belongs.
 
-## Answered
+## Client
 
-| Question | Answer | In the code |
-| --- | --- | --- |
-| Payment company | Razorpay for now | The adapter is built. It waits for test keys |
-| Email and phone of customer care | Placeholders for now | A developer's copy shows a sample address and number. The real site shows none until `CARE_EMAIL` and `CARE_PHONE` are set |
-| Google Maps | Second choice, because it costs money. Never the main one | Mappls is the main map. Google, and its search for unknown places, are switched off |
-| Official list of places | The client provides data for it later. Until then the assembly seats stand in | `apps/server/places/chhattisgarh-seats.csv`: 19 districts and 72 towns, loaded on a developer's copy, ready for the import on a real one |
-| Language model for chat | Yes, for chat only | Built and switched off. It needs a key |
-| WhatsApp, SMS and email | The client arranges them | All three are built |
-| PG for women or for men | Yes | The filter is on |
-| PG run by an operator with a lease | Yes | A lease that allows a PG is enough |
-| Checks of land | A visit is costly, so none as a rule | Every plot needs a live video call. A visit follows only when a reviewer asks for one |
-| GST | Always | It is added as soon as the tax number is set. Payments cannot be switched on without that number, because tax may not be charged without registration |
-| Administrators | Yash first, Swastik second | Sample names on a developer's copy. On a real server each is made with `manage admin` and an approval |
-| Grievance officer | Placeholder for now | A sample name on a developer's copy. The real site does not start without a real one |
-
-## Where the owner asked for the recommended way
-
-These follow the careful choice until a lawyer answers. Reasons and sources are in [legal-lessons](legal-lessons.md), section 5.
-
-| Question | Choice |
+| What is needed | Until then |
 | --- | --- |
-| Is a RERA number needed from brokers for ordinary resale? | Yes, from every broker |
+| Name of the site. "Naksha" is also the name of a [government land survey](https://naksha.dolr.gov.in/NakshaPortal/) and [its app](https://play.google.com/store/apps/details?id=com.dolr.naksha), so another one is advised. Search the trademark register before buying the domain | "Naksha" |
+| In whose name the accounts are opened and paid: domain, hosting, email, WhatsApp Business, SMS, maps, payment company. The client's business is advised. Several need its registration papers and take time | Nothing is opened |
+| Keys for Razorpay (test keys first), Mappls, WhatsApp, SMS and email | Each part is off. On a developer's copy the codes show on the page |
+| Key and monthly limit for the language model that reads chat. It reportedly costs about $75 for a million messages. Its place of processing must be checked, and the privacy text must name it | Fixed rules alone |
+| Real name of the grievance officer, who lives in India | The real site does not start |
+| Email and phone of customer care | The real site shows none |
+| Official list of places | The towns of the assembly seats |
+
+## Lawyer
+
+The careful choice holds until each is answered. Sources are in [legal lessons](legal-lessons.md).
+
+| Question | Careful choice |
+| --- | --- |
+| Must every broker have a RERA number, also for ordinary resale? | Yes |
 | Must the business register as an agent under RERA? | It registers with CG-RERA before the first project is shown for a fee |
-| Is a signed letter enough when an owner has no phone? | Yes, for six months, after a reviewer compared the letter, the identity card and the ownership paper |
+| Is a signed letter enough when an owner has no phone or email? | Yes, for six months, after a reviewer compared letter, identity card and ownership paper |
+| May a PG say that it is for women or for men? | Yes, the filter is on |
+| Yearly check for dark patterns: form, place and signature of the [certificate](legal/fair-design.md), reportedly due from 1 January 2027 | The page is a draft without a signature |
+| [E-Commerce Rules](https://www.khaitanco.com/sites/default/files/2026-03/Consumer%20Protection%20(E-Commerce)%20Rules,%202020.pdf): how much of an owner's name and address must buyers see, when contacts are never shared? | Name only |
+| May message checks run on a notice, or do they need consent? How long must data be kept? Main duties of the data protection law reportedly start on 13 May 2027 | A notice, and the periods of [09](09-privacy-security.md) |
+| Rules of Chhattisgarh for farmland buyers, tribal land, small farm plots inside city limits and stamp duty | Rules marked as not reviewed. Doubtful cases go to a reviewer |
+| May lawyers advertise on the site? | No |
+| Is the border on the map supplier's pictures correct? | Lists without a map |
+| Terms, privacy notice, complaints, ranking: the [drafts](legal/terms-of-use.md), in English and Hindi | Production does not show them and does not build |
 
-## Still open
+## Accountant
 
-| What | Who | Until then |
-| --- | --- | --- |
-| Name of the site | Owner | "Naksha", which is also the name of a government survey |
-| Keys for Razorpay (test), Mappls, WhatsApp, SMS and email | Client | Each part is off, and codes show on the page in development only |
-| Key and monthly limit for the language model. The reported price is about $75 for a million messages | Client | Fixed rules alone |
-| In whose name the accounts are opened and paid. The client's business is advised | Client | Nothing is opened |
-| Real name of the grievance officer, a person living in India | Client | The real site does not start |
-| The choices above, the PG filter, the terms and the privacy text | Lawyer | The careful choice |
-| Rate of GST and the day of registration | Accountant | 18% |
+| Question | Until then |
+| --- | --- |
+| Rate of GST, and the day of registration. Services reportedly need it [above ₹20 lakh of turnover a year](https://razorpay.com/learn/gst-registration-limits/) | 18%. Payments cannot be switched on without the tax number |
+| May the budget of an advert count as a price with tax? | Yes |

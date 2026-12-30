@@ -1,6 +1,6 @@
 # Technical architecture
 
-Describes the whole product as it runs in production. Section 17 says what is built today and what waits for hosting, a supplier or a lawyer. The same programs run on one machine for development. Implements [03-requirements.md](03-requirements.md). Prices are estimates of December 2026.
+The whole product as it is built to run in production. Nothing is hosted yet: section 16 says what waits for hosting, a supplier or a lawyer. The same programs run on one machine for development. Implements [03-requirements.md](03-requirements.md). Prices are estimates of December 2026.
 
 ## 1. Goals, in order
 
@@ -62,7 +62,7 @@ flowchart TB
 | Media worker | At least 1, grows with uploads | A huge file cannot hold up messages. It has its own process and limits on memory |
 | Call relay    | At least 2                     | Calls continue if one server fails                 |
 
-API and workers are built from one codebase with strict modules. They share one database, which keeps rules such as "one property, many sellers" exact. Tables are not partitioned until size makes it useful.
+API and workers are built from one codebase with strict modules. They share one database, which keeps rules such as "one property, many sellers" exact. The audit and the security log are split by month. Other tables stay whole.
 
 ## 3. Technology
 
@@ -84,12 +84,12 @@ API and workers are built from one codebase with strict modules. They share one 
 | Payments                       | Licensed payment company, hosted page                                                                   | Card details never touch our servers                                                                                                                 |
 | Files | One small file module. A folder on one machine, or any S3-compatible store with a public and a private bucket | Moves by copying files (`manage move-files`) |
 | Map | Mappls Web Maps or Google Maps, behind `apps/web/lib/map-supplier.ts` | Shows the official border. On with `MAP_SUPPLIER` and `MAP_KEY`; without them the pages show lists only |
-| Address search                 | Our own locality list first, then a paid provider when funded                                           | The public Nominatim service reportedly forbids search-as-you-type                                                                                   |
+| Address search | Our own places first. Google for an unknown name, switched off | The public Nominatim service reportedly forbids search-as-you-type |
 | 360, 3D models and 3D scans | Our own small WebGL 360 viewer, and model-viewer 4 for GLB models | Loaded only when opened |
-| Media processing | sharp for images and tesseract.js to find phone numbers in pictures, in the worker | Free, and separate from the site |
+| Media processing | sharp for images, FFmpeg for videos in 720p and 480p, and tesseract.js to find phone numbers in pictures, in the worker | Free, and separate from the site |
 | Malware scan | The worker asks our own ClamAV service. A file waits when it does not answer | Free |
-| Packaging | Node.js runs the source under systemd. No image to build. Development uses an embedded PostgreSQL | The same programs and settings everywhere |
-| Production hosting | Two application servers and two database servers in two zones of one Indian region, a copy in a second one. [deploy/servers](../deploy/servers/README.md) describes them. The supplier is not chosen | No feature depends on one supplier |
+| Packaging | Node.js runs the source under systemd, or in two container images ([deploy/containers](../deploy/containers/README.md)). Development uses an embedded PostgreSQL | The same programs and settings everywhere |
+| Production hosting | At launch one server in India with 8 GB. Later two application servers and two database servers in two zones of one Indian region, with a copy in a second one ([deploy/servers](../deploy/servers/README.md)) | No feature depends on one supplier |
 | Infrastructure | Plain files in `deploy/` and one release script | Can be read and tried by one person |
 | Tests | Vitest 5, run by Vite+, and Playwright 1.66 with accessibility checks | Unit, API, crash and browser tests |
 
@@ -107,7 +107,7 @@ Each outside service sits behind one small interface, with a free version for de
 | Identity check      | Manual staff review of a test document      | Licensed identity provider                    |
 | Address lookup | Locality list and map pin | The same list with official codes |
 | Calls | Direct connection between browsers, or our relay with passwords that last 10 minutes and are renewed during a call | A server to run the relay |
-| Video | MP4 and MOV as uploaded | The same, or smaller copies by FFmpeg or a video service |
+| Video | FFmpeg from npm | FFmpeg named in `VIDEO_CONVERTER` |
 | File storage | A folder | An S3-compatible store in India |
 | Payments            | The payment company's test mode             | Licensed payment company                      |
 | Masked calls | None | Licensed telephony provider |
@@ -123,9 +123,11 @@ Production refuses to start with a development key, password or inbox, or withou
 | PostGIS                                            | PostgreSQL's built-in shapes passed the overlap and map tests. Map code sits in one module, so PostGIS can be added if accuracy requires it                                                                                                                     |
 | Supplier-only cloud functions, queues or databases | They make moving away slow and costly                                                                                                                                                                                                                           |
 | Separate microservices                             | More failure points and more to run, with no benefit at this size                                                                                                                                                                                               |
-| Kubernetes                                         | Too much upkeep for this team size. The images for it are in `deploy/containers`, and it is planned for a later size in [the future plans](future-plans.md)                                                                                                                                                                                                                              |
+| Kubernetes now | It takes memory and care and gives nothing below about four application servers. The images are ready for it ([future plans](future-plans.md#4-growing-from-raipur-to-india)) |
 | MongoDB or another document database               | Duplicate prevention and offers depend on strict relations and constraints                                                                                                                                                                                      |
-| Go or Rust for everything                          | Faster in raw computing, but waiting on the database and network dominates here. Use either later for one measured bottleneck                                                                                                                                   |
+| Go or Rust for everything | Waiting on the database and network dominates here. In one [small test with PostgreSQL](https://github.com/tappe9/simple-api-benchmark) the mean was 1.8 and 2.2 ms against 3.1 ms for Fastify, which a visitor does not notice. Pictures and video already use native programs. Use either for one part when a measurement shows that the processor holds it back |
+| [Blood](https://github.com/anomalyco/blood) | Public since 22 December 2026, early pre-alpha by its own words, and its cryptography is not for production. Look again after 1.0 and a security audit |
+| Preact in place of React | Account pages stopped answering in the browser tests ([18-speed.md](18-speed.md)) |
 | Separate search engine                             | Measured, not assumed: PostgreSQL answered 95% of map and price searches within 19 ms, with 300,000 properties and 20 people searching at once on a laptop. A second store would add delay and mismatch. Revisit if text search or national scale misses 500 ms |
 
 ## 4. Data storage
@@ -182,22 +184,6 @@ The server handles two more cases with help from the database: a version number 
 
 Village, tehsil and district are stored as official codes, not typed text. Text cleaning alone is unsafe in Hindi: removing symbols can also remove vowel signs and make two different villages look the same. Typed spellings are kept as aliases for search.
 
-### Test already run
-
-The duplicate and crash design was tried on PostgreSQL 18 in a temporary local container. Sixteen clients submitted offers for 9,000 plots in random order, using repeated plots and sellers. The database process was killed without warning during the load.
-
-| Check                                                      | Result                               |
-| ---------------------------------------------------------- | ------------------------------------ |
-| Writes confirmed to clients before the crash               | 80,443                               |
-| Confirmed writes lost                                      | 0                                    |
-| Properties and unique identities                           | 9,000 and 9,000                      |
-| Repeated open offers                                       | 0                                    |
-| Offers, price records and queued jobs                      | 79,595 each, so none were half-saved |
-| Restart time on the test machine                           | About 1 second                       |
-| Live offer without authority, property without coordinates | Both refused                         |
-
-This proves the transaction design, not production speed or a failure of the storage itself. Likely-match scoring was not part of it. Boundary overlap is covered by the schema tests in the data model.
-
 ## 5. How the main actions stay safe
 
 **Submitting a listing.** The browser saves a draft as the seller types. On submit, one transaction locks the identity key, finds or creates the property, saves the offer and price, and queues the checks. Either everything is saved or nothing is.
@@ -235,14 +221,14 @@ Backups count only when restored. A restore is tested every month, and the regio
 
 ## 7. Speed
 
-- Property pages are rendered on the server and made for each visit. The website keeps the answers it asks the API for five minutes, and a price or status change clears them at once.
+- Pages are rendered on the server. The website keeps the answers it asks the API for five minutes and a whole property page for ten seconds. A price or status change clears them at once.
 - Private pages and exact unit numbers are never cached publicly.
 - Maps, 360 views and 3D models load only when they are needed.
 - Images are resized and served as WebP, with space reserved so the page does not jump.
 - Colonies and sectors have no official list for India. The seller chooses a city or locality, sets the pin and types the name freely. Every five minutes `src/clock/areas.ts` makes an area of three sellers who use one name within 2 km of each other. Its middle and size come from the pins. The keys of a property are made with the nearest official place, so a new or joined area never changes them.
 - Search reads one prepared row for each public property (`search_row`), with indexes for place, map, price and words.
 - `load/run.ts` compares the times of a filled database with the targets. Page size is not checked by the build.
-- The load test ends with a sudden jump to ten times the usual visits.
+- The areas of adverts and the pins of listings are also kept as H3 cells, made in the server with `h3-js`, so "which adverts cover this pin" is one look in an index. The exact distance is checked afterwards. Cells group things and never stand for a distance. A hidden pin is never turned into a cell that others can see.
 
 The website does not resize images. Images are prepared by the workers, which removes work and one source of recent security flaws.
 
@@ -293,7 +279,7 @@ The website does not resize images. Images are prepared by the workers, which re
 - A visitor can share visit time, place and the other person's name with a trusted contact.
 - Visit pages show the emergency number 112 and basic safety advice.
 - Payment requests in a chat show a warning. Three upheld reports about messages restrict the account.
-- Chat checks for scams run on our own servers. Staff read a conversation only after a report or a legal order, and each access is logged.
+- Chat checks for scams run on our own servers. Staff read a conversation only after a report or a legal order, and messages that were kept back when the sender asks or several were. Each access is logged.
 - Users are told about the automated checks and can appeal decisions.
 - Accounts are for adults aged 18 or over.
 
@@ -373,15 +359,11 @@ Each module file holds the requests of one area. Rules used by several areas, su
 
 | Part            | Launch setup                                              | How it grows                                                        |
 | --------------- | --------------------------------------------------------- | ------------------------------------------------------------------- |
-| Programs | Two servers in two zones | More servers in the list of the edge |
-| Database        | Primary, synchronous standby and one read copy            | Larger machine, more read copies, then partition the biggest tables |
+| Programs | One server, then two in two zones | More servers in the list of the edge |
+| Database | On the same server. Then a primary with a synchronous standby | Larger machine, read copies |
 | Files | S3-compatible store behind a CDN | No change needed |
-| Calls           | Two servers                                               | More servers by region                                              |
+| Calls | One relay | More relays by region |
 | Recovery region | Backups, file copies and infrastructure code              | Running database copy, if the 4-hour target must be shorter         |
-
-### While there is no hosting
-
-All programs run on a developer's machine with one copy each. This builds and tests every feature. It cannot prove failover between zones, internet speed or full load, so those tests stay open until real hosting exists.
 
 ### Moving between providers
 
@@ -395,61 +377,51 @@ Rules that keep this easy: settings come only from the environment, no files are
 
 ## 14. Cost guide
 
-| Item                                                    | Cost                                                                                                                                                                                                           |
-| ------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Development now                                         | No hosting or licence cost                                                                                                                                                                                     |
-| Database, primary and standby                           | About $350 a month before storage for db.m7g.large in Mumbai, estimated from the [single-server rate](https://bminfotrade.com/blog/cloud-computing/aws-rds-pricing-2026-mysql-postgresql-and-sql-server-costs) |
-| Read copy                                               | About $175 a month more at the same size                                                                                                                                                                       |
-| Identity checks                                         | Very roughly ₹3 to ₹8 for Aadhaar and ₹2 to ₹5 for PAN, from third-party guides                                                                                                                                |
-| Containers, cache, CDN, firewall, calls, SMS, telephony | Not priced. Needs a traffic estimate and quotes                                                                                                                                                                |
+Prices as reported in December 2026, for one server that runs everything at launch. The load test confirms the size.
 
-Before real users join, money is also needed for legal review, SMS registration and an independent security test.
+| Choice | Each month | Remark |
+| --- | --- | --- |
+| Hostinger KVM 2, 8 GB | ₹779 at first, ₹1,199 on renewal, before tax | Chosen. The first price needs two years paid ahead. Confirm the Indian data centre before paying |
+| AWS Lightsail Mumbai, 8 GB | $44, about ₹4,930 with tax | The same work |
+| AWS Lambda with a small managed database | About $20 to $100 | Needs a rewrite of chat, calls and the worker, which hold connections open |
 
-## 15. Prove before building everything
+At the renewal price with tax, about eight paid listings pay for the server. Shared web hosting cannot run the site.
 
-| Question                                 | Test                                               | Pass                                     |
-| ---------------------------------------- | -------------------------------------------------- | ---------------------------------------- |
-| Which map finds local addresses?        | 200 real addresses with three providers            | Best result within 100 m on at least 85% |
-| Do browser calls work on local networks? | 50 calls across Jio, Airtel, Vi and home broadband | 95% connect, with clear audio            |
-| Is search fast enough?                   | 1 million generated properties                     | 95% within 500 ms                        |
-| Does likely-match find repeats?          | 500 labelled pairs, including Hindi and English    | 95% found, with under 5% false alarms    |
-| Do 360 views run on a cheap phone?       | Mid-range Android phone on a slow connection       | Opens within 5 seconds without crashing  |
+| Later or besides | Cost |
+| --- | --- |
+| Managed database, primary and standby | About $350 a month before storage for db.m7g.large in Mumbai, estimated from the [single-server rate](https://bminfotrade.com/blog/cloud-computing/aws-rds-pricing-2026-mysql-postgresql-and-sql-server-costs). A read copy about $175 more |
+| Photos and backups | An S3-compatible store, such as Cloudflare R2 with 10 GB free and no charge for traffic. Check its place of storage first |
+| Codes | [₹0.115](https://quickauth.in/blog/otp-cost-india) by WhatsApp before tax, ₹0.11 to ₹0.25 by SMS. People stay signed in and are offered a passkey |
+| Identity checks | Very roughly ₹3 to ₹8 for Aadhaar and ₹2 to ₹5 for PAN |
+| Legal review, SMS registration, security test | Needed before real users join. No quotes yet |
 
-## 16. Tests of the running programs
+## 15. Tests of the running programs
 
 The crash test in `apps/server/test/crash.test.ts` runs the real programs. While four writers send messages and one lists houses without a pause, it kills the API three times without warning, cuts every database connection three times, kills the worker and restarts the database. Every confirmed message exists once and in order, every house has one page, and every job finishes.
 
-[18-speed.md](18-speed.md) has the load measurements.
+[18-speed.md](18-speed.md) has the load measurements. These wait for a key, real phones or real listings:
 
-## 17. Built now and waiting
-
-| Part | Built now | Waits for |
+| Question | Test | Pass |
 | --- | --- | --- |
-| Codes by WhatsApp, SMS and email | Senders for WhatsApp Business, any SMTP server and any SMS web address, tried against stand-ins | An approved WhatsApp Business account with its template, a registered SMS sender with templates, and an email service |
-| Identity checks | Staff review of an encrypted paper. Full Aadhaar numbers are refused, masked cards are refused until the lawyer has answered | A licensed identity provider |
-| Calls | Voice and video directly between two browsers, recording by agreement | A server for the relay. Its passwords and settings are ready. Without it some networks fail, and each browser can learn the other's internet address |
-| Masked calls | The work around them is built and switched off. The adapter for a real supplier is not | A licensed telephony provider |
-| Payments | Fee for listings, sponsored places, local adverts, invoices, refunds and signed notices, switched off. The adapter for Razorpay is built and not yet tried with test keys | Razorpay test keys, then a contract and a decision to charge |
-| Files | A folder or an S3-compatible store, direct uploads that resume, encrypted papers | A store in India. The real service of a supplier was not tried yet |
-| Pictures and videos | Checks of type, size, malware, place data and text. Unsuitable content is taken back on a report | Nothing. A model can be added if the owner asks |
-| Video | MP4 and MOV as uploaded | FFmpeg for smaller copies |
-| 3D scans and HEIC | GLB models, 360 photos and video, and hosted tours. Scans and HEIC photos are taken | A viewer chosen by test, and a licensed HEIC reader |
-| Malware scan | Every upload is scanned first, tried against a stand-in scanner | A server with ClamAV |
-| Backup and restore | Encrypted nightly backup, and a restore that checks every row and file ([17-recovery.md](17-recovery.md)) | A place in a second region |
-| Servers | Files and scripts in `deploy/`, never run on a server | Hosting |
-| Registered prices | Built and switched off, tried against a stand-in | A licence for sums of registered sales |
-| RERA registers | Numbers are compared with a register when one is added. None is | A way in that the owner of a register allows |
-| Land records | Staff enter a record with its source and date | A provider whose terms allow it |
-| Village and ward codes | Import with a trial run, approval and way back. Places of the first city have provisional codes | The official list |
-| State rules | Rules of the first state, marked as not reviewed | A lawyer. A state opens only when two administrators agree |
-| Map | Mappls and Google behind one file, tried with a plain grid and a stand-in for Google only | A key, and pictures of the border |
-| Distances | Straight line, and labelled so | A routing service for travel distance |
-| Legal pages | English drafts, which production does not show | A lawyer's text in both languages |
-| Checks on every change | `pnpm check` and a workflow for each pull request and `main` | A decision to spend build minutes |
+| Which map finds local addresses? | 200 real addresses with three providers | Best result within 100 m on at least 85% |
+| Do browser calls work on local networks? | 50 calls across Jio, Airtel, Vi and home broadband | 95% connect, with clear audio |
+| Does likely-match find repeats? | 500 labelled pairs, in Hindi and English | 95% found, with under 5% false alarms |
+| Do 360 views run on a cheap phone? | Mid-range Android phone on a slow connection | Opens within 5 seconds without crashing |
 
-## 18. Decisions left until funding
+## 16. What waits for somebody outside
 
-1. Hosting provider and size.
-2. Identity, SMS and map providers, after quotes and a check of where they store data.
-3. A call relay on our own server or a hosted one, placed in India.
-4. Monthly spending limit.
+Everything named here is built up to the point where the outside part is missing.
+
+| Part | Waits for |
+| --- | --- |
+| Codes by WhatsApp, SMS and email | An approved WhatsApp Business account with its template, a registered SMS sender with templates, an email service |
+| Payments | Razorpay test keys, then a contract and the decision to charge |
+| Map | A key, and pictures of the border at each zoom level |
+| Language model for chat | A key, and a check of where the supplier works |
+| Identity checks by a company | A licensed identity provider. Until then staff look at each paper. Masked Aadhaar cards are refused until the lawyer has answered |
+| Calls | A server for the relay. Without it some networks fail, and each browser can learn the other's internet address |
+| Calls to ordinary phones | A licensed telephony provider and an adapter for it |
+| RERA registers, land records, registered prices, travel time | A licence or permission for each, and an adapter ([20](20-data-suppliers.md)) |
+| Village and ward codes | The official list |
+| State rules and legal pages | A lawyer. A state opens only when two administrators agree |
+| Servers, malware scan, backup in a second region | Hosting. The files in `deploy/` never ran on a server |

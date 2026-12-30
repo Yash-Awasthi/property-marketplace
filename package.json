@@ -8,6 +8,7 @@
   },
   "scripts": {
     "dev": "pnpm --filter server dev",
+    "demo": "pnpm build && pnpm --filter server demo",
     "build": "pnpm -r build",
     "typecheck": "pnpm -r typecheck",
     "lint": "vp lint && biome check .",
