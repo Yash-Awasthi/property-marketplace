@@ -241,15 +241,15 @@ function put(path, name, head, rows) {
     problems.push(`${path}: the list "${name}" differs from the code. Run node scripts/check-docs.mjs --write`);
 }
 
-put("docs/06-data-model.md", "tables", ["Table", "Kind", "What it holds"], tables());
-put("docs/07-api.md", "requests", ["Request", "Who", "Purpose"], requests());
-const SCREENS = "docs/08-screens.md";
+put("docs/engineering/data-model.md", "tables", ["Table", "Kind", "What it holds"], tables());
+put("docs/engineering/api.md", "requests", ["Request", "Who", "Purpose"], requests());
+const SCREENS = "docs/product/screens.md";
 put(SCREENS, "menus", ["Address", "Where", "Name and target"], menus());
 put(SCREENS, "pages", ["Address", "Who", "What it holds"], pages());
 put(SCREENS, "account", ["Address", "Tab", "What one can do there"], accountTabs());
 put(SCREENS, "staff", ["Page", "Who, besides an administrator", "What is done there"], staffPages());
-put(SCREENS, "checks", ["Check", "Until it passes", "What it asks, and who decides"], checks());
-put(SCREENS, "switches", ["Switch", "Start", "What it does"], switchList());
+put("docs/product/overview.md", "checks", ["Check", "Until it passes", "What it asks, and who decides"], checks());
+put("docs/operations/configuration.md", "switches", ["Switch", "Start", "What it does"], switchList());
 
 const policy = read("docs/legal/listing-ranking-policy.md");
 let last = -1;

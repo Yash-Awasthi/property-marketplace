@@ -1,109 +1,129 @@
-# Property marketplace
+<h1 align="center">Naksha</h1>
 
-A website to buy, sell and rent homes, buildings and land. It starts in one city and expands across India. Each real property has one page that shows all of its approved sellers.
+<p align="center">
+  <strong>Every property once. All its sellers together.</strong><br />
+  A marketplace for homes, buildings and land in India, in English and Hindi.
+</p>
 
-The website, API, background worker and staff console work on a developer's machine in English and Hindi. Nothing is hosted. [The architecture](docs/04-architecture.md#16-what-waits-for-somebody-outside) lists what waits for a supplier, a lawyer or hosting. "Naksha" is a working name, changed with `SITE_NAME`.
+<p align="center">
+  <a href="#run-it">Run it</a> ·
+  <a href="#how-it-works">How it works</a> ·
+  <a href="#documentation">Documentation</a> ·
+  <a href="AGENTS.md">AGENTS.md</a>
+</p>
+
+![Home page](docs/images/home.webp)
+
+On most property sites one flat appears again and again, each time with another price and another seller. Here a real place has **one page**, and everybody who may sell it stands on that page with their proof beside them.
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/images/search.webp" alt="Search with the map" /></td>
+    <td width="50%"><img src="docs/images/property.webp" alt="A property with its sellers" /></td>
+  </tr>
+  <tr>
+    <td valign="top"><strong>Search</strong><br />Type a sentence in either language, draw an area, or walk the map.</td>
+    <td valign="top"><strong>One property, every seller</strong><br />Price, costs, checks and rating of each, side by side.</td>
+  </tr>
+  <tr>
+    <td><img src="docs/images/chat.webp" alt="A chat with a seller" /></td>
+    <td><img src="docs/images/prices.webp" alt="Asking prices by district" /></td>
+  </tr>
+  <tr>
+    <td valign="top"><strong>Chat, call, visit</strong><br />All on the site. Nobody has to give a phone number away.</td>
+    <td valign="top"><strong>Prices</strong><br />What people ask, by district and locality, over time.</td>
+  </tr>
+</table>
+
+### On a phone
+
+<p align="center">
+  <img src="docs/images/home-phone.webp" width="24%" alt="Home on a phone" />
+  <img src="docs/images/search-phone.webp" width="24%" alt="Search on a phone" />
+  <img src="docs/images/chat-phone.webp" width="24%" alt="Chat on a phone" />
+  <img src="docs/images/hindi-phone.webp" width="24%" alt="The site in Hindi" />
+</p>
+
+## What is inside
+
+- **No repeated listings.** The same khasra, flat or house joins the page that exists. The database itself refuses a second one.
+- **Proof before publishing.** Identity, ownership, the owner's yes to a broker, RERA, and photos made on the spot.
+- **Safe contact.** Browser calls, visits both sides confirm, and messages that lead off the site are held back.
+- **Rules of each state.** Deposits, tribal land and stamp duty, with source and start date.
+- **A staff console** with work lists, deadlines, appeals, and two people for every serious step.
+- **Light pages.** Rendered on the server. The home page loads under 14 kB of JavaScript.
+- **An own map** from open data, with India's border as the Survey of India draws it.
 
 ## Run it
 
-Needs [Node.js 26](https://nodejs.org) and pnpm 12 (`npm install -g pnpm`), on Windows, macOS or Linux. Nothing else: no database, no keys, no accounts with suppliers.
+You need [Node.js 26](https://nodejs.org) and pnpm 12, on Windows, macOS or Linux. No database, keys or accounts.
 
-```text
+```sh
+npm install -g pnpm
 git clone https://github.com/Yash-Awasthi/property-marketplace.git
 cd property-marketplace
 pnpm install
-pnpm dev                     everything, on http://localhost:4310
-pnpm demo                    the same with a full market, to show to people
-pnpm check                   lint, borders, documents, types, tests and build
-pnpm --filter web e2e        browser tests, after a build and with pnpm dev stopped
+pnpm dev
 ```
 
-`pnpm dev` starts its own PostgreSQL. The first start takes about a minute: it makes the database and fills it with invented properties, people, chats, visits, a report and a listing that waits for a reviewer. Everything is kept in `.data`. Delete that folder to start again.
+Open **http://localhost:4310**. The first start takes about a minute, because it creates a database and fills it with invented people and properties.
 
-`pnpm demo` builds the site and fills a copy of its own in `.data/demo`, once, which takes some minutes: about 370 invented properties in Raipur and other towns, with several sellers on many of them, projects, PGs, reviews, a year of prices and verified sellers. Every property page says that it is a demonstration. Listings are confirmed again at each start, so it looks the same on every day. Not at the same time as `pnpm dev`.
-
-### Our own map
-
-While developing, pages show our own map when it lies in `.data/map`, and otherwise a plain grid. The streets and names are from OpenStreetMap, cut out of the daily map of [Protomaps](https://maps.protomaps.com/builds). They are too large for the repository, so get them once:
-
-```sh
-pnpm map          # Chhattisgarh, about 230 MB
-pnpm map india    # the whole country, about 5.5 GB
-```
-
-The script takes the program `pmtiles` from [its releases](https://github.com/protomaps/go-pmtiles/releases) and checks it. What is ours lies in `apps/web/map` and is copied beside the map: the letters and signs from [basemaps-assets](https://github.com/protomaps/basemaps-assets), and the lines of India and its states.
-
-`node tools/map-areas.mjs <sources> map` in `apps/web` makes the lines of India and its states, and the lists of districts and tehsils in `public/map-areas`. It reads these from the folder of sources:
-
-| File | From |
+| Command | What it does |
 | --- | --- |
-| `subdistricts.csv` | The official list of the Local Government Directory, [as collected each day](https://github.com/ramSeraph/opendata/releases/tag/lgd-latest). Now that of 8 December 2026 |
-| `local.csv` | [An older list with names in the local language](https://gist.github.com/planemad/b2195c7feb506f8436659f36da1e58af) |
-| `sub.geojson` | [Outlines of tehsils](https://bharatlas.com/view/lgd_subdistricts), CC0 |
-| `states.geojson` | [Outlines of states by the Survey of India](https://bharatlas.com/view/soi_states) |
-| `geonames/IN.txt` | [GeoNames](https://download.geonames.org/export/dump/), CC BY 4.0, for tehsils younger than the outlines |
+| `pnpm dev` | The whole system, with a small invented market |
+| `pnpm demo` | The same with about 370 properties and a year of prices, to show to people. Not together with `pnpm dev` |
+| `pnpm map` | Fetches the map of Chhattisgarh, about 230 MB. `pnpm map india` fetches the whole country, about 5.5 GB |
+| `pnpm check` | Lint, borders, documents, types, tests and build |
+| `pnpm --filter web e2e` | Browser tests, after `pnpm build` |
 
-Of the 7,112 tehsils, 6,117 have an outline, 800 stand where a place of their name is, and 195 show only their district or state.
+Sign in with one of these numbers. The code appears on the sign-in page.
 
-PostgreSQL does not start from an administrator or root shell, so use an ordinary one. If a port is taken, set `PORTS`, for example to `55433,4330,4311`, for the database, the API and the website.
+| Number | Person | Number | Person |
+| --- | --- | --- | --- |
+| 9000000001 | Owner | 9000000005 | Reviewer |
+| 9000000002 | Broker | 9000000006 | Second reviewer |
+| 9000000003 | Builder | 9000000007 | Administrator |
+| 9000000004 | Buyer | 9000000008 | Second administrator |
 
-| Sign in with | Person          |
-| ------------ | --------------- |
-| 9000000001   | Owner           |
-| 9000000002   | Broker          |
-| 9000000003   | Builder         |
-| 9000000004   | Buyer           |
-| 9000000005   | Reviewer        |
-| 9000000006   | Second reviewer |
-| 9000000007   | Administrator (Yash) |
-| 9000000008   | Second administrator (Swastik) |
+Staff work is at `/en/staff`.
 
-The code appears on the sign-in page. Staff work is at `/en/staff`.
+> PostgreSQL does not start from an administrator or root shell. Use an ordinary one. If a port is taken, set `PORTS=55433,4330,4311` for the database, the API and the website. Everything lies in `.data`: delete it to start again.
 
-## Run it for real
+## How it works
 
-The settings are in `apps/server/src/env.ts`, and `deploy/site.env.example` shows a full set. In production the programs refuse to start when a safety setting is missing: own keys and database passwords, an SMS or email sender, the malware scanner, the log and backup folders, the person to warn, and an HTTPS address.
-
-```text
-pnpm --filter server manage keys           print new secret keys
-pnpm --filter server manage migrate        create or update the database
-pnpm --filter server manage prepare        starting places and rules, on an empty database
-pnpm --filter server api                   requests and live connections
-pnpm --filter server worker                checks, media, notices and deadlines
-pnpm --filter server manage admin <number> make the first administrator, once
-pnpm --filter server manage backup-keys    print a backup key pair. Run it on another computer
-pnpm --filter server manage backup         write an encrypted backup, each night
-pnpm --filter server manage restore        fill an empty database and files folder from a backup
-pnpm --filter server manage rotate         write contacts and papers again with a new key
+```mermaid
+flowchart LR
+  B[Browser] --> W[Website<br/>Astro, React islands]
+  B <-->|requests, live chat| A[API<br/>Fastify]
+  W --> A
+  A --> P[(PostgreSQL)]
+  P --> K[Worker<br/>checks, media, alerts]
+  K --> F[(Files)]
+  B <-->|calls| B2[Other browser]
 ```
 
-`manage` needs `OWNER_DATABASE_URL`. The API and worker use their own logins, members of the roles `marketplace_app` and `marketplace_worker`. The website needs `API_URL` at build time and `SITE_URL` when it runs. `MAP_SUPPLIER` (mappls) and `MAP_KEY`, also at build time, switch the map on. Without them the pages show lists only. Set `PROXY_HOPS` to the number of your own proxies in front of the API, and `TURN_URLS` with `TURN_SECRET` to our own relay for calls.
-
-The [deploy folder](deploy/README.md) has the files for two application servers and a database with a standby, a release script and the way back. They have not been run on a server yet. [Testing and operations](docs/10-testing-operations.md) covers backup and key changes, [16](docs/16-runbooks.md) has a page for each alarm, and [17](docs/17-recovery.md) says what to do when something is lost.
-
-## Documents
-
-| Document | Read it for |
+| Folder | Holds |
 | --- | --- |
-| [08 Screens](docs/08-screens.md) | The site today: roles, what each may do, all pages, menus, options and limits |
-| [Future plans](docs/future-plans.md) | What is left to build, to try and to do before launch |
-| [Questions](docs/questions.md) | What the client, a lawyer or an accountant must still answer |
-| [03 Listing](docs/03-requirements.md) and [05 Platform requirements](docs/05-platform-requirements.md) | Decisions, scope and rules |
-| [04 Architecture](docs/04-architecture.md) | Technology, storage, failure handling, security, law, cost |
-| [06 Data model](docs/06-data-model.md) | Every table, and who may see its rows |
-| [07 Interface](docs/07-api.md) | Every request, errors and live events |
-| [26 Import file](docs/26-import-format.md) and [28 Partner interface](docs/28-partner-interface.md) | Many listings at once, and programs of offices |
-| [09 Privacy and security](docs/09-privacy-security.md) | Personal data, risks, incident plan |
-| [10 Testing and operations](docs/10-testing-operations.md) | Tests, releases, alerts, keys |
-| [16 Runbooks](docs/16-runbooks.md) and [17 Recovery](docs/17-recovery.md) | One page for each alarm, and what to do when something is lost |
-| [18 Speed](docs/18-speed.md) | What was measured on a full database |
-| [20 Suppliers](docs/20-data-suppliers.md) | How each outside service is switched on |
-| [Legal lessons](docs/legal-lessons.md) and [01 User research](docs/01-user-research.md) | Court cases since 2006, and what people like, dislike and lose money to |
+| `apps/web` | The website: pages in `src/pages`, views in `app`, shared parts in `components` and `lib` |
+| `apps/server` | The API and the worker, one module for each area |
+| `database` | Numbered SQL migrations and the tests of their rules |
+| `deploy` | Servers, containers, alerts, release and the way back |
+| `load` | Scripts that fill a database and measure speed |
 
-### Legal drafts, not for publication
+TypeScript throughout: Astro 7, React 19, Fastify 5, Zod 4, PostgreSQL 18 with Kysely, pg-boss, WebSocket, WebRTC, MapLibre, sharp, FFmpeg. Tested with Vitest and Playwright.
 
-[Privacy notice](docs/legal/privacy-notice.md), [terms of use](docs/legal/terms-of-use.md), [grievance policy](docs/legal/grievance-policy.md), [listing and ranking policy](docs/legal/listing-ranking-policy.md), [fair design](docs/legal/fair-design.md). A lawyer must review them.
+## Documentation
 
-## Database
+| Product | Engineering | Operations |
+| --- | --- | --- |
+| [Overview](docs/product/overview.md): roles, proofs, rules, limits | [Architecture](docs/engineering/architecture.md): programs, failures, speed, security | [Configuration](docs/operations/configuration.md): settings, map, switches, suppliers |
+| [Screens](docs/product/screens.md): every page, menu and tab | [Data model](docs/engineering/data-model.md): every table | [Running](docs/operations/running.md): tests, release, backup, keys |
+| | [API](docs/engineering/api.md): every request and live event | [Runbooks](docs/operations/runbooks.md): one page for each alarm |
+| | [Partner interface](docs/engineering/partner-interface.md) and [import file](docs/engineering/import-format.md) | [Recovery](docs/operations/recovery.md): when something is lost |
+| | | [Privacy and security](docs/operations/privacy-security.md) |
 
-The files in `database/` run once each, in number order, on PostgreSQL 18 with a UTF-8 locale. Never change a file that has run anywhere: add the next number. `pnpm test` also runs the rule tests in `database/tests/` on a throwaway database.
+To put it on a server, start with the [deploy folder](deploy/README.md).
+
+## Status
+
+Everything above runs on one machine. It is not hosted yet: payments, SMS, the public map and a few checks wait for a contract, a licence or a lawyer ([the list](docs/operations/configuration.md#suppliers)). The texts in `docs/legal` are drafts for a lawyer to review. "Naksha" is a working name, changed with `SITE_NAME`.

@@ -1,6 +1,6 @@
 # Recovery
 
-What to do when something is lost. Targets: at most five minutes of data and four hours of time for a whole region, under two minutes for a server or a zone ([architecture](04-architecture.md)).
+What to do when something is lost. Targets: at most five minutes of data and four hours of time for a whole region, under two minutes for a server or a zone ([targets](running.md#service-targets)).
 
 ## Before you touch anything
 
@@ -14,7 +14,7 @@ What to do when something is lost. Targets: at most five minutes of data and fou
 Without these a copy is useless. Two people hold them, in two places.
 
 - `BACKUP_PRIVATE_KEY`
-- The passphrase of the [database log copy](../deploy/database-log-copy.md)
+- The passphrase of the [database log copy](../../deploy/database-log-copy.md)
 - `DATA_KEY`, `HASH_KEY` and the old keys
 - The sign-ins to the second region's storage, the hosting account and the domain
 - A current `site.env`, `web.env` and `owner.env`
@@ -37,7 +37,7 @@ The edges stop sending to it by themselves. Calls go to the other relay.
 
 1. Check the site: open it, sign in, save something.
 2. If it was app1, on app2 mount the backup folder and run `systemctl enable --now marketplace-backup.timer`.
-3. Set up a new one as in [the server files](../deploy/README.md), in the same zone, and add it as in [servers](../deploy/servers/README.md#adding-a-third-server).
+3. Set up a new one as in [the server files](../../deploy/README.md), in the same zone, and add it as in [servers](../../deploy/servers/README.md#adding-a-third-server).
 
 ## A database server or a zone
 
@@ -84,7 +84,7 @@ Within 35 days the store still has every earlier version.
 3. If the main bucket has lost it too, copy it from the bucket in the second region.
 4. Do not bring back a file that a person asked to have erased.
 
-A server without the shared store has only the nightly backup: [restore it on another machine](../deploy/README.md#restore-on-another-machine) and copy the one file from its files folder.
+A server without the shared store has only the nightly backup: [restore it on another machine](../../deploy/README.md#restore-on-another-machine) and copy the one file from its files folder.
 
 ## A wrong deletion
 
@@ -130,7 +130,7 @@ Change it, then look at what was done with it.
 
 | Stolen | Do |
 | --- | --- |
-| `DATA_KEY` or `HASH_KEY` | [Change the data key](10-testing-operations.md#change-the-data-key) |
+| `DATA_KEY` or `HASH_KEY` | [Change the data key](running.md#change-the-data-key) |
 | `BACKUP_PRIVATE_KEY` | `manage backup-keys`, put the new public key on the server, take a backup. Guard the old backups: the stolen key opens them until they are gone after 35 days |
 | Passphrase of the log copy | A new bucket and passphrase, `stanza-create`, a full backup. Lock down the old bucket |
 | Storage key | Replace it at the supplier and in `site.env` or `/etc/pgbackrest.conf`, restart. Locked versions cannot have been removed |
@@ -138,7 +138,7 @@ Change it, then look at what was done with it.
 | Another secret in `site.env` | Make a new one, restart |
 | SSH key, or a server taken over | Cut it off, build a new one, change every secret it held, end all sign-ins: `update session set revoked_at = now() where revoked_at is null;` |
 
-Then follow [data incident](10-testing-operations.md#data-incident): the reporting times are short.
+Then follow [data incident](running.md#data-incident): the reporting times are short.
 
 ## The check after a recovery
 
@@ -170,7 +170,7 @@ For a restore of a nightly backup, `manage restore` counts every table itself an
 
 A recovery that was never tried does not count.
 
-- Every month: restore the newest nightly backup on another machine ([commands](../deploy/README.md#restore-on-another-machine)).
+- Every month: restore the newest nightly backup on another machine ([commands](../../deploy/README.md#restore-on-another-machine)).
 - Every month: bring a chosen minute back on a spare server, as in [a wrong deletion](#a-wrong-deletion), and run the check there with `BACKUP_DIR` mounted read-only from a copy. Before you start, save a row, note the minute, delete it. The trial passes when the row is back.
 - Twice a year: the whole region, to the point of signing in.
 
@@ -178,6 +178,3 @@ Write each trial in this table: how long from the start until the check was clea
 
 | Date | Trial | Time taken | Data lost | By |
 | --- | --- | --- | --- | --- |
-| 25 Dec 2026 | Chosen minute, empty database, on a developer's computer, PostgreSQL's own archive instead of pgBackRest | under 1 minute | none before the chosen minute | |
-
-No trial on real servers yet, so the four hours and the five minutes are not proven.

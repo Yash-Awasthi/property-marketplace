@@ -1,4 +1,4 @@
-# 28. Interface for partners
+# Partner interface
 
 For the own programs of an office of brokers or builders.
 

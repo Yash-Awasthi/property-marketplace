@@ -39,7 +39,7 @@ async function rules() {
 }
 
 test("every alarm has a page and an owner", async () => {
-  const pages = [...(await read("docs/16-runbooks.md")).matchAll(/^## (.+?)\s*$/gm)].map((found) => found[1]!);
+  const pages = [...(await read("docs/operations/runbooks.md")).matchAll(/^## (.+?)\s*$/gm)].map((found) => found[1]!);
   const found = await rules();
   for (const rule of found) {
     expect(rule.owner, rule.name).toBeTruthy();

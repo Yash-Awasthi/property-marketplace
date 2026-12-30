@@ -13,7 +13,7 @@ export const attentionText = (wrong: string) => `${env.SITE_NAME} needs attentio
 
 /**
  * What the person on call is told. Each has a rule of the same name in deploy/alerts.yml, with the
- * same limit, and a page in docs/16-runbooks.md.
+ * same limit, and a page in docs/operations/runbooks.md.
  */
 export const ALARMS: Record<string, (found: Found) => string | false> = {
   JobsFailed: (f) => f.jobsFailed > 0 && `${f.jobsFailed} jobs failed`,

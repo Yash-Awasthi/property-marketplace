@@ -1,4 +1,4 @@
-/** The part of docs/28-partner-interface.md that is made from the shapes of the code. */
+/** The part of docs/engineering/partner-interface.md that is made from the shapes of the code. */
 import { z } from "zod";
 import { EVENTS, PAUSES } from "../../partner-events.ts";
 import { settings } from "../../settings.ts";

@@ -1,9 +1,22 @@
 // Puts our map into .data/map: `pnpm map` for Chhattisgarh, `pnpm map india` for the whole country.
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { cpSync, existsSync, mkdirSync, mkdtempSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import {
+  cpSync,
+  createReadStream,
+  createWriteStream,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  renameSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { Readable } from "node:stream";
+import { pipeline } from "node:stream/promises";
 import { fileURLToPath } from "node:url";
 
 const MAPS = {
@@ -11,6 +24,13 @@ const MAPS = {
   india: { box: "68.0,6.5,97.5,37.1", size: "about 5.5 GB" },
 };
 const SOURCE = "https://build.protomaps.com";
+/** A copy beside our own release, for a day on which the source or its program cannot be reached. */
+const COPIES = {
+  chhattisgarh: [
+    "https://github.com/Yash-Awasthi/property-marketplace/releases/download/v1.0.0/chhattisgarh.pmtiles",
+    "5a94f02e723574b3a7d84a9d816388c91ac06778c02fc87c25e8f7fc68373a22",
+  ],
+};
 
 /** The program that cuts a part out of the map of the world, by system. The sums are those of its release. */
 const VERSION = "1.31.2";
@@ -32,6 +52,15 @@ const run = (program, args) => {
   if (error || status !== 0) throw error ?? new Error(`${program} stopped with ${status}`);
 };
 
+async function takeCopy([address, sum], to) {
+  const reply = await fetch(address);
+  if (!reply.ok) throw new Error(`The copy could not be loaded: ${reply.status}`);
+  await pipeline(Readable.fromWeb(reply.body), createWriteStream(to));
+  const found = createHash("sha256");
+  await pipeline(createReadStream(to), found);
+  if (found.digest("hex") !== sum) throw new Error("The copy is not the one expected");
+}
+
 const name = process.argv[2] ?? "chhattisgarh";
 if (!Object.hasOwn(MAPS, name)) stop(`There is no map "${name}". Choose one of: ${Object.keys(MAPS).join(", ")}`);
 const folder = fileURLToPath(new URL("../.data/map", import.meta.url));
@@ -45,7 +74,8 @@ if (existsSync(file)) {
 }
 
 const program = PROGRAMS[`${process.platform}-${process.arch}`];
-if (!program) stop(`No program for ${process.platform} ${process.arch}. See "Our own map" in README.md.`);
+if (!program)
+  stop(`No program for ${process.platform} ${process.arch}. See "Map" in docs/operations/configuration.md.`);
 const work = mkdtempSync(join(tmpdir(), "map-"));
 const part = `${file}.part`;
 try {
@@ -79,9 +109,18 @@ try {
   renameSync(part, file);
   console.log(`${file}, ${Math.round(statSync(file).size / 1e6)} MB. The site shows it when it is opened again.`);
 } catch (error) {
-  rmSync(part, { force: true });
   console.error(error.message);
-  process.exitCode = 1;
+  try {
+    if (!COPIES[name]) throw new Error("There is no copy of this map. Try again later.");
+    console.log("Loading the copy of our release");
+    await takeCopy(COPIES[name], part);
+    renameSync(part, file);
+    console.log(`${file} is there. The site shows it when it is opened again.`);
+  } catch (second) {
+    rmSync(part, { force: true });
+    console.error(second.message);
+    process.exitCode = 1;
+  }
 } finally {
   rmSync(work, { recursive: true, force: true });
 }
