@@ -294,7 +294,8 @@ function google(key: string): MapSupplier {
 
 const size = (zoom: number) => 256 * 2 ** zoom;
 
-function project([lng, lat]: Spot, zoom: number): [number, number] {
+/** A place in pixels of the whole world, 256 of them at zoom 0. */
+export function project([lng, lat]: Spot, zoom: number): [number, number] {
   const y = Math.log(Math.tan(Math.PI / 4 + (lat * Math.PI) / 360));
   return [((lng + 180) / 360) * size(zoom), ((1 - y / Math.PI) / 2) * size(zoom)];
 }

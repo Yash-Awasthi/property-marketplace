@@ -1,8 +1,9 @@
 "use client";
 
 import { type KeyboardEvent, useEffect, useRef, useState } from "react";
+import { apart } from "@/lib/apart";
 import { api } from "@/lib/api";
-import { mapSupplier, type Spot, type SupplierMap } from "@/lib/map-supplier";
+import { mapSupplier, project, type Spot, type SupplierMap } from "@/lib/map-supplier";
 import { pick } from "@/lib/pick";
 import type { Language } from "@/lib/site";
 import { Icon } from "./icon";
@@ -175,27 +176,40 @@ export function PlaceMap(props: Props) {
   // biome-ignore lint/correctness/useExhaustiveDependencies: the pins change only with the places and the zoom
   useEffect(() => {
     if (!ready) return;
-    map.current?.pins(
-      (points ?? []).map((point) => {
-        const href = ownAddress(point.href);
-        const count = countOf(point);
-        const group = !href && count !== undefined && splits(point, level);
-        const element = document.createElement(href ? "a" : group ? "button" : "span");
-        element.className = styles.marker!;
-        element.textContent = point.label;
-        if (point.id) element.dataset.pin = point.id;
-        if (element instanceof HTMLAnchorElement) element.href = href!;
-        if (element instanceof HTMLButtonElement) {
-          element.type = "button";
-          element.setAttribute("aria-label", t(`${count} properties: zoom in`, `${count} संपत्तियाँ: पास से देखें`));
-          element.addEventListener("click", (event) => {
-            event.stopPropagation();
-            openGroup(point);
-          });
-        }
-        return { at: point.at, element };
+    const pins = (points ?? []).map((point) => {
+      const href = ownAddress(point.href);
+      const count = countOf(point);
+      const group = !href && count !== undefined && splits(point, level);
+      const element = document.createElement(href ? "a" : group ? "button" : "span");
+      element.className = styles.marker!;
+      element.textContent = point.label;
+      if (point.id) element.dataset.pin = point.id;
+      if (element instanceof HTMLAnchorElement) element.href = href!;
+      if (element instanceof HTMLButtonElement) {
+        element.type = "button";
+        element.setAttribute("aria-label", t(`${count} properties: zoom in`, `${count} संपत्तियाँ: पास से देखें`));
+        element.addEventListener("click", (event) => {
+          event.stopPropagation();
+          openGroup(point);
+        });
+      }
+      return { at: point.at, element };
+    });
+    map.current?.pins(pins);
+    const moves = apart(
+      pins.map(({ at, element }) => {
+        const [x, y] = project(at, level);
+        // A supplier may put the element on the page later, and then its size is a guess.
+        return {
+          x,
+          y,
+          width: element.offsetWidth || 32 + element.textContent!.length * 9,
+          height: element.offsetHeight || 34,
+        };
       }),
     );
+    // Not "transform", which the suppliers use to place the element.
+    for (const [index, { element }] of pins.entries()) element.style.translate = `0 ${moves[index]}px`;
   }, [ready, points, level, lang]);
 
   const keys = (event: KeyboardEvent) => {
