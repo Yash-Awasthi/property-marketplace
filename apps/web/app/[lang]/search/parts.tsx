@@ -14,6 +14,7 @@ import { money } from "@/lib/format";
 import { type Bounds, boxAround } from "@/lib/map-supplier";
 import { pick } from "@/lib/pick";
 import { isSimple, MOST_KM2, simpler, squareIn, squareKm } from "@/lib/ring";
+import { fit } from "@/lib/scale";
 import type { Language } from "@/lib/site";
 import { usefulAct } from "@/lib/useful";
 import styles from "./search.module.css";
@@ -429,7 +430,7 @@ export function SearchMap({
   useEffect(() => stop, [stop]);
   // Wide screens have room beside the list, so the map opens by itself.
   useEffect(() => {
-    if (firstView !== "list" && matchMedia("(min-width: 960px)").matches) setOpen(true);
+    if (firstView !== "list" && matchMedia(fit("(min-width: 960px)")).matches) setOpen(true);
   }, [firstView]);
 
   const moved = useCallback(

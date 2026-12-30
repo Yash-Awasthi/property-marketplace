@@ -1,3 +1,5 @@
+import { boxOf, fit, inner } from "@/lib/scale";
+
 /** A list or a calendar over the page. On a small screen it comes up from the lower edge as a sheet. */
 export interface Layer {
   panel: HTMLElement;
@@ -51,19 +53,21 @@ const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /** Below the field, or above it where more room is. */
 export function stand(panel: HTMLElement, field: HTMLElement, least: number, most = 440) {
-  const box = field.getBoundingClientRect();
-  const width = Math.min(Math.max(box.width, least), innerWidth - 16);
+  const box = boxOf(field);
+  const screen = inner();
+  const width = Math.min(Math.max(box.width, least), screen.width - 16);
   // The words above the field stay readable, or go out of sight as a whole.
-  const label = (field as HTMLInputElement).labels?.[0]?.getBoundingClientRect();
+  const words = (field as HTMLInputElement).labels?.[0];
+  const label = words && boxOf(words);
   const top = label && box.top - label.top < 40 ? Math.min(box.top, label.top) : box.top;
-  const [below, above] = [innerHeight - box.bottom - 16, top - 16];
+  const [below, above] = [screen.height - box.bottom - 16, top - 16];
   panel.style.width = `${width}px`;
   panel.style.maxHeight = "";
   const up = below < Math.min(panel.scrollHeight, most > 440 ? 470 : 340) && above > below;
   panel.style.maxHeight = `${Math.max(140, Math.min(up ? above : below, most))}px`;
-  panel.style.left = `${Math.max(8, Math.min(box.left, innerWidth - width - 8))}px`;
+  panel.style.left = `${Math.max(8, Math.min(box.left, screen.width - width - 8))}px`;
   panel.style.top = up ? "auto" : `${box.bottom + 6}px`;
-  panel.style.bottom = up ? `${innerHeight - top + 6}px` : "auto";
+  panel.style.bottom = up ? `${screen.height - top + 6}px` : "auto";
   panel.dataset.up = up ? "" : "no";
 }
 
@@ -74,7 +78,7 @@ export function openLayer(field: HTMLElement, kind: string, least: number, close
   open?.layer.close(false);
   const panel = make("div", { class: `own-panel ${kind}` });
   const host = make("div", { class: "own", popover: "manual" }, panel);
-  const sheet = matchMedia(SMALL).matches;
+  const sheet = matchMedia(fit(SMALL)).matches;
   if (sheet) {
     host.dataset.sheet = "";
     const shut = make(

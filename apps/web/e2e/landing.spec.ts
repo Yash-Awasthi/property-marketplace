@@ -1,6 +1,6 @@
 import { gzipSync } from "node:zlib";
-import { AxeBuilder } from "@axe-core/playwright";
 import { expect, type Request, test } from "@playwright/test";
+import { axe } from "./inspect";
 
 /** Photos have their own limit. A wide window shows more of them at once. Everything else keeps the one it had before. */
 const IMAGES = { phone: 150_000, desktop: 230_000 };
@@ -21,7 +21,7 @@ for (const lang of ["en", "hi"] as const) {
         await expect(page.locator("html")).toHaveAttribute("lang", lang);
         await expect(page.locator("h1")).toHaveCount(1);
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-        const { violations } = await new AxeBuilder({ page }).analyze();
+        const { violations } = await axe(page).analyze();
         expect(violations.map((fault) => `${fault.id}: ${fault.nodes[0]?.html}`)).toEqual([]);
       }
       expect(errors).toEqual([]);

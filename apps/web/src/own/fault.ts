@@ -1,3 +1,4 @@
+import { boxOf, inner } from "@/lib/scale";
 import { make, say } from "./layer";
 
 type Field = HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
@@ -51,8 +52,8 @@ export function showFault(field: Field) {
   spot.scrollIntoView({ block: "center", behavior: "smooth" });
   text.showPopover();
   const place = () => {
-    const box = spot.getBoundingClientRect();
-    text.style.left = `${Math.max(8, Math.min(box.left, innerWidth - text.offsetWidth - 8))}px`;
+    const box = boxOf(spot);
+    text.style.left = `${Math.max(8, Math.min(box.left, inner().width - text.offsetWidth - 8))}px`;
     text.style.top = `${box.bottom + 10}px`;
   };
   place();

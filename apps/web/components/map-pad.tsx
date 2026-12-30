@@ -2,6 +2,7 @@
 
 import { type PointerEvent, useEffect, useRef } from "react";
 import { pick } from "@/lib/pick";
+import { scale } from "@/lib/scale";
 import type { Language } from "@/lib/site";
 import { Icon } from "./icon";
 import styles from "./map.module.css";
@@ -100,7 +101,7 @@ export function MapPad({
 
   const pull = (event: PointerEvent) => {
     if (!from.current) return;
-    const [x, y] = [event.clientX - from.current[0], event.clientY - from.current[1]];
+    const [x, y] = [(event.clientX - from.current[0]) / scale(), (event.clientY - from.current[1]) / scale()];
     const far = Math.hypot(x, y);
     const near = far > REACH ? REACH / far : 1;
     dot.current!.style.transform = `translate(${x * near}px, ${y * near}px)`;

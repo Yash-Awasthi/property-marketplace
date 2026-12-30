@@ -1,6 +1,8 @@
 /** The drawn land on the home page: a plot under the pointer or finger rises, and a press opens real ones of its kind. */
+
 import type { LandMapText } from "@/components/land-map";
 import { draw, makeLand, makeView, type Plot, type PlotKind, pickFirst, plotAt, toScreen, type View } from "@/lib/land";
+import { scale } from "@/lib/scale";
 
 const LIFT_MS = 320;
 const GROW_MS = 1500;
@@ -115,7 +117,7 @@ function start(land: HTMLElement, element: HTMLCanvasElement, ctx: CanvasRenderi
 
   const point = (event: MouseEvent) => {
     const box = element.getBoundingClientRect();
-    const found = plotAt(plots, event.clientX - box.left, event.clientY - box.top, view);
+    const found = plotAt(plots, (event.clientX - box.left) / scale(), (event.clientY - box.top) / scale(), view);
     return event.clientY - box.top > box.height * 0.3 ? found : undefined;
   };
   element.addEventListener("pointermove", (event) => {
