@@ -95,6 +95,7 @@ export const checkName = label({
   media: ["Photos", "फ़ोटो"],
   words: ["Wording", "विवरण"],
   tribal_land: ["Tribal land rules", "आदिवासी ज़मीन के नियम"],
+  ownership: ["Answers about ownership", "मालिकाना के जवाब"],
   rera: ["RERA", "रेरा"],
   live_video: ["Live video of the land", "ज़मीन का लाइव वीडियो"],
   site_visit: ["Visit by our staff", "हमारे कर्मचारी की विज़िट"],
@@ -110,6 +111,15 @@ export const checkName = label({
   power_of_attorney: ["Power of attorney", "मुख्तारनामा"],
   lease: ["Lease that allows it", "इसकी अनुमति वाला पट्टा"],
 });
+
+/** The questions to a seller, as a buyer and a reviewer read them. */
+export const ownershipName = label({
+  allAgree: ["All owners agree to the sale", "सभी मालिक बिक्री से सहमत हैं"],
+  ownerDied: ["An owner on the papers has died", "कागज़ों में दर्ज किसी मालिक की मृत्यु हो चुकी है"],
+  loan: ["A loan is open on it", "इस पर कर्ज़ बाकी है"],
+  courtCase: ["A court case or dispute is open", "कोई मुकदमा या विवाद चल रहा है"],
+});
+export const answerName = label({ yes: ["Yes", "हाँ"], no: ["No", "नहीं"], unknown: ["Not known", "पता नहीं"] });
 
 /** What a check cannot prove. Shown beside every badge. */
 export const checkLimit = label({
@@ -149,7 +159,10 @@ export const reasonText = label({
   tribal_land: ["A reviewer checks every property like this", "ऐसी हर संपत्ति को जाँचकर्ता देखता है"],
   check_number: ["A reviewer is checking the number", "जाँचकर्ता नंबर देख रहा है"],
   check_reason: ["A reviewer is checking why no number is needed", "जाँचकर्ता देख रहा है कि नंबर क्यों ज़रूरी नहीं"],
-  many_small_plots: ["Many small plots from one khasra need a RERA check", "एक खसरे के कई छोटे प्लॉट के लिए रेरा जाँच ज़रूरी है"],
+  ownership_needed: ["Answer the four questions about ownership", "मालिकाना के चार सवालों के जवाब दें"],
+  ownership_answers: ["A reviewer looks at your answers about ownership", "जाँचकर्ता मालिकाना के आपके जवाब देखेगा"],
+  public_before: ["Public from before this was asked", "यह सवाल आने से पहले से सार्वजनिक"],
+  many_small_plots: ["Many small plots side by side need a RERA check", "पास-पास के कई छोटे प्लॉट के लिए रेरा जाँच ज़रूरी है"],
   live_video: ["The video check did not pass. Book another", "वीडियो जाँच सही नहीं रही। फिर समय लें"],
   ownership_question: ["Another person also claims to own it", "एक और व्यक्ति मालिक होने का दावा करता है"],
   owner_agreed: ["The owner agreed. A reviewer confirms who the owner is", "मालिक मान गया। जाँचकर्ता मालिक की पुष्टि करेगा"],
@@ -273,6 +286,7 @@ export const missingText = label({
   available_from: ["Available from", "कब से उपलब्ध"],
   notice_period: ["Notice period", "नोटिस की अवधि"],
   tribal_land: ["Answer about tribal ownership", "आदिवासी मालिकाना का जवाब"],
+  ownership: ["Answers about ownership", "मालिकाना के जवाब"],
   bedrooms: ["Number of bedrooms", "बेडरूम की संख्या"],
   photos: ["Photos", "फ़ोटो"],
   authority: ["Right to offer", "बेचने या देने का अधिकार"],

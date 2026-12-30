@@ -901,6 +901,8 @@ export interface Offer {
   maintenancePaise: number | null;
   noticePeriodDays: number | null;
   organisationId: string | null;
+  ownership: Json | null;
+  ownershipAt: Timestamp | null;
   partnerReference: string | null;
   pricePaise: number | null;
   propertyId: string;
@@ -1760,6 +1762,7 @@ export interface Verification {
   id: Generated<string>;
   kind: string;
   level: string | null;
+  lookedAgainAt: Timestamp | null;
   note: string | null;
   organisationId: string | null;
   provider: string;

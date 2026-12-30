@@ -55,6 +55,8 @@ const QUEUES: Record<string, Queue> = {
               eb("offerCheck.kind", "=", "media"),
               eb("offerCheck.reason", "in", ["copied_photo", "only_edited_photos"]),
             ]),
+            // Without an answer the seller acts first.
+            eb.and([eb("offerCheck.kind", "=", "ownership"), eb("offerCheck.reason", "=", "ownership_answers")]),
           ]),
         )
         .select([
@@ -67,6 +69,7 @@ const QUEUES: Record<string, Queue> = {
           "offer.intent",
           "offer.description",
           "offer.tribalLand",
+          "offer.ownership",
           "offer.propertyId",
           "property.type",
           "property.typedAddress",
@@ -230,6 +233,44 @@ const QUEUES: Record<string, Queue> = {
           "verification.id as caseId",
           lookFirst("verification.document_id").as("rank"),
           dueAt("verification.created_at").as("due"),
+          keyOf("verification.id").as("key"),
+        ]),
+  },
+  /** Registrations that open listings rest on and that nobody has looked up for a while. */
+  registrations: {
+    roles: ["reviewer"],
+    rows: (trx) =>
+      trx
+        .selectFrom("verification")
+        .innerJoin("account", "account.id", "verification.accountId")
+        .where("verification.kind", "in", ["rera_agent", "rera_project"])
+        .where("verification.result", "=", "passed")
+        .where("verification.revokedAt", "is", null)
+        .where(sql<boolean>`coalesce(verification.expires_at > now(), true)`)
+        .where(
+          sql<boolean>`greatest(verification.checked_at, verification.looked_again_at)
+            < now() - make_interval(days => ${settings.registrationDays})`,
+        )
+        .where(
+          sql<boolean>`exists (select 1 from offer o where o.status in ('checking', 'live', 'paused')
+            and ((verification.organisation_id is null and o.seller_id = verification.account_id)
+              or o.organisation_id = verification.organisation_id))`,
+        )
+        .select([
+          "verification.id",
+          "verification.kind",
+          "verification.reference",
+          "verification.expiresAt",
+          sql<Date>`greatest(verification.checked_at, verification.looked_again_at)`.as("since"),
+          "account.id as accountId",
+          "account.displayName as name",
+          sql<string | null>`(select o.name from organisation o where o.id = verification.organisation_id)`.as(
+            "office",
+          ),
+          "verification.id as caseId",
+          first.as("rank"),
+          sql<Date>`greatest(verification.checked_at, verification.looked_again_at)
+            + make_interval(days => ${settings.registrationDays})`.as("due"),
           keyOf("verification.id").as("key"),
         ]),
   },

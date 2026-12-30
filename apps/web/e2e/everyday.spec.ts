@@ -421,6 +421,22 @@ test("a reviewer approves the finished listings of one file together", async ({ 
   await page.context().close();
 });
 
+test("a reviewer looks a RERA number up again", async ({ browser }) => {
+  const page = await open(browser, "reviewer");
+  const row = { id: `${ID}1`, caseId: `${ID}1`, kind: "rera_agent", reference: "CG/AG/77", name: "Bina", office: null };
+  await answer(page, "**/v1/staff/queues/registrations*", {
+    items: [{ ...row, since: "2026-01-02T04:30:00Z", expiresAt: "2027-06-01T00:00:00Z" }],
+    next: null,
+  });
+  const sent = await answer(page, `**/v1/staff/registrations/${ID}1/decision`, { result: "revoked" }, "POST");
+  await page.goto("/en/staff/registrations");
+  await expect(page.getByText("CG/AG/77")).toBeVisible();
+  await page.getByLabel("Reason", { exact: true }).fill("The register shows it as withdrawn.");
+  await page.getByRole("button", { name: "No longer: withdraw it" }).click();
+  await expect.poll(() => sent).toEqual([{ result: "failed", reason: "The register shows it as withdrawn." }]);
+  await page.context().close();
+});
+
 test("a draft of state rules knows which version it came from and loses no rule", async ({ browser }) => {
   const page = await open(browser, "admin");
   const version = (number: number) => ({

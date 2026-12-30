@@ -5,12 +5,19 @@ import ui from "@/components/ui.module.css";
 import dynamic from "@/lib/dynamic";
 import { day, distance, sizeOf } from "@/lib/format";
 import type { Language } from "@/lib/site";
-import { checkName, pick, reasonText, typeName } from "@/lib/text";
+import { answerName, checkName, ownershipName, pick, reasonText, typeName } from "@/lib/text";
+import type { Ownership } from "@/lib/types";
 import { Decide } from "../decide";
 import { Facts, type Row } from "./complaints";
 import { passFailChoices } from "./papers";
 
 export const PlaceMap = dynamic(() => import("@/components/map").then((module) => module.PlaceMap), { ssr: false });
+
+/** The four answers of the seller. */
+export const ownershipLines = (lang: Language, said: Partial<Ownership> | null | undefined) =>
+  Object.entries(said ?? {})
+    .map(([key, value]) => `${ownershipName(lang, key)}: ${answerName(lang, value)}`)
+    .join(", ");
 
 export function OfferRow({ lang, row, done }: { lang: Language; row: Row; done: () => void }) {
   const t = pick(lang);
@@ -31,6 +38,7 @@ export function OfferRow({ lang, row, done }: { lang: Language; row: Row; done: 
           [t("Seller", "विक्रेता"), row.seller],
           [t("Description", "विवरण"), row.description],
           [t("Tribal ownership", "आदिवासी मालिकाना"), row.tribalLand],
+          [t("The seller says", "विक्रेता का कहना"), ownershipLines(lang, row.ownership)],
           [t("Khasra", "खसरा"), row.details?.identity?.khasra],
           [t("RERA number", "रेरा नंबर"), row.details?.identity?.reraNumber ?? row.details?.noReraReason],
         ]}

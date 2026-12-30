@@ -111,6 +111,7 @@ export function Footer({ copy, lang }: { copy: Copy; lang: Language }) {
     ["legal/terms", t("Terms", "शर्तें")],
     ["legal/privacy", t("Privacy", "निजता")],
     ["legal/ranking", t("How results are ordered", "नतीजों का क्रम")],
+    ["legal/fair", t("Fair design", "निष्पक्ष डिज़ाइन")],
     ["legal/grievance", t("Complaints policy", "शिकायत नीति")],
   ];
   return (

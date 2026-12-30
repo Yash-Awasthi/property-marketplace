@@ -563,7 +563,7 @@ async function project(who: Client, propertyId?: string) {
             identity: {},
           },
         }),
-    terms: make.SALE,
+    terms: { ...make.SALE, ownership: undefined },
   });
   expect(made.status).toBe(201);
   await make.verify(who);

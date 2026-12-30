@@ -441,8 +441,10 @@ export async function addDemo(ownerUrl: string, filesDir: string): Promise<void>
         const price = rent ? offer.monthly! * 100 : Math.round(offer.lakh! * 100_000) * 100;
         const { rows: made } = await client.query(
           `insert into offer (property_id, seller_id, seller_role, intent, status, price_paise, deposit_paise, maintenance_paise, brokerage_paise,
-             available_from, notice_period_days, description, tribal_land, rule_set_id, authority_checked_at, published_at, availability_confirmed_at, public_place_agreed_at, public_place_text)
-           values ($1, $2, $3, $4, 'live', $5, $6, $7, 0, $8, $9, $10, 'no', $11, now(), now() - make_interval(days => $12), now(), now(), 'demo') returning id`,
+             available_from, notice_period_days, description, tribal_land, rule_set_id, authority_checked_at, published_at, availability_confirmed_at, public_place_agreed_at, public_place_text,
+             ownership, ownership_at)
+           values ($1, $2, $3, $4, 'live', $5, $6, $7, 0, $8, $9, $10, 'no', $11, now(), now() - make_interval(days => $12), now(), now(), 'demo',
+             $13, case when $13::jsonb is not null then now() end) returning id`,
           [
             propertyId,
             ids[offer.who],
@@ -456,6 +458,9 @@ export async function addDemo(ownerUrl: string, filesDir: string): Promise<void>
             typed(offer.text),
             rules[0].id,
             index + 1,
+            rent || sample.type === "project"
+              ? null
+              : { allAgree: "yes", ownerDied: "no", loan: index % 3 ? "no" : "yes", courtCase: "no" },
           ],
         );
         const offerId = made[0].id;

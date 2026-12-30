@@ -65,6 +65,7 @@ test("the price can be cleared in a draft and in no later state", async () => {
     for (const [body, field] of [
       [{ pricePaise: null }, "pricePaise"],
       [{ tribalLand: null }, "tribalLand"],
+      [{ ownership: null }, "ownership"],
     ] as const) {
       const refused = await edit(seller, offerId, body);
       expect(refused).toMatchObject({ status: 422, body: { code: "PRICE_NEEDED" } });

@@ -28,7 +28,7 @@ import { CorrectionRow } from "./queues/corrections";
 import { FeeCallRow } from "./queues/fee-calls";
 import { FeedbackRow } from "./queues/feedback";
 import { HeldRow } from "./queues/held-messages";
-import { IdentityRow, SampleRow } from "./queues/identity";
+import { IdentityRow, RegistrationRow, SampleRow } from "./queues/identity";
 import { ListingRow, TextRow } from "./queues/listings";
 import { LiveVideoRow } from "./queues/live-video";
 import { MatchRow } from "./queues/matches";
@@ -92,6 +92,7 @@ function Work({ lang, name, id }: Asked) {
     matches: t("Same property?", "एक ही संपत्ति?"),
     verifications: t("Identity and registration", "पहचान और पंजीकरण"),
     "identity-samples": t("Look again at passes", "पास की दोबारा जाँच"),
+    registrations: t("Look again at RERA numbers", "रेरा नंबर की दोबारा जाँच"),
     authority: t("Right to offer", "बेचने का अधिकार"),
     papers: t("Checklist papers", "सूची के कागज़"),
     signals: t("Unusual behaviour", "असामान्य व्यवहार"),
@@ -138,7 +139,7 @@ function Work({ lang, name, id }: Asked) {
     ...Object.entries(names).filter(
       ([key]) =>
         waiting.has(key) &&
-        (!["campaigns", "fee-calls", "businesses", "identity-samples", "land-records"].includes(key) ||
+        (!["campaigns", "fee-calls", "businesses", "identity-samples", "registrations", "land-records"].includes(key) ||
           waiting.get(key)),
     ),
     ...Object.entries(tools).map(([key, [label]]): [string, string] => [key, label]),
@@ -423,6 +424,7 @@ function QueueRow({
   if (name === "matches") return <MatchRow lang={lang} row={row} done={done} />;
   if (name === "verifications") return <IdentityRow lang={lang} row={row} myId={myId} done={done} />;
   if (name === "identity-samples") return <SampleRow lang={lang} row={row} done={done} />;
+  if (name === "registrations") return <RegistrationRow lang={lang} row={row} done={done} />;
   if (name === "authority") return <AuthorityRow lang={lang} row={row} done={done} />;
   if (name === "papers") return <PaperRow lang={lang} row={row} done={done} />;
   if (name === "signals") return <SignalRow lang={lang} row={row} done={done} />;

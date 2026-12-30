@@ -36,6 +36,7 @@ export const about = (lang: Language): About => ({
 export function ListingPrices({ lang, reply }: { lang: Language; reply: Prices | null }) {
   const t = pick(lang);
   const charged = reply?.start;
+  const withTax = (paise: number) => money(Math.round(paise * (1 + (reply?.taxPercent ?? 0) / 100)), lang, true);
   return (
     <>
       <h1>{t("What a listing costs", "लिस्टिंग की कीमत")}</h1>
@@ -94,7 +95,14 @@ export function ListingPrices({ lang, reply }: { lang: Language; reply: Prices |
                     <thead>
                       <tr>
                         <th scope="col">{t("Your listings", "आपकी लिस्टिंग")}</th>
-                        <th scope="col">{t("Each for 30 days", "हर एक, 30 दिन")}</th>
+                        <th scope="col">
+                          {reply.taxPercent > 0
+                            ? t(
+                                `Each for 30 days, with ${reply.taxPercent}% GST`,
+                                `हर एक, 30 दिन, ${reply.taxPercent}% GST के साथ`,
+                              )
+                            : t("Each for 30 days", "हर एक, 30 दिन")}
+                        </th>
                       </tr>
                     </thead>
                     <tbody>
@@ -110,7 +118,7 @@ export function ListingPrices({ lang, reply }: { lang: Language; reply: Prices |
                                   ? t(`Number ${tier.from}`, `${tier.from} नंबर`)
                                   : t(`Number ${tier.from} to ${last}`, `${tier.from} से ${last} नंबर`)}
                             </td>
-                            <td>{money(tier.paise, lang)}</td>
+                            <td>{withTax(tier.paise)}</td>
                           </tr>
                         );
                       })}
@@ -118,11 +126,9 @@ export function ListingPrices({ lang, reply }: { lang: Language; reply: Prices |
                   </table>
                   <p>
                     {t(
-                      `Sponsored, above the results: ${money(item.sponsoredPaise, lang)} more.`,
-                      `प्रायोजित, नतीजों के ऊपर: ${money(item.sponsoredPaise, lang)} और।`,
-                    )}{" "}
-                    {reply.taxPercent > 0 &&
-                      t(`${reply.taxPercent}% GST is added.`, `${reply.taxPercent}% GST जुड़ता है।`)}
+                      `Sponsored, above the results: ${withTax(item.sponsoredPaise)} more.`,
+                      `प्रायोजित, नतीजों के ऊपर: ${withTax(item.sponsoredPaise)} और।`,
+                    )}
                   </p>
                 </>
               )}

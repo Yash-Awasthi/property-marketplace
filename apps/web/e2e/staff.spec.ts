@@ -1,6 +1,6 @@
 import { type Browser, expect, type Page, test } from "@playwright/test";
 import { inspect } from "./inspect";
-import { capture, stateOf, type Who } from "./people";
+import { capture, giveAnswers, stateOf, type Who } from "./people";
 import { forgetAddress } from "./stack";
 
 const LANGUAGES = ["en", "hi"] as const;
@@ -132,7 +132,7 @@ async function sendHouse(browser: Browser) {
 
   await page.getByLabel("Price", { exact: true }).fill("45 lakh");
   await page.getByLabel("Description").fill("Three rooms, a small garden and a covered parking place.");
-  await page.getByText("No", { exact: true }).click();
+  await giveAnswers(page, "No", "Yes");
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByText("Saved.", { exact: true })).toBeVisible();
   // Pictures that nobody else has, so the check for copied photos stays quiet.

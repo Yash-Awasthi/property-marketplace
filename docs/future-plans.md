@@ -47,7 +47,8 @@ Approval by hand is the limit on growth. Each decision is timed, so that the cli
 
 Built: photos and a video made on the spot, the page of the reviewer with all of it, new photos on request, the owner's confirmation and the mark on a reported photo ([08](08-screens.md)). Left:
 
-- What the [legal cases](legal-lessons.md) show, in this order: a warning for many plots of one seller side by side without a RERA number, four questions about ownership (all owners, a dead owner, a loan, a case in court), RERA numbers checked again every three months, plainer reminders, and the public page of the yearly check for dark patterns.
+- Plots inside a registered layout. Today only flats and shops can belong to a project, so a reviewer passes the plots of a registered colony one by one.
+- The certificate on the page about [fair design](legal/fair-design.md) needs a name, a date and the lawyer.
 - Photos from a GPS camera app as extra evidence. The position inside a photo can be edited, so they would never be enough alone.
 
 Comparison with satellite pictures was considered and dropped: old and missing data would flag too many honest sellers.

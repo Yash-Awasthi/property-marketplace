@@ -121,6 +121,41 @@ export function IdentityRow({ lang, row, myId, done }: { lang: Language; row: Ro
   );
 }
 
+/** A registration whose last look is long ago. The listings stay public meanwhile. */
+export function RegistrationRow({ lang, row, done }: { lang: Language; row: Row; done: () => void }) {
+  const t = pick(lang);
+  return (
+    <>
+      <h2>
+        {checkName(lang, row.kind)}: {row.reference}
+      </h2>
+      <p>
+        {t(
+          "Look the number up in the register of the state. A state can withdraw a registration before its last day.",
+          "यह नंबर राज्य के रजिस्टर में देखें। राज्य आखिरी तारीख से पहले भी पंजीकरण वापस ले सकता है।",
+        )}
+      </p>
+      <Facts
+        rows={[
+          [t("Name on the account", "खाते का नाम"), row.name],
+          [t("Office", "ऑफ़िस"), row.office],
+          [t("Last looked at", "पिछली जाँच"), day(row.since, lang)],
+          [t("Valid until", "मान्य तब तक"), row.expiresAt && day(row.expiresAt, lang)],
+        ]}
+      />
+      <Decide
+        lang={lang}
+        path={`/staff/registrations/${row.id}/decision`}
+        done={done}
+        choices={[
+          { label: t("It still holds", "अब भी मान्य है"), body: { result: "passed" } },
+          { label: t("No longer: withdraw it", "अब मान्य नहीं: वापस लें"), body: { result: "failed" }, danger: true },
+        ]}
+      />
+    </>
+  );
+}
+
 /** A pass that no person saw, looked at afterwards. The seller does not wait for it. */
 export function SampleRow({ lang, row, done }: { lang: Language; row: Row; done: () => void }) {
   const t = pick(lang);

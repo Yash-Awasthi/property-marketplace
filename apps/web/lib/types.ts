@@ -125,6 +125,8 @@ export interface Seller {
   lockInMonths: number | null;
   yearlyIncreasePercent: number | null;
   description: string;
+  ownership?: Ownership | null;
+  ownershipAt?: string | null;
   updatedAt: string;
   availabilityConfirmedAt: string;
   checks: { kind: string; provider: string; checkedAt: string; expiresAt: string | null }[];
@@ -138,6 +140,10 @@ export interface Seller {
 }
 
 type Both = { en: string[]; hi: string[] };
+
+type Answer = "no" | "yes" | "unknown";
+/** What the seller says about a property for sale. */
+export type Ownership = Record<"allAgree" | "ownerDied" | "loan" | "courtCase", Answer>;
 
 export interface Property {
   movedTo?: string;
@@ -169,7 +175,7 @@ export interface Property {
   rules: {
     stampDutyPercent: { standard: number; women: number } | null;
     registrationPercent: number | null;
-    reminders: { sale: Both; rent: Both; land: Both };
+    reminders: { sale: Both; rent: Both; land: Both; project?: Both };
     papers: { kind: string; en: string; hi: string }[];
     farmlandBuyers: { en: string; hi: string } | null;
     effectiveFrom: string;
@@ -257,6 +263,7 @@ export interface OwnOffer {
   /** A new text of a public listing, which a reviewer has not read yet. */
   waitingDescription?: string | null;
   tribalLand: string | null;
+  ownership?: Ownership | null;
   closedReason: string | null;
   /** Why staff paused it. It stays when the seller closes the offer meanwhile. */
   staffHold: string | null;

@@ -76,12 +76,17 @@ export const COLUMNS: Column[] = [
   column("notice_days", "Notice period in days", "नोटिस अवधि दिनों में", "terms.noticePeriodDays", "number"),
   column("description", "Description", "विवरण", "terms.description"),
   column("tribal_land", "Tribal land", "आदिवासी ज़मीन", "terms.tribalLand"),
+  column("all_owners_agree", "All owners agree", "सभी मालिक सहमत", "terms.ownership.allAgree"),
+  column("owner_died", "An owner has died", "किसी मालिक की मृत्यु", "terms.ownership.ownerDied"),
+  column("loan", "Loan on the property", "संपत्ति पर कर्ज़", "terms.ownership.loan"),
+  column("court_case", "Court case or dispute", "मुकदमा या विवाद", "terms.ownership.courtCase"),
   column("pictures", "Pictures", "तस्वीरें", "pictures", "names"),
 ];
 
 /** The column a field error belongs to. */
 export const columnOf = (field: string) =>
-  COLUMNS.find((column) => field === column.field || field.startsWith(`${column.field}.`));
+  COLUMNS.find((column) => field === column.field || field.startsWith(`${column.field}.`)) ??
+  COLUMNS.find((column) => field && column.field.startsWith(`${field}.`));
 
 /** The mark keeps Hindi readable in spreadsheet programs. */
 export const template = (lang: "en" | "hi") => `\uFEFF${COLUMNS.map((column) => column[lang]).join(",")}\r\n`;
@@ -104,6 +109,10 @@ const CHOICES = new Set([
   "water",
   "furnishing",
   "tribal_land",
+  "all_owners_agree",
+  "owner_died",
+  "loan",
+  "court_case",
 ]);
 
 const word = (text: string) => WORDS[text] ?? text.toLowerCase();

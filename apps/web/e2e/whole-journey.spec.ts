@@ -128,7 +128,7 @@ test("a builder with a project", async ({ browser }) => {
   await close(builder);
 });
 
-test("the seller of a plot, with the video check and the visit", async ({ browser }) => {
+test("the seller of a plot, with the video check and a visit that a reviewer asks for", async ({ browser }) => {
   test.setTimeout(600_000);
   const owner = await newPerson(browser, "मालिक");
   const { page } = owner;
@@ -157,7 +157,24 @@ test("the seller of a plot, with the video check and the visit", async ({ browse
     return { reviewer, row };
   };
 
+  const visitStep = page.getByRole("heading", { name: "हमारे कर्मचारी की विज़िट" });
   await go(page, offerPath);
+  await see(page.getByRole("heading", { name: "ज़मीन का लाइव वीडियो" })).toBeVisible();
+  await see(visitStep).toHaveCount(0);
+  const asking = await staffPage(browser, "/en/staff/listings");
+  const asked = await asking.evaluate(
+    (path) =>
+      fetch(path, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ reason: "The corner stones are not on the photos." }),
+      }).then((reply) => reply.status),
+    `/v1/staff/offers/${offerPath.slice(-36)}/live-check`,
+  );
+  see(asked).toBe(200);
+  await asking.context().close();
+  await go(page, offerPath);
+  await see(visitStep).toBeVisible();
   await see(page.getByText("वीडियो जाँच सही होने के बाद यह समय लें।")).toBeVisible();
   const video = await book("live-video", owner.name);
   await go(page, offerPath);

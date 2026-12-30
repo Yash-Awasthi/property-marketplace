@@ -172,7 +172,6 @@ const PROMISES: [text: string, file: string, test: string][] = [
     "an offer needs the seller's yes to a public place, and the yes is kept with its text",
   ],
   ["list.body", `${SERVER}/offers/publishing.test.ts`, "one unedited photo is needed"],
-  ["list.body", `${SERVER}/commerce.test.ts`, "while the service is free no payment can be started"],
   ["listPage.body", "apps/web/lib/copy.test.ts", "promises to keep only what the listing form keeps"],
 ];
 

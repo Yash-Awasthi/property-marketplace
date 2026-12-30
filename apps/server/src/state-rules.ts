@@ -38,7 +38,13 @@ export const stateRules = z.strictObject({
     .default([]),
   /** Who may buy farmland. Shown on every farmland page. */
   farmlandBuyers: z.object({ en: z.string(), hi: z.string() }).nullable().default(null),
-  reminders: z.object({ sale: bothLanguages, rent: bothLanguages, land: bothLanguages }),
+  reminders: z.object({
+    sale: bothLanguages,
+    rent: bothLanguages,
+    land: bothLanguages,
+    /** Older versions have none. */
+    project: bothLanguages.optional(),
+  }),
   /** Which live checks land needs before it is public. `video`: a visit too when a reviewer asks. `asked`: one of the two, and only when a reviewer asks for it. */
   landChecks: z.enum(["video", "visit", "either", "both", "asked"]).default("both"),
   /** Property that a broker may offer without a RERA registration, when it is in no project. */

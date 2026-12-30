@@ -14,6 +14,8 @@ import type { OwnOffer } from "@/lib/types";
 
 const typed = (paise: number | null) => (paise === null ? "" : (paise / 100).toLocaleString("en-IN"));
 
+const QUESTIONS = ["allAgree", "ownerDied", "loan", "courtCase"] as const;
+
 type Amount = "price" | "deposit" | "maintenance" | "brokerage";
 
 export function Terms({
@@ -31,6 +33,7 @@ export function Terms({
   const broker = offer.sellerRole === "broker";
   // Its price and deposit are those of its rooms.
   const pg = offer.type === "pg";
+  const asks = !rent && offer.type !== "project";
   const waits = offer.authority.find((row) => row.askedPricePaise && !row.revokedAt)?.askedPricePaise;
   const stored = {
     price: typed(offer.pricePaise),
@@ -43,6 +46,10 @@ export function Terms({
     increase: offer.yearlyIncreasePercent === null ? "" : String(offer.yearlyIncreasePercent),
     description: offer.description,
     tribalLand: offer.tribalLand,
+    allAgree: offer.ownership?.allAgree ?? null,
+    ownerDied: offer.ownership?.ownerDied ?? null,
+    loan: offer.ownership?.loan ?? null,
+    courtCase: offer.ownership?.courtCase ?? null,
   };
   // A new version of the offer takes away only what was typed over a term that it changed.
   const [edits, setEdits] = useKept<Edits>(`terms:${offer.id}`, {});
@@ -72,7 +79,10 @@ export function Terms({
   const notice = Number(form.notice);
   const between = (text: string, most: number) => Number(text) >= 0 && Number(text) <= most;
   const number = (text: string) => (text === "" ? null : Number(text));
+  const answered = asks ? QUESTIONS.filter((key) => form[key]).length : 0;
   const faults = {
+    ownership:
+      answered > 0 && answered < QUESTIONS.length ? t("Answer all four questions", "चारों सवालों के जवाब दें") : undefined,
     price: pg ? undefined : amountFault("price"),
     deposit: rent && !pg ? amountFault("deposit") : undefined,
     maintenance: rent && !pg ? amountFault("maintenance") : undefined,
@@ -98,6 +108,7 @@ export function Terms({
   };
   const labels = {
     ...names,
+    ownership: t("Ownership", "मालिकाना"),
     availableFrom: t("Available from", "कब से उपलब्ध"),
     notice: t("Notice period", "नोटिस"),
     lockIn: t("Lock-in period in months", "लॉक-इन अवधि (महीने)"),
@@ -132,6 +143,7 @@ export function Terms({
           ...(broker && { brokeragePaise: paise(form.brokerage) }),
           description: form.description,
           tribalLand: form.tribalLand,
+          ...(answered > 0 && { ownership: Object.fromEntries(QUESTIONS.map((key) => [key, form[key]])) }),
           ...(rent && {
             ...(!pg && { depositPaise: paise(form.deposit), maintenancePaise: paise(form.maintenance) }),
             availableFrom: form.availableFrom || null,
@@ -250,6 +262,49 @@ export function Terms({
           ]}
           onChange={(value) => set("tribalLand", value)}
         />
+        {asks && (
+          <fieldset className={ui.group}>
+            <legend>{labels.ownership}</legend>
+            <p className={ui.help}>
+              {t(
+                "Buyers see these answers with their date, as your own words. A dispute or an answer you do not know is no refusal: our staff look at it first.",
+                "खरीदार ये जवाब तारीख के साथ देखते हैं, आपके अपने शब्दों के रूप में। विवाद या “पता नहीं” का मतलब मनाही नहीं है: पहले हमारे कर्मचारी देखते हैं।",
+              )}
+            </p>
+            {(
+              [
+                ["allAgree", t("Do all owners agree to this sale?", "क्या सभी मालिक इस बिक्री से सहमत हैं?")],
+                [
+                  "ownerDied",
+                  t("Has an owner named on the papers died?", "क्या कागज़ों में दर्ज किसी मालिक की मृत्यु हो चुकी है?"),
+                ],
+                ["loan", t("Is a loan open on this property?", "क्या इस संपत्ति पर कोई कर्ज़ बाकी है?")],
+                [
+                  "courtCase",
+                  t(
+                    "Is there a court case or a dispute about it, also within the family?",
+                    "क्या इस पर कोई मुकदमा या विवाद है, परिवार के भीतर भी?",
+                  ),
+                ],
+              ] as const
+            ).map(([key, question]) => (
+              <Choices
+                key={key}
+                label={question}
+                value={form[key]}
+                options={[
+                  ["no", t("No", "नहीं")],
+                  ["yes", t("Yes", "हाँ")],
+                  ["unknown", t("I do not know", "पता नहीं")],
+                ]}
+                onChange={(value) => set(key, value)}
+              />
+            ))}
+            {(faults.ownership ?? error?.fields.ownership) && (
+              <p className={ui.fault}>{faults.ownership ?? error?.fields.ownership}</p>
+            )}
+          </fieldset>
+        )}
         <Problem error={error} lang={lang} />
         {offer.waitingDescription && (
           <div className={ui.note} role="status">

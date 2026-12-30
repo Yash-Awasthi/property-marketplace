@@ -99,7 +99,7 @@ const en = {
   },
   list: {
     heading: "Selling or letting?",
-    body: "Owners, brokers and builders can all list. You need the exact place on the map, which everyone will see, the address, a price and photos. Photos, video, 360 views and 3D models are all welcome. It is free.",
+    body: "Owners, brokers and builders can all list. You need the exact place on the map, which everyone will see, the address, a price and photos. Photos, video, 360 views and 3D models are all welcome.",
     action: "List a property",
   },
   footer: {
@@ -109,7 +109,7 @@ const en = {
   searchPage: { title: "Search" },
   listPage: {
     title: "List a property",
-    body: "It is free. Most answers are kept on this device until you send them, so you can stop and come back. The pin, the boundary and the flat, khasra or municipal number are not kept.",
+    body: "Most answers are kept on this device until you send them, so you can stop and come back. The pin, the boundary and the flat, khasra or municipal number are not kept.",
     ready: "What to have ready",
     items: [
       "The exact place on the map and the full address",
@@ -222,7 +222,7 @@ const hi: Copy = {
   },
   list: {
     heading: "बेचना या किराए पर देना है?",
-    body: "मालिक, ब्रोकर और बिल्डर, सभी संपत्ति डाल सकते हैं। नक्शे पर सही जगह, जो सबको दिखेगी, पता, कीमत और फ़ोटो ज़रूरी हैं। फ़ोटो, वीडियो, 360 व्यू और 3D मॉडल भी डाल सकते हैं। यह मुफ़्त है।",
+    body: "मालिक, ब्रोकर और बिल्डर, सभी संपत्ति डाल सकते हैं। नक्शे पर सही जगह, जो सबको दिखेगी, पता, कीमत और फ़ोटो ज़रूरी हैं। फ़ोटो, वीडियो, 360 व्यू और 3D मॉडल भी डाल सकते हैं।",
     action: "संपत्ति डालें",
   },
   footer: {
@@ -232,7 +232,7 @@ const hi: Copy = {
   searchPage: { title: "खोज" },
   listPage: {
     title: "संपत्ति डालें",
-    body: "यह मुफ़्त है। भेजने तक ज़्यादातर जवाब इसी उपकरण पर रहते हैं, इसलिए रुककर बाद में आगे बढ़ सकते हैं। निशान, सीमा और फ़्लैट, खसरा या नगर निगम का नंबर नहीं रखे जाते।",
+    body: "भेजने तक ज़्यादातर जवाब इसी उपकरण पर रहते हैं, इसलिए रुककर बाद में आगे बढ़ सकते हैं। निशान, सीमा और फ़्लैट, खसरा या नगर निगम का नंबर नहीं रखे जाते।",
     ready: "क्या तैयार रखें",
     items: [
       "नक्शे पर सही जगह और पूरा पता",

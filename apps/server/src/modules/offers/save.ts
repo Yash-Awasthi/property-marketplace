@@ -8,7 +8,7 @@ import { officeFor } from "../../office.ts";
 import { refuseOrdered } from "../../removal-orders.ts";
 import { settings } from "../../settings.ts";
 import { visibility } from "../../visibility.ts";
-import { brokerageOf, OPEN, type terms } from "./shared.ts";
+import { brokerageOf, OPEN, ownershipOf, type terms } from "./shared.ts";
 
 export const SELLER_ROLES = ["owner", "representative", "broker", "builder"] as const;
 export const INTENTS = ["sale", "rent"] as const;
@@ -52,12 +52,7 @@ export interface Listing {
 }
 
 /** A paying guest house is only to let, by its owner or by an operator with a lease. */
-async function refusePg(trx: Trx, propertyId: string, { intent, sellerRole, terms: given }: Listing) {
-  const { type } = await trx
-    .selectFrom("property")
-    .where("id", "=", propertyId)
-    .select("type")
-    .executeTakeFirstOrThrow();
+function refusePg(type: string, { intent, sellerRole, terms: given }: Listing) {
   if (type !== "pg") return;
   const field =
     intent !== "rent"
@@ -77,12 +72,18 @@ async function refusePg(trx: Trx, propertyId: string, { intent, sellerRole, term
 /** Saves the draft, on the property its facts describe or on the one that was chosen. */
 export async function saveOffer(trx: Trx, person: Person, yes: ReturnType<typeof agreed>, listing: Listing) {
   const { property, intent, sellerRole, different } = listing;
-  const given = brokerageOf(sellerRole, listing.terms, "terms.brokeragePaise");
+  const priced = brokerageOf(sellerRole, listing.terms, "terms.brokeragePaise");
   let target = { propertyId: listing.propertyId!, joined: true };
   if (property) target = await joinOrCreate(trx, person, property, different);
   else if (!(await mayJoin(trx, person, listing.propertyId!))) throw new AppError("NOT_FOUND");
   else if (listing.projectId) await checkProject(trx, listing.propertyId!, listing.projectId);
-  await refusePg(trx, target.propertyId, listing);
+  const { type } = await trx
+    .selectFrom("property")
+    .where("id", "=", target.propertyId)
+    .select("type")
+    .executeTakeFirstOrThrow();
+  refusePg(type, listing);
+  const given = ownershipOf({ type, intent }, priced, "terms.ownership");
   // An order about a removed offer of this seller holds against a new one for the same place too.
   const removed = await trx
     .selectFrom("offer")

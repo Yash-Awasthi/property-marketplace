@@ -51,7 +51,10 @@ export const settings = {
   sameMetres: 150,
   boundaryAreaDifference: 0.25,
   photosNeeded: { land: 1, building: 3 },
-  smallPlots: { count: 5, sqft: 2178, days: 365 },
+  /** `near` is for plots side by side, which are larger than those cut from one survey number. */
+  smallPlots: { count: 5, sqft: 2178, days: 365, near: { metres: 300, sqft: 5000 } },
+  /** A registration is looked at again after so many days. */
+  registrationDays: 90,
   reconfirmDays: 14,
   expireAfterPausedDays: 30,
   newAccountHours: 24,

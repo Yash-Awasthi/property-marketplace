@@ -20,6 +20,7 @@ One CSV file in UTF-8, with or without the byte order mark, separated by commas 
 | Available from, Notice period in days | A date as `2027-01-15` or `15-01-2027`; a number |
 | Description | Up to 5,000 characters |
 | Tribal land | `no`, `yes`, `unknown` |
+| All owners agree, An owner has died, Loan on the property, Court case or dispute | `no`, `yes`, `unknown`. For a sale, all four or none. A listing cannot be sent for checks without them |
 | Pictures | Names of files in the ZIP archive, with a bar or semicolon between |
 
 ## What happens

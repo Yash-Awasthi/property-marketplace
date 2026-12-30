@@ -152,7 +152,8 @@ Each state has a rule set with a source, a checked date and a person responsible
 | R-STA-2 | Rules can change without a software release          | Given a new deposit limit with a start date, then it applies from that date                                 |
 | R-STA-3 | A small farm plot is stopped                         | Given 1,500 sq ft of undiverted farmland in the first state, then publishing is refused with the reason        |
 | R-STA-5 | Tribal ownership is asked for every type of property | Given the seller answers yes or does not know, then the listing goes to review before it is public          |
-| R-STA-4 | Illegal plotting signs go to review                  | Given many small plots cut from one khasra without a RERA number, then all are held together for review     |
+| R-STA-4 | Illegal plotting signs go to review                  | Given many small plots cut from one khasra, or side by side from one seller, then they are held for review |
+| R-STA-6 | A sale answers four questions about ownership        | Given an owner has died, a case is open or the seller does not know, then the listing goes to review first |
 
 ## 8. Offer states
 

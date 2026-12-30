@@ -118,6 +118,11 @@ Send:
   - `yearlyIncreasePercent`: number or null
   - `description`: string
   - `tribalLand`: "no" or "yes" or "unknown" or null
+  - `ownership`: object or null
+    - `allAgree` (required): "no" or "yes" or "unknown"
+    - `ownerDied` (required): "no" or "yes" or "unknown"
+    - `loan` (required): "no" or "yes" or "unknown"
+    - `courtCase` (required): "no" or "yes" or "unknown"
 - `publicPlace` (required): string
 
 Answer:
@@ -152,6 +157,11 @@ Send:
   - `yearlyIncreasePercent`: number or null
   - `description`: string
   - `tribalLand`: "no" or "yes" or "unknown" or null
+  - `ownership`: object or null
+    - `allAgree` (required): "no" or "yes" or "unknown"
+    - `ownerDied` (required): "no" or "yes" or "unknown"
+    - `loan` (required): "no" or "yes" or "unknown"
+    - `courtCase` (required): "no" or "yes" or "unknown"
 - `property`: object
   - `typedAddress`: string
   - `pinCode`: string

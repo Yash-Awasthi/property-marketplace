@@ -372,6 +372,7 @@ export function PropertyView({ property, lang, history = null, distances = null,
                   </li>
                   {[
                     ...(isLand(property.type) ? (reminders?.land[lang] ?? []) : []),
+                    ...(property.type === "project" ? (reminders?.project?.[lang] ?? []) : []),
                     ...groups.flatMap(({ intent }) => reminders?.[intent][lang] ?? []),
                   ].map((text) => (
                     <li key={text}>{text}</li>
