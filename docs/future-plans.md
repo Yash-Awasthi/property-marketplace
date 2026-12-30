@@ -275,9 +275,6 @@ A trial answers one question. One bullet is one branch, started from the newest 
 **When its step comes**
 
 - `trial/avif`: largest photo size as AVIF, on 50 real photos. Expected: at least 15% smaller, no difference seen side by side, and a new photo is still ready within the target of 120 s.
-- `trial/page-cache`: whole pages kept for visitors who are not signed in, on top of the kept answers of today. Expected: at least three times as many property pages a second, a changed price or closed listing is right within 10 s, as today, and no page ever shows another person's data.
-- `trial/prepared-reads`: named prepared statements for reads by key, also through PgBouncer. Expected: at least 5% more requests a second and no slower search.
-- `trial/month-parts`: messages and advert views split by month, on a million properties. Expected: old months are removed in under one second, and chat is no slower.
 - `trial/message-model`: the language model for chat, on 500 labelled messages. Expected: it finds at least 90% of evasion and holds at most 2% of honest messages.
 
 **Before launch**

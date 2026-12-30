@@ -8,6 +8,7 @@ Scripts that show whether the service keeps its targets when it is full. They ne
 | `run.ts` | Mixed use at a chosen rate, with the times of each request against the targets |
 | `public.ts`, `search.ts`, `chat.ts`, `upload.ts` | What one visit does. `run.ts` mixes them |
 | `live.ts` | Thousands of live connections to one server process |
+| `show.ts` | Opens a filled database with the website, to look at or to show |
 
 ## On one computer
 
@@ -17,6 +18,8 @@ node load/run.ts local market rate=50 seconds=60
 node load/run.ts local market rate=20 seconds=60 mix=search:1
 node load/live.ts 2000 50 20
 ```
+
+To look at a filled database: `pnpm build`, then `node load/show.ts market`. It runs without the worker, which would hide listings that nobody confirmed for two weeks.
 
 `run.ts local` starts the database, one server and one worker from the folder. Everything runs on the same processor, so the numbers are worse than on separate servers, and they prove nothing about a network.
 

@@ -114,6 +114,8 @@ Messages and notices stay whole, because splitting them made things worse. Three
 
 A chat can be in any month, so every part is searched. The database could then also no longer refuse a message or a notice that is sent twice, because such a rule must hold within one part.
 
+**Reads by key with a prepared plan** were tried on 30 December 2026 on the million properties and refused: 357 reads a second against 346, with the turns of one kind further apart than that, and search no faster (170 against 171). The condition was 5% more.
+
 **A search engine of its own.** Not now. With a million properties every kind of search met its target. Copies take load off the search but do not make one search faster, so this has to be measured again on the real server before the choice is made.
 
 ## The size of each page
@@ -169,4 +171,5 @@ React alone is about 65 and now loads only where something needs it: a form, a p
 - `apps/web/src/wanted.ts` is the way a part waits (`client:wanted`). It loads at the first sign of use, such as a pointer above it, and `src/early.ts` does the first tap again once it runs. A part that would look different at once, for example because somebody is signed in, starts at once.
 - Parts that only show something have no React: `src/home.ts`, `src/search.ts` and `src/property.ts`.
 - The next page is fetched early by rules the browser reads from `/next-page.json`: a property, place, project, guide or legal text when the pointer rests on its link, a search only when its link is pressed. With the pointer resting on a link for half a second, the next page was there 87 ms after the click, against 185 ms with a click at once (8 tries each, on this computer). Browsers without such rules work as before. How many more requests this makes is not known before there are real visitors.
+- A whole property page is kept for ten seconds, so one that many people open at once is made once (`apps/web/lib/kept-pages.ts`). With a million properties and 24 readers of 200 pages the server gave 42 pages a second before, 341 to 404 with ten seconds, and 667 with thirty. Ten was taken, because adverts and similar properties on the page change without a word to the website. A change of the property itself removes its page at once. The page holds nothing about the reader: what is saved and who is signed in is asked by the browser. `PAGE_KEEP_SECONDS=0` or the switch `publicPages` turns it off.
 - Preact in place of React was tried the same day and refused. Sign-in went from 96.7 to 38.6 and listing from 108.6 to 50.4, but account pages stopped answering in the browser tests. The condition was that every browser test passes.

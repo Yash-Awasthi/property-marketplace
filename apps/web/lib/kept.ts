@@ -7,7 +7,7 @@ const API_URL = process.env.API_URL ?? "http://127.0.0.1:4320";
  * How long an answer for a public page is kept. 0 asks the API for each visit: set PAGE_KEEP_SECONDS=0,
  * or SWITCHES=publicPages=off. Without the secret nothing could clear an answer, so none is kept.
  */
-const KEEP_SECONDS =
+export const KEEP_SECONDS =
   process.env.REFRESH_SECRET && !/(^|,)\s*publicPages\s*=\s*off/.test(process.env.SWITCHES ?? "")
     ? Number(process.env.PAGE_KEEP_SECONDS ?? 300)
     : 0;
@@ -31,8 +31,14 @@ export function namesOf(path: string): string[] | null {
   return /^\/(home|projects|prices|place-steps)(\?|$)/.test(path) ? ["lists"] : null;
 }
 
+let alsoForget: ((gone: Set<string>) => void) | undefined;
+export const onForget = (run: (gone: Set<string>) => void) => {
+  alsoForget = run;
+};
+
 export function forget(names: string[]): void {
   const gone = new Set(names);
+  alsoForget?.(gone);
   for (const [key, kept] of store) if (kept.names.some((name) => gone.has(name))) store.delete(key);
 }
 
