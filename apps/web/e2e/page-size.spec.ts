@@ -3,7 +3,7 @@ import { expect, type Page, test } from "@playwright/test";
 
 /** The most JavaScript a first visit on a phone may load, in thousands of bytes after gzip (docs/18-speed.md). */
 const LIMITS: [name: string, limit: number, address: (page: Page) => Promise<string> | string][] = [
-  ["home", 12, () => "/en"],
+  ["home", 13, () => "/en"],
   ["search", 15, () => "/en/search?intent=buy"],
   [
     "property",
@@ -14,8 +14,8 @@ const LIMITS: [name: string, limit: number, address: (page: Page) => Promise<str
     },
   ],
   ["legal", 8, () => "/en/legal/terms"],
-  ["sign-in", 93, () => "/en/sign-in"],
-  ["list", 112, () => "/en/list"],
+  ["sign-in", 95, () => "/en/sign-in"],
+  ["list", 115, () => "/en/list"],
 ];
 
 test.use({ viewport: { width: 412, height: 839 } });

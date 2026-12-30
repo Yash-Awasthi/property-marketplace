@@ -65,12 +65,14 @@ A first visit on a phone without an account, in thousands of bytes of JavaScript
 
 | Home | Search | Property | Legal text | Sign in | List a property |
 | --- | --- | --- | --- | --- | --- |
-| 7.5 | 4.7 | 4.5 | 3.6 | 96.7 | 108.6 |
+| 12.2 | 11.6 | 8.0 | 6.9 | 94.2 | 114.6 |
 
 React is about 65 of that and loads only where something needs it: a form, a part that somebody touches, or a person who is signed in. `apps/web/e2e/page-size.spec.ts` fails when a page grows past its limit.
 
 - `apps/web/src/wanted.ts` is the way a part waits (`client:wanted`). It loads at the first sign of use, and `src/early.ts` does the first tap again once it runs.
 - Parts that only show something have no React: `src/home.ts`, `src/search.ts` and `src/property.ts`.
+- Our own lists, calendars, tips and video controls (`apps/web/src/own`) load when somebody reaches for one. Only the part that listens, about 1.5, is on every page.
+- The sections far down the home page are laid out when somebody comes near them (`content-visibility`). On a phone slowed four times that took the layout from 0.8 to 0.45 seconds, and from 2.7 to 1.5 in Hindi.
 - The next page is fetched early by rules the browser reads from `/next-page.json`: a property, place, project, guide or legal text when the pointer rests on its link, a search only when its link is pressed. With the pointer resting for half a second the next page was there 87 ms after the click, against 185 ms.
 - A whole property page is kept for ten seconds (`apps/web/lib/kept-pages.ts`), so one that many people open at once is made once. With 24 readers of 200 pages the server gave 42 pages a second without it and 341 to 404 with it. A change of the property removes its page at once. The page holds nothing about the reader. `PAGE_KEEP_SECONDS=0` or the switch `publicPages` turns it off.
 

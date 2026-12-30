@@ -223,7 +223,15 @@
 /* The rest: one grid of three columns, and everything starts on one of its lines. */
 
 .band {
+  contain-intrinsic-size: auto 720px;
+  content-visibility: auto;
   padding: clamp(56px, 7.4vw, 104px) max(var(--gutter), (100% - var(--width)) / 2);
+}
+
+@media (max-width: 640px) {
+  .band {
+    contain-intrinsic-size: auto 1200px;
+  }
 }
 
 .dawn {

@@ -13,6 +13,18 @@
   padding: clamp(48px, 6vw, 84px) max(var(--gutter), (100% - var(--width)) / 2);
 }
 
+/* Far below the screen the browser leaves a section out until somebody comes near it. */
+.section:nth-of-type(n + 3) {
+  contain-intrinsic-size: auto 720px;
+  content-visibility: auto;
+}
+
+@media (max-width: 640px) {
+  .section:nth-of-type(n + 3) {
+    contain-intrinsic-size: auto 1200px;
+  }
+}
+
 .section h2 {
   font-size: clamp(1.625rem, 1.35rem + 1.2vw, 2.25rem);
   letter-spacing: -0.026em;
