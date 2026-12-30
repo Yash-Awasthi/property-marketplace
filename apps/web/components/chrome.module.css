@@ -29,12 +29,9 @@
 /* With less motion every change on the site still takes one frame (see globals.css). Here that frame would show the whole
    header and move the page. */
 .place,
-[data-top="ready"] .header {
+.header,
+.header::before {
   transition: none !important;
-}
-
-.header {
-  transition: color 260ms linear !important;
 }
 
 /* It slides in from the top as far as somebody scrolls up. See src/page.ts. */
@@ -50,9 +47,7 @@
 /* The wheel of a mouse jumps, so the header evens it out. The movement is the person's own, so it stays with less motion too. */
 @media (pointer: fine) {
   [data-top="back"] .header {
-    transition:
-      transform 220ms var(--out),
-      color 260ms linear !important;
+    transition: transform 220ms var(--out) !important;
   }
 }
 
@@ -67,7 +62,6 @@
   backdrop-filter: var(--blur);
   opacity: var(--glass-in, 1);
   content: "";
-  transition: opacity 220ms linear !important;
 }
 
 /* On the first page the header lies inside the photo, which must then be above what follows it. */
@@ -190,7 +184,7 @@
   margin-left: 8px;
   background: var(--white);
   color: var(--white);
-  transition: color 260ms linear !important;
+  transition: none !important;
   box-shadow: 0 10px 22px -10px rgb(125 21 56 / 62%);
 }
 
@@ -202,7 +196,7 @@
   border-radius: inherit;
   background: var(--press);
   content: "";
-  transition: opacity 260ms linear !important;
+  transition: none !important;
 }
 
 .nav .group[data-key="list"] > summary:hover {
@@ -514,9 +508,13 @@
   }
 }
 
-/* On a photo the words are light and the open menus stay as they are. */
-html:is(:not([data-top]), [data-clear]) [data-over-photo] .header {
+/* On a photo the words are light and the open menus stay as they are. In between the scrolling mixes the two colours. */
+html:not([data-top]) [data-over-photo] .header {
   color: var(--white);
+}
+
+[data-top] [data-over-photo] .header {
+  color: color-mix(in srgb, var(--ink) calc(100% * var(--dark, 1)), var(--white));
 }
 
 [data-over-photo] :is(.group, .menu) > div {
@@ -529,12 +527,20 @@ html:is(:not([data-top]), [data-clear]) [data-over-photo] .nav > details[open] >
   background-color: rgb(255 255 255 / 18%);
 }
 
-html:is(:not([data-top]), [data-clear]) [data-over-photo] .nav .group[data-key="list"] > summary {
+html:not([data-top]) [data-over-photo] .nav .group[data-key="list"] > summary {
   color: var(--brand-deep);
 }
 
-html:is(:not([data-top]), [data-clear]) [data-over-photo] .nav .group[data-key="list"] > summary::before {
+[data-top] [data-over-photo] .nav .group[data-key="list"] > summary {
+  color: color-mix(in srgb, var(--white) calc(100% * var(--dark, 1)), var(--brand-deep));
+}
+
+html:not([data-top]) [data-over-photo] .nav .group[data-key="list"] > summary::before {
   opacity: 0;
+}
+
+[data-top] [data-over-photo] .nav .group[data-key="list"] > summary::before {
+  opacity: var(--dark, 1);
 }
 
 html:is(:not([data-top]), [data-clear]) [data-over-photo] .header :focus-visible {
