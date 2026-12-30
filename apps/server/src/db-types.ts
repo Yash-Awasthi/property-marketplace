@@ -69,6 +69,10 @@ export interface Account {
   displayName: string;
   emailEncrypted: Buffer | null;
   emailHash: Buffer | null;
+  /**
+   * A locality of the kind district, chosen in the settings.
+   */
+  homeDistrictId: string | null;
   id: Generated<string>;
   language: Generated<string>;
   noticeLanguage: string | null;

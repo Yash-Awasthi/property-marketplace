@@ -12,7 +12,7 @@ export function FeedbackRow({ lang, row, done }: { lang: Language; row: Row; don
       <Facts
         rows={[
           [t("Page", "पेज"), row.page && <a href={row.page}>{row.page}</a>],
-          [t("Person", "व्यक्ति"), row.person && `${row.person}, ${row.accountId}`],
+          [t("Person", "व्यक्ति"), row.person && [row.person, row.accountId]],
         ]}
       />
       <Decide

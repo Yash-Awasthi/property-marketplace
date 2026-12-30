@@ -3,11 +3,12 @@
 import { type FormEvent, useState } from "react";
 import { Field, Problem } from "@/components/forms";
 import ui from "@/components/ui.module.css";
-import { useAction } from "@/components/use";
+import { useAction, useLoad } from "@/components/use";
 import { api } from "@/lib/api";
 import { pick } from "@/lib/pick";
 import type { Language } from "@/lib/site";
 import type { Me } from "@/lib/types";
+import type { Districts } from "../../../prices/place";
 
 export function Profile({ lang, me }: { lang: Language; me: Me }) {
   const t = pick(lang);
@@ -15,13 +16,22 @@ export function Profile({ lang, me }: { lang: Language; me: Me }) {
   const [from, setFrom] = useState(String(me.quietFrom));
   const [to, setTo] = useState(String(me.quietTo));
   const [notices, setNotices] = useState(me.noticeLanguage ?? me.language);
+  const [district, setDistrict] = useState(me.homeDistrictId ?? "");
+  const places = useLoad<Districts>("/districts");
   const [saved, setSaved] = useState(false);
   const { busy, error, run } = useAction();
   const hours = Array.from({ length: 24 }, (_, hour) => hour);
   const hourName = (hour: number) => `${String(hour).padStart(2, "0")}:00`;
   const save = async (event: FormEvent) => {
     event.preventDefault();
-    const body = { name, language: lang, noticeLanguage: notices, quietFrom: Number(from), quietTo: Number(to) };
+    const body = {
+      name,
+      language: lang,
+      noticeLanguage: notices,
+      quietFrom: Number(from),
+      quietTo: Number(to),
+      homeDistrictId: district || null,
+    };
     if (await run(() => api("/me", { method: "PATCH", body }))) setSaved(true);
   };
   return (
@@ -64,6 +74,23 @@ export function Profile({ lang, me }: { lang: Language; me: Me }) {
             )}
           </Field>
         </div>
+        {places.data && (
+          <Field
+            label={t("Your district", "आपका ज़िला")}
+            help={t("“Prices by locality” opens with it.", "“इलाके के हिसाब से कीमत” इसी से खुलता है।")}
+          >
+            {(field) => (
+              <select {...field} value={district} onChange={(event) => setDistrict(event.target.value)}>
+                <option value="">{t("Not chosen (Raipur)", "नहीं चुना (रायपुर)")}</option>
+                {places.data!.districts.map((one) => (
+                  <option key={one.id} value={one.id}>
+                    {(lang === "hi" && one.nameHi) || one.nameEn}
+                  </option>
+                ))}
+              </select>
+            )}
+          </Field>
+        )}
         <Field label={t("Language of notices", "सूचनाओं की भाषा")}>
           {(field) => (
             <select {...field} value={notices} onChange={(event) => setNotices(event.target.value)}>

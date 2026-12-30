@@ -1,9 +1,107 @@
-.filters {
-  margin-bottom: 0;
+.choose {
+  position: relative;
+  z-index: 3;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  margin-top: 28px;
+}
+
+.pickers {
+  display: grid;
+  flex: 1 1 380px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  max-width: 560px;
+}
+
+/* A light pill slides below the choice. */
+.toggle {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  padding: 4px;
+  border-radius: 25px;
+  background: var(--brand-tint);
+}
+
+.toggle::before {
+  position: absolute;
+  inset: 4px 50% 4px 4px;
+  border-radius: 21px;
+  background: var(--press);
+  box-shadow: 0 8px 18px -8px rgb(125 21 56 / 62%);
+  content: "";
+  /* Small and asked for, so it moves for those who want less motion too. */
+  transition: transform 320ms var(--out) !important;
+}
+
+.toggle:has(a:last-child[aria-current="page"])::before {
+  transform: translateX(100%);
+}
+
+.toggle a {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  min-height: 42px;
+  padding: 0 22px;
+  border-radius: 21px;
+  color: var(--brand-deep);
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: color var(--mid) linear;
+}
+
+.toggle a[aria-current="page"] {
+  color: var(--white);
+}
+
+.toggle :global(.icon) {
+  transition: scale var(--mid) var(--out);
+}
+
+.toggle a:active :global(.icon) {
+  scale: 0.82;
 }
 
 .types {
-  margin-top: 4px;
+  margin-top: 16px;
+}
+
+.types :global(.icon) {
+  color: var(--brand);
+}
+
+.results {
+  transition: opacity var(--mid) linear;
+}
+
+.results[aria-busy="true"] {
+  opacity: 0.45;
+}
+
+.section h2 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 14px;
+}
+
+.section h2 small {
+  color: var(--text-soft);
+  font-size: 1rem;
+  font-weight: 480;
+}
+
+@media (max-width: 640px) {
+  .toggle {
+    flex: 1 1 100%;
+  }
 }
 
 .section {

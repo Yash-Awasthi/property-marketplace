@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { stateOf } from "./people";
+import { newPerson, stateOf } from "./people";
 
 test("a closer look opens over the results and leaves them as they were", async ({ page }) => {
   await page.goto("/en/search?intent=sale");
@@ -124,4 +124,31 @@ test("every place with a property has a price and a line", async ({ page }) => {
   const places = page.locator("main li", { hasText: /\d+ propert(y|ies)/ });
   await expect(places.first()).toBeVisible();
   expect(await places.filter({ hasText: /Usual ₹/ }).count()).toBe(await places.count());
+});
+
+test("signing out is in the menu of the account", async ({ browser }) => {
+  const { page } = await newPerson(browser, "Leaver", { slow: false });
+  await page.goto("/en/account", { waitUntil: "networkidle" });
+  if (await page.getByText("All pages", { exact: true }).isVisible())
+    await page.getByLabel("All pages", { exact: true }).check({ force: true });
+  await page.locator("[data-sign-out]").click();
+  await page.waitForURL(/\/en$/);
+  expect((await page.context().cookies()).some(({ name }) => name === "signed_in")).toBe(false);
+  await page.context().close();
+});
+
+test("prices start with Raipur and follow the district, the type and the kind of offer", async ({ page }) => {
+  await page.goto("/en/prices", { waitUntil: "networkidle" });
+  const heading = page.getByRole("heading", { level: 2, name: /Raipur district/ });
+  await expect(heading).toBeVisible();
+  await page.getByRole("link", { name: "For rent" }).click();
+  await expect(page).toHaveURL(/intent=rent/);
+  await page.getByRole("link", { name: "Plot", exact: true }).click();
+  await expect(page).toHaveURL(/intent=rent.*type=plot/);
+  await expect(page.getByRole("link", { name: "For rent" })).toHaveAttribute("aria-current", "page");
+  await page.getByRole("button", { name: /District/ }).click();
+  await page.getByRole("option", { name: "Korba" }).click();
+  await expect(page.getByRole("heading", { level: 2, name: /Korba district/ })).toBeVisible();
+  await page.goBack();
+  await expect(heading).toBeVisible();
 });

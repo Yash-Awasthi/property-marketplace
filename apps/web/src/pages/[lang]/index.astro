@@ -25,7 +25,7 @@ const [home, adverts] = await Promise.all([
     <LandMap slot="map" text={copy.map} locale={LOCALE[lang]} />
     <RecentBox slot="recent" lang={lang} />
     {/* Not for 30 days after it was closed. */}
-    {!Astro.cookies.has("advert_closed") && <AdvertBanner slot="advert" lang={lang} adverts={adverts} first />}
+    <AdvertBanner slot="advert" lang={lang} adverts={adverts} first />
     <AdvertPopup slot="popup" lang={lang} adverts={adverts} />
   </HomeView>
 </Layout>

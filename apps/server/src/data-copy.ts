@@ -452,6 +452,12 @@ async function accountPart(trx: Trx, me: string, full: boolean) {
       "displayName as name",
       "language",
       "noticeLanguage",
+      (own) =>
+        own
+          .selectFrom("locality")
+          .whereRef("locality.id", "=", "account.homeDistrictId")
+          .select("locality.nameEn")
+          .as("homeDistrict"),
       "createdAt",
       "adultConfirmedAt",
       "quietFrom",

@@ -153,10 +153,18 @@ const shown = (db: Db) =>
 export const registeredPrices = (db: Db, { localityId }: { localityId: string }) =>
   shown(db).where("localityId", "=", localityId).orderBy("periodTo", "desc").orderBy("type").limit(PAGE).execute();
 
+interface District {
+  stateCode: string;
+  district: string;
+}
+
 /** The newest period of each locality for one type, by name and in pages. */
-export async function registeredByPlace(db: Db, type: Sum["type"], page: number) {
+export async function registeredByPlace(db: Db, type: Sum["type"], page: number, district?: District) {
   const newest = shown(db)
     .where("type", "=", type)
+    .$if(district !== undefined, (all) =>
+      all.where("locality.stateCode", "=", district!.stateCode).where("locality.district", "=", district!.district),
+    )
     .distinctOn("localityId")
     .orderBy("localityId")
     .orderBy("periodTo", "desc");
