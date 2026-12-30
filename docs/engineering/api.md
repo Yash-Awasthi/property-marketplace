@@ -1,8 +1,8 @@
 # Interface between website and server
 
-The list in section 2 is compared with the code in `apps/server/src/modules` by `node scripts/check-docs.mjs`. Every request is checked there with a schema.
+The list of requests is compared with the code in `apps/server/src/modules` by `node scripts/check-docs.mjs`. Every request is checked there with a schema.
 
-## 1. General rules
+## General rules
 
 - Base path `/v1`. JSON in UTF-8. Times in UTC. Money in paise as whole numbers, named with `Paise`.
 - Sign-in uses a secure cookie that pages cannot read. A request that changes data is refused when it comes from another site.
@@ -36,9 +36,9 @@ The list in section 2 is compared with the code in `apps/server/src/modules` by 
 | 429    | Too many requests, with the waiting time                 |
 | 503    | Temporarily unavailable. Safe to retry with the same key |
 
-## 2. Requests
+## Requests
 
-"Who" names the least that is needed. Restricted and leaving accounts may also read whatever a signed-in person may read. An administrator may do everything that a reviewer or support may. What each role can do on the site is in [08](08-screens.md).
+"Who" names the least that is needed. Restricted and leaving accounts may also read whatever a signed-in person may read. An administrator may do everything that a reviewer or support may. What each role can do on the site is in [08](../product/overview.md).
 
 <!-- list: requests. Written by scripts/check-docs.mjs, only the last column by hand -->
 
@@ -260,7 +260,7 @@ The list in section 2 is compared with the code in `apps/server/src/modules` by 
 
 | Request | Who | Purpose |
 | --- | --- | --- |
-| GET `/live` | Anyone | The live connection, see section 3 |
+| GET `/live` | Anyone | The live connection, see Live events below |
 
 ### Locality reviews
 
@@ -585,7 +585,7 @@ The list in section 2 is compared with the code in `apps/server/src/modules` by 
 
 `/health/live` says the program runs. `/health/ready` says it can reach the database and storage. Neither reveals details. `/metrics` gives counts for monitoring and answers only to `METRICS_TOKEN`.
 
-## 3. Live events
+## Live events
 
 One WebSocket at `/v1/live`, opened with the signed-in cookie. The server checks the origin, membership and blocks for every event.
 
@@ -603,7 +603,7 @@ One WebSocket at `/v1/live`, opened with the signed-in cookie. The server checks
 
 After reconnecting, the browser asks for messages after its last order number. If the socket cannot open, it sends messages by normal request and checks for new ones every 10 seconds.
 
-## 4. Submitting an offer
+## Submitting an offer
 
 1. The browser sends identity, pin, address, price and area to `/properties/match`.
 2. The reply is `new`, `same` with the existing property, or `possible` with choices.

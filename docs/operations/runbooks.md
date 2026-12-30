@@ -1,6 +1,6 @@
 # Runbooks
 
-One page for each alarm of [alerts.yml](../deploy/alerts.yml). The clock sends most of them to `ALERT_CONTACT` by itself, once an hour at most, in one message.
+One page for each alarm of [alerts.yml](../../deploy/alerts.yml). The clock sends most of them to `ALERT_CONTACT` by itself, once an hour at most, in one message.
 
 ## Before you start
 
@@ -44,7 +44,7 @@ The collector gets no figures from one API process.
 1. `systemctl status 'marketplace-api@4320' 'marketplace-api@4321' --no-pager`, then `journalctl -u 'marketplace-api@4320' -n 100 --no-pager`.
 2. `systemctl restart 'marketplace-api@4320'` (or 4321). One at a time.
 3. `curl -s http://127.0.0.1:4320/health/ready` must answer `{"ok":true}`.
-4. If the whole server is gone, the other one serves. See "One server stops" in [servers/README.md](../deploy/servers/README.md).
+4. If the whole server is gone, the other one serves. See "One server stops" in [servers/README.md](../../deploy/servers/README.md).
 
 Tell: incident lead if both servers are affected.
 
@@ -115,7 +115,7 @@ One API process holds more than 20,000 live connections.
 
 1. `ss -s` and `systemctl status 'marketplace-api@*' --no-pager` for memory.
 2. Restart one process at a time. Browsers come back by themselves after a short random wait.
-3. If it is real use, add a server ([servers/README.md](../deploy/servers/README.md#adding-a-third-server)).
+3. If it is real use, add a server ([servers/README.md](../../deploy/servers/README.md#adding-a-third-server)).
 
 Tell: nobody at night.
 
@@ -137,7 +137,7 @@ Over 80% of `max_connections` are in use.
 
 1. `select usename, application_name, state, count(*) from pg_stat_activity group by 1, 2, 3 order by 4 desc;`.
 2. Many "idle in transaction": `select pg_terminate_backend(pid) from pg_stat_activity where state = 'idle in transaction' and state_change < now() - interval '5 minutes';`.
-3. If a new server was added, count again as in [servers/README.md](../deploy/servers/README.md#adding-a-third-server).
+3. If a new server was added, count again as in [servers/README.md](../../deploy/servers/README.md#adding-a-third-server).
 
 Tell: database owner.
 
@@ -376,7 +376,7 @@ Tell: database owner at once.
 
 ## DataIncident
 
-Someone may have seen, changed or taken data they should not have. Times count from the moment it was noticed. Source: section 4 of [privacy and security](09-privacy-security.md).
+Someone may have seen, changed or taken data they should not have. Times count from the moment it was noticed. Source: the incident plan in [privacy and security](privacy-security.md#incident-plan).
 
 | Time | Do | Who |
 | --- | --- | --- |

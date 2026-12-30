@@ -445,7 +445,7 @@ test("the sign-in of an office lets in only its own people with a proved domain"
 });
 
 test("the written description is that of the code", () => {
-  const file = new URL("../../../docs/28-partner-interface.md", import.meta.url);
+  const file = new URL("../../../docs/engineering/partner-interface.md", import.meta.url);
   const text = readFileSync(file, "utf8").replaceAll("\r\n", "\n");
   const block = /(<!-- generated[^\n]*-->\n)[\s\S]*?(<!-- end of generated -->)/;
   const made = text.replace(block, (_all, start, end) => `${start}\n${description()}\n\n${end}`);

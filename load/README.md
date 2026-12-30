@@ -1,6 +1,6 @@
 # Load
 
-Scripts that show whether the service keeps its targets when it is full. They need nothing but Node.js and the installed packages. What they found is in [18-speed.md](../docs/18-speed.md).
+Scripts that show whether the service keeps its targets when it is full. They need nothing but Node.js and the installed packages. The targets are in the [architecture](../docs/engineering/architecture.md#speed).
 
 | Script | What it does |
 | --- | --- |

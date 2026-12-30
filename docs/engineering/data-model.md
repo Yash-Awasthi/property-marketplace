@@ -1,8 +1,28 @@
 # Data model
 
-The schema is made by the numbered files in [database](../database/), and [database/tests](../database/tests/) holds a test for the rules of each. The table list is compared with the code by `node scripts/check-docs.mjs`.
+The schema is made by the numbered files in [database](../../database/), and [database/tests](../../database/tests/) holds a test for the rules of each. The table list is compared with the code by `node scripts/check-docs.mjs`.
 
-## 1. Tables
+The files run once each, in number order, on PostgreSQL 18 with a UTF-8 locale. Never change a file that has run anywhere: add the next number.
+
+```mermaid
+erDiagram
+  ACCOUNT ||--o{ CONSENT : gives
+  ACCOUNT ||--o{ VERIFICATION : has
+  ACCOUNT ||--o{ OFFER : makes
+  PROPERTY ||--|{ PROPERTY_IDENTITY : "is known by"
+  PROPERTY ||--o{ OFFER : receives
+  PROPERTY ||--o{ PROPERTY_CHANGE : records
+  OFFER ||--o{ AUTHORITY : "supported by"
+  OFFER ||--o{ PRICE_HISTORY : records
+  OFFER ||--o{ MEDIA : shows
+  OFFER ||--o{ CONVERSATION : starts
+  CONVERSATION ||--o{ MESSAGE : contains
+  CONVERSATION ||--o{ VISIT : arranges
+  CONVERSATION ||--o{ CALL : logs
+  STATE_RULE_SET ||--o{ OFFER : governs
+```
+
+## Tables
 
 <!-- list: tables. Written by scripts/check-docs.mjs, only the last column by hand -->
 
@@ -137,7 +157,7 @@ The schema is made by the numbered files in [database](../database/), and [datab
 
 Background jobs use tables created by the job library.
 
-## 2. Main decisions
+## Main decisions
 
 - **Property and offer are separate.** The real place exists once. Price, terms and seller belong to the offer.
 - **Identity keys** are built from official codes, for example `khasra|<village code>|48/1`. A property can have several keys. Each key can belong to only one property.
@@ -150,7 +170,7 @@ Background jobs use tables created by the job library.
 - **Boundaries** use PostgreSQL's built-in shape for fast overlap checks, and keep the seller's original drawing.
 - **Details that differ by property type** are in a checked JSON field. Anything used for a rule or a common filter is a normal column.
 
-## 3. Limits enforced outside the database
+## Limits enforced outside the database
 
 These need more than one row or an outside fact, so the server checks them inside the same transaction:
 
@@ -160,7 +180,7 @@ These need more than one row or an outside fact, so the server checks them insid
 - State rules, such as the deposit limit, match the rule version recorded on the offer.
 - Boundary lines do not cross themselves.
 
-## 4. Columns worth knowing
+## Columns worth knowing
 
 | Column | Purpose |
 | --- | --- |

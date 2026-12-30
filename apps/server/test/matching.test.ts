@@ -7,7 +7,7 @@ type Identity = Partial<PropertyInput["identity"]>;
 const keyOf = (type: PropertyInput["type"], identity: Identity, details = {}) =>
   identityKeys({ type, identity, details } as PropertyInput, place)[0]?.key;
 
-/** The comparison table of docs/03-requirements.md, with what a missing part means. */
+/** The comparison table of docs/product/overview.md, with what a missing part means. */
 test.each<[string, PropertyInput["type"], Identity, Identity, ReturnType<typeof compareKeys>]>([
   ["the same khasra, written two ways", "plot", { khasra: "48 / 1" }, { khasra: "४८/१" }, "same"],
   ["another khasra", "plot", { khasra: "48/1" }, { khasra: "48/2" }, "different"],

@@ -1,7 +1,7 @@
 # Alarm rules for Prometheus. The collector asks /api/4320 and /api/4321 on port 9100 of each
 # application server (servers/README.md) with METRICS_TOKEN, in a job named "marketplace-api".
 # Figures from the database are the same in every process, so they are taken with max().
-# The limits are first guesses (docs/10-testing-operations.md, section 3). The alarms that
+# The limits are first guesses (docs/operations/running.md, Alerts). The alarms that
 # apps/server/src/clock/on-call.ts also sends by itself carry the same names there.
 groups:
   - name: site
@@ -10,47 +10,47 @@ groups:
         expr: up{job="marketplace-api"} == 0
         for: 3m
         labels: { owner: on-call-engineer }
-        annotations: { runbook: "docs/16-runbooks.md#processdown" }
+        annotations: { runbook: "docs/operations/runbooks.md#processdown" }
       - alert: ProcessSilent
         expr: max(site_silent_processes) > 0
         labels: { owner: on-call-engineer }
-        annotations: { runbook: "docs/16-runbooks.md#processsilent" }
+        annotations: { runbook: "docs/operations/runbooks.md#processsilent" }
       - alert: AlarmNotSent
         expr: max(site_alert_unsent) > 0
         labels: { owner: on-call-engineer }
-        annotations: { runbook: "docs/16-runbooks.md#alarmnotsent" }
+        annotations: { runbook: "docs/operations/runbooks.md#alarmnotsent" }
       - alert: FailedRequests
         expr: sum(rate(request_seconds_count{status=~"5.."}[5m])) / sum(rate(request_seconds_count[5m])) > 0.01
         for: 5m
         labels: { owner: on-call-engineer }
-        annotations: { runbook: "docs/16-runbooks.md#failedrequests" }
+        annotations: { runbook: "docs/operations/runbooks.md#failedrequests" }
       - alert: TooManyRefusals
         expr: sum(rate(request_seconds_count{status="429"}[5m])) > 1
         for: 10m
         labels: { owner: on-call-engineer }
-        annotations: { runbook: "docs/16-runbooks.md#toomanyrefusals" }
+        annotations: { runbook: "docs/operations/runbooks.md#toomanyrefusals" }
       - alert: SlowSearch
         expr: histogram_quantile(0.95, sum by (le) (rate(request_seconds_bucket{route="/v1/search"}[10m]))) > 0.5
         for: 10m
         labels: { owner: on-call-engineer }
-        annotations: { runbook: "docs/16-runbooks.md#slowsearch" }
+        annotations: { runbook: "docs/operations/runbooks.md#slowsearch" }
       - alert: SignInCodesFailing
         expr: >-
           sum(rate(request_seconds_count{route="/v1/auth/codes",status=~"5.."}[10m]))
           / sum(rate(request_seconds_count{route="/v1/auth/codes"}[10m])) > 0.1
         for: 5m
         labels: { owner: on-call-engineer }
-        annotations: { runbook: "docs/16-runbooks.md#signincodesfailing" }
+        annotations: { runbook: "docs/operations/runbooks.md#signincodesfailing" }
       - alert: TooManyLiveConnections
         expr: site_live_connections > 20000
         for: 5m
         labels: { owner: on-call-engineer }
-        annotations: { runbook: "docs/16-runbooks.md#toomanyliveconnections" }
+        annotations: { runbook: "docs/operations/runbooks.md#toomanyliveconnections" }
       - alert: DiskFull
         expr: min by (instance) (site_disk_free_share) < 0.15
         for: 5m
         labels: { owner: on-call-engineer }
-        annotations: { runbook: "docs/16-runbooks.md#diskfull" }
+        annotations: { runbook: "docs/operations/runbooks.md#diskfull" }
 
   - name: database
     rules:
@@ -58,116 +58,116 @@ groups:
         expr: max(site_database_connection_share) > 0.8
         for: 5m
         labels: { owner: database-owner }
-        annotations: { runbook: "docs/16-runbooks.md#databaseconnections" }
+        annotations: { runbook: "docs/operations/runbooks.md#databaseconnections" }
       - alert: DatabaseLogCopyLate
         expr: max(site_log_copy_seconds) > 600
         labels: { owner: database-owner }
-        annotations: { runbook: "docs/16-runbooks.md#databaselogcopylate" }
+        annotations: { runbook: "docs/operations/runbooks.md#databaselogcopylate" }
       - alert: BackupMissing
         expr: max(site_backup_hours) > 26 or absent(site_backup_hours)
         for: 10m
         labels: { owner: database-owner }
-        annotations: { runbook: "docs/16-runbooks.md#backupmissing" }
+        annotations: { runbook: "docs/operations/runbooks.md#backupmissing" }
       - alert: BackupFaulty
         expr: max(site_backup_faulty) > 0
         labels: { owner: database-owner }
-        annotations: { runbook: "docs/16-runbooks.md#backupfaulty" }
+        annotations: { runbook: "docs/operations/runbooks.md#backupfaulty" }
 
   - name: work
     rules:
       - alert: JobsFailed
         expr: max(site_jobs_failed) > 0
         labels: { owner: on-call-engineer }
-        annotations: { runbook: "docs/16-runbooks.md#jobsfailed" }
+        annotations: { runbook: "docs/operations/runbooks.md#jobsfailed" }
       - alert: CleanupFailing
         expr: max(site_cleanup_failing) > 0
         labels: { owner: on-call-engineer }
-        annotations: { runbook: "docs/16-runbooks.md#cleanupfailing" }
+        annotations: { runbook: "docs/operations/runbooks.md#cleanupfailing" }
       - alert: JobsWaiting
         expr: max(site_oldest_job_seconds) > 600
         labels: { owner: on-call-engineer }
-        annotations: { runbook: "docs/16-runbooks.md#jobswaiting" }
+        annotations: { runbook: "docs/operations/runbooks.md#jobswaiting" }
       - alert: TasksLate
         expr: max(site_tasks_late) > 0
         labels: { owner: on-call-engineer }
-        annotations: { runbook: "docs/16-runbooks.md#taskslate" }
+        annotations: { runbook: "docs/operations/runbooks.md#taskslate" }
       - alert: TasksFailing
         expr: max(site_tasks_failing) > 0
         labels: { owner: on-call-engineer }
-        annotations: { runbook: "docs/16-runbooks.md#tasksfailing" }
+        annotations: { runbook: "docs/operations/runbooks.md#tasksfailing" }
       - alert: NoticesFailed
         expr: max(site_notices_failed) > 0
         labels: { owner: on-call-engineer }
-        annotations: { runbook: "docs/16-runbooks.md#noticesfailed" }
+        annotations: { runbook: "docs/operations/runbooks.md#noticesfailed" }
       - alert: SmsStopped
         expr: max(site_sms_today) > max(site_sms_limit) or max(site_sms_codes_today) > max(site_sms_codes_limit)
         labels: { owner: on-call-engineer }
-        annotations: { runbook: "docs/16-runbooks.md#smsstopped" }
+        annotations: { runbook: "docs/operations/runbooks.md#smsstopped" }
       - alert: SmsNear
         expr: max(site_sms_today) >= 0.7 * max(site_sms_limit) or max(site_sms_codes_today) >= 0.7 * max(site_sms_codes_limit)
         labels: { owner: on-call-engineer }
-        annotations: { runbook: "docs/16-runbooks.md#smsnear" }
+        annotations: { runbook: "docs/operations/runbooks.md#smsnear" }
       - alert: MapsBudget
         expr: max(site_maps_this_month) >= 0.7 * max(site_maps_limit)
         labels: { owner: on-call-engineer }
-        annotations: { runbook: "docs/16-runbooks.md#mapsbudget" }
+        annotations: { runbook: "docs/operations/runbooks.md#mapsbudget" }
       - alert: SearchRowsLate
         expr: max(site_search_late_seconds) > 10
         for: 2m
         labels: { owner: on-call-engineer }
-        annotations: { runbook: "docs/16-runbooks.md#searchrowslate" }
+        annotations: { runbook: "docs/operations/runbooks.md#searchrowslate" }
       - alert: SearchRowsDifferent
         expr: max(site_search_rows_different) > 0
         labels: { owner: on-call-engineer }
-        annotations: { runbook: "docs/16-runbooks.md#searchrowsdifferent" }
+        annotations: { runbook: "docs/operations/runbooks.md#searchrowsdifferent" }
       - alert: FilesWithoutRow
         expr: max(site_files_without_row) > 0
         labels: { owner: on-call-engineer }
-        annotations: { runbook: "docs/16-runbooks.md#fileswithoutrow" }
+        annotations: { runbook: "docs/operations/runbooks.md#fileswithoutrow" }
       - alert: FilesStuck
         expr: max(site_files_stuck) > 0
         labels: { owner: on-call-engineer }
-        annotations: { runbook: "docs/16-runbooks.md#filesstuck" }
+        annotations: { runbook: "docs/operations/runbooks.md#filesstuck" }
       - alert: OffersOverdue
         expr: max(site_offers_overdue) > 0
         labels: { owner: on-call-engineer }
-        annotations: { runbook: "docs/16-runbooks.md#offersoverdue" }
+        annotations: { runbook: "docs/operations/runbooks.md#offersoverdue" }
       - alert: SavedSearchesLate
         expr: max(site_saved_searches_late) > 0
         labels: { owner: on-call-engineer }
-        annotations: { runbook: "docs/16-runbooks.md#savedsearcheslate" }
+        annotations: { runbook: "docs/operations/runbooks.md#savedsearcheslate" }
       - alert: CleaningStuck
         expr: max(site_cleaning_stayed) >= 3
         labels: { owner: database-owner }
-        annotations: { runbook: "docs/16-runbooks.md#cleaningstuck" }
+        annotations: { runbook: "docs/operations/runbooks.md#cleaningstuck" }
       - alert: PageFaults
         expr: sum(increase(site_page_faults_total[10m])) > 20
         labels: { owner: on-call-engineer }
-        annotations: { runbook: "docs/16-runbooks.md#pagefaults" }
+        annotations: { runbook: "docs/operations/runbooks.md#pagefaults" }
 
   - name: duties
     rules:
       - alert: PicturesWaiting
         expr: max(site_pictures_waiting_hours) > 24
         labels: { owner: senior-reviewer }
-        annotations: { runbook: "docs/16-runbooks.md#pictureswaiting" }
+        annotations: { runbook: "docs/operations/runbooks.md#pictureswaiting" }
       - alert: CaseWaiting
         expr: max by (queue) (site_oldest_case_hours) > 24
         labels: { owner: senior-reviewer }
-        annotations: { runbook: "docs/16-runbooks.md#casewaiting" }
+        annotations: { runbook: "docs/operations/runbooks.md#casewaiting" }
       - alert: UrgentReportWaiting
         expr: max(site_urgent_report_hours) > 1
         labels: { owner: grievance-officer }
-        annotations: { runbook: "docs/16-runbooks.md#urgentreportwaiting" }
+        annotations: { runbook: "docs/operations/runbooks.md#urgentreportwaiting" }
       - alert: ComplaintsLate
         expr: max(site_complaints_late) > 0
         labels: { owner: grievance-officer }
-        annotations: { runbook: "docs/16-runbooks.md#complaintslate" }
+        annotations: { runbook: "docs/operations/runbooks.md#complaintslate" }
       - alert: OrdersNear
         expr: max(site_orders_near) > 0
         labels: { owner: senior-reviewer }
-        annotations: { runbook: "docs/16-runbooks.md#ordersnear" }
+        annotations: { runbook: "docs/operations/runbooks.md#ordersnear" }
       - alert: IncidentsNear
         expr: max(site_incidents_near) > 0
         labels: { owner: incident-lead }
-        annotations: { runbook: "docs/16-runbooks.md#incidentsnear" }
+        annotations: { runbook: "docs/operations/runbooks.md#incidentsnear" }

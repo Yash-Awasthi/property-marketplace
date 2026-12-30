@@ -1,6 +1,6 @@
 /**
  * Makes the list of districts and tehsils for the map, and the lines of India and its states. Run it again when the
- * official list has changed: node tools/map-areas.mjs <folder with the sources> <folder of the map>. README.md names
+ * official list has changed: node tools/map-areas.mjs <folder with the sources> <folder of the map>. docs/operations/configuration.md names
  * the sources.
  */
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
