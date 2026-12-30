@@ -16,7 +16,7 @@ export const papersFor = (role: string, type: string): string[] =>
   ({
     owner: ["title"],
     representative: type === "pg" ? ["lease"] : ["power_of_attorney", "title"],
-    broker: ["owner_consent"],
+    broker: ["owner_consent", "signed_consent"],
     builder: [type === "project" ? "rera_project" : "title"],
   })[role] ?? [];
 
@@ -73,6 +73,11 @@ export function Authority({ lang, offer, reload }: { lang: Language; offer: Sell
       {open.map((kind) =>
         kind === "owner_consent" ? (
           <AskOwner key={kind} lang={lang} id={offer.id} reload={reload} notTold={setNotTold} />
+        ) : kind === "signed_consent" ? (
+          <details key={kind}>
+            <summary>{t("The owner has no phone and no email", "मालिक के पास फ़ोन या ईमेल नहीं है")}</summary>
+            <Paper lang={lang} offer={offer} kind={kind} reload={reload} />
+          </details>
         ) : (
           <Paper key={kind} lang={lang} offer={offer} kind={kind} reload={reload} />
         ),
@@ -144,7 +149,12 @@ function Paper({
                     "The lease of the house, which allows a PG or comes with a letter of the owner that does.",
                     "घर का पट्टा, जिसमें पीजी की अनुमति हो, या साथ में मालिक का ऐसा पत्र।",
                   )
-                : t("A clear copy of every page.", "हर पन्ने की साफ़ प्रति।")
+                : kind === "signed_consent"
+                  ? t(
+                      "One file with three things: a letter in which the owner allows you to list this address at this price, signed and dated within the last month, the owner’s identity card with the Aadhaar number masked, and the ownership paper in the same name. It counts for six months at most.",
+                      "एक फ़ाइल में तीन चीज़ें: एक पत्र जिसमें मालिक इस पते को इस कीमत पर डालने की अनुमति देता है, जिस पर पिछले एक महीने की तारीख़ और दस्तख़त हों, मालिक का पहचान पत्र जिसमें आधार नंबर छिपा हो, और उसी नाम का मालिकाना कागज़। यह ज़्यादा से ज़्यादा छह महीने मान्य रहता है।",
+                    )
+                  : t("A clear copy of every page.", "हर पन्ने की साफ़ प्रति।")
           }
           onUploaded={async (documentId) => {
             await api(`/offers/${offer.id}/authority`, {

@@ -43,12 +43,35 @@ async function refuseCleared(trx: Trx, offerId: string, body: Partial<z.infer<ty
   });
 }
 
+/** An owner who signed on paper cannot be asked, so another price needs another paper. */
+async function refuseUnsigned(trx: Trx, offerId: string, price: number) {
+  const signed = await trx
+    .selectFrom("authority")
+    .where("offerId", "=", offerId)
+    .where("kind", "=", "signed_consent")
+    .where("result", "=", "passed")
+    .where("revokedAt", "is", null)
+    .orderBy("createdAt", "desc")
+    .select(["priceLowPaise", "priceHighPaise"])
+    .limit(1)
+    .executeTakeFirst();
+  if (!signed?.priceLowPaise || !signed.priceHighPaise) return;
+  if (price >= signed.priceLowPaise && price <= signed.priceHighPaise) return;
+  throw new AppError("BAD_REQUEST", {
+    fields: { pricePaise: "The owner signed for another price. Send a new letter first" },
+    problems: { pricePaise: { code: "outside_signed" } },
+  });
+}
+
 /** Whether a price waits for the owner, whose range does not hold it. It is kept beside the offer until the answer. */
 async function priceWaits(trx: Trx, offer: { id: string; sellerRole: string }, price: number) {
   if (offer.sellerRole !== "broker") return false;
   const consents = await consentsOf(trx, offer.id);
   const [newest] = consents;
-  if (!newest) return false;
+  if (!newest) {
+    await refuseUnsigned(trx, offer.id, price);
+    return false;
+  }
   const fits = consents.some(
     ({ priceLowPaise: low, priceHighPaise: high }) => low === null || high === null || (price >= low && price <= high),
   );

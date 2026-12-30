@@ -83,7 +83,7 @@ API and workers are built from one codebase with strict modules. They share one 
 | Masked calls and recording     | Licensed Indian telephony provider                                                                      | Needed to reach ordinary phones. Recording needs agreement from both sides                                                                           |
 | Payments                       | Licensed payment company, hosted page                                                                   | Card details never touch our servers                                                                                                                 |
 | Files | One small file module. A folder on one machine, or any S3-compatible store with a public and a private bucket | Moves by copying files (`manage move-files`) |
-| Map | Mappls Web Maps, behind `apps/web/lib/map-supplier.ts` | Shows the official border. On with `MAP_SUPPLIER` and `MAP_KEY`; without them the pages show lists only |
+| Map | Mappls Web Maps or Google Maps, behind `apps/web/lib/map-supplier.ts` | Shows the official border. On with `MAP_SUPPLIER` and `MAP_KEY`; without them the pages show lists only |
 | Address search                 | Our own locality list first, then a paid provider when funded                                           | The public Nominatim service reportedly forbids search-as-you-type                                                                                   |
 | 360, 3D models and 3D scans | Our own small WebGL 360 viewer, and model-viewer 4 for GLB models | Loaded only when opened |
 | Media processing | sharp for images and tesseract.js to find phone numbers in pictures, in the worker | Free, and separate from the site |
@@ -442,7 +442,7 @@ The crash test in `apps/server/test/crash.test.ts` runs the real programs. While
 | Land records | Staff enter a record with its source and date | A provider whose terms allow it |
 | Village and ward codes | Import with a trial run, approval and way back. Places of the first city have provisional codes | The official list |
 | State rules | Rules of the first state, marked as not reviewed | A lawyer. A state opens only when two administrators agree |
-| Map | Mappls behind one file, tried with a plain grid only | A key, and pictures of the border |
+| Map | Mappls and Google behind one file, tried with a plain grid and a stand-in for Google only | A key, and pictures of the border |
 | Distances | Straight line, and labelled so | A routing service for travel distance |
 | Legal pages | English drafts, which production does not show | A lawyer's text in both languages |
 | Checks on every change | `pnpm check` and a workflow for each pull request and `main` | A decision to spend build minutes |

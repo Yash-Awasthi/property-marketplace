@@ -16,7 +16,8 @@ export function AuthorityRow({ lang, row, done }: { lang: Language; row: Row; do
   const passFail = passFailChoices(t);
   const consent = row.kind === "owner_consent";
   const attorney = row.kind === "power_of_attorney";
-  const ends = attorney || row.kind === "lease";
+  const signed = row.kind === "signed_consent";
+  const ends = attorney || signed || row.kind === "lease";
   const [expiresOn, setExpiresOn] = useState("");
   const [joint, setJoint] = useState(Boolean(row.saysJoint));
   const [all, setAll] = useState(false);
@@ -47,6 +48,19 @@ export function AuthorityRow({ lang, row, done }: { lang: Language; row: Row; do
         ]}
       />
       <Paper key={row.documentId} lang={lang} id={row.documentId} refused={done} />
+      {signed && (
+        <p className={ui.note}>
+          {owners.length > 0
+            ? t(
+                "A proven owner has an account here, so the broker must ask them. This letter cannot pass.",
+                "सिद्ध मालिक का यहाँ खाता है, इसलिए ब्रोकर को उनसे पूछना होगा। यह पत्र सही नहीं हो सकता।",
+              )
+            : t(
+                "Compare the name on the letter, the identity card and the ownership paper, and the address and price with the listing.",
+                "पत्र, पहचान पत्र और मालिकाना कागज़ का नाम मिलाएँ, और पता व कीमत लिस्टिंग से।",
+              )}
+        </p>
+      )}
       {both && <ListingFacts lang={lang} data={listing!} />}
       {early && (
         <p className={`${ui.note} ${ui.alarm}`}>
@@ -62,9 +76,14 @@ export function AuthorityRow({ lang, row, done }: { lang: Language; row: Row; do
           help={
             attorney
               ? t("The last day of the power of attorney", "मुख्तारनामे का आखिरी दिन")
-              : ends
-                ? t("The last day of the lease", "पट्टे का आखिरी दिन")
-                : t("Only if the paper names an end, as a lease does", "केवल तब, जब कागज़ में अंतिम तारीख हो, जैसे पट्टे में")
+              : signed
+                ? t(
+                    "The last day the letter names, or six months from today. It never counts longer than that",
+                    "पत्र में लिखा आखिरी दिन, या आज से छह महीने। यह इससे ज़्यादा समय मान्य नहीं रहता",
+                  )
+                : ends
+                  ? t("The last day of the lease", "पट्टे का आखिरी दिन")
+                  : t("Only if the paper names an end, as a lease does", "केवल तब, जब कागज़ में अंतिम तारीख हो, जैसे पट्टे में")
           }
         >
           {(field) => (

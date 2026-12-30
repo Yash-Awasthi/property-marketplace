@@ -26,6 +26,61 @@ afterAll(async () => {
   await t.stop();
 });
 
+test("a letter stands for an owner without a phone, for its price and only while no owner has an account", async () => {
+  const broker = await t.signIn("Letter Broker");
+  const made = await broker.post("/offers", {
+    publicPlace: "1",
+    intent: "sale",
+    sellerRole: "broker",
+    property: await make.home(),
+    terms: make.SALE,
+  });
+  const id = made.body.id;
+  await make.verify(broker);
+  await make.verify(broker, "rera_agent");
+  for (let i = 0; i < 3; i++) await make.photo(broker, id);
+  const send = async () =>
+    broker.post(`/offers/${id}/authority`, {
+      kind: "signed_consent",
+      documentId: await make.document(broker, "signed_consent"),
+    });
+  const letter = (await send()).body.id;
+  await broker.post(`/offers/${id}/submit`);
+  const [reviewer] = await make.reviewers();
+  const decide = async (authorityId: string, more: object) => {
+    const { documentId } = (await reviewer!.get(`/staff/authority/${authorityId}`)).body;
+    const body = { result: "passed", reason: "Names and address match", documentId, ...more };
+    return reviewer!.post(`/staff/authority/${authorityId}/decision`, body);
+  };
+  expect((await decide(letter, {})).body.problems.expiresOn.code).toBe("needed");
+  const day = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
+  expect((await decide(letter, { expiresOn: day(900) })).body).toMatchObject({ result: "passed", status: "live" });
+  const [row] = (await broker.get(`/offers/${id}`)).body.authority;
+  expect(Date.parse(row.expiresAt)).toBeLessThan(Date.now() + 200 * 86_400_000);
+  const price = make.SALE.pricePaise;
+  const change = async (pricePaise: number) => {
+    const { version } = (await broker.get(`/offers/${id}`)).body;
+    return broker.patch(`/offers/${id}`, { pricePaise }, { "if-match": `"${version}"` });
+  };
+  expect((await change(price * 2)).body).toMatchObject({ problems: { pricePaise: { code: "outside_signed" } } });
+  expect((await change(Math.round(price * 1.05))).status).toBe(200);
+
+  const owner = await t.signIn("Owner with an account");
+  const { propertyId } = await make.live(owner);
+  const other = await broker.post("/offers", {
+    publicPlace: "1",
+    intent: "sale",
+    sellerRole: "broker",
+    propertyId,
+    terms: make.SALE,
+  });
+  const second = await broker.post(`/offers/${other.body.id}/authority`, {
+    kind: "signed_consent",
+    documentId: await make.document(broker, "signed_consent"),
+  });
+  expect((await decide(second.body.id, { expiresOn: day(90) })).body.code).toBe("WRONG_STEP");
+});
+
 test("a broker needs a registration and an owner's consent, and the owner can withdraw it", async () => {
   const owner = await t.signIn("Real Owner");
   const { propertyId } = await make.live(owner);

@@ -54,7 +54,7 @@ Every seller needs a passed identity check, also for a free listing.
 | --- | --- | --- |
 | Owner | None besides identity | Ownership paper: registered deed, B-1 or municipal tax receipt |
 | Representative | None besides identity | Power of attorney with its last day, and the ownership paper |
-| Broker | RERA agent registration, for every property | The owner's yes, and the owner's own ownership paper, passed |
+| Broker | RERA agent registration, for every property | The owner's yes, and the owner's own ownership paper, passed. For an owner without a phone or email: one file with a signed letter, the identity card and the ownership paper, for six months at most, a price within a tenth, and only while no proven owner has an account |
 | Builder | Business registration, and for a project its RERA registration | Project: the RERA certificate. Other property: the ownership paper |
 
 A broker names the owner's mobile number or email. The owner gets a message, signs in with that contact and answers under Broker requests. The request ends after 30 days, and one owner gets at most 3 a day. The owner sends the ownership paper there. The broker cannot open it.
@@ -202,6 +202,7 @@ Staff work is reached by a button on the first page of the account. No menu name
 | `/en/list` | Anyone | The listing form. After the first step it asks to sign in |
 | `/en/listing-prices` | Anyone | What a listing costs, from when, and how money goes back. Says that it is free while the fee is off |
 | `/en/locality/<id>` | Anyone | Facts of a place, asking prices by month, links to its listings, what residents say, own review |
+| `/en/places` | Anyone | Choose a place by steps, from the state down to a village or locality, with the number of properties. Linked from the search |
 | `/en/prices` | Anyone | Asking prices by locality for sale or rent and by type, from 30 records on |
 | `/en/projects/<id>` | Anyone | One project: unit types to compare, plans, progress, registrations, flats listed in it |
 | `/en/projects` | Anyone | Projects, all, ready or being built, with price from, builder and RERA number |

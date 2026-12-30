@@ -413,12 +413,14 @@ Status: draft 3, 30 December 2026. The list in section 2 is compared with the co
 
 | Request | Who | Purpose |
 | --- | --- | --- |
+| GET `/budgets` | Anyone | For each city three usual prices for sale and rent, measured each day. Cities with fewer than 20 priced homes are left out |
 | GET `/cities` | Anyone | The cities to choose from, those with the most properties first |
 | GET `/localities/{id}/areas` | Anyone | Names of colonies, societies and sectors in this city that begin or sound like `q`, for the listing form |
 | GET `/localities/{id}/prices` | Anyone | Asking prices by month, with the number of records |
 | GET `/localities/{id}` | Anyone | A place with its counts and neighbours |
 | GET `/localities` | Anyone | Suggestions of places, in Hindi, English and mixed spelling |
 | POST `/map-loads` | Anyone | Ask whether the map may be opened. Counts towards the month's limit |
+| GET `/place-steps` | Anyone | One step down from a place: what lies in it, with the way from the state. Without `in` the top |
 | POST `/states/{code}/interest` | Signed in, also restricted | Tell me when this state opens |
 | GET `/states` | Anyone | Which states are open, with their rules for the listing form |
 

@@ -41,6 +41,14 @@ test("a local business is approved, advertises near a place, and a click opens i
   await page.getByRole("slider").fill("12");
   await expect(page.getByText("12 km around")).toBeVisible();
   await see(page.getByText(/times in the last seven days/)).toBeVisible();
+  if (!process.env.MAP_KEY) {
+    await page.getByText("Choose a point on the map").click();
+    await page.getByRole("button", { name: "Move north" }).click();
+    await page.getByRole("button", { name: "Add the point in the middle" }).click();
+    await expect(page.getByText("Point 1: 3 km around")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Show Point 1" })).toHaveAttribute("aria-pressed", "true");
+    await page.getByRole("button", { name: "Remove Point 1" }).click();
+  }
   await page.getByLabel("Budget (₹), at least 100").fill("500");
   await page.getByLabel("From", { exact: true }).fill(daysAhead(-1));
   await page.getByLabel("To", { exact: true }).fill(daysAhead(20));

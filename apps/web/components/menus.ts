@@ -1,6 +1,13 @@
+import { money } from "@/lib/format";
 import { pick } from "@/lib/pick";
 import type { Language } from "@/lib/site";
 import { type BUSINESS_KINDS, businessKind, typeName } from "@/lib/text";
+
+/** Usual prices of the visitor's city in rupees. */
+export interface Budgets {
+  sale?: number[];
+  rent?: number[];
+}
 
 export interface Menu {
   key: string;
@@ -9,14 +16,14 @@ export interface Menu {
 }
 
 /** The groups of the header. The city that was chosen last stays chosen in all of them. */
-export function menusOf(lang: Language): Menu[] {
+export function menusOf(lang: Language, usual: Budgets = {}): Menu[] {
   const t = pick(lang);
   const find = (query: string, name: string): [string, string] => [`search?${query}`, name];
   const kinds = (intent: string, types: string[]) =>
     types.map((type) => find(`intent=${intent}&type=${type}`, typeName(lang, type)));
-  const below = (intent: string, amounts: [number, string, string][]) =>
-    amounts.map(([amount, en, hi]) => {
-      const limit = t(en, hi);
+  const below = (intent: string, amounts: number[]) =>
+    amounts.map((amount) => {
+      const limit = money(amount * 100, lang);
       return find(`intent=${intent}&maxPrice=${amount}`, t(`Below ${limit}`, `${limit} से कम`));
     });
   return [
@@ -28,11 +35,7 @@ export function menusOf(lang: Language): Menu[] {
         ...kinds("buy", ["home", "flat", "plot", "farmland"]),
         find("intent=buy&seller=owner", t("From owners", "मालिक से")),
         find("intent=buy&stage=ready", t("Ready to move in", "रहने के लिए तैयार")),
-        ...below("buy", [
-          [25_00_000, "₹25 lakh", "₹25 लाख"],
-          [50_00_000, "₹50 lakh", "₹50 लाख"],
-          [1_00_00_000, "₹1 crore", "₹1 करोड़"],
-        ]),
+        ...below("buy", usual.sale ?? [25_00_000, 50_00_000, 1_00_00_000]),
       ],
     },
     {
@@ -43,10 +46,7 @@ export function menusOf(lang: Language): Menu[] {
         ...kinds("rent", ["home", "flat"]),
         find("intent=rent&seller=owner", t("From owners", "मालिक से")),
         find("intent=rent&furnishing=full", t("Furnished", "फ़र्निश्ड")),
-        ...below("rent", [
-          [10_000, "₹10,000", "₹10,000"],
-          [20_000, "₹20,000", "₹20,000"],
-        ]),
+        ...below("rent", usual.rent ?? [10_000, 20_000]),
       ],
     },
     {

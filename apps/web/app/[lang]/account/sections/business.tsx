@@ -2,16 +2,20 @@
 
 import { type FormEvent, useEffect, useState } from "react";
 import { Badge, Field, Problem, toneOf, Waiting } from "@/components/forms";
+import type { Spot } from "@/components/map";
 import { PlaceInput } from "@/components/place-input";
 import ui from "@/components/ui.module.css";
 import { useAction, useLoad } from "@/components/use";
 import { api } from "@/lib/api";
+import dynamic from "@/lib/dynamic";
 import { day, money, parseMoney } from "@/lib/format";
 import type { Language } from "@/lib/site";
 import { BUSINESS_KINDS, businessKind, pick, statusName } from "@/lib/text";
 import type { Locality } from "@/lib/types";
 import type { SectionProps } from "../section";
 import { useShown } from "./more";
+
+const PlaceMap = dynamic(() => import("@/components/map").then((module) => module.PlaceMap), { ssr: false });
 
 interface Business {
   id: string;
@@ -328,6 +332,73 @@ function Adverts({ lang, data, business }: { lang: Language; data: Reply; busine
   );
 }
 
+/** The edge of an area, as the map draws it. */
+const edge = ({ latitude, longitude, km }: Area): Spot[] =>
+  Array.from({ length: 36 }, (_, at) => {
+    const turn = (at / 36) * 2 * Math.PI;
+    return [
+      longitude + ((km / 111.32) * Math.cos(turn)) / Math.cos((latitude * Math.PI) / 180),
+      latitude + (km / 110.57) * Math.sin(turn),
+    ];
+  });
+
+/** Any point as an area, and what one area covers. Opened by hand, because each map costs. */
+function AreaMap({
+  lang,
+  start,
+  areas,
+  full,
+  add,
+}: {
+  lang: Language;
+  start: Spot;
+  areas: Area[];
+  full: boolean;
+  add: (at: Spot) => void;
+}) {
+  const t = pick(lang);
+  const [open, setOpen] = useState(false);
+  const [at, setAt] = useState<Spot>(start);
+  const [shown, setShown] = useState<string>();
+  const area = areas.find((one) => one.name === shown) ?? areas.at(-1);
+  return (
+    <details onToggle={(event) => setOpen(event.currentTarget.open)}>
+      <summary>{t("Choose a point on the map", "नक्शे पर जगह चुनें")}</summary>
+      {open && (
+        <div className={ui.stack}>
+          <PlaceMap
+            lang={lang}
+            label={t("Map for a new area", "नए इलाके का नक्शा")}
+            center={at}
+            zoom={11}
+            shape={area && edge(area)}
+            onPin={setAt}
+          />
+          <div className={ui.row}>
+            <button type="button" className={`${ui.button} ${ui.quiet}`} disabled={full} onClick={() => add(at)}>
+              {t("Add the point in the middle", "बीच की जगह जोड़ें")}
+            </button>
+            {areas.map((one) => (
+              <button
+                key={one.name}
+                type="button"
+                className={`${ui.button} ${ui.quiet}`}
+                aria-pressed={one === area}
+                onClick={() => {
+                  setShown(one.name);
+                  setAt([one.longitude, one.latitude]);
+                }}
+              >
+                {t(`Show ${one.name}`, `${one.name} दिखाएँ`)}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+    </details>
+  );
+}
+
 function NewAdvert({
   lang,
   data,
@@ -369,6 +440,12 @@ function NewAdvert({
         km: Math.min(data.mostKm, Math.max(1, found.kind === "city" ? 10 : 3)),
       },
     ]);
+  };
+  const addPoint = ([longitude, latitude]: Spot) => {
+    let number = 1;
+    const name = () => t(`Point ${number}`, `जगह ${number}`);
+    while (areas.some((area) => area.name === name())) number++;
+    setAreas([...areas, { name: name(), latitude, longitude, km: 3 }]);
   };
   const budget = parseMoney(form.budget);
   const daily = form.daily.trim() ? parseMoney(form.daily) : undefined;
@@ -459,6 +536,17 @@ function NewAdvert({
         <fieldset className={ui.group}>
           <legend>{t("Where it shows", "कहाँ दिखेगा")}</legend>
           <PlaceInput key={areas.length} lang={lang} value={null} onChange={add} optional={areas.length > 0} />
+          <AreaMap
+            lang={lang}
+            start={
+              business.longitude === null || business.latitude === null
+                ? [81.63, 21.25]
+                : [business.longitude, business.latitude]
+            }
+            areas={areas}
+            full={areas.length >= data.mostAreas}
+            add={addPoint}
+          />
           <ul className={ui.items}>
             {areas.map((area, at) => (
               <li key={area.name}>

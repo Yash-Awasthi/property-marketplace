@@ -6,6 +6,8 @@ import { AppError } from "../../errors.ts";
 import { change, idParam, staff } from "../../http.ts";
 import { notify } from "../../notify.ts";
 import { evaluateOffer, evaluateSeller, ownersOf } from "../../publishing.ts";
+import { settings } from "../../settings.ts";
+import { rangeFor } from "../offers/authority.ts";
 import { sameFile } from "./papers.ts";
 import { approvePrice, keepUntil, reason, refuseOwnCase, verdict } from "./shared.ts";
 import { endOfDay, wrongEnd } from "./verifications.ts";
@@ -25,6 +27,7 @@ const load = (trx: Trx, id: string) =>
       "authority.expiresAt",
       "offer.sellerId",
       "offer.propertyId",
+      "offer.pricePaise",
     ]);
 
 /** Whether the person who said yes has a title of their own that passed. */
@@ -90,8 +93,16 @@ export function authority(app: FastifyInstance) {
       ) {
         throw new AppError("WRONG_STEP");
       }
+      // An owner who has an account is asked there, whatever a letter says.
+      const signed = body.result === "passed" && row.kind === "signed_consent";
+      if (signed && (await ownersOf(trx, row.propertyId)).length) throw new AppError("WRONG_STEP");
+      const range = signed ? rangeFor(row.pricePaise) : null;
       const expiresAt = body.result === "passed" ? endOfDay(body.expiresOn) : null;
-      if (body.result === "passed" && (row.kind === "power_of_attorney" || row.kind === "lease") && !expiresAt) {
+      if (
+        body.result === "passed" &&
+        ["power_of_attorney", "lease", "signed_consent"].includes(row.kind) &&
+        !expiresAt
+      ) {
         throw wrongEnd("needed", "Enter the day this paper ends");
       }
       await trx
@@ -102,7 +113,12 @@ export function authority(app: FastifyInstance) {
           checkedBy: person.id,
           checkedAt: now,
           // The months of a consent run from the owner's yes, not from this decision.
-          expiresAt: row.kind === "owner_consent" ? row.expiresAt : expiresAt,
+          expiresAt: signed
+            ? sql<Date>`least(${expiresAt}::timestamptz, now() + make_interval(days => ${settings.consent.days}))`
+            : row.kind === "owner_consent"
+              ? row.expiresAt
+              : expiresAt,
+          ...(range && { priceLowPaise: range.low, priceHighPaise: range.high }),
           joint: body.result === "passed" && body.joint === true,
           reviewedDocumentId: row.documentId,
         })

@@ -82,6 +82,11 @@ describe("the page policy", () => {
     vi.stubEnv("MAP_SUPPLIER", "mappls");
     expect(await rule("script-src")).toBe("script-src 'self' 'sha256-a' https://*.mappls.com");
     expect(await rule("style-src")).toBe("style-src 'self' 'unsafe-inline' https://*.mappls.com");
+    vi.resetModules();
+    vi.stubEnv("MAP_SUPPLIER", "google");
+    expect(await rule("script-src")).toBe(
+      "script-src 'self' 'sha256-a' https://*.googleapis.com https://*.gstatic.com",
+    );
   });
 });
 

@@ -33,9 +33,7 @@ What makes it different from the large portals:
 
 ## 3. Sellers of one property
 
-Built: the order of sellers, the limits of a consent, brokerage, claims without a listing and what an owner can take down, which stays free when fees start. [08](08-screens.md) describes them. This is left:
-
-**An owner without a phone** signs a paper, and a reviewer checks it. Today the owner needs a mobile number or an email address.
+Built: the order of sellers, the limits of a consent, brokerage, claims without a listing and what an owner can take down, which stays free when fees start. [08](08-screens.md) describes them. An owner without a phone or an email signs a letter, which a reviewer checks.
 
 ## 4. Approval
 
@@ -76,21 +74,19 @@ Built: at most three labelled places above the results, sponsored ones first and
 
 ## 9. Local adverts
 
-Built and switched off: the business with its category, approval by an administrator, adverts with a picture, the choice of what a click opens, areas with a radius, billing by view and click, the adverts on search, property and locality pages, one on the home page that can be closed, a click that opens a WhatsApp chat, a request to check the count of a day, and the page of services. The screens are in [08](08-screens.md). What is left:
+Built and switched off: the business with its category, approval by an administrator, adverts with a picture, the choice of what a click opens, areas with a radius around a named place or a point on the map, billing by view and click, the adverts on search, property and locality pages, one on the home page that can be closed, a click that opens a WhatsApp chat, a request to check the count of a day, and the page of services. The screens are in [08](08-screens.md). What is left:
 
 - **Videos** in an advert, approved like the picture.
-- **A point on the map** as an area, and a map that shows what the areas cover. Today an area starts from a named place.
 
 **Not accepted.** Anyone who offers property or finds buyers: they list and pay as sellers. Also lawyers, whose professional rules restrict advertising (the lawyer confirms this), loans without proof of a licence, alcohol, tobacco, gambling and medicine. The free list of lawyers and surveyors stays as it is and cannot be bought.
 
 ## 10. Places and distance search
 
-Built: areas learned from typed names, the city of the buyer, search near a point and "near me", and results that lack one typed word under their own heading ([04](04-architecture.md)). What is left:
+Built: areas learned from typed names, the city of the buyer, search near a point and "near me", results that lack one typed word under their own heading, and choosing a place by steps, from the state down ([04](04-architecture.md)). What is left:
 
 1. **Official places.** Import states, districts, tehsils, villages and wards with codes from the [Local Government Directory](https://www.data.gov.in/catalog/local-government-directory-lgd). The import with a trial run, approval and way back exists. The 25 places of today were typed by hand and have provisional codes.
 2. **Boundaries** where one is available, instead of a centre and a radius. Open map boundaries are under the ODbL, which asks for attribution and can require sharing of a derived database. Keep that data in its own tables.
-3. **Choosing by steps.** State, district, then city, town or village, for a buyer who does not find the place by name.
-4. **Google Maps**, for the map and for finding a name that our listings do not know. The code knows only Mappls today, so an adapter is needed. The Google terms do not allow its results on another supplier's map, and they limit how long a found position may be kept. So the found position serves that one search and is not saved. The monthly limit on map loads also covers lookups. Without it the middle of the city is used, as today.
+3. **Google Maps.** The map itself is built beside Mappls and is chosen by a setting. It was tried only with a stand-in, because there is no key. Left: finding a name that our listings do not know. The Google terms do not allow its results on another supplier's map, and they limit how long a found position may be kept. So the found position serves that one search and is not saved. The monthly limit on map loads also covers lookups. Without it the middle of the city is used, as today.
 
 ### Hexagons
 
@@ -129,10 +125,9 @@ Many reports from linked accounts never remove a listing by themselves.
 
 ### Navigation
 
-Built: the menus of [08](08-screens.md), in the structure of 99acres and MagicBricks as read on 30 December 2026, the bar at the bottom of a phone, and the city, which is chosen once and kept. Left:
+Built: the menus of [08](08-screens.md), in the structure of 99acres and MagicBricks as read on 30 December 2026, the bar at the bottom of a phone, the city, which is chosen once and kept, and budgets from the prices of that city. Left:
 
-1. The budgets come from real prices in the chosen city. Today they are fixed amounts.
-2. Menu links for furnished, available now, and projects by state, once enough listings fill them.
+1. Menu links for available now and projects by state, once enough listings fill them.
 
 [99acres forbids automated collection](https://www.99acres.com/info/terms-and-conditions) without written permission, so no listing, photo or contact is copied.
 
@@ -268,7 +263,6 @@ These are needed for the plan and are not in question. Each is built in the step
 | --- | --- | --- |
 | M-1 | Places: official states, districts, tehsils, villages and wards, with the 25 Raipur places kept | 1 |
 | M-2 | Areas learned from listings, corrected sound keys worked out again for all names, H3 cells for all pins | 1 |
-| M-3 | Map supplier: Google Maps beside Mappls, chosen by a setting | 1 |
 | M-12 | Every use of a locality moved to an official place and an optional learned area, by the table in section 10 | 1 |
 
 ### Trials, each in its own branch

@@ -5,7 +5,11 @@ export const REPORT_ONLY = process.env.PAGE_POLICY === "report";
 
 const dev = process.env.NODE_ENV === "development";
 // Both are set while building, see astro.config.mjs.
-const MAP = process.env.MAP_SUPPLIER === "mappls" ? "https://*.mappls.com" : "";
+const MAPS: Record<string, string> = {
+  mappls: "https://*.mappls.com",
+  google: "https://*.googleapis.com https://*.gstatic.com",
+};
+const MAP = MAPS[process.env.MAP_SUPPLIER ?? ""] ?? "";
 const EDGE = process.env.STORE_PUBLIC_ORIGIN ?? "";
 const STORE = process.env.STORE_ORIGIN ?? "";
 const LIVE = dev ? "ws: wss:" : new URL(SITE_URL).origin.replace(/^http/, "ws");

@@ -27,7 +27,8 @@ export function namesOf(path: string): string[] | null {
     /^\/(properties|localities)\/([^/?]+)(?:\/(?:history|distances|prices|listings(?=\?)))?(?:\?[^/]*)?$/.exec(path) ??
     [];
   if (id) return [`${kind === "properties" ? "property" : "place"}:${id.toLowerCase()}`];
-  return /^\/(home|projects|prices)(\?|$)/.test(path) ? ["lists"] : null;
+  if (path === "/budgets") return ["budgets"];
+  return /^\/(home|projects|prices|place-steps)(\?|$)/.test(path) ? ["lists"] : null;
 }
 
 export function forget(names: string[]): void {
