@@ -28,6 +28,8 @@ export function Terms({
   const t = pick(lang);
   const rent = offer.intent === "rent";
   const business = rent && isBusiness(offer.type);
+  const broker = offer.sellerRole === "broker";
+  const waits = offer.authority.find((row) => row.askedPricePaise && !row.revokedAt)?.askedPricePaise;
   const stored = {
     price: typed(offer.pricePaise),
     deposit: typed(offer.depositPaise),
@@ -60,7 +62,7 @@ export function Terms({
   const give = t("Give this term. It cannot be empty now.", "यह शर्त भरें। अब इसे खाली नहीं छोड़ सकते।");
   const amountFault = (key: Amount) => {
     const text = form[key].trim();
-    if (!text) return needed && key !== "brokerage" ? give : undefined;
+    if (!text) return needed ? give : undefined;
     const paise = parseMoney(text);
     if (paise === null) return t("Write an amount, such as 45 lakh", "रकम लिखें, जैसे 45 लाख");
     return key === "price" && paise < 100 ? t("At least ₹1", "कम से कम ₹1") : undefined;
@@ -72,7 +74,7 @@ export function Terms({
     price: amountFault("price"),
     deposit: rent ? amountFault("deposit") : undefined,
     maintenance: rent ? amountFault("maintenance") : undefined,
-    brokerage: amountFault("brokerage"),
+    brokerage: broker ? amountFault("brokerage") : undefined,
     availableFrom: rent && needed && !form.availableFrom ? give : undefined,
     notice: !rent
       ? undefined
@@ -125,7 +127,7 @@ export function Terms({
         headers: { "if-match": `"${offer.version}"` },
         body: {
           pricePaise: paise(form.price),
-          brokeragePaise: paise(form.brokerage),
+          ...(broker && { brokeragePaise: paise(form.brokerage) }),
           description: form.description,
           tribalLand: form.tribalLand,
           ...(rent && {
@@ -153,7 +155,14 @@ export function Terms({
           {rent &&
             amount("deposit", t("At most 3 months’ rent in most towns", "ज़्यादातर शहरों में अधिकतम 3 महीने का किराया"))}
           {rent && amount("maintenance", t("Write 0 if none", "न हो तो 0 लिखें"))}
-          {amount("brokerage", t("Write 0 if none", "न हो तो 0 लिखें"))}
+          {broker &&
+            amount(
+              "brokerage",
+              t(
+                "Write 0 if none. Buyers see it before they contact you.",
+                "न हो तो 0 लिखें। खरीदार संपर्क से पहले इसे देखते हैं।",
+              ),
+            )}
           {rent && (
             <>
               <Field label={labels.availableFrom} fault={faults.availableFrom ?? error?.fields.availableFrom}>
@@ -240,6 +249,14 @@ export function Terms({
           onChange={(value) => set("tribalLand", value)}
         />
         <Problem error={error} lang={lang} />
+        {waits && (
+          <p className={ui.note} role="status">
+            {t(
+              `${money(waits, lang, true)} is outside what the owner agreed to. The old price stays until they say yes.`,
+              `${money(waits, lang, true)} मालिक की मानी हुई सीमा से बाहर है। उनकी हाँ तक पुरानी कीमत रहेगी।`,
+            )}
+          </p>
+        )}
         {wrong.length > 0 && (
           <p className={ui.fault} role="status">
             {t("Not saved until you correct:", "इन्हें ठीक किए बिना सहेजा नहीं जाएगा:")}{" "}

@@ -10,15 +10,32 @@ import { writeNumber } from "../../facts.ts";
 import { change, idParam, limit, type Person, signedIn } from "../../http.ts";
 import { numberKey } from "../../names.ts";
 import { notify } from "../../notify.ts";
-import { evaluateOffer, ownersOf } from "../../publishing.ts";
+import { evaluateOffer } from "../../publishing.ts";
 import { settings } from "../../settings.ts";
 import { canReach, sendText } from "../../sms.ts";
 import { rulesFor } from "../../state-rules.ts";
 import { accountOf, contact, ownHashes } from "../identity.ts";
-import { OPEN, ownOffer } from "./shared.ts";
+import { checkedOwner } from "./claims.ts";
+import { setPrice } from "./lifecycle.ts";
+import { OPEN, ownOffer, paise } from "./shared.ts";
 
 type Kind = "title" | "owner_consent" | "power_of_attorney" | "rera_project";
 type Role = "owner" | "representative" | "broker" | "builder";
+
+/** What an owner agrees to: the range that they give, or a tenth around the price. It always holds the price itself. */
+function rangeFor(price: number | null, lowest?: number, highest?: number) {
+  const share = settings.consent.percent / 100;
+  const low = lowest ?? Math.max(1, Math.floor((price ?? 0) * (1 - share)));
+  const high = highest ?? Math.ceil((price ?? 0) * (1 + share));
+  if (price === null || low > price || high < price) {
+    const field = price !== null && high < price ? "highestPaise" : "lowestPaise";
+    throw new AppError("BAD_REQUEST", {
+      fields: { [field]: "The range must hold the price of the broker" },
+      problems: { [field]: { code: "range_without_price" } },
+    });
+  }
+  return { low, high };
+}
 
 /** The papers each seller may send for this property. */
 const allowedPapers = (role: Role, type: string): Kind[] =>
@@ -159,7 +176,8 @@ export async function authority(app: FastifyInstance) {
             fields: { ownerContact: "Enter the owner's number, not yours" },
             problems: { ownerContact: { code: "contact_own" } },
           });
-        // One request for each owner and property: a new one only after the earlier one is over.
+        if (offer.pricePaise === null) throw new AppError("PRICE_NEEDED", { extra: { missing: ["price"] } });
+        // One request for each owner and property: a new one only after the earlier one is over, or soon will be.
         const earlier = await trx
           .selectFrom("authority")
           .innerJoin("offer", "offer.id", "authority.offerId")
@@ -179,6 +197,7 @@ export async function authority(app: FastifyInstance) {
                 eb("authority.result", "=", "passed"),
                 eb("authority.revokedAt", "is", null),
                 eb("offer.status", "in", [...OPEN]),
+                sql<boolean>`coalesce(authority.expires_at > now() + make_interval(days => ${settings.consent.renewDays}), true)`,
               ]),
             ]),
           )
@@ -277,6 +296,11 @@ export async function authority(app: FastifyInstance) {
             "offer.id as offerId",
             "offer.intent",
             "offer.pricePaise",
+            "offer.brokeragePaise",
+            "authority.priceLowPaise",
+            "authority.priceHighPaise",
+            "authority.askedPricePaise",
+            "authority.expiresAt",
             "offer.propertyId",
             "property.typedAddress",
             "broker.displayName as broker",
@@ -307,7 +331,9 @@ export async function authority(app: FastifyInstance) {
 
   app.post("/me/consent-requests/:id", async (request) => {
     const { id } = idParam.parse(request.params);
-    const { allow } = z.object({ allow: z.boolean() }).parse(request.body);
+    const { allow, lowestPaise, highestPaise } = z
+      .object({ allow: z.boolean(), lowestPaise: paise.min(1).optional(), highestPaise: paise.min(1).optional() })
+      .parse(request.body);
     return change(request, async (trx, person) => {
       const hashes = await ownHashes(trx);
       const row = await asSystem(() =>
@@ -315,11 +341,12 @@ export async function authority(app: FastifyInstance) {
           .where("authority.id", "=", id)
           .where("authority.result", "=", "pending")
           .where("authority.grantedBy", "is", null)
-          .select(["authority.offerId", "offer.propertyId", "offer.sellerId"])
-          .forUpdate("authority")
+          .select(["authority.offerId", "offer.propertyId", "offer.sellerId", "offer.pricePaise"])
+          .forUpdate(["authority", "offer"])
           .executeTakeFirst(),
       );
       if (!row) throw new AppError("NOT_FOUND");
+      const range = allow ? rangeFor(row.pricePaise, lowestPaise, highestPaise) : null;
       // A broker could name a friend's number, so a yes counts at once only from a checked owner.
       const isOwner = await checkedOwner(trx, person.id, row.propertyId);
       await asSystem(() =>
@@ -330,6 +357,11 @@ export async function authority(app: FastifyInstance) {
             result: allow ? (isOwner ? "passed" : "pending") : "failed",
             checkedAt: allow && !isOwner ? null : now,
             note: allow ? (isOwner ? null : "owner_agreed") : "owner_refused",
+            ...(range && {
+              priceLowPaise: range.low,
+              priceHighPaise: range.high,
+              expiresAt: sql<Date>`now() + make_interval(days => ${settings.consent.days})`,
+            }),
           })
           .where("id", "=", id)
           .execute(),
@@ -341,6 +373,44 @@ export async function authority(app: FastifyInstance) {
       await evaluateOffer(trx, row.offerId);
       return { allowed: allow, ownershipChecked: isOwner };
     });
+  });
+
+  /** The answer to a price outside the range. A yes moves the range to it. */
+  app.post("/me/consent-requests/:id/price", async (request) => {
+    const { id } = idParam.parse(request.params);
+    const { allow, pricePaise } = z.object({ allow: z.boolean(), pricePaise: paise }).parse(request.body);
+    return change(request, (trx, person) =>
+      asSystem(async () => {
+        const row = await trx
+          .selectFrom("authority")
+          .innerJoin("offer", "offer.id", "authority.offerId")
+          .where("authority.id", "=", id)
+          .where("authority.grantedBy", "=", person.id)
+          .where("authority.revokedAt", "is", null)
+          .where("authority.askedPricePaise", "is not", null)
+          .where("offer.status", "in", [...OPEN])
+          .select(["authority.offerId", "authority.askedPricePaise", "offer.sellerId", "offer.propertyId"])
+          .forUpdate(["authority", "offer"])
+          .executeTakeFirst();
+        if (!row) throw new AppError("NOT_FOUND");
+        // The broker asked for another price since the owner looked.
+        if (row.askedPricePaise !== pricePaise) throw new AppError("CHANGED");
+        const { low, high } = rangeFor(pricePaise);
+        await trx
+          .updateTable("authority")
+          .set({ askedPricePaise: null, ...(allow && { priceLowPaise: low, priceHighPaise: high }) })
+          .where("id", "=", id)
+          .execute();
+        const action = allow ? "consent.price" : "consent.price_refuse";
+        await audit(trx, person.id, action, { type: "offer", id: row.offerId }, null, { pricePaise });
+        const template = allow ? "price_agreed" : "price_refused";
+        await notify(trx, row.sellerId, "offers", template, `price-answer:${id}:${Date.now()}`, {
+          offerId: row.offerId,
+        });
+        if (allow) await setPrice(trx, row, pricePaise);
+        return { allowed: allow };
+      }),
+    );
   });
 
   /** The title paper of an owner who said yes. It stays theirs: the broker cannot open it. */
@@ -409,40 +479,4 @@ export async function authority(app: FastifyInstance) {
     });
     return reply.status(201).send(saved);
   });
-
-  /** Whoever proved to own the property takes any broker down, whichever owner agreed. Others withdraw their own yes. */
-  app.delete("/properties/:id/broker-consents/:offerId", async (request, reply) => {
-    const { id, offerId } = z.object({ id: z.uuid(), offerId: z.uuid() }).parse(request.params);
-    await change(request, async (trx, person) => {
-      // The offer may still be a draft, which only its seller sees.
-      const owns = await asSystem(() => checkedOwner(trx, person.id, id));
-      // The title stays: it proves who owns the property, also to the next broker.
-      const [consent] = await asSystem(() =>
-        trx
-          .updateTable("authority")
-          .set({ revokedAt: now, note: "owner_withdrew" })
-          .where("kind", "=", "owner_consent")
-          .$if(!owns, (query) => query.where("grantedBy", "=", person.id))
-          .where("revokedAt", "is", null)
-          .where("offerId", "=", (eb) =>
-            eb.selectFrom("offer").where("id", "=", offerId).where("propertyId", "=", id).select("id"),
-          )
-          .returning("id")
-          .execute(),
-      );
-      if (!consent) throw new AppError("NOT_FOUND");
-      const offer = await asSystem(() =>
-        trx.selectFrom("offer").where("id", "=", offerId).select("sellerId").executeTakeFirstOrThrow(),
-      );
-      await audit(trx, person.id, "consent.withdraw", { type: "offer", id: offerId }, null);
-      await notify(trx, offer.sellerId, "offers", "owner_withdrew", `withdraw:${consent.id}`, { offerId });
-      await evaluateOffer(trx, offerId);
-    });
-    return reply.status(204).send();
-  });
-}
-
-/** This person proved that they own the property. */
-export async function checkedOwner(trx: Trx, accountId: string, propertyId: string): Promise<boolean> {
-  return (await ownersOf(trx, propertyId)).includes(accountId);
 }

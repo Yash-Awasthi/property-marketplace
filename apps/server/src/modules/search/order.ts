@@ -27,8 +27,9 @@ export const OTHER_SORTS = {
 
 /** The order of the sellers of one property, as `sellersOf` gives it. */
 export const SELLER_ORDER = {
-  keys: ["checks_passed", "availability_confirmed"],
-  policy: "First by checks passed, then by the latest confirmation that it is available.",
+  keys: ["proven_owner", "checks_passed", "availability_confirmed"],
+  policy:
+    "First the owner whose papers we checked, then by checks passed, then by the latest confirmation that it is available.",
 } as const;
 
 const weight = (name: (typeof FACTORS)[number]["name"]) =>

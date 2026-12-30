@@ -50,6 +50,8 @@ export const settings = {
   checkReminderDays: 30,
   pauseAfterAskHours: 48,
   ownerRequests: { perDay: 3, endDays: 30 },
+  /** An owner's yes to a broker: its length, when it can be asked for again, and the range around the price. */
+  consent: { days: 183, renewDays: 30, percent: 10, pricesPerDay: 5 },
   saleAnswerDays: 7,
   /** After a sale that fell through, a reviewer may let the old paper count again. */
   saleUndoDays: 30,

@@ -83,7 +83,6 @@ test("an owner lists a house and it becomes public after the checks", async ({ b
   await expect(send).toBeDisabled();
   await owner.getByLabel("Price", { exact: true }).fill("41.5 lakh");
   await expect(owner.getByText("₹41,50,000")).toBeVisible();
-  await owner.getByLabel("Brokerage the buyer pays").fill("0");
   await owner.getByLabel("Description").fill("Three rooms, a small garden and a covered parking place.");
   await owner.getByText("No", { exact: true }).click();
   await owner.getByRole("button", { name: "Save", exact: true }).click();

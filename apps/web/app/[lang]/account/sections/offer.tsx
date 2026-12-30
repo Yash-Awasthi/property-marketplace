@@ -12,6 +12,7 @@ import type { SectionProps } from "../section";
 import { MediaManager } from "./media-manager";
 import { Checks } from "./offer/checklist";
 import { HandOver } from "./offer/hand-over";
+import { Others } from "./offer/others";
 import { Authority } from "./offer/owner";
 import { Preview } from "./offer/preview";
 import { ProjectEditor } from "./offer/project";
@@ -58,6 +59,79 @@ export function Offer({ lang, id }: SectionProps) {
   const open = ["draft", "checking", "live", "paused"].includes(offer.status);
   const land = offer.type === "plot" || offer.type === "farmland";
 
+  if (offer.claim) {
+    const proven = offer.authority.some((row) => row.kind === "title" && row.result === "passed" && !row.revokedAt);
+    return (
+      <>
+        <div className={`${ui.row} ${ui.between}`}>
+          <h1>{t("My property", "मेरी संपत्ति")}</h1>
+          {open && (
+            <Badge tone={proven ? "good" : "wait"}>
+              {proven ? t("Papers checked", "कागज़ जाँचे गए") : t("Not proved yet", "अभी साबित नहीं")}
+            </Badge>
+          )}
+        </div>
+        <p className={ui.lead}>
+          {typeName(lang, offer.type)}, {offer.typedAddress}.{" "}
+          <a href={`/${lang}/property/${offer.propertyId}`}>{t("Open the public page", "सार्वजनिक पेज खोलें")}</a>
+        </p>
+        <Problem error={fault} lang={lang} />
+        {open && (
+          <>
+            <Others lang={lang} propertyId={offer.propertyId} />
+            <section className={ui.section} id="proof">
+              <h2>{t("Proof", "सबूत")}</h2>
+              <p className={ui.lead}>
+                {t(
+                  "Papers are kept locked. Only you and the reviewer of your case can open them. Your rights over the property start when both have passed.",
+                  "कागज़ ताले में रहते हैं। केवल आप और आपका जाँचकर्ता खोल सकते हैं। दोनों सही होने पर संपत्ति पर आपके अधिकार शुरू होते हैं।",
+                )}
+              </p>
+              <Proofs lang={lang} offer={offer} me={me.data} onSent={refresh} />
+              <Authority lang={lang} offer={offer} reload={reload} />
+            </section>
+            <section className={ui.section}>
+              <h2>{t("What do you want to do?", "आप क्या करना चाहते हैं?")}</h2>
+              <div className={ui.row}>
+                <button type="button" className={ui.button} disabled={busy} onClick={() => act("list")}>
+                  {t("List it for sale myself", "खुद बिक्री के लिए डालें")}
+                </button>
+                {proven && (
+                  <button
+                    type="button"
+                    className={`${ui.button} ${ui.quiet}`}
+                    disabled={busy}
+                    onClick={() =>
+                      confirm(t("Close every sale offer of this property?", "इस संपत्ति के सभी बिक्री प्रस्ताव बंद करें?")) &&
+                      act("close", { reason: "sold" })
+                    }
+                  >
+                    {t("It is sold", "बिक गई")}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className={`${ui.button} ${ui.danger}`}
+                  disabled={busy}
+                  onClick={() =>
+                    confirm(t("Withdraw your claim?", "अपना दावा वापस लें?")) && act("close", { reason: "withdrawn" })
+                  }
+                >
+                  {t("Withdraw the claim", "दावा वापस लें")}
+                </button>
+              </div>
+            </section>
+          </>
+        )}
+        {offer.status === "closed" && !offer.staffHold && (
+          <button type="button" className={ui.button} disabled={busy} onClick={() => act("reopen")}>
+            {t("Open it again", "फिर खोलें")}
+          </button>
+        )}
+      </>
+    );
+  }
+
   return (
     <>
       <div className={`${ui.row} ${ui.between}`}>
@@ -99,6 +173,7 @@ export function Offer({ lang, id }: SectionProps) {
             <Authority lang={lang} offer={offer} reload={reload} />
             <Appointments lang={lang} offer={offer} changed={reload} />
           </section>
+          {offer.sellerRole === "owner" && <Others lang={lang} propertyId={offer.propertyId} />}
           <Checklist lang={lang} offer={offer} reload={reload} />
           {offer.organisationId && <HandOver lang={lang} offer={offer} reload={reload} />}
           {offer.type === "project" && offer.sellerRole === "builder" && <ProjectEditor {...{ lang, offer, reload }} />}

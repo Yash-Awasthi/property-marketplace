@@ -18,6 +18,10 @@ const PARTS: Record<string, { view: Part; one?: Part }> = {
     view: dynamic(() => import("./sections/offers").then((m) => m.Offers)),
     one: dynamic(() => import("./sections/offer").then((m) => m.Offer)),
   },
+  claim: {
+    view: dynamic(() => import("./sections/offers").then((m) => m.Offers)),
+    one: dynamic(() => import("./sections/claim").then((m) => m.Claim)),
+  },
   messages: {
     view: dynamic(() => import("./sections/messages").then((m) => m.Messages)),
     one: dynamic(() => import("./sections/chat").then((m) => m.Chat)),

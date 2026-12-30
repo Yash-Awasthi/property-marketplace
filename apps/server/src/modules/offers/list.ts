@@ -37,6 +37,7 @@ export async function list(app: FastifyInstance) {
         "offer.status",
         "offer.pricePaise",
         "offer.closedReason",
+        "offer.claim",
         "offer.availabilityConfirmedAt",
         "offer.updatedAt",
         "property.type",

@@ -17,7 +17,7 @@ import { shownProperty, visibility } from "../visibility.ts";
 import { answerTime } from "./leads.ts";
 import { belongs } from "./offers.ts";
 
-/** Approved sellers. Order: number of checks passed, then latest confirmation. Payment has no effect. */
+/** Approved sellers. Order: the proven owner, number of checks passed, latest confirmation. Payment has no effect. */
 export const sellersOf = bySystem(async (db: Db, propertyId: string) => {
   const property = await db
     .selectFrom("property")
@@ -85,6 +85,8 @@ export const sellersOf = bySystem(async (db: Db, propertyId: string) => {
     .execute();
   const offers = rows.map((row) => ({
     ...row,
+    /** The title of this owner has passed. */
+    proven: row.role === "owner" && row.authority.some((paper) => paper.kind === "title"),
     checks: row.checks
       .filter((check) => belongs(row.role, check, project?.reraNumber))
       .map(({ reference: _, ...check }) => check),
@@ -92,7 +94,7 @@ export const sellersOf = bySystem(async (db: Db, propertyId: string) => {
   const strength = (row: (typeof offers)[number]) =>
     row.checks.length + row.authority.length + (row.liveVideoAt ? 1 : 0) + (row.siteVisit ? 1 : 0);
   const fresh = (row: (typeof offers)[number]) => row.availabilityConfirmedAt?.getTime() ?? 0;
-  return offers.sort((a, b) => strength(b) - strength(a) || fresh(b) - fresh(a));
+  return offers.sort((a, b) => Number(b.proven) - Number(a.proven) || strength(b) - strength(a) || fresh(b) - fresh(a));
 });
 
 interface Check {
@@ -305,7 +307,7 @@ export async function properties(app: FastifyInstance) {
   app.get("/properties/:id/sellers", async (request) => {
     const { id } = idParam.parse(request.params);
     await shownProperty(db, id);
-    return { items: await sellersOf(db, id), order: ["checks_passed", "availability_confirmed"] };
+    return { items: await sellersOf(db, id), order: ["proven_owner", "checks_passed", "availability_confirmed"] };
   });
 
   app.get("/properties/:id/history", async (request) => {

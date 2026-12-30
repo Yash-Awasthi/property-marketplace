@@ -58,6 +58,11 @@ export const FIELD_TEXTS = {
   boundary_repeated: ["The boundary has the same corner twice", "सीमा में एक ही कोना दो बार है"],
   boundary_pin: ["The pin must be inside the boundary", "निशान सीमा के अंदर होना चाहिए"],
   outside_india: ["This place is outside India", "यह जगह भारत से बाहर है"],
+  only_brokers: ["Only a broker can ask for brokerage", "ब्रोकरेज केवल ब्रोकर माँग सकता है"],
+  range_without_price: [
+    "The broker’s price must lie between the lowest and the highest",
+    "ब्रोकर की कीमत सबसे कम और सबसे ज़्यादा के बीच होनी चाहिए",
+  ],
   public_place: ["Agree that everyone can see the exact place on the map", "सहमति दें कि नक्शे पर सही जगह सबको दिखेगी"],
 
   price_needed: ["Enter the price", "कीमत लिखें"],

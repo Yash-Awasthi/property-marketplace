@@ -171,7 +171,11 @@ test("payment changes neither the order of results nor of sellers", async () => 
   const sellers = async () => (await get(`/properties/${propertyId}/sellers`)).body;
   const before = { results: await all(), sellers: await sellers() };
   expect(before.sellers.order).toEqual(SELLER_ORDER.keys);
-  expect(before.sellers.items[0].offerId).toBe(second.offerId);
+  // The proven owner is above a seller with more checks.
+  expect(before.sellers.items.map((item: { offerId: string }) => item.offerId)).toEqual([
+    few[0]!.offerId,
+    second.offerId,
+  ]);
 
   // The last seller and the last property buy everything there is.
   await t.owner.query(
@@ -180,7 +184,7 @@ test("payment changes neither the order of results nor of sellers", async () => 
        values ('Order test', 100000, 18, 30, '{}', 'None', now()) returning id)
      insert into subscription (account_id, plan_id, terms_copy, starts_at, ends_at)
      select $1, id, '{}', now(), now() + interval '30 days' from bought`,
-    [seller.id],
+    [other.id],
   );
   await t.owner.query(
     `insert into campaign (account_id, offer_id, is_project, area, budget_paise, status, starts_at, ends_at)

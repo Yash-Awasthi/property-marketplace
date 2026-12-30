@@ -93,6 +93,8 @@ export interface Seller {
   offerId: string;
   sellerId: string;
   name: string;
+  /** An owner whose title we checked. They come first. */
+  proven?: boolean;
   /** Its name, once the registration of the office was checked. */
   office?: string | null;
   role: string;
@@ -215,6 +217,8 @@ export interface OwnOffer {
   organisationId?: string | null;
   intent: Intent;
   sellerRole: string;
+  /** Proves the property without offering it. */
+  claim?: boolean;
   status: string;
   version: number;
   type: string;
@@ -237,7 +241,18 @@ export interface OwnOffer {
   availabilityConfirmedAt: string | null;
   checks: { kind: string; result: string; reason: string | null }[];
   media: (MediaItem & { state: string; bytes: number; uploadedBytes: number; rejectedReason: string | null })[];
-  authority: { id: string; kind: string; result: string; note: string | null; revokedAt: string | null }[];
+  authority: {
+    id: string;
+    kind: string;
+    result: string;
+    note: string | null;
+    revokedAt: string | null;
+    expiresAt?: string | null;
+    /** The prices that the owner agreed to, and one outside them that waits for the owner. */
+    priceLowPaise?: number | null;
+    priceHighPaise?: number | null;
+    askedPricePaise?: number | null;
+  }[];
   checklist: { kind: string; en: string; hi: string; result: string | null; note: string | null }[];
   latitude: number;
   longitude: number;

@@ -120,6 +120,9 @@ export async function preview(db: Db, person: Person, offerId: string) {
         publishedAt: offer.publishedAt,
         updatedAt: offer.updatedAt,
         availabilityConfirmedAt: offer.availabilityConfirmedAt,
+        proven:
+          offer.sellerRole === "owner" &&
+          offer.authority.some((paper) => paper.kind === "title" && paper.result === "passed" && !paper.revokedAt),
         checks: await checksOf(db, offer, identity.reraNumber),
         authority: offer.authority
           .filter((paper) => paper.result === "passed" && !paper.revokedAt)

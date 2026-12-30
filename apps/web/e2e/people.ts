@@ -168,7 +168,9 @@ export async function list(page: Page, kind: Kind, role: string, intent: "sale" 
 
 export async function giveSaleTerms(page: Page) {
   await page.getByLabel("कीमत", { exact: true }).fill("45 लाख");
-  await page.getByLabel("ग्राहक से ब्रोकरेज").fill("0");
+  // Only a broker is asked for it.
+  const brokerage = page.getByLabel("ग्राहक से ब्रोकरेज");
+  if (await brokerage.isVisible()) await brokerage.fill("0");
   await saveTerms(page);
 }
 
@@ -176,9 +178,11 @@ export async function giveSaleTerms(page: Page) {
 export async function giveRentTerms(page: Page) {
   const rent = between(11_000, 29_000);
   await page.getByLabel("किराया प्रति माह").fill(rent);
+  // Only a broker is asked for it.
+  const brokerage = page.getByLabel("ग्राहक से ब्रोकरेज");
+  if (await brokerage.isVisible()) await brokerage.fill("0");
   await page.getByLabel("जमा राशि").fill(String(Number(rent) * 2));
   await page.getByLabel("रखरखाव प्रति माह").fill("0");
-  await page.getByLabel("ग्राहक से ब्रोकरेज").fill("0");
   await page.getByLabel("कब से उपलब्ध").fill(daysAhead(14));
   await page.getByLabel("नोटिस के दिन").fill("30");
   await saveTerms(page);

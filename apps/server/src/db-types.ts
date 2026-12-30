@@ -114,6 +114,10 @@ export interface AuditEvent {
 
 export interface Authority {
   askedAt: Timestamp | null;
+  /**
+   * A price outside the range, which waits for the owner. The offer keeps its old one.
+   */
+  askedPricePaise: number | null;
   checkedAt: Timestamp | null;
   checkedBy: string | null;
   createdAt: Generated<Timestamp>;
@@ -133,6 +137,11 @@ export interface Authority {
   note: string | null;
   offerId: string;
   ownerContactHash: Buffer | null;
+  priceHighPaise: number | null;
+  /**
+   * The lowest price that the owner agreed to. Empty: from before owners were asked for a range.
+   */
+  priceLowPaise: number | null;
   reference: string | null;
   result: Generated<CheckResult>;
   reviewedDocumentId: string | null;
@@ -689,6 +698,10 @@ export interface Offer {
   availabilityConfirmedAt: Timestamp | null;
   availableFrom: string | null;
   brokeragePaise: number | null;
+  /**
+   * The owner proves the property without offering it. It gives the rights of an owner, and nobody else sees it.
+   */
+  claim: Generated<boolean>;
   claimedProjectId: string | null;
   closedReason: string | null;
   createdAt: Generated<Timestamp>;

@@ -16,7 +16,7 @@ import { type Visibility, visibility } from "../../visibility.ts";
 /** Without an end date a proof counts until it is taken back. */
 const notEnded = sql<boolean>`(expires_at is null or expires_at > now())`;
 
-const paise = z.int().min(0).max(1e15);
+export const paise = z.int().min(0).max(1e15);
 export const terms = z.strictObject({
   pricePaise: paise.min(100).nullable(),
   depositPaise: paise.nullable(),
@@ -35,6 +35,22 @@ export const terms = z.strictObject({
   description: z.string().trim().max(5000),
   tribalLand: z.enum(["no", "yes", "unknown"]).nullable(),
 });
+
+/** On the listing of an owner the buyer pays no brokerage, so only a broker can ask for it. */
+export function brokerageOf<T extends { brokeragePaise?: number | null }>(
+  role: string,
+  given: T,
+  field = "brokeragePaise",
+) {
+  if (role === "broker") return given;
+  if (given.brokeragePaise) {
+    throw new AppError("BAD_REQUEST", {
+      fields: { [field]: "Only a broker can ask for brokerage" },
+      problems: { [field]: { code: "only_brokers" } },
+    });
+  }
+  return { ...given, brokeragePaise: 0 };
+}
 
 export const OPEN = ["draft", "checking", "live", "paused"] as const;
 
@@ -111,6 +127,7 @@ export async function missing(trx: Trx, offerId: string): Promise<string[]> {
     HOMES.has(offer.type) && (offer.bedrooms ?? (await asSystem(() => ownFacts(trx, offerId)))?.bedrooms ?? null);
   return [
     row.pricePaise === null && "price",
+    row.sellerRole === "broker" && row.brokeragePaise === null && "brokerage",
     rent && row.depositPaise === null && "deposit",
     rent && row.maintenancePaise === null && "maintenance",
     rent && row.availableFrom === null && "available_from",
@@ -239,6 +256,7 @@ export async function fullOffer(trx: Trx, person: Person, id: string) {
     .selectFrom("authority")
     .where("offerId", "=", id)
     .select(["id", "kind", "result", "note", "revokedAt", "expiresAt", "createdAt"])
+    .select(["priceLowPaise", "priceHighPaise", "askedPricePaise"])
     // The title of an owner who said yes is theirs. The broker learns only how it stands.
     .select(sql<string | null>`case when granted_by is null then document_id end`.as("documentId"))
     .orderBy("createdAt")

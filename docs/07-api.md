@@ -268,8 +268,9 @@ Status: draft 3, 30 December 2026. The list in section 2 is compared with the co
 
 | Request | Who | Purpose |
 | --- | --- | --- |
+| POST `/me/consent-requests/{id}/price` | Signed in, also restricted | Say yes or no to a price outside the agreed range. Names the price that was seen |
 | POST `/me/consent-requests/{id}/title` | Signed in | Send one's own ownership paper with the yes |
-| POST `/me/consent-requests/{id}` | Signed in, also restricted | Say yes or no to a broker |
+| POST `/me/consent-requests/{id}` | Signed in, also restricted | Say yes or no to a broker. A yes may name the lowest and highest price, else a tenth around the present one, and lasts six months |
 | GET `/me/consent-requests` | Signed in | Brokers who name this person as the owner |
 | GET `/me/offers` | Signed in, also banned | Own offers with what is missing |
 | POST `/me/sale-reports/{id}` | Signed in, also restricted | Say whether the property is sold or let. While other owners have not answered the reply has `ownersMustConfirm`, and the offers close with the last yes |
@@ -277,6 +278,7 @@ Status: draft 3, 30 December 2026. The list in section 2 is compared with the co
 | POST `/offers/{id}/authority` | Signed in | Send an ownership paper, or ask the owner for a yes |
 | POST `/offers/{id}/close` | Signed in, also restricted | Sold, let or withdrawn |
 | POST `/offers/{id}/confirm-availability` | Signed in | Still available |
+| POST `/offers/{id}/list` | Signed in | Turn a claim into an ordinary draft, with its papers |
 | GET `/offers/{id}/live-checks` | Signed in | The video check and site visit of an offer for land |
 | POST `/offers/{id}/live-video/call` | Signed in | Call the reviewer at the agreed time |
 | POST `/offers/{id}/live-video/cancel` | Signed in, also restricted | Cancel the video check |
@@ -293,6 +295,9 @@ Status: draft 3, 30 December 2026. The list in section 2 is compared with the co
 | PATCH `/offers/{id}` | Signed in | Change price, terms or description |
 | POST `/offers` | Signed in | Create a draft. It joins the property if that is known |
 | DELETE `/properties/{id}/broker-consents/{offerId}` | Signed in, also restricted | Take a broker's offer down: any broker as the proven owner, otherwise one's own yes |
+| POST `/properties/{id}/claim` | Signed in | Start to prove that a public property is one's own, without listing it |
+| POST `/properties/{id}/other-offers/{offerId}/take-down` | Signed in, also restricted | The proven owner stops a broker at once, hides a representative until staff decide, or objects to a builder |
+| GET `/properties/{id}/other-offers` | Signed in | For the proven owner: everybody else who offers the property |
 | POST `/properties/match` | Signed in | Look whether the property is known already |
 
 ### Organisations

@@ -22,6 +22,7 @@ const load = (trx: Trx, id: string) =>
       "authority.kind",
       "authority.grantedBy",
       "authority.revokedAt",
+      "authority.expiresAt",
       "offer.sellerId",
       "offer.propertyId",
     ]);
@@ -80,7 +81,8 @@ export function authority(app: FastifyInstance) {
           note: body.reason,
           checkedBy: person.id,
           checkedAt: now,
-          expiresAt,
+          // The months of a consent run from the owner's yes, not from this decision.
+          expiresAt: row.kind === "owner_consent" ? row.expiresAt : expiresAt,
           joint: body.result === "passed" && body.joint === true,
           reviewedDocumentId: row.documentId,
         })

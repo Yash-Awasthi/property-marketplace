@@ -28,7 +28,7 @@ You can also sort by price, area or date. Payment does not change this order.
 
 ## How sellers of one property are ordered
 
-First by checks passed, then by the latest confirmation that it is available. Payment does not change this order.
+First the owner whose papers we checked, then by checks passed, then by the latest confirmation that it is available. Payment does not change this order.
 
 ## Advertising
 

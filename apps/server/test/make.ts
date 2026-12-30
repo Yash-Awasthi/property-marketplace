@@ -136,7 +136,12 @@ export function maker(t: Test) {
     });
   }
 
-  const SALE = { pricePaise: 45_00_000_00, tribalLand: "no", description: "Quiet lane, clear title." };
+  const SALE = {
+    pricePaise: 45_00_000_00,
+    brokeragePaise: 0,
+    tribalLand: "no",
+    description: "Quiet lane, clear title.",
+  };
   const RENT = {
     pricePaise: 20_000_00,
     depositPaise: 40_000_00,
