@@ -34,7 +34,9 @@ const pay = (paymentId: string, amountPaise: number) =>
     .execute((trx) => settlePayment(trx, paymentId, { paid: true, reference: `fee-${++reference}`, amountPaise }));
 type Wish = { offerId?: string; placeId?: string; sponsored?: boolean; onlyExtra?: boolean };
 async function buy(who: Client, wishes: Wish[]) {
-  const { total } = (await who.post("/me/places/quote", { wishes })).body;
+  const { status: quoted, body } = await who.post("/me/places/quote", { wishes });
+  expect(quoted, JSON.stringify(body)).toBe(200);
+  const { total } = body;
   const made = await who.post("/me/places/orders", { wishes, total });
   expect(made.status).toBe(201);
   await pay(made.body.payment.id, total);
@@ -42,11 +44,22 @@ async function buy(who: Client, wishes: Wish[]) {
 }
 const placeOf = async (who: Client, offerId: string) =>
   (await who.get("/me/places")).body.places.find((one: { offerId: string }) => one.offerId === offerId);
-const begin = (days: number) =>
-  t.owner.query(
+/** The fee began so many days ago, and the prices of now before it. */
+const begin = async (days: number) => {
+  await t.owner.query(
+    "update fee_price set active_from = now() - interval '40 days' where active_to is null and active_from <= now()",
+  );
+  await t.owner.query(
     "update product_setting set enabled = true, starts_at = now() - make_interval(days => $1) where name = 'listing_fee'",
     [days],
   );
+};
+const age = (offerId: string, change: string) =>
+  t.owner.query(`update fee_place set ${change} where offer_id = $1 and ended_at is null`, [offerId]);
+/** Every payment of this seller came longer ago than money goes back by itself. */
+const longAgo = (seller: { id: string }) =>
+  t.owner.query("update payment set paid_at = now() - interval '5 days' where account_id = $1", [seller.id]);
+const leftOf = (place: { paidUntil: string }) => Math.round((Date.parse(place.paidUntil) - Date.now()) / DAY);
 const off = () => t.owner.query("update product_setting set enabled = false where name = 'listing_fee'");
 
 beforeAll(async () => {
@@ -254,7 +267,7 @@ test("within two days the money goes back once for a property, and the listing l
   const place = await placeOf(seller, offerId);
   expect(place.canEnd).toBe(true);
   expect((await (await t.signIn("Not theirs")).delete(`/me/places/${place.id}`)).status).toBe(404);
-  expect((await seller.delete(`/me/places/${place.id}`)).body).toEqual({ refundPaise: 199_00 });
+  expect((await seller.delete(`/me/places/${place.id}`)).body).toEqual({ refundPaise: 199_00, stays: false });
   expect((await status(offerId)).reason).toBe("unpaid");
   expect((await seller.delete(`/me/places/${place.id}`)).status).toBe(404);
   await buy(seller, [{ offerId }]);
@@ -303,9 +316,232 @@ test("a city can be free while the others pay", async () => {
   await runFees(make.worker);
   expect((await status(offerId)).status).toBe("live");
   expect((await seller.post("/me/places/quote", { wishes: [{ offerId }] })).status).toBe(404);
-  await admin.post(`/staff/listing-prices/${free.body.id}/end`, { reason: "The city is full now" });
+  // The end of a free price costs money, so it waits for the promised notice, and the seller hears of it.
+  const ended = await admin.post(`/staff/listing-prices/${free.body.id}/end`, { reason: "The city is full now" });
+  expect(Math.round((Date.parse(ended.body.activeTo) - Date.now()) / DAY)).toBe(30);
+  await runFees(make.worker);
+  await runFees(make.worker);
+  expect((await status(offerId)).status).toBe("live");
+  const told = "select 1 from notification where account_id = $1 and template = 'fee_changes' and channel = 'site'";
+  expect(await rows(told, [seller.id])).toHaveLength(1);
+  await t.owner.query(
+    "update fee_price set active_from = now() - interval '9 days', active_to = now() - interval '1 day' where id = $1",
+    [free.body.id],
+  );
+  await runFees(make.worker);
+  expect((await status(offerId)).status).toBe("live");
+  await t.owner.query("update fee_price set active_to = now() - interval '4 days' where id = $1", [free.body.id]);
   await runFees(make.worker);
   expect((await status(offerId)).status).toBe("paused");
+});
+
+test("a higher price waits for the notice and can be called off, a lower one holds at once", async () => {
+  await off();
+  await begin(4);
+  const mark = 77_00_00_000_00;
+  const add = async (tiers: object[], more: object = {}) =>
+    (
+      await admin.post("/staff/listing-prices", {
+        fromPaise: mark,
+        toPaise: mark + 100,
+        tiers,
+        sponsoredPaise: 100_00,
+        reason: "The plan of prices",
+        ...more,
+      })
+    ).body;
+  const days = (moment: string) => Math.round((Date.parse(moment) - Date.now()) / DAY) + 0;
+  const shown = async () =>
+    (await t.client().get("/listing-prices")).body.items.filter((one: { fromPaise: number }) => one.fromPaise === mark);
+  // For a new case nobody can say what others pay there now.
+  const first = await add([{ from: 1, paise: 300_00 }]);
+  expect(days(first.activeFrom)).toBe(30);
+  await t.owner.query("update fee_price set active_from = now() - interval '1 day' where id = $1", [first.id]);
+  const lower = await add([
+    { from: 1, paise: 300_00 },
+    { from: 5, paise: 200_00 },
+  ]);
+  expect(days(lower.activeFrom)).toBe(0);
+  // Cheaper for one, dearer for the tenth.
+  const mixed = await add([{ from: 1, paise: 250_00 }]);
+  expect(days(mixed.activeFrom)).toBe(30);
+  expect((await shown()).map((one: { id: string; later: boolean }) => [one.id, one.later])).toEqual([
+    [lower.id, false],
+    [mixed.id, true],
+  ]);
+  // Another one takes the place of what has not begun.
+  const dearer = await add([{ from: 1, paise: 400_00 }]);
+  expect((await shown()).map((one: { id: string }) => one.id)).toEqual([lower.id, dearer.id]);
+  expect((await admin.post(`/staff/listing-prices/${lower.id}/end`, { reason: "Ends already" })).status).toBe(409);
+  expect((await admin.post(`/staff/listing-prices/${dearer.id}/end`, { reason: "Called off" })).status).toBe(200);
+  expect(await shown()).toMatchObject([{ id: lower.id, activeTo: null }]);
+  // A band that ends lower leaves its upper part to another price.
+  expect(days((await add([{ from: 1, paise: 100_00 }], { toPaise: mark + 50 })).activeFrom)).toBe(30);
+  expect(days((await add([{ from: 1, paise: 0 }], { sponsoredPaise: 0 })).activeFrom)).toBe(0);
+  await t.owner.query("update fee_price set active_to = active_from where from_paise = $1", [mark]);
+});
+
+test("a renewal keeps the sponsored days that were paid, and asks only for those that were not", async () => {
+  await off();
+  const seller = await t.signIn("Sponsors for a while");
+  const { offerId } = await live(seller);
+  await begin(4);
+  await buy(seller, [{ offerId, sponsored: true }]);
+  await age(offerId, "paid_until = now() + interval '12 days'");
+  const { id: placeId } = await placeOf(seller, offerId);
+  const quoted = (wish: object) => seller.post("/me/places/quote", { wishes: [{ placeId, ...wish }] });
+  await buy(seller, [{ placeId }]);
+  const place = await placeOf(seller, offerId);
+  expect(place.sponsored).toBe(true);
+  expect(leftOf({ paidUntil: place.sponsoredUntil })).toBe(12);
+  expect(leftOf(place)).toBe(42);
+  // 30 of the 42 days have no extra yet.
+  const extra = (await quoted({ sponsored: true, onlyExtra: true })).body.lines;
+  expect(extra).toMatchObject([{ days: 30, paise: 100_00, onlyExtra: true }]);
+  expect((await quoted({ sponsored: true })).body.lines).toMatchObject([{ days: 30, paise: 199_00 + 100_00 + 100_00 }]);
+  await age(offerId, "sponsored_until = now() - interval '1 day'");
+  expect((await placeOf(seller, offerId)).sponsored).toBe(false);
+  await buy(seller, [{ placeId, sponsored: true, onlyExtra: true }]);
+  expect(await placeOf(seller, offerId)).toMatchObject({ sponsored: true, sponsoredUntil: null });
+  expect((await quoted({ sponsored: true, onlyExtra: true })).body.code).toBe("WRONG_STEP");
+});
+
+test("money back takes off only the days it paid for", async () => {
+  await off();
+  const seller = await t.signIn("Keeps the old days");
+  const { offerId } = await live(seller);
+  await begin(4);
+  await buy(seller, [{ offerId }]);
+  await longAgo(seller);
+  await age(offerId, "paid_until = now() + interval '9 days'");
+  const { id: placeId, canEnd } = await placeOf(seller, offerId);
+  expect(canEnd).toBe(false);
+  await buy(seller, [{ placeId, sponsored: true }]);
+  const both = await placeOf(seller, offerId);
+  expect(leftOf(both)).toBe(39);
+  expect(both).toMatchObject({ canEnd: true, stays: true, sponsored: true });
+  // 30 days with the extra, and the extra for the 9 days before.
+  expect((await seller.delete(`/me/places/${placeId}`)).body).toEqual({ refundPaise: 299_00 + 30_00, stays: true });
+  const after = await placeOf(seller, offerId);
+  expect(leftOf(after)).toBe(9);
+  expect(after).toMatchObject({ canEnd: false, sponsored: false });
+  expect((await status(offerId)).status).toBe("live");
+});
+
+test("staff who give one order back leave the days of the others", async () => {
+  await off();
+  const seller = await t.signIn("Paid two orders");
+  const { offerId } = await live(seller);
+  await begin(4);
+  const first = await buy(seller, [{ offerId, sponsored: true }]);
+  const { id: placeId } = await placeOf(seller, offerId);
+  await buy(seller, [{ placeId }]);
+  const back = (paise: number) =>
+    admin.post(`/staff/payments/${first.payment.id}/refund`, {
+      amountPaise: paise,
+      reason: "It was not what was shown",
+    });
+  expect((await back(100_00)).status).toBe(201);
+  expect(leftOf(await placeOf(seller, offerId))).toBe(60);
+  expect((await back(199_00)).status).toBe(201);
+  const place = await placeOf(seller, offerId);
+  expect(leftOf(place)).toBe(30);
+  expect((await status(offerId)).status).toBe("live");
+  // What staff gave back already is not offered again.
+  expect((await seller.delete(`/me/places/${placeId}`)).body).toEqual({ refundPaise: 199_00, stays: false });
+  expect((await status(offerId)).reason).toBe("unpaid");
+});
+
+test("a place that ended long ago is bought like a new one", async () => {
+  await off();
+  const seller = await t.signIn("Comes back");
+  const { offerId } = await live(seller);
+  await begin(4);
+  await buy(seller, [{ offerId }]);
+  await age(offerId, "paid_until = now() - interval '61 days', started_at = now() - interval '91 days'");
+  await runFees(make.worker);
+  expect((await status(offerId)).reason).toBe("unpaid");
+  const shown = (await seller.get("/me/places")).body;
+  expect([shown.places.length, shown.waiting.length]).toEqual([0, 1]);
+  await buy(seller, [{ offerId }]);
+  expect(leftOf(await placeOf(seller, offerId))).toBe(30);
+  expect((await status(offerId)).status).toBe("live");
+});
+
+test("days that never began start with the next listing, and stopped days go with the place", async () => {
+  await off();
+  const seller = await t.signIn("Never shown the first");
+  const [a, b, c] = [await live(seller), await live(seller), await live(seller)];
+  await begin(4);
+  await t.owner.query("update offer set status = 'checking' where id = $1", [a.offerId]);
+  await buy(seller, [{ offerId: a.offerId }]);
+  // The order looked at the listing again, so put it back to before it was shown.
+  await t.owner.query("update offer set status = 'closed' where id = $1", [a.offerId]);
+  await t.owner.query(
+    "update fee_place set started_at = null, paid_until = null, stopped_at = null, days_waiting = 30 where offer_id = $1",
+    [a.offerId],
+  );
+  await runFees(make.worker);
+  const states = [await placeOf(seller, b.offerId), await placeOf(seller, c.offerId)].filter(Boolean);
+  expect(states).toHaveLength(1);
+  expect(states[0].daysWaiting).toBe(0);
+  expect(leftOf(states[0])).toBe(30);
+  const [from, to] = states[0].offerId === b.offerId ? [b, c] : [c, b];
+  await t.owner.query("update offer set status = 'checking' where id = $1", [from.offerId]);
+  await age(from.offerId, "stopped_at = now() - interval '6 days', paid_until = paid_until - interval '26 days'");
+  expect((await seller.put(`/me/places/${states[0].id}/listing`, { offerId: to.offerId })).status).toBe(204);
+  expect(leftOf(await placeOf(seller, to.offerId))).toBe(10);
+});
+
+test("an old price does not hold for a renewal, and a place that lasts long enough is left out", async () => {
+  await off();
+  const seller = await t.signIn("Renews at the price of today");
+  const [a, b] = [await live(seller), await live(seller)];
+  await begin(4);
+  await buy(seller, [{ offerId: a.offerId }]);
+  await longAgo(seller);
+  const old = await row(
+    "insert into fee_price (tiers, sponsored_paise, added_by, active_from, active_to) select '[{\"from\": 1, \"paise\": 50000}]', 0, added_by, now() - interval '90 days', now() - interval '60 days' from fee_price limit 1 returning id",
+  );
+  await t.owner.query(
+    "update fee_place set price_id = $2, paid_until = now() + interval '2 days' where offer_id = $1",
+    [a.offerId, old.id],
+  );
+  await buy(seller, [{ offerId: b.offerId }]);
+  await age(b.offerId, "paid_until = now() + interval '50 days'");
+  const [pa, pb] = [await placeOf(seller, a.offerId), await placeOf(seller, b.offerId)];
+  const wishes = [{ placeId: pa.id }, { placeId: pb.id }];
+  const { lines, total } = (await seller.post("/me/places/quote", { wishes })).body;
+  // The other place counts as the first of the two.
+  expect(lines).toMatchObject([{ placeId: pa.id, days: 30, paise: 125_00 }]);
+  expect(total).toBe(125_00);
+  await buy(seller, wishes);
+  expect((await row("select price_id from fee_place where id = $1", [pa.id])).price_id).not.toBe(old.id);
+});
+
+test("who left an office pays and counts for the own listings alone", async () => {
+  await off();
+  const [boss, member] = [await t.signIn("Head of the office"), await t.signIn("Once at the office")];
+  const office = await row(
+    "insert into organisation (name, kind, created_by) values ('Fee office', 'broker', $1) returning id",
+    [boss.id],
+  );
+  for (const one of [boss, member])
+    await t.owner.query(
+      "insert into organisation_member (organisation_id, account_id, role) values ($1, $2, 'member')",
+      [office.id, one.id],
+    );
+  const [shared, own] = [await live(boss), await live(member)];
+  await begin(4);
+  await buy(boss, [{ offerId: shared.offerId }]);
+  await t.owner.query("update fee_place set organisation_id = $2 where offer_id = $1", [shared.offerId, office.id]);
+  const paise = async () =>
+    (await member.post("/me/places/quote", { wishes: [{ offerId: own.offerId }] })).body.lines[0].paise;
+  expect(await paise()).toBeLessThanOrEqual(125_00);
+  await t.owner.query("update organisation_member set left_at = now() where account_id = $1", [member.id]);
+  expect(await paise()).toBe(199_00);
+  const { id: placeId } = await placeOf(boss, shared.offerId);
+  expect((await member.post("/me/places/quote", { wishes: [{ placeId }] })).status).toBe(404);
 });
 
 test("sponsored and suggested listings stand above the results, labelled, and change nothing else", async () => {

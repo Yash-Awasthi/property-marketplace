@@ -2,7 +2,7 @@ select expect_refused('a payment is for one thing', $$
   insert into payment (account_id, amount_paise) select seller_id, 100 from offer limit 1
 $$, 'payment_is_for_one_thing');
 
-insert into fee_price (tiers, sponsored_paise, added_by) select '[{"from": 1, "paise": 19900}]', 10000, id from account limit 1;
+insert into fee_price (tiers, sponsored_paise, added_by, active_from) select '[{"from": 1, "paise": 19900}]', 10000, id, now() - interval '20 days' from account limit 1;
 select expect_refused('one price holds for one case', $$
   insert into fee_price (tiers, sponsored_paise, added_by) select '[{"from": 1, "paise": 100}]', 0, id from account limit 1
 $$, 'one_fee_price_for_a_case');

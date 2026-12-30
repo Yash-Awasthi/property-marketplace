@@ -29,6 +29,10 @@ test.describe("a seller", () => {
       typedAddress: `Flat ${n}`,
       offerStatus: "live",
       sponsored: false,
+      sponsoredUntil: null,
+      free: false,
+      worth: 19_900,
+      stays: false,
       daysWaiting: 0,
       paidUntil: later(12),
       stoppedAt: null,
@@ -45,9 +49,26 @@ test.describe("a seller", () => {
         place(2, { offerStatus: "closed" }),
         place(3, { paidUntil: later(-2) }),
         place(4, { paidUntil: null, daysWaiting: 30, sponsored: true }),
+        place(5, { sponsored: true, sponsoredUntil: later(5), canEnd: true, stays: true }),
+        place(6, { free: true }),
       ],
       waiting: [
-        { offerId: id(90), typedAddress: "House 90", status: "paused", closedReason: "unpaid", sponsoredPaise: 10_000 },
+        {
+          offerId: id(90),
+          typedAddress: "House 90",
+          status: "paused",
+          closedReason: "unpaid",
+          sponsoredPaise: 10_000,
+          tiers: [{ from: 1, paise: 19_900 }],
+        },
+        {
+          offerId: id(91),
+          typedAddress: "Dear 91",
+          status: "paused",
+          closedReason: null,
+          sponsoredPaise: 0,
+          tiers: [{ from: 1, paise: 90_000 }],
+        },
       ],
     });
     const line = { placeId: null, days: 12, sponsored: true, others: 4 };
@@ -64,6 +85,11 @@ test.describe("a seller", () => {
     await expect(page.getByText("The checks are done. It is shown once its place is paid")).toBeVisible();
     await expect(page.getByText("30 paid days begin when the listing goes live.")).toBeVisible();
     await expect(page.getByText(/^Ended on/)).toBeVisible();
+    await expect(page.getByText(/Sponsored until/)).toBeVisible();
+    await expect(page.getByRole("checkbox", { name: "Sponsored for all of its days Flat 5" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Take back the last payment" })).toBeVisible();
+    await expect(page.getByText("Listing it is free now.")).toBeVisible();
+    await expect(page.getByRole("checkbox", { name: "Pay for more days Flat 6" })).toHaveCount(0);
     await fits(page);
 
     await page.getByRole("checkbox", { name: "Pay for a place House 90" }).check();
@@ -77,6 +103,8 @@ test.describe("a seller", () => {
     expect(orders).toEqual([{ wishes: [{ offerId: id(90), sponsored: true }], total: 10_620 }]);
     await fits(page);
 
+    // A place serves no listing that costs more than it.
+    await expect(page.getByLabel("Use it for").getByRole("option", { name: "Dear 91" })).toHaveCount(0);
     await page.getByLabel("Use it for").selectOption(id(90));
     await expect.poll(() => moved).toEqual([{ offerId: id(90) }]);
     await page.getByRole("button", { name: "End it and get the money back" }).click();

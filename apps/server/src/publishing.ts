@@ -6,7 +6,7 @@ import { now, sql, type Trx } from "./db.ts";
 import type { CheckResult, DB, OfferStatus } from "./db-types.ts";
 import { AppError } from "./errors.ts";
 import { settleFacts } from "./facts.ts";
-import { dropUnpaidPlace, feeDue, takeFreePlace } from "./fees.ts";
+import { feeDue, takeFreePlace } from "./fees.ts";
 import { metresBetween, type Point } from "./geo.ts";
 import { announce } from "./live.ts";
 import { boundaryDiffers, findPlace, kmOutside } from "./matching.ts";
@@ -889,7 +889,6 @@ function heldFor(offer: Loaded, set: Awaited<ReturnType<typeof rulesFor>>): stri
 /** Hides an offer that passed everything but has no paid place, and says so once. */
 async function waitsForFee(trx: Trx, offer: Loaded): Promise<boolean> {
   if (!(await feeDue(trx, offer.id))) return false;
-  await dropUnpaidPlace(trx, offer.id);
   if (await takeFreePlace(trx, offer.id)) return false;
   if (offer.status === "paused" && offer.closedReason === "unpaid") return true;
   await setStatus(trx, offer.id, "paused", "unpaid");

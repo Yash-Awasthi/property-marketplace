@@ -10,7 +10,7 @@ import { day, money, parseMoney } from "@/lib/format";
 import type { Language } from "@/lib/site";
 import { pick, typeName } from "@/lib/text";
 import type { Locality } from "@/lib/types";
-import type { Prices } from "../listing-prices/view";
+import { type Prices, priceDays } from "../listing-prices/view";
 import { Decide } from "./decide";
 
 const TYPES = ["home", "flat", "building", "commercial_unit", "plot", "farmland", "project", "pg"];
@@ -118,7 +118,12 @@ export function ListingFees({ lang }: { lang: Language }) {
           {t(
             "Where no price fits, listing is free. The most exact one holds.",
             "जहाँ कोई कीमत लागू नहीं, वहाँ लिस्टिंग मुफ़्त है। सबसे सटीक कीमत लागू होती है।",
-          )}
+          )}{" "}
+          {data.start &&
+            t(
+              `What can cost somebody more holds after ${data.noticeDays} days, and the sellers of such listings are told at once. A lower price holds at once.`,
+              `जिससे किसी का खर्च बढ़ सकता है वह ${data.noticeDays} दिन बाद लागू होता है, और ऐसी लिस्टिंग के विक्रेताओं को तुरंत बताया जाता है। कम कीमत तुरंत लागू होती है।`,
+            )}
         </p>
         <ul className={ui.items}>
           {data.items.map((item) => (
@@ -130,6 +135,7 @@ export function ListingFees({ lang }: { lang: Language }) {
                   item.intent && (item.intent === "sale" ? t("sale", "बिक्री") : t("rent", "किराया")),
                   item.fromPaise > 0 && t(`from ${money(item.fromPaise, lang)}`, `${money(item.fromPaise, lang)} से`),
                   item.toPaise !== null && t(`below ${money(item.toPaise, lang)}`, `${money(item.toPaise, lang)} से कम`),
+                  priceDays(lang, item),
                 ]
                   .filter(Boolean)
                   .join(", ")}
@@ -138,12 +144,20 @@ export function ListingFees({ lang }: { lang: Language }) {
                 {item.tiers.map((tier) => `${tier.from}: ${money(tier.paise, lang)}`).join("; ")};{" "}
                 {t("sponsored", "प्रायोजित")} +{money(item.sponsoredPaise, lang)}
               </p>
-              <Decide
-                lang={lang}
-                path={`/staff/listing-prices/${item.id}/end`}
-                done={reload}
-                choices={[{ label: t("End this price", "यह कीमत हटाएँ"), body: {}, danger: true }]}
-              />
+              {!item.activeTo && (
+                <Decide
+                  lang={lang}
+                  path={`/staff/listing-prices/${item.id}/end`}
+                  done={reload}
+                  choices={[
+                    {
+                      label: item.later ? t("Call it off", "रद्द करें") : t("End this price", "यह कीमत हटाएँ"),
+                      body: {},
+                      danger: true,
+                    },
+                  ]}
+                />
+              )}
             </li>
           ))}
         </ul>

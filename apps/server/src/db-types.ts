@@ -504,10 +504,15 @@ export interface Feedback {
 
 export interface FeeLine {
   days: number;
+  id: Generated<string>;
   onlyExtra: Generated<boolean>;
   orderId: string;
   placeId: string;
+  priceId: string | null;
+  refundedAt: Timestamp | null;
+  refundedProperty: string | null;
   sponsored: boolean;
+  sponsoredBefore: Timestamp | null;
   totalPaise: number;
 }
 
@@ -533,8 +538,8 @@ export interface FeePlace {
   organisationId: string | null;
   paidUntil: Timestamp | null;
   priceId: string;
-  refundedProperty: string | null;
   sponsored: Generated<boolean>;
+  sponsoredUntil: Timestamp | null;
   startedAt: Timestamp | null;
   stoppedAt: Timestamp | null;
 }
