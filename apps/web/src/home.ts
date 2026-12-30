@@ -30,7 +30,7 @@ if (popup && fresh) {
     }
     popup.focus();
   };
-  setTimeout(open, 2500);
+  setTimeout(open, 1200);
   popup.addEventListener("click", (event) => {
     if (event.target === popup) popup.close();
   });

@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Field } from "@/components/forms";
 import ui from "@/components/ui.module.css";
 import { useLoad } from "@/components/use";
+import { When } from "@/components/when";
 import type { Language } from "@/lib/site";
 import { checkName, pick, reasonText, roleName } from "@/lib/text";
 import { Decide } from "../decide";
@@ -42,7 +43,7 @@ export function AuthorityRow({ lang, row, done }: { lang: Language; row: Row; do
           [t("Seller", "विक्रेता"), [row.seller, roleName(lang, row.sellerRole)]],
           [t("Address", "पता"), row.typedAddress],
           [t("Khasra", "खसरा"), row.details?.identity?.khasra],
-          [t("Registration number", "पंजीकरण संख्या"), row.reference],
+          [t("Registration number", "पंजीकरण नंबर"), row.reference],
           [t("Note", "टिप्पणी"), row.note && reasonText(lang, row.note)],
           [t("Proven owners", "सिद्ध मालिक"), owners],
         ]}
@@ -87,7 +88,8 @@ export function AuthorityRow({ lang, row, done }: { lang: Language; row: Row; do
           }
         >
           {(field) => (
-            <input
+            <When
+              lang={lang}
               {...field}
               className={ui.input}
               type="date"

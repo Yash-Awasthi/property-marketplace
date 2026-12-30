@@ -3,6 +3,7 @@ import type { Language } from "@/lib/site";
 import { businessKind } from "@/lib/text";
 import styles from "./advert.module.css";
 import { Icon } from "./icon";
+import { Player } from "./player";
 
 export interface LocalAdvert {
   id: string;
@@ -63,12 +64,10 @@ function AdvertShow({
       {shown.map((item, index) => (
         <div key={item.id} {...slide(index)} data-advert={item.id} data-token={item.token}>
           {item.video ? (
-            // biome-ignore lint/a11y/useMediaCaption: a business sends no captions, and the text beside it says the same
-            <video
+            <Player
+              lang={lang}
               src={item.video.url}
               poster={item.video.poster}
-              controls
-              playsInline
               preload="none"
               width={320}
               height={180}

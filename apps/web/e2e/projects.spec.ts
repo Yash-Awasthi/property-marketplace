@@ -51,7 +51,7 @@ test("a builder adds a unit type and a registration, and buyers compare them on 
   await expect(row).toContainText("as on");
 
   await page.goto(`/en/account/offers/${offer.id}`);
-  page.on("dialog", (dialog) => dialog.accept());
+  await page.addLocatorHandler(page.locator("dialog.own-ask"), (box) => box.locator("[value=yes]").click());
   for (const name of ["दो कमरे", "CG/2026/000111"]) {
     await page.getByRole("button", { name: `Remove ${name}` }).click();
     await expect(page.getByRole("button", { name: `Remove ${name}` })).toHaveCount(0);

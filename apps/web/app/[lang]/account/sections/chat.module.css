@@ -12,32 +12,94 @@
   gap: 16px;
 }
 
-.head {
+/* One card, as people know it from other chats: who it is, what was said, and where to write. */
+.card {
   display: grid;
-  gap: 4px;
+  grid-template-columns: minmax(0, 1fr);
+  border-radius: var(--round-l);
+  background: var(--white);
+  box-shadow:
+    0 0 0 1px rgb(90 13 39 / 9%),
+    var(--lift-2);
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 18px 12px 8px;
+  border-bottom: 1px solid var(--line);
+}
+
+.head > div {
+  min-width: 0;
+}
+
+.head > div > a {
+  display: block;
+  overflow: hidden;
+  color: var(--text-soft);
+  font-size: 0.9375rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .layout .head h1 {
-  font-size: 1.625rem;
+  font-size: 1.1875rem;
+  line-height: 1.35;
+}
+
+.back {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  color: var(--brand);
+}
+
+.back:hover {
+  background: var(--brand-tint);
+}
+
+.face {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  margin-left: -6px;
+  border-radius: 50%;
+  background: var(--press);
+  color: var(--white);
+  font-size: 1.1875rem;
+  font-weight: 640;
+}
+
+.scroll {
+  position: relative;
 }
 
 .messages {
-  display: grid;
-  gap: 10px;
-  align-content: start;
-  height: clamp(280px, 56svh, 640px);
-
-  /* What is written next stays above the bar of a phone. */
-  @media (max-width: 959px) {
-    height: clamp(220px, calc(100svh - 450px), 640px);
-  }
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  height: clamp(300px, 58svh, 680px);
   margin: 0;
-  padding: 20px;
+  padding: 16px clamp(12px, 3cqi, 28px) 18px;
   overflow-y: auto;
   overscroll-behavior: contain;
-  border-radius: var(--round-l);
-  background: var(--grey-50);
+  background:
+    radial-gradient(circle at 1px 1px, rgb(125 21 56 / 7%) 1px, transparent 1.4px) 0 0 / 22px 22px,
+    linear-gradient(175deg, #fdf5ef, #fbeef2 55%, var(--grey-50));
   list-style: none;
+  scrollbar-width: thin;
+}
+
+/* A short chat begins at the lower edge, beside the field. */
+.messages > :first-child {
+  margin-top: auto;
 }
 
 .messages li {
@@ -46,58 +108,180 @@
   justify-items: start;
 }
 
+.messages li[data-first] {
+  padding-top: 9px;
+}
+
 .messages li[data-mine="true"] {
   justify-items: end;
 }
 
 .bubble {
-  max-width: min(82%, 60ch);
-  padding: 10px 15px;
-  border-radius: 18px 18px 18px 5px;
+  position: relative;
+  max-width: min(82%, 58ch);
+  padding: 7px 12px 8px;
+  border-radius: 16px;
   background: var(--white);
-  box-shadow: var(--lift-1);
+  box-shadow: 0 1px 1.5px rgb(90 13 39 / 16%);
   white-space: pre-line;
   overflow-wrap: anywhere;
 }
 
-[data-mine="true"] > .bubble {
-  border-radius: 18px 18px 5px;
-  background: var(--brand);
-  color: var(--white);
+/* The first of a few has the corner that points to who wrote it. */
+[data-first] > .bubble {
+  border-top-left-radius: 0;
 }
 
-[data-mine="true"] > .bubble a,
-[data-mine="true"] > .bubble .link {
-  color: inherit;
+[data-first] > .bubble::before {
+  position: absolute;
+  top: 0;
+  right: 100%;
+  width: 9px;
+  height: 12px;
+  background: inherit;
+  clip-path: polygon(100% 0, 0 0, 100% 100%);
+  content: "";
+}
+
+[data-mine="true"] > .bubble {
+  background: #f8dbe4;
+}
+
+[data-mine="true"][data-first] > .bubble {
+  border-radius: 16px 0 16px 16px;
+}
+
+[data-mine="true"][data-first] > .bubble::before {
+  right: auto;
+  left: 100%;
+  clip-path: polygon(0 0, 100% 0, 0 100%);
 }
 
 [data-mine="true"] > .bubble[data-unsent] {
-  background: var(--grey-600);
+  background: #f3e3e8;
 }
 
-[data-kind="system"] > .bubble {
+[data-new] > .bubble {
+  transform-origin: 100% 100%;
+  animation: sent 200ms var(--out);
+}
+
+@keyframes sent {
+  from {
+    opacity: 0;
+    transform: translateY(16px) scale(0.92);
+  }
+}
+
+.messages [data-kind="system"] {
+  justify-items: center;
+}
+
+.messages [data-kind="system"] > .bubble {
+  border-radius: 14px;
   background: var(--wait-tint);
-  color: var(--ink);
-  box-shadow: none;
+  font-size: 0.9375rem;
+}
+
+.messages [data-kind="system"] > .bubble::before {
+  display: none;
 }
 
 .bubble small {
-  display: block;
   font-size: 0.8125rem;
   font-weight: 500;
-  text-align: right;
 }
 
-.bubble small:first-child {
-  text-align: left;
+.bubble .who {
+  display: block;
+  color: var(--brand);
+  font-weight: 640;
 }
 
-.day {
+/* The time stands at the end of the last line, or below it where there is no room. */
+.bubble .meta,
+.bubble[data-unsent] small {
+  display: inline-flex;
+  float: right;
+  align-items: center;
+  gap: 5px;
+  margin: 7px -3px -3px 14px;
+  color: var(--grey-600);
+  white-space: nowrap;
+}
+
+.bubble[data-unsent] small {
+  white-space: normal;
+}
+
+.meta a {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  margin: -5px -2px;
+  border-radius: 50%;
+  color: var(--grey-600);
+}
+
+.meta a:hover {
+  background: var(--wrong-tint);
+  color: var(--wrong);
+}
+
+.ticks {
+  width: 19px;
+  height: 12px;
+  fill: none;
+  stroke: var(--grey-600);
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.ticks[data-read] {
+  stroke: #1673c4;
+}
+
+.file {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 46px;
+  margin-top: 6px;
+  padding: 6px 16px 6px 12px;
+  border: 0;
+  border-radius: 12px;
+  background: rgb(125 21 56 / 9%);
+  color: var(--brand-deep);
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.file:hover {
+  background: rgb(125 21 56 / 15%);
+}
+
+/* The day stays in view while its messages pass. */
+.messages .day {
+  position: sticky;
+  top: -6px;
+  z-index: 1;
   justify-self: center;
-  margin-block: 8px;
-  color: var(--text-soft);
+  align-self: center;
+  margin-block: 8px 2px;
+  padding: 3px 14px;
+  border-radius: 14px;
+  background: rgb(255 255 255 / 92%);
+  box-shadow: 0 1px 2px rgb(90 13 39 / 14%);
+  color: var(--grey-700);
   font-size: 0.875rem;
-  font-weight: 540;
+  font-weight: 560;
+}
+
+.messages .day:first-child {
+  margin-top: auto;
 }
 
 .warning {
@@ -107,27 +291,141 @@
   background: var(--sign-alarm) 16px 15px / 22px 22px no-repeat var(--wrong-tint);
 }
 
+.down {
+  position: absolute;
+  right: 18px;
+  bottom: 16px;
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--white);
+  color: var(--brand);
+  box-shadow: var(--lift-2);
+  cursor: pointer;
+  animation: sent 200ms var(--out);
+}
+
+.foot {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: end;
+  gap: 0 8px;
+  padding: 10px 12px 12px;
+  border-top: 1px solid var(--line);
+}
+
 .write {
   display: flex;
-  gap: 10px;
+  grid-column: 2;
+  gap: 8px;
   align-items: end;
+}
+
+.foot > .write:first-child {
+  grid-column: 1 / -1;
 }
 
 .write textarea {
   flex: 1;
   min-width: 0;
-  min-height: 60px;
-  padding: 11px 14px;
-  border: 1px solid var(--field-line);
-  border-radius: var(--round);
+  min-height: 48px;
+  max-height: 168px;
+  padding: 10px 18px;
+  border: 1px solid transparent;
+  border-radius: 24px;
+  background: var(--grey-100);
   font: inherit;
-  resize: vertical;
+  resize: none;
+  field-sizing: content;
+  scrollbar-width: thin;
 }
 
 .write textarea:focus-visible {
   border-color: var(--brand);
   outline: 0;
-  box-shadow: 0 0 0 4px rgb(157 33 73 / 22%);
+  background: var(--white);
+}
+
+.send,
+.page .attach > summary,
+.attach > summary {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border: 0;
+  border-radius: 50%;
+  cursor: pointer;
+  list-style: none;
+}
+
+.send {
+  background: var(--press);
+  color: var(--white);
+  box-shadow: 0 8px 18px -8px rgb(125 21 56 / 70%);
+  transition:
+    transform var(--mid) var(--out),
+    background-color var(--fast) linear;
+}
+
+.send:active {
+  transform: scale(0.9);
+}
+
+.send:disabled {
+  background: var(--grey-200);
+  color: var(--grey-600);
+  box-shadow: none;
+}
+
+.attach > summary {
+  color: var(--brand);
+}
+
+.attach > summary:hover {
+  background: var(--brand-tint);
+}
+
+.attach > summary::-webkit-details-marker {
+  display: none;
+}
+
+.foot .attach > summary::after {
+  display: none;
+}
+
+.attach > summary :global(.icon) {
+  transition: rotate var(--mid) var(--out);
+}
+
+.attach[open] > summary :global(.icon) {
+  rotate: 45deg;
+}
+
+.attach > div {
+  position: absolute;
+  right: 12px;
+  bottom: calc(100% + 10px);
+  left: 12px;
+  z-index: 3;
+  padding: 18px;
+  border-radius: 18px;
+  background: var(--white);
+  box-shadow:
+    0 0 0 1px rgb(90 13 39 / 8%),
+    var(--lift-3);
+}
+
+.note {
+  grid-column: 1 / -1;
+  padding: 8px 6px 0;
+  color: var(--text-soft);
+  font-size: 0.875rem;
 }
 
 .side {
@@ -170,6 +468,10 @@
   }
 
   .messages {
-    padding: 14px;
+    height: clamp(260px, calc(100svh - 372px), 680px);
+  }
+
+  .bubble {
+    max-width: 88%;
   }
 }

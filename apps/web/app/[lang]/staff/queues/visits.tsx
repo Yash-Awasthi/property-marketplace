@@ -1,6 +1,7 @@
 "use client";
 
 import { useContext, useState } from "react";
+import { FilePick } from "@/components/file-pick";
 import { Field, Problem, Waiting } from "@/components/forms";
 import { Nothing } from "@/components/nothing";
 import ui from "@/components/ui.module.css";
@@ -24,10 +25,9 @@ function VisitPhotos({ lang, id }: { lang: Language; id: string }) {
     <>
       <Field label={t("Photos you took there (at least 2)", "वहाँ आपकी ली हुई फ़ोटो (कम से कम 2)")}>
         {(field) => (
-          <input
+          <FilePick
+            lang={lang}
             {...field}
-            className={ui.input}
-            type="file"
             accept="image/jpeg,image/png,image/webp"
             capture="environment"
             multiple
@@ -105,7 +105,7 @@ function Result({ lang, id, done }: { lang: Language; id: string; done: () => vo
       </button>
       <p role="status">
         {failed && t("The phone did not give a position.", "फ़ोन से जगह नहीं मिली।")}
-        {accuracy !== null && t(`Position read, accurate to ${accuracy} m.`, `जगह मिल गई, ${accuracy} मी. तक सही।`)}
+        {accuracy !== null && t(`Position read, accurate to ${accuracy} m.`, `जगह मिल गई, ${accuracy} मीटर तक सही।`)}
       </p>
       <div className={ui.two}>
         {typed("latitude", t("Latitude", "अक्षांश"))}

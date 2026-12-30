@@ -6,6 +6,7 @@ import { looksSignedIn } from "@/lib/signed-in";
 import type { Language } from "@/lib/site";
 import type { Me } from "@/lib/types";
 import { INSTALL_LATER, USEFUL_ACT } from "@/lib/useful";
+import "./own/controls";
 
 addEventListener("error", (event) => reportFault(event.error));
 addEventListener("unhandledrejection", (event) => reportFault(event.reason));

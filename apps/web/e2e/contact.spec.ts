@@ -173,6 +173,27 @@ test("both sides say after a visit whether they met, and a disagreement is shown
   await broker.context().close();
 });
 
+test("a file on its way says how much of it has gone", async ({ browser }) => {
+  const page = await open(browser, "buyer");
+  await page.goto(`/en/account/messages/${chatId}`);
+  await page.locator("summary", { hasText: "Send a photo or paper" }).click();
+  const session = await page.context().newCDPSession(page);
+  await session.send("Network.enable");
+  await session.send("Network.emulateNetworkConditions", {
+    offline: false,
+    latency: 20,
+    downloadThroughput: -1,
+    uploadThroughput: 200_000,
+  });
+  const buffer = Buffer.concat([Buffer.from("%PDF-1.4\n"), Buffer.alloc(600_000, 32)]);
+  await page.getByLabel("Choose a file").setInputFiles({ name: "plan.pdf", mimeType: "application/pdf", buffer });
+  const share = async () =>
+    Number(await page.getByRole("progressbar").getAttribute("aria-valuenow", { timeout: 1000 }));
+  await expect.poll(share, { intervals: [50] }).toBeGreaterThan(0);
+  expect(await share()).toBeLessThan(100);
+  await page.context().close();
+});
+
 test("a block is explained without saying who blocked", async ({ browser }) => {
   const buyer = await open(browser, "buyer");
   await buyer.goto(`/en/account/messages/${chatId}`);
@@ -182,7 +203,7 @@ test("a block is explained without saying who blocked", async ({ browser }) => {
   await expect(buyer.getByText(/stopped between the two of you/)).toBeVisible();
 
   await broker.getByLabel("Message", { exact: true }).fill("Are you still there?");
-  await broker.getByLabel("Message", { exact: true }).press("Enter");
+  await broker.getByRole("button", { name: "Send", exact: true }).click();
   await expect(broker.getByText(/stopped between the two of you/)).toBeVisible();
   await expect(broker.getByRole("list").getByText("Are you still there?")).toBeVisible();
   await expect(broker.getByRole("button", { name: "Try again" })).toBeVisible();

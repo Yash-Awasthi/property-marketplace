@@ -2,6 +2,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Progress, sendBytes, sendPatiently } from "@/components/document-upload";
+import { FilePick } from "@/components/file-pick";
 import { Badge, Field, Problem, toneOf } from "@/components/forms";
 import ui from "@/components/ui.module.css";
 import { useAction, useLoad } from "@/components/use";
@@ -443,11 +444,10 @@ export function MediaManager({
             help={kind.startsWith("video") ? t("Up to 300 MB each.", "हर एक 300 MB तक।") : undefined}
           >
             {(field) => (
-              <input
+              <FilePick
+                lang={lang}
                 {...field}
                 key={kind}
-                className={ui.input}
-                type="file"
                 multiple
                 accept={accepted(kind, convert)}
                 onChange={(event) => {

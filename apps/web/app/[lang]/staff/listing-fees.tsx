@@ -5,6 +5,7 @@ import { Badge, Field, Problem, Waiting } from "@/components/forms";
 import { PlaceInput } from "@/components/place-input";
 import ui from "@/components/ui.module.css";
 import { useAction, useLoad } from "@/components/use";
+import { When } from "@/components/when";
 import { api } from "@/lib/api";
 import { day, money, parseMoney } from "@/lib/format";
 import type { Language } from "@/lib/site";
@@ -83,7 +84,8 @@ export function ListingFees({ lang }: { lang: Language }) {
                 )}
               >
                 {(field) => (
-                  <input
+                  <When
+                    lang={lang}
                     {...field}
                     className={ui.input}
                     type="date"

@@ -157,9 +157,15 @@ export function Chat({ lang, id }: SectionProps) {
     });
 
   const newest = messages.at(-1)?.sequence ?? 0;
+  const [away, setAway] = useState(false);
+  const toEnd = useCallback((smooth = false) => {
+    list.current?.scrollTo({ top: list.current.scrollHeight, behavior: smooth ? "smooth" : "instant" });
+  }, []);
+  const mineLast = messages.at(-1)?.senderId === myId;
+  // Who reads further up stays there, and a button says that there is more.
   // biome-ignore lint/correctness/useExhaustiveDependencies: the list moves when something is added
   useEffect(() => {
-    list.current?.scrollTo({ top: list.current.scrollHeight });
+    if (!away || mineLast || unsent.length) toEnd();
     if (!newest) return;
     const seen = () => {
       if (document.visibilityState === "visible") {
@@ -225,87 +231,101 @@ export function Chat({ lang, id }: SectionProps) {
   return (
     <div className={styles.layout}>
       <section className={styles.main} aria-label={t("Chat", "बातचीत")}>
-        <header className={styles.head}>
-          <p>
-            <a className={ui.go} href={`/${lang}/account/messages`}>
-              <Icon name="arrow-left" />
-              {t("All messages", "सभी संदेश")}
+        <div className={styles.card}>
+          <header className={styles.head}>
+            <a className={styles.back} href={`/${lang}/account/messages`} title={t("All messages", "सभी संदेश")}>
+              <Icon name="arrow-left" size={22} />
+              <span className={ui.hidden}>{t("All messages", "सभी संदेश")}</span>
             </a>
-          </p>
-          <h1>{otherName}</h1>
-          {buying && data.office && <p>{data.office}</p>}
-          {helping && (
-            <p className={ui.help}>
-              {t(
-                `${data.sellerName} answers this buyer. You write as a colleague, with your own name.`,
-                `इस खरीदार को ${data.sellerName} जवाब देते हैं। आप सहकर्मी के रूप में, अपने नाम से लिखते हैं।`,
+            <span className={styles.face} aria-hidden="true">
+              {[...otherName.trim()][0]}
+            </span>
+            <div>
+              <h1>{otherName}</h1>
+              {buying && data.office && <p>{data.office}</p>}
+              {helping && (
+                <p className={ui.help}>
+                  {t(
+                    `${data.sellerName} answers this buyer. You write as a colleague, with your own name.`,
+                    `इस खरीदार को ${data.sellerName} जवाब देते हैं। आप सहकर्मी के रूप में, अपने नाम से लिखते हैं।`,
+                  )}
+                </p>
               )}
-            </p>
-          )}
-          <a href={`/${lang}/property/${data.propertyId}`}>
-            {data.typedAddress}, {priceRange(data.pricePaise, data.pricePaise, lang, data.intent === "rent")}
-          </a>
-          {!connected && loaded && (
-            <p className={ui.help} role="status">
-              {t(
-                "Connecting again. Messages are checked every 10 seconds.",
-                "फिर से जुड़ रहा है। हर 10 सेकंड में संदेश देखे जा रहे हैं।",
+              <a href={`/${lang}/property/${data.propertyId}`}>
+                {data.typedAddress}, {priceRange(data.pricePaise, data.pricePaise, lang, data.intent === "rent")}
+              </a>
+              {!connected && loaded && (
+                <p className={ui.help} role="status">
+                  {t(
+                    "Connecting again. Messages are checked every 10 seconds.",
+                    "फिर से जुड़ रहा है। हर 10 सेकंड में संदेश देखे जा रहे हैं।",
+                  )}
+                </p>
               )}
-            </p>
-          )}
-        </header>
-        <CallPanel
-          lang={lang}
-          conversationId={id}
-          otherName={otherName}
-          canCall={theyAllow && !data.blocked && !closed && !helping}
-        />
-        <MessageList
-          lang={lang}
-          list={list}
-          loaded={loaded}
-          oldest={oldest}
-          showOlder={showOlder}
-          messages={messages}
-          myId={myId}
-          buyerId={data.buyerId}
-          otherRead={otherRead}
-          unsent={unsent}
-          send={send}
-          setUnsent={setUnsent}
-        />
-        <HeldMessages
-          lang={lang}
-          items={(held.data?.items ?? []).filter((item) => !messages.some((message) => message.id === item.id))}
-          edit={setText}
-          reload={held.reload}
-        />
-        {(data.blocked || stopped) && (
-          <p className={ui.note} role="status">
-            {t(
-              "Messages, calls and visits are stopped between the two of you. You can still read this chat.",
-              "आप दोनों के बीच संदेश, कॉल और विज़िट रोक दिए गए हैं। आप यह बातचीत अब भी पढ़ सकते हैं।",
-            )}
-          </p>
-        )}
-        {closed ? (
-          <p className={ui.note}>
-            {t(
-              "This chat is closed, because the offer ended and nothing was written for a long time. You can still read it.",
-              "यह बातचीत बंद है, क्योंकि ऑफ़र खत्म हो गया और लंबे समय से कुछ नहीं लिखा गया। आप इसे अब भी पढ़ सकते हैं।",
-            )}{" "}
-            <a href={`/${lang}/property/${data.propertyId}`}>{t("See the property", "संपत्ति देखें")}</a>
-          </p>
-        ) : (
-          <Composer
+            </div>
+          </header>
+          <CallPanel
             lang={lang}
-            data={data}
-            text={text}
-            setText={setText}
-            submit={submit}
-            sendFile={(documentId, name) => queue({ id: crypto.randomUUID(), body: name, documentId })}
+            conversationId={id}
+            otherName={otherName}
+            canCall={theyAllow && !data.blocked && !closed && !helping}
           />
-        )}
+          <div className={styles.scroll}>
+            <MessageList
+              lang={lang}
+              list={list}
+              loaded={loaded}
+              oldest={oldest}
+              showOlder={showOlder}
+              messages={messages}
+              myId={myId}
+              buyerId={data.buyerId}
+              otherRead={otherRead}
+              unsent={unsent}
+              send={send}
+              setUnsent={setUnsent}
+              onScroll={({ currentTarget: at }) => setAway(at.scrollHeight - at.scrollTop - at.clientHeight > 160)}
+            />
+            {away && (
+              <button type="button" className={styles.down} onClick={() => toEnd(true)}>
+                <Icon name="arrow-down" size={20} />
+                <span className={ui.hidden}>{t("To the newest message", "सबसे नए संदेश पर जाएँ")}</span>
+              </button>
+            )}
+          </div>
+          <HeldMessages
+            lang={lang}
+            items={(held.data?.items ?? []).filter((item) => !messages.some((message) => message.id === item.id))}
+            edit={setText}
+            reload={held.reload}
+          />
+          {(data.blocked || stopped) && (
+            <p className={ui.note} role="status">
+              {t(
+                "Messages, calls and visits are stopped between the two of you. You can still read this chat.",
+                "आप दोनों के बीच संदेश, कॉल और विज़िट रोक दिए गए हैं। आप यह बातचीत अब भी पढ़ सकते हैं।",
+              )}
+            </p>
+          )}
+          {closed ? (
+            <p className={ui.note}>
+              {t(
+                "This chat is closed, because the offer ended and nothing was written for a long time. You can still read it.",
+                "यह बातचीत बंद है, क्योंकि प्रस्ताव खत्म हो गया और लंबे समय से कुछ नहीं लिखा गया। आप इसे अब भी पढ़ सकते हैं।",
+              )}{" "}
+              <a href={`/${lang}/property/${data.propertyId}`}>{t("See the property", "संपत्ति देखें")}</a>
+            </p>
+          ) : (
+            <Composer
+              lang={lang}
+              data={data}
+              text={text}
+              setText={setText}
+              submit={submit}
+              sendFile={(documentId, name) => queue({ id: crypto.randomUUID(), body: name, documentId })}
+            />
+          )}
+        </div>
       </section>
 
       <aside className={styles.side}>
@@ -333,7 +353,7 @@ export function Chat({ lang, id }: SectionProps) {
                   disabled={busy}
                   onChange={(event) => askIdentity(event.target.checked)}
                 />
-                <span>{t("Only callers with an identity check", "केवल पहचान की जाँच वाले कॉल करने वाले")}</span>
+                <span>{t("Only callers with an identity check", "केवल वे लोग जिनकी पहचान जाँची गई है")}</span>
               </label>
             )}
             <p className={ui.help}>
@@ -341,7 +361,7 @@ export function Chat({ lang, id }: SectionProps) {
                 ? t("They allow your calls.", "उन्होंने कॉल की अनुमति दी है।")
                 : t(
                     "They have not allowed calls yet. You can ask in the chat.",
-                    "उन्होंने अभी कॉल की अनुमति नहीं दी। आप चैट में पूछ सकते हैं।",
+                    "उन्होंने अभी कॉल की अनुमति नहीं दी। आप बातचीत में पूछ सकते हैं।",
                   )}{" "}
               {t("A call here does not show phone numbers.", "यहाँ की कॉल में फ़ोन नंबर नहीं दिखते।")}
             </p>

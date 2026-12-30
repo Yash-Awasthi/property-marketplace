@@ -24,8 +24,8 @@ export function ReportView({ lang, form, follow }: { lang: Language; form?: Reac
       </p>
       <p>
         {t(
-          "A message can be reported only from the chat. Sign in, open the chat and press Report under the message.",
-          "संदेश की शिकायत केवल चैट से होती है। साइन इन करके चैट खोलें और संदेश के नीचे “शिकायत करें” दबाएँ।",
+          "A message can be reported only from the chat. Sign in, open the chat and press the flag under the message.",
+          "संदेश की शिकायत केवल बातचीत से होती है। साइन इन करके बातचीत खोलें और संदेश के नीचे झंडे का निशान दबाएँ।",
         )}{" "}
         <a href={`/${lang}/legal/grievance`}>{t("Complaints policy", "शिकायत नीति")}</a>
       </p>

@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Icon } from "@/components/icon";
+import { Icon, typeIcon } from "@/components/icon";
 import { cardOf, PropertyCard } from "@/components/property-card";
 import ui from "@/components/ui.module.css";
 import { COPY } from "@/lib/copy";
@@ -45,10 +45,10 @@ function Filter({
 }
 
 /** A value from the address that is not among the options stays chosen, so that it is not lost. */
-const options = (list: [string, string][], current: string | undefined) =>
+const options = (list: [string, string][], current: string | undefined, icon?: (value: string) => string) =>
   (current && !list.some(([value]) => value === current) ? [...list, [current, current]] : list).map(
     ([value, name]) => (
-      <option key={value} value={value}>
+      <option key={value} value={value} data-icon={icon?.(value!)}>
         {name}
       </option>
     ),
@@ -172,6 +172,7 @@ export function MainFields({ shown }: Props) {
                 ...(chosen.type?.includes(",") ? [[chosen.type, types(chosen.type)]] : []),
               ] as [string, string][],
               chosen.type,
+              (value) => (value === "any" || value.includes(",") ? "list" : typeIcon(value)),
             )}
           </select>
         )}

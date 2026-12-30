@@ -5,6 +5,7 @@ import { Badge, Field, Problem, Waiting } from "@/components/forms";
 import { Nothing } from "@/components/nothing";
 import ui from "@/components/ui.module.css";
 import { useAction, useLoad } from "@/components/use";
+import { When } from "@/components/when";
 import { api } from "@/lib/api";
 import { day, dayTime, priceRange, typedTime } from "@/lib/format";
 import type { Language } from "@/lib/site";
@@ -373,7 +374,8 @@ function Notes({ lang, id, onLoaded }: NotesProps) {
           fault={action.error?.fields.remindAt}
         >
           {(props) => (
-            <input
+            <When
+              lang={lang}
               {...props}
               className={ui.input}
               type="datetime-local"

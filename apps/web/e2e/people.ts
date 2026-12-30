@@ -44,7 +44,7 @@ export async function phone(browser: Browser, { large = false, slow = true } = {
     timezoneId: "Asia/Kolkata",
   });
   const page = await context.newPage();
-  page.on("dialog", (dialog) => dialog.accept());
+  await page.addLocatorHandler(page.locator("dialog.own-ask"), (box) => box.locator("[value=yes]").click());
   const session = await context.newCDPSession(page);
   if (slow) {
     await session.send("Network.enable");
@@ -133,7 +133,7 @@ export async function list(page: Page, kind: Kind, role: string, intent: "sale" 
   }
   await fits(page);
   await page.getByRole("button", { name: "आगे बढ़ें" }).click();
-  await page.getByRole("combobox", { name: /locality or village|मोहल्ला/i }).pressSequentially("टाटीबंध");
+  await page.getByRole("combobox", { name: /locality or village|इलाका या गाँव/i }).pressSequentially("टाटीबंध");
   await page.getByRole("option", { name: /टाटीबंध/ }).click();
   await page.getByLabel("पूरा पता").fill(address);
   await page.getByLabel("पिन कोड").fill("492099");

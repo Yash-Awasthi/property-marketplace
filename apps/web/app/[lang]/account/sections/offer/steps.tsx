@@ -5,6 +5,7 @@ import { Field, Problem, Waiting } from "@/components/forms";
 import ui from "@/components/ui.module.css";
 import { useAction, useConsent, useLoad } from "@/components/use";
 import { api } from "@/lib/api";
+import { ask } from "@/lib/ask";
 import { day } from "@/lib/format";
 import type { Language } from "@/lib/site";
 import { missingText, pick } from "@/lib/text";
@@ -277,8 +278,12 @@ export function Availability({
               type="button"
               className={`${ui.button} ${ui.danger}`}
               disabled={busy}
-              onClick={() =>
-                confirm(t("Withdraw this offer?", "यह प्रस्ताव वापस लें?")) && act("close", { reason: "withdrawn" })
+              onClick={async () =>
+                (await ask(
+                  t("Withdraw this offer?", "यह प्रस्ताव वापस लें?"),
+                  t("Yes, withdraw", "हाँ, वापस लें"),
+                  t("Buyers will no longer see it.", "खरीदारों को यह फिर नहीं दिखेगा।"),
+                )) && act("close", { reason: "withdrawn" })
               }
             >
               {t("Withdraw", "वापस लें")}

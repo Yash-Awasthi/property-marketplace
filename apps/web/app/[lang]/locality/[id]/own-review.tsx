@@ -5,6 +5,7 @@ import { Choices, Field, Problem, Waiting } from "@/components/forms";
 import ui from "@/components/ui.module.css";
 import { signInPath, useAction, useLoad } from "@/components/use";
 import { api, looksSignedIn } from "@/lib/api";
+import { ask } from "@/lib/ask";
 import { numberOrText } from "@/lib/calculators";
 import type { Language } from "@/lib/site";
 import { pick, staffReason } from "@/lib/text";
@@ -119,7 +120,12 @@ function Form({
     if (sent) changed(t("Your review is saved.", "आपकी समीक्षा सहेज ली गई।"));
   };
   const remove = async () => {
-    if (!confirm(t("Delete your review? This cannot be undone.", "अपनी समीक्षा हटाएँ? यह वापस नहीं होगी।"))) return;
+    const sure = await ask(
+      t("Delete your review?", "अपनी समीक्षा हटाएँ?"),
+      t("Yes, delete it", "हाँ, हटाएँ"),
+      t("This cannot be undone.", "इसे वापस नहीं लाया जा सकता।"),
+    );
+    if (!sure) return;
     const done = await run(async () => {
       await api(path, { method: "DELETE" });
       return true;

@@ -8,6 +8,7 @@ import type { Language } from "@/lib/site";
 import type { MediaItem } from "@/lib/types";
 import { Icon } from "./icon";
 import type { IconName } from "./icon-names";
+import { Player } from "./player";
 import styles from "./viewer.module.css";
 
 const Panorama = dynamic(() => import("./panorama").then((module) => module.Panorama), { ssr: false });
@@ -67,7 +68,7 @@ function Model({ src, label, done, fail }: { src: string; label: string; done: (
 }
 
 /** A converted video has a still picture and a smaller copy; an older one is only itself. */
-function Video({ item, done, fail }: { item: MediaItem; done: () => void; fail: () => void }) {
+function Video({ lang, item, done, fail }: { lang: Language; item: MediaItem; done: () => void; fail: () => void }) {
   const still = item.variants.find((copy) => copy.url.endsWith(".webp"))?.url;
   const small = item.variants.find((copy) => copy.url.endsWith(".mp4"))?.url;
   // Read once when the video is opened. Only some browsers say how fast the line is.
@@ -76,12 +77,11 @@ function Video({ item, done, fail }: { item: MediaItem; done: () => void; fail: 
     return !!line && (!!line.saveData || /2g|3g/.test(line.effectiveType ?? ""));
   });
   return (
-    // biome-ignore lint/a11y/useMediaCaption: sellers' videos rarely have speech and carry no caption file
-    <video controls playsInline preload="metadata" poster={still} onLoadedMetadata={done}>
+    <Player lang={lang} preload="metadata" poster={still} onLoadedMetadata={done}>
       {small && <source src={small} type="video/mp4" media={slow ? undefined : "(max-width: 719px)"} />}
       {/* The last source reports that none could be played. */}
       <source src={item.publicKey!} type="video/mp4" onError={fail} />
-    </video>
+    </Player>
   );
 }
 
@@ -362,7 +362,7 @@ export function Gallery({ media, title, lang }: { media: MediaItem[]; title: str
                 )}
                 {open.kind === "video" && (
                   <Waiting key={current.id} lang={lang}>
-                    {(done, fail) => <Video item={current} done={done} fail={fail} />}
+                    {(done, fail) => <Video lang={lang} item={current} done={done} fail={fail} />}
                   </Waiting>
                 )}
                 {(open.kind === "photo_360" || open.kind === "video_360") && (
