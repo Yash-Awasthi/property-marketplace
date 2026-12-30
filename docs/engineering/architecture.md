@@ -227,7 +227,7 @@ React is about 65 of that and loads only where something needs it.
 - A page runs only our own scripts, and those written into it only when their hash was named at the build (`apps/web/src/middleware.ts`). Browsers report what they refused, without personal data.
 - The website program has no database password, storage keys or supplier secrets. React stays at 19.3.1 or later, because earlier server packages have a critical flaw.
 - Critical security updates are applied within 48 hours, others within 14 days.
-- New package versions wait 7 days before use, except security fixes. Install scripts are blocked but for two, both for Linux, versions are locked, and builds hold no production secrets.
+- Install scripts are blocked but for two, both for Linux, versions are locked, and builds hold no production secrets.
 - Packages are checked for known flaws and the history for secrets by the workflow (`.github/workflows/check.yml`). It runs for each pull request and on `main`.
 
 ### Main threats
