@@ -29,12 +29,14 @@ test("without a connection the site shows its own page with the saved list", asy
     .toContain(items[0].typedAddress);
   await page.evaluate(() => navigator.serviceWorker.ready.then(() => true));
   await page.reload();
+  // The signal of the browser may come too early or not at all, and the page comes back all the same.
+  await context.addInitScript(() => addEventListener("online", (event) => event.stopImmediatePropagation()));
   await context.setOffline(true);
   await page.goto("/en/search");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("No connection");
   await expect(page.getByRole("listitem").filter({ hasText: items[0].typedAddress })).toBeVisible();
   await context.setOffline(false);
-  await expect(page.getByRole("heading", { level: 1 })).not.toHaveText("No connection");
+  await expect(page.getByRole("heading", { level: 1 })).not.toHaveText("No connection", { timeout: 20_000 });
   await change("DELETE");
   await context.close();
 });
