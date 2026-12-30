@@ -50,6 +50,17 @@ const header = place?.querySelector("header");
 if (place && header) {
   // One notch of a mouse wheel is a long way. A finger moves the header exactly as far as the page.
   const share = matchMedia("(pointer: coarse)").matches ? 1 : 0.5;
+  const photo = place.matches("[data-over-photo], [data-over-photo] *");
+  /** On the last stretch to the top the glass dissolves. The words take the colour for the photo within a few pixels at the half, as nobody can read them in between.
+   * All of it hangs on the place of the page alone, never on time, so that it keeps up with any speed. */
+  let stretch = 120;
+  const dissolve = (now: number) => {
+    const part = Math.min(1, now / stretch);
+    const glass = part * part * (3 - 2 * part);
+    header.style.setProperty("--glass-in", glass.toFixed(3));
+    header.style.setProperty("--dark", (photo ? Math.min(1, Math.max(0, (glass - 0.47) / 0.06)) : 1).toFixed(3));
+    page.toggleAttribute("data-clear", photo && glass < 0.5);
+  };
   let last = scrollY;
   let shown = 0;
   let ending: ReturnType<typeof setTimeout> | undefined;
@@ -58,6 +69,7 @@ if (place && header) {
     ending = undefined;
     shown = 0;
     delete page.dataset.top;
+    page.removeAttribute("data-clear");
     place.style.height = "";
     header.style.transform = "";
     page.style.setProperty("--under", "0px");
@@ -74,6 +86,13 @@ if (place && header) {
       if (moved <= 0 || now <= place.offsetHeight) return;
       // Its place stays as high as it was, so that the page does not jump.
       place.style.height = `${place.offsetHeight}px`;
+      // The heading on the photo must not pass below the words without glass between them.
+      const heading = photo && document.querySelector("h1");
+      if (heading) {
+        const free = heading.getBoundingClientRect().top + scrollY - place.offsetHeight;
+        stretch = Math.min(280, Math.max(48, free));
+      }
+      dissolve(now);
       page.dataset.top = "ready";
       header.style.transform = `translateY(${-header.offsetHeight}px)`;
       header.getBoundingClientRect();
@@ -85,7 +104,7 @@ if (place && header) {
     shown = used ? whole : Math.min(whole, Math.max(0, shown + moved * share, whole - now));
     const lower = Math.max(0, (place.offsetHeight - whole) / 2 - now);
     header.style.transform = `translateY(${shown - whole + lower}px)`;
-    header.style.setProperty("--glass-in", String(Math.min(1, now / 48)));
+    dissolve(now);
     // The shadow reaches far below it, and would be seen before the header is.
     header.style.setProperty("--shade", String(shown / whole));
     const under = shown > 20 ? `${whole}px` : "0px";

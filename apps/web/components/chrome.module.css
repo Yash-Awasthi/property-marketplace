@@ -29,7 +29,8 @@
 /* With less motion every change on the site still takes one frame (see globals.css). Here that frame would show the whole
    header and move the page. */
 .place,
-.header {
+.header,
+.header::before {
   transition: none !important;
 }
 
@@ -61,11 +62,6 @@
   backdrop-filter: var(--blur);
   opacity: var(--glass-in, 1);
   content: "";
-}
-
-/* Dark words need it on a photo. */
-[data-over-photo] .header::before {
-  opacity: 1;
 }
 
 /* On the first page the header lies inside the photo, which must then be above what follows it. */
@@ -183,10 +179,24 @@
 
 /* The one menu that asks for something looks like a button. */
 .nav .group[data-key="list"] > summary {
+  position: relative;
+  isolation: isolate;
   margin-left: 8px;
-  background: var(--press);
+  background: var(--white);
   color: var(--white);
+  transition: none !important;
   box-shadow: 0 10px 22px -10px rgb(125 21 56 / 62%);
+}
+
+/* A layer of its own, as one gradient cannot turn into another colour. */
+.nav .group[data-key="list"] > summary::before {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--press);
+  content: "";
+  transition: none !important;
 }
 
 .nav .group[data-key="list"] > summary:hover {
@@ -498,27 +508,42 @@
   }
 }
 
-/* On a photo the words are light and the open menus stay as they are. */
+/* On a photo the words are light and the open menus stay as they are. In between the scrolling mixes the two colours. */
 html:not([data-top]) [data-over-photo] .header {
   color: var(--white);
+}
+
+[data-top] [data-over-photo] .header {
+  color: color-mix(in srgb, var(--ink) calc(100% * var(--dark, 1)), var(--white));
 }
 
 [data-over-photo] :is(.group, .menu) > div {
   color: var(--ink);
 }
 
-html:not([data-top]) [data-over-photo] .nav > a:hover,
-html:not([data-top]) [data-over-photo] .nav > details > summary:hover,
-html:not([data-top]) [data-over-photo] .nav > details[open] > summary {
+html:is(:not([data-top]), [data-clear]) [data-over-photo] .nav > a:hover,
+html:is(:not([data-top]), [data-clear]) [data-over-photo] .nav > details > summary:hover,
+html:is(:not([data-top]), [data-clear]) [data-over-photo] .nav > details[open] > summary {
   background-color: rgb(255 255 255 / 18%);
 }
 
 html:not([data-top]) [data-over-photo] .nav .group[data-key="list"] > summary {
-  background: var(--white);
   color: var(--brand-deep);
 }
 
-html:not([data-top]) [data-over-photo] .header :focus-visible {
+[data-top] [data-over-photo] .nav .group[data-key="list"] > summary {
+  color: color-mix(in srgb, var(--white) calc(100% * var(--dark, 1)), var(--brand-deep));
+}
+
+html:not([data-top]) [data-over-photo] .nav .group[data-key="list"] > summary::before {
+  opacity: 0;
+}
+
+[data-top] [data-over-photo] .nav .group[data-key="list"] > summary::before {
+  opacity: var(--dark, 1);
+}
+
+html:is(:not([data-top]), [data-clear]) [data-over-photo] .header :focus-visible {
   outline-color: var(--white);
 }
 

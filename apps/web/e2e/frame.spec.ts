@@ -230,3 +230,27 @@ test("scrolling up slowly brings the header a little at a time, with less motion
   expect(seen.most).toBeLessThanOrEqual(20);
   expect(seen.moved).toBe(0);
 });
+
+test("the glass of the header dissolves on the way to the top of the photo", async ({ page }) => {
+  await page.goto("/en", { waitUntil: "networkidle" });
+  const header = page.locator("[data-header] > header");
+  const glass = async (top: number) => {
+    // Two frames and no more: it hangs on the place of the page, not on time.
+    return header.evaluate(async (it, to) => {
+      scrollTo({ top: to, behavior: "instant" });
+      for (let i = 0; i < 2; i++) await new Promise(requestAnimationFrame);
+      return Number(getComputedStyle(it, "::before").opacity);
+    }, top);
+  };
+  await glass(900);
+  expect(await glass(600)).toBe(1);
+  const steps = [await glass(40), await glass(20), await glass(8)];
+  expect(steps[0]).toBeLessThan(1);
+  expect(steps[1]).toBeLessThan(steps[0]!);
+  expect(steps[2]).toBeLessThan(steps[1]!);
+  // The words have the colour for the photo before the glass is gone.
+  await expect(page.locator("html[data-clear]")).toHaveCount(1);
+  await expect(header).toHaveCSS("color", "color(srgb 1 1 1)");
+  await glass(0);
+  await expect(page.locator("html[data-top], html[data-clear]")).toHaveCount(0);
+});
