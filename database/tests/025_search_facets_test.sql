@@ -10,6 +10,6 @@ select expect('the ground floor and the cellar are one', property_marks(null, '{
 select expect('a high floor', property_marks(null, '{"floor": 10}') = '{floor:high}');
 
 delete from search_change;
-update offer set brokerage_paise = 5 where id = (select id from offer where status = 'live' limit 1);
+update offer set seller_role = 'broker', brokerage_paise = 5 where id = (select id from offer where status = 'live' limit 1);
 select expect('a new brokerage reaches the prepared rows',
   (select count(*) from search_change) = (select least(count(*), 1) from offer where status = 'live'));

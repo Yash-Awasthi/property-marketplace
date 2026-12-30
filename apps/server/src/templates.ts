@@ -102,6 +102,15 @@ const TEXTS: Record<string, [english: string, hindi: string]> = {
     "A broker asks your permission to list your property.",
     "एक ब्रोकर आपकी संपत्ति सूची में डालने की अनुमति चाहता है।",
   ],
+  broker_price: [
+    "A broker wants a price beyond what you agreed to. Answer yes or no.",
+    "एक ब्रोकर आपकी मानी हुई सीमा से बाहर कीमत रखना चाहता है। हाँ या ना कहें।",
+  ],
+  price_agreed: ["The owner agreed to your new price.", "मालिक ने आपकी नई कीमत मान ली।"],
+  price_refused: [
+    "The owner said no to your new price. The old one stays.",
+    "मालिक ने आपकी नई कीमत नहीं मानी। पुरानी कीमत बनी रहेगी।",
+  ],
   owner_agreed: ["The owner agreed to your request.", "मालिक ने आपका अनुरोध मान लिया।"],
   owner_refused: ["The owner said no to your request.", "मालिक ने आपका अनुरोध नहीं माना।"],
   owner_withdrew: [

@@ -87,6 +87,14 @@ export function Costs({ seller, lang, property }: { seller: ShownSeller; lang: L
         {price === null ? notGiven : money(price, lang, true)}
         {rent && <span>{t(" a month", " प्रति माह")}</span>}
       </p>
+      <p>
+        {t("Brokerage you pay:", "आपको देनी ब्रोकरेज:")}{" "}
+        {seller.brokeragePaise === null
+          ? t("not stated, ask first", "नहीं बताई, पहले पूछें")
+          : seller.brokeragePaise === 0
+            ? t("none", "कुछ नहीं")
+            : money(seller.brokeragePaise, lang, true)}
+      </p>
       <details>
         <summary>
           {price === null

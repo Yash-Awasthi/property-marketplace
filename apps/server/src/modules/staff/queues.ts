@@ -189,7 +189,7 @@ const QUEUES: Record<string, Queue> = {
         .innerJoin("account", "account.id", "offer.sellerId")
         .where("authority.result", "=", "pending")
         .where("authority.revokedAt", "is", null)
-        .where("offer.status", "in", ["checking", "live"])
+        .where((eb) => eb.or([eb("offer.status", "in", ["checking", "live"]), eb("offer.claim", "=", true)]))
         // Consent waits for the owner first. A reviewer is needed only when the owner is not a checked one.
         .where((eb) => eb.or([eb("authority.kind", "!=", "owner_consent"), eb("authority.grantedBy", "is not", null)]))
         .select([

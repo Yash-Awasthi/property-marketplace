@@ -33,27 +33,13 @@ What makes it different from the large portals:
 
 ## 3. Sellers of one property
 
-Built today: one property holds many offers, exact duplicates join it, doubtful ones go to staff, and an owner can take back consent.
+Built: the order of sellers, the limits of a consent, brokerage, claims without a listing and what an owner can take down. [08](08-screens.md) describes them. This is left:
 
 | ID | Requirement | Acceptance test |
 | --- | --- | --- |
-| P-SEL-1 | A side list shows every approved seller with name, role and own price | Given an owner and two brokers, then one page shows three prices |
-| P-SEL-2 | The proven owner comes first and is marked | Given a broker who listed earlier, then the owner is still above |
-| P-SEL-3 | All offers stay open until the property is sold or let | Given a buyer who chats with one broker, then the other sellers stay visible |
-| P-SEL-4 | A broker's offer needs the owner's yes before it is public | Given no yes, then the offer stays hidden |
-| P-SEL-5 | The proven owner can take down any broker's offer at once | Given the owner withdraws, then the offer is hidden and the broker is told |
-| P-SEL-6 | When the only proven owner marks it sold, every sale offer closes | Given three offers, then all three close |
-| P-SEL-10 | A consent covers one broker, sale or rent, a price range and six months (start) | Given a broker who sets a price outside the range, then the old price stays until the owner agrees |
-| P-SEL-11 | Brokerage is stated before contact | Given a broker's offer, then the side list shows what the buyer pays, or "none". An owner's offer cannot ask for any |
-| P-SEL-12 | Control over a property is free | Given fees are on, then claiming a property, answering a broker and taking an offer down cost nothing |
+| P-SEL-12 | Control over a property stays free when fees start (section 7) | Given fees are on, then claiming a property, answering a broker and taking an offer down cost nothing |
 
-**Claim.** An owner who never listed can also claim the property, by the same proof of identity and title. The owner then has every right of this section without an own offer. Today these rights need an own listing.
-
-**Several owners.** A joint owner says so when claiming. A reviewer compares the names on the paper. Any joint owner can withdraw a consent. When one marks it sold, the others are asked, and until they answer the property shows no new contact. Heirs show the paper that names them, such as a mutation record. Two claims that do not fit together still freeze the property.
-
-**What the owner can take down.** Brokers at once, whichever joint owner agreed to them. A representative's offer is hidden at once, and a reviewer confirms that the power of attorney has ended. A builder's offer goes to a reviewer, because a contract may bind the owner.
-
-**Consent of an owner without an account.** The broker enters the owner's phone number. The owner gets a link, signs in with a code, sees the broker's name, the property, the price range and the brokerage, and says yes or no. The number is not shown to anyone else. A yes from a phone does not prove ownership, so the title is still checked, and the name on it must fit the person who said yes. An owner without a phone signs a paper, which a reviewer checks.
+**An owner without a phone** signs a paper, and a reviewer checks it. Today the owner needs a mobile number or an email address.
 
 ## 4. Approval
 

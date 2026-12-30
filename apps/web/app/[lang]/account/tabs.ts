@@ -1,7 +1,7 @@
 interface Tab {
   name: [string, string];
-  /** Reached from the page of the office, not from the row of tabs. */
-  within?: "office";
+  /** Reached from another page, not from the row of tabs. */
+  within?: "office" | "offers";
   /** Has a page for one of its entries. */
   one?: boolean;
 }
@@ -9,6 +9,7 @@ interface Tab {
 export const TABS: Record<string, Tab> = {
   "": { name: ["Notices", "सूचनाएँ"] },
   offers: { name: ["My offers", "मेरे प्रस्ताव"], one: true },
+  claim: { name: ["My property", "मेरी संपत्ति"], within: "offers", one: true },
   messages: { name: ["Messages", "संदेश"], one: true },
   leads: { name: ["Enquiries", "पूछताछ"] },
   visits: { name: ["Visits", "विज़िट"] },

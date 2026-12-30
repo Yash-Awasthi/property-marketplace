@@ -139,6 +139,10 @@ export const reasonText = label({
     "संपत्ति बिक चुकी है, इसलिए यह कागज़ अब मान्य नहीं है",
   ],
   sale_undone: ["The seller says that the sale fell through", "विक्रेता कहता है कि बिक्री पूरी नहीं हुई"],
+  owner_objects: [
+    "The owner says that you may no longer offer it. Our staff check the power of attorney",
+    "मालिक कहता है कि आप इसे अब नहीं दिखा सकते। हमारे कर्मचारी मुख्तारनामा जाँच रहे हैं",
+  ],
   owner_withdrew: ["The owner withdrew consent", "मालिक ने सहमति वापस ली"],
   not_confirmed: ["Availability was not confirmed", "उपलब्धता की पुष्टि नहीं हुई"],
   not_a_picture: ["Not a JPEG, PNG, WebP or HEIC picture", "यह JPEG, PNG, WebP या HEIC तस्वीर नहीं है"],
@@ -208,6 +212,7 @@ export const missingText = label({
   live_video: ["Live video of the land", "ज़मीन का लाइव वीडियो"],
   boundary: ["Boundary of the land", "ज़मीन की सीमा"],
   price: ["Price", "कीमत"],
+  brokerage: ["Brokerage, or 0", "ब्रोकरेज, या 0"],
   deposit: ["Deposit", "जमा राशि"],
   maintenance: ["Maintenance", "रखरखाव"],
   available_from: ["Available from", "कब से उपलब्ध"],

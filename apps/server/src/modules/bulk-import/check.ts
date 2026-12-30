@@ -15,7 +15,7 @@ import {
 } from "../../matching.ts";
 import { fullName } from "../../names.ts";
 import { HOMES, UNITS } from "../../settings.ts";
-import { INTENTS, OPEN, SELLER_ROLES, terms } from "../offers.ts";
+import { brokerageOf, INTENTS, OPEN, SELLER_ROLES, terms } from "../offers.ts";
 import { columnOf, type Line } from "./columns.ts";
 import type { Archive } from "./zip.ts";
 
@@ -116,6 +116,13 @@ export async function checkLine(trx: Trx, accountId: string, line: Line, seen: S
   if (project && !found) problems.push(problem("property.projectId", { code: "wrong_choice" }));
   if (HOMES.has(String(property.type)) && property.bedrooms === undefined) {
     problems.push(problem("property.bedrooms", { code: "needed" }));
+  }
+  if (parsed.success) {
+    try {
+      brokerageOf(parsed.data.sellerRole, parsed.data.terms, "terms.brokeragePaise");
+    } catch (error) {
+      problems.push(...problemsOf(error as AppError));
+    }
   }
   if (!id) {
     const rest = problems.filter((found) => found.field !== "property.localityId");

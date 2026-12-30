@@ -20,6 +20,8 @@ interface Row {
   status: string;
   pricePaise: number | null;
   closedReason: string | null;
+  /** Proves the property without offering it. */
+  claim?: boolean;
   availabilityConfirmedAt: string | null;
   type: string;
   typedAddress: string;
@@ -184,16 +186,18 @@ function OfferList({ lang, query, filtered }: ListProps) {
                 </strong>
               </a>
               <Badge tone={toneOf(offer.status)}>
-                {offer.status === "closed" && offer.closedReason
-                  ? statusName(lang, offer.closedReason)
-                  : statusName(lang, offer.status)}
+                {offer.claim && offer.status === "draft"
+                  ? t("My property, not listed", "मेरी संपत्ति, सूची में नहीं")
+                  : offer.status === "closed" && offer.closedReason
+                    ? statusName(lang, offer.closedReason)
+                    : statusName(lang, offer.status)}
               </Badge>
             </div>
             <p>
               {offer.pricePaise
-                ? priceRange(offer.pricePaise, offer.pricePaise, lang, offer.intent === "rent")
-                : t("No price yet", "अभी कीमत नहीं")}
-              , {sizeOf(offer, lang)}
+                ? `${priceRange(offer.pricePaise, offer.pricePaise, lang, offer.intent === "rent")}, `
+                : !offer.claim && `${t("No price yet", "अभी कीमत नहीं")}, `}
+              {sizeOf(offer, lang)}
             </p>
             <p className={ui.help}>
               {offer.typedAddress}

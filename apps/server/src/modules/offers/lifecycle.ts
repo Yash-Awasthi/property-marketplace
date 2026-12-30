@@ -3,18 +3,19 @@ import { z } from "zod";
 import { asSystem } from "../../acting.ts";
 import { lock, now, sql, type Trx } from "../../db.ts";
 import { AppError } from "../../errors.ts";
-import { change, idParam, type Person, signedIn } from "../../http.ts";
+import { change, idParam, limit, type Person, signedIn } from "../../http.ts";
 import { announce } from "../../live.ts";
 import { notify } from "../../notify.ts";
 import { publicChanged } from "../../public-change.ts";
-import { evaluateOffer, loadOffer, missingTerms, refuseUnlawful, setStatus } from "../../publishing.ts";
+import { consentsOf, evaluateOffer, loadOffer, missingTerms, refuseUnlawful, setStatus } from "../../publishing.ts";
 import { refuseOrderedOffer } from "../../removal-orders.ts";
 import { lockSubject, regroup } from "../../report-groups.ts";
 import { askAgain, askOwner, consentingOwner, lockSale, ownerSays, type SaleReason } from "../../sales.ts";
 import { settings } from "../../settings.ts";
+import { checkedOwner } from "./claims.ts";
 import { preview } from "./preview.ts";
 import { changeProperty, propertyChange } from "./property.ts";
-import { checkVersion, fullOffer, missing, OPEN, ownOffer, terms } from "./shared.ts";
+import { brokerageOf, checkVersion, fullOffer, missing, OPEN, ownOffer, terms } from "./shared.ts";
 
 const FIELD: Record<string, string> = {
   price: "pricePaise",
@@ -23,12 +24,14 @@ const FIELD: Record<string, string> = {
   available_from: "availableFrom",
   notice_period: "noticePeriodDays",
   tribal_land: "tribalLand",
+  brokerage: "brokeragePaise",
 };
 
 /** After draft a price or a compulsory term can be changed, never cleared. */
 async function refuseCleared(trx: Trx, offerId: string, body: Partial<z.infer<typeof terms>>) {
   const left = missingTerms({ ...(await loadOffer(trx, offerId))!, ...body });
   if (body.tribalLand === null) left.push("tribal_land");
+  if (body.brokeragePaise === null) left.push("brokerage");
   if (!left.length) return;
   const fields = left.map((item) => FIELD[item]!);
   throw new AppError("PRICE_NEEDED", {
@@ -36,6 +39,32 @@ async function refuseCleared(trx: Trx, offerId: string, body: Partial<z.infer<ty
     problems: Object.fromEntries(fields.map((field) => [field, { code: "needed" }])),
     extra: { missing: left },
   });
+}
+
+/** Whether a price waits for the owner, whose range does not hold it. It is kept beside the offer until the answer. */
+async function priceWaits(trx: Trx, offer: { id: string; sellerRole: string }, price: number) {
+  if (offer.sellerRole !== "broker") return false;
+  const consents = await consentsOf(trx, offer.id);
+  const [newest] = consents;
+  if (!newest) return false;
+  const fits = consents.some(
+    ({ priceLowPaise: low, priceHighPaise: high }) => low === null || high === null || (price >= low && price <= high),
+  );
+  if (!fits) await limit(trx, `price-asked:${offer.id}`, settings.consent.pricesPerDay, 86_400);
+  await asSystem(async () => {
+    await trx
+      .updateTable("authority")
+      .set({ askedPricePaise: null })
+      .where("offerId", "=", offer.id)
+      .where("askedPricePaise", "is not", null)
+      .execute();
+    if (!fits) await trx.updateTable("authority").set({ askedPricePaise: price }).where("id", "=", newest.id).execute();
+  });
+  if (fits) return false;
+  await notify(trx, newest.grantedBy!, "offers", "broker_price", `price:${newest.id}:${price}`, {
+    authorityId: newest.id,
+  });
+  return true;
 }
 
 /** An owner whose title still holds. */
@@ -57,13 +86,18 @@ export async function updateTerms(
   trx: Trx,
   person: Person,
   id: string,
-  body: Partial<z.infer<typeof terms>>,
+  given: Partial<z.infer<typeof terms>>,
   /** Given where the caller says which version it has seen. */
   request?: FastifyRequest,
 ) {
   const offer = await ownOffer(trx, person, id);
   if (request) checkVersion(request, offer.version);
   if (!(OPEN as readonly string[]).includes(offer.status)) throw new AppError("WRONG_STEP");
+  let body = "brokeragePaise" in given ? brokerageOf(offer.sellerRole, given) : given;
+  if (body.pricePaise && body.pricePaise !== offer.pricePaise && (await priceWaits(trx, offer, body.pricePaise))) {
+    const { pricePaise: _, ...rest } = body;
+    body = rest;
+  }
   // Before saving: the database refuses a public offer without its terms.
   if (offer.status !== "draft") await refuseCleared(trx, id, body);
   await trx
@@ -95,10 +129,25 @@ export async function updateTerms(
   return fullOffer(trx, person, id);
 }
 
+/** The price that the owner agreed to after the broker had asked. */
+export async function setPrice(trx: Trx, offer: { offerId: string; propertyId: string }, pricePaise: number) {
+  const { offerId: id, propertyId } = offer;
+  await trx
+    .updateTable("offer")
+    .set((eb) => ({ pricePaise, updatedAt: now, version: eb("version", "+", 1) }))
+    .where("id", "=", id)
+    .execute();
+  const loaded = (await loadOffer(trx, id))!;
+  if (loaded.status === "draft") return;
+  await refuseUnlawful(trx, loaded);
+  await evaluateOffer(trx, id);
+  await announce(trx, { type: "offer.changed", property: propertyId, data: { offerId: id, pricePaise } });
+}
+
 export async function submitOffer(trx: Trx, person: Person, id: string) {
   const offer = await ownOffer(trx, person, id);
   // What staff paused, only staff bring back.
-  if (offer.status !== "draft" || offer.staffHold) throw new AppError("WRONG_STEP");
+  if (offer.status !== "draft" || offer.staffHold || offer.claim) throw new AppError("WRONG_STEP");
   await refuseOrderedOffer(trx, id, offer.propertyId);
   const left = await missing(trx, id);
   if (left.length) throw new AppError("INCOMPLETE", { extra: { missing: left } });
@@ -128,6 +177,12 @@ export async function closeOffer(trx: Trx, person: Person, id: string, reason: "
   const offer = await ownOffer(trx, person, id);
   if (!(OPEN as readonly string[]).includes(offer.status)) throw new AppError("WRONG_STEP");
   if ((reason === "sold") !== (offer.intent === "sale") && reason !== "withdrawn") throw new AppError("WRONG_STEP");
+  if (offer.claim && reason !== "withdrawn") {
+    if (!(await checkedOwner(trx, person.id, offer.propertyId))) throw new AppError("WRONG_STEP");
+    const said = await ownerSays(trx, offer, reason, person.id);
+    await setStatus(trx, id, "closed", reason);
+    return { ...said, closed: [id, ...said.closed] };
+  }
   const wasPublic = offer.publishedAt !== null;
   await setStatus(trx, id, "closed", reason);
   if (reason === "withdrawn" || !wasPublic) return { closed: [id] };

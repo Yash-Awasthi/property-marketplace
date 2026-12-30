@@ -59,6 +59,19 @@ Every seller needs a passed identity check, also for a free listing.
 
 A broker names the owner's mobile number or email. The owner gets a message, signs in with that contact and answers under Broker requests. The request ends after 30 days, and one owner gets at most 3 a day. The owner sends the ownership paper there. The broker cannot open it.
 
+A yes covers this one broker and offer, a range of prices (a tenth around the price is filled in) and six months. In the last month the broker can ask again. A price outside the range waits for the owner, and the old one stays public until then. Only a broker can ask the buyer for brokerage, and must state it, or 0, before the offer is sent in.
+
+An owner who lists nothing can claim the property from its page, with the same two proofs. A proven owner, with a listing or a claim, sees everybody else who offers the property:
+
+| Who offers it | What the owner can do |
+| --- | --- |
+| Broker | Take the offer down at once, whichever joint owner agreed to it |
+| Representative | Hide the offer at once. A reviewer then checks that the power of attorney has ended |
+| Builder | Object. The offer stays until a reviewer has read the contract |
+| Another owner | Nothing here. Two proofs that do not fit together freeze the property |
+
+The owner of a claim can also mark the property sold, or turn the claim into a listing.
+
 ### Offices
 
 An office is of a broker, a builder or a company, with up to 100 people. A person is in one office at a time. Staff of this site cannot be in one. What a person lists as a broker or builder belongs to the office. What they list as an owner or representative stays their own.
@@ -232,7 +245,7 @@ Buy or rent, type and place, with a drawn map of land. Then, each only when it h
 1. Title, address, area, last confirmation. Prices, with links to the loan and cost tools. Save, compare, share.
 2. Photos, video, 360 views, 3D models and scans, floor plans and tours.
 3. Key facts, then links to the parts of the page.
-4. Sellers, ordered by checks passed and then by the latest confirmation: name, office, role, rating, usual time to answer, all costs, checks that open to say what was looked at, papers given and reviewed, description, contact, report.
+4. Sellers. The owner whose papers were checked comes first and is marked, then more checks passed, then the latest confirmation: name, office, role, rating, usual time to answer, price, the brokerage the buyer pays or none, all costs, checks that open to say what was looked at, papers given and reviewed, description, contact, report. Without a proven owner there is a link to claim the property.
 5. All facts, and for land the boundary, the numbers and who may buy.
 6. Map, nearby places with distances, and the distance to a place the reader types.
 7. Land record, for signed-in readers.
@@ -263,11 +276,12 @@ The yes to the exact place is compulsory. An offer without it cannot be sent, al
 | --- | --- | --- |
 | `/account` | Notices | Read notices, answer whether an offer is still available, go to listing, search and staff work |
 | `/account/offers` | My offers | All own offers and those of the office, by words and state, results of 12 weeks. One offer opens with everything below |
+| `/account/claim` | My property | Is this your property: what a claim is for and what it needs. The claim itself opens as one entry of My offers |
 | `/account/messages` | Messages | Chats by person and state. One chat holds messages, files, calls, visits, block and report |
 | `/account/leads` | Enquiries | Enquiries of buyers by state and colleague, notes, reminders, download |
 | `/account/visits` | Visits | Coming and past visits, whether they took place, reviews written and received |
 | `/account/saved` | Saved | Saved searches with how often to be told, saved properties |
-| `/account/requests` | Broker requests | For owners: say yes or no to a broker, send the ownership paper, take the yes back, answer whether it was sold |
+| `/account/requests` | Broker requests | For owners: say yes or no to a broker with the lowest and highest price, answer a price outside it, send the ownership paper, take the yes back, answer whether it was sold |
 | `/account/reports` | Reports | Own reports with state, deadline and answers, one appeal |
 | `/account/experts` | Lawyers and surveyors | Ask a listed lawyer or surveyor, see the answers. A payment to this site is named |
 | `/account/payments` | Plans and payments | Plans, payments, invoices, adverts. Off today |

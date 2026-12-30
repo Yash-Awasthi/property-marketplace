@@ -1,8 +1,9 @@
+import type { ExpressionBuilder } from "kysely";
 import { bySystem } from "./acting.ts";
 import { audit } from "./audit.ts";
 import { sha256 } from "./crypto.ts";
 import { now, sql, type Trx } from "./db.ts";
-import type { CheckResult, OfferStatus } from "./db-types.ts";
+import type { CheckResult, DB, OfferStatus } from "./db-types.ts";
 import { AppError } from "./errors.ts";
 import { settleFacts } from "./facts.ts";
 import type { Point } from "./geo.ts";
@@ -125,6 +126,7 @@ const loadOffer = (trx: Trx, id: string) =>
       "offer.publishedAt",
       "offer.availabilityConfirmedAt",
       "offer.claimedProjectId",
+      "offer.claim",
       "property.type",
       "property.status as propertyStatus",
       "property.stateCode",
@@ -181,6 +183,18 @@ export async function refuseUnlawful(trx: Trx, offer: Loaded) {
 
 const holder = sql<string>`coalesce(authority.granted_by, offer.seller_id)`;
 
+const identified = (eb: ExpressionBuilder<DB & { offer: DB["offer"] }, "offer">) =>
+  eb.exists(
+    eb
+      .selectFrom("verification")
+      .whereRef("verification.accountId", "=", "offer.sellerId")
+      .where("verification.kind", "=", "identity")
+      .where("verification.result", "=", "passed")
+      .where("verification.revokedAt", "is", null)
+      .where(sql<boolean>`coalesce(verification.expires_at > now(), true)`)
+      .select("verification.id"),
+  );
+
 /** The titles that prove who owns a property: of an owner who sells, or of one who said yes to a broker. */
 const titlesOf = (trx: Trx, propertyId: string) =>
   trx
@@ -192,7 +206,9 @@ const titlesOf = (trx: Trx, propertyId: string) =>
     .where("authority.result", "=", "passed")
     .where("authority.revokedAt", "is", null)
     .where(sql<boolean>`coalesce(authority.expires_at > now(), true)`)
-    .where((eb) => eb.or([eb("authority.grantedBy", "is not", null), eb("offer.sellerRole", "=", "owner")]));
+    .where((eb) => eb.or([eb("authority.grantedBy", "is not", null), eb("offer.sellerRole", "=", "owner")]))
+    // A claim gives its rights only with both proofs. An offer cannot be public without them either.
+    .where((eb) => eb.or([eb("offer.claim", "=", false), eb("authority.grantedBy", "is not", null), identified(eb)]));
 
 /** Everybody whose title for this property counts. Ask as the program: a person sees only their own papers. */
 export async function ownersOf(trx: Trx, propertyId: string): Promise<string[]> {
@@ -352,6 +368,21 @@ async function smallPlots(trx: Trx, offer: Loaded): Promise<string[]> {
   return rows.filter((row) => row.khasra && numberKey(row.khasra) === key).map((row) => row.id);
 }
 
+/** The answered requests of a broker that still count, newest first. */
+export const consentsOf = bySystem((trx: Trx, offerId: string) =>
+  trx
+    .selectFrom("authority")
+    .where("offerId", "=", offerId)
+    .where("kind", "=", "owner_consent")
+    .where("grantedBy", "is not", null)
+    .where("revokedAt", "is", null)
+    .where("result", "in", ["pending", "passed"])
+    .where(sql<boolean>`coalesce(expires_at > now(), true)`)
+    .select(["id", "grantedBy", "priceLowPaise", "priceHighPaise"])
+    .orderBy("createdAt", "desc")
+    .execute(),
+);
+
 /** Everybody whose identity and title for this property have passed, and whether a reviewer saw them on one paper with another. */
 export async function provenOwners(trx: Trx, propertyId: string) {
   return trx
@@ -359,23 +390,17 @@ export async function provenOwners(trx: Trx, propertyId: string) {
     .innerJoin("authority", "authority.offerId", "offer.id")
     .where("offer.propertyId", "=", propertyId)
     .where("offer.sellerRole", "=", "owner")
-    .where("offer.status", "in", ["checking", "live", "paused"])
+    .where((eb) =>
+      eb.or([
+        eb("offer.status", "in", ["checking", "live", "paused"]),
+        eb.and([eb("offer.claim", "=", true), eb("offer.status", "=", "draft")]),
+      ]),
+    )
     .where("authority.kind", "=", "title")
     .where("authority.revokedAt", "is", null)
     .where("authority.result", "=", "passed")
     .where(sql<boolean>`coalesce(authority.expires_at > now(), true)`)
-    .where((eb) =>
-      eb.exists(
-        eb
-          .selectFrom("verification")
-          .whereRef("verification.accountId", "=", "offer.sellerId")
-          .where("verification.kind", "=", "identity")
-          .where("verification.result", "=", "passed")
-          .where("verification.revokedAt", "is", null)
-          .where(sql<boolean>`coalesce(verification.expires_at > now(), true)`)
-          .select("verification.id"),
-      ),
-    )
+    .where((eb) => identified(eb))
     .select(["offer.sellerId as id", sql<boolean>`bool_or(authority.joint)`.as("joint")])
     .groupBy("offer.sellerId")
     .orderBy("offer.sellerId")
@@ -483,7 +508,7 @@ const evaluateBrokers = bySystem(async (trx: Trx, propertyId: string): Promise<v
 });
 
 /** Two proven owners: new contact stops for everybody until staff have decided. */
-async function freeze(trx: Trx, offer: Loaded, owners: string[]) {
+async function freeze(trx: Trx, offer: Pick<Loaded, "propertyId">, owners: string[]) {
   await trx
     .updateTable("property")
     .set({ status: "frozen", updatedAt: now })
@@ -504,6 +529,32 @@ async function freeze(trx: Trx, offer: Loaded, owners: string[]) {
   }
 }
 
+/** A claim is never public. When it is proved, it can only agree or not with the other owners. */
+async function settleClaim(trx: Trx, propertyId: string) {
+  const { status } = await trx
+    .selectFrom("property")
+    .where("id", "=", propertyId)
+    .select("status")
+    .forUpdate()
+    .executeTakeFirstOrThrow();
+  const proven = await provenOwners(trx, propertyId);
+  if (status !== "open" || !inDispute(proven)) return;
+  await freeze(
+    trx,
+    { propertyId },
+    proven.map((owner) => owner.id),
+  );
+  const offers = await trx
+    .selectFrom("offer")
+    .where("propertyId", "=", propertyId)
+    .where("sellerRole", "=", "owner")
+    .where("status", "in", ["checking", "live"])
+    .orderBy("id")
+    .select("id")
+    .execute();
+  for (const { id } of offers) await evaluateOffer(trx, id);
+}
+
 /**
  * Runs every check again and moves the offer: to live when all pass, or out of
  * public view when one no longer does. A decision by staff is kept as long as
@@ -512,6 +563,7 @@ async function freeze(trx: Trx, offer: Loaded, owners: string[]) {
 export const evaluateOffer = bySystem(evaluate);
 async function evaluate(trx: Trx, offerId: string, spread = true): Promise<OfferStatus | null> {
   const first = await loadOffer(trx, offerId);
+  if (first?.claim && first.status === "draft") await settleClaim(trx, first.propertyId);
   if (!first || !["checking", "live", "paused"].includes(first.status)) return first?.status ?? null;
   // Two claims at the same moment wait for each other here, so the second one sees the first.
   const place = await trx
@@ -708,6 +760,7 @@ async function evaluateAllOf(trx: Trx, sellerId: string): Promise<void> {
       eb.or([
         eb("status", "in", ["checking", "live"]),
         eb.and([eb("status", "=", "paused"), eb("closedReason", "in", HELD)]),
+        eb.and([eb("status", "=", "draft"), eb("claim", "=", true)]),
       ]),
     )
     .select("id")

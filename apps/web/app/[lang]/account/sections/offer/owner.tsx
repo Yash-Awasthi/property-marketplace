@@ -6,6 +6,7 @@ import { Badge, Field, Problem, toneOf } from "@/components/forms";
 import ui from "@/components/ui.module.css";
 import { useAction } from "@/components/use";
 import { api } from "@/lib/api";
+import { day, money } from "@/lib/format";
 import type { Language } from "@/lib/site";
 import { checkName, pick, statusName } from "@/lib/text";
 import { type SellerOffer, why } from "./why";
@@ -23,8 +24,17 @@ export function Authority({ lang, offer, reload }: { lang: Language; offer: Sell
   const t = pick(lang);
   const [notTold, setNotTold] = useState(false);
   const rows = offer.authority.filter((row) => !row.revokedAt);
+  // A yes that ends within a month can be asked for again.
+  const soon = Date.now() + 30 * 86_400_000;
   const open = papersFor(offer.sellerRole, offer.type).filter(
-    (kind) => !rows.some((row) => row.kind === kind && (row.result === "passed" || row.result === "pending")),
+    (kind) =>
+      !rows.some(
+        (row) =>
+          row.kind === kind &&
+          (row.result === "pending" ||
+            (row.result === "passed" &&
+              !(kind === "owner_consent" && row.expiresAt && Date.parse(row.expiresAt) < soon))),
+      ),
   );
   return (
     <div className={ui.stack}>
@@ -48,6 +58,14 @@ export function Authority({ lang, offer, reload }: { lang: Language; offer: Sell
                 </Badge>
               </div>
               {row.note && <p>{why(lang, row.note)}</p>}
+              {row.kind === "owner_consent" && row.priceLowPaise && row.priceHighPaise && row.expiresAt && (
+                <p className={ui.help}>
+                  {t(
+                    `The owner agreed to ${money(row.priceLowPaise, lang, true)} to ${money(row.priceHighPaise, lang, true)}, until ${day(row.expiresAt, lang)}. A price outside this waits for their yes.`,
+                    `मालिक ने ${money(row.priceLowPaise, lang, true)} से ${money(row.priceHighPaise, lang, true)} तक की कीमत ${day(row.expiresAt, lang)} तक के लिए मानी है। इससे बाहर की कीमत उनकी हाँ का इंतज़ार करेगी।`,
+                  )}
+                </p>
+              )}
             </li>
           ))}
         </ul>

@@ -52,7 +52,12 @@ export function SellerRow({ seller, lang, property, contact }: Props) {
           {seller.office && `, ${seller.office}`}
         </h3>
         <p>
-          {roleName(lang, seller.role)}, {rent ? t("for rent", "किराए के लिए") : t("for sale", "बिक्री के लिए")}
+          {seller.proven ? (
+            <strong>{t("Owner, papers checked", "मालिक, कागज़ जाँचे गए")}</strong>
+          ) : (
+            roleName(lang, seller.role)
+          )}
+          , {rent ? t("for rent", "किराए के लिए") : t("for sale", "बिक्री के लिए")}
           {seller.reviews &&
             seller.reviews.count > 0 &&
             t(

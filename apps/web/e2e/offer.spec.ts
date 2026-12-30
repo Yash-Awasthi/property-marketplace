@@ -91,7 +91,9 @@ async function addPhotos(page: Page) {
 
 async function giveTerms(page: Page) {
   await page.getByLabel("कीमत", { exact: true }).fill("45 लाख");
-  await page.getByLabel("ग्राहक से ब्रोकरेज").fill("0");
+  // Only a broker is asked for it.
+  const brokerage = page.getByLabel("ग्राहक से ब्रोकरेज");
+  if (await brokerage.isVisible()) await brokerage.fill("0");
   await page.getByLabel("विवरण", { exact: true }).fill("तीन कमरे, छोटा बगीचा और ढकी हुई पार्किंग।");
   await page.getByRole("radio", { name: "नहीं", exact: true }).check();
   await page.getByRole("button", { name: "सहेजें", exact: true }).click();

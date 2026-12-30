@@ -55,7 +55,11 @@ test("a broker needs a registration and an owner's consent, and the owner can wi
   await make.verify(broker, "rera_agent");
   expect((await broker.get(`/offers/${made.body.id}`)).body.status).toBe("live");
   const page = (await t.client().get(`/properties/${propertyId}`)).body;
-  expect(page.sellers.map((seller: { role: string }) => seller.role).sort()).toEqual(["broker", "owner"]);
+  // The broker has one check more, and the proven owner is still above.
+  expect(page.sellers.map((seller: { role: string; proven: boolean }) => [seller.role, seller.proven])).toEqual([
+    ["owner", true],
+    ["broker", false],
+  ]);
 
   expect(
     (await t.signIn("Stranger").then((x) => x.delete(`/properties/${propertyId}/broker-consents/${made.body.id}`)))
@@ -286,6 +290,149 @@ test("the proven owner takes any broker down, and somebody else only withdraws t
   await owner.post(`/me/consent-requests/${next.id}`, { allow: true });
   expect((await second.delete(url)).status).toBe(404);
   expect((await owner.delete(url)).status).toBe(204);
+});
+
+test("a yes covers a range of prices and six months, and another price waits for the owner", async () => {
+  const [owner, broker] = [await t.signIn("Owner with limits"), await t.signIn("Broker with limits")];
+  const { propertyId } = await make.live(owner);
+  const offer = await asking(broker, propertyId);
+  const consent = (await ask(broker, offer, owner.phone)).body;
+  const say = (body: object) => owner.post(`/me/consent-requests/${consent.id}`, { allow: true, ...body });
+  expect((await say({ lowestPaise: 46_00_000_00 })).body.problems.lowestPaise.code).toBe("range_without_price");
+  expect((await say({ highestPaise: 44_00_000_00 })).body.problems.highestPaise.code).toBe("range_without_price");
+  expect((await say({ lowestPaise: 44_00_000_00, highestPaise: 50_00_000_00 })).status).toBe(200);
+  const lasts = await sql("select expires_at - now() > interval '182 days' as long from authority where id = $1", [
+    consent.id,
+  ]);
+  expect(lasts.rows[0].long).toBe(true);
+
+  const change = async (pricePaise: number) =>
+    (await broker.patch(`/offers/${offer.id}`, { pricePaise }, await make.version(offer.id))).body;
+  expect((await change(50_00_000_00)).pricePaise).toBe(50_00_000_00);
+  const waits = await change(60_00_000_00);
+  expect(waits.pricePaise).toBe(50_00_000_00);
+  expect(waits.authority[0].askedPricePaise).toBe(60_00_000_00);
+  // The form sends the shown price again with every other term.
+  expect((await change(50_00_000_00)).authority[0].askedPricePaise).toBe(60_00_000_00);
+
+  const answer = (who: Client, allow: boolean, pricePaise: number) =>
+    who.post(`/me/consent-requests/${consent.id}/price`, { allow, pricePaise });
+  expect((await answer(broker, true, 60_00_000_00)).status).toBe(404);
+  expect((await answer(owner, true, 55_00_000_00)).body.code).toBe("CHANGED");
+  expect((await answer(owner, false, 60_00_000_00)).body).toEqual({ allowed: false });
+  expect((await broker.get(`/offers/${offer.id}`)).body.pricePaise).toBe(50_00_000_00);
+  await change(60_00_000_00);
+  expect((await answer(owner, true, 60_00_000_00)).body).toEqual({ allowed: true });
+  expect((await broker.get(`/offers/${offer.id}`)).body).toMatchObject({
+    pricePaise: 60_00_000_00,
+    authority: [{ askedPricePaise: null, priceLowPaise: 54_00_000_00, priceHighPaise: 66_00_000_00 }],
+  });
+  expect((await change(65_00_000_00)).pricePaise).toBe(65_00_000_00);
+
+  // The yes can be asked for again in its last month only.
+  await sql("update authority set ends_at = now() where id = $1", [consent.id]);
+  expect((await ask(broker, offer, owner.phone)).body.code).toBe("WRONG_STEP");
+  await sql("update authority set expires_at = now() + interval '20 days' where id = $1", [consent.id]);
+  expect((await ask(broker, offer, owner.phone)).status).toBe(201);
+});
+
+/** A person whose claim on a property has passed. */
+async function claims(name: string, propertyId: string, joint = false) {
+  const owner = await t.signIn(name);
+  await make.verify(owner);
+  const { id } = (await owner.post(`/properties/${propertyId}/claim`)).body;
+  const paper = await make.paper(owner, id);
+  const [reviewer] = await make.reviewers();
+  const { items } = (await reviewer.get("/staff/queues/authority?limit=200")).body;
+  expect(items.some((item: { id: string }) => item.id === paper.id)).toBe(true);
+  const decision = { result: "passed", reason: "Deed read", joint };
+  expect((await reviewer.post(`/staff/authority/${paper.id}/decision`, decision)).status).toBe(200);
+  return { owner, id };
+}
+const others = async (who: Client, propertyId: string) =>
+  (await who.get(`/properties/${propertyId}/other-offers`)).body as { proven: boolean; items: { id: string }[] };
+
+test("an owner who lists nothing proves the property, and takes others down by their role", async () => {
+  const broker = await t.signIn("Broker of a silent owner");
+  const { offerId, propertyId } = await make.live(broker, { role: "broker" });
+  const agent = await t.signIn("Agent with a power");
+  const second = await make.live(agent, { role: "representative", propertyId });
+  const builder = await t.signIn("Builder with a contract");
+  const third = await make.live(builder, { role: "builder", propertyId });
+  // The owner behind the broker of this test would be a rival.
+  await sql("update authority set revoked_at = now() where offer_id = $1 and kind = 'title'", [offerId]);
+
+  const stranger = await t.signIn("Says it is theirs");
+  const empty = (await stranger.post(`/properties/${propertyId}/claim`)).body;
+  expect((await stranger.post(`/properties/${propertyId}/claim`)).body).toMatchObject({
+    code: "ALREADY_LISTED",
+    offerId: empty.id,
+  });
+  expect(await others(stranger, propertyId)).toEqual({ proven: false, items: [] });
+  expect((await stranger.post(`/offers/${empty.id}/submit`)).body.code).toBe("WRONG_STEP");
+  expect((await stranger.post(`/offers/${empty.id}/close`, { reason: "sold" })).body.code).toBe("WRONG_STEP");
+
+  const { owner, id } = await claims("Silent owner", propertyId);
+  expect(await make.statusOf(id)).toBe("draft");
+  const takeDown = (who: Client, offer: string) =>
+    who.post(`/properties/${propertyId}/other-offers/${offer}/take-down`);
+  expect((await others(owner, propertyId)).items).toHaveLength(3);
+  expect((await takeDown(stranger, second.offerId)).status).toBe(404);
+  expect((await takeDown(owner, third.offerId)).body).toEqual({ result: "asked" });
+  expect(await make.statusOf(third.offerId)).toBe("live");
+  expect((await takeDown(owner, second.offerId)).body).toEqual({ result: "hidden" });
+  expect((await agent.get(`/offers/${second.offerId}`)).body).toMatchObject({
+    status: "paused",
+    closedReason: "staff:owner_objects",
+  });
+  expect((await agent.post(`/offers/${second.offerId}/confirm-availability`)).body.code).toBe("WRONG_STEP");
+  const asked = await sql("select count(*)::int as cases from complaint where raised_by = $1", [owner.id]);
+  expect(asked.rows[0].cases).toBe(2);
+  expect((await takeDown(owner, offerId)).body).toEqual({ result: "taken_down" });
+  expect(await make.statusOf(offerId)).toBe("checking");
+
+  expect((await owner.post(`/offers/${id}/close`, { reason: "sold" })).body.closed).toContain(id);
+  expect(await make.statusOf(third.offerId)).toBe("closed");
+});
+
+test("two claims that do not fit together freeze the property, and one paper with both names does not", async () => {
+  const frozen = async (id: string) =>
+    (await sql("select status::text from property where id = $1", [id])).rows[0].status === "frozen";
+  for (const joint of [true, false]) {
+    const seller = await t.signIn("Agent of two owners");
+    const { propertyId } = await make.live(seller, { role: "representative" });
+    await claims("First claim", propertyId, joint);
+    const { owner, id } = await claims("Second claim", propertyId, joint);
+    expect(await frozen(propertyId)).toBe(!joint);
+    // Listing it is one step from here, with the paper that was read.
+    if (joint) {
+      expect((await owner.post(`/offers/${id}/list`)).status).toBe(200);
+      expect((await owner.get(`/offers/${id}`)).body).toMatchObject({ claim: false, status: "draft" });
+      expect((await owner.post(`/offers/${id}/list`)).body.code).toBe("WRONG_STEP");
+    }
+  }
+});
+
+test("only a broker asks for brokerage, and must say how much before the offer is sent in", async () => {
+  const [owner, broker] = [await t.signIn("Asks for brokerage"), await t.signIn("States no brokerage")];
+  const listing = async (sellerRole: string, brokeragePaise?: number) => ({
+    publicPlace: "1",
+    intent: "sale",
+    sellerRole,
+    property: await make.home(),
+    terms: { ...make.SALE, brokeragePaise },
+  });
+  const refused = await owner.post("/offers", await listing("owner", 100));
+  expect(refused.body.problems["terms.brokeragePaise"].code).toBe("only_brokers");
+  const own = (await owner.post("/offers", await listing("owner"))).body;
+  expect((await owner.get(`/offers/${own.id}`)).body.brokeragePaise).toBe(0);
+  const edit = await owner.patch(`/offers/${own.id}`, { brokeragePaise: 100 }, await make.version(own.id));
+  expect(edit.body.problems.brokeragePaise.code).toBe("only_brokers");
+
+  const made = (await broker.post("/offers", await listing("broker"))).body;
+  expect((await broker.get(`/offers/${made.id}`)).body.missing).toContain("brokerage");
+  await broker.patch(`/offers/${made.id}`, { brokeragePaise: 45_000_00 }, await make.version(made.id));
+  expect((await broker.get(`/offers/${made.id}`)).body.missing).not.toContain("brokerage");
 });
 
 test("a request ends after 30 days, and no row then needs its hash", async () => {

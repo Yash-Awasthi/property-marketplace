@@ -131,7 +131,6 @@ async function sendHouse(browser: Browser) {
   await page.waitForURL(/\/en\/account\/offers\/[0-9a-f-]{36}$/);
 
   await page.getByLabel("Price", { exact: true }).fill("45 lakh");
-  await page.getByLabel("Brokerage the buyer pays").fill("0");
   await page.getByLabel("Description").fill("Three rooms, a small garden and a covered parking place.");
   await page.getByText("No", { exact: true }).click();
   await page.getByRole("button", { name: "Save", exact: true }).click();

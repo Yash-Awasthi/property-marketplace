@@ -217,8 +217,8 @@ export function PropertyView({ property, lang, history = null, distances = null,
                 <h2>{t("Sellers of this property", "इस संपत्ति के विक्रेता")}</h2>
                 <p className={ui.lead}>
                   {t(
-                    "Ordered by checks passed, then by the latest confirmation. Nobody can pay to be higher. Only the seller you choose gets your message.",
-                    "क्रम: जितनी जाँचें सही, फिर सबसे नई पुष्टि। पैसे देकर कोई ऊपर नहीं आ सकता। आपका संदेश केवल चुने हुए विक्रेता को जाता है।",
+                    "An owner whose papers we checked comes first, then more checks passed, then the latest confirmation. Nobody can pay to be higher. Only the seller you choose gets your message.",
+                    "क्रम: पहले वह मालिक जिसके कागज़ हमने जाँचे, फिर जितनी जाँचें सही, फिर सबसे नई पुष्टि। पैसे देकर कोई ऊपर नहीं आ सकता। आपका संदेश केवल चुने हुए विक्रेता को जाता है।",
                   )}
                 </p>
                 {property.frozen && (
@@ -248,6 +248,16 @@ export function PropertyView({ property, lang, history = null, distances = null,
                     />
                   ))}
                 </ul>
+                {!preview && !sellers.some((seller) => seller.proven) && (
+                  <p>
+                    <a href={`/${lang}/account/claim/${property.id}`} rel="nofollow">
+                      {t(
+                        "Is this your property? Decide who may offer it.",
+                        "क्या यह आपकी संपत्ति है? तय करें कि इसे कौन दिखा सकता है।",
+                      )}
+                    </a>
+                  </p>
+                )}
               </section>
 
               <Facts property={property} lang={lang} />

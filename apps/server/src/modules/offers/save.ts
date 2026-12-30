@@ -8,7 +8,7 @@ import { officeFor } from "../../office.ts";
 import { refuseOrdered } from "../../removal-orders.ts";
 import { settings } from "../../settings.ts";
 import { visibility } from "../../visibility.ts";
-import { OPEN, type terms } from "./shared.ts";
+import { brokerageOf, OPEN, type terms } from "./shared.ts";
 
 export const SELLER_ROLES = ["owner", "representative", "broker", "builder"] as const;
 export const INTENTS = ["sale", "rent"] as const;
@@ -54,6 +54,7 @@ export interface Listing {
 /** Saves the draft, on the property its facts describe or on the one that was chosen. */
 export async function saveOffer(trx: Trx, person: Person, yes: ReturnType<typeof agreed>, listing: Listing) {
   const { property, intent, sellerRole, different } = listing;
+  const given = brokerageOf(sellerRole, listing.terms, "terms.brokeragePaise");
   let target = { propertyId: listing.propertyId!, joined: true };
   if (property) target = await joinOrCreate(trx, person, property, different);
   else if (!(await mayJoin(trx, person, listing.propertyId!))) throw new AppError("NOT_FOUND");
@@ -80,7 +81,7 @@ export async function saveOffer(trx: Trx, person: Person, yes: ReturnType<typeof
   const { id } = await trx
     .insertInto("offer")
     .values({
-      ...listing.terms,
+      ...given,
       ...yes,
       propertyId: target.propertyId,
       sellerId: person.id,
