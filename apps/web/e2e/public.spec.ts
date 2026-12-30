@@ -21,6 +21,7 @@ const PATHS = [
   "/listing-prices",
   "/feedback",
   "/services",
+  "/places",
   "/report",
   "/sign-in",
   "/list",

@@ -161,6 +161,11 @@ test("the places around a city are part of it only when asked for", async () => 
   expect(change.status).toBe(200);
   expect((await t.client().get(`/localities/${rows[0].id}`)).body.around).toMatchObject([{ nameEn: "Raipur" }]);
   const { body } = await t.client().get("/cities");
+  const steps = (await t.client().get(`/place-steps?in=${rows[0].id}`)).body;
+  expect(steps.above.at(-1)).toMatchObject({ id: rows[0].id, kind: "city" });
+  for (const place of steps.items) expect(place.kind).toBe("locality");
+  expect((await t.client().get("/place-steps")).body.above).toEqual([]);
+  expect((await t.client().get("/place-steps?in=00000000-0000-4000-8000-000000000000")).status).toBe(404);
   expect(body.items[0].nameEn).toBe("Raipur");
 });
 

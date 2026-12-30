@@ -2,14 +2,24 @@ import type { Copy } from "@/lib/copy";
 import { pick } from "@/lib/pick";
 import { type Language, SITE_NAME } from "@/lib/site";
 import styles from "./chrome.module.css";
-import { menusOf } from "./menus";
+import { type Budgets, menusOf } from "./menus";
 import ui from "./ui.module.css";
 
 /** Plain HTML. src/page.ts puts the account and the other language right in the browser. */
-export function Header({ copy, lang, path = "" }: { copy: Copy; lang: Language; path?: string }) {
+export function Header({
+  copy,
+  lang,
+  path = "",
+  usual,
+}: {
+  copy: Copy;
+  lang: Language;
+  path?: string;
+  usual?: Budgets | undefined;
+}) {
   const other = lang === "en" ? "hi" : "en";
   const t = pick(lang);
-  const menus = menusOf(lang);
+  const menus = menusOf(lang, usual);
   /** One open group closes the others that have the same name. */
   const groups = (name: string, style: string | undefined) =>
     menus.map((menu) => (

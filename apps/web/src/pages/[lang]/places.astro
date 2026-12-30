@@ -1,0 +1,16 @@
+---
+import { about, PlacesView, type Steps } from "@/app/[lang]/places/view";
+import { missing, reader } from "@/lib/server-api";
+import { isLanguage } from "@/lib/site";
+import Layout from "~/Layout.astro";
+
+const { lang = "" } = Astro.params;
+if (!isLanguage(lang)) return new Response(null, { status: 404 });
+const asked = Astro.url.searchParams.get("in");
+const inside = asked ? `?in=${encodeURIComponent(asked)}` : "";
+const steps = await reader(Astro, lang)<Steps>(`/place-steps${inside}`).catch(missing);
+if (!steps) return new Response(null, { status: 404 });
+---
+<Layout lang={lang} path={`/places${Astro.url.search}`} about={about(lang, !Astro.url.search)}>
+  <PlacesView lang={lang} steps={steps} rent={Astro.url.searchParams.get("intent") === "rent"} />
+</Layout>

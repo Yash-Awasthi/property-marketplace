@@ -245,12 +245,18 @@ async function authority(trx: Trx, offer: Loaded): Promise<Outcome> {
   const needed: Record<string, string[]> = {
     owner: ["title"],
     representative: offer.type === "pg" ? ["lease"] : ["power_of_attorney", "title"],
-    broker: ["owner_consent"],
+    broker: ["owner_consent", "signed_consent"],
     builder: [offer.type === "project" ? "rera_project" : "title"],
   };
   const kinds = needed[offer.sellerRole]!;
   if (rows.length && !rows.some((row) => kinds.includes(row.kind))) return waiting("wrong_paper");
-  const outcome = allOf(kinds.map(of));
+  if (offer.sellerRole === "broker") {
+    // One yes is enough. For a signed one the reviewer saw who the owner is.
+    const signed = of("signed_consent");
+    const asked = rows.some((row) => row.kind === "owner_consent");
+    if (signed.result === "passed" || (!asked && rows.length)) return signed;
+  }
+  const outcome = allOf((offer.sellerRole === "broker" ? ["owner_consent"] : kinds).map(of));
   if (offer.sellerRole !== "broker" || outcome.result !== "passed") return outcome;
 
   // A yes is worth something only from a person who proved to be the owner.

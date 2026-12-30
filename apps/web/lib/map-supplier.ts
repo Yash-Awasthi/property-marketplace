@@ -1,6 +1,6 @@
 /**
- * The only file that speaks to the map supplier. A second supplier (Google)
- * is one more function with the shape of MapSupplier.
+ * The only file that speaks to the map suppliers. Each is one function with
+ * the shape of MapSupplier.
  */
 
 export type Spot = [longitude: number, latitude: number];
@@ -35,7 +35,7 @@ export type MapSupplier = () => Promise<(box: HTMLElement, options: MapOptions) 
 export function mapSupplier(): MapSupplier | null {
   const name = process.env.MAP_SUPPLIER;
   const key = process.env.MAP_KEY;
-  if (name && key) return name === "mappls" ? mappls(key) : null;
+  if (name && key) return name === "mappls" ? mappls(key) : name === "google" ? google(key) : null;
   return location.hostname === "localhost" ? standIn : null;
 }
 
@@ -67,10 +67,11 @@ interface Mappls {
   remove: (options: { map: MapplsMap; layer: unknown }) => void;
 }
 
-let loading: Promise<Mappls> | undefined;
+let loading: Promise<unknown> | undefined;
 
-function load(src: string): Promise<Mappls> {
-  loading ??= new Promise<Mappls>((done, fail) => {
+/** Runs the supplier's script once. `found` gives what it left in the window. With `called` the script calls that name when it is ready. */
+function load<T>(src: string, found: () => T | undefined, called?: string): Promise<T> {
+  loading ??= new Promise<T>((done, fail) => {
     const script = document.createElement("script");
     const stop = () => {
       script.remove();
@@ -79,21 +80,26 @@ function load(src: string): Promise<Mappls> {
     };
     script.src = src;
     script.onerror = stop;
-    script.onload = () => {
-      const { mappls } = window as unknown as { mappls?: Mappls };
-      if (mappls) done(mappls);
+    const start = () => {
+      const sdk = found();
+      if (sdk) done(sdk);
       else stop();
     };
+    if (called) Object.assign(window, { [called]: start });
+    else script.onload = start;
     document.head.append(script);
   });
-  return loading;
+  return loading as Promise<T>;
 }
 
 const point = ([lng, lat]: Spot) => ({ lat, lng });
 
 function mappls(key: string): MapSupplier {
   return async () => {
-    const sdk = await load(`https://sdk.mappls.com/map/sdk/web?v=3.0&access_token=${encodeURIComponent(key)}`);
+    const sdk = await load(
+      `https://sdk.mappls.com/map/sdk/web?v=3.0&access_token=${encodeURIComponent(key)}`,
+      () => (window as unknown as { mappls?: Mappls }).mappls,
+    );
     return (box, options) => {
       const map = new sdk.Map(box, {
         center: point(options.center),
@@ -147,6 +153,138 @@ function mappls(key: string): MapSupplier {
               : new sdk.Polyline({ ...look, path: ring.map(point) });
         },
         remove: () => map.remove?.(),
+      };
+    };
+  };
+}
+
+// Google Maps JavaScript API, written from its public documentation and not yet tried with a key.
+
+type GooglePoint = { lat: () => number; lng: () => number };
+interface GoogleMap {
+  addListener: (name: string, run: (event?: { latLng?: GooglePoint }) => void) => void;
+  getCenter: () => GooglePoint;
+  getZoom: () => number;
+  getBounds: () => { getSouthWest: () => GooglePoint; getNorthEast: () => GooglePoint };
+  setOptions: (options: object) => void;
+}
+interface GoogleLayer {
+  setMap: (map: GoogleMap | null) => void;
+}
+interface Google {
+  Map: new (box: HTMLElement, options: object) => GoogleMap;
+  LatLng: new (at: { lat: number; lng: number }) => GooglePoint;
+  Polygon: new (options: object) => GoogleLayer;
+  Polyline: new (options: object) => GoogleLayer;
+  OverlayView: new () => GoogleLayer & {
+    getPanes: () => { overlayMouseTarget: HTMLElement };
+    getProjection: () => { fromLatLngToDivPixel: (at: GooglePoint) => { x: number; y: number } };
+  };
+  event: { clearInstanceListeners: (map: GoogleMap) => void };
+}
+
+/** Our own element on the map. Google's own marker for that needs a style made in its console. */
+function overlay(sdk: Google, at: GooglePoint, element: HTMLElement): GoogleLayer {
+  return new (class extends sdk.OverlayView {
+    onAdd() {
+      element.style.position = "absolute";
+      element.style.transform = "translate(-50%, -100%)";
+      this.getPanes().overlayMouseTarget.append(element);
+    }
+    draw() {
+      const { x, y } = this.getProjection().fromLatLngToDivPixel(at);
+      element.style.left = `${x}px`;
+      element.style.top = `${y}px`;
+    }
+    onRemove() {
+      element.remove();
+    }
+  })();
+}
+
+function google(key: string): MapSupplier {
+  return async () => {
+    // The region decides which border is drawn.
+    const query = new URLSearchParams({
+      key,
+      v: "quarterly",
+      loading: "async",
+      region: "IN",
+      language: document.documentElement.lang,
+      auth_referrer_policy: "origin",
+      callback: "mapLoaded",
+    });
+    const sdk = await load(
+      `https://maps.googleapis.com/maps/api/js?${query}`,
+      () => (window as unknown as { google?: { maps: Google } }).google?.maps,
+      "mapLoaded",
+    );
+    return (box, options) => {
+      const map = new sdk.Map(box, {
+        center: point(options.center),
+        zoom: options.zoom,
+        minZoom: options.minZoom,
+        maxZoom: options.maxZoom,
+        gestureHandling: options.cooperative ? "cooperative" : "greedy",
+        disableDefaultUI: true,
+        keyboardShortcuts: false,
+        clickableIcons: false,
+      });
+      let pins: GoogleLayer[] = [];
+      let drawn: GoogleLayer | undefined;
+      let started = false;
+      // "idle" follows every movement, also ours and a box that changed its size.
+      let ours = false;
+      let last = options.center;
+      const center = (): Spot => [map.getCenter().lng(), map.getCenter().lat()];
+      map.addListener("idle", () => {
+        const now = center();
+        const byPerson = started && !ours && (now[0] !== last[0] || now[1] !== last[1]);
+        ours = false;
+        last = now;
+        if (started) return options.moved(byPerson);
+        started = true;
+        options.ready();
+      });
+      map.addListener("click", (event) => {
+        if (event?.latLng) options.clicked([event.latLng.lng(), event.latLng.lat()]);
+      });
+      const clear = () => {
+        for (const pin of pins) pin.setMap(null);
+      };
+      return {
+        view: () => {
+          const [southWest, northEast] = [map.getBounds().getSouthWest(), map.getBounds().getNorthEast()];
+          return {
+            center: center(),
+            zoom: map.getZoom(),
+            bounds: [southWest.lng(), southWest.lat(), northEast.lng(), northEast.lat()],
+          };
+        },
+        move: (to, zoom) => {
+          ours = true;
+          map.setOptions({ center: point(to), zoom });
+        },
+        pins: (list) => {
+          clear();
+          pins = list.map((pin) => overlay(sdk, new sdk.LatLng(point(pin.at)), pin.element));
+          for (const pin of pins) pin.setMap(map);
+        },
+        shape: (ring) => {
+          drawn?.setMap(null);
+          drawn = undefined;
+          if (ring.length < 2) return;
+          // The next corner may lie inside what is drawn, so the press must reach the map.
+          const look = { map, strokeColor: "#083f3b", strokeWeight: 3, clickable: false };
+          drawn =
+            ring.length > 2
+              ? new sdk.Polygon({ ...look, paths: ring.map(point), fillColor: "#f2bb30", fillOpacity: 0.35 })
+              : new sdk.Polyline({ ...look, path: ring.map(point) });
+        },
+        remove: () => {
+          clear();
+          sdk.event.clearInstanceListeners(map);
+        },
       };
     };
   };

@@ -1,5 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
+import { budgets } from "../clock/budgets.ts";
 import { type Db, type RawBuilder, sql } from "../db.ts";
 import { districtHi } from "../districts.ts";
 import { AppError } from "../errors.ts";
@@ -33,6 +34,8 @@ async function countIn(db: Db, id: string): Promise<Record<string, number>> {
 }
 
 const PLACE = ["id", "kind", "parentId", "nameEn", "nameHi", "district", "tehsil", "stateCode"] as const;
+
+type Step = { id: string; kind: string; nameEn: string; nameHi: string | null };
 
 type Row = { id: string; stateCode: string; district: string; nameEn: string };
 interface City {
@@ -156,6 +159,32 @@ export async function places(app: FastifyInstance) {
       from locality l where l.kind = 'city' order by properties desc, name_en limit 100`.execute(db);
     reply.header("cache-control", "public, max-age=300");
     return { items: rows };
+  });
+
+  /** Usual prices of each city in rupees, for the links of the menu. */
+  app.get("/budgets", async (_request, reply) => {
+    reply.header("cache-control", "public, max-age=3600");
+    return { cities: await budgets(db) };
+  });
+
+  /** One step down from a place, or the top: states, or what lies in no other place. */
+  app.get("/place-steps", async (request, reply) => {
+    const { in: inside } = z.object({ in: z.uuid().optional() }).parse(request.query);
+    const { rows: above } = await sql<Step & { depth: number }>`
+      with recursive up as (
+        select id, parent_id, kind, name_en, name_hi, 0 as depth from locality where id = ${inside ?? null}::uuid and merged_into is null
+        union all select l.id, l.parent_id, l.kind, l.name_en, l.name_hi, up.depth + 1 from locality l join up on l.id = up.parent_id
+          where up.depth < 6)
+      select id, kind, name_en, name_hi, depth from up order by depth desc`.execute(db);
+    if (inside && !above.length) throw new AppError("NOT_FOUND");
+    // A state or district would count most of the table, and says little.
+    const { rows } = await sql<Step & { properties: number | null }>`
+      select l.id, l.kind, l.name_en, l.name_hi, case when l.kind in ('city', 'locality') then
+        (select count(*)::int from search_row s where s.places && array[l.id]) end as properties
+      from locality l where l.parent_id is not distinct from ${inside ?? null}::uuid and l.merged_into is null
+      order by l.name_en, l.id limit 2000`.execute(db);
+    reply.header("cache-control", "public, max-age=300");
+    return { above: above.map(({ depth: _depth, ...place }) => place), items: rows };
   });
 
   /** What others in this city called their colony, society or sector. */

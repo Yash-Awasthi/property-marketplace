@@ -59,6 +59,10 @@ export const FIELD_TEXTS = {
   boundary_pin: ["The pin must be inside the boundary", "निशान सीमा के अंदर होना चाहिए"],
   outside_india: ["This place is outside India", "यह जगह भारत से बाहर है"],
   only_brokers: ["Only a broker can ask for brokerage", "ब्रोकरेज केवल ब्रोकर माँग सकता है"],
+  outside_signed: [
+    "This is more than a tenth away from the price the owner signed for. Send a new letter first",
+    "यह उस कीमत से दसवें हिस्से से ज़्यादा अलग है जिस पर मालिक ने दस्तख़त किए। पहले नया पत्र भेजें",
+  ],
   range_without_price: [
     "The broker’s price must lie between the lowest and the highest",
     "ब्रोकर की कीमत सबसे कम और सबसे ज़्यादा के बीच होनी चाहिए",

@@ -19,11 +19,11 @@ import { checkedOwner } from "./claims.ts";
 import { setPrice } from "./lifecycle.ts";
 import { OPEN, ownOffer, paise } from "./shared.ts";
 
-type Kind = "title" | "owner_consent" | "power_of_attorney" | "rera_project" | "lease";
+type Kind = "title" | "owner_consent" | "signed_consent" | "power_of_attorney" | "rera_project" | "lease";
 type Role = "owner" | "representative" | "broker" | "builder";
 
 /** What an owner agrees to: the range that they give, or a tenth around the price. It always holds the price itself. */
-function rangeFor(price: number | null, lowest?: number, highest?: number) {
+export function rangeFor(price: number | null, lowest?: number, highest?: number) {
   const share = settings.consent.percent / 100;
   const low = lowest ?? Math.max(1, Math.floor((price ?? 0) * (1 - share)));
   const high = highest ?? Math.ceil((price ?? 0) * (1 + share));
@@ -42,7 +42,7 @@ export const allowedPapers = (role: Role, type: string): Kind[] =>
   ({
     owner: ["title"],
     representative: type === "pg" ? ["lease"] : ["power_of_attorney", "title"],
-    broker: ["owner_consent"],
+    broker: ["owner_consent", "signed_consent"],
     builder: [type === "project" ? "rera_project" : "title"],
   })[role] as Kind[];
 
@@ -140,7 +140,7 @@ export async function authority(app: FastifyInstance) {
     const body = z
       .discriminatedUnion("kind", [
         z.object({
-          kind: z.enum(["title", "power_of_attorney", "rera_project", "lease"]),
+          kind: z.enum(["title", "power_of_attorney", "rera_project", "lease", "signed_consent"]),
           documentId: z.uuid(),
           reference: z.string().trim().min(1).max(60).optional(),
           /** The seller owns it together with somebody. A reviewer compares the names on the paper. */
@@ -219,6 +219,8 @@ export async function authority(app: FastifyInstance) {
           .executeTakeFirst();
         if (!document) throw new AppError("NOT_FOUND");
         documentId = document.id;
+        if (body.kind === "signed_consent" && offer.pricePaise === null)
+          throw new AppError("PRICE_NEEDED", { extra: { missing: ["price"] } });
         if (body.kind === "rera_project") reference = await projectNumber(trx, offer, body.reference);
       }
       const row = await trx

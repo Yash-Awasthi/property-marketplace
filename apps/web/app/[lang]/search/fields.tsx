@@ -53,7 +53,7 @@ const options = (list: [string, string][], current: string | undefined) =>
     ),
   );
 
-export function Words({ shown: { lang, chosen, faults, cities, city, nearMe, askNearMe } }: Props) {
+export function Words({ shown: { lang, chosen, faults, cities, city, nearMe, askNearMe, rent } }: Props) {
   const t = pick(lang);
   const cityName = city ? (lang === "hi" && city.nameHi) || city.nameEn : "";
   return (
@@ -95,6 +95,7 @@ export function Words({ shown: { lang, chosen, faults, cities, city, nearMe, ask
         <a href={nearMe} className={`${ui.button} ${ui.quiet}`} data-near-me={askNearMe ? "now" : ""}>
           {t("Near me", "मेरे पास")}
         </a>
+        <a href={`/${lang}/places${rent ? "?intent=rent" : ""}`}>{t("Choose from a list", "सूची से चुनें")}</a>
       </div>
       <p role="status" className={ui.fault} data-near-me-fault="" hidden>
         {t(

@@ -182,7 +182,7 @@ async function endRights(trx: Trx, propertyId: string) {
     .updateTable("authority")
     .set({ result: "expired", note: "property_sold", soldAt: now })
     .where("offerId", "in", (eb) => eb.selectFrom("offer").where("propertyId", "=", propertyId).select("offer.id"))
-    .where("kind", "in", ["title", "owner_consent", "power_of_attorney"])
+    .where("kind", "in", ["title", "owner_consent", "signed_consent", "power_of_attorney"])
     .where("result", "=", "passed")
     .where("revokedAt", "is", null)
     .execute();
@@ -203,7 +203,7 @@ export async function askAgain(trx: Trx, offerId: string) {
       .updateTable("authority")
       .set({ result: "pending", note: "sale_undone", soldAt: null, checkedAt: null, checkedBy: null })
       .where("offerId", "=", offerId)
-      .where("kind", "in", ["title", "power_of_attorney"])
+      .where("kind", "in", ["title", "signed_consent", "power_of_attorney"])
       .where("grantedBy", "is", null)
       .where("revokedAt", "is", null)
       .where("soldAt", ">", sql<Date>`now() - make_interval(days => ${settings.saleUndoDays})`)

@@ -106,6 +106,7 @@ export const checkName = label({
   business: ["Business registration", "कारोबार का पंजीकरण"],
   title: ["Ownership papers", "मालिकाना कागज़"],
   owner_consent: ["Owner’s consent", "मालिक की सहमति"],
+  signed_consent: ["Letter signed by the owner", "मालिक के दस्तख़त वाला पत्र"],
   power_of_attorney: ["Power of attorney", "मुख्तारनामा"],
   lease: ["Lease that allows it", "इसकी अनुमति वाला पट्टा"],
 });
@@ -118,6 +119,10 @@ export const checkLimit = label({
   business: ["Does not prove the quality of their work.", "इससे काम की गुणवत्ता साबित नहीं होती।"],
   title: ["Does not prove that nobody else has a claim.", "इससे यह साबित नहीं होता कि किसी और का दावा नहीं है।"],
   owner_consent: ["The owner can withdraw it at any time.", "मालिक इसे कभी भी वापस ले सकता है।"],
+  signed_consent: [
+    "Our staff read the letter and did not speak with the owner. Meet the owner before you pay.",
+    "हमारे कर्मचारियों ने पत्र पढ़ा है, मालिक से बात नहीं की। पैसे देने से पहले मालिक से मिलें।",
+  ],
   power_of_attorney: ["Ask to see the original before you pay.", "पैसे देने से पहले मूल कागज़ देखें।"],
   lease: ["Does not prove that the rent to the owner is paid.", "इससे मालिक को किराया मिलना साबित नहीं होता।"],
   live_video: ["Does not prove the legal boundary.", "इससे कानूनी सीमा साबित नहीं होती।"],

@@ -63,7 +63,7 @@ const schema = z.object({
   /** Lets anyone read the last code sent to a number. */
   DEV_INBOX: z.enum(["on", "off"]).default("off"),
   /** The paid map and our key for it. */
-  MAP_SUPPLIER: z.enum(["mappls"]).optional(),
+  MAP_SUPPLIER: z.enum(["mappls", "google"]).optional(),
   MAP_KEY: z.string().optional(),
   /** Browser notices are free, but need a pair of keys made once: pnpm --filter server manage keys */
   PUSH_PUBLIC_KEY: z.string().optional(),
