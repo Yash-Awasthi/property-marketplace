@@ -89,15 +89,16 @@ export const DOWNLOAD: Record<keyof DB, Part> = {
   ),
   business: give(
     "business",
-    "r.name, r.category, r.about, r.website, r.phone, r.latitude, r.longitude, r.state, r.reason, r.created_at, r.updated_at",
+    "r.id, r.name, r.category, r.about, r.website, r.phone, r.latitude, r.longitude, r.state, r.reason, r.created_at, r.updated_at",
     account,
   ),
   campaign: give(
     "campaigns",
-    "r.id, r.offer_id, r.area, r.budget_paise, r.spent_paise, r.status, r.starts_at, r.ends_at",
+    `r.id, r.offer_id, r.business_id, r.headline, r.body, r.opens, r.picture, r.area, r.budget_paise, r.daily_paise,
+     r.spent_paise, r.status, r.starts_at, r.ends_at`,
     account,
   ),
-  campaignDay: give("campaignDays", "r.campaign_id, r.day, r.views, r.contacts, r.spent_paise", myCampaigns),
+  campaignDay: give("campaignDays", "r.campaign_id, r.day, r.views, r.clicks, r.contacts, r.spent_paise", myCampaigns),
   campaignView: left(
     "Coded marks for counting the views of adverts once. They are deleted after two days.",
     "विज्ञापन के व्यू एक बार गिनने के कोड वाले निशान। ये दो दिन बाद मिट जाते हैं।",

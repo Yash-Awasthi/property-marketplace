@@ -99,6 +99,19 @@ test("a reported business goes to an admin until somebody decides", async () => 
   await stop(id);
 });
 
+test("the adverts of a restricted account rest until the restriction is lifted", async () => {
+  const { owner, id } = await running("Restricted Painter");
+  const mine = async () => (await shown()).some((one: { id: string }) => one.id === id);
+  expect(await mine()).toBe(true);
+  for (const status of ["restricted", "suspended"]) {
+    await rows("update account set status = $2::account_status where id = $1", [owner.id, status]);
+    expect(await mine()).toBe(false);
+  }
+  await rows("update account set status = 'active' where id = $1", [owner.id]);
+  expect(await mine()).toBe(true);
+  await stop(id);
+});
+
 /** A moving test picture of so many seconds. */
 async function clip(seconds: number): Promise<Buffer> {
   const folder = await mkdtemp(join(tmpdir(), "advert-clip-"));

@@ -83,7 +83,8 @@ export const sellersOf = bySystem(async (db: Db, propertyId: string) => {
       )`.as("siteVisit"),
       sql<{ kind: string; result: string }[]>`(
         select coalesce(json_agg(json_build_object('kind', d.kind, 'result', d.result)), '[]')
-        from (select distinct on (kind) kind, result from offer_paper where offer_id = ${eb.ref("offer.id")} order by kind, created_at desc) d
+        from (select distinct on (kind) kind, result from offer_paper where offer_id = ${eb.ref("offer.id")} and kind <> 'deal'
+          order by kind, created_at desc) d
       )`.as("papers"),
       sql<{ average: number; count: number }>`(
         select json_build_object('average', round(avg(rating), 1), 'count', count(*))

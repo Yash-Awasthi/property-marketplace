@@ -88,7 +88,6 @@ export const settings = {
   checkReminderDays: 30,
   pauseAfterAskHours: 48,
   ownerRequests: { perDay: 3, endDays: 30 },
-  /** One in `sample` listings of verified sellers is looked at when it is live already. */
   /**
    * Capture on the spot: how long a link works, how near the pin, how many photos, for how long the files stay after
    * they were sent, and after how many approved listings one in `sample` is asked for.
@@ -104,6 +103,7 @@ export const settings = {
     sample: 20,
     linksPerDay: 10,
   },
+  /** One in `sample` listings of verified sellers is looked at when it is live already. */
   approval: { pricePercent: 20, newContactDays: 14, sample: 20 },
   /** When both sides of a visit are asked whether a deal was made. */
   dealAskDays: 14,

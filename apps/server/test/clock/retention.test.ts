@@ -180,6 +180,35 @@ test.each(EDGES)("%s goes after %s, not a day before, and not while it is held",
   }
 });
 
+test("a held chat message goes after ninety days, but not while an order or an open report needs its chat", async () => {
+  const [free, ordered, reported] = [
+    await t.signIn("Held Free"),
+    await t.signIn("Held Ordered"),
+    await t.signIn("Held Reported"),
+  ];
+  const keys = new Map<string, string>();
+  for (const who of [free, ordered, reported]) {
+    const chat = await startChat(who);
+    const id = crypto.randomUUID();
+    await who.post(`/conversations/${chat}/messages`, { id, body: "Call 98765 43210" });
+    keys.set(who.id, id);
+    if (who === reported) {
+      await t.owner.query(
+        `insert into complaint (category, subject_type, description, conversation_id, acknowledge_by, resolve_by)
+         values ('fraud', 'message', 'Still open', $1, now(), now())`,
+        [chat],
+      );
+    }
+  }
+  await hold(ordered.id);
+  await t.owner.query("update held_message set created_at = now() - interval '91 days' where id = any($1)", [
+    [...keys.values()],
+  ]);
+  await deleteOldData(make.worker);
+  const left = await t.owner.query("select id from held_message where id = any($1)", [[...keys.values()]]);
+  expect(left.rows.map((row) => row.id).sort()).toEqual([keys.get(ordered.id), keys.get(reported.id)].sort());
+});
+
 test("clearing one month of the security log leaves the rows of other months and of held accounts", async () => {
   const [person, held] = [await t.signIn("Logged person"), await t.signIn("Logged and held")];
   await hold(held.id);

@@ -29,10 +29,7 @@ export async function loseTrust(
   await asSystem(() =>
     sql`update offer_check c set reason = 'trust_lost', updated_at = now() from offer o
       where o.id = c.offer_id and c.kind = 'approval' and c.reason in ('verified_seller', 'sampled') and o.status = 'live'
-        and o.seller_id in (select ${complaint.subjectId}::uuid union select seller_id from offer where id = ${complaint.subjectId}
-          union select f.seller_id from media m join offer f on f.id = m.offer_id where m.id = ${complaint.subjectId})`.execute(
-      trx,
-    ),
+        and o.seller_id = (select person_behind(${complaint.subjectId}::uuid))`.execute(trx),
   );
 }
 

@@ -70,28 +70,33 @@ export async function sendMessage(db: Db, person: Person, conversationId: string
       if (reason) return hold(trx, person, conversationId, message, reason);
     }
     const saved = await saveMessage(trx, person, conversationId, message);
-    if (verdict === "unsure") {
-      await trx
-        .insertInto("heldMessage")
-        .values({
-          id: message.id,
-          conversationId,
-          senderId: person.id,
-          body: message.body,
-          reason: "unsure",
-          state: "sample",
-        })
-        .onConflict((conflict) => conflict.doNothing())
-        .execute();
-    }
+    if (verdict === "unsure") await sample(trx, person, conversationId, message);
     return saved;
   });
 }
 
+/** A delivered message that the model could not judge, for a person to look at. */
+export async function sample(trx: Trx, person: Person, conversationId: string, message: NewMessage) {
+  await trx
+    .insertInto("heldMessage")
+    .values({
+      id: message.id,
+      conversationId,
+      senderId: person.id,
+      body: message.body,
+      reason: "unsure",
+      state: "sample",
+    })
+    .onConflict((conflict) => conflict.doNothing())
+    .execute();
+}
+
 /** The first message opens the chat, so it is refused and not kept. The person corrects it where they typed it. */
-export function refuseHeld(body: string) {
-  const reason = switches.holdMessages ? holdReason(body) : null;
-  if (!reason) return;
+export async function refuseHeld(body: string): Promise<Verdict> {
+  if (!switches.holdMessages) return "allow";
+  const reason = holdReason(body);
+  const verdict = reason ? "hold" : await secondLook(body);
+  if (verdict !== "hold") return verdict;
   const contact = reason === "contact";
   throw new AppError("BAD_REQUEST", {
     fields: { message: contact ? "Leave out phone numbers, emails and links" : "Keep to the property shown here" },

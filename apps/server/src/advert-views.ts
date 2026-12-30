@@ -14,7 +14,8 @@ import { isRobot } from "./views.ts";
 const cost = sql`coalesce(c.view_paise, ${settings.adverts.viewPaise}::bigint)`;
 const hasRoom = sql`(c.status = 'running' and now() between c.starts_at and c.ends_at
   and c.spent_paise + greatest(${cost}, coalesce(c.click_paise, 0)) <= c.budget_paise
-  and (c.business_id is null or exists (select 1 from business b where b.id = c.business_id and b.state = 'approved'))
+  and (c.business_id is null or exists (select 1 from business b join account a on a.id = b.account_id
+    where b.id = c.business_id and b.state = 'approved' and a.status = 'active'))
   and (c.daily_paise is null or greatest(${cost}, coalesce(c.click_paise, 0)) + coalesce((select d.spent_paise from campaign_day d
     where d.campaign_id = c.id and d.day = ${today}), 0) <= c.daily_paise))`;
 

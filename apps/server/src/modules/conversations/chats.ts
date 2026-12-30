@@ -7,7 +7,7 @@ import { officeFor, sellsAs } from "../../office.ts";
 import { type Cursor, cursor, exactTime, page, search } from "../../pages.ts";
 import { saleWaits } from "../../sales.ts";
 import { settings } from "../../settings.ts";
-import { refuseHeld } from "./held.ts";
+import { refuseHeld, sample, sendMessage } from "./held.ts";
 import { chatClosedAt, messageInput, refuseBlocked, saveMessage } from "./shared.ts";
 
 interface Filters {
@@ -67,10 +67,18 @@ export function chats(app: FastifyInstance) {
   app.post("/offers/:id/conversations", async (request, reply) => {
     const { id } = idParam.parse(request.params);
     const body = z.object({ message: messageInput }).parse(request.body);
-    refuseHeld(body.message.body);
+    const { id: buyerId } = signedIn(request);
     // An existing chat takes the message too, so this counts with the others.
-    await limit(db, `message:${signedIn(request).id}`, settings.messagesPerMinute, 60);
-    const saved = await change(request, async (trx, person) => {
+    await limit(db, `message:${buyerId}`, settings.messagesPerMinute, 60);
+    const chatOf = (trx: Trx) =>
+      trx
+        .selectFrom("conversation")
+        .where("offerId", "=", id)
+        .where("buyerId", "=", buyerId)
+        .select("id")
+        .executeTakeFirst();
+    const verdict = (await asAccount(db, buyerId, chatOf)) ? null : await refuseHeld(body.message.body);
+    const { person, made, ...chat } = await change(request, async (trx, person) => {
       const offer = await trx
         .selectFrom("offer")
         .innerJoin("property", "property.id", "offer.propertyId")
@@ -83,59 +91,44 @@ export function chats(app: FastifyInstance) {
       if (offer.sellerId === person.id || (office && office === offer.organisationId))
         throw new AppError("BAD_REQUEST");
       await refuseBlocked(trx, person.id, offer.sellerId);
-      const existing = await trx
-        .selectFrom("conversation")
-        .where("offerId", "=", id)
-        .where("buyerId", "=", person.id)
-        .select("id")
-        .executeTakeFirst();
-      let conversationId = existing?.id;
-      if (!conversationId) {
-        if (offer.propertyStatus === "frozen" || (await saleWaits(trx, offer.propertyId))) throw new AppError("FROZEN");
-        await lock(trx, `starts|${person.id}`);
-        const { today, young } = await trx
-          .selectFrom("account")
-          .where("id", "=", person.id)
-          .select([
-            sql<number>`(select count(*) from conversation where buyer_id = ${person.id} and created_at > now() - interval '1 day')`.as(
-              "today",
-            ),
-            sql<boolean>`created_at > now() - make_interval(hours => ${settings.newAccountHours})`.as("young"),
-          ])
-          .executeTakeFirstOrThrow();
-        if (today >= (young ? settings.newAccountConversations : settings.conversationsPerDay)) {
-          throw new AppError("TOO_MANY", { extra: { retryAfter: 86_400 } });
-        }
-        const made = await trx
-          .insertInto("conversation")
-          .values({ offerId: id, buyerId: person.id, sellerId: offer.sellerId })
-          .onConflict((conflict) => conflict.doNothing())
-          .returning("id")
-          .executeTakeFirst();
-        conversationId =
-          made?.id ??
-          (
-            await trx
-              .selectFrom("conversation")
-              .where("offerId", "=", id)
-              .where("buyerId", "=", person.id)
-              .select("id")
-              .executeTakeFirstOrThrow()
-          ).id;
-        if (made) {
-          await trx
-            .insertInto("offerDay")
-            .values({ offerId: id, contacts: 1 })
-            .onConflict((conflict) =>
-              conflict.columns(["offerId", "day"]).doUpdateSet({ contacts: sql`offer_day.contacts + 1` }),
-            )
-            .execute();
-        }
+      const existing = await chatOf(trx);
+      if (existing) return { id: existing.id, person };
+      if (offer.propertyStatus === "frozen" || (await saleWaits(trx, offer.propertyId))) throw new AppError("FROZEN");
+      await lock(trx, `starts|${person.id}`);
+      const { today, young } = await trx
+        .selectFrom("account")
+        .where("id", "=", person.id)
+        .select([
+          sql<number>`(select count(*) from conversation where buyer_id = ${person.id} and created_at > now() - interval '1 day')`.as(
+            "today",
+          ),
+          sql<boolean>`created_at > now() - make_interval(hours => ${settings.newAccountHours})`.as("young"),
+        ])
+        .executeTakeFirstOrThrow();
+      if (today >= (young ? settings.newAccountConversations : settings.conversationsPerDay)) {
+        throw new AppError("TOO_MANY", { extra: { retryAfter: 86_400 } });
       }
-      const message = await saveMessage(trx, person, conversationId, body.message);
-      return { id: conversationId, message };
+      const made = await trx
+        .insertInto("conversation")
+        .values({ offerId: id, buyerId: person.id, sellerId: offer.sellerId })
+        .onConflict((conflict) => conflict.doNothing())
+        .returning("id")
+        .executeTakeFirst();
+      if (!made) return { id: (await chatOf(trx))!.id, person };
+      await trx
+        .insertInto("offerDay")
+        .values({ offerId: id, contacts: 1 })
+        .onConflict((conflict) =>
+          conflict.columns(["offerId", "day"]).doUpdateSet({ contacts: sql`offer_day.contacts + 1` }),
+        )
+        .execute();
+      const message = await saveMessage(trx, person, made.id, body.message);
+      if (verdict === "unsure") await sample(trx, person, made.id, body.message);
+      return { id: made.id, person, made: message };
     });
-    return reply.status(201).send(saved);
+    // Outside the change, because the look at the text may wait for another server.
+    const message = made ?? (await sendMessage(db, person, chat.id, body.message));
+    return reply.status(201).send({ id: chat.id, message });
   });
 
   const listInput = z.object({
