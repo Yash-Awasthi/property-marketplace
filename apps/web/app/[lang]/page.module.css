@@ -157,9 +157,10 @@
   background: rgb(255 255 255 / 55%);
 }
 
-.field:focus-within {
+.field:focus-within,
+.field:has([data-open]) {
   background: var(--white);
-  box-shadow: 0 0 0 3px var(--brand-bright);
+  box-shadow: var(--lift-1);
 }
 
 .field label,
@@ -168,6 +169,12 @@
   font-size: 0.875rem;
   font-weight: 560;
   line-height: 1.3;
+}
+
+/* The field in use has no line around it: the white and the colour of its name say so. */
+.field:is(:focus-within, :has([data-open])) label,
+.field:is(:focus-within, :has([data-open])) > span {
+  color: var(--brand);
 }
 
 .field input,
@@ -223,7 +230,15 @@
 /* The rest: one grid of three columns, and everything starts on one of its lines. */
 
 .band {
+  contain-intrinsic-size: auto 720px;
+  content-visibility: auto;
   padding: clamp(56px, 7.4vw, 104px) max(var(--gutter), (100% - var(--width)) / 2);
+}
+
+@media (max-width: 640px) {
+  .band {
+    contain-intrinsic-size: auto 1200px;
+  }
 }
 
 .dawn {
