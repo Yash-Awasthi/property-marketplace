@@ -64,8 +64,29 @@ export function campaigns(app: FastifyInstance) {
     const items = await db
       .selectFrom("campaign")
       .where("accountId", "=", person.id)
-      .selectAll()
+      .select([
+        "id",
+        "offerId",
+        "businessId",
+        "headline",
+        "body",
+        "picture",
+        "opens",
+        "status",
+        "pausedReason",
+        "isProject",
+        "budgetPaise",
+        "dailyPaise",
+        "spentPaise",
+        "viewPaise",
+        "clickPaise",
+        "startsAt",
+        "endsAt",
+      ])
       .select((eb) => [
+        sql<number>`(select coalesce(sum(clicks), 0)::int from campaign_day d where d.campaign_id = ${eb.ref("campaign.id")})`.as(
+          "clicks",
+        ),
         sql<number>`(select coalesce(sum(views), 0)::int from campaign_day d where d.campaign_id = ${eb.ref("campaign.id")})`.as(
           "views",
         ),

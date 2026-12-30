@@ -345,6 +345,27 @@ export const restrictionReason = label({
   other: ["Our team made this decision.", "यह फ़ैसला हमारी टीम ने लिया।"],
 });
 
+/** What a local business does. */
+export const BUSINESS_KINDS = {
+  interiors: ["Interiors", "इंटीरियर"],
+  painter: ["Painters", "पेंटर"],
+  movers: ["Movers", "सामान ले जाने वाले"],
+  cleaning: ["Cleaning", "सफ़ाई"],
+  pest_control: ["Pest control", "कीट नियंत्रण"],
+  electrician: ["Electricians", "बिजली मिस्त्री"],
+  plumber: ["Plumbers", "प्लंबर"],
+  carpenter: ["Carpenters", "बढ़ई"],
+  architect: ["Architects", "आर्किटेक्ट"],
+  building_materials: ["Building materials", "निर्माण सामग्री"],
+  furniture: ["Furniture", "फ़र्नीचर"],
+  appliances: ["Appliances", "घरेलू उपकरण"],
+  security: ["Security", "सुरक्षा"],
+  garden: ["Gardens", "बागवानी"],
+  solar: ["Solar", "सोलर"],
+  other: ["Other services", "दूसरी सेवाएँ"],
+} as const satisfies Record<string, Pair>;
+export const businessKind = label(BUSINESS_KINDS);
+
 /** Why a message was not delivered. */
 export const heldFor = label({
   contact: [

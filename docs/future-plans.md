@@ -144,19 +144,15 @@ Each listing has a price by its place in the count, so one more listing never ma
 
 ## 9. Local adverts
 
-A separate part of the site with its own role. Today only a live property can be advertised.
+Built and switched off: the business with its category, approval by an administrator, adverts with a picture, the choice of what a click opens, areas with a radius, billing by view and click, the adverts on search, property and locality pages, and the page of services. The screens are in [08](08-screens.md). What is left:
 
-**Advertiser.** Registers a business, a category such as painter, interiors, movers or shop, and what it offers. An administrator approves the business and every picture or video, also after a change. A linked website is looked at again every month (start), because it can change after approval.
+- **Videos** in an advert, approved like the picture.
+- **A point on the map** as an area, and a map that shows what the areas cover. Today an area starts from a named place.
+- **A review of a day** that an advertiser asks for. Until then they write to customer care.
+- **One banner on the home page** that can be closed. No pop-ups anywhere.
+- **Write to a phone number** by WhatsApp as a choice for a click. Today a click can call it.
 
 **Not accepted.** Anyone who offers property or finds buyers: they list and pay as sellers. Also lawyers, whose professional rules restrict advertising (the lawyer confirms this), loans without proof of a licence, alcohol, tobacco, gambling and medicine. The free list of lawyers and surveyors stays as it is and cannot be bought.
-
-**What a click does.** The advertiser chooses: open a website, open the place in Google Maps, call or write to a phone number, or open the page of the business on this site. The choice is approved with the advert, and changing it needs a new approval. Every one of these counts as a click. This is only for local advertisers. Owners, brokers and builders never show a number or an outside link, because the listing fee depends on it.
-
-**Where it shows.** The advertiser picks cities, areas learned from listings, or a point on the map with a slider for the radius. When several areas are chosen, the slider starts at the median of their sizes. The map shows the covered area and the expected views for a week.
-
-**Billing.** By view, by click, or both, from a budget paid in advance, with a daily limit. A view counts after one second on screen. One person counts once a day for a view and once for a click. Robots, the advertiser's own visits and many clicks from one network do not count, and an advertiser can ask for a review of a day. The present code for property adverts already does this for views.
-
-**Buyer's side.** Adverts sit beside results and on property and locality pages, always labelled. They are the only banners, except for one that can be closed on the home page. No pop-ups elsewhere.
 
 ## 10. Places and distance search
 
@@ -346,7 +342,7 @@ Each step ends with tests, and the site runs after every step.
 2. Sellers, approval, confirmed deals, PG, customer care: built. What is left stands in sections 3 and 4.
 3. Message checks: built, except for the test on real messages (section 6).
 4. Capture on the spot, review page, false photo flow: built.
-5. Advertisers and local adverts.
+5. Advertisers and local adverts: built. What is left stands in section 9.
 6. Listing fees, prices for many listings, upload of a whole society, reminders, sponsored places, payment company. Switched off until the client starts charging.
 7. Navigation, home page, error pages, feedback, less JavaScript.
 8. WhatsApp codes, containers, Grafana boards, load test, security review, prototype, then launch.
@@ -362,7 +358,6 @@ These are needed for the plan and are not in question. Each is built in the step
 | M-1 | Places: official states, districts, tehsils, villages and wards, with the 25 Raipur places kept | 1 |
 | M-2 | Areas learned from listings, corrected sound keys worked out again for all names, H3 cells for all pins | 1 |
 | M-3 | Map supplier: Google Maps beside Mappls, chosen by a setting | 1 |
-| M-8 | Advertiser role, businesses, areas and clicks. The counting of views is used again | 5 |
 | M-9 | Paid places for each listing, price table, renewals. Present plans and invoices stay readable | 6 |
 | M-10 | Feedback | 7 |
 | M-11 | WhatsApp as a way to send codes, containers, Grafana | 8 |

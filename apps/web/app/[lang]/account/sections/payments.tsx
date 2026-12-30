@@ -46,6 +46,8 @@ interface Invoice {
   refunds: { amountPaise: number; status: string; reason: string }[];
 }
 interface Campaign {
+  /** Set on the advert of a local business, which has a tab of its own. */
+  businessId: string | null;
   id: string;
   budgetPaise: number;
   spentPaise: number;
@@ -336,7 +338,8 @@ function Campaigns({ lang, changed }: { lang: Language; changed: (paymentId: str
   const [form, setForm] = useState(empty);
   const [place, setPlace] = useState<Locality | null>(null);
   const { busy, error, run } = useAction();
-  const adverts = useShown(lang, data?.items);
+  const own = data?.items.filter((item) => item.businessId === null);
+  const adverts = useShown(lang, own);
   if (!data) return fault && <Waiting error={fault} lang={lang} retry={reload} />;
   if (!data.open) return null;
   const live = offers.data?.items.filter((offer) => offer.status === "live") ?? [];
@@ -380,7 +383,7 @@ function Campaigns({ lang, changed }: { lang: Language; changed: (paymentId: str
         )}
       </p>
       <Problem error={error} lang={lang} />
-      {data.items.length === 0 && <p>{t("You have no adverts.", "आपका कोई विज्ञापन नहीं है।")}</p>}
+      {own?.length === 0 && <p>{t("You have no adverts.", "आपका कोई विज्ञापन नहीं है।")}</p>}
       <ul className={ui.items}>
         {adverts.shown.map((item) => (
           <li key={item.id}>

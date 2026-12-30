@@ -166,7 +166,7 @@ async function begin(
   }
   // An advert of a listing that left the site since is over before it began.
   const { rows } = await sql<{ status: string }>`
-    update campaign c set status = case when exists (select 1 from offer o where o.id = c.offer_id and o.status = 'live')
+    update campaign c set status = case when c.business_id is not null or exists (select 1 from offer o where o.id = c.offer_id and o.status = 'live')
       then 'checking' else 'ended' end
     where c.id = ${payment.campaignId} and c.status = 'draft' returning c.status`.execute(trx);
   return rows[0]?.status === "checking";
@@ -519,7 +519,7 @@ export async function endCampaigns(db: Db): Promise<void> {
     const { rows } = await sql<{ id: string }>`
       update campaign set status = 'ended' where id in (select id from campaign
         where status in ('checking', 'running', 'paused') and (ends_at < now()
-            or (status = 'running' and spent_paise + coalesce(view_paise, ${settings.adverts.viewPaise}::bigint) > budget_paise)) limit ${BATCH} for update skip locked)
+            or (status = 'running' and spent_paise + greatest(coalesce(view_paise, ${settings.adverts.viewPaise}::bigint), coalesce(click_paise, 0)) > budget_paise)) limit ${BATCH} for update skip locked)
       returning id`.execute(trx);
     for (const { id } of rows) await refundUnused(trx, id, "The advert ended before its budget was used");
   });

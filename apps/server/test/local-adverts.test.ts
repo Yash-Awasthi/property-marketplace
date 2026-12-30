@@ -1,0 +1,203 @@
+import { afterAll, beforeAll, expect, test } from "vitest";
+import { cellOf, cellsOf, inside } from "../src/advert-area.ts";
+import { type Client, startTest, type Test } from "./help.ts";
+import { maker, picture } from "./make.ts";
+
+let t: Test;
+let make: ReturnType<typeof maker>;
+let admin: Client;
+let reviewer: Client;
+let place: { id: string; latitude: number; longitude: number };
+
+const BROWSER = { "user-agent": "Mozilla/5.0 (Linux; Android 14) Chrome/130 Mobile" };
+const PAINTER = {
+  name: "Rang Painters",
+  category: "painter",
+  about: "We paint houses inside and outside in Raipur.",
+  website: "https://rang.example",
+  phone: "+919826012345",
+  place: null,
+};
+
+beforeAll(async () => {
+  t = await startTest();
+  make = maker(t);
+  admin = await make.staffMember("admin");
+  reviewer = await make.staffMember("reviewer");
+  await rows("update product_setting set enabled = true where name = 'advertising'");
+  [place] = (await rows(
+    "select id, latitude, longitude from locality where latitude is not null and longitude is not null order by name_en limit 1",
+  )) as [typeof place];
+});
+afterAll(async () => {
+  await make.stop();
+  await t.stop();
+});
+
+const rows = async (text: string, values: unknown[] = []) => (await t.owner.query(text, values)).rows;
+const day = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString();
+const advert = (more: object = {}) => ({
+  headline: "Your walls like new",
+  body: "Two rooms in one day, with the paint.",
+  opens: "website",
+  areas: [{ name: "Here", latitude: place.latitude, longitude: place.longitude, km: 5 }],
+  pays: "both",
+  budgetPaise: 100_00,
+  startsAt: day(-1),
+  endsAt: day(30),
+  ...more,
+});
+const shown = async (path = `/local-adverts?locality=${place.id}`) => (await t.client().get(path)).body.items;
+
+/** A business whose advert is paid, approved and running. */
+async function running(name: string, more: object = {}) {
+  const owner = await t.signIn(name);
+  const { id: business } = (await owner.put("/me/business", { ...PAINTER, name })).body;
+  await admin.post(`/staff/businesses/${business}/decision`, { approve: true, reason: "A real business" });
+  const made = await owner.post("/me/business/adverts", advert(more));
+  expect(made.status).toBe(201);
+  const { id } = made.body;
+  // The payment company is not part of this test.
+  await rows("update campaign set status = 'checking' where id = $1", [id]);
+  const approved = await reviewer.post(`/staff/campaigns/${id}/decision`, { approve: true, reason: "Fits the rules" });
+  expect(approved.status).toBe(200);
+  return { owner, business, id: id as string };
+}
+const stop = (id: string) => rows("update campaign set status = 'ended' where id = $1", [id]);
+const dayOf = async (id: string) =>
+  (await rows("select views, clicks, spent_paise::int as spent from campaign_day where campaign_id = $1", [id]))[0];
+
+test("the hexagons cover the whole circle, and the exact distance decides", () => {
+  const circle = { name: "", latitude: 21.25, longitude: 81.63, km: 3 };
+  const cells = new Set(cellsOf([circle]));
+  for (let turn = 0; turn < 360; turn += 15) {
+    for (const km of [0, 1.5, 2.95]) {
+      const at = {
+        latitude: circle.latitude + (km / 111.2) * Math.cos((turn * Math.PI) / 180),
+        longitude:
+          circle.longitude +
+          ((km / 111.2) * Math.sin((turn * Math.PI) / 180)) / Math.cos((circle.latitude * Math.PI) / 180),
+      };
+      expect(cells.has(cellOf(at))).toBe(true);
+      expect(inside([circle], at)).toBe(true);
+    }
+  }
+  expect(inside([circle], { latitude: 21.29, longitude: 81.63 })).toBe(false);
+  expect(cellsOf([{ ...circle, km: 50 }]).length).toBeLessThan(3000);
+});
+
+test("a business and its advert are approved before anybody sees them, and a change waits again", async () => {
+  const owner = await t.signIn("New Painter");
+  expect((await owner.get("/me/business")).body).toMatchObject({ open: true, business: null });
+  expect((await owner.post("/me/business/adverts", advert())).status).toBe(404);
+  const saved = await owner.put("/me/business", PAINTER);
+  expect(saved.body.state).toBe("checking");
+  expect((await t.client().get(`/businesses/${saved.body.id}`)).status).toBe(404);
+  // Only an administrator approves a business.
+  const decision = { approve: true, reason: "A real business" };
+  expect((await reviewer.post(`/staff/businesses/${saved.body.id}/decision`, decision)).status).toBe(403);
+  await admin.post(`/staff/businesses/${saved.body.id}/decision`, decision);
+  expect((await t.client().get(`/businesses/${saved.body.id}`)).body.name).toBe("Rang Painters");
+
+  const { id } = (await owner.post("/me/business/adverts", advert())).body;
+  const raw = (data: Buffer) =>
+    owner.put(`/me/business/adverts/${id}/picture`, data, { "content-type": "application/octet-stream" });
+  expect((await raw(await picture())).body.picture).toMatch(/advert\.webp$/);
+  expect((await raw(Buffer.from("no picture"))).status).toBe(422);
+  expect(await shown()).toEqual([]);
+  await rows("update campaign set status = 'checking' where id = $1", [id]);
+  // Paid and in front of a reviewer: nothing of it can change any more.
+  expect((await raw(await picture())).body.code).toBe("WRONG_STEP");
+  await reviewer.post(`/staff/campaigns/${id}/decision`, { approve: true, reason: "Fits the rules" });
+  expect(await shown()).toMatchObject([{ id, headline: "Your walls like new", business: "Rang Painters" }]);
+
+  await owner.put("/me/business", { ...PAINTER, website: "https://other.example" });
+  expect(await shown()).toEqual([]);
+  await admin.post(`/staff/businesses/${saved.body.id}/decision`, decision);
+  expect(await shown()).toHaveLength(1);
+  // After a month somebody looks at the website again.
+  const queue = async () =>
+    (await admin.get("/staff/queues/businesses")).body.items.map((row: { id: string }) => row.id);
+  expect(await queue()).not.toContain(saved.body.id);
+  await rows("update business set website_seen_at = now() - interval '31 days' where id = $1", [saved.body.id]);
+  expect(await queue()).toContain(saved.body.id);
+  await stop(id);
+});
+
+test("it shows only inside its circles, at most two at once, and never by the pin of a property", async () => {
+  const far = await running("Far Painter", {
+    areas: [{ name: "Far", latitude: place.latitude + 0.5, longitude: place.longitude, km: 5 }],
+  });
+  expect(await shown()).toEqual([]);
+  const near = [];
+  for (const name of ["One", "Two", "Three"]) near.push(await running(`${name} Painter`));
+  const items = await shown();
+  expect(items).toHaveLength(2);
+  expect(items.map((item: { id: string }) => item.id)).not.toContain(far.id);
+  expect(JSON.stringify(items)).not.toContain("9826012345");
+  for (const { id } of [far, ...near]) await stop(id);
+});
+
+test("a view and a click count once a day for one person and are charged apart", async () => {
+  const { owner, id } = await running("Counted Painter");
+  const [{ token }] = await shown();
+  const visitor = t.client();
+  const see = (who: Client | typeof visitor = visitor) => who.post(`/adverts/${id}/seen`, { token }, BROWSER);
+  const click = (who: Client | typeof visitor = visitor, key = token) =>
+    who.post(`/adverts/${id}/click`, { token: key }, BROWSER);
+  await see();
+  await see();
+  expect((await click()).body.url).toBe("https://rang.example");
+  await click();
+  expect(await dayOf(id)).toEqual({ views: 1, clicks: 1, spent: 310 });
+  // Neither the advertiser, a robot nor a made-up token counts, and each still gets where it goes.
+  expect((await click(owner)).status).toBe(200);
+  expect((await visitor.post(`/adverts/${id}/click`, { token }, { "user-agent": "Googlebot/2.1" })).status).toBe(200);
+  expect((await click(t.client(), "0".repeat(32))).status).toBe(200);
+  expect(await dayOf(id)).toEqual({ views: 1, clicks: 1, spent: 310 });
+  const mine = (await owner.get("/campaigns")).body.items.find((item: { id: string }) => item.id === id);
+  expect(mine).toMatchObject({ views: 1, clicks: 1, spentPaise: 310, headline: "Your walls like new" });
+  await stop(id);
+});
+
+test("an advert that pays for clicks alone shows for free and stops when the next click has no money", async () => {
+  const { id } = await running("Click Painter", { pays: "clicks", opens: "phone" });
+  const [{ token }] = await shown();
+  await t.client().post(`/adverts/${id}/seen`, { token }, BROWSER);
+  expect(await dayOf(id)).toEqual({ views: 1, clicks: 0, spent: 0 });
+  expect((await t.client().post(`/adverts/${id}/click`, { token }, BROWSER)).body.url).toBe("tel:+919826012345");
+  expect((await dayOf(id)).spent).toBe(300);
+  await rows("update campaign set spent_paise = budget_paise - 299 where id = $1", [id]);
+  expect(await shown()).toEqual([]);
+  await stop(id);
+});
+
+test("contacts stand only in their own fields, and a click needs what it opens", async () => {
+  const owner = await t.signIn("Strict Painter");
+  const bad = await owner.put("/me/business", { ...PAINTER, about: "Call 98765 43210 for a price" });
+  expect(bad.body.problems.about.code).toBe("contact_in_text");
+  expect((await owner.put("/me/business", { ...PAINTER, website: "http://plain.example" })).status).toBe(400);
+  expect((await owner.put("/me/business", { ...PAINTER, category: "lawyer" })).status).toBe(400);
+  await owner.put("/me/business", { ...PAINTER, phone: null });
+  const missing = await owner.post("/me/business/adverts", advert({ opens: "phone" }));
+  expect(missing.body.problems.opens.code).toBe("add_first");
+  const words = await owner.post("/me/business/adverts", advert({ headline: "WhatsApp us" }));
+  expect(words.body.problems.headline.code).toBe("contact_in_text");
+  expect((await owner.post("/me/business/estimate", { areas: advert().areas })).body.views).toBeGreaterThanOrEqual(0);
+});
+
+test("nothing of it is there while advertising is switched off", async () => {
+  const { id, business } = await running("Off Painter");
+  await rows("update product_setting set enabled = false where name = 'advertising'");
+  try {
+    expect(await shown()).toEqual([]);
+    expect((await t.client().get("/businesses")).body).toEqual({ open: false, items: [] });
+    expect((await t.client().get(`/businesses/${business}`)).status).toBe(404);
+    const owner = await t.signIn("Late Painter");
+    expect((await owner.put("/me/business", PAINTER)).body.code).toBe("SWITCHED_OFF");
+  } finally {
+    await rows("update product_setting set enabled = true where name = 'advertising'");
+  }
+  expect((await t.client().get("/businesses?category=painter")).body.items).toMatchObject([{ id: business }]);
+  await stop(id);
+});

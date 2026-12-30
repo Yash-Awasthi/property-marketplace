@@ -1,0 +1,540 @@
+"use client";
+
+import { type FormEvent, useEffect, useState } from "react";
+import { Badge, Field, Problem, toneOf, Waiting } from "@/components/forms";
+import { PlaceInput } from "@/components/place-input";
+import ui from "@/components/ui.module.css";
+import { useAction, useLoad } from "@/components/use";
+import { api } from "@/lib/api";
+import { day, money, parseMoney } from "@/lib/format";
+import type { Language } from "@/lib/site";
+import { BUSINESS_KINDS, businessKind, pick, statusName } from "@/lib/text";
+import type { Locality } from "@/lib/types";
+import type { SectionProps } from "../section";
+import { useShown } from "./more";
+
+interface Business {
+  id: string;
+  name: string;
+  category: string;
+  about: string;
+  website: string | null;
+  phone: string | null;
+  latitude: number | null;
+  longitude: number | null;
+  state: "checking" | "approved" | "refused";
+  reason: string | null;
+}
+interface Reply {
+  open: boolean;
+  business: Business | null;
+  prices: { viewPaise: number; clickPaise: number };
+  mostAreas: number;
+  mostKm: number;
+}
+interface Running {
+  id: string;
+  businessId: string | null;
+  headline: string;
+  status: string;
+  budgetPaise: number;
+  spentPaise: number;
+  views: number;
+  clicks: number;
+  startsAt: string;
+  endsAt: string;
+}
+interface Area {
+  name: string;
+  latitude: number;
+  longitude: number;
+  km: number;
+}
+
+export function BusinessAdverts({ lang }: SectionProps) {
+  const t = pick(lang);
+  const { data, error, reload } = useLoad<Reply>("/me/business");
+  if (!data) return <Waiting error={error} lang={lang} retry={reload} />;
+  return (
+    <>
+      <h1>{t("Advertise your business", "अपने व्यवसाय का विज्ञापन दें")}</h1>
+      <p className={ui.lead}>
+        {t(
+          "For painters, movers, interiors and other services for the home. Each advert is marked as one and shows beside listings near the places you choose.",
+          "पेंटर, सामान ले जाने वाले, इंटीरियर और घर की दूसरी सेवाओं के लिए। हर विज्ञापन पर निशान रहता है, और वह आपकी चुनी जगहों के पास की लिस्टिंग के साथ दिखता है।",
+        )}
+      </p>
+      <p className={ui.help}>
+        {t(
+          "Not accepted: anyone who offers property or finds buyers, lawyers, loans, alcohol, tobacco, gambling and medicine.",
+          "स्वीकार नहीं: संपत्ति बेचने या खरीदार ढूँढने वाले, वकील, कर्ज़, शराब, तंबाकू, जुआ और दवाएँ।",
+        )}
+      </p>
+      {data.open ? (
+        <>
+          <BusinessForm key={data.business?.id} lang={lang} business={data.business} saved={reload} />
+          {data.business && data.business.state !== "refused" && (
+            <Adverts lang={lang} data={data} business={data.business} />
+          )}
+        </>
+      ) : (
+        <p className={ui.note}>{t("Adverts are not open yet.", "विज्ञापन अभी शुरू नहीं हुए हैं।")}</p>
+      )}
+    </>
+  );
+}
+
+function BusinessForm({ lang, business, saved }: { lang: Language; business: Business | null; saved: () => void }) {
+  const t = pick(lang);
+  const [form, setForm] = useState({
+    name: business?.name ?? "",
+    category: business?.category ?? "interiors",
+    about: business?.about ?? "",
+    website: business?.website ?? "",
+    phone: business?.phone?.slice(3) ?? "",
+  });
+  const [place, setPlace] = useState(
+    business?.latitude != null && business.longitude != null
+      ? { latitude: business.latitude, longitude: business.longitude }
+      : null,
+  );
+  const [note, setNote] = useState<string | null>(null);
+  const { busy, error, run } = useAction();
+  const save = (event: FormEvent) => {
+    event.preventDefault();
+    void run(async () => {
+      await api("/me/business", {
+        method: "PUT",
+        body: {
+          name: form.name,
+          category: form.category,
+          about: form.about,
+          website: form.website.trim() || null,
+          phone: form.phone.trim() ? `+91${form.phone.replace(/\D/g, "").slice(-10)}` : null,
+          place,
+        },
+      });
+      saved();
+    });
+  };
+  const here = () =>
+    navigator.geolocation.getCurrentPosition(
+      ({ coords }) => {
+        setPlace({ latitude: coords.latitude, longitude: coords.longitude });
+        setNote(null);
+      },
+      () => setNote(t("Your position was not found.", "आपकी जगह नहीं मिली।")),
+      { enableHighAccuracy: true, timeout: 20_000 },
+    );
+  return (
+    <section className={ui.section}>
+      <div className={`${ui.row} ${ui.between}`}>
+        <h2>{t("Your business", "आपका व्यवसाय")}</h2>
+        {business && <Badge tone={toneOf(business.state)}>{statusName(lang, business.state)}</Badge>}
+      </div>
+      {business?.state === "refused" && <p className={`${ui.note} ${ui.alarm}`}>{business.reason}</p>}
+      {business?.state === "checking" && (
+        <p className={ui.note}>
+          {t(
+            "An administrator looks at it. You can prepare the first advert meanwhile.",
+            "एक प्रशासक इसे देख रहा है। तब तक आप पहला विज्ञापन तैयार कर सकते हैं।",
+          )}
+        </p>
+      )}
+      <form className={ui.stack} onSubmit={save}>
+        <div className={ui.two}>
+          <Field label={t("Name", "नाम")} fault={error?.fields.name}>
+            {(field) => (
+              <input
+                {...field}
+                className={ui.input}
+                required
+                minLength={2}
+                maxLength={120}
+                value={form.name}
+                onChange={(event) => setForm({ ...form, name: event.target.value })}
+              />
+            )}
+          </Field>
+          <Field label={t("Kind", "प्रकार")}>
+            {(field) => (
+              <select
+                {...field}
+                value={form.category}
+                onChange={(event) => setForm({ ...form, category: event.target.value })}
+              >
+                {Object.keys(BUSINESS_KINDS).map((key) => (
+                  <option key={key} value={key}>
+                    {businessKind(lang, key)}
+                  </option>
+                ))}
+              </select>
+            )}
+          </Field>
+        </div>
+        <Field
+          label={t("What you offer", "आप क्या देते हैं")}
+          help={t(
+            "Without phone numbers and links. They have their own fields.",
+            "फ़ोन नंबर और लिंक के बिना। उनके लिए अलग जगह है।",
+          )}
+          fault={error?.fields.about}
+        >
+          {(field) => (
+            <textarea
+              {...field}
+              required
+              minLength={10}
+              maxLength={2000}
+              value={form.about}
+              onChange={(event) => setForm({ ...form, about: event.target.value })}
+            />
+          )}
+        </Field>
+        <div className={ui.two}>
+          <Field label={t("Website, if you want", "वेबसाइट, यदि चाहें")} help="https://" fault={error?.fields.website}>
+            {(field) => (
+              <input
+                {...field}
+                className={ui.input}
+                type="url"
+                pattern="https://.*"
+                maxLength={300}
+                value={form.website}
+                onChange={(event) => setForm({ ...form, website: event.target.value })}
+              />
+            )}
+          </Field>
+          <Field
+            label={t("Public phone number, if you want", "सार्वजनिक फ़ोन नंबर, यदि चाहें")}
+            help={t("Everybody can see it. 10 digits", "इसे सब देख सकते हैं। 10 अंक")}
+            fault={error?.fields.phone}
+          >
+            {(field) => (
+              <input
+                {...field}
+                className={ui.input}
+                inputMode="tel"
+                pattern="[1-9][0-9]{9}"
+                value={form.phone}
+                onChange={(event) => setForm({ ...form, phone: event.target.value })}
+              />
+            )}
+          </Field>
+        </div>
+        <div className={ui.row}>
+          <button type="button" className={`${ui.button} ${ui.quiet}`} onClick={here}>
+            {place ? t("Set the place again", "जगह फिर चुनें") : t("My shop is where I am now", "मेरी दुकान यहीं है जहाँ मैं हूँ")}
+          </button>
+          {place && (
+            <button type="button" className={`${ui.button} ${ui.quiet}`} onClick={() => setPlace(null)}>
+              {t("Remove the place", "जगह हटाएँ")}
+            </button>
+          )}
+          <span role="status">{note ?? (place && `${place.latitude.toFixed(5)}, ${place.longitude.toFixed(5)}`)}</span>
+        </div>
+        {business?.state === "approved" && (
+          <p className={ui.help}>
+            {t(
+              "After a change an administrator looks again. Your adverts wait until then.",
+              "बदलाव के बाद प्रशासक फिर देखता है। तब तक आपके विज्ञापन रुके रहते हैं।",
+            )}
+          </p>
+        )}
+        <Problem error={error} lang={lang} />
+        <button type="submit" className={ui.button} disabled={busy}>
+          {t("Save the business", "व्यवसाय सहेजें")}
+        </button>
+      </form>
+    </section>
+  );
+}
+
+function Adverts({ lang, data, business }: { lang: Language; data: Reply; business: Business }) {
+  const t = pick(lang);
+  const list = useLoad<{ items: Running[] }>("/campaigns");
+  const mine = list.data?.items.filter((item) => item.businessId !== null);
+  const { shown, more } = useShown(lang, mine);
+  const { busy, error, run } = useAction();
+  const set = (id: string, status: string) =>
+    run(async () => {
+      await api(`/campaigns/${id}`, { method: "PATCH", body: { status } });
+      list.reload();
+    });
+  return (
+    <>
+      <section className={ui.section}>
+        <h2>{t("Your adverts", "आपके विज्ञापन")}</h2>
+        <Problem error={error} lang={lang} />
+        {mine?.length === 0 && <p>{t("You have no adverts.", "आपका कोई विज्ञापन नहीं है।")}</p>}
+        <ul className={ui.items}>
+          {shown.map((item) => (
+            <li key={item.id}>
+              <div className={`${ui.row} ${ui.between}`}>
+                <strong>{item.headline}</strong>
+                <Badge tone={toneOf(item.status)}>{statusName(lang, item.status)}</Badge>
+              </div>
+              <p>
+                {t(`Seen by ${item.views}, opened by ${item.clicks}.`, `${item.views} ने देखा, ${item.clicks} ने खोला।`)}{" "}
+                {t(
+                  `${money(item.spentPaise, lang, true)} used of ${money(item.budgetPaise, lang, true)}.`,
+                  `${money(item.budgetPaise, lang, true)} में से ${money(item.spentPaise, lang, true)} खर्च।`,
+                )}
+              </p>
+              <p className={ui.help}>
+                {day(item.startsAt, lang)} {t("to", "से")} {day(item.endsAt, lang)}
+              </p>
+              <div className={ui.row}>
+                {item.status === "draft" && (
+                  <a className={ui.button} href={`/${lang}/account/payments`}>
+                    {t("Pay for it", "इसका भुगतान करें")}
+                  </a>
+                )}
+                {(item.status === "running" || item.status === "paused") && (
+                  <button
+                    type="button"
+                    className={`${ui.button} ${ui.quiet}`}
+                    disabled={busy}
+                    onClick={() => set(item.id, item.status === "running" ? "paused" : "running")}
+                  >
+                    {item.status === "running" ? t("Pause", "रोकें") : t("Continue", "फिर चलाएँ")}
+                  </button>
+                )}
+                {!["ended", "refused"].includes(item.status) && (
+                  <button
+                    type="button"
+                    className={`${ui.button} ${ui.danger}`}
+                    disabled={busy}
+                    onClick={() => set(item.id, "ended")}
+                  >
+                    {t("End it", "समाप्त करें")}
+                  </button>
+                )}
+              </div>
+            </li>
+          ))}
+        </ul>
+        {more}
+      </section>
+      <NewAdvert lang={lang} data={data} business={business} made={list.reload} />
+    </>
+  );
+}
+
+function NewAdvert({
+  lang,
+  data,
+  business,
+  made,
+}: {
+  lang: Language;
+  data: Reply;
+  business: Business;
+  made: () => void;
+}) {
+  const t = pick(lang);
+  const empty = { headline: "", body: "", opens: "page", pays: "both", budget: "", daily: "", from: "", to: "" };
+  const [form, setForm] = useState(empty);
+  const [areas, setAreas] = useState<Area[]>([]);
+  const [picture, setPicture] = useState<File | null>(null);
+  const [views, setViews] = useState<number | null>(null);
+  const [done, setDone] = useState(false);
+  const { busy, error, run } = useAction();
+  useEffect(() => {
+    if (!areas.length) return setViews(null);
+    const timer = setTimeout(() => {
+      api<{ views: number }>("/me/business/estimate", { method: "POST", body: { areas } })
+        .then((reply) => setViews(reply.views))
+        .catch(() => setViews(null));
+    }, 400);
+    return () => clearTimeout(timer);
+  }, [areas]);
+  const add = (found: Locality | null) => {
+    if (!found || found.latitude == null || found.longitude == null || areas.length >= data.mostAreas) return;
+    const name = (lang === "hi" && found.nameHi) || found.nameEn;
+    if (areas.some((area) => area.name === name)) return;
+    setAreas([
+      ...areas,
+      {
+        name,
+        latitude: found.latitude,
+        longitude: found.longitude,
+        km: Math.min(data.mostKm, Math.max(1, found.kind === "city" ? 10 : 3)),
+      },
+    ]);
+  };
+  const budget = parseMoney(form.budget);
+  const daily = form.daily.trim() ? parseMoney(form.daily) : undefined;
+  const opens = [
+    ["page", t("The page of the business here", "यहाँ व्यवसाय का पेज"), true],
+    ["website", t("The website", "वेबसाइट"), Boolean(business.website)],
+    ["phone", t("A call to the public number", "सार्वजनिक नंबर पर कॉल"), Boolean(business.phone)],
+    ["map", t("The place in Google Maps", "गूगल मैप में जगह"), business.latitude !== null],
+  ] as const;
+  const save = (event: FormEvent) => {
+    event.preventDefault();
+    void run(async () => {
+      const { id } = await api<{ id: string }>("/me/business/adverts", {
+        method: "POST",
+        body: {
+          headline: form.headline,
+          body: form.body,
+          opens: form.opens,
+          pays: form.pays,
+          areas,
+          budgetPaise: budget,
+          ...(daily !== undefined && { dailyPaise: daily }),
+          startsAt: `${form.from}T00:00:00+05:30`,
+          endsAt: `${form.to}T23:59:59+05:30`,
+        },
+      });
+      if (picture) await api(`/me/business/adverts/${id}/picture`, { method: "PUT", body: picture });
+      setForm(empty);
+      setAreas([]);
+      setPicture(null);
+      setDone(true);
+      made();
+    });
+  };
+  const text = (key: "headline" | "body", label: string, most: number) => (
+    <Field label={label} help={`${form[key].length}/${most}`} fault={error?.fields[key]}>
+      {(field) => (
+        <input
+          {...field}
+          className={ui.input}
+          required
+          minLength={3}
+          maxLength={most}
+          value={form[key]}
+          onChange={(event) => setForm({ ...form, [key]: event.target.value })}
+        />
+      )}
+    </Field>
+  );
+  return (
+    <section className={ui.section}>
+      <h2>{t("New advert", "नया विज्ञापन")}</h2>
+      {done && (
+        <p className={`${ui.note} ${ui.good}`} role="status">
+          {t(
+            "Saved. It is checked once it is paid, and then it runs.",
+            "सहेजा गया। भुगतान के बाद इसकी जाँच होगी, और फिर यह चलेगा।",
+          )}
+        </p>
+      )}
+      <form className={ui.stack} onSubmit={save}>
+        {text("headline", t("Headline", "शीर्षक"), 60)}
+        {text("body", t("One sentence", "एक वाक्य"), 160)}
+        <Field label={t("Picture, if you want", "तस्वीर, यदि चाहें")}>
+          {(field) => (
+            <input
+              {...field}
+              className={ui.input}
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              onChange={(event) => setPicture(event.target.files?.[0] ?? null)}
+            />
+          )}
+        </Field>
+        <Field label={t("A click opens", "क्लिक करने पर खुलेगा")} fault={error?.fields.opens}>
+          {(field) => (
+            <select {...field} value={form.opens} onChange={(event) => setForm({ ...form, opens: event.target.value })}>
+              {opens.map(([key, name, ready]) => (
+                <option key={key} value={key} disabled={!ready}>
+                  {name}
+                  {!ready && t(" (add it above)", " (ऊपर जोड़ें)")}
+                </option>
+              ))}
+            </select>
+          )}
+        </Field>
+        <fieldset className={ui.group}>
+          <legend>{t("Where it shows", "कहाँ दिखेगा")}</legend>
+          <PlaceInput key={areas.length} lang={lang} value={null} onChange={add} optional={areas.length > 0} />
+          <ul className={ui.items}>
+            {areas.map((area, at) => (
+              <li key={area.name}>
+                <label>
+                  {area.name}: {t(`${area.km} km around`, `${area.km} किमी तक`)}
+                  <input
+                    type="range"
+                    style={{ display: "block", width: "100%", minHeight: 44 }}
+                    min={1}
+                    max={data.mostKm}
+                    value={area.km}
+                    onChange={(event) =>
+                      setAreas(
+                        areas.map((one, index) => (index === at ? { ...one, km: Number(event.target.value) } : one)),
+                      )
+                    }
+                  />
+                </label>
+                <button
+                  type="button"
+                  className={`${ui.button} ${ui.quiet}`}
+                  onClick={() => setAreas(areas.filter((_, index) => index !== at))}
+                >
+                  {t("Remove", "हटाएँ")}
+                  <span className={ui.hidden}> {area.name}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+          <p role="status">
+            {views !== null &&
+              t(
+                `Listings there were opened ${views} times in the last seven days.`,
+                `वहाँ की लिस्टिंग पिछले सात दिनों में ${views} बार खोली गईं।`,
+              )}
+          </p>
+        </fieldset>
+        <Field
+          label={t("You pay for", "आप किसके पैसे देंगे")}
+          help={t(
+            `${money(data.prices.viewPaise, lang, true)} for a person who sees it, ${money(data.prices.clickPaise, lang, true)} for one who opens it. Each counts once a day.`,
+            `देखने वाले हर व्यक्ति के ${money(data.prices.viewPaise, lang, true)}, खोलने वाले के ${money(data.prices.clickPaise, lang, true)}। हर एक दिन में एक बार गिना जाता है।`,
+          )}
+        >
+          {(field) => (
+            <select {...field} value={form.pays} onChange={(event) => setForm({ ...form, pays: event.target.value })}>
+              <option value="both">{t("Views and clicks", "देखना और खोलना")}</option>
+              <option value="views">{t("Views only", "केवल देखना")}</option>
+              <option value="clicks">{t("Clicks only", "केवल खोलना")}</option>
+            </select>
+          )}
+        </Field>
+        <div className={ui.two}>
+          {(
+            [
+              ["budget", t("Budget (₹), at least 100", "बजट (₹), कम से कम 100"), "text"],
+              ["daily", t("Most for one day (₹), if you want a limit", "एक दिन की सीमा (₹), अगर चाहिए"), "text"],
+              ["from", t("From", "से"), "date"],
+              ["to", t("To", "तक"), "date"],
+            ] as const
+          ).map(([key, label, type]) => (
+            <Field key={key} label={label}>
+              {(field) => (
+                <input
+                  {...field}
+                  className={ui.input}
+                  type={type}
+                  required={key !== "daily"}
+                  value={form[key]}
+                  onChange={(event) => setForm({ ...form, [key]: event.target.value })}
+                />
+              )}
+            </Field>
+          ))}
+        </div>
+        <Problem error={error} lang={lang} />
+        <button
+          type="submit"
+          className={ui.button}
+          disabled={busy || !areas.length || budget === null || daily === null}
+        >
+          {t("Save the advert", "विज्ञापन सहेजें")}
+        </button>
+      </form>
+    </section>
+  );
+}

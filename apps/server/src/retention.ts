@@ -446,6 +446,10 @@ export const RULES: Record<keyof DB, Rule> = {
   refund: { keep: TAX },
   subscription: { keep: TAX },
   campaign: { keep: TAX },
+  business: simple(
+    sql`${deleted(sql`r.account_id`)} and not exists (select 1 from campaign c where c.business_id = r.id)`,
+    accountHeld,
+  ),
   plan: { keep: TAX },
   invoiceSeries: { keep: TAX },
   taxInvoice: { keep: TAX },

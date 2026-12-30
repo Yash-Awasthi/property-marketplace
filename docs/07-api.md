@@ -72,11 +72,20 @@ Status: draft 3, 30 December 2026. The list in section 2 is compared with the co
 
 | Request | Who | Purpose |
 | --- | --- | --- |
+| POST `/adverts/{id}/click` | Anyone | A person opened a local advert. Counts once a day and answers with the approved address, or with the business when its page opens |
 | POST `/adverts/{id}/seen` | Anyone | The page saw the advert for a second. Counts one person once a day |
+| GET `/businesses/{id}` | Anyone | The page of an approved business |
+| GET `/businesses` | Anyone | Approved businesses with a running advert, by name, also of one category |
 | PATCH `/campaigns/{id}` | Signed in | Pause, resume or end an own advert |
 | GET `/campaigns` | Signed in | Own adverts with their figures |
 | POST `/campaigns` | Signed in | Book an advert. Off until an administrator allows adverts |
 | GET `/features` | Anyone | Which optional parts are on, and the public key for browser notices |
+| GET `/local-adverts` | Anyone | At most two adverts whose area covers a locality or a property, each with the token that counts it |
+| PUT `/me/business/adverts/{id}/picture` | Signed in | The picture of an own advert, until it is paid |
+| POST `/me/business/adverts` | Signed in | A new advert with its areas, what a click opens, what is paid for, budget and dates. Answers with the payment to make |
+| POST `/me/business/estimate` | Signed in | How often listings in the chosen areas were opened in the last seven days |
+| GET `/me/business` | Signed in | The own business, its state, the prices and the limits for areas |
+| PUT `/me/business` | Signed in | Registers or changes the own business. An administrator looks again, and its adverts wait until then |
 | GET `/me/invoices/{id}/document` | Signed in | Tax invoice of a payment with its credit notes, as a page to print |
 | GET `/me/invoices` | Signed in | Own payments, invoices and refunds |
 | DELETE `/me/push-subscriptions` | Signed in, also banned | No more notices in this browser. Signing out sends it first |
@@ -92,6 +101,7 @@ Status: draft 3, 30 December 2026. The list in section 2 is compared with the co
 | POST `/referrals/answer` | Anyone | A lawyer or surveyor accepts or declines, by the link in the message |
 | POST `/referrals/link` | Anyone | What the request behind that link is about |
 | POST `/referrals` | Signed in | Ask a lawyer or surveyor, with consent to send the named details |
+| POST `/staff/businesses/{id}/decision` | Admin | Approve or refuse a business, with a reason |
 | POST `/staff/campaigns/{id}/decision` | Reviewer | Allow or refuse an advert |
 | PUT `/staff/features/{name}` | Admin | Switch fees or adverts on or off |
 | POST `/staff/land-records/{id}` | Reviewer | Close the case of a record that differs from the listing |

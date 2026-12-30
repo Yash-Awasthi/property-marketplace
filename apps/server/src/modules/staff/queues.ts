@@ -6,6 +6,7 @@ import { asAccount, now, sql, type Trx } from "../../db.ts";
 import type { RoleName } from "../../db-types.ts";
 import { AppError } from "../../errors.ts";
 import { change, type Person, staff } from "../../http.ts";
+import { settings } from "../../settings.ts";
 import { aboutReader, activeClaim, claimCase, claimedByOther } from "./shared.ts";
 
 /**
@@ -484,11 +485,19 @@ const QUEUES: Record<string, Queue> = {
       trx
         .selectFrom("campaign")
         .innerJoin("account", "account.id", "campaign.accountId")
-        .innerJoin("offer", "offer.id", "campaign.offerId")
-        .innerJoin("property", "property.id", "offer.propertyId")
+        .leftJoin("offer", "offer.id", "campaign.offerId")
+        .leftJoin("property", "property.id", "offer.propertyId")
+        .leftJoin("business", "business.id", "campaign.businessId")
         .where("campaign.status", "=", "checking")
         .select([
           "campaign.id",
+          "campaign.headline",
+          "campaign.body",
+          "campaign.picture",
+          "campaign.opens",
+          "campaign.area",
+          "business.name as business",
+          "business.state as businessState",
           "campaign.budgetPaise",
           "campaign.isProject",
           "campaign.startsAt as since",
@@ -501,6 +510,45 @@ const QUEUES: Record<string, Queue> = {
           first.as("rank"),
           sql<Date>`coalesce(campaign.starts_at, ${NO_DATE})`.as("due"),
           keyOf("campaign.id").as("key"),
+        ]),
+  },
+  businesses: {
+    roles: ["admin"],
+    rows: (trx) =>
+      trx
+        .selectFrom("business")
+        .innerJoin("account", "account.id", "business.accountId")
+        .where((eb) =>
+          eb.or([
+            eb("business.state", "=", "checking"),
+            eb.and([
+              eb("business.state", "=", "approved"),
+              eb("business.website", "is not", null),
+              eb(
+                "business.websiteSeenAt",
+                "<",
+                sql<Date>`now() - make_interval(days => ${settings.localAdverts.websiteDays})`,
+              ),
+            ]),
+          ]),
+        )
+        .select([
+          "business.id",
+          "business.name",
+          "business.category",
+          "business.about",
+          "business.website",
+          "business.phone",
+          "business.latitude",
+          "business.longitude",
+          "business.state",
+          "business.accountId",
+          "account.displayName as person",
+          "business.updatedAt as since",
+          "business.id as caseId",
+          first.as("rank"),
+          sql<Date>`business.updated_at`.as("due"),
+          keyOf("business.id").as("key"),
         ]),
   },
   "held-messages": {

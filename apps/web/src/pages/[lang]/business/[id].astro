@@ -1,0 +1,14 @@
+---
+import { about, type Business, BusinessView } from "@/app/[lang]/business/view";
+import { missing, reader } from "@/lib/server-api";
+import { isLanguage } from "@/lib/site";
+import Layout from "~/Layout.astro";
+
+const { lang = "", id = "" } = Astro.params;
+if (!isLanguage(lang)) return new Response(null, { status: 404 });
+const item = await reader(Astro, lang)<Business>(`/businesses/${encodeURIComponent(id)}`).catch(missing);
+if (!item) return new Response(null, { status: 404 });
+---
+<Layout lang={lang} path={`/business/${item.id}`} about={about(lang, item)}>
+  <BusinessView lang={lang} item={item} />
+</Layout>

@@ -3,6 +3,7 @@ import type { Listings } from "@/app/[lang]/in/[...place]/listings";
 import { OwnReview } from "@/app/[lang]/locality/[id]/own-review";
 import type { Reviews } from "@/app/[lang]/locality/[id]/reviews";
 import { about, LocalityView, type Place, type Prices } from "@/app/[lang]/locality/[id]/view";
+import { type LocalAdvert, LocalAdverts } from "@/components/local-adverts";
 import { missing, none, reader } from "@/lib/server-api";
 import { isLanguage } from "@/lib/site";
 import Layout from "~/Layout.astro";
@@ -13,15 +14,20 @@ const get = reader(Astro, lang);
 const place = await get<Place & { movedTo?: string }>(`/localities/${encodeURIComponent(id)}`).catch(missing);
 if (!place) return new Response(null, { status: 404 });
 if (place.movedTo) return Astro.redirect(`/${lang}/locality/${place.movedTo}`, 301);
-const [prices, pages, reviews] = await Promise.all([
+const [prices, pages, reviews, adverts] = await Promise.all([
   get<Prices>(`/localities/${place.id}/prices`).catch(none),
   // Any one type and intent gives the list of all of them that have a page.
   get<Listings>(`/localities/${place.id}/listings?type=flat&intent=sale`).catch(none),
   get<Reviews>(`/localities/${place.id}/reviews`).catch(none),
+  get<{ items: LocalAdvert[] }>(`/local-adverts?locality=${place.id}`).catch(none),
 ]);
 ---
 <Layout lang={lang} path={`/locality/${id}`} about={about(lang, place)}>
   <LocalityView lang={lang} place={place} prices={prices} pages={pages} reviews={reviews}>
     {reviews && <OwnReview slot="own" client:load lang={lang} id={place.id} />}
   </LocalityView>
+  <LocalAdverts lang={lang} items={adverts?.items} />
 </Layout>
+<script>
+  import "~/adverts";
+</script>

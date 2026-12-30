@@ -9,7 +9,7 @@ import { useAction, useLoad } from "@/components/use";
 import { api } from "@/lib/api";
 import { dayTime, money } from "@/lib/format";
 import type { Language } from "@/lib/site";
-import { pick } from "@/lib/text";
+import { pick, statusName } from "@/lib/text";
 import type { Me, Page } from "@/lib/types";
 import { Audit, StateRules, Switches } from "./admin";
 import { Around, Decide } from "./decide";
@@ -20,6 +20,7 @@ import { Numbers } from "./numbers";
 import { PlaceImports } from "./places";
 import { ApprovalRow } from "./queues/approvals";
 import { AuthorityRow } from "./queues/authority";
+import { BusinessRow } from "./queues/businesses";
 import { CareRow } from "./queues/care";
 import { AppealRow, Complaint, ComplaintRow, Facts, type Row } from "./queues/complaints";
 import { CorrectionRow } from "./queues/corrections";
@@ -97,6 +98,7 @@ function Work({ lang, name, id }: Asked) {
     approvals: t("Second approval", "दूसरी मंज़ूरी"),
     "data-requests": t("Data requests", "डेटा अनुरोध"),
     campaigns: t("Campaigns", "विज्ञापन अभियान"),
+    businesses: t("Businesses that advertise", "विज्ञापन देने वाले व्यवसाय"),
     "place-reviews": t("Reviews of places", "जगहों की समीक्षाएँ"),
     "land-records": t("Land record differs", "भूमि रिकॉर्ड में अंतर"),
   };
@@ -130,7 +132,8 @@ function Work({ lang, name, id }: Asked) {
   const open: [string, string][] = [
     ...Object.entries(names).filter(
       ([key]) =>
-        waiting.has(key) && (!["campaigns", "identity-samples", "land-records"].includes(key) || waiting.get(key)),
+        waiting.has(key) &&
+        (!["campaigns", "businesses", "identity-samples", "land-records"].includes(key) || waiting.get(key)),
     ),
     ...Object.entries(tools).map(([key, [label]]): [string, string] => [key, label]),
   ];
@@ -346,6 +349,7 @@ function QueueRow({
   done: () => void;
 }) {
   const t = pick(lang);
+  if (name === "businesses") return <BusinessRow lang={lang} row={row} done={done} />;
   if (name === "held-messages") return <HeldRow lang={lang} row={row} done={done} />;
   if (name === "care") return <CareRow lang={lang} row={row} myId={myId} done={done} />;
   if (name === "listings") return <ListingRow lang={lang} row={row} done={done} />;
@@ -365,9 +369,28 @@ function QueueRow({
   if (name === "campaigns") {
     return (
       <>
-        <h2>{row.typedAddress}</h2>
+        <h2>{row.typedAddress ?? row.headline}</h2>
+        {row.picture && <img src={row.picture} width={320} alt="" />}
         <Facts
           rows={[
+            [t("Business", "व्यवसाय"), row.business && `${row.business}, ${statusName(lang, row.businessState)}`],
+            [t("Advert text", "विज्ञापन का विवरण"), row.body],
+            [
+              t("A click opens", "क्लिक करने पर खुलेगा"),
+              row.opens &&
+                {
+                  website: t("the website", "वेबसाइट"),
+                  map: t("the map", "नक्शा"),
+                  phone: t("a call", "कॉल"),
+                  page: t("the page of the business", "व्यवसाय का पेज"),
+                }[row.opens as string],
+            ],
+            [
+              t("Where", "कहाँ"),
+              row.area?.circles
+                ?.map((one: { name: string; km: number }) => `${one.name}, ${one.km} ${t("km", "किमी")}`)
+                .join("; "),
+            ],
             [t("Seller", "विक्रेता"), row.seller],
             [t("Budget", "बजट"), money(row.budgetPaise, lang)],
             [t("Text", "विवरण"), row.description],
