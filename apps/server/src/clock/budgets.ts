@@ -1,4 +1,3 @@
-import { bySystem } from "../acting.ts";
 import { type Db, sql } from "../db.ts";
 
 /** 23,40,000 becomes 25,00,000: an amount that people would say. */
@@ -22,9 +21,3 @@ export async function measureBudgets(db: Db, least = 20): Promise<void> {
   await sql`insert into system_run (name, ran_at, details) values ('city-budgets', now(), ${JSON.stringify(cities)}::jsonb)
     on conflict (name) do update set ran_at = excluded.ran_at, details = excluded.details`.execute(db);
 }
-
-export const budgets = bySystem(async (db: Db) => {
-  const { rows } = await sql<{ details: Record<string, { sale?: number[]; rent?: number[] }> }>`
-    select details from system_run where name = 'city-budgets'`.execute(db);
-  return rows[0]?.details ?? {};
-});

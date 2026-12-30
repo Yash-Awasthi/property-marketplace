@@ -11,7 +11,7 @@ import { list } from "./offers/list.ts";
 import { papers } from "./offers/papers.ts";
 import { roomRoutes } from "./offers/rooms.ts";
 
-export { ownerText } from "./offers/authority.ts";
+export { ownerText, rangeFor } from "./offers/authority.ts";
 export { captureCases, captureOf } from "./offers/captures.ts";
 export { checkedOwner } from "./offers/claims.ts";
 export { closeOffer, confirmAvailability, submitOffer, updateTerms } from "./offers/lifecycle.ts";

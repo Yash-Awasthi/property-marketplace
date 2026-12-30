@@ -1,12 +1,12 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { budgets } from "../clock/budgets.ts";
 import { type Db, type RawBuilder, sql } from "../db.ts";
 import { districtHi } from "../districts.ts";
 import { AppError } from "../errors.ts";
 import { change, idParam } from "../http.ts";
 import { addressOf, countMap } from "../limits.ts";
 import { holdsProperties } from "../matching.ts";
+import { budgets } from "../measured.ts";
 import { plain, soundsOf } from "../names.ts";
 import { registeredPrices } from "../registered-prices.ts";
 import { settings, switches } from "../settings.ts";

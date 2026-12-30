@@ -1,6 +1,8 @@
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { measureApprovals } from "../../src/clock/approval-time.ts";
+import { measureBudgets } from "../../src/clock/budgets.ts";
 import { askAboutDeals } from "../../src/clock/deals.ts";
+import { buildSearch } from "../../src/clock/search-row.ts";
 import { switches } from "../../src/settings.ts";
 import { type Client, startTest, type Test } from "../help.ts";
 import { maker } from "../make.ts";
@@ -72,6 +74,22 @@ test("a seller reads how long approvals took lately, once there are enough of th
   expect(await hours()).toBe(1);
   // Nobody waits for it once it is public.
   expect((await other.get(`/offers/${past.offerId}`)).body).not.toHaveProperty("approvalHours");
+});
+
+test("each city has budgets from its own prices, once it has enough of them", async () => {
+  const { propertyId } = await approved(await t.signIn("Sells in a city"));
+  await buildSearch(make.worker);
+  const { rows } = await sql(
+    "select l.id from search_row s join locality l on l.id = any(s.places) and l.kind = 'city' where s.property_id = $1",
+    [propertyId],
+  );
+  const usual = async () => (await t.client().get("/budgets")).body.cities[rows[0].id];
+  await measureBudgets(make.worker, 1_000_000);
+  expect(await usual()).toBeUndefined();
+  await measureBudgets(make.worker, 1);
+  const { sale } = await usual();
+  expect(sale.length).toBeGreaterThan(0);
+  expect(sale).toEqual([...sale].sort((a, b) => a - b));
 });
 
 test("the paper and the listing are decided with one yes", async () => {

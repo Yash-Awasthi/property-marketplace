@@ -1,12 +1,12 @@
 import type { FastifyRequest } from "fastify";
 import { z } from "zod";
 import { asSystem } from "../../acting.ts";
-import { approvalHours } from "../../clock/approval-time.ts";
 import { sql, type Trx } from "../../db.ts";
 import { AppError } from "../../errors.ts";
 import { ownFacts } from "../../facts.ts";
 import type { Person } from "../../http.ts";
 import { columnsOf, type PropertyInput } from "../../matching.ts";
+import { approvalHours } from "../../measured.ts";
 import { numberKey } from "../../names.ts";
 import { sellsAs } from "../../office.ts";
 import { isFull, loadOffer } from "../../publishing.ts";
