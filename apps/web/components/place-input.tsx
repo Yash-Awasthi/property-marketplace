@@ -15,6 +15,7 @@ export function PlaceInput({
   onChange,
   onClear,
   listing,
+  optional,
 }: {
   lang: Language;
   value: Locality | null;
@@ -23,6 +24,8 @@ export function PlaceInput({
   onClear?: () => void;
   /** Offers only the places a property can lie in, not a whole city or district. */
   listing?: boolean;
+  /** For a form that collects several places and may already have one. */
+  optional?: boolean;
 }) {
   const t = pick(lang);
   const id = useId();
@@ -86,7 +89,7 @@ export function PlaceInput({
         ref={input}
         id={id}
         className={ui.input}
-        required
+        required={!optional}
         role="combobox"
         aria-expanded={Boolean(items?.length)}
         aria-controls={`${id}-list`}

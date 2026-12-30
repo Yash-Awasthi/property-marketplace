@@ -31,9 +31,10 @@ const ADDRESS = randomUUID();
 const OWN: Record<string, Record<string, unknown>> = {
   account_block: { blocker_id: VICTIM },
   authority: { offer_id: OFFER },
-  campaign: { id: CAMPAIGN },
+  campaign: { id: CAMPAIGN, business_id: null, offer_id: OFFER, opens: null },
   capture: { id: CAPTURE, offer_id: OFFER, made_by: VICTIM, code: "1234" },
   capture_file: { capture_id: CAPTURE, latitude: 21, longitude: 81 },
+  business: { account_id: VICTIM, latitude: null, longitude: null, decided_by: null, website: null, phone: null },
   care_request: { id: CARE },
   held_message: { conversation_id: CHAT, sender_id: VICTIM },
   care_message: { request_id: CARE },

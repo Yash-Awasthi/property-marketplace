@@ -15,6 +15,7 @@ Status: draft 2, 24 December 2026. The schema is in [001_core.sql](../database/0
 | `audit_event` | staff | What staff and the program decided, with the reason. Added to only |
 | `authority` | private | The right to offer: title paper, owner's yes, power of attorney or project registration, with its check |
 | `banned_contact` | staff | Keyed hash of the number or email of a banned person who deleted the account, for a year |
+| `business` | private | A local business that advertises, one for an account, with what an administrator decided. Its adverts are rows of `campaign` |
 | `call_record` | private | Calls between two people and those of a video check: when, how long, how they ended |
 | `campaign` | private | Adverts, off until fees are switched on |
 | `campaign_day` |  | Views, contacts and cost of an advert for each day |

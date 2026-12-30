@@ -23,6 +23,7 @@ export function AccountView({ lang, name, features, experts, section }: Props) {
     const { within } = TABS[key]!;
     if (key === name) return true;
     if (key === "payments") return paid;
+    if (key === "business") return features?.advertising;
     return !within && (key !== "experts" || experts?.states.length);
   };
   return (

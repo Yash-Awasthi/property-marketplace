@@ -23,8 +23,8 @@ const TAX_STATES: Record<string, string> = Object.fromEntries(
 
 /** The order can still begin when its money arrives. */
 const stillWanted = sql<boolean>`not exists (select 1 from subscription s where s.id = payment.subscription_id and s.cancelled_at is not null)
-  and (payment.campaign_id is null or exists (select 1 from campaign c join offer o on o.id = c.offer_id
-    where c.id = payment.campaign_id and c.status = 'draft' and c.ends_at > now() and o.status = 'live'))`;
+  and (payment.campaign_id is null or exists (select 1 from campaign c left join offer o on o.id = c.offer_id
+    where c.id = payment.campaign_id and c.status = 'draft' and c.ends_at > now() and (c.business_id is not null or o.status = 'live')))`;
 
 export function payments(app: FastifyInstance) {
   const { db } = app;
@@ -294,14 +294,14 @@ async function takeFromBudget(trx: Trx, campaignId: string, amountPaise: number)
   const campaign = await trx
     .selectFrom("campaign")
     .where("id", "=", campaignId)
-    .select(["status", "budgetPaise", "spentPaise", "viewPaise"])
+    .select(["status", "budgetPaise", "spentPaise", "viewPaise", "clickPaise"])
     .forUpdate()
     .executeTakeFirstOrThrow();
   // The rest of an advert that is over went back already.
   if (!["checking", "running", "paused"].includes(campaign.status)) throw new AppError("WRONG_STEP");
   const left = campaign.budgetPaise - campaign.spentPaise - amountPaise;
   if (left < 0) throw new AppError("WRONG_STEP");
-  const ends = left < (campaign.viewPaise ?? settings.adverts.viewPaise);
+  const ends = left < Math.max(campaign.viewPaise ?? settings.adverts.viewPaise, campaign.clickPaise ?? 0);
   await trx
     .updateTable("campaign")
     .set(ends ? { status: "ended" } : { budgetPaise: campaign.budgetPaise - amountPaise })

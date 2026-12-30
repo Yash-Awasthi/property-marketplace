@@ -163,6 +163,27 @@ export interface BannedContact {
   endsAt: Timestamp;
 }
 
+export interface Business {
+  about: string;
+  accountId: string;
+  category: string;
+  createdAt: Generated<Timestamp>;
+  decidedBy: string | null;
+  id: Generated<string>;
+  latitude: number | null;
+  longitude: number | null;
+  name: string;
+  /**
+   * Chosen by the advertiser to be public. It is no way to sign in.
+   */
+  phone: string | null;
+  reason: string | null;
+  state: Generated<string>;
+  updatedAt: Generated<Timestamp>;
+  website: string | null;
+  websiteSeenAt: Timestamp | null;
+}
+
 export interface CallRecord {
   conversationId: string | null;
   endedAt: Timestamp | null;
@@ -179,13 +200,20 @@ export interface CallRecord {
 export interface Campaign {
   accountId: string;
   area: Json;
+  body: string | null;
   budgetPaise: number;
+  businessId: string | null;
+  cells: ArrayType<number> | null;
+  clickPaise: number | null;
   dailyPaise: number | null;
   endsAt: Timestamp | null;
+  headline: string | null;
   id: Generated<string>;
   isProject: boolean;
   offerId: string | null;
+  opens: string | null;
   pausedReason: string | null;
+  picture: string | null;
   reraVerificationId: string | null;
   spentPaise: Generated<number>;
   startsAt: Timestamp | null;
@@ -195,6 +223,7 @@ export interface Campaign {
 
 export interface CampaignDay {
   campaignId: string;
+  clicks: Generated<number>;
   contacts: Generated<number>;
   day: Generated<string>;
   spentPaise: Generated<number>;
@@ -1710,6 +1739,7 @@ export interface DB {
   auditEvent: AuditEvent;
   authority: Authority;
   bannedContact: BannedContact;
+  business: Business;
   callRecord: CallRecord;
   campaign: Campaign;
   campaignDay: CampaignDay;

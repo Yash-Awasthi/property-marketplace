@@ -133,6 +133,11 @@ const TEXTS: Record<string, [english: string, hindi: string]> = {
     "Staff: the daily comparison of payments found a difference.",
     "कर्मचारी: भुगतान की दैनिक तुलना में अंतर मिला।",
   ],
+  business_approved: [
+    "Your business was approved. Its adverts can run.",
+    "आपका व्यवसाय मंज़ूर हो गया। उसके विज्ञापन चल सकते हैं।",
+  ],
+  business_refused: ["Your business was not approved. See the reason.", "आपका व्यवसाय मंज़ूर नहीं हुआ। कारण देखें।"],
   campaign_stopped: ["Your advert was stopped. See the reason.", "आपका विज्ञापन रोका गया। कारण देखें।"],
   saved_closed: ["A property you saved is no longer available.", "आपकी सहेजी हुई एक संपत्ति अब उपलब्ध नहीं है।"],
   search_match: ["New properties match your saved search.", "आपकी सहेजी हुई खोज से मेल खाती नई संपत्तियाँ हैं।"],

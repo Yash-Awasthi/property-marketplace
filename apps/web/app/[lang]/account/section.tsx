@@ -35,6 +35,7 @@ const PARTS: Record<string, { view: Part; one?: Part }> = {
     view: dynamic(() => import("./sections/reports").then((m) => m.Reports)),
     one: dynamic(() => import("./sections/reports").then((m) => m.OneReport)),
   },
+  business: { view: dynamic(() => import("./sections/business").then((m) => m.BusinessAdverts)) },
   care: {
     view: dynamic(() => import("./sections/care").then((m) => m.Care)),
     one: dynamic(() => import("./sections/care").then((m) => m.OneQuestion)),

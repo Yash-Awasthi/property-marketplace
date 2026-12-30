@@ -23,7 +23,7 @@ There is one kind of account. A person is a buyer or a seller by what they do, n
 | Reviewer | Two administrators | Decides checks, listings, reports, restrictions |
 | Administrator | The first two at the server, further ones by two administrators | Everything of a reviewer and support, and the settings |
 
-The operator of a PG is the representative of the owner, with a lease that allows a PG. There is no role for an advertiser.
+The operator of a PG is the representative of the owner, with a lease that allows a PG. A local advertiser is any account that registered a business.
 
 ## 2. What each role may do
 
@@ -182,6 +182,7 @@ Staff work is reached by a button on the first page of the account. No menu name
 | --- | --- | --- |
 | `/en/account/<path>` | Signed in | My account, with the tabs of section 6 |
 | `/en/appeal` | Anyone | Why an account is restricted or banned, which offers were removed, and the appeal. Its content needs a sign-in, which a banned person can do |
+| `/en/business/<id>` | Anyone | One local business: what it offers, website, public phone number, place |
 | `/en/capture` | Anyone | Camera at the property for whoever has the link: three photos, one video of 20 seconds, position of each |
 | `/en/commercial` | Anyone | Commercial property for rent and for sale, and what to ask before leasing |
 | `/en/compare` | Anyone | Up to four properties side by side. A shared link names them, otherwise those of the account |
@@ -200,6 +201,7 @@ Staff work is reached by a button on the first page of the account. No menu name
 | `/en/rera` | Anyone | What RERA is, official state sites, what to compare, how to complain |
 | `/en/search` | Anyone | Filters, map and results |
 | `/en/seller/<id>` | Anyone | A seller: checks, public offers, reviews after visits |
+| `/en/services` | Anyone | Local businesses that advertise now, by category and name. Linked from the adverts |
 | `/en/shared-visit/<token>` | Anyone | Time, place and first name of a planned visit, for someone trusted. Ends after the visit |
 | `/en/sign-in` | Anyone | Code to a mobile number or email, or a passkey. New people give a name |
 | `/en/site.webmanifest` | Anyone | Lets a phone put the site on the home screen |
@@ -289,6 +291,7 @@ The yes to the exact place is compulsory. An offer without it cannot be sent, al
 | `/account/saved` | Saved | Saved searches with how often to be told, saved properties |
 | `/account/requests` | Broker requests | For owners: say yes or no to a broker with the lowest and highest price, answer a price outside it, send the ownership paper, take the yes back, answer whether it was sold |
 | `/account/reports` | Reports | Own reports with state, deadline and answers, one appeal |
+| `/account/business` | Advertise a business | The own business, its adverts with views and clicks, and a form for a new one. In the menu only while adverts are on |
 | `/account/care` | Customer care | Ask in writing and read the answers. Owners can ask for a call |
 | `/account/experts` | Lawyers and surveyors | Ask a listed lawyer or surveyor, see the answers. A payment to this site is named |
 | `/account/payments` | Plans and payments | Plans, payments, invoices, adverts. Off today |
@@ -344,6 +347,7 @@ An empty list for campaigns, second looks at passes and differing land records i
 | `/staff/approvals` Second approval | Reviewer | Requests of colleagues that need a second person |
 | `/staff/data-requests` Data requests | Support | Corrections of personal data and nominees |
 | `/staff/campaigns` Campaigns | Reviewer | Adverts that wait. Empty while adverts are off |
+| `/staff/businesses` Businesses that advertise | Admin | Businesses that wait for approval, and approved ones whose website was not looked at for 30 days |
 | `/staff/place-reviews` Reviews of places | Reviewer | Reviews of localities that wait |
 | `/staff/land-records` Land record differs | Reviewer | Official record and listing differ |
 
@@ -500,8 +504,8 @@ The settings of the server hold these. An administrator can also turn the listin
 ## 13. Not there today
 
 - **Off until a supplier or decision:** payment, automatic identity checks, RERA registers, official land records, registered prices, travel time, calls to ordinary phones. Until then staff do the checks by hand, and the rest is not shown.
-- **Built, but not what the plan needs:** plans are for an account and control no listing. Adverts are for live properties only, billed by view. The rules of the first state ask for both a video call and a visit by staff for land. The rules can also ask for one of them, or only when a reviewer or an open signal asks for it.
-- **Not built:** a fee for each listing, sponsored places, local advertisers, feedback, sign-in by WhatsApp or with a foreign number.
+- **Built, but not what the plan needs:** plans are for an account and control no listing. Adverts for a property are billed by view and will be replaced by sponsored places. The rules of the first state ask for both a video call and a visit by staff for land. The rules can also ask for one of them, or only when a reviewer or an open signal asks for it.
+- **Not built:** a fee for each listing, sponsored places, videos in local adverts, feedback, sign-in by WhatsApp or with a foreign number.
 - **Not done:** the usability test of section 16, the lawyer's review of state rules and legal texts, and any run on a hosted server.
 
 ## 14. Main journeys

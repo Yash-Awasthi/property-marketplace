@@ -87,6 +87,11 @@ export const DOWNLOAD: Record<keyof DB, Part> = {
       or r.live_video_check_id in (select id from live_video_check where offer_id in ${myOffers(me)}))`,
     { mine: "started_by" },
   ),
+  business: give(
+    "business",
+    "r.name, r.category, r.about, r.website, r.phone, r.latitude, r.longitude, r.state, r.reason, r.created_at, r.updated_at",
+    account,
+  ),
   campaign: give(
     "campaigns",
     "r.id, r.offer_id, r.area, r.budget_paise, r.spent_paise, r.status, r.starts_at, r.ends_at",

@@ -2,6 +2,8 @@
 export const settings = {
   /** What an advertiser pays for one person who saw the advert, on one day. */
   adverts: { viewPaise: 10 },
+  /** Adverts of local businesses: price of a view and of a click, how many on a page, and when a website is looked at again. */
+  localAdverts: { viewPaise: 10, clickPaise: 300, shown: 2, mostAreas: 10, mostKm: 50, websiteDays: 30 },
   /** Our own state decides between one tax and two halves. The percent for adverts needs the word of an accountant. */
   tax: { homeState: "CG", advertPercent: 18 },
   /** The version of the text a seller agrees to before the exact place is public. */

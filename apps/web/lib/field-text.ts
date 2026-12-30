@@ -71,6 +71,7 @@ export const FIELD_TEXTS = {
   available_needed: ["Enter the date from which it is available", "कब से उपलब्ध है, वह तारीख लिखें"],
   notice_needed: ["Enter the notice period in days", "नोटिस की अवधि दिनों में लिखें"],
   words: ["Change the marked words", "चिह्नित शब्द बदलें"],
+  add_first: ["Add this to your business first", "पहले इसे अपने व्यवसाय में जोड़ें"],
   stay_here: [
     "Keep to the property shown here. Other property and deals outside the site are not passed on",
     "यहाँ दिखाई गई संपत्ति की ही बात करें। दूसरी संपत्ति और साइट से बाहर के सौदे आगे नहीं भेजे जाते",

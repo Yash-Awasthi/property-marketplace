@@ -18,8 +18,9 @@ import { FilterToggle, KeptLink } from "@/app/[lang]/search/plain";
 import { about, searchOf } from "@/app/[lang]/search/read";
 import styles from "@/app/[lang]/search/search.module.css";
 import { AdvertLine } from "@/components/advert";
+import { type LocalAdvert, LocalAdverts } from "@/components/local-adverts";
 import ui from "@/components/ui.module.css";
-import { queryOf, reader } from "@/lib/server-api";
+import { none, queryOf, reader } from "@/lib/server-api";
 import { isLanguage } from "@/lib/site";
 import { pick } from "@/lib/text";
 import Layout from "~/Layout.astro";
@@ -41,6 +42,10 @@ if (shown.city && shown.cityFromAddress) {
     secure: Astro.url.protocol === "https:",
   });
 }
+const near = shown.places[0]?.id ?? shown.city?.id;
+const adverts = near
+  ? await reader(Astro, lang)<{ items: LocalAdvert[] }>(`/local-adverts?locality=${near}`).catch(none)
+  : null;
 const { unfielded, facets, chips, without, panelFault } = shown;
 const refused = Object.keys(unfielded).filter((key) => faults[key]);
 ---
@@ -143,6 +148,7 @@ const refused = Object.keys(unfielded).filter((key) => faults[key]);
             )}
           </nav>
           <LastNote shown={shown} />
+          <LocalAdverts lang={lang} items={adverts?.items} />
         </div>
       </div>
     </>

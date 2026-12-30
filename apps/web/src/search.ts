@@ -1,3 +1,4 @@
+import "./adverts";
 import { followAddress } from "@/lib/follow-address";
 
 const links = document.querySelectorAll<HTMLAnchorElement>("a[data-kept-link]");
@@ -69,24 +70,3 @@ radius?.addEventListener("input", () => {
   distance!.querySelector("output")!.value = radius.value;
 });
 radius?.addEventListener("change", () => distance!.requestSubmit());
-
-/** An advert counts after half of it was in view for a second. */
-const advert = document.querySelector<HTMLElement>("[data-advert]");
-if (advert) {
-  let timer: ReturnType<typeof setTimeout>;
-  const watch = new IntersectionObserver(
-    ([entry]) => {
-      clearTimeout(timer);
-      if (!entry?.isIntersecting) return;
-      timer = setTimeout(async () => {
-        if (document.visibilityState !== "visible") return;
-        watch.disconnect();
-        const { api } = await import("@/lib/api");
-        const { advert: id, token } = advert.dataset;
-        api(`/adverts/${id}/seen`, { method: "POST", body: { token } }).catch(() => {});
-      }, 1000);
-    },
-    { threshold: 0.5 },
-  );
-  watch.observe(advert);
-}
