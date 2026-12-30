@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { pick } from "@/lib/pick";
 import type { Language } from "@/lib/site";
+import { Icon } from "./icon";
 import styles from "./viewer.module.css";
 
 const VERTEX = "attribute vec2 p;varying vec2 v;void main(){v=p;gl_Position=vec4(p,0.,1.);}";
@@ -244,10 +245,10 @@ export function Panorama({ rooms, video, lang }: { rooms: Room[]; video?: boolea
         )}
         <div className={styles.tools}>
           <button type="button" onClick={() => zoom(0.85)} aria-label={t("Closer", "पास से")}>
-            +
+            <Icon name="plus" />
           </button>
           <button type="button" onClick={() => zoom(1.18)} aria-label={t("Wider", "दूर से")}>
-            −
+            <Icon name="minus" />
           </button>
         </div>
       </div>

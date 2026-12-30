@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { pick } from "@/lib/pick";
 import { farFirst, fillCells, mostSpots, ROW, reachOf, SPOT } from "@/lib/scan";
 import type { Language } from "@/lib/site";
+import { Icon } from "./icon";
 import styles from "./viewer.module.css";
 
 const VERTEX = `#version 300 es
@@ -104,7 +105,7 @@ export function ScanViewer({
     gl.disable(gl.DEPTH_TEST);
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-    gl.clearColor(0.86, 0.92, 0.94, 1);
+    gl.clearColor(0.13, 0.06, 0.09, 1);
     gl.activeTexture(gl.TEXTURE0);
     const texture = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, texture);
@@ -317,10 +318,10 @@ export function ScanViewer({
       />
       <div className={styles.tools}>
         <button type="button" aria-label={t("Closer", "पास")} onClick={() => turn(0, 0, 0.8)}>
-          +
+          <Icon name="plus" />
         </button>
         <button type="button" aria-label={t("Farther", "दूर")} onClick={() => turn(0, 0, 1.25)}>
-          −
+          <Icon name="minus" />
         </button>
       </div>
       {share > 0 && share < 1 && (

@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from "react";
 import { Choices, Problem, Waiting } from "@/components/forms";
-import { Scroll } from "@/components/scroll";
 import ui from "@/components/ui.module.css";
 import { useAction, useLoad } from "@/components/use";
 import { api } from "@/lib/api";
@@ -82,8 +81,8 @@ export function Alerts({ lang }: { lang: Language }) {
       {!data ? (
         <Waiting error={error} lang={lang} retry={reload} />
       ) : (
-        <Scroll label={t("How to tell you", "आपको कैसे बताएँ")}>
-          <table className={ui.table}>
+        <div className={ui.fit}>
+          <table className={ui.table} data-stack>
             <thead>
               <tr>
                 <th scope="col">{t("About", "किस बारे में")}</th>
@@ -99,7 +98,7 @@ export function Alerts({ lang }: { lang: Language }) {
                 <tr key={topic}>
                   <th scope="row">{name}</th>
                   {channels.map(([channel, channelName]) => (
-                    <td key={channel}>
+                    <td key={channel} data-label={channelName}>
                       <input
                         type="checkbox"
                         style={{ width: 22, height: 22 }}
@@ -124,7 +123,7 @@ export function Alerts({ lang }: { lang: Language }) {
               ))}
             </tbody>
           </table>
-        </Scroll>
+        </div>
       )}
     </section>
   );

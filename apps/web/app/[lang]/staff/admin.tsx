@@ -2,7 +2,6 @@
 
 import { type FormEvent, useState } from "react";
 import { Badge, Field, Problem, Waiting } from "@/components/forms";
-import { Scroll } from "@/components/scroll";
 import ui from "@/components/ui.module.css";
 import { useAction, useLoad } from "@/components/use";
 import { api } from "@/lib/api";
@@ -283,8 +282,8 @@ function Compare({ lang, sides }: { lang: Language; sides: { name: string; set: 
   const t = pick(lang);
   const columns = sides.map((side) => ruleLines(side.set, lang));
   return (
-    <Scroll label={t("Rules", "नियम")}>
-      <table className={ui.table}>
+    <div className={ui.fit}>
+      <table className={ui.table} data-stack>
         <thead>
           <tr>
             <th scope="col">{t("Rule", "नियम")}</th>
@@ -308,7 +307,7 @@ function Compare({ lang, sides }: { lang: Language; sides: { name: string; set: 
                 )}
               </th>
               {columns.map((column, at) => (
-                <td key={sides[at]!.name} style={{ whiteSpace: "pre-line", overflowWrap: "anywhere", minWidth: 140 }}>
+                <td key={sides[at]!.name} data-label={sides[at]!.name} style={{ whiteSpace: "pre-line" }}>
                   <Typed text={column[index]![1]} />
                 </td>
               ))}
@@ -316,7 +315,7 @@ function Compare({ lang, sides }: { lang: Language; sides: { name: string; set: 
           ))}
         </tbody>
       </table>
-    </Scroll>
+    </div>
   );
 }
 
@@ -370,8 +369,8 @@ export function Audit({ lang }: { lang: Language }) {
       {!data ? (
         <Waiting error={error} lang={lang} retry={reload} />
       ) : (
-        <Scroll label={t("Audit", "लेखा")}>
-          <table className={ui.table}>
+        <div className={ui.fit}>
+          <table className={ui.table} data-stack>
             <thead>
               <tr>
                 <th scope="col">{t("Time", "समय")}</th>
@@ -383,8 +382,8 @@ export function Audit({ lang }: { lang: Language }) {
             <tbody>
               {data.items.map((entry) => (
                 <tr key={entry.id}>
-                  <td>{dayTime(entry.recordedAt, lang)}</td>
-                  <td>{entry.actor ?? t("Program", "प्रोग्राम")}</td>
+                  <td data-label={t("Time", "समय")}>{dayTime(entry.recordedAt, lang)}</td>
+                  <td data-label={t("Person", "व्यक्ति")}>{entry.actor ?? t("Program", "प्रोग्राम")}</td>
                   <td>
                     {actionName(lang, entry.action)}
                     <br />
@@ -392,12 +391,12 @@ export function Audit({ lang }: { lang: Language }) {
                       {subjectName(lang, entry.subjectType)} {entry.subjectId}
                     </small>
                   </td>
-                  <td>{entry.reason}</td>
+                  <td data-label={t("Reason", "कारण")}>{entry.reason}</td>
                 </tr>
               ))}
             </tbody>
           </table>
-        </Scroll>
+        </div>
       )}
       {data && data.items.length === 50 && (
         <button

@@ -316,8 +316,8 @@ const standIn: MapSupplier = async () => {
     const ground = document.createElement("div");
     ground.dataset.map = "stand-in";
     ground.style.cssText =
-      "position:absolute;inset:0;overflow:hidden;touch-action:none;cursor:grab;background-color:#e6eedd;" +
-      "background-image:linear-gradient(#cfdcc3 2px,transparent 2px),linear-gradient(90deg,#cfdcc3 2px,transparent 2px);" +
+      "position:absolute;inset:0;overflow:hidden;touch-action:none;cursor:grab;background-color:#f3ebe8;" +
+      "background-image:linear-gradient(#e3d6d2 2px,transparent 2px),linear-gradient(90deg,#e3d6d2 2px,transparent 2px);" +
       "background-size:64px 64px";
     const drawing = document.createElementNS("http://www.w3.org/2000/svg", "svg");
     drawing.style.cssText = "position:absolute;inset:0;width:100%;height:100%";

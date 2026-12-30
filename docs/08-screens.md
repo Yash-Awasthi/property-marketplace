@@ -146,16 +146,16 @@ An administrator counts as a reviewer in this table. Two active administrators a
 | `/commercial` | Footer | Commercial: shops, offices and buildings |
 | `/prices` | Footer | Prices, in the footer Prices by locality |
 | `/tools` | Footer | Tools: loan payment, cost of buying, area, estimate |
-| `/rera` | Footer | Check RERA |
-| `/guides` | Footer | Guides |
-| `/trust` | Footer | Trust report |
 | `/listing-prices` | Footer | What a listing costs |
+| `/guides` | Footer | Guides |
+| `/rera` | Footer | Check RERA |
+| `/trust` | Footer | Trust report |
+| `/legal/ranking` | Footer | How results are ordered |
 | `/help` | Footer | Common questions, and how to reach customer care |
-| `/feedback` | Footer | Tell us what you think. It carries the address of the page it was opened from |
 | `/report` | Footer | Report a problem, or follow a report |
+| `/feedback` | Footer | Tell us what you think. It carries the address of the page it was opened from |
 | `/legal/terms` | Footer | Terms |
 | `/legal/privacy` | Footer | Privacy |
-| `/legal/ranking` | Footer | How results are ordered |
 | `/legal/fair` | Footer | The yearly check for dark patterns, with its certificate |
 | `/legal/grievance` | Footer | Complaints policy |
 

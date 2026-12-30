@@ -3,10 +3,11 @@
 import { useEffect, useRef, useState } from "react";
 import { BlockedNote, useBlocked } from "@/components/blocked";
 import { Field, Problem } from "@/components/forms";
+import { Icon } from "@/components/icon";
 import type { Spot } from "@/components/map";
 import { PlaceInput } from "@/components/place-input";
 import ui from "@/components/ui.module.css";
-import { signInPath, useAction, useKept } from "@/components/use";
+import { mean, signInPath, useAction, useKept, wasMeant } from "@/components/use";
 import { api, looksSignedIn } from "@/lib/api";
 import { choose, comparing } from "@/lib/compare";
 import dynamic from "@/lib/dynamic";
@@ -42,7 +43,7 @@ export function PropertyMap({
   const zoom = exact ? 16 : 14;
   const [points] = useState([{ id: null, at, label: exact ? t("Here", "यहाँ") : t("Locality", "इलाका") }]);
   return (
-    <div style={{ minHeight: mounted ? 380 : undefined }}>
+    <div style={{ minHeight: mounted ? 400 : undefined }}>
       {mounted && (
         <PlaceMap
           lang={lang}
@@ -73,10 +74,21 @@ export function Save({ lang, id, saved }: { lang: Language; id: string; saved: b
   const { busy, error, run } = useAction();
   // The page is the same for everyone, so the browser asks what is the reader's own.
   // This also counts the view; src/property.ts does so for somebody who is not signed in.
+  const save = async (next: boolean) => {
+    const done = await run(async () => {
+      await api(`/me/saved/${id}`, { method: next ? "PUT" : "DELETE" });
+      return true;
+    });
+    if (!done) return;
+    setOn(next);
+    if (next) usefulAct();
+  };
+  // biome-ignore lint/correctness/useExhaustiveDependencies: once for each property
   useEffect(() => {
     if (!looksSignedIn()) return;
+    const meant = wasMeant(`save:${id}`);
     api<{ saved: boolean }>(`/properties/${id}/mine`).then(
-      (mine) => setOn(mine.saved),
+      (mine) => (meant && !mine.saved ? save(true) : setOn(mine.saved)),
       () => {},
     );
   }, [id]);
@@ -87,20 +99,13 @@ export function Save({ lang, id, saved }: { lang: Language; id: string; saved: b
         className={`${ui.button} ${ui.quiet}`}
         aria-pressed={on}
         disabled={busy}
-        onClick={async () => {
-          if (!looksSignedIn()) {
-            location.href = signInPath(lang);
-            return;
-          }
-          const done = await run(async () => {
-            await api(`/me/saved/${id}`, { method: on ? "DELETE" : "PUT" });
-            return true;
-          });
-          if (!done) return;
-          setOn(!on);
-          if (!on) usefulAct();
+        onClick={() => {
+          if (looksSignedIn()) return void save(!on);
+          mean(`save:${id}`);
+          location.href = signInPath(lang);
         }}
       >
+        <Icon name={on ? "heart-fill" : "heart"} />
         {on ? t("Saved", "सहेजी हुई") : t("Save", "सहेजें")}
       </button>
       <Problem error={error} lang={lang} />
@@ -125,6 +130,7 @@ export function Compare({ lang, id }: { lang: Language; id: string }) {
         disabled={busy || (!on && ids.length >= 4)}
         onClick={() => run(async () => setIds(await choose(id, !on)))}
       >
+        <Icon name="scales" />
         {on ? t("Remove from comparison", "तुलना से हटाएँ") : t("Compare", "तुलना करें")}
       </button>
       {ids.length > 1 && (
@@ -335,6 +341,7 @@ export function Contact({
   useEffect(() => {
     const asked = () => location.hash === `#${anchor}` && looksSignedIn() && setOpen(true);
     asked();
+    if (looksSignedIn() && wasMeant(anchor)) setOpen(true);
     window.addEventListener("hashchange", asked);
     return () => window.removeEventListener("hashchange", asked);
   }, [anchor]);
@@ -348,8 +355,13 @@ export function Contact({
         type="button"
         id={anchor}
         className={ui.button}
-        onClick={() => (looksSignedIn() ? setOpen(true) : location.assign(signInPath(lang)))}
+        onClick={() => {
+          if (looksSignedIn()) return setOpen(true);
+          mean(anchor);
+          location.assign(signInPath(lang));
+        }}
       >
+        <Icon name="chat-circle" />
         {t("Contact", "संपर्क करें")}
         <span className={ui.hidden}> {name}</span>
       </button>

@@ -1,5 +1,8 @@
+import type { IconName } from "@/components/icon-names";
+
 interface Tab {
   name: [string, string];
+  icon: IconName;
   /** Reached from another page, not from the row of tabs. */
   within?: "office" | "offers";
   /** Has a page for one of its entries. */
@@ -7,25 +10,25 @@ interface Tab {
 }
 
 export const TABS: Record<string, Tab> = {
-  "": { name: ["Notices", "सूचनाएँ"] },
-  offers: { name: ["My offers", "मेरे प्रस्ताव"], one: true },
-  claim: { name: ["My property", "मेरी संपत्ति"], within: "offers", one: true },
-  messages: { name: ["Messages", "संदेश"], one: true },
-  leads: { name: ["Enquiries", "पूछताछ"] },
-  visits: { name: ["Visits", "विज़िट"] },
-  deals: { name: ["Deals", "सौदे"] },
-  saved: { name: ["Saved", "सहेजी हुई"] },
-  requests: { name: ["Broker requests", "ब्रोकर के अनुरोध"] },
-  reports: { name: ["Reports", "शिकायतें"], one: true },
-  places: { name: ["Places of listings", "लिस्टिंग की जगहें"] },
-  business: { name: ["Advertise a business", "व्यवसाय का विज्ञापन"] },
-  care: { name: ["Customer care", "ग्राहक सेवा"], one: true },
-  experts: { name: ["Lawyers and surveyors", "वकील और सर्वेयर"] },
-  payments: { name: ["Payments", "भुगतान"] },
-  office: { name: ["Office", "दफ़्तर"] },
-  import: { name: ["Many listings at once", "एक साथ कई प्रस्ताव"], within: "office", one: true },
-  partners: { name: ["Own programs", "अपने प्रोग्राम"], within: "office" },
-  settings: { name: ["Settings", "सेटिंग"] },
+  "": { icon: "bell", name: ["Notices", "सूचनाएँ"] },
+  offers: { icon: "house", name: ["My offers", "मेरे प्रस्ताव"], one: true },
+  claim: { icon: "key", name: ["My property", "मेरी संपत्ति"], within: "offers", one: true },
+  messages: { icon: "chats-circle", name: ["Messages", "संदेश"], one: true },
+  leads: { icon: "chat-circle", name: ["Enquiries", "पूछताछ"] },
+  visits: { icon: "calendar-check", name: ["Visits", "विज़िट"] },
+  deals: { icon: "handshake", name: ["Deals", "सौदे"] },
+  saved: { icon: "heart", name: ["Saved", "सहेजी हुई"] },
+  requests: { icon: "identification-card", name: ["Broker requests", "ब्रोकर के अनुरोध"] },
+  reports: { icon: "flag", name: ["Reports", "शिकायतें"], one: true },
+  places: { icon: "map-pin", name: ["Places of listings", "लिस्टिंग की जगहें"] },
+  business: { icon: "megaphone", name: ["Advertise a business", "व्यवसाय का विज्ञापन"] },
+  care: { icon: "question", name: ["Customer care", "ग्राहक सेवा"], one: true },
+  experts: { icon: "scales", name: ["Lawyers and surveyors", "वकील और सर्वेयर"] },
+  payments: { icon: "receipt", name: ["Payments", "भुगतान"] },
+  office: { icon: "briefcase", name: ["Office", "दफ़्तर"] },
+  import: { icon: "table", name: ["Many listings at once", "एक साथ कई प्रस्ताव"], within: "office", one: true },
+  partners: { icon: "link-break", name: ["Own programs", "अपने प्रोग्राम"], within: "office" },
+  settings: { icon: "gear", name: ["Settings", "सेटिंग"] },
 };
 
 /** The tab of an address under /account, or nothing when there is no such page. */

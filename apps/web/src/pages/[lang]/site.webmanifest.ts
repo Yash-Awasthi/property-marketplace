@@ -24,8 +24,8 @@ export const GET: APIRoute = ({ params: { lang = "" } }) => {
     start_url: `/${lang}?from=home`,
     scope: "/",
     display: "standalone",
-    background_color: "#dcebef",
-    theme_color: "#dcebef",
+    background_color: "#ffffff",
+    theme_color: "#7d1538",
     categories: ["business", "lifestyle"],
     icons: [icon("icon-192", "192x192"), icon("icon-512", "512x512"), icon("maskable-512", "512x512", "maskable")],
     shortcuts: [

@@ -3,7 +3,6 @@
 import { type FormEvent, useRef, useState } from "react";
 import { Choices, Field, Problem } from "@/components/forms";
 import { PlaceInput } from "@/components/place-input";
-import { Scroll } from "@/components/scroll";
 import ui from "@/components/ui.module.css";
 import { ApiError, api } from "@/lib/api";
 import { AREA_UNITS, type AreaUnit, buyingCost, convertArea, loan, readNumber } from "@/lib/calculators";
@@ -67,7 +66,7 @@ export function Emi({ lang }: Props) {
         <Input label={t("Yearly interest (%)", "सालाना ब्याज (%)")} value={rate} onChange={setRate} />
         <Input label={t("Years (1 to 50)", "साल (1 से 50)")} value={years} onChange={setYears} />
       </div>
-      <div role="status" className={styles.result}>
+      <div role="status" className={ui.result}>
         {result ? (
           <>
             <p className={styles.big}>
@@ -84,8 +83,8 @@ export function Emi({ lang }: Props) {
       {result && (
         <details>
           <summary>{t("Balance year by year", "साल-दर-साल बकाया")}</summary>
-          <Scroll label={t("Loan year by year", "लोन, साल दर साल")}>
-            <table className={`${ui.table} ${styles.table}`}>
+          <div className={ui.fit}>
+            <table className={ui.table} data-stack="">
               <thead>
                 <tr>
                   <th scope="col">{t("Year", "साल")}</th>
@@ -97,15 +96,15 @@ export function Emi({ lang }: Props) {
               <tbody>
                 {result.years.map((row) => (
                   <tr key={row.year}>
-                    <th scope="row">{row.year}</th>
-                    <td>{show(row.principal)}</td>
-                    <td>{show(row.interest)}</td>
-                    <td>{show(row.balance)}</td>
+                    <th scope="row">{t(`Year ${row.year}`, `साल ${row.year}`)}</th>
+                    <td data-label={t("Principal", "मूलधन")}>{show(row.principal)}</td>
+                    <td data-label={t("Interest", "ब्याज")}>{show(row.interest)}</td>
+                    <td data-label={t("Balance", "बकाया")}>{show(row.balance)}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
-          </Scroll>
+          </div>
         </details>
       )}
     </>
@@ -141,7 +140,7 @@ export function Cost({ lang }: Props) {
         <Input label={t("Brokerage (%)", "दलाली (%)")} value={brokerage} onChange={setBrokerage} />
         <Input text label={t("Other charges (₹)", "अन्य खर्च (₹)")} value={other} onChange={setOther} />
       </div>
-      <div role="status" className={styles.result}>
+      <div role="status" className={ui.result}>
         {result ? (
           <>
             <p className={styles.big}>
@@ -201,7 +200,7 @@ export function Area({ lang }: Props) {
           )}
         </Field>
       </div>
-      <div role="status" className={styles.result}>
+      <div role="status" className={ui.result}>
         {convertArea(typed, from, from) === null ? (
           <p className={ui.help}>{t("Enter an area.", "क्षेत्रफल लिखें।")}</p>
         ) : (
@@ -324,7 +323,7 @@ export function Value({ lang }: Props) {
         {t("See asking prices", "माँगी जा रही कीमतें देखें")}
       </button>
       <Problem error={error} lang={lang} />
-      <div role="status" className={styles.result}>
+      <div role="status" className={ui.result}>
         {missing && <p className={ui.fault}>{t("Choose a place and enter the area.", "जगह चुनें और क्षेत्रफल लिखें।")}</p>}
         {busy && <p className={ui.waiting}>{t("Looking...", "देख रहे हैं...")}</p>}
         {reply &&

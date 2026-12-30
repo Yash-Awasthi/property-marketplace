@@ -1,9 +1,10 @@
 ---
 import { TroublePage } from "@/components/trouble";
+import { pick } from "@/lib/pick";
 import Layout from "~/Layout.astro";
 
 const lang = Astro.url.pathname.startsWith("/hi/") ? "hi" : "en";
 ---
-<Layout lang={lang} narrow>
+<Layout lang={lang} title={pick(lang)("Page not found", "पेज नहीं मिला")}>
   <TroublePage lang={lang} kind="missing" again={Astro.url.pathname} />
 </Layout>

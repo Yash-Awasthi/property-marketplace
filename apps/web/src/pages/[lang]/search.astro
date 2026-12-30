@@ -19,6 +19,7 @@ import { SaveSearch, SearchMap } from "@/app/[lang]/search/parts";
 import { FilterToggle, KeptLink } from "@/app/[lang]/search/plain";
 import { about, searchOf } from "@/app/[lang]/search/read";
 import styles from "@/app/[lang]/search/search.module.css";
+import { Icon } from "@/components/icon";
 import { type LocalAdvert, LocalAdverts } from "@/components/local-adverts";
 import ui from "@/components/ui.module.css";
 import { pick } from "@/lib/pick";
@@ -48,13 +49,18 @@ const adverts = near
   ? await reader(Astro, lang)<{ items: LocalAdvert[] }>(`/local-adverts?locality=${near}`).catch(none)
   : null;
 const { unfielded, facets, chips, without, panelFault } = shown;
+/** The search as one line, for the list of the last ones on this device. */
+const searched = [
+  summary,
+  ...chips.filter(({ key }) => !["type", "locality", "around"].includes(key)).map(({ label }) => label),
+].join(", ");
 const refused = Object.keys(unfielded).filter((key) => faults[key]);
 ---
 <Layout lang={lang} path="/search" about={about(raw, lang)}>
   <div class={styles.bar}>
     <Words shown={shown} />
     <FilterToggle label={t("Filters", "फ़िल्टर")} open={panelFault} />
-    <form id="search-filters" class={styles.filters} action={`/${lang}/search`}>
+    <form id="search-filters" class={styles.filters} action={`/${lang}/search`} data-search={JSON.stringify(filters)}>
       <MainFields shown={shown} />
       <Facets
         client:wanted
@@ -70,14 +76,14 @@ const refused = Object.keys(unfielded).filter((key) => faults[key]);
     </form>
   </div>
 
-  <h1 class={styles.title}>{summary}</h1>
+  <h1 class={styles.title} data-searched={reply && reply.total > 0 && chips.length > 0 ? searched : undefined}>{summary}</h1>
   {chips.length > 0 && (
     <ul class={styles.chips} aria-label={t("Active filters", "लगे हुए फ़िल्टर")}>
       {chips.map(({ key, label }) => (
         <li>
           <KeptLink href={without(key)}>
             <span class={ui.hidden}>{t("Remove filter", "फ़िल्टर हटाएँ")} </span>
-            {label} <span aria-hidden="true">×</span>
+            {label} <Icon name="x" size={16} />
           </KeptLink>
         </li>
       ))}
@@ -139,14 +145,14 @@ const refused = Object.keys(unfielded).filter((key) => faults[key]);
           <Top shown={shown} />
           <Results shown={shown} />
           <Close shown={shown} />
-          <nav class={`${ui.row} ${ui.between}`} aria-label={t("More results", "और नतीजे")}>
+          <nav class={`${ui.row} ${ui.between} ${styles.pages}`} aria-label={t("More results", "और नतीजे")}>
             {after > 0 ? (
-              <KeptLink href={address({ after: String(Math.max(0, after - 20)) })}>{t("Previous page", "पिछला पेज")}</KeptLink>
+              <KeptLink href={address({ after: String(Math.max(0, after - 20)) })}><Icon name="arrow-left" />{t("Previous page", "पिछला पेज")}</KeptLink>
             ) : (
               <span></span>
             )}
             {reply.next !== null && (
-              <KeptLink href={address({ after: String(reply.next) })}>{t("Next page", "अगला पेज")}</KeptLink>
+              <KeptLink href={address({ after: String(reply.next) })}>{t("Next page", "अगला पेज")}<Icon name="arrow-right" /></KeptLink>
             )}
           </nav>
           <LastNote shown={shown} />

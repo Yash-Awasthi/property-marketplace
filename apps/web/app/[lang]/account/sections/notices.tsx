@@ -2,6 +2,8 @@
 
 import { type MouseEvent, useState } from "react";
 import { Problem, Waiting } from "@/components/forms";
+import { Icon } from "@/components/icon";
+import type { IconName } from "@/components/icon-names";
 import ui from "@/components/ui.module.css";
 import { useAction, useLoad } from "@/components/use";
 import { api } from "@/lib/api";
@@ -9,6 +11,7 @@ import { dayTime } from "@/lib/format";
 import { pick } from "@/lib/pick";
 import type { Language } from "@/lib/site";
 import type { Me, Page } from "@/lib/types";
+import styles from "../account.module.css";
 import type { SectionProps } from "../section";
 import { MoreButton } from "./more";
 
@@ -35,6 +38,15 @@ function linkOf({ topic, template, data }: Notice): string {
   if (template.startsWith("referral")) return "account/experts";
   return `account/${topic === "security" ? "settings" : topic === "visits" ? "visits" : "offers"}`;
 }
+
+const SIGNS: Record<string, IconName> = {
+  security: "shield-check",
+  messages: "chats-circle",
+  visits: "calendar-check",
+  offers: "house",
+  alerts: "magnifying-glass",
+  complaints: "flag",
+};
 
 const asksAvailability = ({ template, data }: Notice) =>
   (template === "availability_ask" || template === "confirm_available") && Boolean(data.offerId);
@@ -68,7 +80,7 @@ export function Notices({ lang }: SectionProps) {
   return (
     <>
       <h1>{me.data ? t(`Hello, ${me.data.name}`, `नमस्ते, ${me.data.name}`) : t("Notices", "सूचनाएँ")}</h1>
-      <div className={`${ui.row} ${ui.section}`}>
+      <div className={ui.row} style={{ marginTop: 24 }}>
         <a className={ui.button} href={`/${lang}/list`}>
           {t("List a property", "संपत्ति डालें")}
         </a>
@@ -100,7 +112,7 @@ export function Notices({ lang }: SectionProps) {
             )}
           </p>
         )}
-        <ul className={ui.items}>
+        <ul className={`${ui.items} ${styles.rows}`}>
           {[...(data?.items ?? []), ...added].map((item) => (
             <NoticeRow key={item.id} lang={lang} item={item} changed={fresh} />
           ))}
@@ -138,6 +150,9 @@ function NoticeRow({ lang, item, changed }: { lang: Language; item: Notice; chan
     });
   return (
     <li>
+      <span className={styles.sign} data-new={!item.readAt || undefined}>
+        <Icon name={SIGNS[item.topic] ?? "bell"} />
+      </span>
       <a href={href} onClick={open}>
         {item.readAt ? item.text : <strong>{item.text}</strong>}
       </a>

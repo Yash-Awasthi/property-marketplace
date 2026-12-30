@@ -1,6 +1,7 @@
 ---
 import { type Trouble, TroublePage } from "@/components/trouble";
 import { ApiError } from "@/lib/api";
+import { pick } from "@/lib/pick";
 import Layout from "~/Layout.astro";
 
 const { error } = Astro.props as { error?: unknown };
@@ -21,6 +22,6 @@ if (kind === "fault") {
 Astro.response.headers.set("x-page-status", String(kind === "fault" ? 500 : kind === "busy" ? 503 : status));
 const lang = /^\/hi(\/|$)/.test(Astro.url.pathname) ? "hi" : "en";
 ---
-<Layout lang={lang} narrow>
+<Layout lang={lang} title={pick(lang)("Something went wrong", "कुछ गड़बड़ हो गई")}>
   <TroublePage lang={lang} kind={kind} again={`${Astro.url.pathname}${Astro.url.search}`} />
 </Layout>

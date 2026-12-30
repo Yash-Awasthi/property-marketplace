@@ -86,7 +86,7 @@ test("files get no page policy, keep their type and are named for good by the bu
   const page = await request.get("/en");
   expect(page.headers()["cache-control"]).toContain("no-store");
   const file = /\/_astro\/[^"]+\.js/.exec(await page.text())![0];
-  for (const path of [file, "/fonts/anek-latin-1.woff2"])
+  for (const path of [file, "/fonts/schibsted-latin-1.woff2"])
     expect((await request.get(path)).headers()["cache-control"], path).toContain("immutable");
 });
 

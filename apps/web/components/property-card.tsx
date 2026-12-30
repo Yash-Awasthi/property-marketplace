@@ -3,9 +3,11 @@ import { homeName, propertyPath } from "@/lib/paths";
 import { pick } from "@/lib/pick";
 import type { Language } from "@/lib/site";
 import type { Card, Variant } from "@/lib/types";
+import { Icon, typeIcon } from "./icon";
 import styles from "./property-card.module.css";
 
 interface Props {
+  id?: string;
   lang: Language;
   href: string;
   type: string;
@@ -18,7 +20,7 @@ interface Props {
   confirmed: string | null;
   frozen?: boolean;
   photo: Variant[] | null;
-  /** One list of variants per photo, for the collage. */
+  /** One list of variants per photo. The first is shown. */
   photos?: Variant[][];
   photoCount?: number;
   layout?: "row" | "tile";
@@ -29,6 +31,7 @@ interface Props {
 
 /** What a card shows of a property from a list of the API. */
 export const cardOf = (lang: Language, item: Card & { district?: string }, rent: boolean): Props => ({
+  id: item.id,
   lang,
   href: propertyPath(lang, item),
   type: item.type,
@@ -51,7 +54,7 @@ export function PropertyCard(props: Props) {
   // Tiles sit under a section heading, rows directly under the page heading.
   const Heading = layout === "tile" ? "h3" : "h2";
   const all = (props.photos?.length ? props.photos : props.photo ? [props.photo] : []).filter((set) => set.length);
-  const shown = all.slice(0, layout === "tile" ? 1 : 3);
+  const shown = all.slice(0, 1);
   const count = Math.max(props.photoCount ?? 0, all.length);
   const sale = prices.find((price) => !price.rent);
   // Whole rupees, held in paise like every other amount.
@@ -63,6 +66,7 @@ export function PropertyCard(props: Props) {
         ? rate(sale.low)
         : t(`${rate(sale.low)} to ${rate(sale.high)}`, `${rate(sale.low)} से ${rate(sale.high)}`)
       : null;
+  const size = sizeOf(props, lang);
   const what = homeName(
     lang,
     props,
@@ -70,44 +74,45 @@ export function PropertyCard(props: Props) {
     prices.map((price) => (price.rent ? "rent" : "sale")),
   );
   return (
-    <article className={`${styles.card} ${layout === "tile" ? styles.tile : styles.row}`}>
+    <article
+      className={`${styles.card} ${layout === "tile" ? styles.tile : styles.row}`}
+      data-card={props.id}
+      data-look={styles.look}
+    >
       <a href={props.href}>
-        <div className={styles.media} data-count={shown.length}>
-          {shown.map((set, index) => (
+        <div className={styles.media} data-photo="">
+          {shown.map((set) => (
             <img
               key={set[0]!.url}
               src={set[0]!.url}
               srcSet={set.map((variant) => `${variant.url} ${variant.width}w`).join(", ")}
-              sizes={
-                layout === "tile"
-                  ? "(max-width: 640px) 100vw, 380px"
-                  : index
-                    ? "(max-width: 640px) 50vw, 180px"
-                    : "(max-width: 640px) 100vw, 360px"
-              }
+              // Said smaller than it is on a phone: a middling screen on a weak network then takes the light file.
+              sizes="(max-width: 640px) 44vw, 400px"
               width={set[0]!.width}
               height={set[0]!.height}
-              // One description per card; the other collage pictures add nothing to it.
-              alt={index ? "" : t(`Photo: ${what}`, `फ़ोटो: ${what}`)}
-              loading={props.first && !index ? "eager" : "lazy"}
-              fetchPriority={props.first && !index ? "high" : "auto"}
+              alt={t(`Photo: ${what}`, `फ़ोटो: ${what}`)}
+              loading={props.first ? "eager" : "lazy"}
+              fetchPriority={props.first ? "high" : "auto"}
             />
           ))}
           {!shown.length && (
             <span className={styles.none}>
-              <svg viewBox="0 0 64 48" width="64" height="48" aria-hidden="true">
-                <path d="M4 44h56M12 44V22L32 7l20 15v22M26 44V30h12v14" />
-              </svg>
+              <Icon name={typeIcon(props.type)} />
               {t("No photo", "फ़ोटो नहीं")}
             </span>
           )}
-          {count > 1 && <span className={styles.count}>{t(`${count} photos`, `${count} फ़ोटो`)}</span>}
+          {count > 1 && (
+            <span className={styles.count}>
+              <Icon name="images" />
+              {t(`${count} photos`, `${count} फ़ोटो`)}
+            </span>
+          )}
+          {props.mark && <span className={styles.mark}>{props.mark}</span>}
         </div>
         <div className={styles.text}>
-          {props.mark && <span className={styles.mark}>{props.mark}</span>}
           <div>
             {prices.map((price) => (
-              <p key={String(price.rent)} className={styles.price}>
+              <p key={String(price.rent)} className={styles.price} data-price="">
                 {askedPrice(props.type, price.low, price.high, lang, price.rent)}
               </p>
             ))}
@@ -115,12 +120,22 @@ export function PropertyCard(props: Props) {
             {perSqft && <p className={styles.small}>{t(`${perSqft} per sq ft`, `${perSqft} प्रति वर्ग फुट`)}</p>}
           </div>
           <Heading>{what}</Heading>
-          <p className={styles.area}>{sizeOf(props, lang)}</p>
-          <p className={styles.address}>{props.address}</p>
+          {!what.includes(size) && (
+            <p className={styles.area} data-line="">
+              {size}
+            </p>
+          )}
+          <p className={styles.address} data-line="">
+            {props.address}
+          </p>
           <div className={styles.foot}>
-            <span>{t(`${sellers} ${sellers === 1 ? "seller" : "sellers"}`, `${sellers} विक्रेता`)}</span>
+            <span>
+              <Icon name={sellers === 1 ? "user-circle" : "users"} />
+              {t(`${sellers} ${sellers === 1 ? "seller" : "sellers"}`, `${sellers} विक्रेता`)}
+            </span>
             {props.confirmed && (
               <span>
+                <Icon name="calendar-check" />
                 {t(
                   `Confirmed available ${day(props.confirmed, lang)}`,
                   `उपलब्धता की पुष्टि ${day(props.confirmed, lang)}`,
@@ -130,6 +145,7 @@ export function PropertyCard(props: Props) {
           </div>
           {props.frozen && (
             <p className={styles.frozen}>
+              <Icon name="hourglass-medium" />
               {t("New contact is paused while we check a question.", "एक सवाल की जाँच तक नया संपर्क रोका गया है।")}
             </p>
           )}

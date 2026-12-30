@@ -2,12 +2,14 @@
 
 import { useState } from "react";
 import { Badge, Field, Problem, toneOf, Waiting } from "@/components/forms";
+import { Nothing } from "@/components/nothing";
 import ui from "@/components/ui.module.css";
 import { useAction, useLoad } from "@/components/use";
 import { api } from "@/lib/api";
 import { dayTime } from "@/lib/format";
 import type { Language } from "@/lib/site";
 import { pick, statusName } from "@/lib/text";
+import styles from "../account.module.css";
 import type { SectionProps } from "../section";
 import { VisitAnswer } from "./chat/visit-card";
 
@@ -44,11 +46,14 @@ export function Visits({ lang }: SectionProps) {
       <div className={ui.section}>
         {!data && <Waiting error={error} lang={lang} retry={reload} />}
         {data?.items.length === 0 && (
-          <p>{t("No visits yet. Suggest a time in a chat.", "अभी कोई विज़िट नहीं। बातचीत में समय सुझाएँ।")}</p>
+          <Nothing>
+            <p>{t("No visits yet. Suggest a time in a chat.", "अभी कोई विज़िट नहीं। बातचीत में समय सुझाएँ।")}</p>
+          </Nothing>
         )}
-        <ul className={ui.items}>
+        <ul className={`${ui.items} ${styles.rows}`}>
           {data?.items.map((visit) => (
             <li key={visit.id}>
+              <Leaf lang={lang} at={visit.startsAt} />
               <div className={`${ui.row} ${ui.between}`}>
                 <strong>{dayTime(visit.startsAt, lang)}</strong>
                 <Badge tone={toneOf(visit.status)}>{statusName(lang, visit.status)}</Badge>
@@ -106,6 +111,21 @@ export function Visits({ lang }: SectionProps) {
         </section>
       )}
     </>
+  );
+}
+
+/** The day as on a calendar leaf. The words beside it say the same. */
+function Leaf({ lang, at }: { lang: Language; at: string }) {
+  const part = (options: Intl.DateTimeFormatOptions) =>
+    new Intl.DateTimeFormat(lang === "hi" ? "hi-IN-u-nu-latn" : "en-IN", {
+      timeZone: "Asia/Kolkata",
+      ...options,
+    }).format(new Date(at));
+  return (
+    <span className={`${styles.sign} ${styles.date}`} aria-hidden="true">
+      {part({ day: "numeric" })}
+      <small>{part({ month: "short" })}</small>
+    </span>
   );
 }
 

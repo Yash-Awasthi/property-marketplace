@@ -1,3 +1,4 @@
+import { Icon } from "@/components/icon";
 import ui from "@/components/ui.module.css";
 import { projectTitle } from "@/lib/copy";
 import { day, money } from "@/lib/format";
@@ -47,25 +48,20 @@ export function ProjectsView({
     ["later", t("Being built", "निर्माणाधीन")],
   ] as const;
   return (
-    <>
+    <div className={ui.parts}>
       <h1>{t("New projects", "नए प्रोजेक्ट")}</h1>
       <p className={ui.lead}>
         {t("Check the RERA record before you pay.", "भुगतान से पहले रेरा रिकॉर्ड जाँचें।")}{" "}
         <a href={`/${lang}/rera`}>{t("How to check", "कैसे जाँचें")}</a>
       </p>
-      <nav className={`${ui.row} ${ui.section}`} aria-label={t("Filter projects", "प्रोजेक्ट छाँटें")}>
+      <nav className={ui.tabs} aria-label={t("Filter projects", "प्रोजेक्ट छाँटें")}>
         {filters.map(([value, label]) => (
-          <a
-            key={label}
-            className={`${ui.button} ${ui.quiet} ${ready === value ? styles.current : ""}`}
-            href={href(value)}
-            aria-current={ready === value ? "page" : undefined}
-          >
+          <a key={label} href={href(value)} aria-current={ready === value ? "page" : undefined}>
             {label}
           </a>
         ))}
       </nav>
-      <div className={ui.section}>
+      <div>
         {!data ? (
           <p>
             {t("Projects could not be loaded. Try again shortly.", "प्रोजेक्ट लोड नहीं हो सके। थोड़ी देर में फिर कोशिश करें।")}
@@ -98,7 +94,10 @@ export function ProjectsView({
                       loading="lazy"
                     />
                   ) : (
-                    <span className={styles.photo}>{t("No photo", "फ़ोटो नहीं")}</span>
+                    <span className={styles.photo}>
+                      <Icon name="crane" size={44} />
+                      {t("No photo", "फ़ोटो नहीं")}
+                    </span>
                   )}
                   <h2>
                     <a href={link}>{projectTitle(item)}</a>
@@ -122,8 +121,9 @@ export function ProjectsView({
                     <dt>{t("Ready date", "तैयार होने की तारीख")}</dt>
                     <dd>{item.readyBy ? day(item.readyBy, lang) : t("not given", "नहीं दी गई")}</dd>
                   </dl>
-                  <a className={`${ui.button} ${ui.quiet}`} href={link}>
+                  <a className={ui.go} href={link}>
                     {t("View details", "विवरण देखें")}
+                    <Icon name="arrow-right" />
                   </a>
                 </li>
               );
@@ -136,6 +136,6 @@ export function ProjectsView({
           <a href={href(ready, after + data.items.length)}>{t("Older", "पुराने")}</a>
         </p>
       )}
-    </>
+    </div>
   );
 }

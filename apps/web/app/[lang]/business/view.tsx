@@ -24,7 +24,7 @@ export const about = (lang: Language, item: Business): About => ({
 export function BusinessView({ lang, item }: { lang: Language; item: Business }) {
   const t = pick(lang);
   return (
-    <>
+    <div className={ui.parts}>
       <p>
         <a href={`/${lang}/services?category=${item.category}`}>{businessKind(lang, item.category)}</a>
       </p>
@@ -67,6 +67,6 @@ export function BusinessView({ lang, item }: { lang: Language; item: Business })
           {t("Report this business", "इस व्यवसाय की शिकायत करें")}
         </a>
       </p>
-    </>
+    </div>
   );
 }

@@ -60,11 +60,37 @@ for (const link of document.querySelectorAll<HTMLAnchorElement>("nav[data-bar] a
   if (link.pathname === location.pathname) link.ariaCurrent = "page";
 }
 
+/** The photo of a card grows into the one on the page it opens, and shrinks back on the way back. */
+let grown: HTMLElement | undefined;
+document.addEventListener("click", ({ target }) => {
+  const link = (target as Element).closest?.("[data-card] > a");
+  if (!link) return;
+  if (grown) grown.style.viewTransitionName = "";
+  document.documentElement.dataset.leaving = "";
+  grown = link.querySelector<HTMLElement>("[data-photo]")!;
+  grown.style.viewTransitionName = "photo";
+});
+/** The button stands on every card. What it opens is loaded once a finger or the pointer is on it. */
+for (const card of document.querySelectorAll<HTMLElement>("[data-look]")) {
+  const button = document.createElement("button");
+  button.className = card.dataset.look!;
+  button.type = "button";
+  button.innerHTML = `<svg class="icon" aria-hidden="true"><use href="/icons/ui-1.svg#eye"/></svg>`;
+  button.append(t("Quick look", "झलक"));
+  button.ariaLabel = `${t("Quick look", "झलक")}: ${card.querySelector("h2, h3")?.textContent}`;
+  const load = () => import("./quick-look");
+  button.addEventListener("pointerenter", load, { once: true });
+  button.addEventListener("click", async () => (await load()).look(card));
+  card.append(button);
+}
+
 /** Pages are the same for everyone, so the browser finds out who is looking. */
 async function account(link: HTMLAnchorElement) {
   link.href = `/${lang}/account`;
   link.classList.add(link.dataset.account!);
-  link.textContent = t("My account", "मेरा खाता");
+  const word = document.createElement("span");
+  word.textContent = t("My account", "मेरा खाता");
+  link.replaceChildren(word);
   // The page of notices marks all of them read, so a number there would be out of date at once.
   const [me, notices] = await Promise.all([
     ask<Me>("/me"),

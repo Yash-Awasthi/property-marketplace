@@ -12,7 +12,7 @@ function Listings({ lang, data, rent }: { lang: Language; data: SearchReply | nu
   if (!data.items.length) return <p>{t("No listings right now.", "अभी कोई लिस्टिंग नहीं है।")}</p>;
   return (
     <div className={styles.list}>
-      {data.items.map((item) => (
+      {data.items.slice(0, 6).map((item) => (
         <PropertyCard layout="tile" key={item.id} {...cardOf(lang, item, rent)} />
       ))}
     </div>
@@ -51,11 +51,11 @@ export function CommercialView({
     t("Is your business a permitted use of the premises?", "क्या इस जगह पर आपके कारोबार की अनुमति है?"),
   ];
   return (
-    <>
+    <div className={ui.parts}>
       <h1>{t("Commercial property", "व्यावसायिक संपत्ति")}</h1>
       <p className={ui.lead}>{t("Shops, offices and whole buildings.", "दुकान, दफ़्तर और पूरी इमारतें।")}</p>
       {(["rent", "sale"] as const).map((intent) => (
-        <section key={intent} className={ui.section}>
+        <section key={intent} className={ui.section} data-wide="">
           <div className={`${ui.row} ${ui.between}`}>
             <h2>{intent === "rent" ? t("For rent", "किराये पर") : t("For sale", "बिक्री के लिए")}</h2>
             <nav
@@ -65,7 +65,11 @@ export function CommercialView({
               }
             >
               {types.map(([type, label]) => (
-                <a key={type} href={`/${lang}/search?intent=${intent === "rent" ? "rent" : "buy"}&type=${type}`}>
+                <a
+                  key={type}
+                  className={ui.go}
+                  href={`/${lang}/search?intent=${intent === "rent" ? "rent" : "buy"}&type=${type}`}
+                >
                   {label}
                 </a>
               ))}
@@ -82,12 +86,12 @@ export function CommercialView({
             "हर लिस्टिंग ये बातें दिखाती है और जो नहीं बताई गई, वह भी लिखती है। प्रति वर्ग फुट किराया हर बताए गए प्रकार के क्षेत्रफल पर निकाला जाता है।",
           )}
         </p>
-        <ul className={styles.prose}>
+        <ul className={ui.points}>
           {checks.map((check) => (
             <li key={check}>{check}</li>
           ))}
         </ul>
       </section>
-    </>
+    </div>
   );
 }

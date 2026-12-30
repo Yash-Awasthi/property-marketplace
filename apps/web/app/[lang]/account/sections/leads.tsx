@@ -2,12 +2,14 @@
 
 import { type FormEvent, useCallback, useEffect, useState } from "react";
 import { Badge, Field, Problem, Waiting } from "@/components/forms";
+import { Nothing } from "@/components/nothing";
 import ui from "@/components/ui.module.css";
 import { useAction, useLoad } from "@/components/use";
 import { api } from "@/lib/api";
 import { day, dayTime, priceRange, typedTime } from "@/lib/format";
 import type { Language } from "@/lib/site";
 import { pick, typeName } from "@/lib/text";
+import styles from "../account.module.css";
 import type { SectionProps } from "../section";
 import { MoreButton } from "./more";
 
@@ -81,10 +83,11 @@ export function Leads({ lang }: SectionProps) {
     <>
       <h1>{t("Enquiries", "पूछताछ")}</h1>
       <div className={ui.section}>
-        <div className={ui.row}>
+        <div className={styles.filters}>
           <button
             type="button"
-            className={waits ? ui.button : `${ui.button} ${ui.quiet}`}
+            style={{ gridColumn: "auto" }}
+            className={`${ui.button} ${ui.quiet}`}
             aria-pressed={waits}
             onClick={() => setWaits(!waits)}
           >
@@ -161,17 +164,19 @@ function LeadList({ lang, query, filtered, seen }: ListProps) {
   return (
     <>
       {leads.length === 0 && (
-        <p>
-          {filtered
-            ? t("No enquiry matches. Change the filter.", "कोई पूछताछ नहीं मिली। फ़िल्टर बदलें।")
-            : t(
-                "No enquiries yet. They appear here when a buyer writes about your offer.",
-                "अभी कोई पूछताछ नहीं। खरीदार आपके प्रस्ताव के बारे में लिखेंगे तो यहाँ दिखेगी।",
-              )}
-        </p>
+        <Nothing>
+          <p>
+            {filtered
+              ? t("No enquiry matches. Change the filter.", "कोई पूछताछ नहीं मिली। फ़िल्टर बदलें।")
+              : t(
+                  "No enquiries yet. They appear here when a buyer writes about your offer.",
+                  "अभी कोई पूछताछ नहीं। खरीदार आपके प्रस्ताव के बारे में लिखेंगे तो यहाँ दिखेगी।",
+                )}
+          </p>
+        </Nothing>
       )}
       <Problem error={error} lang={lang} />
-      <ul className={ui.items}>
+      <ul className={`${ui.items} ${styles.rows}`}>
         {leads.map((lead) => (
           <Entry key={lead.id} lang={lang} lead={lead} />
         ))}
@@ -201,6 +206,9 @@ function Entry({ lang, lead }: { lang: Language; lead: Lead }) {
   };
   return (
     <li>
+      <span className={styles.sign} data-new={lead.waits || undefined} aria-hidden="true">
+        {[...lead.buyerName][0]}
+      </span>
       <div className={`${ui.row} ${ui.between}`}>
         <a href={`/${lang}/account/messages/${lead.id}`}>
           <strong>{lead.buyerName}</strong>

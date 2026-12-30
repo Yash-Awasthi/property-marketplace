@@ -39,7 +39,6 @@ async function signIn(page: Page, phone: string, name?: string) {
   await expect(code).toBeVisible();
   const { text } = await (await page.request.get(`/v1/dev/last-text?to=${phone}`)).json();
   await code.fill(/\b\d{6}\b/.exec(text)![0]);
-  await page.getByRole("button", { name: "Continue" }).click();
   if (name) {
     await page.getByLabel("Your name").fill(name);
     await page.getByLabel("I am 18 or over.").check();

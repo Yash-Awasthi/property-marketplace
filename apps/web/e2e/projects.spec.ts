@@ -19,7 +19,6 @@ test("a builder adds a unit type and a registration, and buyers compare them on 
   await expect(page.getByLabel(/code/i)).toBeVisible();
   const { text } = await (await page.request.get(`/v1/dev/last-text?to=${BUILDER}`)).json();
   await page.getByLabel(/code/i).fill(/\b\d{6}\b/.exec(text)![0]);
-  await page.getByRole("button", { name: /sign in|continue/i }).click();
   await page.waitForURL((url) => url.pathname === "/en/account");
 
   const { items } = await (await page.request.get("/v1/me/offers?limit=50")).json();

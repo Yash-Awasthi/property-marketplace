@@ -6,6 +6,6 @@ import Layout from "~/Layout.astro";
 const { lang = "" } = Astro.params;
 if (!isLanguage(lang)) return new Response(null, { status: 404 });
 ---
-<Layout lang={lang} path="/rera" about={about(lang)} narrow>
+<Layout lang={lang} path="/rera" about={about(lang)}>
   <ReraView lang={lang} />
 </Layout>

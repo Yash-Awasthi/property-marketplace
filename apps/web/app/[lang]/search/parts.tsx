@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Problem } from "@/components/forms";
+import { Icon } from "@/components/icon";
+import type { IconName } from "@/components/icon-names";
 import type { MapPoint, Spot } from "@/components/map";
 import ui from "@/components/ui.module.css";
 import { signInPath, useAction } from "@/components/use";
@@ -73,8 +75,9 @@ export function SaveSearch({
     });
     if (done) setStep("changed");
   };
-  const button = (text: string, onClick: () => void) => (
+  const button = (text: string, onClick: () => void, icon?: IconName) => (
     <button type="button" className={`${ui.button} ${ui.quiet}`} disabled={busy} onClick={onClick}>
+      {icon && <Icon name={icon} />}
       {text}
     </button>
   );
@@ -105,7 +108,7 @@ export function SaveSearch({
       ) : (
         <div className={ui.row}>
           {saved && button(t("Change the saved search", "सहेजी हुई खोज बदलें"), change)}
-          {button(t("Save this search", "यह खोज सहेजें"), start)}
+          {button(t("Save this search", "यह खोज सहेजें"), start, "bell")}
         </div>
       )}
       <Problem error={error} lang={lang} />
@@ -289,8 +292,9 @@ export function SearchMap({
     }
     setOpen(next);
   };
-  const button = (text: string, onClick: () => void, disabled = false) => (
+  const button = (text: string, onClick: () => void, disabled = false, icon?: IconName) => (
     <button type="button" className={`${ui.button} ${ui.quiet}`} disabled={disabled} onClick={onClick}>
+      {icon && <Icon name={icon} />}
       {text}
     </button>
   );
@@ -306,7 +310,7 @@ export function SearchMap({
     return (
       <>
         {held}
-        {button(t("Show the map", "नक्शा दिखाएँ"), () => show(true))}
+        {button(t("Show the map", "नक्शा दिखाएँ"), () => show(true), false, "map-trifold")}
       </>
     );
   }
@@ -339,6 +343,7 @@ export function SearchMap({
       />
       <div className={ui.row}>
         <button type="button" className={`${ui.button} ${ui.quiet} ${styles.close}`} onClick={() => show(false)}>
+          <Icon name="list" />
           {t("Show the list only", "सिर्फ़ सूची दिखाएँ")}
         </button>
         {circle ? (

@@ -2,6 +2,7 @@
 
 import type { FormEvent } from "react";
 import { DocumentUpload } from "@/components/document-upload";
+import { Icon } from "@/components/icon";
 import ui from "@/components/ui.module.css";
 import { pick } from "@/lib/pick";
 import type { Language } from "@/lib/site";
@@ -43,6 +44,7 @@ export function Composer({
           }}
         />
         <button type="submit" className={ui.button} disabled={!text.trim() || data.blocked}>
+          <Icon name="paper-plane-tilt" />
           {t("Send", "भेजें")}
         </button>
       </form>

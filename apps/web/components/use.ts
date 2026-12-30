@@ -4,6 +4,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError, api, looksSignedIn } from "@/lib/api";
 import { forgetChosen } from "@/lib/compare";
 import { forgetRecent } from "@/lib/recent";
+import { forgetSearches } from "@/lib/recent-searches";
+import { forgetNotes } from "@/lib/saved-notes";
 import type { Language } from "@/lib/site";
 
 /** Loads something and keeps the last good copy on screen while it loads again. */
@@ -108,6 +110,8 @@ function draftOwner() {
 export function forgetDrafts() {
   owner = undefined;
   forgetRecent();
+  forgetSearches();
+  forgetNotes();
   forgetChosen();
   try {
     for (const store of [localStorage, sessionStorage]) {
@@ -118,6 +122,7 @@ export function forgetDrafts() {
 
 /** Drops what has run out, and the drafts of accounts once nobody is signed in. */
 function sweep() {
+  if (!looksSignedIn()) forgetNotes();
   try {
     for (const name of Object.keys(localStorage)) {
       if (OLD.test(name) || (name.startsWith(PREFIX) && !looksSignedIn())) localStorage.removeItem(name);
@@ -222,6 +227,24 @@ export function useKept<T>(
     mine.to = undefined;
   }, []);
   return [state.key === key ? state.value : first, set, forget];
+}
+
+/** What to go on with after signing in. Only a press before it counts, and only in this tab. */
+const MEANT = "meant";
+export function mean(what: string) {
+  try {
+    sessionStorage.setItem(MEANT, JSON.stringify({ what, at: Date.now() }));
+  } catch {}
+}
+export function wasMeant(what: string) {
+  try {
+    const kept = JSON.parse(sessionStorage.getItem(MEANT) ?? "null") as { what: string; at: number } | null;
+    if (kept?.what !== what) return false;
+    sessionStorage.removeItem(MEANT);
+    return Date.now() - kept.at < 15 * 60_000;
+  } catch {
+    return false;
+  }
 }
 
 export const signInPath = (lang: Language) =>

@@ -1,6 +1,4 @@
 .gallery {
-  display: grid;
-  gap: 12px;
   min-width: 0;
 }
 
@@ -9,14 +7,14 @@
   min-width: 0;
 }
 
-/* Phone: one photo per swipe. */
+/* Phone: one photo at a time, moved by a finger or the two arrows. The page itself never moves sideways. */
 .photos {
   display: flex;
-  overflow-x: auto;
-  overscroll-behavior-x: contain;
-  scroll-snap-type: x mandatory;
-  scrollbar-width: none;
-  border-radius: 12px;
+  overflow: hidden;
+  border-radius: var(--round-l);
+  background: linear-gradient(in oklch 150deg, #f8e9e6, var(--grey-100));
+  touch-action: pan-y;
+  user-select: none;
 }
 
 .photos button,
@@ -26,21 +24,19 @@
   padding: 0;
   border: 0;
   overflow: hidden;
-  background: var(--mist);
+  background: var(--grey-100);
   cursor: zoom-in;
 }
 
 .photos button {
   flex: 0 0 100%;
   aspect-ratio: 4 / 3;
-  scroll-snap-align: start;
-  scroll-snap-stop: always;
 }
 
 .photos button:focus-visible,
 .grid button:focus-visible {
-  outline: 3px solid var(--mustard);
-  outline-offset: -3px;
+  outline: 3px solid var(--gold);
+  outline-offset: -5px;
 }
 
 .photos img,
@@ -51,61 +47,125 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
+  /* Seen only when a picture is missing and its description shows instead. */
+  color: var(--text-soft);
+  font-size: 0.9375rem;
+  font-weight: 480;
+}
+
+@media (max-width: 719px) {
+  .photos button {
+    visibility: hidden;
+    transform: translateX(calc(var(--at) * -100% + var(--drag, 0px)));
+    transition:
+      transform var(--slow) var(--out),
+      visibility 0s var(--slow);
+  }
+
+  .photos button[data-on] {
+    visibility: visible;
+    transition: transform var(--slow) var(--out);
+  }
+
+  .photos[data-held] button {
+    visibility: visible;
+    transition: none;
+  }
 }
 
 .altered {
   position: absolute;
-  bottom: 8px;
-  left: 8px;
-  padding: 3px 9px;
-  border-radius: 4px;
-  background: #fff;
+  bottom: 12px;
+  left: 12px;
+  padding: 5px 12px;
+  border-radius: 15px;
+  background: rgb(255 252 251 / 94%);
   color: var(--ink);
   font-size: 0.875rem;
   font-weight: 600;
   text-align: left;
 }
 
-.counter {
-  position: absolute;
-  top: 10px;
-  right: 10px;
-  padding: 2px 10px;
-  border-radius: 4px;
-  background: rgb(8 32 30 / 78%);
-  color: #fff;
-  font-size: 0.875rem;
+.turn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 10px;
+}
+
+.turn span {
+  font-weight: 560;
+}
+
+.turn button {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 22px;
+  background: var(--grey-100);
+  cursor: pointer;
+  transition: background-color var(--fast) linear;
+}
+
+.turn button:disabled {
+  background: var(--grey-50);
+  color: var(--grey-300);
+  cursor: default;
 }
 
 .all {
-  display: block;
-  width: 100%;
-  margin-top: 8px;
+  margin-top: 10px;
 }
 
-.chips {
+.chips,
+.more {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+}
+
+.chips {
   margin-top: 8px;
 }
 
 .cover .all,
-.chips button {
+.chips button,
+.more button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
   min-height: 44px;
-  padding: 6px 14px;
-  border: 1px solid var(--line);
-  border-radius: 5px;
-  background: #fff;
+  padding: 8px 16px;
+  border: 0;
+  border-radius: 22px;
+  background: var(--grey-100);
   color: var(--ink);
   font-weight: 600;
+  white-space: nowrap;
   cursor: pointer;
+  transition:
+    background-color var(--fast) linear,
+    transform var(--mid) var(--out);
+}
+
+.cover .all {
+  width: 100%;
 }
 
 .cover .all:hover,
-.chips button:hover {
-  border-color: var(--pond);
-  background: var(--mist);
+.chips button:hover,
+.more button:hover {
+  background: var(--brand-tint);
+}
+
+.cover .all:active,
+.chips button:active,
+.more button:active {
+  transform: scale(0.97);
 }
 
 @media (min-width: 720px) {
@@ -113,13 +173,21 @@
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: minmax(0, 1fr);
-    gap: 6px;
-    aspect-ratio: 5 / 2;
-    overflow: hidden;
+    gap: 8px;
+    aspect-ratio: 9 / 4;
+    background: none;
   }
 
   .photos button {
     aspect-ratio: auto;
+  }
+
+  .photos button img {
+    transition: transform 700ms var(--out);
+  }
+
+  .photos button:hover img {
+    transform: scale(1.03);
   }
 
   .photos button:nth-child(n + 6) {
@@ -149,25 +217,71 @@
     grid-column: 2 / 4;
   }
 
-  .counter {
+  .turn {
     display: none;
   }
 
   .cover .all {
     position: absolute;
-    right: 12px;
-    bottom: 12px;
+    right: 16px;
+    bottom: 16px;
     width: auto;
     margin: 0;
+    background: var(--glass);
+    box-shadow: var(--lift-2);
+    backdrop-filter: var(--blur);
   }
 
   .chips {
     position: absolute;
-    top: 12px;
-    left: 12px;
+    top: 16px;
+    left: 16px;
     max-width: 48%;
     margin: 0;
   }
+
+  .chips button {
+    background: var(--glass);
+    box-shadow: var(--lift-2);
+    backdrop-filter: var(--blur);
+  }
+
+  .cover .all:hover,
+  .chips button:hover {
+    background: var(--white);
+  }
+}
+
+/* The viewer: a dark room, so that nothing is brighter than the photo. */
+.dialog {
+  width: 100vw;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  padding: 0 clamp(12px, 2vw, 28px) 16px;
+  overflow: hidden auto;
+  border-radius: 0;
+  background: linear-gradient(in oklch 180deg, #2a1119, #1b0a10);
+  color: #fbf3f5;
+}
+
+.dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.head {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 14px 0;
+}
+
+.head strong {
+  font-weight: 600;
 }
 
 .actions {
@@ -177,98 +291,107 @@
   gap: 8px;
 }
 
+.actions a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 10px;
+}
+
+.head button,
+.steps button,
+.playback button,
+.rooms button,
+.tools button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 8px 17px;
+  border: 0;
+  border-radius: 22px;
+  background: rgb(255 240 244 / 13%);
+  color: inherit;
+  font-weight: 560;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color var(--fast) linear,
+    transform var(--mid) var(--out);
+}
+
+.rooms button {
+  white-space: normal;
+}
+
+:is(.head, .steps, .playback, .rooms, .tools) button:hover {
+  background: rgb(255 240 244 / 24%);
+}
+
+:is(.head, .steps, .playback, .rooms, .tools) button:active {
+  transform: scale(0.97);
+}
+
+.dialog :focus-visible {
+  outline-color: var(--gold);
+}
+
+.stage {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  flex: 1;
+  align-items: center;
+  min-height: 200px;
+}
+
+.stage > img,
+.stage > video {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  animation: show var(--mid) linear;
+}
+
+.stage iframe {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  border-radius: var(--round);
+}
+
+.steps {
+  display: flex;
+  flex: none;
+  justify-content: center;
+  gap: 10px;
+  padding-top: 14px;
+}
+
 .grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 140px), 1fr));
-  gap: 6px;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 150px), 1fr));
+  gap: 8px;
   margin: 0;
   padding: 0;
   list-style: none;
+}
+
+@media (min-width: 720px) {
+  .grid {
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  }
 }
 
 .grid button {
   display: block;
   width: 100%;
   aspect-ratio: 4 / 3;
-  border-radius: 6px;
-}
-
-.more,
-.steps,
-.playback,
-.head {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.more button,
-.steps button,
-.head button,
-.playback button,
-.rooms button,
-.tools button {
-  min-height: 44px;
-  padding: 6px 16px;
-  border: 1px solid var(--line);
-  border-radius: 5px;
-  background: #fff;
-  color: var(--ink);
-  font-weight: 550;
-  cursor: pointer;
-}
-
-.more button:hover,
-.steps button:hover,
-.head button:hover,
-.playback button:hover,
-.rooms button:hover {
-  border-color: var(--pond);
-  background: var(--mist);
-}
-
-.dialog {
-  width: min(1200px, 100vw);
-  max-width: 100vw;
-  max-height: 100dvh;
-  padding: 14px;
-  border: 0;
-  border-radius: 8px;
-  color: var(--ink);
-}
-
-.dialog::backdrop {
-  background: rgb(8 32 30 / 82%);
-}
-
-.head {
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 10px;
-}
-
-.stage {
-  position: relative;
-  min-height: 200px;
-}
-
-.stage img,
-.stage video {
-  display: block;
-  width: 100%;
-  max-height: calc(100dvh - 170px);
-  object-fit: contain;
-}
-
-.stage iframe {
-  width: 100%;
-  height: min(70vh, 640px);
-  border: 0;
-}
-
-.steps {
-  justify-content: space-between;
-  margin-top: 10px;
+  border-radius: var(--round);
 }
 
 .view {
@@ -287,33 +410,23 @@
   position: absolute;
   inset: 0;
   display: grid;
-  gap: 10px;
+  gap: 12px;
   place-content: center;
   justify-items: center;
   margin: 0;
   padding: 16px;
-  background: var(--mist);
   text-align: center;
   pointer-events: none;
 }
 
-.stage > .wait {
-  background: transparent;
-}
-
 .wait[role="status"]::before {
-  width: 28px;
-  height: 28px;
-  border: 3px solid var(--line);
-  border-top-color: var(--pond);
+  width: 30px;
+  height: 30px;
+  border: 3px solid rgb(255 240 244 / 26%);
+  border-top-color: var(--gold);
   border-radius: 50%;
   content: "";
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .wait[role="status"]::before {
-    animation: turn 0.9s linear infinite;
-  }
+  animation: turn 0.9s linear infinite;
 }
 
 @keyframes turn {
@@ -328,21 +441,18 @@
   text-align: center;
 }
 
-/* Cover and grid pictures that are missing show their description instead. */
-.photos img,
-.grid img {
-  color: var(--ink-soft);
-  font-size: 0.875rem;
-}
-
 .playback {
-  margin-top: 10px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
 }
 
 .panorama canvas {
   display: block;
   width: 100%;
-  height: min(70vh, 600px);
+  height: min(72dvh, 760px);
+  border-radius: var(--round-l);
   cursor: grab;
   touch-action: none;
 }
@@ -353,41 +463,49 @@
 
 .tools {
   position: absolute;
-  top: 10px;
-  right: 10px;
+  top: 14px;
+  right: 14px;
   display: grid;
-  gap: 6px;
+  gap: 8px;
+}
+
+.tools button {
+  width: 46px;
+  padding: 0;
+  background: rgb(38 12 22 / 62%);
+  backdrop-filter: blur(12px);
 }
 
 .rooms {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  margin-top: 10px;
+  margin-top: 12px;
   padding: 0;
   list-style: none;
 }
 
-@media (max-width: 640px) {
-  .dialog {
-    padding: 10px;
-    border-radius: 0;
-  }
-}
-
 .scan {
   display: grid;
-  gap: 12px;
+  gap: 18px;
   justify-items: center;
 }
 
+.scan img {
+  max-height: 56dvh;
+  border-radius: var(--round-l);
+}
+
 .scan button {
-  min-height: 44px;
-  padding: 6px 16px;
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 48px;
+  padding: 10px 22px;
   border: 0;
-  border-radius: 5px;
-  background: var(--pond);
-  color: #fff;
-  font-weight: 600;
+  border-radius: var(--round);
+  background: var(--white);
+  color: var(--brand-deep);
+  font-weight: 620;
   cursor: pointer;
 }

@@ -29,7 +29,6 @@ async function newPerson(browser: Browser, role: string): Promise<Person> {
   await expect(page.getByLabel("6 अंकों का कोड")).toBeVisible();
   const { text } = await (await page.request.get(`/v1/dev/last-text?to=${phone}`)).json();
   await page.getByLabel("6 अंकों का कोड").fill(/\b\d{6}\b/.exec(text)![0]);
-  await page.getByRole("button", { name: "आगे बढ़ें" }).click();
   await page.getByLabel("आपका नाम").fill(name);
   await page.getByLabel("मेरी उम्र 18 साल या अधिक है।").check();
   await page.getByRole("button", { name: "मेरा खाता बनाएँ" }).click();

@@ -1,6 +1,7 @@
 "use client";
 
 import { type ReactNode, useMemo, useState } from "react";
+import account from "@/app/[lang]/account/account.module.css";
 import { Badge, Problem, Waiting } from "@/components/forms";
 import { Guard } from "@/components/guard";
 import { NoticeFirst } from "@/components/privacy-notice";
@@ -38,6 +39,7 @@ import { Pictures } from "./queues/pictures";
 import { PlaceReviewRow } from "./queues/place-reviews";
 import { SignalReview, SignalRow } from "./queues/signals";
 import { DisputedVisits, VisitRow } from "./queues/visits";
+import styles from "./staff.module.css";
 import { propertyPath, Workspace } from "./workspace";
 
 interface Asked {
@@ -148,32 +150,43 @@ function Work({ lang, name, id }: Asked) {
   const current = name || open.find(([key]) => waiting.get(key))?.[0] || open[0]?.[0] || "";
 
   return (
-    <>
-      <nav className={ui.tabs} aria-label={t("Work queues", "काम की सूची")}>
-        {open.map(([key, label]) => (
-          <a key={key} href={`/${lang}/staff/${key}`} aria-current={key === current ? "page" : undefined}>
+    <div className={`${account.account} ${styles.staff}`}>
+      <nav className={account.tabs} aria-label={t("Work queues", "काम की सूची")}>
+        <label className={account.all}>
+          <input type="checkbox" />
+          {t("All pages", "सभी पेज")}
+        </label>
+        {open.map(([key, label], index) => (
+          <a
+            key={key}
+            href={`/${lang}/staff/${key}`}
+            aria-current={key === current ? "page" : undefined}
+            data-first={(key in tools && !((open[index - 1]?.[0] ?? "") in tools)) || undefined}
+          >
             {label}
-            {waiting.get(key) ? ` (${waiting.get(key)})` : ""}
+            {waiting.get(key) ? <span className={styles.number}> ({waiting.get(key)})</span> : ""}
           </a>
         ))}
       </nav>
-      <h1>
-        {onProperty
-          ? t("Property", "संपत्ति")
-          : (Object.fromEntries([...Object.entries(names), ...open])[current] ?? t("Staff work", "कर्मचारी का काम"))}
-      </h1>
-      <div className={ui.section}>
-        {onProperty && <Workspace lang={lang} id={id} myId={me.data.id} reviewer={reviewer} />}
-        {tools[current]?.[1]}
-        {current === "complaints" && id ? (
-          <Complaint lang={lang} number={id} reviewer={reviewer} />
-        ) : (
-          waiting.has(current) && (
-            <Queue key={current} lang={lang} name={current} myId={me.data.id} admin={admin} changed={queues.reload} />
-          )
-        )}
+      <div className={account.body}>
+        <h1>
+          {onProperty
+            ? t("Property", "संपत्ति")
+            : (Object.fromEntries([...Object.entries(names), ...open])[current] ?? t("Staff work", "कर्मचारी का काम"))}
+        </h1>
+        <div className={`${ui.section} ${styles.work}`}>
+          {onProperty && <Workspace lang={lang} id={id} myId={me.data.id} reviewer={reviewer} />}
+          {tools[current]?.[1]}
+          {current === "complaints" && id ? (
+            <Complaint lang={lang} number={id} reviewer={reviewer} />
+          ) : (
+            waiting.has(current) && (
+              <Queue key={current} lang={lang} name={current} myId={me.data.id} admin={admin} changed={queues.reload} />
+            )
+          )}
+        </div>
       </div>
-    </>
+    </div>
   );
 }
 

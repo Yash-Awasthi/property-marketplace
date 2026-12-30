@@ -1,0 +1,231 @@
+.account {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 28px var(--gap);
+  align-items: start;
+}
+
+.account > * {
+  min-width: 0;
+}
+
+.tabs {
+  display: grid;
+  gap: 2px;
+}
+
+.tabs a {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 46px;
+  padding: 9px 14px;
+  border-radius: var(--round);
+  color: var(--grey-700);
+  font-weight: 540;
+  text-decoration: none;
+  transition: background-color var(--fast) linear;
+}
+
+.tabs a:hover {
+  background: var(--grey-50);
+}
+
+.tabs a[aria-current="page"] {
+  background: var(--brand-tint);
+  color: var(--brand-deep);
+  font-weight: 620;
+}
+
+.all {
+  display: none;
+}
+
+.body h1 + p,
+.body div:has(> h1) + p {
+  margin-top: 14px;
+}
+
+.body h1:focus {
+  outline: 0;
+}
+
+/* The pages stand in the first column, on its line. */
+@media (min-width: 960px) {
+  .account {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .body {
+    grid-column: span 2;
+  }
+
+  /* A chat needs the width. It has its own way back. */
+  .alone .tabs {
+    display: none;
+  }
+
+  .alone .body {
+    grid-column: 1 / -1;
+  }
+
+  .tabs {
+    max-width: 300px;
+    margin-left: -14px;
+  }
+}
+
+/* A phone shows the page that is open, and the others after a tap. */
+@media (max-width: 959px) {
+  .tabs {
+    position: relative;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr));
+    min-height: 58px;
+    padding: 6px;
+    border-radius: var(--round-l);
+    background: var(--grey-50);
+  }
+
+  .tabs a[aria-current="page"] {
+    grid-column: 1 / -1;
+    order: -1;
+    padding-right: 130px;
+    background: none;
+  }
+
+  .tabs:not(:has(.all input:checked)) a:not([aria-current="page"]) {
+    display: none;
+  }
+
+  .all {
+    position: absolute;
+    top: 6px;
+    right: 6px;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 46px;
+    padding: 0 14px;
+    border-radius: var(--round);
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .all::after {
+    width: 1em;
+    height: 1em;
+    background: currentcolor;
+    content: "";
+    mask: var(--sign-more) center / contain no-repeat;
+    transition: transform var(--mid) var(--out);
+  }
+
+  .all:has(:checked)::after {
+    transform: rotate(180deg);
+  }
+
+  .all input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    opacity: 0;
+    cursor: pointer;
+  }
+
+  .all:focus-within {
+    outline: 3px solid var(--brand-bright);
+  }
+}
+
+.body section:has(> h2):not(section section, aside section) {
+  margin-top: clamp(36px, 4vw, 48px);
+  padding-top: clamp(28px, 3vw, 36px);
+  border-top: 1px solid var(--line);
+}
+
+/* Words to look for and what to narrow the list to. */
+.filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr));
+  gap: 10px;
+}
+
+.filters > :first-child {
+  grid-column: 1 / -1;
+}
+
+.find {
+  display: flex;
+  gap: 10px;
+}
+
+.find input {
+  flex: 1;
+}
+
+/* A list whose entries start with a drawing or a letter. */
+.rows > li {
+  grid-template-columns: 46px minmax(0, 1fr);
+  gap: 8px 16px;
+}
+
+.rows > li > * {
+  grid-column: 2;
+}
+
+.rows > li > .sign {
+  grid-column: 1;
+  grid-row: 1 / span 9;
+}
+
+.sign {
+  display: grid;
+  place-items: center;
+  align-self: start;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  background: var(--grey-100);
+  color: var(--grey-700);
+  font-size: 1.25rem;
+  font-weight: 600;
+}
+
+.sign[data-new] {
+  background: var(--brand-tint);
+  color: var(--brand-deep);
+}
+
+.preview {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.when {
+  color: var(--text-soft);
+  font-size: 0.9375rem;
+  font-weight: 460;
+}
+
+.rows > li > .date {
+  height: auto;
+  display: grid;
+  justify-items: center;
+  padding: 7px 0 8px;
+  border-radius: var(--round);
+  background: var(--brand-tint);
+  color: var(--brand-deep);
+  font-size: 1.25rem;
+  font-weight: 640;
+  line-height: 1.15;
+}
+
+.date small {
+  font-size: 0.8125rem;
+  font-weight: 560;
+}

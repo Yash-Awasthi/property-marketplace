@@ -24,7 +24,7 @@ export function RegisteredPrices({ lang, rows, places }: { lang: Language; rows:
   return (
     <section className={ui.section}>
       <h2>{t("Registered sale prices", "रजिस्ट्री की बिक्री कीमतें")}</h2>
-      <p className={ui.lead}>
+      <p>
         {t(
           "The middle price for each square foot of sales that were registered. These are not asking prices and not a valuation.",
           "दर्ज हुई बिक्रियों की प्रति वर्ग फुट बीच की कीमत। ये माँगी गई कीमतें नहीं हैं और मूल्यांकन भी नहीं हैं।",

@@ -6,6 +6,8 @@ import { photoLabel } from "@/lib/names";
 import { pick } from "@/lib/pick";
 import type { Language } from "@/lib/site";
 import type { MediaItem } from "@/lib/types";
+import { Icon } from "./icon";
+import type { IconName } from "./icon-names";
 import styles from "./viewer.module.css";
 
 const Panorama = dynamic(() => import("./panorama").then((module) => module.Panorama), { ssr: false });
@@ -60,7 +62,7 @@ function Model({ src, label, done, fail }: { src: string; label: string; done: (
     alt: label,
     "camera-controls": true,
     "touch-action": "pan-y",
-    style: { width: "100%", height: "min(70vh, 560px)" },
+    style: { width: "100%", height: "min(78dvh, 760px)" },
   });
 }
 
@@ -98,11 +100,26 @@ function Scan({ lang, item, still, label }: { lang: Language; item: MediaItem; s
     <div className={styles.scan}>
       {still && <img src={still.variants[0]!.url} alt="" />}
       <button type="button" onClick={() => setOn(true)}>
+        <Icon name="cube" />
         {t("Open the 3D scan (10 to 30 MB)", "3D स्कैन खोलें (10 से 30 MB)")}
       </button>
     </div>
   );
 }
+
+const ICONS: Record<MediaItem["kind"], IconName> = {
+  photo: "images",
+  photo_360: "panorama",
+  video: "video-camera",
+  video_360: "panorama",
+  model_3d: "cube",
+  scan_3d: "cube",
+  hosted_tour: "door",
+  floor_plan: "blueprint",
+};
+
+/** A finger that moved less than this meant a tap. */
+const TAP = 8;
 
 /** Photos first. Heavy views load only when somebody opens them. */
 export function Gallery({ media, title, lang }: { media: MediaItem[]; title: string; lang: Language }) {
@@ -112,6 +129,20 @@ export function Gallery({ media, title, lang }: { media: MediaItem[]; title: str
   const gridToggle = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState<{ kind: MediaItem["kind"]; index: number; grid?: boolean } | null>(null);
   const [slide, setSlide] = useState(0);
+  const cover = useRef<HTMLDivElement>(null);
+  const drag = useRef<{ x: number; at: number; moved: number } | null>(null);
+  /** The photo follows the finger, and the last flick decides which one stays. */
+  const release = () => {
+    const now = drag.current;
+    const box = cover.current;
+    if (!now || !box) return;
+    const speed = now.moved / Math.max(1, performance.now() - now.at);
+    const far = Math.abs(now.moved) > box.clientWidth * 0.32 || Math.abs(speed) > 0.35;
+    if (far && Math.abs(now.moved) > TAP)
+      setSlide((at) => Math.max(0, Math.min(photos.length - 1, at + (now.moved < 0 ? 1 : -1))));
+    delete box.dataset.held;
+    box.style.removeProperty("--drag");
+  };
   const heading = useId();
   const photos = media.filter((item) => item.kind === "photo");
   const extras = (
@@ -159,24 +190,47 @@ export function Gallery({ media, title, lang }: { media: MediaItem[]; title: str
       <div className={styles.cover}>
         {photos.length > 0 && (
           <div
+            ref={cover}
             className={styles.photos}
+            data-hero=""
             data-count={Math.min(photos.length, 5)}
-            onScroll={(event) => {
-              const strip = event.currentTarget;
-              setSlide(Math.round(strip.scrollLeft / strip.clientWidth));
+            style={{ "--at": slide } as React.CSSProperties}
+            onPointerDown={(event) => {
+              drag.current = { x: event.clientX, at: performance.now(), moved: 0 };
+            }}
+            onPointerMove={(event) => {
+              const now = drag.current;
+              if (!now || event.pointerType === "mouse") return;
+              now.moved = event.clientX - now.x;
+              if (Math.abs(now.moved) <= TAP) return;
+              const end = (slide === 0 && now.moved > 0) || (slide === photos.length - 1 && now.moved < 0);
+              event.currentTarget.dataset.held = "";
+              event.currentTarget.style.setProperty("--drag", `${end ? now.moved / 4 : now.moved}px`);
+            }}
+            onPointerUp={release}
+            onPointerCancel={release}
+            onClickCapture={(event) => {
+              if (Math.abs(drag.current?.moved ?? 0) > TAP) event.stopPropagation();
+              drag.current = null;
             }}
           >
             {photos.map((item, index) => (
-              <button key={item.id} type="button" onClick={() => show("photo", index)}>
+              <button
+                key={item.id}
+                type="button"
+                data-on={index === slide ? "" : undefined}
+                onClick={() => show("photo", index)}
+              >
                 <img
                   src={item.variants[0]!.url}
                   srcSet={sizes(item)}
-                  sizes={`(max-width: 719px) 100vw, ${photos.length === 1 ? 1180 : index && photos.length > 2 ? 300 : 600}px`}
+                  sizes={`(max-width: 719px) 100vw, ${photos.length === 1 ? 1248 : index && photos.length > 2 ? 330 : 640}px`}
                   width={biggest(item).width}
                   height={biggest(item).height}
                   alt={describe(item, index)}
                   fetchPriority={index ? "auto" : "high"}
                   loading={index ? "lazy" : "eager"}
+                  draggable={false}
                 />
                 {mark(item)}
               </button>
@@ -185,10 +239,29 @@ export function Gallery({ media, title, lang }: { media: MediaItem[]; title: str
         )}
         {photos.length > 1 && (
           <>
-            <span className={styles.counter} aria-hidden="true">
-              {slide + 1} / {photos.length}
-            </span>
+            <div className={styles.turn}>
+              <button
+                type="button"
+                aria-label={t("Previous photo", "पिछली फ़ोटो")}
+                disabled={slide === 0}
+                onClick={() => setSlide(slide - 1)}
+              >
+                <Icon name="caret-left" />
+              </button>
+              <span>
+                {slide + 1} / {photos.length}
+              </span>
+              <button
+                type="button"
+                aria-label={t("Next photo", "अगली फ़ोटो")}
+                disabled={slide === photos.length - 1}
+                onClick={() => setSlide(slide + 1)}
+              >
+                <Icon name="caret-right" />
+              </button>
+            </div>
             <button type="button" className={styles.all} onClick={() => show("photo", 0, true)}>
+              <Icon name="images" />
               {t(`Show all ${photos.length} photos`, `सभी ${photos.length} फ़ोटो देखें`)}
             </button>
           </>
@@ -197,6 +270,7 @@ export function Gallery({ media, title, lang }: { media: MediaItem[]; title: str
           <div className={photos.length ? styles.chips : styles.more}>
             {extras.map((kind) => (
               <button key={kind} type="button" onClick={() => show(kind)}>
+                <Icon name={ICONS[kind]} />
                 {names[kind]}
               </button>
             ))}
@@ -236,10 +310,12 @@ export function Gallery({ media, title, lang }: { media: MediaItem[]; title: str
                 )}
                 {open.kind === "photo" && list.length > 1 && !open.grid && (
                   <button ref={gridToggle} type="button" onClick={() => setOpen({ ...open, grid: true })}>
+                    <Icon name="images" />
                     {t("All photos", "सभी फ़ोटो")}
                   </button>
                 )}
                 <button type="button" onClick={() => dialog.current?.close()}>
+                  <Icon name="x" />
                   {t("Close", "बंद करें")}
                 </button>
               </div>
@@ -336,10 +412,12 @@ export function Gallery({ media, title, lang }: { media: MediaItem[]; title: str
             {!open.grid && list.length > 1 && open.kind !== "photo_360" && open.kind !== "video_360" && (
               <div className={styles.steps}>
                 <button type="button" onClick={() => move(-1)}>
+                  <Icon name="arrow-left" />
                   {t("Previous", "पिछला")}
                 </button>
                 <button type="button" onClick={() => move(1)}>
                   {t("Next", "अगला")}
+                  <Icon name="arrow-right" />
                 </button>
               </div>
             )}

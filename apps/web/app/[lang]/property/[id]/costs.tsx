@@ -16,7 +16,17 @@ interface Line {
 
 const sum = (lines: Line[]) => lines.reduce((total, line) => total + (line.paise ?? 0), 0);
 
-export function Costs({ seller, lang, property }: { seller: ShownSeller; lang: Language; property: PageData }) {
+export function Costs({
+  seller,
+  lang,
+  property,
+  open,
+}: {
+  seller: ShownSeller;
+  lang: Language;
+  property: PageData;
+  open: boolean;
+}) {
   const t = pick(lang);
   const rent = seller.intent === "rent";
   const price = seller.pricePaise;
@@ -95,7 +105,7 @@ export function Costs({ seller, lang, property }: { seller: ShownSeller; lang: L
             ? t("none", "कुछ नहीं")
             : money(seller.brokeragePaise, lang, true)}
       </p>
-      <details>
+      <details open={open}>
         <summary>
           {price === null
             ? t("All costs", "सारे खर्च")

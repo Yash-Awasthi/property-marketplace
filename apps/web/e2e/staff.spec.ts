@@ -104,7 +104,6 @@ async function sendHouse(browser: Browser) {
   await expect(page.getByLabel(/code/i)).toBeVisible();
   const { text } = await (await page.request.get(`/v1/dev/last-text?to=${phone}`)).json();
   await page.getByLabel(/code/i).fill(/\b\d{6}\b/.exec(text)![0]);
-  await page.getByRole("button", { name: "Continue" }).click();
   await page.getByLabel("Your name").fill(name);
   await page.getByLabel("I am 18 or over.").check();
   await page.getByRole("button", { name: "Create my account" }).click();

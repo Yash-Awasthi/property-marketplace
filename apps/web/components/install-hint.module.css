@@ -1,18 +1,19 @@
 .hint {
   position: fixed;
   z-index: 20;
-  right: 1rem;
-  bottom: calc(var(--bar) + max(1rem, env(safe-area-inset-bottom)));
-  left: 1rem;
+  right: 16px;
+  bottom: calc(var(--bar) + max(16px, env(safe-area-inset-bottom)));
+  left: 16px;
   max-width: 28rem;
   margin: 0 auto;
-  padding: 1rem;
-  border: 1px solid var(--pond);
-  border-radius: 0.75rem;
-  background: #fff;
-  box-shadow: 0 0.5rem 2rem rgb(0 0 0 / 18%);
+  padding: 20px;
+  border-radius: var(--round-l);
+  background: rgb(255 252 251 / 96%);
+  box-shadow: var(--lift-3);
+  backdrop-filter: var(--blur);
+  animation: rise var(--slow) var(--out);
 }
 
 .hint p {
-  margin: 0.5rem 0 0.75rem;
+  margin: 8px 0 14px;
 }

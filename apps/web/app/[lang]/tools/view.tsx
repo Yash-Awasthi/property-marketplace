@@ -28,9 +28,9 @@ export function ToolsView({
     ["value", t("Asking price estimate", "माँगी जा रही कीमत का अनुमान"), value],
   ] as const;
   return (
-    <>
+    <div className={ui.parts}>
       <h1>{t("Tools", "औज़ार")}</h1>
-      <nav className={`${ui.row} ${styles.links}`} aria-label={t("On this page", "इस पेज पर")}>
+      <nav className={`${ui.links} ${styles.links}`} aria-label={t("On this page", "इस पेज पर")}>
         {sections.map(([id, heading]) => (
           <a key={id} href={`#${id}`}>
             {heading}
@@ -43,6 +43,6 @@ export function ToolsView({
           {tool}
         </section>
       ))}
-    </>
+    </div>
   );
 }

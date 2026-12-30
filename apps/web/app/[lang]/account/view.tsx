@@ -1,7 +1,8 @@
 import type { ReactNode } from "react";
-import ui from "@/components/ui.module.css";
+import { Icon } from "@/components/icon";
 import { pick } from "@/lib/pick";
 import type { Language } from "@/lib/site";
+import styles from "./account.module.css";
 import { TABS } from "./tabs";
 
 export interface Offered {
@@ -13,10 +14,12 @@ interface Props extends Offered {
   lang: Language;
   /** The tab that is open. */
   name: string;
+  /** One entry of the tab is open. */
+  id?: string;
   section?: ReactNode;
 }
 
-export function AccountView({ lang, name, features, experts, section }: Props) {
+export function AccountView({ lang, name, id, features, experts, section }: Props) {
   const t = pick(lang);
   const paid = features?.advertising || features?.listingFee;
   const shown = (key: string) => {
@@ -28,17 +31,22 @@ export function AccountView({ lang, name, features, experts, section }: Props) {
     return !within && (key !== "experts" || experts?.states.length);
   };
   return (
-    <>
-      <nav className={ui.tabs} aria-label={t("My account", "मेरा खाता")}>
+    <div className={name === "messages" && id ? `${styles.account} ${styles.alone}` : styles.account}>
+      <nav className={styles.tabs} aria-label={t("My account", "मेरा खाता")}>
+        <label className={styles.all}>
+          <input type="checkbox" />
+          {t("All pages", "सभी पेज")}
+        </label>
         {Object.entries(TABS)
           .filter(([key]) => shown(key))
           .map(([key, item]) => (
             <a key={key} href={`/${lang}/account${key && `/${key}`}`} aria-current={key === name ? "page" : undefined}>
+              <Icon name={item.icon} />
               {t(...item.name)}
             </a>
           ))}
       </nav>
-      {section}
-    </>
+      <div className={styles.body}>{section}</div>
+    </div>
   );
 }

@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { cardOf, PropertyCard } from "@/components/property-card";
 import { projectTitle } from "@/lib/copy";
 import { askedPrice, money, month } from "@/lib/format";
@@ -6,9 +7,17 @@ import type { Language } from "@/lib/site";
 import { pick, typeName } from "@/lib/text";
 import type { Card, HomeReply } from "@/lib/types";
 import styles from "./home-sections.module.css";
+import { Icon, typeIcon } from "./icon";
+import type { IconName } from "./icon-names";
 
-export function HomeSections({ lang, home }: { lang: Language; home: HomeReply | null }) {
-  if (!home) return null;
+interface Props {
+  lang: Language;
+  home: HomeReply | null;
+  recent?: ReactNode;
+  budget?: ReactNode;
+}
+
+export function HomeSections({ lang, home, recent, budget }: Props) {
   const t = pick(lang);
   const place = (item: { nameEn: string; nameHi: string | null }) => (lang === "hi" && item.nameHi) || item.nameEn;
 
@@ -21,54 +30,96 @@ export function HomeSections({ lang, home }: { lang: Language; home: HomeReply |
       ))}
     </ul>
   );
+  const head = (name: string, href?: string, all?: string) => (
+    <div className={styles.head}>
+      <h2>{name}</h2>
+      {href && (
+        <a className={styles.more} href={`/${lang}/${href}`}>
+          {all}
+          <Icon name="arrow-right" />
+        </a>
+      )}
+    </div>
+  );
 
-  const tools = [
-    { href: "tools#emi", name: t("Monthly loan payment (EMI)", "लोन की मासिक किस्त (EMI)") },
-    { href: "tools#cost", name: t("Cost of buying", "खरीदने का कुल खर्च") },
-    { href: "tools#area", name: t("Area converter", "क्षेत्रफल बदलें") },
-    { href: "tools#value", name: t("Asking price estimate", "माँगी गई कीमत का अंदाज़ा") },
-    { href: "prices", name: t("Prices by locality", "इलाके के हिसाब से कीमत") },
-    { href: "rera", name: t("How to check a RERA number", "रेरा नंबर कैसे जाँचें") },
+  const tools: { href: string; name: string; icon: IconName }[] = [
+    { href: "tools#emi", name: t("Monthly loan payment (EMI)", "लोन की मासिक किस्त (EMI)"), icon: "calculator" },
+    { href: "tools#cost", name: t("Cost of buying", "खरीदने का कुल खर्च"), icon: "receipt" },
+    { href: "tools#area", name: t("Area converter", "क्षेत्रफल बदलें"), icon: "ruler" },
+    { href: "tools#value", name: t("Asking price estimate", "माँगी गई कीमत का अंदाज़ा"), icon: "scales" },
+    { href: "prices", name: t("Prices by locality", "इलाके के हिसाब से कीमत"), icon: "chart-line-up" },
+    { href: "rera", name: t("How to check a RERA number", "रेरा नंबर कैसे जाँचें"), icon: "certificate" },
   ];
+  const types = home?.types.filter((entry) => entry.count > 0) ?? [];
 
   return (
     <div className={styles.sections}>
-      {home.recent.length > 0 && (
-        <section className={styles.section}>
-          <h2>{t("Recently listed for sale", "बिक्री के लिए हाल में जुड़े")}</h2>
-          {tiles(home.recent.slice(0, 8))}
+      {types.length > 0 && (
+        <section className={`${styles.section} ${styles.kinds}`} aria-label={t("Browse by type", "प्रकार से खोजें")}>
+          <ul className={styles.types}>
+            {types.map((entry) => (
+              <li key={entry.type}>
+                <a
+                  href={`/${lang}/search?intent=${entry.type === "pg" ? "rent" : "buy"}&type=${encodeURIComponent(entry.type)}`}
+                >
+                  <Icon name={typeIcon(entry.type)} />
+                  <span>{typeName(lang, entry.type)}</span>
+                  <span className={styles.soft}>
+                    {t(`${entry.count.toLocaleString("en-IN")} listed`, `${entry.count.toLocaleString("en-IN")} संपत्ति`)}
+                  </span>
+                </a>
+              </li>
+            ))}
+          </ul>
         </section>
       )}
 
-      {home.rentals.length > 0 && (
-        <section className={`${styles.section} ${styles.tinted}`}>
-          <h2>{t("Homes for rent", "किराये के घर")}</h2>
-          {tiles(home.rentals.slice(0, 4), true)}
+      {recent}
+
+      {home && home.recent.length > 0 && (
+        <section className={styles.section}>
+          {head(
+            t("Recently listed for sale", "बिक्री के लिए हाल में जुड़े"),
+            "search?intent=buy&sort=newest",
+            t("All for sale", "बिक्री की सभी"),
+          )}
+          {tiles(home.recent.slice(0, 6))}
         </section>
       )}
 
-      {home.projects.length > 0 && (
+      {budget}
+
+      {home && home.rentals.length > 0 && (
         <section className={styles.section}>
-          <h2>{t("New projects", "नए प्रोजेक्ट")}</h2>
-          <ul className={styles.rows}>
-            {home.projects.map((project) => (
+          {head(t("Homes for rent", "किराये के घर"), "search?intent=rent", t("All for rent", "किराये की सभी"))}
+          {tiles(home.rentals.slice(0, 3), true)}
+        </section>
+      )}
+
+      {home && home.projects.length > 0 && (
+        <section className={`${styles.section} ${styles.pale}`}>
+          {head(t("New projects", "नए प्रोजेक्ट"), "projects", t("All projects", "सभी प्रोजेक्ट"))}
+          <ul className={styles.tiles}>
+            {home.projects.slice(0, 3).map((project) => (
               <li key={project.id}>
                 <a className={styles.project} href={propertyPath(lang, project)}>
-                  {project.photo?.[0] && (
-                    <img
-                      src={project.photo[0].url}
-                      srcSet={project.photo.map((variant) => `${variant.url} ${variant.width}w`).join(", ")}
-                      sizes="200px"
-                      width={project.photo[0].width}
-                      height={project.photo[0].height}
-                      alt=""
-                      loading="lazy"
-                    />
-                  )}
+                  <span className={styles.shot}>
+                    {project.photo?.[0] && (
+                      <img
+                        src={project.photo[0].url}
+                        srcSet={project.photo.map((variant) => `${variant.url} ${variant.width}w`).join(", ")}
+                        sizes="(max-width: 640px) 100vw, 400px"
+                        width={project.photo[0].width}
+                        height={project.photo[0].height}
+                        alt=""
+                        loading="lazy"
+                      />
+                    )}
+                  </span>
                   <strong>
                     {projectTitle(project)}
                     {project.projectName && <span>{project.typedAddress}</span>}
-                    <span>{askedPrice(project.type, project.low, project.high, lang)}</span>
+                    <span className={styles.price}>{askedPrice(project.type, project.low, project.high, lang)}</span>
                   </strong>
                   <dl>
                     {project.builder && (
@@ -94,36 +145,13 @@ export function HomeSections({ lang, home }: { lang: Language; home: HomeReply |
               </li>
             ))}
           </ul>
-          <a className={styles.more} href={`/${lang}/projects`}>
-            {t("All projects", "सभी प्रोजेक्ट")}
-          </a>
         </section>
       )}
 
-      {home.types.some((entry) => entry.count > 0) && (
-        <section className={`${styles.section} ${styles.tinted}`}>
-          <h2>{t("Browse by type", "प्रकार से खोजें")}</h2>
-          <ul className={styles.types}>
-            {home.types
-              .filter((entry) => entry.count > 0)
-              .map((entry) => (
-                <li key={entry.type}>
-                  <a
-                    href={`/${lang}/search?intent=${entry.type === "pg" ? "rent" : "buy"}&type=${encodeURIComponent(entry.type)}`}
-                  >
-                    <span>{typeName(lang, entry.type)}</span>
-                    <span className={styles.soft}>{entry.count.toLocaleString("en-IN")}</span>
-                  </a>
-                </li>
-              ))}
-          </ul>
-        </section>
-      )}
-
-      {home.localities.length > 0 && (
+      {home && home.localities.length > 0 && (
         <section className={styles.section}>
-          <h2>{t("Popular localities", "लोकप्रिय इलाके")}</h2>
-          <ul className={styles.localities}>
+          {head(t("Popular localities", "लोकप्रिय इलाके"), "prices", t("Prices by locality", "इलाके के हिसाब से कीमत"))}
+          <ul className={styles.lines}>
             {home.localities.map((locality) => (
               <li key={locality.id}>
                 <a href={`/${lang}/locality/${locality.id}`}>
@@ -136,6 +164,7 @@ export function HomeSections({ lang, home }: { lang: Language; home: HomeReply |
                     {locality.low !== null &&
                       t(`, from ${money(locality.low, lang)}`, `, ${money(locality.low, lang)} से शुरू`)}
                   </span>
+                  <Icon name="arrow-right" />
                 </a>
               </li>
             ))}
@@ -143,22 +172,26 @@ export function HomeSections({ lang, home }: { lang: Language; home: HomeReply |
         </section>
       )}
 
-      {home.commercial.length > 0 && (
-        <section className={`${styles.section} ${styles.tinted}`}>
-          <h2>{t("Shops, offices and buildings", "दुकान, दफ़्तर और इमारतें")}</h2>
-          {tiles(home.commercial)}
-          <a className={styles.more} href={`/${lang}/commercial`}>
-            {t("All commercial property", "सभी व्यावसायिक संपत्ति")}
-          </a>
+      {home && home.commercial.length > 0 && (
+        <section className={`${styles.section} ${styles.pale}`}>
+          {head(
+            t("Shops, offices and buildings", "दुकान, दफ़्तर और इमारतें"),
+            "commercial",
+            t("All commercial property", "सभी व्यावसायिक संपत्ति"),
+          )}
+          {tiles(home.commercial.slice(0, 3))}
         </section>
       )}
 
       <section className={styles.section}>
-        <h2>{t("Tools", "टूल")}</h2>
-        <ul className={styles.tools}>
+        {head(t("Tools", "टूल"))}
+        <ul className={`${styles.lines} ${styles.tools}`}>
           {tools.map((tool) => (
             <li key={tool.href}>
-              <a href={`/${lang}/${tool.href}`}>{tool.name}</a>
+              <a href={`/${lang}/${tool.href}`}>
+                <Icon name={tool.icon} />
+                {tool.name}
+              </a>
             </li>
           ))}
         </ul>

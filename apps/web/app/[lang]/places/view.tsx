@@ -34,7 +34,7 @@ export function PlacesView({ lang, steps, rent }: { lang: Language; steps: Steps
   const found = (id: string) => `/${lang}/search?intent=${rent ? "rent" : "buy"}&locality=${id}`;
   const here = steps?.above.at(-1);
   return (
-    <>
+    <div className={ui.parts}>
       <h1>{here ? t(`Places in ${name(here)}`, `${name(here)} की जगहें`) : t("Choose a place", "जगह चुनें")}</h1>
       <nav className={ui.tabs} aria-label={t("Buy or rent", "खरीदना या किराया")}>
         <a href={down(here?.id, false)} aria-current={rent ? undefined : "page"}>
@@ -68,21 +68,23 @@ export function PlacesView({ lang, steps, rent }: { lang: Language; steps: Steps
       {steps && steps.items.length === 0 && (
         <p>{t("We know no smaller places here.", "यहाँ कोई और छोटी जगह हमें नहीं पता।")}</p>
       )}
-      <ul className={ui.items}>
+      <ul className={ui.links}>
         {steps?.items.map((place) => (
           <li key={place.id}>
-            <a href={place.kind === "locality" ? found(place.id) : down(place.id)}>{name(place)}</a>
-            {place.properties !== null && (
-              <span className={ui.help}>
-                {" "}
-                {place.properties === 1
-                  ? t("1 property", "1 संपत्ति")
-                  : t(`${place.properties} properties`, `${place.properties} संपत्तियाँ`)}
-              </span>
-            )}
+            <a href={place.kind === "locality" ? found(place.id) : down(place.id)}>
+              {name(place)}
+              {place.properties !== null && (
+                <span>
+                  {" "}
+                  {place.properties === 1
+                    ? t("1 property", "1 संपत्ति")
+                    : t(`${place.properties} properties`, `${place.properties} संपत्तियाँ`)}
+                </span>
+              )}
+            </a>
           </li>
         ))}
       </ul>
-    </>
+    </div>
   );
 }

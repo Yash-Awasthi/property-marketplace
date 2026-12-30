@@ -1,19 +1,17 @@
 .whole {
   display: grid;
-  gap: 8px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
   min-width: 0;
 }
 
 .frame {
   position: relative;
-  height: 380px;
+  height: 400px;
   overflow: hidden;
-  border-radius: 8px;
-  background: #e6eedd;
-}
-
-.frame[hidden] {
-  display: none;
+  border-radius: var(--round-l);
+  background: linear-gradient(in oklch 160deg, #f6ece8, #ece6e4);
+  box-shadow: var(--lift-1);
 }
 
 .map {
@@ -23,8 +21,9 @@
 }
 
 .map:focus-visible {
-  outline: 3px solid var(--pond-deep);
+  outline: 3px solid var(--brand-bright);
   outline-offset: -3px;
+  border-radius: var(--round-l);
 }
 
 .wait {
@@ -33,14 +32,14 @@
   display: grid;
   place-items: center;
   margin: 0;
-  color: var(--ink-soft);
+  color: var(--text-soft);
 }
 
 .off {
   margin: 0;
-  padding: 14px;
-  border-radius: 8px;
-  background: #e6eedd;
+  padding: 18px 20px;
+  border-radius: var(--round-l);
+  background: var(--grey-50);
 }
 
 .pin {
@@ -50,6 +49,7 @@
   width: 32px;
   height: 44px;
   transform: translate(-50%, -100%);
+  filter: drop-shadow(0 6px 8px rgb(90 13 39 / 40%));
   pointer-events: none;
 }
 
@@ -61,20 +61,73 @@
   height: 24px;
   transform: translate(-50%, -50%);
   background:
-    linear-gradient(#000 0 0) center / 100% 2px no-repeat,
-    linear-gradient(#000 0 0) center / 2px 100% no-repeat;
+    linear-gradient(var(--brand-deep) 0 0) center / 100% 2px no-repeat,
+    linear-gradient(var(--brand-deep) 0 0) center / 2px 100% no-repeat;
   pointer-events: none;
 }
 
+/* Glass over the map: closer and further on the right, the four ways on the left. */
 .keys {
+  position: absolute;
+  right: 12px;
+  bottom: 28px;
+  left: 12px;
   display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
+  align-items: end;
+  justify-content: space-between;
+  pointer-events: none;
+}
+
+.ways,
+.zoom {
+  display: grid;
+  overflow: hidden;
+  border-radius: var(--round);
+  background: var(--glass);
+  box-shadow: var(--lift-2);
+  backdrop-filter: var(--blur);
+  pointer-events: auto;
+}
+
+.ways {
+  grid-template-areas: ". up ." "left down right";
 }
 
 .keys button {
-  min-width: 44px;
-  min-height: 44px;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  cursor: pointer;
+  transition: background-color var(--fast) linear;
+}
+
+.keys button:hover {
+  background: var(--brand-tint);
+}
+
+.keys button:focus-visible {
+  outline-offset: -3px;
+}
+
+.ways button:nth-child(1) {
+  grid-area: up;
+}
+
+.ways button:nth-child(2) {
+  grid-area: down;
+}
+
+.ways button:nth-child(3) {
+  grid-area: left;
+}
+
+.ways button:nth-child(4) {
+  grid-area: right;
 }
 
 .list {
@@ -85,29 +138,37 @@
 .marker {
   display: grid;
   place-items: center;
-  min-width: 44px;
-  min-height: 32px;
-  padding: 3px 11px;
-  border: 2px solid #fff;
-  border-radius: 6px;
-  background: var(--pond);
-  color: #fff;
+  min-width: 40px;
+  min-height: 34px;
+  padding: 4px 12px;
+  border: 2px solid var(--white);
+  border-radius: 17px;
+  background: var(--brand);
+  color: var(--white);
   font:
-    600 0.9375rem / 1.2 Anek,
+    650 0.9375rem / 1.2 "Site Sans",
     system-ui,
     sans-serif;
   text-decoration: none;
   white-space: nowrap;
+  box-shadow: 0 8px 18px -6px rgb(90 13 39 / 62%);
+  transition:
+    background-color var(--fast) linear,
+    scale var(--mid) var(--out);
 }
 
 button.marker {
+  border-color: rgb(255 255 255 / 80%);
+  background: var(--brand-deep);
   cursor: pointer;
 }
 
+.marker[data-near],
 a.marker:hover,
 a.marker:focus-visible,
 button.marker:hover,
 button.marker:focus-visible {
   z-index: 1;
-  background: var(--pond-deep);
+  background: var(--brand-bright);
+  scale: 1.12;
 }

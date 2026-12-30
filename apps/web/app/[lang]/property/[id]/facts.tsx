@@ -1,3 +1,5 @@
+import { Icon } from "@/components/icon";
+import type { IconName } from "@/components/icon-names";
 import ui from "@/components/ui.module.css";
 import { BUSINESS_FACTS, isBusiness, ratesOf } from "@/lib/commercial";
 import { money, sizeOf } from "@/lib/format";
@@ -5,6 +7,16 @@ import type { Language } from "@/lib/site";
 import { factName, factText, factValue, pick } from "@/lib/text";
 import styles from "./property.module.css";
 import type { PageData } from "./shown";
+
+const ICONS: Record<string, IconName> = {
+  forWhom: "users",
+  meals: "fork-knife",
+  closesAt: "clock",
+  floor: "stairs",
+  facing: "compass",
+  furnishing: "couch",
+  readyBy: "crane",
+};
 
 export const isLand = (type: string) => type === "plot" || type === "farmland";
 
@@ -25,7 +37,7 @@ export function KeyFacts({
 }) {
   const t = pick(lang);
   const perSqft = (paise: number) => money(Math.round(paise / property.areaSqft / 100) * 100, lang, true);
-  const keyFacts: [string, string][] = [[t("Area", "क्षेत्रफल"), sizeOf(property, lang)]];
+  const keyFacts: [string, string, IconName][] = [[t("Area", "क्षेत्रफल"), sizeOf(property, lang), "ruler"]];
   // A project has one starting price and the area of the whole site.
   const business = isBusiness(property.type);
   for (const [price, rent] of business
@@ -44,6 +56,7 @@ export function KeyFacts({
           ? t(`Rent a sq ft, ${on}`, `प्रति वर्ग फुट किराया, ${on}`)
           : t(`Price a sq ft, ${on}`, `प्रति वर्ग फुट कीमत, ${on}`),
         rate.low === rate.high ? each(rate.low) : `${each(rate.low)} - ${each(rate.high)}`,
+        "currency-inr",
       ]);
     }
   }
@@ -52,19 +65,21 @@ export function KeyFacts({
     keyFacts.push([
       t("Price per sq ft", "प्रति वर्ग फुट कीमत"),
       low === high ? perSqft(low) : `${perSqft(low)} - ${perSqft(high)}`,
+      "currency-inr",
     ]);
   }
   const bedrooms = bedroomsOf(property, lang);
-  if (bedrooms) keyFacts.push([t("Bedrooms", "बेडरूम"), bedrooms]);
+  if (bedrooms) keyFacts.push([t("Bedrooms", "बेडरूम"), bedrooms, "bed"]);
   for (const key of ["forWhom", "meals", "closesAt", "floor", "facing", "furnishing", "readyBy"]) {
     const value = property.details[key];
     if (value === undefined || value === null || value === "") continue;
-    keyFacts.push([factName(lang, key), factText(lang, key, value)]);
+    keyFacts.push([factName(lang, key), factText(lang, key, value), ICONS[key]!]);
   }
   return (
     <dl className={styles.strip} id="overview">
-      {keyFacts.map(([name, value]) => (
+      {keyFacts.map(([name, value, icon]) => (
         <div key={name}>
+          <Icon name={icon} />
           <dt>{name}</dt>
           <dd>{value}</dd>
         </div>

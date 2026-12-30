@@ -85,7 +85,6 @@ export async function newPerson(browser: Browser, role: string, options?: Parame
   await page.getByRole("button", { name: "कोड भेजें" }).click();
   await see(page.getByLabel("6 अंकों का कोड")).toBeVisible();
   await page.getByLabel("6 अंकों का कोड").fill(await codeIn(page, number));
-  await page.getByRole("button", { name: "आगे बढ़ें" }).click();
   await page.getByLabel("आपका नाम").fill(name);
   await page.getByLabel("मेरी उम्र 18 साल या अधिक है।").check();
   await page.getByRole("button", { name: "मेरा खाता बनाएँ" }).click();

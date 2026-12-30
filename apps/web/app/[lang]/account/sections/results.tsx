@@ -46,8 +46,8 @@ function Table({ lang, path }: { lang: Language; path: string }) {
   const { data, error, reload } = useLoad<Results>(path);
   if (!data) return <Waiting error={error} lang={lang} retry={reload} />;
   return (
-    <div className={ui.scroll}>
-      <table className={ui.table}>
+    <div className={ui.fit}>
+      <table className={ui.table} data-stack>
         <thead>
           <tr>
             <th scope="col">{t("Week from", "सप्ताह")}</th>
@@ -62,15 +62,17 @@ function Table({ lang, path }: { lang: Language; path: string }) {
           {[...data.weeks].reverse().map((week) => (
             <tr key={week.from}>
               <th scope="row">{day(week.from, lang)}</th>
-              {COLUMNS.map(([key]) => (
-                <td key={key}>{week[key]}</td>
+              {COLUMNS.map(([key, en, hi]) => (
+                <td key={key} data-label={t(en, hi)}>
+                  {week[key]}
+                </td>
               ))}
             </tr>
           ))}
           <tr>
             <th scope="row">{t("All 12 weeks", "सभी 12 सप्ताह")}</th>
-            {COLUMNS.map(([key]) => (
-              <td key={key}>
+            {COLUMNS.map(([key, en, hi]) => (
+              <td key={key} data-label={t(en, hi)}>
                 <strong>{data.total[key]}</strong>
               </td>
             ))}

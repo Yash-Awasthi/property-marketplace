@@ -22,7 +22,7 @@ const [features, experts] = await Promise.all([
 ]);
 ---
 <Layout lang={lang} path={`/${here}`} title={tab.name[lang === "hi" ? 1 : 0]}>
-  <AccountView lang={lang} name={name} features={features} experts={experts}>
+  <AccountView lang={lang} name={name} id={id} features={features} experts={experts}>
     <Section slot="section" client:load lang={lang} name={name} id={id} />
   </AccountView>
 </Layout>

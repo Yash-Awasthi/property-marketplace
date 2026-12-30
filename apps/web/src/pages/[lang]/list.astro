@@ -7,6 +7,6 @@ import Layout from "~/Layout.astro";
 const { lang = "" } = Astro.params;
 if (!isLanguage(lang)) return new Response(null, { status: 404 });
 ---
-<Layout plain lang={lang} path="/list" about={about(lang)} narrow>
+<Layout plain lang={lang} path="/list" about={about(lang)}>
   <ListView lang={lang}><ListForm slot="form" client:load lang={lang} /></ListView>
 </Layout>

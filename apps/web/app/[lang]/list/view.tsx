@@ -15,9 +15,9 @@ export function ListView({ lang, form }: { lang: Language; form?: ReactNode }) {
       <p className={ui.lead}>
         {copy.body} <a href={`/${lang}/listing-prices`}>{pick(lang)("What a listing costs", "लिस्टिंग की कीमत")}</a>
       </p>
-      <details className={ui.section}>
+      <details style={{ marginTop: 20 }}>
         <summary>{copy.ready}</summary>
-        <ul>
+        <ul className={ui.points} style={{ marginTop: 16 }}>
           {copy.items.map((item) => (
             <li key={item}>{item}</li>
           ))}

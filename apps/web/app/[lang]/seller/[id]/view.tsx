@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { Icon, typeIcon } from "@/components/icon";
 import ui from "@/components/ui.module.css";
 import { VerifiedSeller } from "@/components/verified-seller";
 import { answerTime } from "@/lib/answer-time";
@@ -51,7 +52,7 @@ export function SellerView({
   const t = pick(lang);
   const roles = [...new Set(seller.offers.map((offer) => offer.sellerRole))];
   return (
-    <>
+    <div className={ui.parts}>
       <h1>{seller.name}</h1>
       {blocked}
       <p className={ui.lead}>
@@ -65,7 +66,7 @@ export function SellerView({
         {seller.checks.length ? (
           <ul className={ui.items}>
             {seller.checks.map((check) => (
-              <li key={check.kind}>
+              <li key={check.kind} data-passed="">
                 <strong>{checkName(lang, check.kind)}</strong>
                 <p>
                   {day(check.checkedAt, lang)}
@@ -86,6 +87,7 @@ export function SellerView({
           {seller.offers.map((offer) => (
             <li key={offer.id}>
               <a href={`/${lang}/property/${offer.propertyId}`}>
+                <Icon name={typeIcon(offer.type)} />{" "}
                 <strong>
                   {askedPrice(offer.type, offer.pricePaise, offer.pricePaise, lang, offer.intent === "rent")}
                 </strong>
@@ -138,8 +140,10 @@ export function SellerView({
         )}
       </section>
       <p className={ui.section}>
-        <a href={`/${lang}/report?type=account&id=${id}`}>{t("Report this person", "इस व्यक्ति की शिकायत करें")}</a>
+        <a className={ui.go} href={`/${lang}/report?type=account&id=${id}`}>
+          {t("Report this person", "इस व्यक्ति की शिकायत करें")}
+        </a>
       </p>
-    </>
+    </div>
   );
 }

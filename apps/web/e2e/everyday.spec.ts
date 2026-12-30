@@ -62,7 +62,6 @@ test("a language changed on the sign-in page is the one the person goes on in", 
   await page.getByRole("button", { name: "कोड भेजें" }).click();
   await expect(page.getByLabel("6 अंकों का कोड")).toBeVisible();
   await page.getByLabel("6 अंकों का कोड").fill(await codeIn(page, phone));
-  await page.getByRole("button", { name: "आगे बढ़ें" }).click();
   await page.getByLabel("आपका नाम").fill(`Reader ${digits(6)}`);
   await page.getByLabel("मेरी उम्र 18 साल या अधिक है।").check();
   await page.getByRole("button", { name: "मेरा खाता बनाएँ" }).click();

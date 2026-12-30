@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import { Waiting } from "@/components/forms";
-import { Scroll } from "@/components/scroll";
 import ui from "@/components/ui.module.css";
 import { useLoad } from "@/components/use";
 import type { Language } from "@/lib/site";
@@ -135,8 +134,8 @@ export function Numbers({ lang }: { lang: Language }) {
               })}
             </select>
           </label>
-          <Scroll label={t("Figures by month", "महीने के आँकड़े")}>
-            <table>
+          <div className={ui.fit}>
+            <table className={ui.table} data-stack>
               <thead>
                 <tr>
                   <th scope="col">{t("Figure", "आँकड़ा")}</th>
@@ -157,13 +156,17 @@ export function Numbers({ lang }: { lang: Language }) {
                     </th>
                     {months.map((month) => {
                       const value = values.get(`${key} ${month}`);
-                      return <td key={month}>{value === undefined ? "–" : number.format(value)}</td>;
+                      return (
+                        <td key={month} data-label={monthName(month)}>
+                          {value === undefined ? "–" : number.format(value)}
+                        </td>
+                      );
                     })}
                   </tr>
                 ))}
               </tbody>
             </table>
-          </Scroll>
+          </div>
         </>
       )}
     </>

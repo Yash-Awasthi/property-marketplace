@@ -1,12 +1,34 @@
 import { forgetRecent, recent } from "@/lib/recent";
 import "./adverts";
-import "./land-map";
+import "./suggest";
 
 document.querySelector("[data-close-advert]")?.addEventListener("click", (event) => {
   // biome-ignore lint/suspicious/noDocumentCookie: the Cookie Store is not in every browser we support
   document.cookie = `advert_closed=1; path=/; max-age=${30 * 86_400}; samesite=lax`;
   (event.currentTarget as Element).closest("aside")?.remove();
 });
+
+/** The land and the sums stand further down, and load when they come near. */
+const parts = new Map<Element, () => Promise<unknown>>();
+const near = new IntersectionObserver(
+  (entries) => {
+    for (const { isIntersecting, target } of entries) {
+      if (!isIntersecting) continue;
+      near.unobserve(target);
+      void parts.get(target)!();
+    }
+  },
+  { rootMargin: "300px" },
+);
+for (const [name, load] of [
+  ["[data-land]", () => import("./land-map")],
+  ["[data-budget]", () => import("./budget")],
+] as const) {
+  const part = document.querySelector(name);
+  if (!part) continue;
+  parts.set(part, load);
+  near.observe(part);
+}
 
 const box = document.querySelector<HTMLElement>("[data-recent]");
 const seen = recent();

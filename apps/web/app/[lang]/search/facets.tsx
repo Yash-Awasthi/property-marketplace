@@ -62,20 +62,20 @@ export function Facets({
               <fieldset key={name}>
                 <legend>{label}</legend>
                 {choices.map(([value, text]) => (
-                  <label key={value} className={ui.tick}>
+                  <label key={value} className={ui.choice}>
                     <input
                       type={many || choices.length === 1 ? "checkbox" : "radio"}
                       name={name}
                       value={value}
                       defaultChecked={now.includes(value)}
                     />
-                    <span>
+                    <span className={counts?.[name]?.[value] === 0 ? styles.none : undefined}>
                       {text}
                       {counts?.[name]?.[value] !== undefined && (
                         <>
                           {" "}
                           <span className={styles.number}>
-                            <span aria-hidden="true">({number(counts[name][value])})</span>
+                            <span aria-hidden="true">{number(counts[name][value])}</span>
                             <span className={ui.hidden}>
                               {t(`${number(counts[name][value])} results`, `${number(counts[name][value])} नतीजे`)}
                             </span>
@@ -86,7 +86,7 @@ export function Facets({
                   </label>
                 ))}
                 {!many && choices.length > 1 && (
-                  <label className={ui.tick}>
+                  <label className={ui.choice}>
                     <input type="radio" name={name} value="" defaultChecked={!now.length} />
                     <span>{t("Any", "कोई भी")}</span>
                   </label>

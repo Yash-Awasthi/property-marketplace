@@ -3,7 +3,7 @@ import { join } from "node:path";
 import pg from "pg";
 import sharp from "sharp";
 import { encrypt, keyedHash, sha256 } from "./crypto.ts";
-import { DRAWINGS_EACH, drawing } from "./demo-drawings.ts";
+import { demoPhoto, photosOf } from "./demo-photos.ts";
 import { polygonText } from "./geo.ts";
 import { readPlaces, searchKeys } from "./place-file.ts";
 import { NOTICE_VERSION } from "./settings.ts";
@@ -345,19 +345,19 @@ async function addSeats(client: pg.Client) {
   }
 }
 
-/** Drawings in the sizes that the site shows, as the worker makes them from photos. */
+/** Photos in the sizes that the site shows, as the worker makes them. */
 export async function addPictures(client: pg.Client, filesDir: string, offerId: string, index: number, type: string) {
   const made = await Promise.all(
-    Array.from({ length: DRAWINGS_EACH }, async (_, view) => {
+    Array.from({ length: photosOf(type) }, async (_, view) => {
       const id = crypto.randomUUID();
-      const picture = drawing(index, view, type);
+      const picture = await demoPhoto(index, view, type).webp({ quality: 90, effort: 1 }).toBuffer();
       const folder = join(filesDir, "public", id);
       await mkdir(folder, { recursive: true });
       const variants = await Promise.all(
         [480, 960, 1200].map(async (width) => {
           await sharp(picture)
             .resize(width)
-            .webp({ effort: 1 })
+            .webp({ quality: width === 480 ? 58 : 74, effort: 2 })
             .toFile(join(folder, `${width}.webp`));
           return { width, height: (width * 3) / 4, url: `/v1/files/${id}/${width}.webp` };
         }),
@@ -368,7 +368,7 @@ export async function addPictures(client: pg.Client, filesDir: string, offerId: 
   for (const { id, variants, view, hash } of made) {
     await client.query(
       "insert into media (id, offer_id, kind, state, variants, position, sha256, label) values ($1, $2, 'photo', 'ready', $3, $4, $5, $6)",
-      [id, offerId, variants, view, hash, typed("Demonstration drawing")],
+      [id, offerId, variants, view, hash, typed("Demonstration photo")],
     );
   }
 }

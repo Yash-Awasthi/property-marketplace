@@ -2,6 +2,7 @@
 
 import { type FormEvent, useState } from "react";
 import { Badge, Problem, toneOf, Waiting } from "@/components/forms";
+import { Nothing } from "@/components/nothing";
 import ui from "@/components/ui.module.css";
 import { useAction, useLoad } from "@/components/use";
 import { api } from "@/lib/api";
@@ -9,6 +10,7 @@ import { askedPrice, day, sizeOf } from "@/lib/format";
 import type { Language } from "@/lib/site";
 import { pick, statusName, typeName } from "@/lib/text";
 import type { OwnOffer, Page } from "@/lib/types";
+import styles from "../account.module.css";
 import type { SectionProps } from "../section";
 import { MoreButton } from "./more";
 import { ResultsFold } from "./results";
@@ -76,22 +78,24 @@ export function Offers({ lang }: SectionProps) {
       )}
       <div className={ui.section}>
         <search>
-          <form className={ui.row} onSubmit={submit}>
-            <input
-              className={ui.input}
-              type="search"
-              maxLength={80}
-              aria-label={t("Address or locality", "पता या इलाका")}
-              placeholder={t("Address or locality", "पता या इलाका")}
-              value={typed}
-              onChange={(event) => {
-                setTyped(event.target.value);
-                if (!event.target.value) setQ("");
-              }}
-            />
-            <button type="submit" className={`${ui.button} ${ui.quiet}`}>
-              {t("Search", "खोजें")}
-            </button>
+          <form className={styles.filters} onSubmit={submit}>
+            <div className={styles.find}>
+              <input
+                className={ui.input}
+                type="search"
+                maxLength={80}
+                aria-label={t("Address or locality", "पता या इलाका")}
+                placeholder={t("Address or locality", "पता या इलाका")}
+                value={typed}
+                onChange={(event) => {
+                  setTyped(event.target.value);
+                  if (!event.target.value) setQ("");
+                }}
+              />
+              <button type="submit" className={`${ui.button} ${ui.quiet}`}>
+                {t("Search", "खोजें")}
+              </button>
+            </div>
             <select
               className={ui.input}
               aria-label={t("Which offers", "कौन से प्रस्ताव")}
@@ -166,14 +170,16 @@ function OfferList({ lang, query, filtered }: ListProps) {
   return (
     <>
       {offers.length === 0 && (
-        <p>
-          {filtered
-            ? t("No offer matches. Change the words or the filter.", "कोई प्रस्ताव नहीं मिला। शब्द या फ़िल्टर बदलें।")
-            : t(
-                "You have not listed anything. One property needs about ten minutes.",
-                "आपने अभी कुछ नहीं डाला। एक संपत्ति में लगभग दस मिनट लगते हैं।",
-              )}
-        </p>
+        <Nothing>
+          <p>
+            {filtered
+              ? t("No offer matches. Change the words or the filter.", "कोई प्रस्ताव नहीं मिला। शब्द या फ़िल्टर बदलें।")
+              : t(
+                  "You have not listed anything. One property needs about ten minutes.",
+                  "आपने अभी कुछ नहीं डाला। एक संपत्ति में लगभग दस मिनट लगते हैं।",
+                )}
+          </p>
+        </Nothing>
       )}
       <Problem error={error} lang={lang} />
       <ul className={ui.items}>
@@ -181,7 +187,7 @@ function OfferList({ lang, query, filtered }: ListProps) {
           <li key={offer.id}>
             <div className={`${ui.row} ${ui.between}`}>
               <a href={`/${lang}/account/offers/${offer.id}`}>
-                <strong>
+                <strong style={{ fontSize: "1.125rem" }}>
                   {typeName(lang, offer.type)}, {(lang === "hi" && offer.nameHi) || offer.nameEn}
                 </strong>
               </a>

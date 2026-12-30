@@ -7,7 +7,7 @@ import Layout from "~/Layout.astro";
 const { lang = "" } = Astro.params;
 if (!isLanguage(lang)) return new Response(null, { status: 404 });
 ---
-<Layout lang={lang} path="/tools" about={about(lang)} narrow>
+<Layout lang={lang} path="/tools" about={about(lang)}>
   <ToolsView lang={lang}>
     <Emi slot="emi" client:load lang={lang} />
     <Cost slot="cost" client:load lang={lang} />

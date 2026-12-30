@@ -1,8 +1,33 @@
+import type { ReactNode } from "react";
 import { pick } from "@/lib/pick";
 import type { Language } from "@/lib/site";
+import { Icon } from "./icon";
+import { Scene, type SceneName } from "./scene";
+import styles from "./trouble.module.css";
 import ui from "./ui.module.css";
 
 export type Trouble = "missing" | "signed_out" | "not_allowed" | "too_many" | "fault" | "busy";
+
+const SCENES: Record<Trouble, SceneName> = {
+  missing: "empty",
+  signed_out: "gate",
+  not_allowed: "wall",
+  too_many: "crowd",
+  fault: "broken",
+  busy: "building",
+};
+
+/** A drawing beside what happened and the way on. */
+export function TroubleFrame({ scene, children }: { scene: SceneName; children: ReactNode }) {
+  return (
+    <div className={styles.trouble}>
+      <div className={styles.drawing}>
+        <Scene name={scene} />
+      </div>
+      <div className={styles.words}>{children}</div>
+    </div>
+  );
+}
 
 /** What went wrong with a page, whose fault it is and what to do now. `again` is the address of the same page. */
 export function TroublePage({ lang, kind, again }: { lang: Language; kind: Trouble; again: string }) {
@@ -44,16 +69,33 @@ export function TroublePage({ lang, kind, again }: { lang: Language; kind: Troub
   };
   const [heading, text] = texts[kind];
   return (
-    <>
+    <TroubleFrame scene={SCENES[kind]}>
       <h1>{heading}</h1>
       <p className={ui.lead}>{text}</p>
-      <p className={ui.row} style={{ marginTop: 20 }}>
+      {kind === "missing" && (
+        <form className={styles.find} action={`/${lang}/search`}>
+          <input
+            className={ui.input}
+            name="place"
+            type="search"
+            aria-label={t("Locality or village", "इलाका या गाँव")}
+            placeholder={t("Locality or village", "इलाका या गाँव")}
+          />
+          <button type="submit" className={ui.button}>
+            <Icon name="magnifying-glass" />
+            {t("Search", "खोजें")}
+          </button>
+        </form>
+      )}
+      <p className={styles.next}>
         {kind === "missing" ? (
-          <a className={ui.button} href={`/${lang}/search`}>
+          <a className={ui.go} href={`/${lang}/search`}>
+            <Icon name="house" />
             {t("Search properties", "संपत्ति खोजें")}
           </a>
         ) : kind === "signed_out" ? (
           <a className={ui.button} href={`/${lang}/sign-in?next=${encodeURIComponent(again)}`}>
+            <Icon name="sign-in" />
             {t("Sign in", "साइन इन")}
           </a>
         ) : (
@@ -63,9 +105,17 @@ export function TroublePage({ lang, kind, again }: { lang: Language; kind: Troub
             </a>
           )
         )}
-        {kind !== "busy" && <a href={`/${lang}`}>{t("Go to the first page", "पहले पेज पर जाएँ")}</a>}
-        {kind !== "busy" && <a href={`/${lang}/help`}>{t("Help", "मदद")}</a>}
+        {kind !== "busy" && (
+          <a className={ui.go} href={`/${lang}`}>
+            {t("Go to the first page", "पहले पेज पर जाएँ")}
+          </a>
+        )}
+        {kind !== "busy" && (
+          <a className={ui.go} href={`/${lang}/help`}>
+            {t("Help", "मदद")}
+          </a>
+        )}
       </p>
-    </>
+    </TroubleFrame>
   );
 }

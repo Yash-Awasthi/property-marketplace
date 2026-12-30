@@ -22,7 +22,7 @@ export class Guard extends Component<Props, { failed: boolean }> {
     if (!this.state.failed) return this.props.children;
     const t = pick(this.props.lang);
     return (
-      <div role="alert">
+      <div role="alert" className={ui.stack} style={{ justifyItems: "start" }}>
         <h1>{t("This page could not be shown", "यह पेज नहीं दिखाया जा सका")}</h1>
         <p className={ui.lead}>
           {t(

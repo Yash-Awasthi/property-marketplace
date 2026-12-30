@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { Problem, Waiting } from "@/components/forms";
+import { TroubleFrame } from "@/components/trouble";
 import ui from "@/components/ui.module.css";
 import { useAction } from "@/components/use";
 import { api } from "@/lib/api";
@@ -50,12 +51,12 @@ export function ExpertRequest({ lang }: { lang: Language }) {
   const dead = token === "" || error?.code === "NOT_FOUND" || error?.code === "WRONG_STEP";
   if (dead) {
     return (
-      <>
+      <TroubleFrame scene="ended">
         <h1>{t("This link does not work", "यह लिंक काम नहीं करता")}</h1>
         <p className={ui.lead}>
           {t("It has ended, or the request was taken back.", "यह समाप्त हो गया है, या अनुरोध वापस ले लिया गया।")}
         </p>
-      </>
+      </TroubleFrame>
     );
   }
   if (!data) {

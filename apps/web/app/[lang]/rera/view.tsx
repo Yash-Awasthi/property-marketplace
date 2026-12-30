@@ -2,7 +2,6 @@ import ui from "@/components/ui.module.css";
 import type { About } from "@/lib/page-data";
 import { pick } from "@/lib/pick";
 import type { Language } from "@/lib/site";
-import styles from "../projects/projects.module.css";
 
 export const about = (lang: Language): About => ({
   lang,
@@ -52,7 +51,7 @@ export function ReraView({ lang }: { lang: Language }) {
     ),
   ];
   return (
-    <>
+    <div className={ui.parts}>
       <h1>{t("How to check with RERA", "RERA से जाँच कैसे करें")}</h1>
       <p className={ui.lead}>
         {t(
@@ -71,7 +70,7 @@ export function ReraView({ lang }: { lang: Language }) {
       </section>
       <section className={ui.section}>
         <h2>{t("Official sites", "आधिकारिक साइटें")}</h2>
-        <ul className={styles.prose}>
+        <ul className={ui.points}>
           {sites.map(([label, url]) => (
             <li key={url}>
               {label}: <a href={url}>{url}</a>
@@ -81,7 +80,7 @@ export function ReraView({ lang }: { lang: Language }) {
       </section>
       <section className={ui.section}>
         <h2>{t("Search for a project, builder or agent", "प्रोजेक्ट, बिल्डर या एजेंट खोजें")}</h2>
-        <ol className={styles.prose}>
+        <ol className={ui.points}>
           {steps.map((step) => (
             <li key={step}>{step}</li>
           ))}
@@ -89,7 +88,7 @@ export function ReraView({ lang }: { lang: Language }) {
       </section>
       <section className={ui.section}>
         <h2>{t("What to compare", "क्या मिलाकर देखें")}</h2>
-        <ul className={styles.prose}>
+        <ul className={ui.points}>
           {compare.map((line) => (
             <li key={line}>{line}</li>
           ))}
@@ -113,6 +112,6 @@ export function ReraView({ lang }: { lang: Language }) {
           )}
         </p>
       </section>
-    </>
+    </div>
   );
 }

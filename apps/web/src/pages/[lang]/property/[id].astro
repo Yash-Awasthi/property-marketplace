@@ -2,6 +2,7 @@
 import { about } from "@/app/[lang]/property/[id]/about";
 import { LiveNote } from "@/app/[lang]/property/[id]/live-note";
 import { Compare, Contact, LandRecord, MyPlace, PropertyMap, Save } from "@/app/[lang]/property/[id]/parts";
+import type { LocalPrices } from "@/app/[lang]/property/[id]/price-place";
 import type { PageData } from "@/app/[lang]/property/[id]/shown";
 import { structured } from "@/app/[lang]/property/[id]/structured";
 import {
@@ -35,17 +36,18 @@ if (property.movedTo) return Astro.redirect(`/${lang}/property/${property.movedT
 if (property.page === "closed") Astro.response.status = 410;
 const closed = isClosed(property);
 const { id } = property;
-const [similar, history, distances, adverts] = await Promise.all([
+const [similar, history, distances, adverts, prices] = await Promise.all([
   get<SimilarReply>(`/properties/${id}/similar`).catch(none),
   closed ? null : get<History>(`/properties/${id}/history`).catch(none),
   closed || property.exactPlace === false ? null : get<Distances>(`/properties/${id}/distances`).catch(none),
   closed ? null : get<{ items: LocalAdvert[] }>(`/local-adverts?property=${id}`).catch(none),
+  closed ? null : get<LocalPrices>(`/localities/${property.localityId}/prices`).catch(none),
 ]);
 const title = titleOf(property, lang);
 const path = propertyPath(lang, property).slice(lang.length + 1);
 ---
 <Layout lang={lang} path={path} about={about(property, lang)}>
-  <PropertyView property={property} lang={lang} history={history} distances={distances}>
+  <PropertyView property={property} lang={lang} history={history} distances={distances} prices={prices}>
     <LiveNote slot="live" id={id} lang={lang} />
     {!closed && <Save slot="save" client:wanted={{ signedIn: true }} lang={lang} id={id} saved={property.saved} />}
     {!closed && <Compare slot="compare" client:wanted={{ signedIn: true, kept: "compare" }} lang={lang} id={id} />}

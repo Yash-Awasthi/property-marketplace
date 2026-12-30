@@ -19,7 +19,7 @@ async function described(page: Page, path: string) {
   }
   const picture = new URL((await content(page, 'meta[property="og:image"]'))!);
   const drawn = await page.request.get(picture.pathname + picture.search);
-  expect(drawn.headers()["content-type"]).toBe("image/png");
+  expect(drawn.headers()["content-type"]).toBe("image/jpeg");
   expect(await content(page, 'meta[name="description"]')).toBeTruthy();
   return { canonical: canonical.pathname + canonical.search, picture };
 }
