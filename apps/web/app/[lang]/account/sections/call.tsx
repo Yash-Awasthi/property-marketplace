@@ -6,8 +6,8 @@ import ui from "@/components/ui.module.css";
 import { leaving, useAction, useLoad } from "@/components/use";
 import { ApiError, api } from "@/lib/api";
 import { type CallStart, connect, type LiveMessage, type Medium, setCallDesk, startCall } from "@/lib/live";
+import { pick } from "@/lib/pick";
 import type { Language } from "@/lib/site";
-import { pick } from "@/lib/text";
 import type { Conversation } from "@/lib/types";
 import styles from "./call.module.css";
 

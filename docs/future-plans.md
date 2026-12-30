@@ -137,13 +137,13 @@ The present stack stays: Astro, React, Node.js and PostgreSQL. Nothing that is b
 
 The work is in the browser:
 
-1. **Less JavaScript in forms.** Public pages send under 10 kB. Sign-in, listing and account pages still send 97 to 146, of which about 65 is React. Preact was tried and refused ([18-speed.md](18-speed.md)), so what is left is to load the rarer steps of a form later. Target: under 85 kB (start).
+1. **Less JavaScript in forms.** Public pages send under 10 kB. Sign-in sends 89 and the listing form 108, of which about 65 is React. Preact was tried and refused ([18-speed.md](18-speed.md)), so what is left is to load the rarer steps of a form later, and the words of errors only when one is shown. Target: under 85 kB (start).
 2. **Photos from India.** They are WebP in three sizes already. What is missing is a content network. A free Cloudflare plan is not taken for granted: [one test on Airtel](https://deepakness.com/blog/cloudflare-india-routing/) was served from France, with 133 ms against 36 ms. Cloudflare and Bunny are both measured on Jio, Airtel and BSNL before the choice.
 3. The largest part of a page appears within 2.5 s on a mid-range phone, checked on each change.
 
 On the server:
 
-1. The monthly figures and the trust report slowed pages to about 0.4 s while they ran. They run at night, in smaller parts, or on a copy of the database.
+1. The monthly figures and the trust report slowed pages to about 0.4 s while they ran. They run between one and five at night now. Smaller parts or a copy of the database come only if that is not enough on the real server.
 2. The answers for public pages are kept for five minutes and dropped when a listing changes. This is built. The page itself is still put together for each visitor. A trial shows whether keeping the whole page helps.
 3. Reads by a fixed key use named prepared statements. One [test with Fastify](https://dev.to/rudratosh/fastapi-vs-nodejs-vs-bun-one-postgresql-setting-was-worth-up-to-31-no-runtime-changed-4b1h) gained 10%. Searches keep a plan of their own each time, because their filters differ too much.
 
@@ -279,7 +279,6 @@ A trial answers one question. One bullet is one branch, started from the newest 
 - `trial/avif`: largest photo size as AVIF, on 50 real photos. Expected: at least 15% smaller, no difference seen side by side, and a new photo is still ready within the target of 120 s.
 - `trial/page-cache`: whole pages kept for visitors who are not signed in, on top of the kept answers of today. Expected: at least three times as many property pages a second, a changed price or closed listing is right within 10 s, as today, and no page ever shows another person's data.
 - `trial/prepared-reads`: named prepared statements for reads by key, also through PgBouncer. Expected: at least 5% more requests a second and no slower search.
-- `trial/report-load`: monthly figures and trust report in small parts or at night. Expected: every page stays within its target while they run, and the figures are the same as before.
 - `trial/month-parts`: messages and advert views split by month, on a million properties. Expected: old months are removed in under one second, and chat is no slower.
 - `trial/message-model`: the language model for chat, on 500 labelled messages. Expected: it finds at least 90% of evasion and holds at most 2% of honest messages.
 

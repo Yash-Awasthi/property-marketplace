@@ -5,8 +5,8 @@ import { Field, Problem } from "@/components/forms";
 import ui from "@/components/ui.module.css";
 import { useAction } from "@/components/use";
 import { api } from "@/lib/api";
+import { pick } from "@/lib/pick";
 import type { Language } from "@/lib/site";
-import { pick } from "@/lib/text";
 import type { Me } from "@/lib/types";
 
 export function Profile({ lang, me }: { lang: Language; me: Me }) {

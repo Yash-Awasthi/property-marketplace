@@ -8,8 +8,8 @@ import ui from "@/components/ui.module.css";
 import { ApiError, api } from "@/lib/api";
 import { AREA_UNITS, type AreaUnit, buyingCost, convertArea, loan, readNumber } from "@/lib/calculators";
 import { money, parseMoney, priceRange } from "@/lib/format";
+import { pick } from "@/lib/pick";
 import type { Language } from "@/lib/site";
-import { pick } from "@/lib/text";
 import type { Intent, Locality } from "@/lib/types";
 import styles from "./tools.module.css";
 

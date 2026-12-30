@@ -1,9 +1,9 @@
 ---
 import { Remove } from "@/app/[lang]/compare/remove";
 import { CompareView, removes } from "@/app/[lang]/compare/view";
+import { pick } from "@/lib/pick";
 import { none, queryOf, reader } from "@/lib/server-api";
 import { isLanguage } from "@/lib/site";
-import { pick } from "@/lib/text";
 import type { CompareCard } from "@/lib/types";
 import Layout from "~/Layout.astro";
 

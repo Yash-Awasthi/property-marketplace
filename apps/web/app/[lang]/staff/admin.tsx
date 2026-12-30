@@ -7,9 +7,9 @@ import ui from "@/components/ui.module.css";
 import { useAction, useLoad } from "@/components/use";
 import { api } from "@/lib/api";
 import { day, dayTime } from "@/lib/format";
+import { pick } from "@/lib/pick";
 import type { Language } from "@/lib/site";
 import { actionName, subjectName } from "@/lib/staff-text";
-import { pick } from "@/lib/text";
 import { Decide } from "./decide";
 import { type Draft, missing, RuleFields, type RuleSet, ruleLines, toDraft, toVersion } from "./rule-fields";
 

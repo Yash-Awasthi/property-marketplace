@@ -1,7 +1,7 @@
 ---
 import { Capture } from "@/app/[lang]/capture/capture";
+import { pick } from "@/lib/pick";
 import { isLanguage } from "@/lib/site";
-import { pick } from "@/lib/text";
 import Layout from "~/Layout.astro";
 
 const { lang = "" } = Astro.params;

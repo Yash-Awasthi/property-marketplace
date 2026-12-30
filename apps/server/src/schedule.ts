@@ -10,6 +10,8 @@ export interface Task {
   on?: () => boolean;
   /** Reads whole tables. Two of these at once make people wait, so the next one begins when the last has ended. */
   heavy?: boolean;
+  /** Once a day, between one and five in India, when few people are here. */
+  night?: boolean;
 }
 
 /** After a failure a rare task comes again sooner than its usual time. */
@@ -26,12 +28,19 @@ interface Last {
   failed: boolean;
 }
 
+const hourInIndia = () => new Date(Date.now() + 330 * 60_000).getUTCHours();
+
 const isRunning = (task: Task, last: Last | undefined) =>
   last !== undefined && last.age !== null && !last.ended && last.age <= task.limit;
 
-function isDue(task: Task, last: Last | undefined): boolean {
+const NIGHT = { from: 1, to: 5, soonest: 20 * 3600, latest: 36 * 3600 };
+
+export function isDue(task: Task, last: Last | undefined, hour = hourInIndia()): boolean {
   if (!last || last.age === null) return true;
   if (!last.ended) return last.age > task.limit;
+  // A worker that was off at night catches up by day.
+  if (task.night && !last.failed)
+    return last.age >= (hour >= NIGHT.from && hour < NIGHT.to ? NIGHT.soonest : NIGHT.latest);
   return last.age >= (last.failed ? Math.min(task.every, RETRY) : task.every);
 }
 

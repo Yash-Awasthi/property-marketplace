@@ -6,8 +6,8 @@ import { useAction, useLoad } from "@/components/use";
 import { api } from "@/lib/api";
 import { systemName } from "@/lib/device";
 import { day } from "@/lib/format";
+import { pick } from "@/lib/pick";
 import type { Language } from "@/lib/site";
-import { pick } from "@/lib/text";
 
 export function Passkeys({ lang }: { lang: Language }) {
   const t = pick(lang);

@@ -6,9 +6,9 @@ import { Scroll } from "@/components/scroll";
 import ui from "@/components/ui.module.css";
 import { useAction, useLoad } from "@/components/use";
 import { api } from "@/lib/api";
+import { pick } from "@/lib/pick";
 import { allowPush, type PushState, pushState } from "@/lib/push";
 import type { Language } from "@/lib/site";
-import { pick } from "@/lib/text";
 
 export function Alerts({ lang }: { lang: Language }) {
   const t = pick(lang);

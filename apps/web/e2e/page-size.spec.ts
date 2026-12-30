@@ -14,8 +14,8 @@ const LIMITS: [name: string, limit: number, address: (page: Page) => Promise<str
     },
   ],
   ["legal", 8, () => "/en/legal/terms"],
-  ["sign-in", 105, () => "/en/sign-in"],
-  ["list", 120, () => "/en/list"],
+  ["sign-in", 93, () => "/en/sign-in"],
+  ["list", 112, () => "/en/list"],
 ];
 
 test.use({ viewport: { width: 412, height: 839 } });

@@ -1,7 +1,7 @@
 import ui from "@/components/ui.module.css";
 import { dayTime } from "@/lib/format";
+import { pick } from "@/lib/pick";
 import type { Language } from "@/lib/site";
-import { pick } from "@/lib/text";
 
 export interface Shared {
   startsAt: string;

@@ -4,8 +4,8 @@ import { Problem } from "@/components/forms";
 import ui from "@/components/ui.module.css";
 import { useAction } from "@/components/use";
 import { drop } from "@/lib/compare";
+import { pick } from "@/lib/pick";
 import type { Language } from "@/lib/site";
-import { pick } from "@/lib/text";
 
 export function Remove({
   lang,

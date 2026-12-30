@@ -2,8 +2,8 @@
 
 import { useState } from "react";
 import ui from "@/components/ui.module.css";
+import { pick } from "@/lib/pick";
 import type { Language } from "@/lib/site";
-import { pick } from "@/lib/text";
 
 export function MoreButton({ lang, onClick, busy }: { lang: Language; onClick: () => void; busy?: boolean }) {
   const t = pick(lang);

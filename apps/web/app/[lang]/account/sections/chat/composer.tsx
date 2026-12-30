@@ -3,8 +3,8 @@
 import type { FormEvent } from "react";
 import { DocumentUpload } from "@/components/document-upload";
 import ui from "@/components/ui.module.css";
+import { pick } from "@/lib/pick";
 import type { Language } from "@/lib/site";
-import { pick } from "@/lib/text";
 import type { Conversation } from "@/lib/types";
 import styles from "../chat.module.css";
 

@@ -1,7 +1,7 @@
 import type { APIRoute } from "astro";
 import { COPY } from "@/lib/copy";
+import { pick } from "@/lib/pick";
 import { isLanguage, LOCALE, SITE_NAME } from "@/lib/site";
-import { pick } from "@/lib/text";
 
 /** What a phone needs to put the site on its home screen. One for each language, so it opens in the reader's own. */
 export const GET: APIRoute = ({ params: { lang = "" } }) => {

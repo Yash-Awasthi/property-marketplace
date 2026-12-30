@@ -5,8 +5,8 @@ import { Problem } from "@/components/forms";
 import ui from "@/components/ui.module.css";
 import { useAction } from "@/components/use";
 import { api } from "@/lib/api";
+import { pick } from "@/lib/pick";
 import type { Language } from "@/lib/site";
-import { pick } from "@/lib/text";
 
 /** Only a press of the button stops the change: programs that preview links open the page too. */
 export function StopChange({ lang, token }: { lang: Language; token: string }) {

@@ -6,8 +6,8 @@ import ui from "@/components/ui.module.css";
 import { useAction, useLoad } from "@/components/use";
 import { api } from "@/lib/api";
 import { dayTime, fieldTime, typedTime } from "@/lib/format";
+import { pick } from "@/lib/pick";
 import type { Language } from "@/lib/site";
-import { pick } from "@/lib/text";
 import { Decide } from "./decide";
 
 const HOUR = 3_600_000;

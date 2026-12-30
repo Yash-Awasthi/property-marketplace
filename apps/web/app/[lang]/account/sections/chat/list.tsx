@@ -2,8 +2,8 @@
 
 import type { RefObject } from "react";
 import ui from "@/components/ui.module.css";
+import { pick } from "@/lib/pick";
 import type { Language } from "@/lib/site";
-import { pick } from "@/lib/text";
 import type { Message } from "@/lib/types";
 import styles from "../chat.module.css";
 import { Thread } from "./thread";

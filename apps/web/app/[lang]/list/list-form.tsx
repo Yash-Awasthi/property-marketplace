@@ -1,7 +1,6 @@
 "use client";
 
 import { type FormEvent, useEffect, useRef, useState } from "react";
-import { PropertyMap } from "@/app/[lang]/property/[id]/parts";
 import { Choices, Field, Problem, Waiting } from "@/components/forms";
 import type { Spot } from "@/components/map";
 import { PlaceInput } from "@/components/place-input";
@@ -18,6 +17,9 @@ import { AreaInput } from "./area-input";
 import { PinStep } from "./pin-step";
 import { ProjectPick } from "./project-pick";
 
+const PropertyMap = dynamic(() => import("@/app/[lang]/property/[id]/parts").then((module) => module.PropertyMap), {
+  ssr: false,
+});
 const PlaceMap = dynamic(() => import("@/components/map").then((module) => module.PlaceMap), { ssr: false });
 
 interface Form {

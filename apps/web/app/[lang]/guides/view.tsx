@@ -1,8 +1,7 @@
 import ui from "@/components/ui.module.css";
 import type { About } from "@/lib/page-data";
-
+import { pick } from "@/lib/pick";
 import type { Language } from "@/lib/site";
-import { pick } from "@/lib/text";
 
 export const about = (lang: Language): About => ({ lang, path: "/guides", title: pick(lang)("Guides", "मार्गदर्शन") });
 

@@ -21,9 +21,9 @@ import { about, searchOf } from "@/app/[lang]/search/read";
 import styles from "@/app/[lang]/search/search.module.css";
 import { type LocalAdvert, LocalAdverts } from "@/components/local-adverts";
 import ui from "@/components/ui.module.css";
+import { pick } from "@/lib/pick";
 import { none, queryOf, reader } from "@/lib/server-api";
 import { isLanguage } from "@/lib/site";
-import { pick } from "@/lib/text";
 import Layout from "~/Layout.astro";
 
 const { lang = "" } = Astro.params;

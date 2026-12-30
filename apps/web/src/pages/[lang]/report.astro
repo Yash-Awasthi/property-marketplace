@@ -1,9 +1,9 @@
 ---
 import { FollowForm, ReportForm } from "@/app/[lang]/report/forms";
 import { ReportView, subjectOf } from "@/app/[lang]/report/view";
+import { pick } from "@/lib/pick";
 import { queryOf } from "@/lib/server-api";
 import { isLanguage } from "@/lib/site";
-import { pick } from "@/lib/text";
 import Layout from "~/Layout.astro";
 
 const { lang = "" } = Astro.params;

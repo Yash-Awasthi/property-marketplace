@@ -1,7 +1,7 @@
 import ui from "@/components/ui.module.css";
 import type { About } from "@/lib/page-data";
+import { pick } from "@/lib/pick";
 import type { Language } from "@/lib/site";
-import { pick } from "@/lib/text";
 
 interface Place {
   id: string;

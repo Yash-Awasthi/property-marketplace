@@ -8,8 +8,8 @@ import { api } from "@/lib/api";
 import { isBusiness } from "@/lib/commercial";
 import { type Edits, withEdits } from "@/lib/edits";
 import { money, parseMoney } from "@/lib/format";
+import { pick } from "@/lib/pick";
 import type { Language } from "@/lib/site";
-import { pick } from "@/lib/text";
 import type { OwnOffer } from "@/lib/types";
 
 const typed = (paise: number | null) => (paise === null ? "" : (paise / 100).toLocaleString("en-IN"));
