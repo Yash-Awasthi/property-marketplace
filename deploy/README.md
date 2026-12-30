@@ -1,5 +1,7 @@
 # Server files
 
+The whole site on one machine, in containers, is in [containers/README.md](containers/README.md). What follows is the way with systemd, for one server or several.
+
 For Linux servers with Debian 13 or Ubuntu 24.04 (systemd 254 or newer). They have not been run anywhere yet. Try them on a test server first and replace every `example.in`. How many servers, where they stand and which ports they use is in [servers/README.md](servers/README.md).
 
 | File | Goes to |
@@ -17,7 +19,7 @@ For Linux servers with Debian 13 or Ubuntu 24.04 (systemd 254 or newer). They ha
 
 1. Install Node.js 26, pnpm, the PostgreSQL 18 client, PgBouncer, Caddy, ClamAV, coturn and curl. Create the user `marketplace` and the folders `/var/lib/marketplace`, `/var/log/marketplace`, `/srv/releases`, `/srv/static` and `/srv/drain`, and [the user of the backup](#the-user-of-the-backup). Unpack the release package into `/srv/marketplace`.
 2. On the database: a UTF-8 locale and an owner. An owner that is not a superuser needs two rights, given by the administrator of the database: `grant set on parameter session_replication_role to OWNER;` for a restore and [the check after a recovery](../docs/17-recovery.md#the-check-after-a-recovery), and `grant pg_read_all_stats to OWNER;` for the wait until read copies have a change. `manage migrate` and the backup say when one is missing. After the first migration, the logins `api` and `worker` in the roles `marketplace_app` and `marketplace_worker`, each with the two limits in servers/README.md.
-3. Fill `site.env`, `/etc/marketplace/web.env` (root only, mode 600) and `/etc/marketplace/owner.env`. `web.env` has `SITE_URL`, `SITE_NAME`, `SMS_PROVIDER`, `EMAIL_PROVIDER`, `MAP_SUPPLIER`, `MAP_KEY`, the two `STORE_` addresses, `REFRESH_SECRET` and `PAGE_POLICY`, with quotes around a value that has spaces. `manage keys` prints the secret keys. Run `manage backup-keys` on another computer and bring only the public key to the server.
+3. Fill `site.env`, `/etc/marketplace/web.env` (root only, mode 600) and `/etc/marketplace/owner.env`. `web.env` has `SITE_URL`, `SITE_NAME`, `SMS_PROVIDER`, `EMAIL_PROVIDER`, `WHATSAPP_PROVIDER`, `MAP_SUPPLIER`, `MAP_KEY`, the two `STORE_` addresses, `REFRESH_SECRET` and `PAGE_POLICY`, with quotes around a value that has spaces. `manage keys` prints the secret keys. Run `manage backup-keys` on another computer and bring only the public key to the server.
 4. `pnpm install --frozen-lockfile`, `manage migrate`, once `manage prepare` for the starting places and rules, then build the website with `web.env` set. `manage sms-texts` prints what has to be registered with the SMS sender. With an https address the build stops while a legal text is a draft. Copy `apps/web/dist/client/_astro/.` to `/srv/static/`.
 5. Write `/etc/caddy/site.env` with `PRIVATE_ADDRESS` and `GATES`, and load it with `systemctl edit caddy`: `[Service]` and `EnvironmentFile=/etc/caddy/site.env`.
 6. `systemctl enable --now marketplace-api@4320 marketplace-api@4321 marketplace-worker marketplace-media marketplace-web`, and the backup timer on the first server. Take one backup by hand and restore it on another machine before real people use the site.

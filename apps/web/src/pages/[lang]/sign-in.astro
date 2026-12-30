@@ -8,7 +8,12 @@ import Layout from "~/Layout.astro";
 const { lang = "" } = Astro.params;
 if (!isLanguage(lang)) return new Response(null, { status: 404 });
 // The settings the server reads. The page is made for each visit, so they are those of now.
-const ways = { phone: process.env.SMS_PROVIDER !== "off", email: process.env.EMAIL_PROVIDER !== "off" };
+const whatsapp = (process.env.WHATSAPP_PROVIDER ?? "off") !== "off";
+const ways = {
+  phone: whatsapp || process.env.SMS_PROVIDER !== "off",
+  email: process.env.EMAIL_PROVIDER !== "off",
+  whatsapp,
+};
 const development = process.env.API_DEVELOPMENT === "1" || import.meta.env.DEV;
 ---
 <Layout lang={lang} path="/sign-in" title={pick(lang)("Sign in", "साइन इन")} open narrow>

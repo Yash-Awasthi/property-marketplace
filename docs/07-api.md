@@ -193,7 +193,7 @@ Status: draft 3, 30 December 2026. The list in section 2 is compared with the co
 
 | Request | Who | Purpose |
 | --- | --- | --- |
-| POST `/auth/codes` | Anyone | Send a one-time code. After several tries the browser first solves a small task |
+| POST `/auth/codes` | Anyone | Send a one-time code by WhatsApp, SMS or email, and say which. `by: "sms"` asks for an SMS. After several tries the browser first solves a small task |
 | POST `/auth/fresh/codes` | Signed in, also banned | Send a code to confirm it is still the same person |
 | POST `/auth/fresh` | Signed in, also banned | Confirm with that code. Needed for sensitive changes |
 | DELETE `/auth/sessions/{id}` | Signed in, also banned | End a session |

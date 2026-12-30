@@ -180,13 +180,11 @@ One part is moved to Go or Rust only when a measurement shows that the processor
 
 ### Less storage
 
-Built today: the uploaded original is deleted once the smaller copies are made. A video is kept in 720p and 480p with a limit on its data rate.
+Built today: the uploaded original is deleted once the smaller copies are made. A video is kept in 720p and 480p with a limit on its data rate. Ninety days after a sale or a removal the photos and videos go, except one small photo. The video that proves the place goes after 90 days too. After a letting the photos stay for a year, because the home is often listed again.
 
 1. The largest photo size becomes AVIF, reported at [about 20% smaller than WebP](https://imgcruncher.com/blog/avif-vs-webp-2026), and the two small sizes stay WebP. Nothing is stored twice: the few browsers without AVIF show the middle size. Quality and time are tried on real photos first.
-2. Ninety days after a listing is sold or removed (start), its photos and videos are deleted, except one small photo for the record. Today they stay for a year. That stays so for a home that was let, because it is often listed again. An open complaint, an appeal or a legal hold stops the deletion.
-3. The video that proves the place is deleted 90 days after the decision (start). The result, position and time are kept.
-4. The limits on photos, videos, 360 views and 3D models stay as they are today ([08](08-screens.md)). An earlier idea of 20 photos and one short video would have taken features away. Storage for each account is limited already.
-5. Database: large tables that only grow, such as messages and advert views, are split by month, as the audit records are today. Single advert views already become daily totals and are deleted after two days.
+2. The limits on photos, videos, 360 views and 3D models stay as they are today ([08](08-screens.md)). An earlier idea of 20 photos and one short video would have taken features away. Storage for each account is limited already.
+3. Database: large tables that only grow, such as messages and advert views, are split by month, as the audit records are today. Single advert views already become daily totals and are deleted after two days.
 
 The rules on keeping data in the documents and the law come before these periods.
 
@@ -196,9 +194,9 @@ The rules on keeping data in the documents and the law come before these periods
 | --- | --- | --- |
 | Accounts | Sessions that can be ended, passkeys for staff, offices with members and invitations, a list of own sessions that ends one or all others, row rules in the database | Nothing |
 | Sudden traffic | Limits on requests, kept in PostgreSQL | Ready pages from the content network, so most visitors never reach the server. The limits move to memory if the load test shows that they slow the database |
-| Many connections | PgBouncer settings, copies for reading | Tried with 20,000 live connections |
+| Many connections | PgBouncer settings, copies for reading, 20,000 live connections on one process with 95% of events within 2.8 ms ([18](18-speed.md)) | The same over a real network |
 | Failure | Backups, alarm rules, return to the former version | A standby database from the Chhattisgarh phase. On one server a fault stops the site, so no uptime is promised before that. Then the goal is 99.9% a month (start) |
-| Security | Papers and pictures scanned, supplier secrets kept from the website | A test by an outside company before fees are switched on |
+| Security | Papers and pictures scanned, supplier secrets kept from the website, no known serious flaw in a package | A test by an outside company before fees are switched on. `minimatch` (moderate, [GHSA-p9q2-3w37-w9wr](https://github.com/advisories/GHSA-p9q2-3w37-w9wr)) goes to 11.0.25 after 2 January 2027, when it is seven days old: only our own patterns reach it |
 
 ## 14. Rules that apply
 
@@ -237,19 +235,19 @@ The measure is 99acres, which reportedly had [1.49 million listings](https://www
 | Worker | Same server | Own server | Media, notices and calculations apart, each with its own number of copies |
 | Database | Same server | Own server with a standby | Managed PostgreSQL with a standby and copies for reading |
 | Files | Object store with a content network | The same | The same |
-| Live chat | Events through PostgreSQL | The same, tried with 20,000 connections | A message broker if that test fails |
+| Live chat | Events through PostgreSQL | The same. 20,000 connections on one process were tried | The same, and a message broker only if a measurement asks for it |
 | Search | PostgreSQL | The same | The same, and a search engine only if measurements ask for it |
 | Approval | Everything by hand | Everything by hand | By hand for sellers without the badge, plots and flags. Samples for verified sellers |
 
-**Containers and Kubernetes.** The website, API and worker are packed as containers from the first launch, so the same package runs on one server and later in Kubernetes. Kubernetes itself starts when more than three application servers are needed. Before that it takes memory and care and gives nothing. A managed one costs about [$84 to $180 a month](https://hostingx.solutions/articles/cheapest-managed-kubernetes) for a small start, against ₹1,199 for the first server. The database stays outside the cluster. This replaces the earlier decision in the architecture document.
+**Containers and Kubernetes.** Built: two images and a file that starts the whole site on one machine ([deploy/containers](../deploy/containers/README.md)). They were tried on a laptop, not on a server. The same images run later in Kubernetes, which starts when more than three application servers are needed. Before that it takes memory and care and gives nothing. A managed one costs about [$84 to $180 a month](https://hostingx.solutions/articles/cheapest-managed-kubernetes) for a small start, against ₹1,199 for the first server. The database stays outside the cluster.
 
-**Watching it.** Grafana from the first launch. The program already gives its counts and has alarm rules for Prometheus. Four boards are needed: visitors and speed, database, work that waits, and business figures such as new listings, waiting approvals, payments and held messages. The free Grafana Cloud reportedly takes [10,000 series and keeps 14 days](https://monitoringcost.com/grafana-cloud-pricing). Only counts are sent there. Logs can hold personal data and stay on our server.
+**Watching it.** Built: the figures of the program, 36 alarm rules, and four Grafana boards (visitors and speed, database, waiting work, business) in [deploy/grafana](../deploy/grafana). They start beside the site with `--profile watch`. Left: choose between a Grafana of our own and the free Grafana Cloud, which reportedly takes [10,000 series and keeps 14 days](https://monitoringcost.com/grafana-cloud-pricing). Only counts are sent there. Logs can hold personal data and stay on our server.
 
 A new state opens only when the load test for its expected size has passed, its rules are reviewed, and approvals are done within one day.
 
 ### Sign-in codes
 
-WhatsApp first, then SMS when the person has no WhatsApp or the code does not arrive within 30 seconds (start), or email. Passkeys are offered after the first sign-in and cost nothing. A WhatsApp code reportedly costs [₹0.115](https://quickauth.in/blog/otp-cost-india) before tax, against ₹0.11 to ₹0.25 by SMS. It needs a WhatsApp Business account approved by Meta. The SMS sender must still be registered, because it is the way back. The present limits on codes count both ways together. An owner who lives abroad signs in by email, which works today. Foreign mobile numbers are accepted once WhatsApp codes run.
+Built: a code goes by WhatsApp first and by SMS when that fails or 30 seconds pass, both under the same limits. Mobile numbers from abroad work by WhatsApp only. It is switched off until Meta approves a WhatsApp Business account and the template ([20](20-data-suppliers.md)). A WhatsApp code reportedly costs [₹0.115](https://quickauth.in/blog/otp-cost-india) before tax, against ₹0.11 to ₹0.25 by SMS. Left: Meta tells later, by a call to our server, that a number has no WhatsApp. Reading that would send the SMS without waiting for the person.
 
 ### Before launch, besides the program
 
@@ -274,7 +272,7 @@ Each step ends with tests, and the site runs after every step.
 5. Advertisers and local adverts: built. What is left stands in section 9.
 6. Listing fees, prices for many listings, reminders, sponsored places, payment company: built and switched off. What is left stands in sections 7 and 8.
 7. Navigation, error pages, feedback: built. Less JavaScript in forms stands in section 13.
-8. WhatsApp codes, containers, Grafana boards, load test, security review, prototype, then launch.
+8. WhatsApp codes, containers and Grafana boards: built. What is left is a load test on a real server, a security test by an outside company, the prototype, then launch.
 
 ## 17. Migrations and trials
 
@@ -287,7 +285,6 @@ These are needed for the plan and are not in question. Each is built in the step
 | M-1 | Places: official states, districts, tehsils, villages and wards, with the 25 Raipur places kept | 1 |
 | M-2 | Areas learned from listings, corrected sound keys worked out again for all names, H3 cells for all pins | 1 |
 | M-3 | Map supplier: Google Maps beside Mappls, chosen by a setting | 1 |
-| M-11 | WhatsApp as a way to send codes, containers, Grafana | 8 |
 | M-12 | Every use of a locality moved to an official place and an optional learned area, by the table in section 10 | 1 |
 
 ### Trials, each in its own branch
@@ -311,7 +308,6 @@ A trial answers one question. One bullet is one branch, started from the newest 
 **Before launch**
 
 - `trial/content-network`: Cloudflare and Bunny from phones on Jio, Airtel and BSNL. Expected: a photo starts within 100 ms for 75% of tries. The cheaper one that meets this is taken.
-- `trial/live-connections`: 20,000 open connections on a server like the real one. Expected: a message arrives within one second for 95%. If not, a message broker is tried.
 
 **Only if needed**
 

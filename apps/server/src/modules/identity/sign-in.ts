@@ -10,7 +10,7 @@ import { addressOf, count, today, untilMidnight } from "../../limits.ts";
 import { notify } from "../../notify.ts";
 import { recordSecurity } from "../../security.ts";
 import { NOTICE_VERSION, settings } from "../../settings.ts";
-import { canReach, lastText } from "../../sms.ts";
+import { canReach, lastText, smsToo } from "../../sms.ts";
 import { knownTo, sendCode, tryCode, useCode, weigh } from "./codes.ts";
 import { checkName } from "./profile.ts";
 import { accountOf, contact, language, refuseBanned, startSession } from "./shared.ts";
@@ -27,13 +27,13 @@ export function signIn(app: FastifyInstance) {
   }
 
   app.post("/auth/codes", async (request, reply) => {
-    const body = z.object({ contact }).parse(request.body);
+    const body = z.object({ contact, by: z.literal("sms").optional() }).parse(request.body);
     const { kind, value: to } = body.contact;
     if (!canReach(to)) throw new AppError(kind === "phone" ? "NO_SMS" : "NO_EMAIL");
     const known = () => db.transaction().execute((trx) => accountOf(trx, to));
     await weigh(db, request, to, async () => !(await known()));
-    await sendCode(db, request, reply, "sign_in", body.contact);
-    return reply.status(202).send({ sent: true });
+    const way = await sendCode(db, request, reply, "sign_in", body.contact, body.by);
+    return reply.status(202).send({ sent: true, by: way, smsToo: smsToo(to, way) });
   });
 
   app.post("/auth/sessions", async (request, reply) => {

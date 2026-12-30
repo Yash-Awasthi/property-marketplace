@@ -46,6 +46,18 @@ const ended = (id: Condition): Condition => sql`exists (
   select 1 from offer o where o.id = ${id} and o.status in ('closed', 'expired', 'removed') and not exists (
     select 1 from offer_event e where e.offer_id = o.id and e.recorded_at > now() - interval '1 year'))`;
 
+/** Sold or removed a while ago. A home that was let is often offered again, so it does not count. */
+const gone = (id: Condition): Condition => sql`exists (
+  select 1 from offer o where o.id = ${id} and (o.status = 'removed' or o.status = 'closed' and o.closed_reason = 'sold')
+    and not exists (select 1 from offer_event e where e.offer_id = o.id
+      and e.recorded_at > now() - make_interval(days => ${settings.soldFileDays}::int)))`;
+
+/** The first public photo of the offer. */
+const firstPhoto = sql`r.id = (select m.id from media m where m.offer_id = r.offer_id and m.kind = 'photo'
+  and m.state = 'ready' order by m.position, m.id limit 1)`;
+const smallest = (variants: Condition) =>
+  sql`(select v from jsonb_array_elements(${variants}) v order by (v ->> 'width')::int limit 1)`;
+
 const deleted = (id: Condition): Condition =>
   sql`exists (select 1 from account a where a.id = ${id} and a.status = 'deleted')`;
 
@@ -379,6 +391,20 @@ export const RULES: Record<keyof DB, Rule> = {
         held: sellerHeld,
         set: sql`rejected_reason = 'removed'`,
         files: sql`array['held/' || r.id]`,
+      },
+      {
+        due: sql`${gone(sql`r.offer_id`)} and (${firstPhoto}) is not true`,
+        held: offerHeld(sql`r.offer_id`),
+        files: mediaFiles,
+        owner: mediaOwner,
+      },
+      {
+        due: sql`jsonb_array_length(r.variants) > 1 and ${gone(sql`r.offer_id`)} and ${firstPhoto}`,
+        held: offerHeld(sql`r.offer_id`),
+        set: sql`variants = jsonb_build_array(${smallest(sql`r.variants`)}), bytes = 0`,
+        files: sql`array(select 'public/' || r.id || '/' || (v ->> 'width') || '.webp' from jsonb_array_elements(old.variants) v
+          where v is distinct from ${smallest(sql`old.variants`)})`,
+        owner: mediaOwner,
       },
       {
         due: ended(sql`r.offer_id`),

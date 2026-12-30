@@ -20,6 +20,12 @@ interface Entered {
   noticeNeeded: boolean;
 }
 
+interface Sent {
+  by: "whatsapp" | "sms" | "email";
+  /** An SMS can still be asked for. */
+  smsToo: boolean;
+}
+
 /** How the field for the contact reads, by what is open. */
 type Words = [en: string, hi: string];
 const CONTACT: Record<"both" | "phone" | "email", { type: string; label: Words; fault: Words }> = {
@@ -49,7 +55,7 @@ export function SignIn({
   lang: Language;
   next: string;
   development: boolean;
-  ways: { phone: boolean; email: boolean };
+  ways: { phone: boolean; email: boolean; whatsapp: boolean };
 }) {
   const t = pick(lang);
   const way = CONTACT[ways.phone && ways.email ? "both" : ways.email ? "email" : "phone"];
@@ -60,9 +66,19 @@ export function SignIn({
   const [name, setName] = useState("");
   const [adult, setAdult] = useState(false);
   const [passkeys, setPasskeys] = useState(false);
+  const [sent, setSent] = useState<Sent>({ by: "sms", smsToo: false });
+  const [late, setLate] = useState(false);
   const [test, setTest] = useState<string | null>(null);
   const { busy, error, run, clear } = useAction();
   useEffect(() => setPasskeys("PublicKeyCredential" in window), []);
+
+  // Nobody can tell at once that a person has no WhatsApp, so an SMS is offered after a while.
+  useEffect(() => {
+    setLate(false);
+    if (!sent.smsToo) return;
+    const timer = setTimeout(() => setLate(true), 30_000);
+    return () => clearTimeout(timer);
+  }, [sent]);
 
   const done = ({ appealOnly, noticeNeeded }: Entered) => {
     forgetPush();
@@ -71,12 +87,13 @@ export function SignIn({
     else location.replace(next);
   };
 
-  const ask = async (event?: FormEvent) => {
+  const ask = async (event?: FormEvent, by?: "sms") => {
     event?.preventDefault();
     // What was typed before the scripts ran is in the field, and not always in the state yet.
     const to = field.current?.value ?? contact;
-    const sent = await run(() => api<{ sent: boolean }>("/auth/codes", { method: "POST", body: { contact: to } }));
-    if (!sent) return;
+    const reply = await run(() => api<Sent>("/auth/codes", { method: "POST", body: { contact: to, by } }));
+    if (!reply) return;
+    setSent(reply);
     setContact(to);
     setCode("");
     setStep("code");
@@ -123,7 +140,14 @@ export function SignIn({
         <form className={`${ui.stack} ${ui.section}`} onSubmit={ask}>
           <Field
             label={t(...way.label)}
-            help={t("We send a one-time code. There is no password.", "हम एक बार का कोड भेजेंगे। पासवर्ड की ज़रूरत नहीं।")}
+            help={
+              ways.whatsapp
+                ? t(
+                    "We send a one-time code by WhatsApp. For a number outside India, begin with + and the country code.",
+                    "हम WhatsApp पर एक बार का कोड भेजेंगे। भारत के बाहर के नंबर की शुरुआत + और देश के कोड से करें।",
+                  )
+                : t("We send a one-time code. There is no password.", "हम एक बार का कोड भेजेंगे। पासवर्ड की ज़रूरत नहीं।")
+            }
             fault={error?.fields.contact && t(...way.fault)}
           >
             {(props) => (
@@ -184,6 +208,17 @@ export function SignIn({
                   />
                 )}
               </Field>
+              {sent.by === "whatsapp" && <p>{t("Look in WhatsApp.", "WhatsApp में देखें।")}</p>}
+              {late && (
+                <button
+                  type="button"
+                  className={`${ui.button} ${ui.quiet}`}
+                  disabled={busy}
+                  onClick={() => ask(undefined, "sms")}
+                >
+                  {t("Nothing came? Send it by SMS", "नहीं आया? SMS से भेजें")}
+                </button>
+              )}
               {test && (
                 <p className={ui.note}>
                   <strong>{t("Development copy:", "विकास प्रति:")}</strong> {test}

@@ -8,7 +8,7 @@ import { AppError } from "../../errors.ts";
 import { languageOf } from "../../http.ts";
 import { addressOf, codesRunLow, count, countSms, limit, today, untilMidnight } from "../../limits.ts";
 import { settings } from "../../settings.ts";
-import { canReach, sendText } from "../../sms.ts";
+import { type CodeWay, canReach, sendCodeText } from "../../sms.ts";
 import { accountOf, browserKnows } from "./shared.ts";
 
 const HOUR = 3600;
@@ -101,10 +101,10 @@ export async function mayText(db: Db, request: FastifyRequest, { kind, value }: 
   }
 }
 
-export async function textCode(request: FastifyRequest, to: string, code: string): Promise<void> {
+export async function textCode(request: FastifyRequest, to: string, code: string, by?: "sms"): Promise<CodeWay> {
   const language = languageOf(request) === "hi" ? "hi" : "en";
   try {
-    await sendText(to, CODE_TEXT[language](code), "sign_in_code", language);
+    return await sendCodeText(to, CODE_TEXT[language](code), code, language, by);
   } catch (error) {
     request.log.error({ err: error }, "code not sent");
     throw new AppError("NOT_SENT");
@@ -119,7 +119,8 @@ async function makeCode(
   reply: FastifyReply,
   use: Use,
   contact: Contact,
-): Promise<void> {
+  by?: "sms",
+): Promise<CodeWay> {
   const to = contact.value;
   await mayText(db, request, contact);
   const code = newCode();
@@ -132,8 +133,9 @@ async function makeCode(
     })
     .returning("id")
     .executeTakeFirstOrThrow();
-  await textCode(request, to, code);
+  const way = await textCode(request, to, code, by);
   reply.setCookie(ASKED, id, { ...cookie, maxAge: MINUTES * 60 });
+  return way;
 }
 
 /** The id of the code if it is right. Counted outside of any transaction, so a wrong try is never forgotten. */

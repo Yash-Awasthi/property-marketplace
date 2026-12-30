@@ -14,6 +14,15 @@ Each is off in `settings.ts`, and there is no contract with any supplier. An ada
 
 `travelTime`, `TRAVEL_TIME_SUPPLIER`, `travel-time.ts`. Needed: a contract with the map supplier whose terms allow road travel and keeping answers, and an adapter for `TravelSupplier` with `keepDays` as those terms say (30 at most). It gets a point rounded to about a hundred metres and the places near it, or a typed address, never who is asking. Answers are asked for again when they end. Landmarks come in the usual place file, with `source`, `licence` and `seen_on`. The way back is `travelTime=off`: straight lines only.
 
+## Codes by WhatsApp
+
+1. Open a WhatsApp Business account in the name of the business, and add a number that is used for nothing else.
+2. Make a template of the kind "authentication" with a button that copies the code, under one name in English (`en`) and Hindi (`hi`).
+3. Set `WHATSAPP_PROVIDER=cloud`, `WHATSAPP_URL`, `WHATSAPP_TOKEN` (of a system user, so it does not end) and `WHATSAPP_TEMPLATE` in `site.env`, and `WHATSAPP_PROVIDER=cloud` in `web.env`. Restart the API and the website.
+4. Meta receives the mobile number and the code. Name it in the privacy notice first, and check where it stores them.
+
+The requests follow Meta's published format and were tried against a stand-in only, never with a real account.
+
 ## Payments
 
 Payments, invoices and refunds, switched off. payment-company.ts is the one place that talks to a payment company: payment page, state of a payment, refund, list of a day, and the message signed on the bytes as they came. The adapter for Razorpay (payment-razorpay.ts) uses its payment links and was written from its public documentation. It was tested against a copy of their answers, not yet with their test keys. There is also a stand-in, which production refuses.

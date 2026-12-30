@@ -254,6 +254,41 @@ test("the photos and words of an ended offer go after a year, unless the propert
   }
 });
 
+test("ninety days after a sale one small photo is left, and after a letting all stay", async () => {
+  const person = await t.signIn("Sold in spring");
+  await make.verify(person);
+  for (const reason of ["sold", "let"]) {
+    const offer = await make.live(person);
+    const photos = async () =>
+      (await t.owner.query("select id, variants from media where offer_id = $1 order by position, id", [offer.offerId]))
+        .rows;
+    const before = await photos();
+    expect(before.length).toBeGreaterThan(1);
+    const first = before[0].id;
+    const sizes = [480, 960, 1600].map((width) => ({ width, height: width, url: `/v1/files/${first}/${width}.webp` }));
+    await t.owner.query("update media set variants = $2 where id = $1", [first, JSON.stringify(sizes)]);
+    for (const { width } of sizes) await save(`public/${first}/${width}.webp`, Buffer.from("photo"));
+    await person.post(`/offers/${offer.offerId}/close`, { reason: "sold" });
+    if (reason === "let") await t.owner.query("update offer set closed_reason = 'let' where id = $1", [offer.offerId]);
+    const age = (days: number) =>
+      t.owner.query(`alter table offer_event disable trigger user;
+        update offer_event set recorded_at = now() - interval '${days} days' where offer_id = '${offer.offerId}';
+        alter table offer_event enable trigger user`);
+    await age(80);
+    await deleteOldData(make.worker);
+    expect(await photos()).toHaveLength(before.length);
+    await age(100);
+    await deleteOldData(make.worker);
+    if (reason === "let") {
+      expect(await photos()).toHaveLength(before.length);
+      continue;
+    }
+    expect(await photos()).toEqual([{ id: first, variants: [sizes[0]] }]);
+    expect((await load(`public/${first}/480.webp`)).toString()).toBe("photo");
+    await expect(load(`public/${first}/1600.webp`)).rejects.toThrow();
+  }
+});
+
 test("files that the store would not remove are removed by the job saved with their rows", async () => {
   const person = await t.signIn("Store away");
   const paper = await make.document(person);

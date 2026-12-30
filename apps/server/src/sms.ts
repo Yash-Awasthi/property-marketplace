@@ -11,8 +11,13 @@ const inbox: { to: string; text: string }[] = [];
 export const lastText = (to: string) => inbox.findLast((message) => message.to === to)?.text;
 
 const providerFor = (to: string) => (to.includes("@") ? env.EMAIL_PROVIDER : env.SMS_PROVIDER);
+/** Our SMS sender is registered in India only. */
+const abroad = (to: string) => !to.includes("@") && !to.startsWith("+91");
+export const codesByWhatsApp = env.WHATSAPP_PROVIDER !== "off";
+/** By SMS or email. */
+const byText = (to: string) => providerFor(to) !== "off" && !abroad(to);
 /** A closed channel is known before anyone waits for a message that never comes. */
-export const canReach = (to: string) => providerFor(to) !== "off";
+export const canReach = (to: string) => byText(to) || (!to.includes("@") && codesByWhatsApp);
 
 const WAIT = 10_000;
 const mail = env.SMTP_URL
@@ -49,7 +54,7 @@ async function sendSms(to: string, text: string, template: string) {
 export async function deliverText(to: string, text: string, kind: string, language = "en"): Promise<Delivery> {
   const provider = providerFor(to);
   const byPhone = !to.includes("@");
-  if (provider === "off" || (byPhone && env.SMS_BY_EMAIL.includes(kind))) return "not_set_up";
+  if (!byText(to) || (byPhone && env.SMS_BY_EMAIL.includes(kind))) return "not_set_up";
   try {
     if (provider === "inbox") {
       inbox.push({ to, text });
@@ -70,6 +75,65 @@ export async function deliverText(to: string, text: string, kind: string, langua
   }
   return "sent";
 }
+
+/** A sign-in code. The code stands alone, because Meta writes the words around it. */
+async function sendWhatsApp(to: string, text: string, code: string, language: string) {
+  if (env.WHATSAPP_PROVIDER === "inbox") {
+    inbox.push({ to, text });
+    return;
+  }
+  const given = [{ type: "text", text: code }];
+  const reply = await fetch(env.WHATSAPP_URL!, {
+    method: "POST",
+    headers: { "content-type": "application/json", authorization: `Bearer ${env.WHATSAPP_TOKEN}` },
+    body: JSON.stringify({
+      messaging_product: "whatsapp",
+      recipient_type: "individual",
+      to: to.slice(1),
+      type: "template",
+      template: {
+        name: env.WHATSAPP_TEMPLATE,
+        language: { code: language },
+        components: [
+          { type: "body", parameters: given },
+          { type: "button", sub_type: "url", index: "0", parameters: given },
+        ],
+      },
+    }),
+    signal: AbortSignal.timeout(WAIT),
+    redirect: "error",
+  });
+  await reply.body?.cancel();
+  if (!reply.ok) throw new Error(`WhatsApp answered ${reply.status}`);
+}
+
+export type CodeWay = "whatsapp" | "sms" | "email";
+/**
+ * Sends a code and says which way it went. That WhatsApp took it does not mean that the person has WhatsApp,
+ * so the page offers an SMS after a while (`by`).
+ */
+export async function sendCodeText(
+  to: string,
+  text: string,
+  code: string,
+  language: string,
+  by?: "sms",
+): Promise<CodeWay> {
+  if (!to.includes("@") && codesByWhatsApp && !(by === "sms" && byText(to))) {
+    try {
+      await sendWhatsApp(to, text, code, language);
+      return "whatsapp";
+    } catch (error) {
+      console.error("code not sent by WhatsApp", (error as Error).message.replaceAll(to.slice(1), "(number)"));
+      if (!byText(to)) throw error;
+    }
+  }
+  await sendText(to, text, "sign_in_code", language);
+  return to.includes("@") ? "email" : "sms";
+}
+
+/** Whether a second try by SMS makes sense after this way. */
+export const smsToo = (to: string, way: CodeWay) => way === "whatsapp" && byText(to);
 
 /** The same, for callers that only ask whether it left: it throws unless a supplier took the message. */
 export async function sendText(to: string, text: string, kind: string, language?: string): Promise<void> {
