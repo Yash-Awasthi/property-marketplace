@@ -1,0 +1,21 @@
+---
+import { Feedback } from "@/app/[lang]/feedback/view";
+import ui from "@/components/ui.module.css";
+import { pick } from "@/lib/pick";
+import { isLanguage } from "@/lib/site";
+import Layout from "~/Layout.astro";
+
+const { lang = "" } = Astro.params;
+if (!isLanguage(lang)) return new Response(null, { status: 404 });
+const t = pick(lang);
+// Set by src/page.ts: the page they came from, without what stands behind the question mark.
+const from = Astro.url.searchParams.get("from") ?? "";
+const page = /^\/(en|hi)[\w/-]{0,290}$/.test(from) ? from : null;
+---
+<Layout lang={lang} path="/feedback" title={t("Tell us what you think", "अपनी राय दें")} narrow>
+  <h1>{t("Tell us what you think", "अपनी राय दें")}</h1>
+  <p class={ui.lead}>
+    {t("This is about the site. For a listing, a person or a message that is wrong, use ", "यह साइट के बारे में है। किसी गलत लिस्टिंग, व्यक्ति या संदेश के लिए ")}<a href={`/${lang}/report`}>{t("Report a problem", "शिकायत करें")}</a>{t(".", " चुनें।")}
+  </p>
+  <Feedback client:load lang={lang} page={page} />
+</Layout>

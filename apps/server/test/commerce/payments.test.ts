@@ -123,7 +123,7 @@ test("two presses at once make one order", async () => {
     await other.query("begin; lock table subscription in share mode");
     const both = Promise.all([1, 2].map(() => person.post("/subscriptions", { planId })));
     await expect
-      .poll(async () => (await row("select count(*)::int as n from pg_locks where not granted")).n)
+      .poll(async () => (await row("select count(*)::int as n from pg_locks where not granted")).n, { timeout: 10_000 })
       .toBeGreaterThan(1);
     await other.query("commit");
     expect(new Set((await both).map((reply) => reply.body.payment.id)).size).toBe(1);

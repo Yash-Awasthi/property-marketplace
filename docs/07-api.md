@@ -183,6 +183,12 @@ Status: draft 3, 30 December 2026. The list in section 2 is compared with the co
 | POST `/staff/orders` | Reviewer | Record a legal order |
 | POST `/staff/security-events` | Admin | Security events of one person, with a recorded reason. 200 at a time, newest first. `before` takes `next` of the page before |
 
+### Feedback
+
+| Request | Who | Purpose |
+| --- | --- | --- |
+| POST `/feedback` | Anyone | Rate the site and say what is missing. Five a day for each person or connection |
+
 ### Identity
 
 | Request | Who | Purpose |
@@ -191,6 +197,7 @@ Status: draft 3, 30 December 2026. The list in section 2 is compared with the co
 | POST `/auth/fresh/codes` | Signed in, also banned | Send a code to confirm it is still the same person |
 | POST `/auth/fresh` | Signed in, also banned | Confirm with that code. Needed for sensitive changes |
 | DELETE `/auth/sessions/{id}` | Signed in, also banned | End a session |
+| DELETE `/auth/sessions` | Signed in, also banned | End every session except this one |
 | GET `/auth/sessions` | Signed in | Where one is signed in |
 | POST `/auth/sessions` | Anyone | Sign in or join with a code |
 | POST `/contact-changes/stop` | Anyone | Stop a change of contact, by the link sent to the old one |
@@ -486,6 +493,7 @@ Status: draft 3, 30 December 2026. The list in section 2 is compared with the co
 | POST `/staff/corrections/{id}/decision` | Reviewer | Apply or refuse a proposed correction |
 | POST `/staff/data-requests/{id}/complete` | Support | Apply or refuse a correction of personal data |
 | POST `/staff/documents/{id}/refuse` | Reviewer | Refuse a paper everywhere it is used |
+| POST `/staff/feedback/{id}/decision` | Support | Mark feedback as planned, done or closed, with a note |
 | GET `/staff/figures` | Admin | Monthly figures for decisions, each for ten people or more |
 | POST `/staff/held-messages/{id}/decision` | Reviewer | Release a message, which delivers it, or keep it back |
 | POST `/staff/identity-samples/{id}/decision` | Reviewer | Look again at a pass that no person saw; a wrong one is withdrawn |

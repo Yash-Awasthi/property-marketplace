@@ -102,7 +102,7 @@ test("a pin typed while the map loads is where the map opens, and a plot has no 
   const sent = await answer(page, "**/v1/properties/match", { result: "possible", candidates: [] }, "POST");
   const next = page.getByRole("button", { name: "Continue" });
   await page.goto("/en/list");
-  for (const choice of ["Sale", "Flat", "Owner"]) await page.getByText(choice, { exact: true }).click();
+  for (const choice of ["Sale", "Flat", "Owner"]) await page.locator("main").getByText(choice, { exact: true }).click();
   await next.click();
   await page.getByRole("combobox", { name: /locality or village|मोहल्ला/i }).fill("tatiband");
   await page.getByRole("option", { name: /Tatibandh/ }).click();
@@ -120,7 +120,7 @@ test("a pin typed while the map loads is where the map opens, and a plot has no 
 
   await page.getByRole("button", { name: "Back" }).click();
   await page.getByRole("button", { name: "Back" }).click();
-  await page.getByText("Plot", { exact: true }).click();
+  await page.locator("main").getByText("Plot", { exact: true }).click();
   await next.click();
   await next.click();
   await expect(page.getByLabel("Bedrooms")).toHaveCount(0);

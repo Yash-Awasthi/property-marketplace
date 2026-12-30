@@ -62,6 +62,11 @@ export function BusinessView({ lang, item }: { lang: Language; item: Business })
           "यह व्यवसाय यहाँ विज्ञापन देता है। पहले विज्ञापन से पहले हमने इसे देखा है और इसके काम में हमारा कोई हिस्सा नहीं है।",
         )}
       </p>
+      <p>
+        <a href={`/${lang}/report?type=business&id=${item.id}`}>
+          {t("Report this business", "इस व्यवसाय की शिकायत करें")}
+        </a>
+      </p>
     </>
   );
 }

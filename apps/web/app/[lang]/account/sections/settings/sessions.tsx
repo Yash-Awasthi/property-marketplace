@@ -30,6 +30,11 @@ export function Sessions({ lang }: { lang: Language }) {
         reload();
       }
     });
+  const endOthers = () =>
+    run(async () => {
+      await api("/auth/sessions", { method: "DELETE" });
+      reload();
+    });
   return (
     <section className={ui.section}>
       <h2>{t("Where you are signed in", "आप कहाँ साइन इन हैं")}</h2>
@@ -55,6 +60,13 @@ export function Sessions({ lang }: { lang: Language }) {
           </li>
         ))}
       </ul>
+      {data && data.items.length > 1 && (
+        <p>
+          <button type="button" className={`${ui.button} ${ui.danger}`} disabled={busy} onClick={endOthers}>
+            {t("Sign out on all other devices", "बाकी सभी उपकरणों से साइन आउट करें")}
+          </button>
+        </p>
+      )}
     </section>
   );
 }

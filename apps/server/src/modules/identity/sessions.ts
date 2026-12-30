@@ -23,6 +23,24 @@ export function sessions(app: FastifyInstance) {
     return { items: rows.map((row) => ({ ...row, current: row.id === person.sessionId })) };
   });
 
+  /** Every other device at once, for a lost phone. This one stays. */
+  app.delete("/auth/sessions", async (request) =>
+    change(request, async (trx, person) => {
+      const ended = await trx
+        .updateTable("session")
+        .set({ revokedAt: now })
+        .where("accountId", "=", person.id)
+        .where("id", "!=", person.sessionId)
+        .where("revokedAt", "is", null)
+        .where("expiresAt", ">", now)
+        .returning("id")
+        .execute();
+      for (const { id } of ended) await announce(trx, { type: "session.ended", session: id });
+      if (ended.length) await recordSecurity(trx, request, "sign_out", person.id, { others: ended.length });
+      return { ended: ended.length };
+    }),
+  );
+
   app.delete("/auth/sessions/:id", async (request, reply) => {
     const { id } = z.object({ id: z.union([z.uuid(), z.literal("current")]) }).parse(request.params);
     await change(request, async (trx, person) => {

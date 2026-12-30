@@ -19,6 +19,7 @@ const PATHS = [
   "/legal/privacy",
   "/legal/ranking",
   "/listing-prices",
+  "/feedback",
   "/services",
   "/report",
   "/sign-in",

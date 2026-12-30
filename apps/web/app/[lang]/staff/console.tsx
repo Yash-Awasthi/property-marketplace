@@ -26,6 +26,7 @@ import { CareRow } from "./queues/care";
 import { AppealRow, Complaint, ComplaintRow, Facts, type Row } from "./queues/complaints";
 import { CorrectionRow } from "./queues/corrections";
 import { FeeCallRow } from "./queues/fee-calls";
+import { FeedbackRow } from "./queues/feedback";
 import { HeldRow } from "./queues/held-messages";
 import { IdentityRow, SampleRow } from "./queues/identity";
 import { ListingRow, TextRow } from "./queues/listings";
@@ -99,6 +100,7 @@ function Work({ lang, name, id }: Asked) {
     corrections: t("Corrections", "सुधार"),
     approvals: t("Second approval", "दूसरी मंज़ूरी"),
     "data-requests": t("Data requests", "डेटा अनुरोध"),
+    feedback: t("Feedback", "राय"),
     "fee-calls": t("Paid days that end", "ख़त्म होते भुगतान वाले दिन"),
     campaigns: t("Campaigns", "विज्ञापन अभियान"),
     businesses: t("Businesses that advertise", "विज्ञापन देने वाले व्यवसाय"),
@@ -354,6 +356,7 @@ function QueueRow({
   done: () => void;
 }) {
   const t = pick(lang);
+  if (name === "feedback") return <FeedbackRow lang={lang} row={row} done={done} />;
   if (name === "fee-calls") return <FeeCallRow lang={lang} row={row} done={done} />;
   if (name === "businesses") return <BusinessRow lang={lang} row={row} done={done} />;
   if (name === "held-messages") return <HeldRow lang={lang} row={row} done={done} />;

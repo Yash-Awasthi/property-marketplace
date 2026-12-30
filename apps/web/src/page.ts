@@ -40,6 +40,26 @@ for (const link of document.querySelectorAll<HTMLAnchorElement>("a[data-other-la
   for (const event of ["pointerdown", "focus", "click", "contextmenu"]) link.addEventListener(event, point);
 }
 
+const opinion = document.querySelector<HTMLAnchorElement>("footer a[href$='/feedback']");
+if (opinion && location.pathname !== opinion.pathname) opinion.search = `from=${encodeURIComponent(location.pathname)}`;
+
+/** Open menus of the header close when the person goes on elsewhere or presses Escape. */
+const menus = [...document.querySelectorAll<HTMLDetailsElement>("details[data-menu]")];
+addEventListener("click", ({ target }) => {
+  for (const menu of menus) if (menu.open && !menu.contains(target as Node)) menu.open = false;
+});
+addEventListener("keydown", ({ key }) => {
+  if (key !== "Escape") return;
+  // The inner one of two open menus closes first.
+  const menu = menus.findLast((one) => one.open);
+  if (!menu) return;
+  menu.open = false;
+  menu.querySelector("summary")?.focus();
+});
+for (const link of document.querySelectorAll<HTMLAnchorElement>("nav[data-bar] a")) {
+  if (link.pathname === location.pathname) link.ariaCurrent = "page";
+}
+
 /** Pages are the same for everyone, so the browser finds out who is looking. */
 async function account(link: HTMLAnchorElement) {
   link.href = `/${lang}/account`;

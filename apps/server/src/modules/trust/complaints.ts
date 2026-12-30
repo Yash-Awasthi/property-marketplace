@@ -127,6 +127,7 @@ export function complaints(app: FastifyInstance) {
           "media",
           "review",
           "locality_review",
+          "business",
           "service",
         ]),
         subjectId: z.uuid().optional(),

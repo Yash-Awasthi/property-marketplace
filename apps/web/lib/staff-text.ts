@@ -7,6 +7,7 @@ const SUBJECTS: Record<string, Pair> = {
   appeal: ["Appeal", "अपील"],
   approval: ["Second approval", "दूसरी मंज़ूरी"],
   authority: ["Right to sell", "बेचने का अधिकार"],
+  business: ["Local business", "स्थानीय व्यवसाय"],
   campaign: ["Advert", "विज्ञापन"],
   claim: ["Case in hand", "हाथ में लिया मामला"],
   complaint: ["Report", "शिकायत"],

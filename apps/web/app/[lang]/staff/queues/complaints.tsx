@@ -205,7 +205,7 @@ export function Complaint({
     );
   }
   if (!data) return <Waiting error={error} lang={lang} retry={reload} />;
-  const publicPath: Record<string, string> = { property: "property", account: "seller" };
+  const publicPath: Record<string, string> = { property: "property", account: "seller", business: "business" };
   const onProperty = !inside && propertyPath(lang, data);
   const changed = () => {
     reload();

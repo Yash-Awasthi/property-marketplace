@@ -34,6 +34,7 @@ export const aboutReader = sql<boolean>`(complaint.raised_by is distinct from ${
   or complaint.subject_id in (select m.id from media m join offer o on o.id = m.offer_id where o.seller_id = ${reader})
   or complaint.subject_id in (select id from review where ${reader} in (author_id, subject_id))
   or complaint.subject_id in (select id from locality_review where author_id = ${reader})
+  or complaint.subject_id in (select id from business where account_id = ${reader})
   or complaint.conversation_id in (select id from conversation where ${reader} in (buyer_id, seller_id)), false))`;
 
 export async function refuseAboutReader(db: Db | Trx, complaintId: string) {

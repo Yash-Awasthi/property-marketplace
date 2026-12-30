@@ -37,6 +37,7 @@ const OWN: Record<string, Record<string, unknown>> = {
   capture_file: { capture_id: CAPTURE, latitude: 21, longitude: 81 },
   business: { account_id: VICTIM, latitude: null, longitude: null, decided_by: null, website: null, phone: null },
   care_request: { id: CARE },
+  feedback: { state: "new" },
   fee_place: { offer_id: null, started_at: null, paid_until: null },
   fee_order: { id: FEE_ORDER },
   fee_line: { order_id: FEE_ORDER },

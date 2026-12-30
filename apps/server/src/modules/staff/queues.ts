@@ -31,6 +31,10 @@ const lookFirst = (document: string) =>
 const keyOf = (column: string) => sql<string>`${sql.ref(column)}::text`;
 const dueAt = (column: string) => sql<Date>`${sql.ref(column)}`;
 
+// A decision after the report settles it, so the row leaves the list.
+const reported = sql<boolean>`exists (select 1 from complaint c where c.subject_type = 'business' and c.subject_id = business.id
+  and c.resolved_at is null and c.created_at > business.updated_at)`;
+
 const QUEUES: Record<string, Queue> = {
   offers: {
     roles: ["reviewer"],
@@ -512,6 +516,27 @@ const QUEUES: Record<string, Queue> = {
           keyOf("campaign.id").as("key"),
         ]),
   },
+  feedback: {
+    roles: ["support"],
+    rows: (trx) =>
+      trx
+        .selectFrom("feedback")
+        .leftJoin("account", "account.id", "feedback.accountId")
+        .where("feedback.state", "=", "new")
+        .select([
+          "feedback.id",
+          "feedback.rating",
+          "feedback.body",
+          "feedback.page",
+          "feedback.accountId",
+          "account.displayName as person",
+          "feedback.createdAt as since",
+          "feedback.id as caseId",
+          first.as("rank"),
+          "feedback.createdAt as due",
+          keyOf("feedback.id").as("key"),
+        ]),
+  },
   // Sellers whose paid days end soon or ended lately, the first end first.
   "fee-calls": {
     roles: ["support"],
@@ -551,6 +576,7 @@ const QUEUES: Record<string, Queue> = {
         .where((eb) =>
           eb.or([
             eb("business.state", "=", "checking"),
+            eb.and([eb("business.state", "=", "approved"), reported]),
             eb.and([
               eb("business.state", "=", "approved"),
               eb("business.website", "is not", null),
@@ -573,6 +599,7 @@ const QUEUES: Record<string, Queue> = {
           "business.longitude",
           "business.state",
           "business.accountId",
+          reported.as("reported"),
           "account.displayName as person",
           "business.updatedAt as since",
           "business.id as caseId",

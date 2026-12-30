@@ -127,14 +127,7 @@ Load all places of Chhattisgarh and one million test properties, and two million
 
 ## 11. Reports, feedback and error pages
 
-Built today: reports with a number and deadline, appeals, a page for a missing address and one for a server fault.
-
-| Part | Content |
-| --- | --- |
-| Report | One button on every photo, listing, message, seller and advert. Reasons: false photo, wrong price, already sold, not the owner, asked for money, offensive, other |
-| Feedback | Separate from reports: a rating, a comment, the page, and a picture if wanted. Staff list with states |
-| Error pages | Missing, removed or sold with similar homes, not allowed, signed out, too many requests, server fault, no connection, maintenance |
-| Empty results | Names the filter that removes most and offers nearby places |
+Built: reports on every photo, listing, message, seller, review and local business, feedback with a staff list, the error pages with maintenance, and empty results that name the filter to loosen. Left: a picture with feedback, once visitors ask for it. It would need the malware scan and a deletion rule for people without an account.
 
 Many reports from linked accounts never remove a listing by themselves.
 
@@ -145,26 +138,19 @@ Many reports from linked accounts never remove a listing by themselves.
 | Buy, rent, commercial, projects, map, filters, alerts, compare, price trends, calculators, reviews of places | Built |
 | Owner, broker and builder accounts, bulk import, lead list | Built |
 | PG and co-living, a call back for owners, customer care | Built |
-| Local services, sponsored places, fee for each listing | This plan |
+| Local services, sponsored places, fee for each listing | Built, switched off until there is a payment company |
 | Home loan enquiries, rent agreement, property management | Later, each with a partner |
 | Selling one enquiry to many brokers, repeated sales calls | Never |
 
 ### Navigation
 
-The menus of 99acres and MagicBricks were read on 30 December 2026. We follow their structure, not their design or text. The city is chosen first and stays chosen, and every link below keeps it.
+Built: the menus of [08](08-screens.md), in the structure of 99acres and MagicBricks as read on 30 December 2026, and the bar at the bottom of a phone. Left:
 
-| Menu | Beneath it |
-| --- | --- |
-| Buy | Types (flat, house, plot, farmland, shop, office), budgets, ready to move, from owners, new projects |
-| Rent | Types, budgets, furnished, available now, from owners |
-| PG | Women, men, everyone, by sharing, budgets |
-| Commercial | Buy, rent |
-| Projects | New, being built, ready |
-| Services | Interiors, painters, movers and other local advertisers, by category |
-| Prices and tools | Prices by locality, estimate, loan payment, cost of buying, area converter, guides |
-| List your property | Owner, broker, builder, prices of a listing, call back for owners |
+1. The city is chosen once and every menu link keeps it. Today the search page asks for it.
+2. The budgets come from real prices in the chosen city. Today they are fixed amounts.
+3. Menu links for furnished, available now, and projects by state, once enough listings fill them.
 
-The budgets come from real prices in the chosen city, not from the large cities. On a phone the menu is one list that opens in steps, with Search, Saved, List, Messages and Account always at the bottom. [99acres forbids automated collection](https://www.99acres.com/info/terms-and-conditions) without written permission, so no listing, photo or contact is copied.
+[99acres forbids automated collection](https://www.99acres.com/info/terms-and-conditions) without written permission, so no listing, photo or contact is copied.
 
 ## 13. Speed and technology
 
@@ -208,7 +194,7 @@ The rules on keeping data in the documents and the law come before these periods
 
 | Subject | Today | Still to do |
 | --- | --- | --- |
-| Accounts | Sessions that can be ended, passkeys for staff, offices with members and invitations, a list of own sessions, row rules in the database | One button "Sign out everywhere". The list of own sessions exists and ends them one at a time |
+| Accounts | Sessions that can be ended, passkeys for staff, offices with members and invitations, a list of own sessions that ends one or all others, row rules in the database | Nothing |
 | Sudden traffic | Limits on requests, kept in PostgreSQL | Ready pages from the content network, so most visitors never reach the server. The limits move to memory if the load test shows that they slow the database |
 | Many connections | PgBouncer settings, copies for reading | Tried with 20,000 live connections |
 | Failure | Backups, alarm rules, return to the former version | A standby database from the Chhattisgarh phase. On one server a fault stops the site, so no uptime is promised before that. Then the goal is 99.9% a month (start) |
@@ -287,7 +273,7 @@ Each step ends with tests, and the site runs after every step.
 4. Capture on the spot, review page, false photo flow: built.
 5. Advertisers and local adverts: built. What is left stands in section 9.
 6. Listing fees, prices for many listings, reminders, sponsored places, payment company: built and switched off. What is left stands in sections 7 and 8.
-7. Navigation, home page, error pages, feedback, less JavaScript.
+7. Navigation, error pages, feedback: built. Less JavaScript in forms stands in section 13.
 8. WhatsApp codes, containers, Grafana boards, load test, security review, prototype, then launch.
 
 ## 17. Migrations and trials
@@ -301,7 +287,6 @@ These are needed for the plan and are not in question. Each is built in the step
 | M-1 | Places: official states, districts, tehsils, villages and wards, with the 25 Raipur places kept | 1 |
 | M-2 | Areas learned from listings, corrected sound keys worked out again for all names, H3 cells for all pins | 1 |
 | M-3 | Map supplier: Google Maps beside Mappls, chosen by a setting | 1 |
-| M-10 | Feedback | 7 |
 | M-11 | WhatsApp as a way to send codes, containers, Grafana | 8 |
 | M-12 | Every use of a locality moved to an official place and an optional learned area, by the table in section 10 | 1 |
 

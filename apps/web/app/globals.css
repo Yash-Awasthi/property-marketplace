@@ -37,6 +37,14 @@
   --line: #c7d6d3;
   --gutter: clamp(20px, 5vw, 72px);
   --width: 1180px;
+  /* The height of the bar of links at the bottom of a phone. */
+  --bar: 0px;
+}
+
+@media (max-width: 720px) {
+  body:has(nav[data-bar]) {
+    --bar: 57px;
+  }
 }
 
 *,

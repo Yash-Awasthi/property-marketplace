@@ -7,6 +7,6 @@ import Layout from "~/Layout.astro";
 const { lang = "" } = Astro.params;
 if (!isLanguage(lang)) return new Response(null, { status: 404 });
 ---
-<Layout lang={lang} path="/capture" title={pick(lang)("Photos at the property", "संपत्ति पर फ़ोटो")} secret narrow>
+<Layout plain lang={lang} path="/capture" title={pick(lang)("Photos at the property", "संपत्ति पर फ़ोटो")} secret narrow>
   <Capture client:load lang={lang} />
 </Layout>
