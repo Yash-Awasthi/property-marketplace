@@ -1,0 +1,13 @@
+# One machine. With a name in SITE_ADDRESS the certificate is made by itself; ":80" is for a trial without one.
+{$SITE_ADDRESS} {
+	encode zstd gzip
+	request_body {
+		max_size 1100MB
+	}
+	route {
+		@inside path /health/* /metrics /metrics/* /refresh
+		respond @inside 404
+		reverse_proxy /v1/* api:4320
+		reverse_proxy web:4311
+	}
+}

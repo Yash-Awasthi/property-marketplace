@@ -25,7 +25,7 @@ import { verifications } from "./staff/verifications.ts";
 import { visits } from "./staff/visits.ts";
 import { workspace } from "./staff/workspace.ts";
 
-export { oldestCases } from "./staff/queues.ts";
+export { waitingWork } from "./staff/queues.ts";
 export { keepEnoughAdmins } from "./staff/roles.ts";
 export {
   askSecondPerson,

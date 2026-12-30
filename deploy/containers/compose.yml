@@ -1,0 +1,185 @@
+# The whole site on one machine: see README.md beside this file.
+name: marketplace
+
+x-server: &server
+  image: marketplace-server:${BUILD_ID:-local}
+  build:
+    context: ../..
+    dockerfile: deploy/containers/Dockerfile
+    target: server
+  env_file: settings/site.env
+  restart: unless-stopped
+  read_only: true
+  tmpfs: [/tmp]
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  volumes:
+    - files:/var/lib/marketplace/files
+    - logs:/var/log/marketplace
+    # The worker writes there which accounts were deleted, so that a restore does not bring them back.
+    - ${BACKUP_FOLDER:-backup}:/backup
+
+x-addresses: &addresses
+  DATABASE_URL: postgres://api:${API_PASSWORD:?}@database:5432/marketplace
+  WORKER_DATABASE_URL: postgres://worker:${WORKER_PASSWORD:?}@database:5432/marketplace
+  CLAMAV: scanner:3310
+  WEB_ADDRESS: http://web:4311
+  BACKUP_DIR: /backup
+
+services:
+  database:
+    image: postgres:18-trixie
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: owner
+      POSTGRES_PASSWORD: ${OWNER_PASSWORD:?}
+      POSTGRES_DB: marketplace
+      POSTGRES_INITDB_ARGS: --encoding=UTF8 --locale=C.UTF-8
+    shm_size: 256mb
+    volumes: [database:/var/lib/postgresql]
+    healthcheck:
+      test: [CMD-SHELL, pg_isready -U owner -d marketplace]
+      interval: 5s
+      retries: 20
+
+  # Runs once at each start, and does nothing when all migrations are there.
+  migrate:
+    <<: *server
+    restart: "no"
+    command: [node, src/manage.ts, migrate]
+    environment:
+      <<: *addresses
+      OWNER_DATABASE_URL: postgres://owner:${OWNER_PASSWORD:?}@database:5432/marketplace
+    depends_on:
+      database: { condition: service_healthy }
+
+  # Started by the clock of the machine: see README.md. It alone and the migration know the owner.
+  backup:
+    <<: *server
+    profiles: [backup]
+    restart: "no"
+    command: [node, src/manage.ts, backup]
+    environment:
+      <<: *addresses
+      OWNER_DATABASE_URL: postgres://owner:${OWNER_PASSWORD:?}@database:5432/marketplace
+
+  # The two logins of the program, with the limits of ../servers/README.md.
+  logins:
+    image: postgres:18-trixie
+    restart: "no"
+    environment:
+      PGPASSWORD: ${OWNER_PASSWORD:?}
+      API_PASSWORD: ${API_PASSWORD:?}
+      WORKER_PASSWORD: ${WORKER_PASSWORD:?}
+    volumes: ["./logins.sql:/logins.sql:ro"]
+    command: [psql, -h, database, -U, owner, -d, marketplace, -v, ON_ERROR_STOP=1, -q, -f, /logins.sql]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
+  api:
+    <<: *server
+    environment: { <<: *addresses, HOST: 0.0.0.0, PORT: "4320" }
+    mem_limit: 1g
+    healthcheck:
+      test:
+        [
+          CMD,
+          node,
+          -e,
+          "fetch('http://127.0.0.1:4320/health/ready').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))",
+        ]
+      interval: 10s
+      start_period: 20s
+      retries: 6
+    depends_on:
+      logins: { condition: service_completed_successfully }
+
+  worker:
+    <<: *server
+    command: [node, src/worker.ts]
+    environment: { <<: *addresses, WORKER_PART: send }
+    mem_limit: 1g
+    depends_on:
+      logins: { condition: service_completed_successfully }
+
+  media:
+    <<: *server
+    command: [node, src/worker.ts]
+    environment: { <<: *addresses, WORKER_PART: media }
+    mem_limit: 4g
+    depends_on:
+      logins: { condition: service_completed_successfully }
+
+  web:
+    image: marketplace-web:${BUILD_ID:-local}
+    build:
+      context: ../..
+      dockerfile: deploy/containers/Dockerfile
+      target: web
+      args: { SITE_URL, SITE_NAME, BUILD_ID, MAP_SUPPLIER, MAP_KEY, STORE_PUBLIC_URL, STORE_ENDPOINT }
+    env_file: settings/web.env
+    environment: { API_URL: "http://api:4320" }
+    restart: unless-stopped
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 1536m
+    depends_on:
+      api: { condition: service_healthy }
+
+  scanner:
+    image: clamav/clamav:stable
+    restart: unless-stopped
+    volumes: ["signatures:/var/lib/clamav", "./clamd.conf:/etc/clamav/clamd.conf:ro"]
+    mem_limit: 4g
+
+  edge:
+    image: caddy:2
+    restart: unless-stopped
+    environment: { SITE_ADDRESS: "${SITE_ADDRESS:-:80}" }
+    ports: ["80:80", "443:443"]
+    volumes: ["./Caddyfile:/etc/caddy/Caddyfile:ro", "certificates:/data"]
+    depends_on: [web, api]
+
+  # Figures and boards, with "--profile watch". Only this machine can open them.
+  prometheus:
+    image: prom/prometheus:v3.9.1
+    profiles: [watch]
+    restart: unless-stopped
+    command: [--config.file=/etc/prometheus/prometheus.yml, --storage.tsdb.retention.time=90d]
+    volumes:
+      - ../grafana/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ../alerts.yml:/etc/prometheus/alerts.yml:ro
+      - figures:/prometheus
+    secrets: [metrics_token]
+    mem_limit: 1g
+
+  grafana:
+    image: grafana/grafana-oss:12.3.1
+    profiles: [watch]
+    restart: unless-stopped
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:-}
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+    ports: ["127.0.0.1:3000:3000"]
+    volumes:
+      - ../grafana/provisioning:/etc/grafana/provisioning:ro
+      - ../grafana/boards:/etc/grafana/boards:ro
+      - boards:/var/lib/grafana
+    mem_limit: 512m
+
+secrets:
+  metrics_token:
+    file: settings/metrics-token.txt
+
+volumes:
+  boards:
+  figures:
+  database:
+  files:
+  logs:
+  backup:
+  signatures:
+  certificates:

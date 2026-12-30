@@ -6,7 +6,7 @@ import { same, sha256 } from "./crypto.ts";
 import { type Db, sql, type Trx } from "./db.ts";
 import { env } from "./env.ts";
 import { AppError } from "./errors.ts";
-import { oldestCases } from "./modules/staff.ts";
+import { waitingWork } from "./modules/staff.ts";
 import { mapsPerMonth, settings, smsPerDay, switches } from "./settings.ts";
 
 const LIMITS = [0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10];
@@ -124,9 +124,11 @@ export const measureSystem = bySystem(async (db: Db) => {
       coalesce((select (details ->> 'stayed')::int from system_run where name = 'retention'), 0) as cleaning_stayed`.execute(
     db,
   );
+  const work = Object.entries(await waitingWork(db as unknown as Trx));
   return {
     ...rows[0]!,
-    oldestCaseHours: await oldestCases(db as unknown as Trx),
+    oldestCaseHours: Object.fromEntries(work.map(([queue, { hours }]) => [queue, hours])),
+    waitingCases: Object.fromEntries(work.map(([queue, { cases }]) => [queue, cases])),
     offersOverdue: switches.jobAvailability ? await overdueOffers(db) : 0,
     savedSearchesLate: switches.jobAlerts ? await lateSearches(db) : 0,
     diskFreeShare: await diskFreeShare(),
@@ -141,6 +143,26 @@ const noticesByResult = bySystem(async (db: Db) => {
     select coalesce(result, case when sent_at is null then 'waiting' else 'sent' end) as result, count(*)::int as count
     from notification where created_at > now() - interval '1 day' group by 1`.execute(db);
   return rows;
+});
+
+/**
+ * The business in the last 24 hours. An id holds its time, so the key finds the newest rows without another index.
+ * What was made more than 30 days ago and is published or paid only now is not counted.
+ */
+const lastDay = bySystem(async (db: Db) => {
+  const { rows } = await sql<Record<string, number>>`
+    select
+      (select count(*) from account where id > (select uuidv7('-1 day'::interval)))::int as accounts,
+      (select count(*) from offer where id > (select uuidv7('-30 days'::interval)) and status = 'live'
+        and published_at > now() - interval '1 day')::int as listings,
+      (select count(*) from conversation where id > (select uuidv7('-1 day'::interval)))::int as enquiries,
+      (select count(*) from held_message where id > (select uuidv7('-1 day'::interval)))::int as held_messages,
+      (select count(*) from complaint where id > (select uuidv7('-1 day'::interval)))::int as reports,
+      (select count(*) from payment where id > (select uuidv7('-30 days'::interval))
+        and paid_at > now() - interval '1 day')::int as payments,
+      (select coalesce(sum(amount_paise), 0) / 100 from payment where id > (select uuidv7('-30 days'::interval))
+        and paid_at > now() - interval '1 day')::float as rupees`.execute(db);
+  return rows[0]!;
 });
 
 /** Faults that browsers told of since this process started. */
@@ -176,7 +198,7 @@ export function metrics(app: FastifyInstance, db: Db) {
       lines.push(`request_seconds_sum{${key}} ${sum.toFixed(4)}`, `request_seconds_count{${key}} ${count}`);
     }
     // The live connections of this process only.
-    const { oldestCaseHours, ...system } = await measureSystem(db);
+    const { oldestCaseHours, waitingCases, ...system } = await measureSystem(db);
     const figures = { ...system, liveConnections: app.websocketServer?.clients.size ?? 0 };
     for (const [name, value] of Object.entries(figures)) {
       const label = snake(name);
@@ -186,6 +208,11 @@ export function metrics(app: FastifyInstance, db: Db) {
     for (const [queue, hours] of Object.entries(oldestCaseHours)) {
       lines.push(`site_oldest_case_hours{queue="${queue}"} ${hours.toFixed(2)}`);
     }
+    lines.push("# TYPE site_waiting_cases gauge");
+    for (const [queue, cases] of Object.entries(waitingCases))
+      lines.push(`site_waiting_cases{queue="${queue}"} ${cases}`);
+    lines.push("# TYPE site_last_day gauge");
+    for (const [what, count] of Object.entries(await lastDay(db))) lines.push(`site_last_day{what="${what}"} ${count}`);
     lines.push("# TYPE site_page_faults_total counter", `site_page_faults_total ${pageFaults}`);
     lines.push("# TYPE site_notices_day gauge");
     for (const { result, count } of await noticesByResult(db)) {

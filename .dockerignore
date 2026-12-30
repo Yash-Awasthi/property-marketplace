@@ -1,0 +1,12 @@
+**/node_modules
+**/dist
+**/.astro
+**/test-results
+.data
+.git
+.github
+load
+**/.env*
+**/site.env
+**/web.env
+deploy/containers/settings
