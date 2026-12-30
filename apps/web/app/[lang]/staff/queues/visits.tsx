@@ -2,6 +2,7 @@
 
 import { useContext, useState } from "react";
 import { Field, Problem, Waiting } from "@/components/forms";
+import { Nothing } from "@/components/nothing";
 import ui from "@/components/ui.module.css";
 import { useAction, useLoad } from "@/components/use";
 import { api, upload } from "@/lib/api";
@@ -244,7 +245,11 @@ export function DisputedVisits({ lang }: { lang: Language }) {
         : t("No answer", "कोई जवाब नहीं");
   return (
     <>
-      {data.items.length === 0 && <p>{t("Nothing is waiting here.", "यहाँ कुछ बाकी नहीं है।")}</p>}
+      {data.items.length === 0 && (
+        <Nothing>
+          <p>{t("Nothing is waiting here.", "यहाँ कुछ बाकी नहीं है।")}</p>
+        </Nothing>
+      )}
       <ul className={ui.items}>
         {data.items.map((visit) => (
           <li key={visit.id}>

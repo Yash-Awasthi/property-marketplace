@@ -24,12 +24,14 @@ interface Props {
   narrow?: boolean;
   /** Leaves out the links at the bottom of a phone, where the page needs all of it. */
   plain?: boolean;
+  /** The control panel: its own header, and nothing meant for visitors. */
+  staff?: boolean;
   /** What the page read for its own place, or true for the city of the visitor. Without it the page has no adverts. */
   adverts?: Adverts | null | true;
   /** The page brings its own header, main part and footer, or has none. */
   bare?: boolean;
 }
-const { lang, path = "", about, title, secret, open, narrow, bare, plain, adverts } = Astro.props;
+const { lang, path = "", about, title, secret, open, narrow, bare, plain, staff, adverts } = Astro.props;
 const copy = COPY[lang];
 // A page left out of search engines is still shared, so it has words and a picture too, without its address.
 const told = pageData(about ?? { lang, title, index: false });
@@ -89,7 +91,7 @@ const fonts = lang === "hi" ? ["noto-devanagari-1", "schibsted-latin-1"] : ["sch
       <slot />
     ) : (
       <Fragment>
-        <Header copy={copy} lang={lang} path={path} usual={usual} />
+        <Header copy={copy} lang={lang} path={path} usual={usual} staff={staff} />
         <div class={ui.beside}>
           <AdvertSides lang={lang} adverts={near} />
           <main id="content" class={`${ui.page} ${narrow ? ui.narrow : ""}`}>
@@ -97,9 +99,9 @@ const fonts = lang === "hi" ? ["noto-devanagari-1", "schibsted-latin-1"] : ["sch
             {adverts === true && <AdvertBanner lang={lang} adverts={near} />}
           </main>
         </div>
-        <Footer copy={copy} lang={lang} />
+        {!staff && <Footer copy={copy} lang={lang} />}
       </Fragment>
     )}
-    {!plain && <BottomBar lang={lang} />}
+    {!plain && !staff && <BottomBar lang={lang} />}
   </body>
 </html>

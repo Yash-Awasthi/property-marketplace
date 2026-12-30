@@ -4,9 +4,209 @@
 }
 
 .number {
+  min-width: 24px;
   margin-left: auto;
+  padding: 0 7px;
+  border-radius: 12px;
+  background: var(--brand);
+  color: var(--white);
+  font-size: 0.875rem;
+  font-weight: 660;
+  line-height: 24px;
+  text-align: center;
+}
+
+.menu {
+  display: grid;
+  gap: 2px;
+  align-content: start;
+}
+
+.menu :is(a, summary) {
+  box-sizing: border-box;
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  padding: 7px 14px;
+  border-radius: var(--round);
+  color: var(--grey-700);
+  font-weight: 560;
+  text-decoration: none;
+  cursor: pointer;
+  list-style: none;
+  transition: background-color var(--fast) linear;
+}
+
+.menu :is(a, summary):hover {
+  background: var(--grey-50);
+}
+
+.menu summary::-webkit-details-marker {
+  display: none;
+}
+
+.menu summary::after {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  background: currentcolor;
+  content: "";
+  mask: var(--sign-more) center / contain no-repeat;
+  transition: transform var(--mid) var(--out);
+}
+
+.menu details > summary:not(:has(.number))::after {
+  margin-left: auto;
+}
+
+.menu details[open] > summary {
+  color: var(--ink);
+}
+
+.menu details[open] > summary::after {
+  transform: rotate(180deg);
+}
+
+/* The number of a part is the sum of its pages, which stand below it once it is open. */
+.menu details[open] > summary .number {
+  visibility: hidden;
+}
+
+.menu details a {
+  min-height: 40px;
+  padding-left: 46px;
+  font-size: 0.9688rem;
+  font-weight: 500;
+}
+
+.menu a[aria-current="page"] {
+  background: var(--brand-tint);
+  color: var(--brand-deep);
+  font-weight: 620;
+}
+
+.now {
+  display: none;
+}
+
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 210px), 1fr));
+  gap: 16px;
+  margin: 18px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tiles a {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 14px 10px;
+  height: 100%;
+  padding: 20px;
+  border-radius: var(--round-l);
+  background: linear-gradient(in oklch 150deg, #fff4ec, #fbe6ea);
+  color: var(--ink);
+  font-weight: 580;
+  text-decoration: none;
+  transition:
+    box-shadow var(--mid) var(--out),
+    transform var(--mid) var(--out);
+}
+
+.tiles a:hover {
+  box-shadow: var(--lift-2);
+  transform: translateY(-2px);
+}
+
+.tiles strong {
+  order: -1;
+  font-size: 2.25rem;
+  font-weight: 720;
+  line-height: 1;
+}
+
+.tiles span {
+  grid-column: 1 / -1;
+}
+
+.tiles :global(.icon) {
   color: var(--brand);
-  font-weight: 640;
+}
+
+.parts {
+  margin-top: 18px;
+  columns: 3 230px;
+  column-gap: var(--gap);
+}
+
+.parts > div {
+  margin-bottom: 28px;
+  break-inside: avoid;
+}
+
+.parts h3 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.parts h3 :global(.icon) {
+  color: var(--brand);
+}
+
+.parts ul {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.parts a {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  margin-inline: -12px;
+  padding: 5px 12px;
+  border-radius: 10px;
+  color: var(--grey-700);
+  text-decoration: none;
+  transition: background-color var(--fast) linear;
+}
+
+.parts a:hover {
+  background: var(--brand-wash);
+  color: var(--brand-deep);
+}
+
+.switches {
+  display: grid;
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.switches > li {
+  display: grid;
+  gap: 14px;
+  padding: 20px 22px;
+  border-radius: var(--round-l);
+  background: var(--grey-50);
+}
+
+.switches > li[data-on] {
+  background: linear-gradient(in oklch 150deg, #fff4ec, #fbe6ea);
+}
+
+.switches details[open] > summary {
+  margin-bottom: 12px;
+}
+
+.switches p {
+  margin: 6px 0 0;
 }
 
 .staff .work {
@@ -37,21 +237,40 @@
     grid-column: auto;
   }
 
-  .staff nav a {
-    min-height: 40px;
-    padding-block: 6px;
-    font-size: 0.9688rem;
+  .menu {
+    position: sticky;
+    top: calc(20px + var(--under));
+    max-height: calc(100vh - 40px);
+    margin-left: -14px;
+    overflow-y: auto;
+    transition: top var(--slow) var(--out);
+    scrollbar-width: thin;
   }
 
-  .staff nav a[data-first] {
-    margin-top: 21px;
+  .menu > label {
+    display: none;
+  }
+}
+
+/* A phone shows the page that is open, and the others after a tap. */
+@media (max-width: 959px) {
+  .menu {
+    position: relative;
+    padding: 6px;
+    border-radius: var(--round-l);
+    background: var(--grey-50);
   }
 
-  .staff nav a[data-first]::before {
-    position: absolute;
-    width: 222px;
-    border-top: 1px solid var(--line);
-    content: "";
-    transform: translateY(-31px);
+  .now {
+    display: flex;
+    align-items: center;
+    min-height: 46px;
+    padding: 0 130px 0 14px;
+    color: var(--brand-deep);
+    font-weight: 620;
+  }
+
+  .menu:not(:has(> label input:checked)) > :is(a, details) {
+    display: none;
   }
 }

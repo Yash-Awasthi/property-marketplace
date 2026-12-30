@@ -11,6 +11,7 @@ import type { Language } from "@/lib/site";
 import { actionName, subjectName } from "@/lib/staff-text";
 import { Decide } from "./decide";
 import { type Draft, missing, RuleFields, type RuleSet, ruleLines, toDraft, toVersion } from "./rule-fields";
+import styles from "./staff.module.css";
 
 interface Version extends RuleSet {
   id: string;
@@ -458,34 +459,42 @@ export function Switches({ lang }: { lang: Language }) {
       : []),
   ];
   return (
-    <ul className={ui.items}>
+    <ul className={styles.switches}>
       {rows.map(([name, label, what, on]) => (
-        <li key={name}>
-          <div className={ui.row}>
+        <li key={name} data-on={on ? "" : undefined}>
+          <div>
             <strong>{label}</strong>{" "}
             <Badge tone={on ? "good" : undefined}>{on ? t("On", "चालू") : t("Off", "बंद")}</Badge>
+            <p className={ui.help}>
+              {what}
+              {name === "advertising" && !data.payments && (
+                <>
+                  {" "}
+                  {t(
+                    "No payment company is connected, so agree on the payment yourself before you run an advert.",
+                    "कोई भुगतान कंपनी नहीं जुड़ी है, इसलिए विज्ञापन चलाने से पहले भुगतान खुद तय करें।",
+                  )}
+                </>
+              )}
+            </p>
           </div>
-          <p className={ui.help}>
-            {what}
-            {name === "advertising" && !data.payments && (
-              <>
-                {" "}
-                {t(
-                  "No payment company is connected, so agree on the payment yourself before you run an advert.",
-                  "कोई भुगतान कंपनी नहीं जुड़ी है, इसलिए विज्ञापन चलाने से पहले भुगतान खुद तय करें।",
-                )}
-              </>
-            )}
-          </p>
-          <Decide
-            lang={lang}
-            path={`/staff/features/${name}`}
-            method="PUT"
-            done={reload}
-            choices={[
-              { label: on ? t("Switch off", "बंद करें") : t("Switch on", "चालू करें"), body: { enabled: !on }, danger: !on },
-            ]}
-          />
+          {/* It closes again once it was turned. */}
+          <details key={String(on)}>
+            <summary>{t("Change", "बदलें")}</summary>
+            <Decide
+              lang={lang}
+              path={`/staff/features/${name}`}
+              method="PUT"
+              done={reload}
+              choices={[
+                {
+                  label: on ? t("Switch off", "बंद करें") : t("Switch on", "चालू करें"),
+                  body: { enabled: !on },
+                  danger: !on,
+                },
+              ]}
+            />
+          </details>
         </li>
       ))}
     </ul>

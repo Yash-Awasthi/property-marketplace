@@ -24,15 +24,16 @@ pnpm --filter web e2e        browser tests, after a build and with pnpm dev stop
 
 ### Our own map
 
-While developing, pages show our own map when it lies in `.data/map`, and otherwise a plain grid. The streets and names are from OpenStreetMap. Take the program `pmtiles` from [its releases](https://github.com/protomaps/go-pmtiles/releases) and the date of a recent [daily file](https://maps.protomaps.com/builds), then get India (about 5.5 GB), or with `--bbox=80.1,17.7,84.5,24.2` and the name `chhattisgarh.pmtiles` only that state (about 230 MB):
+While developing, pages show our own map when it lies in `.data/map`, and otherwise a plain grid. The streets and names are from OpenStreetMap, cut out of the daily map of [Protomaps](https://maps.protomaps.com/builds). They are too large for the repository, so get them once:
 
 ```sh
-pmtiles extract https://build.protomaps.com/20261230.pmtiles .data/map/india.pmtiles --bbox=68.0,6.5,97.5,37.1 --maxzoom=15
+pnpm map          # Chhattisgarh, about 230 MB
+pnpm map india    # the whole country, about 5.5 GB
 ```
 
-From [basemaps-assets](https://github.com/protomaps/basemaps-assets), copy `fonts` to `.data/map/fonts` and `sprites/v4` to `.data/map/sprites`.
+The script takes the program `pmtiles` from [its releases](https://github.com/protomaps/go-pmtiles/releases) and checks it. What is ours lies in `apps/web/map` and is copied beside the map: the letters and signs from [basemaps-assets](https://github.com/protomaps/basemaps-assets), and the lines of India and its states.
 
-`node tools/map-areas.mjs <sources> ../../.data/map` in `apps/web` makes the lines of India and its states, and the lists of districts and tehsils in `public/map-areas`. It reads these from the folder of sources:
+`node tools/map-areas.mjs <sources> map` in `apps/web` makes the lines of India and its states, and the lists of districts and tehsils in `public/map-areas`. It reads these from the folder of sources:
 
 | File | From |
 | --- | --- |

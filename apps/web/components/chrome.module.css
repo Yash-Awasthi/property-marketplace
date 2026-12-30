@@ -81,6 +81,29 @@
   text-decoration: none;
 }
 
+.panel {
+  margin-right: auto;
+  padding: 5px 13px;
+  border-radius: 16px;
+  background: var(--brand-tint);
+  color: var(--brand-deep);
+  font-size: 0.9375rem;
+  font-weight: 620;
+}
+
+/* The heading of the page says it on a phone. */
+@media (max-width: 560px) {
+  .panel {
+    display: none;
+  }
+}
+
+@media (min-width: 561px) {
+  .logo:has(+ .panel) {
+    margin-right: 0;
+  }
+}
+
 .nav {
   display: flex;
   align-items: center;
