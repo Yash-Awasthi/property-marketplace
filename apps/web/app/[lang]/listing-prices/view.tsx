@@ -39,7 +39,7 @@ export const priceDays = (lang: Language, item: Prices["items"][number]) =>
 export const about = (lang: Language): About => ({
   lang,
   path: "/listing-prices",
-  title: pick(lang)("What a listing costs", "लिस्टिंग की कीमत"),
+  title: pick(lang)("What a listing costs", "लिस्टिंग का शुल्क"),
   description: pick(lang)(
     "The price of a listing for owners, brokers and builders, what is included and how money goes back.",
     "मालिक, ब्रोकर और बिल्डर के लिए लिस्टिंग की कीमत, उसमें क्या मिलता है और पैसे कैसे वापस होते हैं।",
@@ -52,7 +52,7 @@ export function ListingPrices({ lang, reply }: { lang: Language; reply: Prices |
   const withTax = (paise: number) => money(Math.round(paise * (1 + (reply?.taxPercent ?? 0) / 100)), lang, true);
   return (
     <div className={ui.parts}>
-      <h1>{t("What a listing costs", "लिस्टिंग की कीमत")}</h1>
+      <h1>{t("What a listing costs", "लिस्टिंग का शुल्क")}</h1>
       <p className={ui.lead}>
         {!reply
           ? t(
@@ -141,7 +141,7 @@ export function ListingPrices({ lang, reply }: { lang: Language; reply: Prices |
                   <p>
                     {t(
                       `Sponsored, above the results: ${withTax(item.sponsoredPaise)} more.`,
-                      `प्रायोजित, नतीजों के ऊपर: ${withTax(item.sponsoredPaise)} और।`,
+                      `प्रायोजित, नतीजों के ऊपर: ${withTax(item.sponsoredPaise)} अतिरिक्त।`,
                     )}
                   </p>
                 </>
@@ -183,7 +183,7 @@ export function ListingPrices({ lang, reply }: { lang: Language; reply: Prices |
               `आखिरी दिन के बाद वह ${reply?.graceDays ?? 3} दिन और दिखती है। फिर भुगतान तक छिप जाती है, मिटती नहीं।`,
             )}
           </li>
-          <li>{t("Nothing renews by itself.", "कुछ भी अपने आप नहीं बढ़ता।")}</li>
+          <li>{t("Nothing renews by itself.", "कुछ भी अपने आप रिन्यू नहीं होता।")}</li>
           <li>
             {t(
               "A payment changes no check, and no order below the sponsored places.",

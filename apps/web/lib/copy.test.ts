@@ -52,7 +52,7 @@ const digits = (text: string) =>
     .sort()
     .join(" ");
 /** The choice between "seller" and "sellers" is English only. */
-const slots = (text: string) => (text.match(SLOT) ?? []).filter((slot) => !slot.includes("=== 1 ?")).sort();
+const slots = (text: string) => (text.match(SLOT) ?? []).filter((slot) => !/=== "?1"? \?/.test(slot)).sort();
 const sentences = (text: string) => plain(text).match(/[\u0964.!?](\s|$)/g)?.length ?? 0;
 
 /** Hindi says these two sentences as one, and nothing is left out. */

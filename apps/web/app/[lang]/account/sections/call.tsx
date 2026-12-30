@@ -140,7 +140,7 @@ function PhoneCall({ lang, conversationId, name }: { lang: Language; conversatio
         {t("Call on the phone", "फ़ोन पर कॉल करें")}
       </button>
       {failed && (
-        <p role="alert">{t("The call could not be made. Try again later.", "कॉल नहीं लग सका। बाद में फिर कोशिश करें।")}</p>
+        <p role="alert">{t("The call could not be made. Try again later.", "कॉल नहीं लग सकी। बाद में फिर कोशिश करें।")}</p>
       )}
       <Problem error={error} lang={lang} />
     </div>
@@ -468,13 +468,13 @@ export function CallWindow({ lang }: { lang: Language }) {
         throw new ApiError(0, {
           message: t(
             "This call is already open on another page or device. Go on there.",
-            "यह कॉल पहले से किसी और पेज या उपकरण पर चल रहा है। वहीं जारी रखें।",
+            "यह कॉल पहले से किसी और पेज या डिवाइस पर चल रही है। वहीं जारी रखें।",
           ),
         });
       }
       if (whose === "over") {
         throw new ApiError(0, {
-          message: t("That call has just ended. Try again.", "वह कॉल अभी खत्म हुआ। फिर कोशिश करें।"),
+          message: t("That call has just ended. Try again.", "वह कॉल अभी खत्म हुई। फिर कोशिश करें।"),
         });
       }
       if (whose === "theirs") {
@@ -739,7 +739,7 @@ export function CallWindow({ lang }: { lang: Language }) {
                 ? t(`On a call with ${call.name}`, `${call.name} से बात हो रही है`)
                 : call.mine
                   ? t(`Calling ${call.name}`, `${call.name} को कॉल जा रही है`)
-                  : t(`${call.name} is calling`, `${call.name} का कॉल आ रहा है`)}
+                  : t(`${call.name} is calling`, `${call.name} की कॉल आ रही है`)}
             </strong>{" "}
             {recording && t("Recording.", "रिकॉर्डिंग हो रही है।")}
           </p>
@@ -794,7 +794,7 @@ export function CallWindow({ lang }: { lang: Language }) {
             <p className={ui.help}>
               {t(
                 "Recording starts only when both agree, and stays on your own devices.",
-                "रिकॉर्डिंग तभी शुरू होती है जब दोनों सहमत हों, और आपके अपने उपकरणों पर रहती है।",
+                "रिकॉर्डिंग तभी शुरू होती है जब दोनों सहमत हों, और आपके अपने डिवाइसों पर रहती है।",
               )}
             </p>
           )}
@@ -803,7 +803,7 @@ export function CallWindow({ lang }: { lang: Language }) {
       {note && <p role="status">{note}</p>}
       {files.map((file, index) => (
         <a key={file} href={file} download="call.webm">
-          {t("Save the recording on this device", "रिकॉर्डिंग इस उपकरण पर सहेजें")}
+          {t("Save the recording on this device", "रिकॉर्डिंग इस डिवाइस पर सहेजें")}
           {files.length > 1 && ` (${index + 1})`}
         </a>
       ))}

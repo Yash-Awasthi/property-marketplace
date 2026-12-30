@@ -158,7 +158,7 @@ export function Facts({ property, lang }: { property: PageData; lang: Language }
         <p className={ui.help}>
           {t(
             "Not given means no seller has said. It does not mean yes or no. Check it on the ground.",
-            "नहीं बताया का मतलब है कि किसी विक्रेता ने नहीं लिखा। इसका मतलब हाँ या ना नहीं है। मौके पर जाँचें।",
+            "“नहीं बताया” का मतलब है कि किसी विक्रेता ने नहीं लिखा। इसका मतलब हाँ या ना नहीं है। मौके पर जाँचें।",
           )}
         </p>
       )}

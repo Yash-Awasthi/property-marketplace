@@ -98,7 +98,7 @@ export function LocalityView({
         </p>
       )}
       <section className={ui.section} data-beside="">
-        <h2>{t("Asking prices", "माँगी जा रही कीमतें")}</h2>
+        <h2>{t("Asking prices", "माँगी गई कीमतें")}</h2>
         {prices && (
           <p>
             {t(

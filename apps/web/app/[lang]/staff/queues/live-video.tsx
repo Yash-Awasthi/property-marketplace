@@ -45,7 +45,7 @@ export function Appointment({ lang, path, row, done }: { lang: Language; path: s
         />
       )}
       <details>
-        <summary>{t("Cancel the appointment", "मुलाक़ात रद्द करें")}</summary>
+        <summary>{t("Cancel the appointment", "मुलाकात रद्द करें")}</summary>
         <Decide
           lang={lang}
           path={`${path}/cancel`}

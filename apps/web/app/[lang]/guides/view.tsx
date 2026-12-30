@@ -59,7 +59,7 @@ export function GuidesView({ lang }: { lang: Language }) {
         ),
         t(
           "The police must be told about a new tenant within 7 days.",
-          "नए किरायेदार की सूचना 7 दिन में पुलिस को देनी होती है।",
+          "नए किराएदार की सूचना 7 दिन में पुलिस को देनी होती है।",
         ),
         t("Take photos of every room on the first day.", "पहले दिन हर कमरे की फ़ोटो लें।"),
       ],

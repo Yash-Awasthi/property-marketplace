@@ -34,7 +34,7 @@ export function ReraView({ lang }: { lang: Language }) {
     ),
     t(
       "Approved plan: tower, floor, unit and area match the offer.",
-      "स्वीकृत नक्शा: टावर, मंज़िल, यूनिट और क्षेत्र ऑफ़र से मिलते हैं।",
+      "स्वीकृत नक्शा: टावर, मंज़िल, यूनिट और क्षेत्र प्रस्ताव से मिलते हैं।",
     ),
     t(
       "Completion date: compare it with the date you were promised.",

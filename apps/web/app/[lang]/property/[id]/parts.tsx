@@ -232,7 +232,7 @@ export function MyPlace({ lang, id }: { lang: Language; id: string }) {
         </p>
         {place && (
           <a href={`/${lang}/search?near=${place.longitude},${place.latitude}&within=5`}>
-            {t(`Search within 5 km of ${place.name}`, `${place.name} से 5 कि.मी. में खोजें`)}
+            {t(`Search within 5 km of ${place.name}`, `${place.name} से 5 किमी में खोजें`)}
           </a>
         )}
       </div>
@@ -282,7 +282,7 @@ export function LandRecord({ lang, id }: { lang: Language; id: string }) {
         <p className={ui.note}>
           {t(
             `The source gave ${records.length} records for this number. Ask the seller which one is this land.`,
-            `इस नंबर के लिए स्रोत से ${records.length} रिकॉर्ड मिले। विक्रेता से पूछें कि यह ज़मीन कौन-सा है।`,
+            `इस नंबर के लिए स्रोत से ${records.length} रिकॉर्ड मिले। विक्रेता से पूछें कि इस ज़मीन का रिकॉर्ड कौन-सा है।`,
           )}
         </p>
       )}

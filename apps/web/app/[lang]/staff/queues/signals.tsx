@@ -33,7 +33,7 @@ const reasonName = (lang: Language, why: string) => {
   const t = pick(lang);
   const names: Record<string, string> = {
     identity: t("the same identity card", "एक ही पहचान पत्र"),
-    paper: t("the same paper", "एक ही काग़ज़"),
+    paper: t("the same paper", "एक ही कागज़"),
     picture: t("the same picture on other properties", "दूसरी संपत्तियों पर वही तस्वीर"),
     text: t("the same text on other properties", "दूसरी संपत्तियों पर वही विवरण"),
     contact: t("the same owner's contact on other properties", "दूसरी संपत्तियों पर मालिक का वही संपर्क"),
@@ -152,7 +152,7 @@ export function SignalRow({ lang, row, done }: { lang: Language; row: Row; done:
       <p className={ui.help}>
         {t(
           "An honest person can look like this too: a family shares a phone, a helper sends the papers of two people. To act, use People or the offer’s own page.",
-          "ईमानदार व्यक्ति भी ऐसा दिख सकता है: परिवार में एक फ़ोन होता है, कोई मददगार दो लोगों के काग़ज़ भेजता है। कार्रवाई के लिए लोग या प्रस्ताव का पेज इस्तेमाल करें।",
+          "ईमानदार व्यक्ति भी ऐसा दिख सकता है: परिवार में एक फ़ोन होता है, कोई मददगार दो लोगों के कागज़ भेजता है। कार्रवाई के लिए लोग या प्रस्ताव का पेज इस्तेमाल करें।",
         )}
       </p>
       <Decide

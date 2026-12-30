@@ -40,7 +40,7 @@ export function CommercialView({
     ["building", t("Search whole buildings", "पूरी इमारत खोजें")],
   ];
   const checks = [
-    t("Is the area quoted carpet area or built-up area?", "बताया गया क्षेत्र कार्पेट एरिया है या बिल्ट-अप एरिया?"),
+    t("Is the area quoted carpet area or built-up area?", "बताया गया क्षेत्र कार्पेट क्षेत्रफल है या बिल्ट-अप क्षेत्रफल?"),
     t("How long is the lock-in period?", "लॉक-इन अवधि कितनी है?"),
     t("How much notice must either side give?", "दोनों पक्षों को कितना नोटिस देना होगा?"),
     t("How much does the rent increase each year?", "किराया हर साल कितना बढ़ेगा?"),
@@ -57,11 +57,11 @@ export function CommercialView({
       {(["rent", "sale"] as const).map((intent) => (
         <section key={intent} className={ui.section} data-wide="">
           <div className={`${ui.row} ${ui.between}`}>
-            <h2>{intent === "rent" ? t("For rent", "किराये पर") : t("For sale", "बिक्री के लिए")}</h2>
+            <h2>{intent === "rent" ? t("For rent", "किराए पर") : t("For sale", "बिक्री के लिए")}</h2>
             <nav
               className={ui.row}
               aria-label={
-                intent === "rent" ? t("Search to rent", "किराये के लिए खोजें") : t("Search to buy", "खरीदने के लिए खोजें")
+                intent === "rent" ? t("Search to rent", "किराए के लिए खोजें") : t("Search to buy", "खरीदने के लिए खोजें")
               }
             >
               {types.map(([type, label]) => (

@@ -572,7 +572,7 @@ export function SearchMap({
           moving ? (
             <p>{t("Tap the map where the middle should be.", "जहाँ बीच होना चाहिए, वहाँ नक्शे को छुएँ।")}</p>
           ) : (
-            button(t("Move the pin", "पिन हटाकर रखें"), () => setMoving(true))
+            button(t("Move the pin", "पिन खिसकाएँ"), () => setMoving(true))
           )
         ) : drawing ? (
           <>

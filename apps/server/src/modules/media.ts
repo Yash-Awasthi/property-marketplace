@@ -48,7 +48,7 @@ const NUMBERED = new Set(["rera_agent", "rera_project"]);
 const MASK_NOTICE = {
   masked: [
     "An Aadhaar card must be masked: only the last 4 digits of its number may show.",
-    "आधार कार्ड मास्क किया हुआ होना चाहिए: उसके नंबर के केवल आख़िरी 4 अंक दिखें।",
+    "आधार कार्ड मास्क किया हुआ होना चाहिए: उसके नंबर के केवल आखिरी 4 अंक दिखें।",
   ],
   none: [
     "We do not accept Aadhaar cards yet. Send a voter card, PAN card, driving licence or passport.",

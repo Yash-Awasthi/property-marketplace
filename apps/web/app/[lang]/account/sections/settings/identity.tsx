@@ -56,7 +56,7 @@ export function Identity({ lang, me, reload }: { lang: Language; me: Me; reload:
                 </div>
                 {item.expiresAt && (item.state === "passed" || item.state === "ends_soon") && (
                   <p className={ui.help}>
-                    {t("Valid until", "मान्य तब तक")} {day(item.expiresAt, lang)}
+                    {t("Valid until", "कब तक मान्य")} {day(item.expiresAt, lang)}
                   </p>
                 )}
               </li>
@@ -65,7 +65,7 @@ export function Identity({ lang, me, reload }: { lang: Language; me: Me; reload:
         </ul>
       )}
       {state === "ends_soon" && (
-        <p>{t("Send your card again to renew the check.", "जाँच नई कराने के लिए अपना पहचान पत्र फिर भेजें।")}</p>
+        <p>{t("Send your card again to renew the check.", "जाँच दोबारा कराने के लिए अपना पहचान पत्र फिर भेजें।")}</p>
       )}
       {(state === "ended" || state === "revoked" || state === "failed") && (
         <p>{t("Send your card again.", "अपना पहचान पत्र फिर भेजें।")}</p>

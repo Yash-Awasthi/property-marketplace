@@ -60,7 +60,7 @@ export function HomeSections({ lang, home, recent, budget, adverts }: Props) {
     { href: "tools#emi", name: t("Monthly loan payment (EMI)", "लोन की मासिक किस्त (EMI)"), icon: "calculator" },
     { href: "tools#cost", name: t("Cost of buying", "खरीदने का कुल खर्च"), icon: "receipt" },
     { href: "tools#area", name: t("Area converter", "क्षेत्रफल बदलें"), icon: "ruler" },
-    { href: "tools#value", name: t("Asking price estimate", "माँगी गई कीमत का अंदाज़ा"), icon: "scales" },
+    { href: "tools#value", name: t("Asking price estimate", "माँगी गई कीमत का अनुमान"), icon: "scales" },
     { href: "prices", name: t("Prices by locality", "इलाके के हिसाब से कीमत"), icon: "chart-line-up" },
     { href: "rera", name: t("How to check a RERA number", "रेरा नंबर कैसे जाँचें"), icon: "certificate" },
   ];
@@ -93,7 +93,7 @@ export function HomeSections({ lang, home, recent, budget, adverts }: Props) {
       {home && home.recent.length > 0 && (
         <section className={styles.section}>
           {head(
-            t("Recently listed for sale", "बिक्री के लिए हाल में जुड़े"),
+            t("Recently listed for sale", "हाल में बिक्री के लिए आई संपत्तियाँ"),
             "search?intent=buy&sort=newest",
             t("All for sale", "बिक्री की सभी"),
           )}
@@ -105,7 +105,7 @@ export function HomeSections({ lang, home, recent, budget, adverts }: Props) {
 
       {home && home.rentals.length > 0 && (
         <section className={styles.section}>
-          {head(t("Homes for rent", "किराये के घर"), "search?intent=rent", t("All for rent", "किराये की सभी"))}
+          {head(t("Homes for rent", "किराए के घर"), "search?intent=rent", t("All for rent", "किराए की सभी"))}
           {tiles(2, 1, home.rentals, true)}
         </section>
       )}
@@ -218,7 +218,7 @@ export function HomeSections({ lang, home, recent, budget, adverts }: Props) {
             {t("All for sale", "बिक्री की सभी")}
           </a>
           <a className={`${ui.button} ${ui.quiet}`} href={`/${lang}/search?intent=rent`}>
-            {t("All for rent", "किराये की सभी")}
+            {t("All for rent", "किराए की सभी")}
           </a>
         </div>
       </section>

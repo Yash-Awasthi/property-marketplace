@@ -324,7 +324,7 @@ export function ListForm({ lang }: { lang: Language }) {
                 pg
                   ? t(
                       "The operator shows a lease that allows a PG. The owner shows the ownership papers.",
-                      "संचालक पीजी की अनुमति वाला पट्टा दिखाता है। मालिक मालिकाना कागज़ दिखाता है।",
+                      "संचालक वह लीज़ दिखाता है जिसमें पीजी की अनुमति हो। मालिक मालिकाना कागज़ दिखाता है।",
                     )
                   : undefined
               }
@@ -740,7 +740,7 @@ export function ListForm({ lang }: { lang: Language }) {
                     <li key={item.id}>
                       <p>
                         {item.typedAddress}, {sizeOf({ type: form.type ?? "", areaSqft: item.areaSqft }, lang)}
-                        {item.metres !== undefined && t(`, ${item.metres} m away`, `, ${item.metres} मी. दूर`)}
+                        {item.metres !== undefined && t(`, ${item.metres} m away`, `, ${item.metres} मीटर दूर`)}
                       </p>
                       <button
                         type="button"

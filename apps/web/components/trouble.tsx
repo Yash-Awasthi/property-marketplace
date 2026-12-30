@@ -39,7 +39,7 @@ export function TroublePage({ lang, kind, again }: { lang: Language; kind: Troub
     ],
     signed_out: [
       t("Sign in to see this page", "यह पेज देखने के लिए साइन इन करें"),
-      t("You are not signed in, or your last sign-in has ended.", "आप साइन इन नहीं हैं, या पिछला साइन इन ख़त्म हो गया है।"),
+      t("You are not signed in, or your last sign-in has ended.", "आप साइन इन नहीं हैं, या पिछला साइन इन खत्म हो गया है।"),
     ],
     not_allowed: [
       t("You cannot open this page", "आप यह पेज नहीं खोल सकते"),

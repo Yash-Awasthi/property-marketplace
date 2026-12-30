@@ -125,7 +125,7 @@ function Proof({
       </div>
       {state === "passed" && until && (
         <p className={ui.help}>
-          {t("Valid until", "मान्य तब तक")} {until}
+          {t("Valid until", "कब तक मान्य")} {until}
         </p>
       )}
       {state === "ends_soon" && (

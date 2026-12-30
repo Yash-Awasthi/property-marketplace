@@ -25,7 +25,7 @@ export const facts = (lang: Language, { found, intent }: Found) => {
 
   return t(
     `${found.count} ${found.count === 1 ? "property" : "properties"} listed. Asking prices: ${range}.`,
-    `${found.count} ${found.count === 1 ? "संपत्ति लिस्ट है" : "संपत्तियाँ लिस्ट हैं"}। माँगी गई कीमत: ${range}।`,
+    `${found.count} ${found.count === 1 ? "संपत्ति डाली गई है" : "संपत्तियाँ डाली गई हैं"}। माँगी गई कीमत: ${range}।`,
   );
 };
 

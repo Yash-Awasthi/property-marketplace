@@ -135,9 +135,9 @@ export function Cost({ lang }: Props) {
       </p>
       <div className={ui.two}>
         <Input text label={t("Price (₹)", "कीमत (₹)")} value={price} onChange={setPrice} />
-        <Input label={t("Stamp duty (%)", "स्टाम्प शुल्क (%)")} value={stamp} onChange={setStamp} />
+        <Input label={t("Stamp duty (%)", "स्टांप शुल्क (%)")} value={stamp} onChange={setStamp} />
         <Input label={t("Registration (%)", "पंजीयन शुल्क (%)")} value={registration} onChange={setRegistration} />
-        <Input label={t("Brokerage (%)", "दलाली (%)")} value={brokerage} onChange={setBrokerage} />
+        <Input label={t("Brokerage (%)", "ब्रोकरेज (%)")} value={brokerage} onChange={setBrokerage} />
         <Input text label={t("Other charges (₹)", "अन्य खर्च (₹)")} value={other} onChange={setOther} />
       </div>
       <div role="status" className={ui.result}>
@@ -147,13 +147,13 @@ export function Cost({ lang }: Props) {
               {t("Total:", "कुल:")} {money(result.total, lang, true)}
             </p>
             <p>
-              {t("Stamp duty:", "स्टाम्प शुल्क:")} {money(result.stamp, lang, true)}
+              {t("Stamp duty:", "स्टांप शुल्क:")} {money(result.stamp, lang, true)}
             </p>
             <p>
               {t("Registration:", "पंजीयन:")} {money(result.registration, lang, true)}
             </p>
             <p>
-              {t("Brokerage:", "दलाली:")} {money(result.brokerage, lang, true)}
+              {t("Brokerage:", "ब्रोकरेज:")} {money(result.brokerage, lang, true)}
             </p>
           </>
         ) : (
@@ -320,7 +320,7 @@ export function Value({ lang }: Props) {
         }}
       />
       <button type="submit" className={ui.button} disabled={busy}>
-        {t("See asking prices", "माँगी जा रही कीमतें देखें")}
+        {t("See asking prices", "माँगी गई कीमतें देखें")}
       </button>
       <Problem error={error} lang={lang} />
       <div role="status" className={ui.result}>
@@ -331,7 +331,7 @@ export function Value({ lang }: Props) {
             <p>
               {t(
                 `Too few properties to give a range: ${reply.records} found, at least ${reply.least} are needed.`,
-                `सीमा बताने के लिए संपत्तियाँ बहुत कम हैं: ${reply.records} मिले, कम से कम ${reply.least} चाहिए।`,
+                `सीमा बताने के लिए संपत्तियाँ बहुत कम हैं: ${reply.records} मिलीं, कम से कम ${reply.least} चाहिए।`,
               )}
             </p>
           ) : (
@@ -343,7 +343,7 @@ export function Value({ lang }: Props) {
               <p>
                 {t(
                   `From ${reply.records} properties: their asking prices per square foot, for your ${size} square feet. This is not a valuation.`,
-                  `${reply.records} संपत्तियों के आधार पर: उनकी प्रति वर्ग फुट माँगी जा रही कीमतें, आपके ${size} वर्ग फुट के लिए। यह मूल्यांकन नहीं है।`,
+                  `${reply.records} संपत्तियों के आधार पर: उनकी प्रति वर्ग फुट माँगी गई कीमतें, आपके ${size} वर्ग फुट के लिए। यह मूल्यांकन नहीं है।`,
                 )}
               </p>
             </>

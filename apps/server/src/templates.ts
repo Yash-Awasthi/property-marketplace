@@ -2,11 +2,11 @@
 const TEXTS: Record<string, [english: string, hindi: string]> = {
   new_sign_in: [
     "Your account was opened on a new device. If this was not you, end that session now.",
-    "आपका खाता एक नए उपकरण पर खोला गया। अगर यह आप नहीं थे, तो वह सत्र अभी बंद करें।",
+    "आपका खाता एक नए डिवाइस पर खोला गया। अगर यह आप नहीं थे, तो वह सत्र अभी बंद करें।",
   ],
   code_guessing: [
     "Many wrong sign-in codes were typed for your account. New devices cannot sign in by code until midnight.",
-    "आपके खाते के लिए कई गलत साइन-इन कोड डाले गए। आधी रात तक नए उपकरण कोड से साइन-इन नहीं कर सकते।",
+    "आपके खाते के लिए कई गलत साइन-इन कोड डाले गए। आधी रात तक नए डिवाइस कोड से साइन-इन नहीं कर सकते।",
   ],
   passkey_added: [
     "A passkey was added to your account. If this was not you, remove it now.",
@@ -14,7 +14,7 @@ const TEXTS: Record<string, [english: string, hindi: string]> = {
   ],
   data_request_done: ["Your data request is complete.", "आपका डेटा अनुरोध पूरा हो गया।"],
   new_message: ["You have a new message.", "आपके लिए नया संदेश है।"],
-  missed_call: ["You missed a call. Open the chat to reply.", "आपकी एक कॉल छूट गई। जवाब देने के लिए चैट खोलें।"],
+  missed_call: ["You missed a call. Open the chat to reply.", "आपकी एक कॉल छूट गई। जवाब देने के लिए बातचीत खोलें।"],
   visit_proposed: [
     "A visit time was proposed. Accept it or suggest another.",
     "विज़िट का समय सुझाया गया है। स्वीकार करें या दूसरा समय दें।",
@@ -218,7 +218,7 @@ const TEXTS: Record<string, [english: string, hindi: string]> = {
   duty_near: ["An order or incident is close to its legal deadline.", "एक आदेश या घटना अपनी कानूनी समय सीमा के करीब है।"],
   enquiry_first: [
     "Somebody asks about your property. Open the chat to answer.",
-    "किसी ने आपकी संपत्ति के बारे में पूछा है। जवाब देने के लिए चैट खोलें।",
+    "किसी ने आपकी संपत्ति के बारे में पूछा है। जवाब देने के लिए बातचीत खोलें।",
   ],
   availability_ask: [
     "Is your property still available? Confirm within 2 days, or we pause it.",
@@ -304,7 +304,7 @@ const TEXTS: Record<string, [english: string, hindi: string]> = {
   disk_low: ["Staff: the disk is nearly full. New uploads are stopped.", "कर्मचारी: डिस्क लगभग भर गई है। नए अपलोड रुके हैं।"],
   many_openings: [
     "Staff: one person opened many private chats or papers in an hour. Look at the security log.",
-    "कर्मचारी: एक व्यक्ति ने एक घंटे में कई निजी चैट या कागज़ खोले। सुरक्षा लॉग देखें।",
+    "कर्मचारी: एक व्यक्ति ने एक घंटे में कई निजी बातचीत या कागज़ खोले। सुरक्षा लॉग देखें।",
   ],
   staff_warned: [
     "Staff: a colleague has several confirmed warnings about payments. An administrator decides what follows.",

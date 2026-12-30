@@ -128,7 +128,7 @@ function Paper({
           <span>
             {t(
               "I own it together with somebody, such as my husband, wife or brother",
-              "मैं इसका मालिक किसी और के साथ हूँ, जैसे पति, पत्नी या भाई",
+              "मैं किसी और के साथ इसका साझा मालिक हूँ, जैसे पति, पत्नी या भाई",
             )}
           </span>
         </label>
@@ -147,14 +147,14 @@ function Paper({
               : kind === "lease"
                 ? t(
                     "The lease of the house, which allows a PG or comes with a letter of the owner that does.",
-                    "घर का पट्टा, जिसमें पीजी की अनुमति हो, या साथ में मालिक का ऐसा पत्र।",
+                    "घर की लीज़, जिसमें पीजी की अनुमति हो, या साथ में मालिक का ऐसा पत्र।",
                   )
                 : kind === "signed_consent"
                   ? t(
                       "One file with three things: a letter in which the owner allows you to list this address at this price, signed and dated within the last month, the owner’s identity card with the Aadhaar number masked, and the ownership paper in the same name. It counts for six months at most.",
-                      "एक फ़ाइल में तीन चीज़ें: एक पत्र जिसमें मालिक इस पते को इस कीमत पर डालने की अनुमति देता है, जिस पर पिछले एक महीने की तारीख़ और दस्तख़त हों, मालिक का पहचान पत्र जिसमें आधार नंबर छिपा हो, और उसी नाम का मालिकाना कागज़। यह ज़्यादा से ज़्यादा छह महीने मान्य रहता है।",
+                      "एक फ़ाइल में तीन चीज़ें: एक पत्र जिसमें मालिक इस पते को इस कीमत पर डालने की अनुमति देता है, जिस पर पिछले एक महीने की तारीख और दस्तख़त हों, मालिक का पहचान पत्र जिसमें आधार नंबर छिपा हो, और उसी नाम का मालिकाना कागज़। यह ज़्यादा से ज़्यादा छह महीने मान्य रहता है।",
                     )
-                  : t("A clear copy of every page.", "हर पन्ने की साफ़ प्रति।")
+                  : t("A clear copy of every page.", "हर पेज की साफ़ प्रति।")
           }
           onUploaded={async (documentId) => {
             await api(`/offers/${offer.id}/authority`, {

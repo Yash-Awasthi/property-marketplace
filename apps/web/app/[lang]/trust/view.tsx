@@ -25,7 +25,7 @@ const figuresOf = (t: Pick): [key: string, name: string, meaning: string][] => [
   ],
   [
     "checksFailed",
-    t("Checks not passed", "सही नहीं रही जाँचें"),
+    t("Checks not passed", "असफल जाँचें"),
     t("Identity or right-to-offer checks that did not pass.", "पहचान या अधिकार की जाँचें जो सही नहीं रहीं।"),
   ],
   [
