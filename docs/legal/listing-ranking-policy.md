@@ -24,13 +24,15 @@ In order of weight:
 4. How complete the information is.
 5. How new the listing is.
 
-You can also sort by price, area or date. Payment does not change this order.
+You can also sort by price, area, date or views. Payment does not change this order.
+
+The number of views says how many accounts opened a property. Each account counts once, and the seller does not count.
 
 ## Sponsored and suggested places
 
-At most three listings can stand above the results. They match every filter you set, and each one carries its label.
+At most three sponsored and three suggested listings can stand above the results, in whatever order you sort them. They match every filter you set, and each one carries its label.
 
-- **Sponsored:** the seller pays a fixed price to stand there, and the card names the seller. When more sellers have paid than there are places, they take turns.
+- **Sponsored:** the seller pays to stand there, and the card names the seller. When more sellers have paid than there are places, they take turns.
 - **Suggested:** our staff picked the listing and recorded why. Nothing was paid or given for it.
 
 The order below them is the same with and without them. A sponsored listing passes the same checks as any other, and is taken down from there while a question about it is open.

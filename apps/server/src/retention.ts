@@ -126,6 +126,7 @@ export const RULES: Record<keyof DB, Rule> = {
   passkeyChallenge: { always: true, parts: [{ due: sql`r.expires_at < now()` }] },
   queueClaim: { always: true, parts: [{ due: sql`r.ends_at < now() - interval '1 day'` }] },
   offerView: { always: true, parts: [{ due: sql`r.day < current_date - 2` }] },
+  propertyViewer: { keep: "A coded mark that names nobody, so that an account counts once for good." },
   campaignView: { always: true, parts: [{ due: sql`r.day < current_date - 2` }] },
   travelTime: { always: true, parts: [{ due: sql`r.ends_at < now()` }] },
   session: { always: true, parts: [{ due: sql`r.expires_at < now() - interval '1 year'`, held: accountHeld }] },

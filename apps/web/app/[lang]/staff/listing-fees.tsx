@@ -30,10 +30,9 @@ interface Reply {
   noticeDays: number;
   lowestPaise: number;
   items: Prices["items"];
-  picks: { id: string; reason: string; endsAt: string; propertyId: string; typedAddress: string }[];
 }
 
-/** Prices of places, the day on which the fee begins, and the picks above the results. */
+/** Prices of places, and the day on which the fee begins. */
 export function ListingFees({ lang }: { lang: Language }) {
   const t = pick(lang);
   const { data, error, reload } = useLoad<Reply>("/staff/listing-prices");
@@ -165,7 +164,9 @@ export function ListingFees({ lang }: { lang: Language }) {
         </ul>
         <NewPrice lang={lang} done={reload} />
       </section>
-      <Picks lang={lang} picks={data.picks} done={reload} />
+      <p>
+        <a href={`/${lang}/staff/top`}>{t("Sponsored and suggested listings", "प्रायोजित और सुझाई गई लिस्टिंग")}</a>
+      </p>
     </>
   );
 }
@@ -290,62 +291,5 @@ function NewPrice({ lang, done }: { lang: Language; done: () => void }) {
         {t("Save the price", "कीमत सहेजें")}
       </button>
     </form>
-  );
-}
-
-function Picks({ lang, picks, done }: { lang: Language; picks: Reply["picks"]; done: () => void }) {
-  const t = pick(lang);
-  const [address, setAddress] = useState("");
-  const { busy, error, run } = useAction();
-  const propertyId = /[0-9a-f]{8}-[0-9a-f-]{27}/.exec(address)?.[0];
-  return (
-    <section className={ui.section}>
-      <h2>{t("Suggested listings", "सुझाई गई लिस्टिंग")}</h2>
-      <p>
-        {t(
-          "They stand above the results after the sponsored ones, for 30 days. Never pick one for money or anything else that was given.",
-          "ये 30 दिन तक प्रायोजित के बाद, नतीजों के ऊपर दिखती हैं। पैसे या किसी और चीज़ के बदले कभी न चुनें।",
-        )}
-      </p>
-      <Problem error={error} lang={lang} />
-      <ul className={ui.items}>
-        {picks.map((item) => (
-          <li key={item.id}>
-            <a href={`/${lang}/property/${item.propertyId}`}>{item.typedAddress}</a>
-            <p>
-              {item.reason}, {t("until", "तक")} {day(item.endsAt, lang)}
-            </p>
-            <button
-              type="button"
-              className={`${ui.button} ${ui.quiet}`}
-              disabled={busy}
-              onClick={() =>
-                run(async () => {
-                  await api(`/staff/suggested/${item.id}`, { method: "DELETE" });
-                  done();
-                })
-              }
-            >
-              {t("Take it down", "हटाएँ")}
-              <span className={ui.hidden}> {item.typedAddress}</span>
-            </button>
-          </li>
-        ))}
-      </ul>
-      <Field label={t("Address of the property page", "संपत्ति पेज का पता")}>
-        {(field) => (
-          <input {...field} className={ui.input} value={address} onChange={(event) => setAddress(event.target.value)} />
-        )}
-      </Field>
-      <Decide
-        lang={lang}
-        path="/staff/suggested"
-        done={() => {
-          setAddress("");
-          done();
-        }}
-        choices={[{ label: t("Suggest it", "सुझाएँ"), body: { propertyId }, disabled: !propertyId }]}
-      />
-    </section>
   );
 }

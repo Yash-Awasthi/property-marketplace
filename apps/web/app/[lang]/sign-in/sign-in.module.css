@@ -76,7 +76,7 @@
   padding: 8px 6px 8px 22px;
   border: 1px solid var(--field-line);
   border-radius: var(--round-l);
-  background: var(--white);
+  background: var(--paper);
   font-size: 2rem;
   font-variant-numeric: tabular-nums slashed-zero;
   font-weight: 640;
@@ -93,7 +93,7 @@
 .code:focus-visible {
   border-color: var(--brand);
   outline: 0;
-  box-shadow: 0 0 0 4px rgb(157 33 73 / 22%);
+  box-shadow: 0 0 0 4px rgb(var(--glow) / 22%);
 }
 
 .or {

@@ -23,6 +23,7 @@ const PATHS = [
   "/staff/incidents",
   "/staff/security-log",
   "/staff/switches",
+  "/staff/top",
 ];
 
 for (const lang of LANGUAGES) {

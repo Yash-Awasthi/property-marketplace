@@ -14,7 +14,10 @@ import { UNITS } from "./settings.ts";
 const STEPS = ["draft", "checking", "paused", "live"];
 const open = (status: string): status is Moved["closed"][number]["status"] => STEPS.includes(status);
 
-/** Rows that only name the property. History (audit, property_change, property_merge) stays where it was written. */
+/**
+ * Rows that only name the property. History (audit, property_change, property_merge) stays where it was written, and so
+ * do the marks of viewers, which are coded for one property.
+ */
 const REFS = [
   { table: "property_correction", column: "property_id" },
   { table: "land_record", column: "property_id" },

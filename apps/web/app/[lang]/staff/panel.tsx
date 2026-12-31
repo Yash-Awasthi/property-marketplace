@@ -60,7 +60,7 @@ const PARTS: [key: string, en: string, hi: string, icon: IconName, pages: string
     "Adverts and money",
     "विज्ञापन और पैसा",
     "megaphone",
-    ["switches", "businesses", "campaigns", "listing-fees", "fee-calls", "money", "numbers"],
+    ["switches", "businesses", "campaigns", "top", "listing-fees", "fee-calls", "money", "numbers"],
   ],
   [
     "rules",

@@ -152,7 +152,7 @@
   padding: 0;
   border: 0;
   border-radius: 20px;
-  background: var(--white);
+  background: var(--paper);
   color: var(--ink);
   box-shadow: var(--lift-1);
   cursor: pointer;
@@ -186,7 +186,7 @@
 
 .hold i[data-now] {
   width: 20px;
-  background: var(--brand);
+  background: var(--fill);
 }
 
 .hold[aria-pressed="true"] i[data-now] {
@@ -310,7 +310,7 @@
   margin-top: 6px;
   padding: 0 22px;
   border-radius: var(--round);
-  background: var(--white);
+  background: var(--paper);
   color: var(--brand-deep);
   text-decoration: none;
   pointer-events: auto;
@@ -335,7 +335,7 @@
 
 .home .hold i,
 .popup .hold i {
-  background: rgb(255 255 255 / 55%);
+  background: rgb(var(--night-veil, 255 255 255) / 55%);
 }
 
 .home .hold i[data-now],
@@ -349,7 +349,7 @@
 }
 
 .show:has(> .slide:not([hidden]) > .free) .hold i[data-now] {
-  background: var(--brand);
+  background: var(--fill);
 }
 
 /* Beside each row of boxes, well away from them. Where the window has no room there, the pair stands under the row. */
@@ -597,7 +597,7 @@
   padding: 0;
   border: 0;
   border-radius: 22px;
-  background: var(--white);
+  background: var(--paper);
   color: var(--ink);
   box-shadow: var(--lift-2);
   cursor: pointer;

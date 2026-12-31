@@ -7,6 +7,7 @@ import { type Intent, type Kind, kindFor, placeHeading, placeName, placePath } f
 import { pick } from "@/lib/pick";
 import type { Language } from "@/lib/site";
 import type { SearchReply } from "@/lib/types";
+import { Top } from "../../search/fields";
 import styles from "../../search/search.module.css";
 import type { Listings } from "./listings";
 
@@ -87,14 +88,19 @@ export function PlaceView({ lang, page, list }: { lang: Language; page: Found; l
           {t("Search with filters and map", "फ़िल्टर और नक्शे के साथ खोजें")}
         </a>
       </p>
+      <Top shown={{ lang, reply: list, rent: intent === "rent" }} />
       {list && list.items.length > 0 && (
         <div className={styles.results}>
           {list.items.map((item, at) => (
-            <PropertyCard key={item.id} {...cardOf(lang, item, intent === "rent")} first={at === 0} />
+            <PropertyCard
+              key={item.id}
+              {...cardOf(lang, item, intent === "rent")}
+              first={at === 0 && !list.top.length}
+            />
           ))}
         </div>
       )}
-      {list && list.total > list.items.length && (
+      {list && list.total > list.items.length + list.top.length && (
         <p>
           <a href={search}>{t("See all of them", "सभी देखें")}</a>
         </p>

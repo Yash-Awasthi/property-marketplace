@@ -99,7 +99,7 @@
   padding: 4px;
   border: 0;
   border-radius: var(--round-l);
-  background: rgb(125 21 56 / 8%);
+  background: rgb(var(--tone) / 8%);
 }
 
 .intent label {
@@ -133,7 +133,7 @@
 }
 
 .intent input:checked + span {
-  background: var(--white);
+  background: var(--paper);
   color: var(--brand);
   box-shadow: var(--lift-1);
 }
@@ -154,12 +154,12 @@
 }
 
 .field:hover {
-  background: rgb(255 255 255 / 55%);
+  background: rgb(var(--night-veil, 255 255 255) / 55%);
 }
 
 .field:focus-within,
 .field:has([data-open]) {
-  background: var(--white);
+  background: var(--paper);
   box-shadow: var(--lift-1);
 }
 
@@ -197,7 +197,7 @@
 }
 
 .field input::placeholder {
-  color: #6b585e;
+  color: var(--night-soft, #6b585e);
   font-weight: 440;
   opacity: 1;
 }
@@ -244,12 +244,17 @@
 .dawn {
   padding-block: clamp(84px, 10vw, 148px);
   background:
-    linear-gradient(180deg, var(--white), rgb(255 255 255 / 0%) 34% 66%, var(--white)),
-    linear-gradient(in oklch 100deg, #ffeeda, #fde2e4 52%, #f6e6f0);
+    linear-gradient(180deg, var(--paper), transparent 34% 66%, var(--paper)),
+    linear-gradient(
+      in oklch 100deg,
+      var(--night-warm, #ffeeda),
+      var(--night-rose, #fde2e4) 52%,
+      var(--night-rose, #f6e6f0)
+    );
 }
 
 .pale {
-  background: linear-gradient(in oklch 180deg, var(--white), var(--grey-50) 30%, var(--grey-50) 70%, var(--white));
+  background: linear-gradient(in oklch 180deg, var(--paper), var(--grey-50) 30%, var(--grey-50) 70%, var(--paper));
 }
 
 .grid {
@@ -315,7 +320,7 @@
 }
 
 .offers tbody {
-  background: var(--white);
+  background: var(--paper);
 }
 
 .offers tbody tr + tr > * {
@@ -417,7 +422,7 @@
   gap: 14px;
   padding: clamp(20px, 3vw, 36px);
   border-radius: var(--round-xl);
-  background: var(--white);
+  background: var(--paper);
   box-shadow: var(--lift-2);
 }
 
@@ -476,7 +481,7 @@
   overflow: hidden;
   min-height: clamp(320px, 38vw, 500px);
   border-radius: var(--round-xl);
-  background: #f6e6e2;
+  background: var(--night-rose, #f6e6e2);
 }
 
 .land dl {
@@ -523,13 +528,13 @@
 
 .list a {
   margin-top: 28px;
-  background: var(--white);
+  background: var(--paper);
   color: var(--brand-deep);
   box-shadow: 0 18px 36px -16px rgb(30 6 15 / 80%);
 }
 
 .list a:hover {
-  background: #fff4ee;
+  background: var(--night-rose, #fff4ee);
   filter: none;
 }
 
@@ -589,7 +594,7 @@
 
   .field {
     min-height: 62px;
-    background: rgb(255 255 255 / 60%);
+    background: rgb(var(--night-veil, 255 255 255) / 60%);
   }
 }
 

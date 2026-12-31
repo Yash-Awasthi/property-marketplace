@@ -11,7 +11,7 @@
   padding: 0 40px 0 18px;
   border: 0;
   border-radius: 23px;
-  background: var(--sign-more) right 15px center / 15px no-repeat var(--white);
+  background: var(--sign-more) right 15px center / 15px no-repeat var(--paper);
   box-shadow:
     inset 0 0 0 1px var(--grey-300),
     0 4px 12px -6px rgb(90 13 39 / 22%);
@@ -37,7 +37,7 @@
 
 .opener[data-set] {
   background-color: var(--brand-tint);
-  box-shadow: inset 0 0 0 1px rgb(125 21 56 / 30%);
+  box-shadow: inset 0 0 0 1px rgb(var(--tone) / 30%);
   color: var(--brand-deep);
 }
 
@@ -60,9 +60,9 @@
   width: max(100%, 260px);
   overflow: hidden;
   border-radius: 20px;
-  background: var(--white);
+  background: var(--paper);
   box-shadow:
-    0 0 0 1px rgb(90 13 39 / 8%),
+    0 0 0 1px rgb(var(--edge) / 8%),
     var(--lift-3);
   transform-origin: top;
   animation: drop var(--mid) var(--out);
@@ -148,7 +148,7 @@
 }
 
 .list > div[aria-selected="true"][data-at] {
-  box-shadow: inset 0 0 0 1.5px rgb(125 21 56 / 34%);
+  box-shadow: inset 0 0 0 1.5px rgb(var(--tone) / 34%);
 }
 
 .list:empty {

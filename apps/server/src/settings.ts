@@ -16,8 +16,9 @@ export const settings = {
   /**
    * Places of listings: days of a period, days a listing stays without a payment, days between the notice and the start,
    * hours in which a payment goes back in full, changes to another listing in a period, the least days of a new place
-   * that ends with the others, days before the end on which the seller hears of it, how many stand above the results,
-   * how many of one kind are sold in a city, and days of a pick by an administrator.
+   * that ends with the others, days before the end on which the seller hears of it, how many sponsored and how many
+   * suggested ones stand above the results, how many of one kind are sold in a city, and days of a pick by an
+   * administrator who names none.
    */
   fees: {
     days: 30,

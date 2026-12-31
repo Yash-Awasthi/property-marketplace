@@ -9,6 +9,7 @@ import { Alerts, Consents } from "./settings/choices";
 import { Contacts } from "./settings/contacts";
 import { Data, IncidentNotes } from "./settings/data";
 import { Identity } from "./settings/identity";
+import { Look } from "./settings/look";
 import { Nominee } from "./settings/nominee";
 import { Passkeys } from "./settings/passkeys";
 import { Profile } from "./settings/profile";
@@ -25,6 +26,7 @@ export function Settings({ lang }: SectionProps) {
       <Profile lang={lang} me={me.data} />
       <Contacts lang={lang} me={me.data} reload={me.reload} />
       <Identity lang={lang} me={me.data} reload={me.reload} />
+      <Look lang={lang} />
       <Alerts lang={lang} />
       <Consents lang={lang} />
       <Passkeys lang={lang} />

@@ -592,11 +592,71 @@ test("sponsored and suggested listings stand above the results, labelled, and ch
     [paid.offerId],
   );
   expect((await search()).top.map((one: { id: string }) => one.id)).toEqual([picked.propertyId]);
-  const [{ id }] = (await admin.get("/staff/listing-prices")).body.picks;
+  const [{ id }] = (await admin.get("/staff/top")).body.picks;
   expect((await admin.delete(`/staff/suggested/${id}`)).status).toBe(204);
   expect((await search()).top).toEqual([]);
 });
 
+test("sponsored and suggested listings stay on top in every order, each kind in places of its own, and only where they fit", async () => {
+  await off();
+  const place = await make.place("Korba");
+  const seller = await t.signIn("Has many homes");
+  const homes: { propertyId: string; offerId: string }[] = [];
+  for (let at = 0; at < 9; at++) homes.push(await live(seller, "Korba"));
+  const idOf = (at: number) => homes[at]!.propertyId;
+  const add = async (at: number, more: object = {}) =>
+    (await admin.post("/staff/suggested", { propertyId: idOf(at), reason: "Set by hand", ...more })).body.id as string;
+  const picks = [await add(0), await add(1), await add(2), await add(3)];
+  for (let at = 4; at < 8; at++) await add(at, { sponsored: true, days: 7 });
+
+  const search = async (query = "") => (await t.client().get(`/search?locality=${place.id}${query}`)).body;
+  const suggested = (reply: { top: { id: string; label: string }[] }) =>
+    reply.top.filter((one) => one.label === "suggested").map((one) => one.id);
+  for (const sort of ["best", "newest", "price_low", "price_high", "area_low", "area_high", "views"]) {
+    const reply = await search(`&sort=${sort}`);
+    expect(reply.top.map((one: { label: string }) => one.label)).toEqual([
+      ...Array(3).fill("sponsored"),
+      ...Array(3).fill("suggested"),
+    ]);
+    expect(suggested(reply)).toEqual([idOf(0), idOf(1), idOf(2)]);
+    expect(reply.items).toHaveLength(3);
+  }
+  // What does not fit the filters is not above them either.
+  expect((await search("&type=farmland")).top).toEqual([]);
+  expect((await search("&intent=rent")).top).toEqual([]);
+
+  expect((await admin.put("/staff/suggested/order", { ids: [picks[3], picks[0], picks[2], picks[1]] })).status).toBe(
+    204,
+  );
+  expect(suggested(await search())).toEqual([idOf(3), idOf(0), idOf(2)]);
+
+  const changed = await admin.patch(`/staff/suggested/${picks[3]}`, { sponsored: true, days: 3, reason: "Pays now" });
+  expect(changed.body).toMatchObject({ sponsored: true });
+  expect(Math.round((Date.parse(changed.body.endsAt) - Date.now()) / 86_400_000)).toBe(3);
+  expect(suggested(await search())).toEqual([idOf(0), idOf(2), idOf(1)]);
+  expect((await admin.patch(`/staff/suggested/${picks[0]}`, { reason: "Nothing to change" })).status).toBe(400);
+  expect((await admin.patch(`/staff/suggested/${picks[0]}`, { days: 366, reason: "Too long" })).status).toBe(400);
+  expect((await admin.post("/staff/suggested", { propertyId: idOf(8), reason: "Too short", days: 0 })).status).toBe(
+    400,
+  );
+
+  // One that is hidden is on the list of the administrator with the reason, and on no page.
+  await t.owner.query("update offer set status = 'paused' where id = $1", [homes[0]!.offerId]);
+  expect(suggested(await search())).toEqual([idOf(2), idOf(1)]);
+  const mine = (await admin.get("/staff/top")).body.picks.filter(
+    (one: { seller: string }) => one.seller === "Has many homes",
+  );
+  expect(mine).toHaveLength(8);
+  expect(mine.find((one: { id: string }) => one.id === picks[0])).toMatchObject({ away: "listing", sponsored: false });
+  expect(mine.find((one: { id: string }) => one.id === picks[1])).toMatchObject({ away: null, propertyId: idOf(1) });
+
+  for (const { id } of mine) expect((await admin.delete(`/staff/suggested/${id}`)).status).toBe(204);
+  expect((await search()).top).toEqual([]);
+  expect((await admin.patch(`/staff/suggested/${picks[0]}`, { days: 3, reason: "Over already" })).status).toBe(409);
+  const reviewer = await make.staffMember("reviewer");
+  expect((await reviewer.get("/staff/top")).status).toBe(403);
+  expect((await reviewer.put("/staff/suggested/order", { ids: picks })).status).toBe(403);
+});
 test("support sees whose days end soon, and calls each once", async () => {
   await off();
   const seller = await t.signIn("To be called");

@@ -1,6 +1,6 @@
 // Shows a public page again without a connection for three minutes, notices while the site is closed, and one page
 // of its own when there is no connection. An older page is asked for again first, so nobody sees an old price.
-const OFFLINE = "offline-3";
+const OFFLINE = "offline-4";
 const PAGES = "pages-1";
 const STYLES = "styles-1";
 const PARTS = [

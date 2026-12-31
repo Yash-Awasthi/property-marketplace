@@ -71,7 +71,7 @@ async function factsOf(trx: Trx, ids: string[], intent: OfferIntent) {
     select r.id as property_id, p.type, above.places, above.names as place_names, r.latitude, r.longitude, r.exact_place,
       p.area_sqft, p.bedrooms, r.low, r.high, r.sellers, r.offers, r.confirmed, r.published, r.latest, p.status = 'frozen' as frozen,
       ${settled(sql`r.score`)} as order_value,
-      r.score + ${newer("r.latest", "r.published")} as order_most, p.typed_address, p.project_name, p.area_name,
+      r.score + ${newer("r.latest", "r.published")} as order_most, p.typed_address, p.project_name, p.area_name, views_of(r.id) as views,
       property_marks(p.bedrooms, p.details) || room_marks(p.id) || r.free || case when ${seenByStaff("p.id")} then '{seen}'::text[] else '{}' end as marks,
       (p.details ->> 'builtYear')::int as built_year, (p.details ->> 'readyBy')::date::text as ready_by,
       ${sql.join(ROLES.map(orderOf))},
@@ -153,6 +153,7 @@ export async function buildSearchRows(trx: Trx, ids: string[]): Promise<void> {
           orderRepresentative: eb.ref("excluded.orderRepresentative"),
           orderBroker: eb.ref("excluded.orderBroker"),
           orderBuilder: eb.ref("excluded.orderBuilder"),
+          views: eb.ref("excluded.views"),
           builtAt: eb.ref("excluded.builtAt"),
         })),
       )

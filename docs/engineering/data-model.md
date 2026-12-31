@@ -117,6 +117,7 @@ erDiagram
 | `property_identity` | staff | Official numbers and addresses by which a property is found again |
 | `property_merge` | staff | Which property was joined into which, with all that moved, so that it can be undone |
 | `property_submission` | private | The facts as each seller gave them |
+| `property_viewer` | private | A coded mark of each account that opened a property, so that an account counts once. The number is kept on `search_row` |
 | `push_subscription` | private | Browsers that may be sent notices |
 | `queue_claim` | staff | Who of the staff has a case in hand, and until when |
 | `rate_limit` | staff | Counters for limits |
@@ -144,7 +145,7 @@ erDiagram
 | `state_interest` | private | Who wants to hear when a state opens |
 | `state_rule_proposal` | staff | Opening or closing of a state that waits for a second administrator |
 | `state_rule_set` | public | The rules of a state in versions, with sources and the lawyer who reviewed them |
-| `suggested_pick` | staff | Listings that an administrator put above the results, with the reason and the last day |
+| `suggested_pick` | staff | Properties that an administrator put above the results as suggested or sponsored, with the order, the reason and the last day |
 | `system_run` | public | When each task last ran, how it ended and how far it came. Nothing about people |
 | `tax_invoice` |  | Invoices and credit notes. A row is never changed |
 | `travel_time` |  | Travel times from the map supplier for a rounded point, kept only as long as its terms allow |

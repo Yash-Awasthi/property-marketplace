@@ -16,7 +16,7 @@
 .photos {
   position: relative;
   min-height: 420px;
-  background: linear-gradient(in oklch 150deg, #f8e9e6, var(--grey-100));
+  background: linear-gradient(in oklch 150deg, var(--night-rose, #f8e9e6), var(--grey-100));
 }
 
 .photos img {
@@ -68,7 +68,7 @@
 
 .steps button:hover,
 .close:hover {
-  background: var(--white);
+  background: var(--paper);
 }
 
 .steps button:active,

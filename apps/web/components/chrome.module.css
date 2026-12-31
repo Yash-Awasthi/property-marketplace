@@ -5,7 +5,7 @@
   z-index: 40;
   padding: 12px 18px;
   border-radius: var(--round);
-  background: var(--white);
+  background: var(--paper);
   box-shadow: var(--lift-2);
 }
 
@@ -155,7 +155,7 @@
 .nav > a:hover,
 .nav > details > summary:hover,
 .nav > details[open] > summary {
-  background: rgb(125 21 56 / 9%);
+  background: rgb(var(--tone) / 9%);
 }
 
 .nav .account {
@@ -166,7 +166,7 @@
   min-width: 22px;
   padding: 0 6px;
   border-radius: 11px;
-  background: var(--brand);
+  background: var(--fill);
   color: var(--white);
   font-size: 0.8125rem;
   font-weight: 700;
@@ -198,7 +198,7 @@
   position: relative;
   isolation: isolate;
   margin-left: 8px;
-  background: var(--white);
+  background: var(--paper);
   color: var(--white);
   transition: none !important;
   box-shadow: 0 10px 22px -10px rgb(125 21 56 / 62%);
@@ -299,7 +299,7 @@
 @supports not (backdrop-filter: blur(1px)) {
   .group > div,
   .menu > div {
-    background: var(--white);
+    background: var(--paper);
   }
 }
 
@@ -320,7 +320,7 @@
 }
 
 .nav :is(.group, .step) > div a:hover {
-  background: rgb(125 21 56 / 9%);
+  background: rgb(var(--tone) / 9%);
 }
 
 .menu {
@@ -334,7 +334,7 @@
   overflow-y: auto;
   overscroll-behavior: contain;
   /* Firefox does not blur what is under a box that scrolls, so nothing shines through. */
-  background: rgb(255 252 251);
+  background: rgb(var(--veil));
 }
 
 /* Room for the bar beside the signs. */
@@ -408,9 +408,9 @@
     display: grid;
     grid-template-columns: repeat(5, minmax(0, 1fr));
     padding: 0 4px env(safe-area-inset-bottom);
-    background: rgb(255 252 251 / 88%);
+    background: var(--night-bar, rgb(var(--veil) / 88%));
     box-shadow:
-      0 -1px 0 rgb(90 13 39 / 8%),
+      0 -1px 0 rgb(var(--edge) / 8%),
       0 -14px 30px -18px rgb(69 16 34 / 30%);
     backdrop-filter: var(--blur);
   }
@@ -452,7 +452,7 @@
 }
 
 .footer {
-  background: linear-gradient(in oklch 180deg, var(--grey-50), #f5e9ec);
+  background: linear-gradient(in oklch 180deg, var(--grey-50), var(--night-rose, #f5e9ec));
 }
 
 .inside {

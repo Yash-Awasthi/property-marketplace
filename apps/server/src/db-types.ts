@@ -1353,6 +1353,11 @@ export interface PropertySubmission {
   usedAt: Timestamp | null;
 }
 
+export interface PropertyViewer {
+  propertyId: string;
+  viewer: Buffer;
+}
+
 export interface PushSubscription {
   accountId: string;
   createdAt: Generated<Timestamp>;
@@ -1575,6 +1580,7 @@ export interface SearchRow {
   spot: Generated<Point>;
   square: Generated<number>;
   type: PropertyType;
+  views: Generated<number>;
   words: string[];
 }
 
@@ -1718,7 +1724,9 @@ export interface SuggestedPick {
   offerId: string;
   pickedAt: Generated<Timestamp>;
   pickedBy: string;
+  position: Generated<number>;
   reason: string;
+  sponsored: Generated<boolean>;
 }
 
 export interface SystemRun {
@@ -1905,6 +1913,7 @@ export interface DB {
   propertyIdentity: PropertyIdentity;
   propertyMerge: PropertyMerge;
   propertySubmission: PropertySubmission;
+  propertyViewer: PropertyViewer;
   pushSubscription: PushSubscription;
   queueClaim: QueueClaim;
   rateLimit: RateLimit;

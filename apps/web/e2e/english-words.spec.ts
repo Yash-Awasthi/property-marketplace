@@ -1,6 +1,6 @@
-import { type Browser, expect, type Page, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 import { englishWords } from "../lib/format";
-import { close, codeIn, contact, daysAhead, go, newPerson, PEOPLE, seller, write } from "./people";
+import { close, contact, daysAhead, go, newPerson, PEOPLE, seller, signInState, write } from "./people";
 import { runStack } from "./stack";
 
 /**
@@ -99,6 +99,7 @@ const STAFF = [
   "/orders",
   "/joined",
   "/people",
+  "/top",
   "/professionals",
   "/rules",
   "/places",
@@ -145,20 +146,6 @@ async function english(page: Page, path: string): Promise<string[]> {
   return [...found].map((text) => `${path}: ${text}`);
 }
 
-async function staffSignIn(browser: Browser, number: string) {
-  const context = await browser.newContext({ baseURL: process.env.E2E_URL });
-  const page = await context.newPage();
-  await go(page, "/en/sign-in?next=/en/account");
-  await page.getByLabel(/mobile/i).fill(number);
-  await page.getByRole("button", { name: /code/i }).click();
-  await expect(page.getByLabel(/code/i)).toBeVisible();
-  await page.getByLabel(/code/i).fill(await codeIn(page, number));
-  await page.waitForURL((url) => url.pathname === "/en/account");
-  const state = await context.storageState();
-  await context.close();
-  return state;
-}
-
 let stop: () => Promise<void>;
 let shared: (string | undefined)[];
 
@@ -179,8 +166,8 @@ test.afterAll(async () => {
 
 test("no Hindi page shows English words", async ({ browser }) => {
   test.setTimeout(900_000);
-  const reviewer = await staffSignIn(browser, PEOPLE.reviewer);
-  const admin = await staffSignIn(browser, PEOPLE.admin);
+  const reviewer = await signInState(browser, PEOPLE.reviewer);
+  const admin = await signInState(browser, PEOPLE.admin);
   const faults: string[] = [];
 
   // Something to show on every page: a public house, a chat, a visit, a saved page and a report.

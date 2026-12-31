@@ -10,7 +10,7 @@ import ui from "./ui.module.css";
 /** A house drawn as its own floor plan. */
 export const Logo = () => (
   <svg viewBox="0 0 32 32" width="34" height="34" aria-hidden="true">
-    <rect width="32" height="32" rx="9" fill="var(--brand)" />
+    <rect width="32" height="32" rx="9" fill="var(--fill)" />
     <path d="M7.5 14.5 16 7.5l8.5 7V24.5h-17Z" fill="none" stroke="#fff" strokeWidth="2.2" strokeLinejoin="round" />
     <path
       d="M16 24.5V20M16 16v-1.5M16 16h8.5"

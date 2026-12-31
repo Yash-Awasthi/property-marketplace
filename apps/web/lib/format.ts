@@ -1,3 +1,4 @@
+import { pick } from "./pick";
 import { type Language, LOCALE } from "./site";
 
 const ZONE = "Asia/Kolkata";
@@ -62,6 +63,10 @@ export const dayTime = (value: string | Date, lang: Language) =>
 export const fieldTime = (value: Date) => new Date(value.getTime() + 330 * 60_000).toISOString().slice(0, 16);
 /** The moment that was typed into such a field. */
 export const typedTime = (text: string) => new Date(`${text}+05:30`).toISOString();
+
+/** How many accounts opened a property. */
+export const viewed = (count: number, lang: Language) =>
+  pick(lang)(`${count} ${count === 1 ? "view" : "views"}`, `${count} ${count === 1 ? "व्यक्ति" : "लोगों"} ने देखा`);
 
 export function distance(metres: number, lang: Language): string {
   if (metres < 950) return `${Math.round(metres / 10) * 10} ${lang === "hi" ? "मी." : "m"}`;

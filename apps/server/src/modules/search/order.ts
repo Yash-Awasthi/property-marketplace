@@ -21,8 +21,8 @@ export const FULL = { checks: 4, facts: 6, photos: 5, freshDays: settings.reconf
 
 /** The sorts a person can choose instead, and how the policy names them. */
 export const OTHER_SORTS = {
-  policy: "You can also sort by price, area or date.",
-  sorts: ["price_low", "price_high", "area_low", "area_high", "newest"],
+  policy: "You can also sort by price, area, date or views.",
+  sorts: ["price_low", "price_high", "area_low", "area_high", "newest", "views"],
 } as const;
 
 /** The order of the sellers of one property, as `sellersOf` gives it. */

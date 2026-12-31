@@ -1,4 +1,4 @@
-import { askedPrice, day, money, sizeOf } from "@/lib/format";
+import { askedPrice, day, money, sizeOf, viewed } from "@/lib/format";
 import { homeName, propertyPath } from "@/lib/paths";
 import { pick } from "@/lib/pick";
 import type { Language } from "@/lib/site";
@@ -19,6 +19,7 @@ interface Props {
   sellers: number;
   confirmed: string | null;
   frozen?: boolean;
+  views?: number;
   photo: Variant[] | null;
   /** One list of variants per photo. The first is shown. */
   photos?: Variant[][];
@@ -43,6 +44,7 @@ export const cardOf = (lang: Language, item: Card & { district?: string }, rent:
   sellers: item.sellers,
   confirmed: item.confirmed,
   frozen: item.frozen,
+  views: item.views,
   photo: item.photo,
   photos: item.photos,
   photoCount: item.photoCount,
@@ -140,6 +142,12 @@ export function PropertyCard(props: Props) {
                   `Confirmed available ${day(props.confirmed, lang)}`,
                   `उपलब्धता की पुष्टि ${day(props.confirmed, lang)}`,
                 )}
+              </span>
+            )}
+            {!!props.views && (
+              <span>
+                <Icon name="eye" />
+                {viewed(props.views, lang)}
               </span>
             )}
           </div>

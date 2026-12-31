@@ -10,7 +10,7 @@
   height: 400px;
   overflow: hidden;
   border-radius: var(--round-l);
-  background: linear-gradient(in oklch 160deg, #f6ece8, #ece6e4);
+  background: linear-gradient(in oklch 160deg, var(--night-rose, #f6ece8), var(--night-warm, #ece6e4));
   box-shadow: var(--lift-1);
 }
 
@@ -77,8 +77,8 @@
   height: 24px;
   transform: translate(-50%, -50%);
   background:
-    linear-gradient(var(--brand-deep) 0 0) center / 100% 2px no-repeat,
-    linear-gradient(var(--brand-deep) 0 0) center / 2px 100% no-repeat;
+    linear-gradient(var(--fill-deep) 0 0) center / 100% 2px no-repeat,
+    linear-gradient(var(--fill-deep) 0 0) center / 2px 100% no-repeat;
   pointer-events: none;
 }
 
@@ -128,7 +128,7 @@
 }
 
 .large:hover {
-  background: var(--white);
+  background: var(--paper);
 }
 
 .large :global(.icon) {
@@ -164,7 +164,7 @@
   width: 18px;
   height: 18px;
   border-radius: 50%;
-  background: linear-gradient(160deg, var(--brand-bright), var(--brand-deep));
+  background: linear-gradient(160deg, var(--fill-bright), var(--fill-deep));
   box-shadow: 0 3px 8px -1px rgb(90 13 39 / 50%);
   content: "";
   transition: scale var(--mid) var(--out);
@@ -189,8 +189,8 @@
 
 .ways {
   background:
-    radial-gradient(circle, rgb(255 255 255 / 92%) 24%, transparent 25%),
-    radial-gradient(circle, rgb(252 238 236 / 94%), rgb(246 219 226 / 92%));
+    radial-gradient(circle, rgb(var(--night-veil, 255 255 255) / 92%) 24%, transparent 25%),
+    radial-gradient(circle, rgb(var(--night-veil, 252 238 236) / 94%), rgb(var(--night-veil, 246 219 226) / 92%));
 }
 
 /* One drawing, turned to each side. */
@@ -221,11 +221,11 @@
 }
 
 .keys .ways button:hover {
-  background: rgb(255 255 255 / 72%);
+  background: rgb(var(--night-veil, 255 255 255) / 72%);
 }
 
 .keys .ways button:active {
-  background: linear-gradient(160deg, var(--brand-bright), var(--brand-deep));
+  background: linear-gradient(160deg, var(--fill-bright), var(--fill-deep));
   color: var(--white);
 }
 
@@ -272,6 +272,19 @@
 
 .map :global(.maplibregl-ctrl-attrib) {
   font-size: 0.8125rem;
+}
+
+:global([data-theme="black"]) .map :global(.maplibregl-ctrl-attrib) {
+  background-color: rgb(0 0 0 / 72%);
+  color: var(--grey-600);
+}
+
+:global([data-theme="black"]) .map :global(.maplibregl-ctrl-attrib a) {
+  color: inherit;
+}
+
+:global([data-theme="black"]) .map :global(.maplibregl-ctrl-attrib-button) {
+  filter: invert(1);
 }
 
 /* On a small map the pad would cover the corners that are being dragged. */
@@ -326,7 +339,7 @@
   padding: 4px 12px;
   border: 2px solid var(--white);
   border-radius: 17px;
-  background: var(--brand);
+  background: var(--fill);
   color: var(--white);
   font:
     650 0.9375rem / 1.2 "Site Sans",
@@ -342,7 +355,7 @@
 
 button.marker {
   border-color: rgb(255 255 255 / 80%);
-  background: var(--brand-deep);
+  background: var(--fill-deep);
   cursor: pointer;
 }
 
@@ -350,9 +363,9 @@ button.marker {
 .marker[data-lit] {
   z-index: 2;
   border: 3px solid var(--brand);
-  background: var(--white);
+  background: var(--paper);
   box-shadow:
-    0 0 0 5px rgb(125 21 56 / 22%),
+    0 0 0 5px rgb(var(--tone) / 22%),
     0 10px 22px -6px rgb(90 13 39 / 70%);
   color: var(--brand-deep);
   font-size: 1.0625rem;
@@ -364,6 +377,6 @@ a.marker:focus-visible,
 button.marker:hover,
 button.marker:focus-visible {
   z-index: 1;
-  background: var(--brand-bright);
+  background: var(--fill-bright);
   scale: 1.12;
 }
