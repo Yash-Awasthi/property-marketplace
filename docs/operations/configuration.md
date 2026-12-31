@@ -35,7 +35,7 @@ Run each as `pnpm --filter server <command>`.
 
 Ordinary OpenStreetMap tiles do not show India's border as the government does. [A guide from a map vendor](https://maps.guru/blog/india-map-boundary-compliance) says a wrong border can be an offence under the Criminal Law (Amendment) Act 1961. So our own map leaves out the borders and the names of regions that OpenStreetMap has, and draws the lines of India and its states from the outlines of the Survey of India. It is off on the public site until the lawyer has confirmed pictures of the border at each zoom level. Until then the pages show lists only.
 
-In development, pages show our own map when it lies in `.data/map`, and otherwise a plain grid. It is too large for the repository, so get it once:
+On your own computer, pages show our own map when it lies in `.data/map`, and otherwise a plain grid. With both files there, India is shown. The map is too large for the repository. `pnpm demo` gets Chhattisgarh by itself. For `pnpm dev`, or for all of India, get it once:
 
 ```sh
 pnpm map          # Chhattisgarh, about 230 MB
@@ -53,6 +53,19 @@ Letters and signs from [basemaps-assets](https://github.com/protomaps/basemaps-a
 | `sub.geojson` | [Outlines of tehsils](https://bharatlas.com/view/lgd_subdistricts), CC0 |
 | `states.geojson` | [Outlines of states by the Survey of India](https://bharatlas.com/view/soi_states) |
 | `geonames/IN.txt` | [GeoNames](https://download.geonames.org/export/dump/), CC BY 4.0, for tehsils younger than the outlines |
+
+The published outlines of tehsils are of December 2023, older than the official list. So a second step joins the villages that the list gives to a tehsil now, and adds the outlines of districts and states. Ground without a village goes to the nearest tehsil that was cut from the same older one, so in towns and forests such an edge is approximate, and the page says so. A tehsil with too few village shapes, or in separate pieces, gets no edge of its own and shows that of its district. Run it in `apps/web`, always after the first step:
+
+```sh
+7z x -so LGD_Villages.geojsonl.7z | node tools/area-outlines.mjs <sources>
+```
+
+| File | From |
+| --- | --- |
+| `LGD_Villages.geojsonl.7z` | [Outlines of villages](https://github.com/ramSeraph/indian_admin_boundaries/releases/tag/villages), CC0 |
+| `subdistricts.csv`, `villages.csv` | The [official lists](https://github.com/ramSeraph/opendata/releases/tag/lgd-latest) of the same day |
+| `tehsils.geojsonl` | `LGD_Subdistricts.geojsonl` from the [older outlines](https://github.com/ramSeraph/indian_admin_boundaries/releases/tag/subdistricts), CC0 |
+| `states.geojsonl` | `SOI_States.geojsonl` from the [outlines of states](https://github.com/ramSeraph/indian_admin_boundaries/releases/tag/states) |
 
 ## Switches
 

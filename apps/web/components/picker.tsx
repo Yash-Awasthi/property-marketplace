@@ -21,6 +21,7 @@ export function Picker({
   choices,
   find,
   none,
+  again,
   onChange,
 }: {
   label: string;
@@ -30,6 +31,8 @@ export function Picker({
   find: string;
   /** What is said when nothing matches. */
   none: string;
+  /** Whether the item that is chosen already counts as a choice too. */
+  again?: boolean;
   onChange: (value: string) => void;
 }) {
   const id = useId();
@@ -59,7 +62,7 @@ export function Picker({
   const choose = (choice: Choice | undefined) => {
     if (!choice) return;
     close(true);
-    if (choice.value !== value) onChange(choice.value);
+    if (again || choice.value !== value) onChange(choice.value);
   };
 
   useEffect(() => {

@@ -13,6 +13,8 @@ interface Named {
 }
 interface Area extends Named {
   box: Bounds;
+  /** Its outline is made from its villages, because none is published yet. */
+  joined?: boolean;
 }
 interface District extends Named {
   areas: Area[];
@@ -24,7 +26,7 @@ interface State extends Named {
 export interface Picked {
   name: string;
   box: Bounds;
-  /** The outline of a tehsil. Some new ones have none yet. */
+  /** Its outline. Groups of islands have none. */
   ring?: Spot[];
 }
 
@@ -33,6 +35,10 @@ const get = async <T,>(file: string) => {
   if (!reply.ok) throw new Error(`Areas: ${reply.status}`);
   return (await reply.json()) as T;
 };
+/** By district and tehsil. An empty tehsil is the whole district, and an empty district the state. */
+type Rings = Record<string, Record<string, Spot[]> | undefined>;
+/** Without the outlines the map still moves. */
+const outlines = (state: string) => get<Rings>(`outlines/${state}`).catch((): Rings => ({}));
 const holds = ([west, south, east, north]: Bounds, [lng, lat]: Spot) =>
   lng >= west && lng <= east && lat >= south && lat <= north;
 const around = (areas: Area[]): Bounds => [
@@ -60,11 +66,13 @@ export function MapArea({
   const [district, setDistrict] = useState("");
   const [area, setArea] = useState("");
   const [failed, setFailed] = useState(false);
+  const [edge, setEdge] = useState<"joined" | "unknown">();
   /** Only the answer to the last choice counts. */
   const turn = useRef(0);
   const said = (item: Named) => (lang === "hi" && item.hi) || item.name;
   const tried = (work: () => Promise<void>) => {
     setFailed(false);
+    setEdge(undefined);
     work().catch(() => setFailed(true));
   };
 
@@ -102,15 +110,19 @@ export function MapArea({
     setArea("");
     setDistricts([]);
     onArea({ name: said(next), box: next.box });
-    const inside = await get<District[]>(file);
-    if (now === turn.current) setDistricts(inside);
+    const [inside, rings] = await Promise.all([get<District[]>(file), outlines(file)]);
+    if (now !== turn.current) return;
+    setDistricts(inside);
+    onArea({ name: said(next), box: next.box, ring: rings[""]?.[""] });
   };
-  const chooseDistrict = (name: string) => {
-    turn.current++;
+  const chooseDistrict = async (name: string) => {
+    const now = ++turn.current;
     setDistrict(name);
     setArea("");
     const next = districts.find((item) => item.name === name);
-    if (next) onArea({ name: said(next), box: around(next.areas) });
+    if (!next) return;
+    const rings = await outlines(state);
+    if (now === turn.current) onArea({ name: said(next), box: around(next.areas), ring: rings[name]?.[""] });
   };
   const chooseArea = async (name: string) => {
     if (!chosen) return;
@@ -118,8 +130,12 @@ export function MapArea({
     if (!next) return chooseDistrict(district);
     const now = ++turn.current;
     setArea(name);
-    const rings = await get<Record<string, Record<string, Spot[]>>>(`outlines/${state}`).catch(() => null);
-    if (now === turn.current) onArea({ name: said(next), box: next.box, ring: rings?.[district]?.[name] });
+    const { [district]: rings } = await outlines(state);
+    if (now !== turn.current) return;
+    const ring = rings?.[name];
+    setEdge(ring ? (next.joined ? "joined" : undefined) : "unknown");
+    if (ring) onArea({ name: said(next), box: next.box, ring });
+    else onArea({ name: said(chosen), box: around(chosen.areas), ring: rings?.[""] });
   };
 
   const asChoice = (item: Named, value: string): Choice => ({
@@ -139,6 +155,8 @@ export function MapArea({
           choices={states.map((item) => asChoice(item, item.file))}
           find={t("Find a state", "राज्य खोजें")}
           none={none}
+          // The state is filled in at the start, and people move the map away from what they chose.
+          again
           onChange={(file) => tried(() => chooseState(file))}
         />
         <Picker
@@ -147,7 +165,8 @@ export function MapArea({
           choices={districts.map((item) => asChoice(item, item.name))}
           find={t("Find a district", "ज़िला खोजें")}
           none={none}
-          onChange={chooseDistrict}
+          again
+          onChange={(name) => tried(() => chooseDistrict(name))}
         />
         <Picker
           label={t("Tehsil", "तहसील")}
@@ -158,8 +177,22 @@ export function MapArea({
           ]}
           find={t("Find a tehsil", "तहसील खोजें")}
           none={none}
+          again
           onChange={(name) => tried(async () => chooseArea(name))}
         />
+        {edge && (
+          <p role="status">
+            {edge === "joined"
+              ? t(
+                  "This edge is joined from the tehsil's villages. In towns and forests it is approximate.",
+                  "यह सीमा तहसील के गाँवों को जोड़कर बनी है। शहरों और जंगलों में यह अनुमानित है।",
+                )
+              : t(
+                  "The edge of this tehsil is not known yet, so the edge of its district is shown.",
+                  "इस तहसील की सीमा अभी मालूम नहीं है, इसलिए इसके ज़िले की सीमा दिखाई गई है।",
+                )}
+          </p>
+        )}
         {failed && (
           <p role="alert">
             {t("The list of areas could not be loaded. Try again.", "इलाकों की सूची लोड नहीं हो सकी। फिर कोशिश करें।")}
