@@ -228,7 +228,7 @@ React is about 65 of that and loads only where something needs it.
 - The website program has no database password, storage keys or supplier secrets. React stays at 19.3.1 or later, because earlier server packages have a critical flaw.
 - Critical security updates are applied within 48 hours, others within 14 days.
 - Install scripts are blocked but for two, both for Linux, versions are locked, and builds hold no production secrets.
-- Packages are checked for known flaws and the history for secrets by the workflow (`.github/workflows/check.yml`). It runs for each pull request and on `main`.
+- Packages are checked for known flaws and the history for secrets by the workflow (`.github/workflows/check.yml`). It runs for each pull request and on `main`, with the tests in parts side by side.
 
 ### Main threats
 

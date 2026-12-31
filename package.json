@@ -16,7 +16,8 @@
     "test": "vp test run",
     "check:borders": "node scripts/check-borders.mjs",
     "check:docs": "node scripts/check-docs.mjs",
-    "check": "pnpm lint && pnpm check:borders && pnpm check:docs && pnpm typecheck && pnpm test && pnpm build"
+    "check:quick": "pnpm lint && pnpm check:borders && pnpm check:docs && pnpm typecheck && pnpm build",
+    "check": "pnpm check:quick && pnpm test"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.12",
