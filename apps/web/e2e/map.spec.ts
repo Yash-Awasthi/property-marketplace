@@ -180,6 +180,7 @@ test.describe("the stand-in map", () => {
     await expect(page.getByText("Nothing with this name.")).toBeVisible();
     await page.getByRole("combobox", { name: "Find a district" }).fill("raipur");
     await page.keyboard.press("Enter");
+    await expect(page.getByRole("link", { name: "Search in Raipur" })).toHaveAttribute("href", /shape=/);
     await page.getByRole("button", { name: "Tehsil", exact: true }).press("ArrowDown");
     await page.getByRole("option", { name: "Arang" }).click();
     await expect(page.getByRole("link", { name: "Search in Arang" })).toHaveAttribute("href", /shape=/);
@@ -188,7 +189,42 @@ test.describe("the stand-in map", () => {
     await expect(page.getByRole("listbox")).toHaveCount(0);
     await page.getByRole("button", { name: "Tehsil: Arang" }).click();
     await page.getByRole("option", { name: "Whole district" }).click();
+    await expect(page.getByRole("link", { name: "Search in Raipur" })).toBeVisible();
+  });
+
+  test("says how sure the edge of a tehsil is, and shows a state that is too large to search", async ({ page }) => {
+    const pick = async (list: string, name: string) => {
+      await page.getByRole("button", { name: new RegExp(`^${list}`) }).click();
+      await page.getByRole("option", { name, exact: true }).click();
+    };
+    const joined = page.getByText("This edge is joined from the tehsil's villages.");
+    const unknown = page.getByText("The edge of this tehsil is not known yet");
+    await page.goto(SEARCH);
+    await page.getByRole("button", { name: "State: Chhattisgarh" }).waitFor();
+    // It is chosen already when the page opens, and shows its edge when it is chosen again.
+    await expect(page.getByRole("button", { name: "Draw an area" })).toBeVisible();
+    await pick("State", "Chhattisgarh");
+    await expect(page.getByRole("button", { name: "Change the shape" })).toBeVisible();
+    await pick("District", "Raipur");
+    await pick("Tehsil", "Kharora");
+    await expect(joined).toBeVisible();
+    await expect(page.getByRole("link", { name: "Search in Kharora" })).toHaveAttribute("href", /shape=/);
+    // The edge of Patan is published as it is.
+    await pick("District", "Durg");
+    await pick("Tehsil", "Patan");
+    await expect(page.getByRole("link", { name: "Search in Patan" })).toBeVisible();
+    await expect(joined).toBeHidden();
+    await pick("District", "Korba");
+    await pick("Tehsil", "Darri");
+    await expect(unknown).toBeVisible();
+    await expect(page.getByRole("link", { name: "Search in Korba" })).toBeVisible();
+    await pick("State", "Goa");
+    await expect(unknown).toBeHidden();
+    await expect(page.getByRole("link", { name: "Search in Goa" })).toBeVisible();
+    await pick("State", "Chhattisgarh");
     await expect(page.getByRole("link", { name: "Search this part of the map" })).toBeVisible();
+    // The outline is there, only too large to search in.
+    await expect(page.getByRole("button", { name: "Change the shape" })).toBeVisible();
   });
 
   test("places the pin of a new listing with keys", async ({ browser }) => {

@@ -6,6 +6,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { eachPoint, outline, sizeOf, thinner } from "./outlines.mjs";
 
 const [from, map] = process.argv.slice(2);
 const read = (name) => readFileSync(join(from, name), "utf8").replace(/^\uFEFF/, "");
@@ -26,10 +27,6 @@ const grow = (box, [lng, lat]) => {
   return box;
 };
 const none = () => [Infinity, Infinity, -Infinity, -Infinity];
-const eachPoint = (part, run) => {
-  if (typeof part[0] === "number") run(part);
-  else for (const inner of part) eachPoint(inner, run);
-};
 const middleOf = ([west, south, east, north]) => [(west + east) / 2, (south + north) / 2];
 const far = ([aLng, aLat], [bLng, bLat]) =>
   Math.hypot((aLng - bLng) * 111 * Math.cos((aLat * Math.PI) / 180), (aLat - bLat) * 111);
@@ -46,58 +43,6 @@ const keyOf = (name) =>
     .replace(/([bcdgjkpst])h/g, "$1")
     .replace(/(.)\1/g, "$1")
     .replace(/a$/, "");
-
-const thinner = (line, least) => {
-  const keep = new Set([0, line.length - 1]);
-  const stack = [[0, line.length - 1]];
-  while (stack.length) {
-    const [a, b] = stack.pop();
-    const [dx, dy] = [line[b][0] - line[a][0], line[b][1] - line[a][1]];
-    const long = Math.hypot(dx, dy);
-    let [most, place] = [least, 0];
-    for (let index = a + 1; index < b; index++) {
-      const [x, y] = [line[index][0] - line[a][0], line[index][1] - line[a][1]];
-      const off = long ? Math.abs(x * dy - y * dx) / long : Math.hypot(x, y);
-      if (off > most) [most, place] = [off, index];
-    }
-    if (place) {
-      keep.add(place);
-      stack.push([a, place], [place, b]);
-    }
-  }
-  return line.filter((_, index) => keep.has(index));
-};
-const sizeOf = (ring) =>
-  Math.abs(
-    ring.reduce(
-      (sum, [x, y], at) => sum + x * ring[(at + 1) % ring.length][1] - ring[(at + 1) % ring.length][0] * y,
-      0,
-    ),
-  );
-const isSimple = (ring) => {
-  const side = ([ax, ay], [bx, by], [cx, cy]) => (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
-  const at = (index) => ring[index % ring.length];
-  for (let one = 0; one < ring.length; one++) {
-    for (let two = one + 2; two < ring.length; two++) {
-      if (one === 0 && two === ring.length - 1) continue;
-      const [a, b, c, d] = [at(one), at(one + 1), at(two), at(two + 1)];
-      if (side(a, b, c) * side(a, b, d) <= 0 && side(c, d, a) * side(c, d, b) <= 0) return false;
-    }
-  }
-  return true;
-};
-/** The outline with few enough corners for a search, and none where its lines would cross. */
-const outline = (ring) => {
-  for (let least = 0.0012; least < 0.05; least *= 1.35) {
-    const half = Math.floor(ring.length / 2);
-    const thin = [...thinner(ring.slice(0, half + 1), least), ...thinner(ring.slice(half), least).slice(1, -1)].map(
-      (point) => point.map((value) => Math.round(value * 1e4) / 1e4),
-    );
-    if (thin.length < 4) return null;
-    if (thin.length <= 60 && isSimple(thin)) return thin;
-  }
-  return null;
-};
 
 const outlines = JSON.parse(read("sub.geojson")).features.filter((one) => one.geometry);
 const boxes = new Map();
