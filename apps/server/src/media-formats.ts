@@ -175,6 +175,9 @@ export function sourceOf(head: Buffer): "image/heic" | "video/mp4" | "video/quic
   return brand === "qt  " ? "video/quicktime" : "video/mp4";
 }
 
+/** Unpacking these takes code from elsewhere, which the policy of our pages does not let run. */
+const PACKED = /^(KHR_draco_mesh_compression|(EXT|KHR)_meshopt_compression|KHR_texture_basisu)$/;
+
 /** Accepts one self-contained GLB file. A model that loads other addresses could track visitors. */
 export const cleanGlb = (from: string, to: string) =>
   copyThen(from, to, async (file, size) => {
@@ -190,7 +193,11 @@ export const cleanGlb = (from: string, to: string) =>
         buffers?: { uri?: string }[];
         images?: { uri?: string }[];
         meshes?: unknown[];
+        extensionsUsed?: string[];
+        extensionsRequired?: string[];
       };
+      if ([...(model.extensionsUsed ?? []), ...(model.extensionsRequired ?? [])].some((name) => PACKED.test(name)))
+        return "model_packed";
       const outside = [...(model.buffers ?? []), ...(model.images ?? [])].some(
         (part) => part.uri && !part.uri.startsWith("data:"),
       );

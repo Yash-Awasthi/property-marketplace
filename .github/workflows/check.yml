@@ -23,34 +23,85 @@ jobs:
       - uses: ./.github/actions/setup
       - run: pnpm check:quick
 
-  # Each part has its own machine and database, and one that fails can be run again alone.
-  test:
-    name: test (${{ matrix.part }} of 4)
+  # A red test is a reason to correct the code. A change that removes, switches off or loosens one stops here,
+  # until a person gives the pull request the label "fewer-tests-agreed" and runs this job again.
+  kept:
+    name: tests kept
     runs-on: ubuntu-latest
-    timeout-minutes: 15
-    strategy:
-      fail-fast: false
-      matrix:
-        part: [1, 2, 3, 4]
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: read
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
       - uses: ./.github/actions/setup
-      - run: pnpm test --shard=${{ matrix.part }}/4
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before || 'origin/main' }}
+          HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          # The guard as it was before the change, so that no change can loosen it.
+          if git cat-file -e "$BASE:scripts/check-tests.mjs"; then git checkout "$BASE" -- scripts/check-tests.mjs; fi
+          labels=$(gh api "repos/$GITHUB_REPOSITORY/commits/$HEAD/pulls" --jq '.[].labels[].name')
+          if grep -qx fewer-tests-agreed <<< "$labels"; then agreed=--agreed; fi
+          node scripts/check-tests.mjs --base "$BASE" ${agreed:-}
 
-  browser:
-    name: browser (${{ matrix.part }} of 6)
+  # Each part has its own machine and database, and one that fails can be run again alone.
+  # scripts/part.mjs gives all parts about the same time.
+  test:
+    name: test (${{ matrix.part }} of 6)
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
         part: [1, 2, 3, 4, 5, 6]
+    env:
+      PART: ${{ matrix.part }}/6
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: ./.github/actions/setup
-      - run: pnpm --filter web exec playwright install --with-deps chromium
+      - run: >
+          pnpm test $(node scripts/part.mjs unit "$PART") --coverage
+          --reporter=default --reporter=blob --outputFile.blob=test-results/unit/${{ matrix.part }}.json
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: unit-${{ matrix.part }}
+          path: test-results/unit
+          retention-days: 1
+
+  coverage:
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: ./.github/actions/setup
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: unit-*
+          path: test-results/unit
+          merge-multiple: true
+      - run: pnpm test --mergeReports=test-results/unit --coverage
+
+  browser:
+    name: browser (${{ matrix.part }} of 8)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4, 5, 6, 7, 8]
+    env:
+      PART: ${{ matrix.part }}/8
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: ./.github/actions/setup
+      - run: pnpm --filter web exec playwright install --with-deps --only-shell chromium
       - run: pnpm build
-      - run: pnpm --filter web e2e --shard=${{ matrix.part }}/6
+      - run: pnpm --filter web e2e $(node scripts/part.mjs browser "$PART")
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: failure()
         with:
@@ -84,3 +135,16 @@ jobs:
           echo "$SHA256  $archive" | sha256sum -c -
           tar -xzf "$archive" -C "$RUNNER_TEMP" gitleaks
           "$RUNNER_TEMP/gitleaks" git --redact --verbose --no-banner .
+
+  # The one check to ask for before a merge, however many parts there are. A part that did not run counts as failed.
+  done:
+    needs: [check, kept, test, coverage, browser, safety]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<< "$NEEDS"
+          jq -e 'all(.[]; .result == "success")' <<< "$NEEDS" > /dev/null

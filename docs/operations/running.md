@@ -23,14 +23,18 @@ They hold once load and recovery tests on the real servers have shown them.
 | Rule tests | Prices, matching, state rules, deadlines, ranking | Every change |
 | Database tests | Constraints, simultaneous edits, migrations up and back on real PostgreSQL | Every change |
 | Interface tests | Every request, role, limit and error | Every change |
+| Attack tests (`apps/server/test/attack`) | Every request with another person's records, every wrong role, broken and hostile input | Every change |
 | Supplier tests | Success, delay, failure, repeat and wrong replies | Every change |
 | Browser tests | Main journeys in Hindi and English, phone and desktop | Every change |
 | Failure tests | Lost connection, closed browser, stopped server or worker | Every change for main journeys. Full set every release |
+| Break tests (`pnpm test:breaks`) | Whether the rule tests notice when a rule is broken | Every change of a rule, and weekly |
 | Speed tests | Times of the server on a filled database (`load/`) | Before each stage opens |
 | Load tests | Expected traffic, twice that for an hour, and a jump to ten times | Before launch and after major changes |
 | Security tests | Packages with known flaws, secrets in the history | Each run of the workflow. Independent test before launch and yearly |
 | Accessibility | WCAG 2.2 AA, keyboard and screen reader | Automated on every change, by hand each release |
 | Recovery | Database failover, restore and regional recovery | Restore monthly, region twice a year |
+
+`scripts/check-tests.mjs` refuses a change that removes, switches off or loosens a test. A person who agrees to it gives the pull request the label `fewer-tests-agreed`. The workflow adds up what all parts of the tests ran and fails below the floors in `vite.config.ts`. Raise a floor when the tests reach more, and never lower one. After many new tests, whole runs with the reporter `json` and `node scripts/part.mjs --record <reports>` keep the parts of the workflow equal.
 
 The crash test (`apps/server/test/crash.test.ts`) kills the API, the worker, the connections and the database while people write. Every confirmed message must exist once and in order, and every job must finish.
 

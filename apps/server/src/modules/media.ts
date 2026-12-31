@@ -1,5 +1,4 @@
 import { createHmac } from "node:crypto";
-import type { Readable } from "node:stream";
 import fastifyStatic from "@fastify/static";
 import type { FastifyInstance, FastifyReply, FastifyRequest, RouteShorthandOptions } from "fastify";
 import type { InsertObject } from "kysely";
@@ -11,7 +10,7 @@ import type { DB } from "../db-types.ts";
 import { env } from "../env.ts";
 import { AppError } from "../errors.ts";
 import { load, moved, openSealed, publicRoot, size, stores, stream, TooLarge, writePart } from "../files.ts";
-import { change, idParam, languageOf, limit, type Person, signedIn, staff } from "../http.ts";
+import { bytesOf, change, idParam, languageOf, limit, type Person, signedIn, staff } from "../http.ts";
 import { enqueue, mediaJob } from "../jobs.ts";
 import { notify } from "../notify.ts";
 import { StoreDown } from "../object-store.ts";
@@ -239,9 +238,10 @@ export function uploadRoutes(app: FastifyInstance, base: string, options: RouteS
       if (!(await keepOffset(person.id, table, id, offset, sent))) throw new AppError("UPLOAD_OFFSET");
       return { offset: sent, ...(await nextPart(id, sent, total)) };
     }
+    const part = bytesOf(request);
     let end: number;
     try {
-      end = await writePart(`incoming/${id}`, offset, request.body as Readable, upload.bytes ?? 0);
+      end = await writePart(`incoming/${id}`, offset, part, upload.bytes ?? 0);
     } catch (error) {
       if (error instanceof TooLarge) throw new AppError("FILE_REFUSED");
       request.log.error({ err: error }, "upload not written");

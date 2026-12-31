@@ -171,11 +171,14 @@ export function openCalendar(field: HTMLInputElement) {
       at = near(`${one.dataset.month}-${at.slice(8) > "28" ? "28" : at.slice(8)}`);
       months = false;
       draw();
-    } else if (one?.dataset.day) pick(one.dataset.day);
+    } else if (one?.dataset.day) {
+      // A second press on the day that is chosen says OK, as many expect. The first one drew the days anew, and a browser
+      // sends no double click to a button that has come since.
+      if (event.detail > 1 && one.dataset.day === day && whole()) return accept();
+      pick(one.dataset.day);
+    }
     stay();
   });
-  // A second press on the day that is chosen says OK, as many expect.
-  grid.addEventListener("dblclick", accept);
   grid.addEventListener("keydown", (event) => {
     const by = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }[event.key];
     if (months || !(by || /^Page|^Home$|^End$|^Enter$/.test(event.key))) return;

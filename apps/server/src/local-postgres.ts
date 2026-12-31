@@ -18,8 +18,12 @@ export async function startLocal(databaseDir: string, port: number, persistent: 
     user: "owner",
     password: "dev-only",
     persistent,
-    // With the plain C character type, spelling search ignores Hindi letters.
-    initdbFlags: ["--encoding=UTF8", `--locale=${process.platform === "win32" ? "en-US.UTF-8" : "C.UTF-8"}`],
+    // With the plain C character type, spelling search ignores Hindi letters. The months of the logs begin in UTC, as on a server.
+    initdbFlags: [
+      "--encoding=UTF8",
+      `--locale=${process.platform === "win32" ? "en-US.UTF-8" : "C.UTF-8"}`,
+      "--set=timezone=UTC",
+    ],
     // Its read helpers outlive a killed server on Windows and keep the port, so it reads by itself.
     // Tests run many copies of the programs at once.
     postgresFlags: ["-c", "io_method=sync", "-c", "max_connections=300"],

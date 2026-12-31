@@ -56,12 +56,20 @@ const isStaff = (person: Person) => person.roles.some((role) => ["reviewer", "su
 const refuse = (code: "BAD_REQUEST" | "WRONG_STEP", field: string, message: string) =>
   new AppError(code, { fields: { [field]: message }, problems: { [field]: { code: "wrong" } } });
 
+/** The question named in what the device signed. A visitor writes these words, so they can be anything. */
+function questionIn(clientDataJSON: string) {
+  try {
+    const said = JSON.parse(Buffer.from(clientDataJSON, "base64url").toString("utf8"));
+    return z.looseObject({ challenge: z.string().regex(/^[\w-]+$/) }).parse(said).challenge;
+  } catch {
+    throw new AppError("BAD_REQUEST");
+  }
+}
+
 /** Each question can be answered once. */
 const take = bySystem(takeQuestion);
 async function takeQuestion(db: Db, clientDataJSON: string): Promise<{ challenge: string; accountId: string | null }> {
-  const { challenge } = z
-    .looseObject({ challenge: z.string() })
-    .parse(JSON.parse(Buffer.from(clientDataJSON, "base64url").toString("utf8")));
+  const challenge = questionIn(clientDataJSON);
   const row = await db
     .deleteFrom("passkeyChallenge")
     .where("challenge", "=", challenge)

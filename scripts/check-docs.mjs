@@ -57,21 +57,32 @@ const EXACT = {
   "GET /documents/{id}/file": "Anyone with the link",
   "GET /documents/{id}/pages/{page}": "Anyone with the link",
   "GET /staff/queues/{name}": "Staff",
+  "POST /staff/queues/{name}/{id}/claim": "Staff",
+  "DELETE /staff/queues/{name}/{id}/claim": "Staff",
   "GET /complaints/{number}": "Anyone with its code, or signed in, also banned",
   "POST /complaints": "Anyone. About a message: signed in",
   "POST /complaints/{number}/appeal": "Anyone with its code, or signed in, also banned",
   "POST /payments/notices": "The payment company",
 };
 
-/** Whom the handler lets in, read from its first lines. */
-function whoMay(name, text) {
+/** The rule beside the handler, written there or in a constant of the file. */
+function ruleBeside(text, code) {
+  const written = /who: "(\w+)"/.exec(text)?.[1];
+  if (written) return written;
+  const constant = /^[^"`]*["`][^"`]+["`],\s*(?:\{ (config) \}|(\w+)),/.exec(text);
+  const shared = constant && new RegExp(`const ${constant[1] ?? constant[2]} = \\{[^;]*who: "(\\w+)"`).exec(code);
+  return shared?.[1];
+}
+
+/** Whom the handler lets in. */
+function whoMay(name, text, code) {
   if (EXACT[name]) return EXACT[name];
   if (name.includes(" /staff/") && !/\bstaff\(/.test(text)) return "Staff";
   const role = /\bstaff\(request(?:, ("[^)]+"))?\)/.exec(text);
-  if (role)
-    return role[1] ? role[1].replaceAll('"', "").replaceAll(/\b[a-z]/g, (letter) => letter.toUpperCase()) : "Staff";
+  // Without a role it is for administrators alone.
+  if (role) return (role[1] ?? "admin").replaceAll('"', "").replaceAll(/\b[a-z]/g, (letter) => letter.toUpperCase());
   if (name.includes(" /partner/")) return "A key of an office";
-  const rule = /who: "(\w+)"/.exec(text)?.[1] ?? RULES.get(name);
+  const rule = ruleBeside(text, code) ?? RULES.get(name);
   const fresh = /\brequireFresh\(/.test(text);
   if (rule === "anyone" || !(fresh || ALSO[rule] || /\b(signedIn|change)\(/.test(text))) return "Anyone";
   return `Signed in${ALSO[rule] ?? ""}${fresh ? ", with a fresh code" : ""}`;
@@ -84,7 +95,8 @@ function requests() {
     const code = read(base + file);
     const starts = [...code.matchAll(/\bapp\s*\.(get|post|put|patch|delete)(?:<[^>]*>)?\(\s*["`]([^"`]+)["`]/g)];
     for (const [at, start] of starts.entries()) {
-      const text = code.slice(start.index, starts[at + 1]?.index);
+      const indent = /[ ]*$/.exec(code.slice(0, start.index))[0];
+      const [text] = code.slice(start.index, starts[at + 1]?.index).split(new RegExp(`\\n${indent}\\}?\\);`));
       // Two kinds of appointment share their routes, and so do the site and the programs of an office for uploads.
       const [hole, names] = start[2].includes("{base}")
         ? [/\$\{base\}/, ["/uploads", "/partner/uploads"]]
@@ -95,7 +107,7 @@ function requests() {
         found.push({
           group: file.split("/")[0].replace(".ts", ""),
           key: `${start[1].toUpperCase()} \`${shown}\``,
-          kind: whoMay(`${start[1].toUpperCase()} ${shown}`, text),
+          kind: whoMay(`${start[1].toUpperCase()} ${shown}`, text, code),
         });
       }
     }

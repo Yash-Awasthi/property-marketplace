@@ -5,7 +5,7 @@ import { now, sql, type Trx } from "../../db.ts";
 import { AppError } from "../../errors.ts";
 import { ownFacts } from "../../facts.ts";
 import type { Person } from "../../http.ts";
-import { columnsOf, type PropertyInput } from "../../matching.ts";
+import { columnsOf, outline, type PropertyInput } from "../../matching.ts";
 import { approvalHours } from "../../measured.ts";
 import { numberKey } from "../../names.ts";
 import { sellsAs } from "../../office.ts";
@@ -251,7 +251,10 @@ export async function fullOffer(trx: Trx, person: Person, id: string) {
   const { addedBy, ...details } = offer.details as Facts;
   // While the page is not public, this seller sees their own words and not those of another.
   if (own && page.page !== "public") {
-    Object.assign(offer, columnsOf(own, offer.sellerId), { details: { ...own.details, identity: own.identity } });
+    Object.assign(offer, columnsOf(own, offer.sellerId), {
+      details: { ...own.details, area: own.area, identity: own.identity },
+      boundaryGeojson: own.boundary ? outline(own.boundary) : null,
+    });
   } else if (addedBy === offer.sellerId) Object.assign(offer, { details });
   else {
     const centre = { latitude: offer.centreLatitude, longitude: offer.centreLongitude };

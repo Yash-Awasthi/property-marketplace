@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import type { Spot } from "./map-supplier";
-import { isSimple, simpler, squareIn, squareKm } from "./ring";
+import { between, isSimple, simpler, squareIn, squareKm } from "./ring";
 
 const square: Spot[] = [
   [81, 22],
@@ -43,4 +43,63 @@ it("leaves out corners without letting the lines cross", () => {
   expect(less).toHaveLength(16);
   expect(isSimple(less)).toBe(true);
   expect(simpler(square, 16)).toEqual(square);
+});
+
+it("counts a corner on another side as crossing", () => {
+  const touches: Spot[] = [
+    [0, 0],
+    [4, 0],
+    [4, 4],
+    [2, 0],
+    [0, 4],
+  ];
+  expect(isSimple(touches)).toBe(false);
+  expect(isSimple(touches.toReversed())).toBe(false);
+  const beside = touches.with(3, [2, 1]);
+  expect(isSimple(beside)).toBe(true);
+});
+
+it("knows the size of a square kilometre here and farther north", () => {
+  const km = (lng: number, lat: number): Spot[] => {
+    const [across, up] = [1 / (111.32 * Math.cos((lat * Math.PI) / 180)), 1 / 110.57];
+    return [
+      [lng, lat],
+      [lng + across, lat],
+      [lng + across, lat + up],
+      [lng, lat + up],
+    ];
+  };
+  for (const [lng, lat] of [
+    [81.6, 21.2],
+    [77.2, 28.6],
+    [77.5, 34.1],
+  ] as const) {
+    expect(squareKm(km(lng, lat))).toBeCloseTo(1, 2);
+  }
+});
+
+it("leaves out the corner that tells least first", () => {
+  const shape: Spot[] = [
+    [0, 0],
+    [5, 0.01],
+    [10, 0],
+    [10, 10],
+    [5, 12],
+    [0, 10],
+  ];
+  expect(simpler(shape, 5)).toEqual(shape.toSpliced(1, 1));
+  expect(simpler(shape, 4)).toEqual([shape[0], shape[2], shape[3], shape[5]]);
+  expect(simpler(shape, 6)).toBe(shape);
+});
+
+it("puts the square in the middle, as high as it is wide on the ground", () => {
+  const [a, b, c] = squareIn([80, 20, 84, 22]);
+  expect(between(a!, c!)).toEqual([82, 21]);
+  const flat = Math.cos((21 * Math.PI) / 180);
+  expect((b![0] - a![0]) * flat).toBeCloseTo(2 * 0.29 * 2, 6);
+  expect(b![1] - c![1]).toBeCloseTo(2 * 0.29 * 2, 6);
+  // In a narrow view the width decides.
+  const [left, right] = squareIn([80, 20, 81, 29]);
+  expect((right![0] - left![0]) / 1).toBeCloseTo(0.58, 6);
+  expect(between([80, 20], [81, 23])).toEqual([80.5, 21.5]);
 });

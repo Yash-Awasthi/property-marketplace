@@ -152,7 +152,8 @@ export function readPlaces(kind: "locality" | "landmark", text: string): (Locali
   const [header = [], ...lines] = readCsv(text);
   const missing = COLUMNS[kind].filter((column) => !header.includes(column) && !MAY_LACK.has(column));
   if (missing.length) throw wrongFile([{ line: 1, column: missing.join(), message: "Columns are missing" }]);
-  if (!lines.length || lines.length > MOST_ROWS) {
+  const filled = lines.filter((cells) => cells.some(Boolean)).length;
+  if (!filled || lines.length > MOST_ROWS) {
     throw wrongFile([{ line: 1, column: "file", message: `A file holds 1 to ${MOST_ROWS} places` }]);
   }
   const schema = kind === "locality" ? locality : landmark;

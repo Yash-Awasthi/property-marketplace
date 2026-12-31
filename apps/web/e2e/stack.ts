@@ -53,12 +53,13 @@ export async function runStack(extra: Record<string, string> = {}, logFile = "te
   return stop;
 }
 
-async function query(text: string, values: unknown[]) {
+/** Changes the database behind the site, for what no page can bring about. */
+export async function query(text: string, values: unknown[]) {
   const { Client } = createRequire(resolve(server, "package.json"))("pg");
   const client = new Client({ connectionString: process.env.E2E_DATABASE });
   await client.connect();
   try {
-    await client.query(text, values);
+    return (await client.query(text, values)).rows;
   } finally {
     await client.end();
   }

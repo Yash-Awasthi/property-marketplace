@@ -16,7 +16,7 @@ export function PriceLine({ label, points, steps }: { label: string; points: Pri
   if (!first || !last || first === last) return null;
   const values = points.map(({ value }) => value);
   const [low, high] = [Math.min(...values), Math.max(...values)];
-  const room = (high - low) * 0.25 || high * 0.1;
+  const room = (high - low) * 0.25 || high * 0.1 || 1;
   const x = (time: number) => ((time - first.time) / (last.time - first.time || 1)) * 100;
   const y = (value: number) => 100 - ((value - low + room) / (high - low + 2 * room)) * 100;
   // An asked price holds until it changes, so it moves in steps.

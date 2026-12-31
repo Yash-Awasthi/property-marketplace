@@ -99,3 +99,45 @@ it("keeps the list on the device without an account, and forgets it when asked",
   forgetChosen();
   expect(chosen()).toEqual([]);
 });
+
+it("reads a damaged list of this device as an empty one, and never more than four", () => {
+  for (const [text, ids] of [
+    ["{", []],
+    ['"abc"', []],
+    ["null", []],
+    ['[1, "a", null, "b"]', ["a", "b"]],
+    ['["a","b","c","d","e"]', ["a", "b", "c", "d"]],
+  ] as const) {
+    kept.set("compare", text);
+    expect(chosen(), text).toEqual(ids);
+  }
+});
+
+it("goes on without a store, as in a private window", async () => {
+  const closed = () => {
+    throw new Error("no store");
+  };
+  vi.stubGlobal("localStorage", { getItem: closed, setItem: closed, removeItem: closed });
+  expect(chosen()).toEqual([]);
+  expect(await choose("a", true)).toEqual(["a"]);
+  expect(forgetChosen).not.toThrow();
+});
+
+it("keeps the list of the account when the properties of this device cannot be read", async () => {
+  api.looksSignedIn.mockReturnValue(true);
+  account = ["a", "b"];
+  kept.set("compare", '["c"]');
+  api.api.mockImplementation(async (path) => {
+    if (path.startsWith("/properties")) throw new Error("away");
+    return items(account);
+  });
+  expect(await comparing()).toEqual(["a", "b"]);
+});
+
+it("joins both lists up to four", async () => {
+  api.looksSignedIn.mockReturnValue(true);
+  account = ["a", "b", "c"];
+  kept.set("compare", '["c","d","e"]');
+  api.api.mockImplementation(async (path) => items(path.startsWith("/properties") ? ["c", "d", "e"] : account));
+  expect(await comparing()).toEqual(["a", "b", "c", "d"]);
+});

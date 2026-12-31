@@ -260,6 +260,7 @@ export function Gallery({ media, title, lang }: { media: MediaItem[]; title: str
               <button
                 type="button"
                 aria-label={t("Previous photo", "पिछली फ़ोटो")}
+                data-step="-1"
                 disabled={slide === 0}
                 onClick={() => setSlide(slide - 1)}
               >
@@ -271,6 +272,7 @@ export function Gallery({ media, title, lang }: { media: MediaItem[]; title: str
               <button
                 type="button"
                 aria-label={t("Next photo", "अगली फ़ोटो")}
+                data-step="1"
                 disabled={slide === photos.length - 1}
                 onClick={() => setSlide(slide + 1)}
               >

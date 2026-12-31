@@ -18,6 +18,8 @@ let server: Server;
 let by: ReturnType<typeof razorpay>;
 let links: Record<string, unknown>[] = [];
 let refunds: Record<string, unknown>[] = [];
+/** As if their search also gave links that only look alike. */
+let loose = false;
 let seen: { method: string; url: string; body: Record<string, unknown>; headers: Record<string, unknown> }[] = [];
 
 beforeAll(async () => {
@@ -29,6 +31,10 @@ beforeAll(async () => {
     const send = (json: unknown, status = 200) =>
       reply.writeHead(status, { "content-type": "application/json" }).end(JSON.stringify(json));
     const url = new URL(request.url!, "http://x");
+    if (url.pathname.startsWith("/given-back/")) {
+      const list = url.pathname.endsWith("/payments") ? [{ id: "pay_4", amount: 300, status: "refunded" }] : [];
+      return send({ items: list });
+    }
     if (request.headers.authorization !== `Basic ${Buffer.from("rzp_test:secret").toString("base64")}`)
       return send({}, 401);
     if (request.method === "POST" && url.pathname === "/payment_links") {
@@ -43,7 +49,9 @@ beforeAll(async () => {
       return send(made);
     }
     if (url.pathname === "/payment_links") {
-      return send({ payment_links: links.filter((one) => one.reference_id === url.searchParams.get("reference_id")) });
+      return send({
+        payment_links: links.filter((one) => loose || one.reference_id === url.searchParams.get("reference_id")),
+      });
     }
     if (url.pathname.startsWith("/payment_links/"))
       return send(links.find((one) => url.pathname.endsWith(String(one.id))));
@@ -77,6 +85,7 @@ beforeEach(() => {
   links = [];
   refunds = [];
   seen = [];
+  loose = false;
 });
 afterAll(() => {
   useCompany(null);
@@ -171,4 +180,138 @@ test("a message counts only with their signature, and one that we do not use cha
   };
   expect(read(refunded)).toMatchObject({ type: "refund.failed", reference: "rfnd_1", ourId });
   expect(read({ event: "order.paid", payload: {} })).toBe("other");
+});
+
+const wait = () => AbortSignal.timeout(20_000);
+
+test("a new page says all that we decided about it", async () => {
+  const ourId = randomUUID();
+  await ask(ourId);
+  const made = seen.at(-1)!;
+  expect(made).toMatchObject({
+    method: "POST",
+    url: "/payment_links",
+    headers: { "content-type": "application/json" },
+  });
+  expect(made.body).toMatchObject({
+    reference_id: ourId,
+    reminder_enable: false,
+    notes: { ourId },
+    callback_url: "https://site.test/en/account/payments",
+    callback_method: "get",
+  });
+  // It ends after two days.
+  expect(Math.abs(Number(made.body.expire_by) - Date.now() / 1000 - 2 * 86_400)).toBeLessThan(60);
+  expect(seen[0]!.headers).not.toHaveProperty("content-type");
+});
+
+test("a page with another amount is not given again, and one that was paid is", async () => {
+  const ourId = randomUUID();
+  await ask(ourId);
+  expect(await ask(ourId, 25_000)).toMatchObject({ reference: "plink_2" });
+  expect(links[1]).toMatchObject({ amount: 25_000, reference_id: `${ourId}-2` });
+  links[1]!.status = "paid";
+  expect(await ask(ourId, 25_000)).toMatchObject({ reference: "plink_2" });
+  expect(links).toHaveLength(2);
+});
+
+test("a page of somebody else is never taken for ours", async () => {
+  loose = true;
+  await ask(randomUUID());
+  expect(await ask(randomUUID())).toMatchObject({ reference: "plink_2" });
+});
+
+test("after nine pages that ended something is wrong, and no tenth is made", async () => {
+  const ourId = randomUUID();
+  links = Array.from({ length: 9 }, (_, i) => ({
+    id: `plink_${i + 1}`,
+    status: i < 8 ? "expired" : "cancelled",
+    amount: 19_900,
+    short_url: "https://rzp.io/i/x",
+    reference_id: i ? `${ourId}-${i + 1}` : ourId,
+  }));
+  await expect(
+    by.open({ ourId, amountPaise: 19_900, returnTo: "https://site.test", language: "en" }, wait()),
+  ).rejects.toThrow("too many links");
+  expect(await ask(ourId)).toBeNull();
+  links.pop();
+  expect(await ask(ourId)).toMatchObject({ reference: "plink_9" });
+});
+
+test("only a page that was paid in full counts as paid", async () => {
+  await ask(randomUUID());
+  const payments = [{ payment_id: "pay_9", amount: 100 }];
+  for (const [change, state] of [
+    [{ status: "partially_paid", payments }, "waiting"],
+    [{ status: "paid", payments: [] }, "waiting"],
+    [{ status: "cancelled", payments: null }, "failed"],
+  ] as const) {
+    Object.assign(links[0]!, change);
+    expect(await paymentState(by, "plink_1")).toMatchObject({ state });
+  }
+});
+
+test("a wrong key and an endless list are errors, not empty answers", async () => {
+  const wrong = razorpay({
+    id: "rzp_test",
+    secret: "old",
+    noticeSecret: "whsec",
+    url: `http://127.0.0.1:${(server.address() as AddressInfo).port}`,
+  });
+  await expect(wrong.day("2026-12-29", wait())).rejects.toThrow("razorpay 401");
+  expect(await dayList(wrong, "2026-12-29")).toBeNull();
+
+  const others = Array.from({ length: 5000 }, (_, i) => ({
+    id: `other_${i}`,
+    amount: 1,
+    status: "processed",
+    notes: null,
+  }));
+  refunds = others;
+  await expect(by.refundState(randomUUID(), wait())).rejects.toThrow("the list is too long");
+  refunds = others.slice(1);
+  expect(await by.refundState(randomUUID(), wait())).toMatchObject({ state: "sent", reference: null });
+});
+
+test("a payment that was given back stays in the list of its day", async () => {
+  const list = await razorpay({
+    id: "rzp_test",
+    secret: "secret",
+    noticeSecret: "whsec",
+    url: `http://127.0.0.1:${(server.address() as AddressInfo).port}/given-back`,
+  }).day("2026-12-29", wait());
+  expect(list).toEqual([{ kind: "payment", reference: "pay_4", amountPaise: 300, state: "paid" }]);
+});
+
+test("a signed message about something made by hand on their website changes nothing", () => {
+  const read = (body: object) => {
+    const raw = Buffer.from(JSON.stringify(body));
+    const signature = createHmac("sha256", "whsec").update(raw).digest("hex");
+    return by.notice(raw, { "x-razorpay-signature": signature, "x-razorpay-event-id": "event-2" });
+  };
+  const ourId = randomUUID();
+  const refund = (notes: unknown) => ({ refund: { entity: { id: "rfnd_1", amount: 5, notes } } });
+  expect(read({ event: "refund.processed", payload: refund({ ourId }) })).toEqual({
+    id: "event-2",
+    type: "refund.completed",
+    reference: "rfnd_1",
+    ourId,
+    amountPaise: 5,
+  });
+  for (const body of [
+    { event: "payment_link.paid", payload: {} },
+    { event: "payment_link.paid", payload: { payment_link: {}, payment: {} } },
+    { event: "payment_link.paid", payload: { payment_link: { entity: { reference_id: "Fair stall 4" } } } },
+    { event: "payment_link.paid" },
+    { event: "refund.processed", payload: {} },
+    { event: "refund.processed", payload: refund(null) },
+    { event: "refund.failed", payload: refund([]) },
+    { event: "refund.failed", payload: refund({ ourId: "Fair" }) },
+    { event: "refund.created", payload: refund({ ourId }) },
+  ]) {
+    expect(read(body), JSON.stringify(body)).toBeUndefined();
+  }
+  // Without a signature, or with one that is no such text, it is from nobody.
+  expect(by.notice(Buffer.from("{}"), {})).toBeNull();
+  expect(by.notice(Buffer.from("{}"), { "x-razorpay-signature": "zz" })).toBeNull();
 });

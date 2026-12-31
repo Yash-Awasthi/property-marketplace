@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { mkdir, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { Readable } from "node:stream";
 import cookie from "@fastify/cookie";
 import websocket from "@fastify/websocket";
 import Fastify, { type FastifyInstance, type FastifyRequest, type FastifyServerOptions } from "fastify";
@@ -20,6 +21,7 @@ import { FROM_COPY, OWN_CHANGE } from "./read-copy.ts";
 import { type AccountState, refusal, ruleFor, stateOf } from "./restriction.ts";
 import { recordSecurity } from "./security.ts";
 import { settings } from "./settings.ts";
+import { keepable } from "./unkept-text.ts";
 
 export { limit } from "./limits.ts";
 
@@ -50,6 +52,9 @@ declare module "fastify" {
 
 export const SESSION_COOKIE = env.NODE_ENV === "production" ? "__Host-session" : "session";
 const CHANGES = new Set(["POST", "PUT", "PATCH", "DELETE"]);
+
+/** Its rule names the accounts that may appeal. A visitor with the code of the report may too. */
+const WITH_CODE = "/v1/complaints/:number/appeal";
 
 /** Nothing here depends on who asks, so nobody is looked up. */
 const QUIET = /^\/(health\/|metrics$|v1\/files\/)/;
@@ -109,12 +114,20 @@ export function buildHttp(db: Db): FastifyInstance {
     if (QUIET.test(url)) return;
     const person = await findPerson(db, request.cookies[SESSION_COOKIE]);
     actFor(person?.id);
-    const refused = person && refusal(person.state, ruleFor(request.method, url, config.who));
+    const rule = ruleFor(request.method, url, config.who);
+    const refused = person && refusal(person.state, rule);
     if (refused === "APPEAL_ONLY" && !CHANGES.has(request.method)) request.appealOnly = true;
     else if (refused) throw new AppError(refused, { extra: { state: person.state } });
     else request.person = person;
     await limitReads(db, request);
+    // Each handler asks again and more exactly. This closes one that forgets, and comes before any field is looked at.
+    const forStaff = url.startsWith("/v1/staff/");
+    if (forStaff || (url && CHANGES.has(request.method) && rule !== "anyone" && url !== WITH_CODE)) signedIn(request);
+    if (forStaff && request.person?.roles.every((role) => role === "member")) throw new AppError("NOT_ALLOWED");
     if (FROM_COPY.has(url) && !request.cookies[OWN_CHANGE]) readFromCopy();
+  });
+  app.addHook("preValidation", async ({ body, query, params }) => {
+    for (const part of [body, query, params]) keepable(part);
   });
   app.addHook("onSend", async (request, reply) => {
     if (!env.READ_DATABASE_URL || !CHANGES.has(request.method) || reply.statusCode >= 400) return;
@@ -272,6 +285,12 @@ async function personOf(db: Db, token: string | undefined): Promise<Person | nul
 export function signedIn(request: FastifyRequest): Person {
   if (!request.person) throw new AppError(request.appealOnly ? "APPEAL_ONLY" : "SIGN_IN");
   return request.person;
+}
+
+/** The bytes of a file as they arrive. Fields arrive as a ready object, which is no file. */
+export function bytesOf(request: FastifyRequest): Readable {
+  if (!(request.body instanceof Readable)) throw new AppError("FILE_REFUSED");
+  return request.body;
 }
 
 /** For changes that a thief with an open session must not make. */

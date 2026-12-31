@@ -67,15 +67,15 @@ Personal data is stored in India. SMS, email, identity, video and call suppliers
 
 ## Before launch
 
-- [ ] Every request in the API is tested against every role, including another person's records.
-- [ ] Sign-in, code limits, session ending and staff passkeys are tested.
-- [ ] Uploads are tested with harmful, huge, renamed and damaged files.
-- [ ] Text from users is shown safely in both languages, chat, email and staff screens.
+- [x] Every request in the API is tested against every role, including another person's records (`apps/server/test/attack`).
+- [x] Sign-in, code limits, session ending and staff passkeys are tested (`apps/server/test/identity`).
+- [x] Uploads are tested with harmful, huge, renamed and damaged files (`apps/server/test/media`).
+- [x] Text from users is shown safely in both languages, chat and staff screens (`apps/web/e2e/hostile-text.spec.ts`). Emails are plain text.
 - [ ] No secrets, phone numbers, messages or documents appear in logs or page code.
 - [ ] Website program is confirmed to have no route to the database or private files.
 - [ ] Dependencies have no known critical or high flaw without a written decision.
 - [ ] Backup restore and key rotation are practised.
-- [ ] Payment notices with a wrong signature, repeated or out of order are refused or handled safely.
+- [x] Payment notices with a wrong signature, repeated or out of order are refused or handled safely (`apps/server/test/commerce`, `payment-razorpay.test.ts`).
 - [ ] An independent tester has checked the system, and serious findings are fixed and retested.
 
 Grievance officer, privacy contact, security contact, incident lead and a deputy for each. One person can hold more than one role while the team is small, but reviews and high-impact actions still need two people.

@@ -14,15 +14,21 @@
     "typecheck": "pnpm -r typecheck",
     "lint": "vp lint && biome check .",
     "test": "vp test run",
+    "test:breaks": "stryker run",
     "check:borders": "node scripts/check-borders.mjs",
     "check:docs": "node scripts/check-docs.mjs",
+    "check:tests": "node scripts/check-tests.mjs",
     "check:quick": "pnpm lint && pnpm check:borders && pnpm check:docs && pnpm typecheck && pnpm build",
     "check": "pnpm check:quick && pnpm test"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.12",
+    "@stryker-mutator/core": "10.3.0",
+    "@stryker-mutator/vitest-runner": "10.3.0",
     "@types/autocannon": "^7.12.7",
+    "@vitest/coverage-v8": "5.1.2",
     "autocannon": "^9.0.0",
+    "fast-check": "5.0.1",
     "vite-plus": "1.12.0",
     "vitest": "5.1.2"
   }
