@@ -16,10 +16,12 @@
 .header {
   position: relative;
   z-index: 20;
-  display: flex;
-  flex-wrap: wrap;
+  /* Name and menu share one line at every width. Only a notice stands below them. */
+  display: grid;
+  grid-template-columns: auto auto 1fr;
   align-items: center;
   gap: 4px 20px;
+  container: header / inline-size;
   width: 100%;
   max-width: calc(var(--width) + 2 * var(--gutter));
   margin: 0 auto;
@@ -106,7 +108,9 @@
 
 .nav {
   display: flex;
+  grid-column: 3;
   align-items: center;
+  justify-self: end;
   gap: 2px;
 }
 
@@ -125,6 +129,20 @@
   cursor: pointer;
   list-style: none;
   transition: background-color var(--fast) linear;
+}
+
+/* Adverts at the sides make the page narrower, and an account makes the menu longer. */
+@container header (max-width: 1240px) {
+  .nav {
+    gap: 0;
+  }
+
+  .nav a,
+  .nav summary {
+    gap: 5px;
+    padding: 0 10px;
+    font-size: 0.9688rem;
+  }
 }
 
 /* One Hindi word on an English page is not worth downloading the Hindi font. */
@@ -164,8 +182,8 @@
 
 .mark {
   display: flex;
-  flex: 1 1 100%;
   flex-wrap: wrap;
+  grid-column: 1 / -1;
   gap: 4px 12px;
   padding: 12px 18px;
   border-radius: var(--round);
@@ -317,7 +335,13 @@
   max-height: 76svh;
   overflow-y: auto;
   overscroll-behavior: contain;
-  background: rgb(255 252 251 / 94%);
+  /* Firefox does not blur what is under a box that scrolls, so nothing shines through. */
+  background: rgb(255 252 251);
+}
+
+/* Room for the bar beside the signs. */
+.nav .menu > div {
+  padding-right: 24px;
 }
 
 .step > summary {

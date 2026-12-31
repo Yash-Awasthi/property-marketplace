@@ -1,4 +1,4 @@
-import { icon, make, nameOf, openLayer, put, say, stand } from "./layer";
+import { icon, make, makeRoom, nameOf, openLayer, put, say, stand } from "./layer";
 
 /** From this many choices on, typing is faster than looking. */
 const LONG = 12;
@@ -26,6 +26,7 @@ function marker(list: HTMLElement, holder: () => HTMLElement) {
   const step = (key: string) => {
     const all = rows();
     const now = at ? all.indexOf(at) : -1;
+    const beside = Number(list.dataset.rows ?? 0);
     const to: Record<string, number> = {
       ArrowDown: now + 1 >= all.length ? 0 : now + 1,
       ArrowUp: now <= 0 ? all.length - 1 : now - 1,
@@ -33,6 +34,10 @@ function marker(list: HTMLElement, holder: () => HTMLElement) {
       PageUp: Math.max(0, now - 7),
       Home: 0,
       End: all.length - 1,
+      ...(beside && {
+        ArrowRight: Math.min(all.length - 1, now < beside ? now + beside : now),
+        ArrowLeft: now >= beside ? now - beside : now,
+      }),
     };
     if (!(key in to)) return false;
     mark(all[to[key]!]);
@@ -146,7 +151,10 @@ export function suggestFor(field: HTMLInputElement) {
     list.ariaLabel = null;
     mark(undefined);
   };
-  const place = () => shown() && stand(panel, field, 220);
+  const place = (event?: Event) => {
+    const own = event?.target instanceof Node && panel.contains(event.target);
+    if (shown() && !own) stand(panel, field, 220);
+  };
   const fill = () => {
     const sought = field.value.trim().toLowerCase();
     const fits = [...source.options]
@@ -161,11 +169,13 @@ export function suggestFor(field: HTMLInputElement) {
       }),
     );
     if (!fits.length) return hide();
-    if (!shown()) panel.showPopover();
+    const first = !shown();
+    if (first) panel.showPopover();
     field.ariaExpanded = "true";
     list.ariaLabel = nameOf(field);
     mark(undefined);
-    place();
+    const height = stand(panel, field, 220);
+    if (first) makeRoom(field, height);
   };
   const take = (item: HTMLElement) => {
     put(field, item.dataset.value!);

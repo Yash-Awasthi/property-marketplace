@@ -561,7 +561,6 @@ section > .results {
   overflow-y: auto;
   overscroll-behavior: contain;
   background: var(--grey-50);
-  scrollbar-width: thin;
 }
 
 .split[data-large] .results {

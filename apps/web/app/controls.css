@@ -415,7 +415,20 @@ select[data-open],
   overflow-y: auto;
   overscroll-behavior: contain;
   outline: 0;
-  scrollbar-width: thin;
+}
+
+/* Room for the bar beside the rows. */
+.own-rows[data-scrolls] {
+  padding-right: 24px;
+}
+
+/* In two columns, read downwards. */
+.own-rows[data-rows] {
+  display: grid;
+  grid-template-rows: repeat(var(--rows), auto);
+  grid-template-columns: 1fr 1fr;
+  grid-auto-flow: column;
+  column-gap: 4px;
 }
 
 .own-rows > div {
@@ -662,15 +675,14 @@ select[data-open],
 .own-times {
   position: relative;
   display: grid;
-  flex: 0 0 126px;
+  flex: 0 0 140px;
   align-content: start;
   gap: 4px;
   max-height: 340px;
-  padding: 14px 10px;
+  padding: 14px 24px 14px 10px;
   overflow-y: auto;
   overscroll-behavior: contain;
   border-left: 1px solid var(--line);
-  scrollbar-width: thin;
 }
 
 .own-times button {
@@ -1107,4 +1119,117 @@ button[data-work="failed"]::after {
   font-size: 0.875rem;
   font-weight: 560;
   white-space: nowrap;
+}
+
+/* What the browser draws where our own bars are not: on a phone, and in high contrast its own colours. */
+html,
+body * {
+  scrollbar-color: rgb(125 21 56 / 42%) transparent;
+}
+
+body * {
+  scrollbar-width: thin;
+}
+
+/*
+ * Our bars lie over what scrolls as glass and take their look from what is under them: page-bar.ts. The two numbers go
+ * from 0 to 1, and as they are declared the browser can move them slowly: how much of it is glass, and how firm it is.
+ */
+@property --thumb-glass {
+  inherits: true;
+  initial-value: 0;
+  syntax: "<number>";
+}
+
+@property --thumb-firm {
+  inherits: true;
+  initial-value: 0;
+  syntax: "<number>";
+}
+
+.page-bar {
+  display: none;
+}
+
+@media (hover: hover) and (pointer: fine) and (forced-colors: none) and (scripting: enabled) {
+  html,
+  body * {
+    scrollbar-width: none;
+  }
+
+  ::-webkit-scrollbar {
+    display: none;
+  }
+
+  .page-bar:not([hidden]) {
+    position: fixed;
+    inset: 4px 0 4px auto;
+    z-index: 45;
+    display: block;
+    width: 16px;
+    user-select: none;
+    touch-action: none;
+    transition:
+      --thumb-glass 520ms ease-in-out,
+      --thumb-firm 260ms ease-out;
+    animation: bar-in 500ms ease-out;
+  }
+
+  .page-bar[data-inside]:not([hidden]) {
+    inset: auto;
+    overflow: visible;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    animation-duration: 200ms;
+  }
+
+  .page-bar:hover {
+    --thumb-firm: 0.42;
+  }
+
+  .page-bar[data-held] {
+    --thumb-firm: 1;
+  }
+
+  .page-bar[data-inside] {
+    --thumb-wide: 6px;
+  }
+
+  .page-bar > i {
+    display: block;
+    width: 16px;
+  }
+
+  .page-bar > i::before {
+    display: block;
+    width: calc(var(--thumb-wide, 8px) + 2px * min(1, var(--thumb-firm) * 2.4));
+    height: 100%;
+    margin: 0 auto;
+    border-radius: 6px;
+    background: color-mix(
+      in oklab,
+      rgb(255 255 255 / calc(30% + 40% * var(--thumb-firm))) calc(100% * var(--thumb-glass)),
+      rgb(125 21 56 / calc(34% + 66% * var(--thumb-firm)))
+    );
+    /* The dark line keeps the glass in sight on a bright photo. */
+    box-shadow:
+      inset 0 0 0 1px rgb(255 255 255 / calc(26% * var(--thumb-glass))),
+      0 0 0 1px rgb(38 12 22 / calc(16% * var(--thumb-glass)));
+    content: "";
+    backdrop-filter: blur(calc(6px * var(--thumb-glass)));
+  }
+}
+
+@keyframes bar-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@media print {
+  .page-bar {
+    display: none;
+  }
 }

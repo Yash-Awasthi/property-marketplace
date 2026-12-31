@@ -10,6 +10,9 @@ import { INSTALL_LATER, USEFUL_ACT } from "@/lib/useful";
 import "./own/controls";
 import "./zoom";
 
+// A phone has a bar of its own and does not load ours. The same words are in controls.css.
+if (matchMedia("(hover: hover) and (pointer: fine) and (forced-colors: none)").matches) void import("./page-bar");
+
 addEventListener("error", (event) => reportFault(event.error));
 addEventListener("unhandledrejection", (event) => reportFault(event.reason));
 
