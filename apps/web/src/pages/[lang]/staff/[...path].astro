@@ -1,6 +1,9 @@
 ---
-import { Console } from "@/app/[lang]/staff/console";
+import { createElement } from "react";
+import { Console, Desk } from "@/app/[lang]/staff/console";
+import { answersFor } from "@/lib/answers-for";
 import { pick } from "@/lib/pick";
+import { reader } from "@/lib/server-api";
 import { isLanguage } from "@/lib/site";
 import Layout from "~/Layout.astro";
 
@@ -11,7 +14,9 @@ const here = ["staff", ...path].join("/");
 if (!Astro.cookies.has("signed_in")) {
   return Astro.redirect(`/${lang}/sign-in?next=${encodeURIComponent(`/${lang}/${here}`)}`, 307);
 }
+const [name = "", id = ""] = path;
+const answers = await answersFor(createElement(Desk, { lang, name, id }), reader(Astro, lang), Astro.request);
 ---
 <Layout staff lang={lang} path={`/${here}`} title={pick(lang)("Control panel", "कंट्रोल पैनल")}>
-  <Console client:load lang={lang} name={path[0] ?? ""} id={path[1] ?? ""} />
+  <Console client:load lang={lang} name={name} id={id} answers={answers} />
 </Layout>

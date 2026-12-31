@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { MapGround } from "@/components/bones";
 import ui from "@/components/ui.module.css";
 import dynamic from "@/lib/dynamic";
 import { day, distance, sizeOf } from "@/lib/format";
@@ -11,7 +12,10 @@ import { Decide } from "../decide";
 import { Facts, type Row } from "./complaints";
 import { passFailChoices } from "./papers";
 
-export const PlaceMap = dynamic(() => import("@/components/map").then((module) => module.PlaceMap), { ssr: false });
+export const PlaceMap = dynamic(() => import("@/components/map").then((module) => module.PlaceMap), {
+  ssr: false,
+  meanwhile: <MapGround />,
+});
 
 /** The four answers of the seller. */
 export const ownershipLines = (lang: Language, said: Partial<Ownership> | null | undefined) =>

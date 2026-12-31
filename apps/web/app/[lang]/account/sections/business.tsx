@@ -1,6 +1,7 @@
 "use client";
 
 import { type FormEvent, useEffect, useState } from "react";
+import { MapGround } from "@/components/bones";
 import { FilePick } from "@/components/file-pick";
 import { Badge, Field, Problem, toneOf, Waiting } from "@/components/forms";
 import type { Spot } from "@/components/map";
@@ -16,7 +17,10 @@ import type { Locality } from "@/lib/types";
 import type { SectionProps } from "../section";
 import { useShown } from "./more";
 
-const PlaceMap = dynamic(() => import("@/components/map").then((module) => module.PlaceMap), { ssr: false });
+const PlaceMap = dynamic(() => import("@/components/map").then((module) => module.PlaceMap), {
+  ssr: false,
+  meanwhile: <MapGround />,
+});
 
 interface Business {
   id: string;

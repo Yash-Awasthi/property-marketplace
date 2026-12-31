@@ -1,4 +1,8 @@
+import { readdir, readFile, rename, writeFile } from "node:fs/promises";
+import { basename, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
+import { brotliCompress } from "node:zlib";
 import node from "@astrojs/node";
 import react from "@astrojs/react";
 import { defineConfig } from "astro/config";
@@ -36,6 +40,47 @@ const define = Object.fromEntries(
   Object.entries(given).map(([name, value]) => [`process.env.${name}`, JSON.stringify(value)]),
 );
 
+/** Which file each script asks for, and where each source went, for lib/send-page.ts. */
+const partsList = {
+  name: "parts-list",
+  apply: "build",
+  generateBundle(_, bundle) {
+    if (this.environment.name !== "client") return;
+    const file = (name) => name.replace(/^_astro\//, "");
+    const chunks = Object.values(bundle).filter(({ type }) => type === "chunk");
+    const source = ({ facadeModuleId }) => relative(here("."), facadeModuleId).replaceAll("\\", "/");
+    // The worker and the styles of the map, which no script imports.
+    const beside = Object.values(bundle).filter(
+      ({ type, originalFileNames }) => type === "asset" && /maplibre-gl[^/]*$/.test(originalFileNames?.[0] ?? ""),
+    );
+    const list = {
+      needs: Object.fromEntries(chunks.map((chunk) => [file(chunk.fileName), chunk.imports.map(file)])),
+      source: Object.fromEntries([
+        ...chunks
+          .filter(({ facadeModuleId }) => facadeModuleId)
+          .map((chunk) => [source(chunk), [file(chunk.fileName)]]),
+        ...beside.map(({ originalFileNames, fileName }) => [basename(originalFileNames[0]), [file(fileName)]]),
+      ]),
+    };
+    this.emitFile({ type: "asset", fileName: "_astro/parts.json", source: JSON.stringify(list) });
+  },
+};
+
+/** Files are packed once, as small as it goes, and not for each visitor. */
+async function pack(folder) {
+  // Only the server reads the list, so it does not stay among the files for everybody.
+  await rename(join(folder, "_astro/parts.json"), join(folder, "../parts.json"));
+  const names = await readdir(folder, { recursive: true });
+  await Promise.all(
+    names
+      .filter((name) => /\.(js|mjs|css|svg|json|html|wasm)$/.test(name))
+      .map(async (name) => {
+        const path = join(folder, name);
+        await writeFile(`${path}.br`, await promisify(brotliCompress)(await readFile(path)));
+      }),
+  );
+}
+
 export default defineConfig({
   output: "server",
   devToolbar: { enabled: false },
@@ -51,12 +96,13 @@ export default defineConfig({
       },
     },
     { name: "legal-texts", hooks: { "astro:build:start": () => checkLegalTexts() } },
+    { name: "pack", hooks: { "astro:build:done": ({ dir }) => pack(fileURLToPath(dir)) } },
   ],
   session: false,
   // Only the hashes of Astro's own scripts and styles are used: src/middleware.ts puts them in the page policy.
   security: { csp: true },
   vite: {
-    plugins: [offlineMapFiles],
+    plugins: [offlineMapFiles, partsList],
     server: { proxy: { "/v1": { target: env.API_URL ?? "http://127.0.0.1:4320", ws: true } } },
     define,
     // The rest of process.env is empty in the browser.

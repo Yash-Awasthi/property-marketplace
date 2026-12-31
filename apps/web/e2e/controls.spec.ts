@@ -1,5 +1,7 @@
 import { expect, test } from "@playwright/test";
-import { stateOf } from "./people";
+import { noWorker, stateOf } from "./people";
+
+test.use(noWorker);
 
 const own = ".own-panel:visible";
 

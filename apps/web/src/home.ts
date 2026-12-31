@@ -30,7 +30,20 @@ if (popup && fresh) {
     }
     popup.focus();
   };
-  setTimeout(open, 1200);
+  const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
+  const first = popup.querySelector<HTMLElement>("[data-slide]:not([hidden])");
+  /** The page itself comes first on the line, then the picture. */
+  const pictured = async () => {
+    if (!first?.querySelector("img, video")) return;
+    if (document.readyState !== "complete") {
+      await new Promise((done) => addEventListener("load", done, { once: true }));
+    }
+    const { prepare } = await import("./adverts");
+    await prepare(first)?.decode();
+  };
+  // Without its picture it opens too, only later.
+  const there = Promise.race([pictured().catch(() => {}), wait(8000)]);
+  void Promise.all([wait(1200), there]).then(open);
   popup.addEventListener("click", (event) => {
     if (event.target === popup) popup.close();
   });

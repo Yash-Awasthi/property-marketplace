@@ -162,6 +162,8 @@ async function sendHouse(browser: Browser) {
   const send = page.getByRole("button", { name: "Send for checks" });
   await expect(send).toBeEnabled({ timeout: 30_000 });
   await send.click();
+  // Photos say "Being checked" too, before anything is sent.
+  await expect(send).toHaveCount(0);
   await expect(page.getByText("Being checked").first()).toBeVisible();
   return { page, name, address };
 }

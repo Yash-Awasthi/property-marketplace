@@ -34,8 +34,16 @@ export interface MapOptions {
   clicked: (at: Spot) => void;
 }
 
+/** Where a map is going to open, and how large it is in pixels. */
+export interface Start {
+  center: Spot;
+  zoom: number;
+  width: number;
+  height: number;
+}
+
 /** Loads the supplier's code, then makes maps in a box. */
-export type MapSupplier = () => Promise<(box: HTMLElement, options: MapOptions) => SupplierMap>;
+export type MapSupplier = (start?: Start) => Promise<(box: HTMLElement, options: MapOptions) => SupplierMap>;
 
 /**
  * Without a key there is no map, except on the developer's own computer: our own one from .data/map, or a drawn
@@ -336,12 +344,14 @@ function google(key: string): MapSupplier {
 
 /** Left out of a build that has another supplier. */
 function own(folder: string, otherwise?: MapSupplier): MapSupplier {
-  return async () => {
+  return async (start) => {
     if (!import.meta.env.DEV && process.env.MAP_SUPPLIER !== "own") throw new Error("This build has no map of its own");
-    const { mapIn, ownMap } = await import("./own-map");
     const address = new URL(folder, location.origin).href;
-    const file = await mapIn(address);
-    if (file) return (box, options) => ownMap(address, file, box, options);
+    const [land, { ownMap }] = await Promise.all([
+      import("./map-files").then(({ openLand }) => openLand(address, start)),
+      import("./own-map"),
+    ]);
+    if (land) return (box, options) => ownMap(address, land, box, options);
     if (otherwise) return otherwise();
     throw new Error("The map is not there");
   };

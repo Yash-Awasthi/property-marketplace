@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { fits, stateOf } from "./people";
+import { asksItself, fits, stateOf } from "./people";
 import { runStack } from "./stack";
 
 test("a page that does not exist says so and leads on", async ({ page }) => {
@@ -34,7 +34,7 @@ test("feedback names the page it is about and thanks once it is sent", async ({ 
 });
 
 test.describe("somebody who lost a phone", () => {
-  test.use({ storageState: stateOf("owner") });
+  test.use({ ...asksItself, storageState: stateOf("owner") });
   test("signs out on all other devices with one press", async ({ page }) => {
     const here = { id: "1", device: null, createdAt: "2026-01-15T10:00:00.000Z", current: true };
     let ended = false;

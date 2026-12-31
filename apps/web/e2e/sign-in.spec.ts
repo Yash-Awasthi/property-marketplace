@@ -1,4 +1,7 @@
 import { expect, test } from "@playwright/test";
+import { noWorker } from "./people";
+
+test.use(noWorker);
 
 test("a code that does not come by WhatsApp can be asked for by SMS", async ({ page }) => {
   await page.clock.install();

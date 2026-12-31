@@ -227,8 +227,16 @@ test("a business and its advert are approved before anybody sees them, and a cha
   const { id } = (await owner.post("/me/business/adverts", advert())).body;
   const raw = (data: Buffer) =>
     owner.put(`/me/business/adverts/${id}/picture`, data, { "content-type": "application/octet-stream" });
-  expect((await raw(await picture())).body.picture).toMatch(/advert\.webp$/);
+  const { picture: first } = (await raw(await picture())).body;
+  expect(first).toMatch(/advert-1600\.webp$/);
+  // A phone and a small box ask for smaller ones, whose names the website knows.
+  const file = (name: string) => t.client().get(first.replace("/v1", "").replace("1600", name));
+  for (const name of ["480", "960", "tall", "1600"]) {
+    expect((await file(name)).headers["content-type"]).toBe("image/webp");
+  }
   expect((await raw(Buffer.from("no picture"))).status).toBe(422);
+  await raw(await picture());
+  expect((await file("480")).status).toBe(404);
   expect(await shown()).toEqual([]);
   await rows("update campaign set status = 'checking' where id = $1", [id]);
   // Paid and in front of a reviewer: nothing of it can change any more.

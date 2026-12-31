@@ -39,6 +39,29 @@ export const BUSINESS_KINDS = [
   "other",
 ] as const;
 const PICTURE_BYTES = 10 * 2 ** 20;
+/** The name of a file says its size. The website knows from the largest that the others are there (lib/advert-picture.ts). */
+const PICTURES = [
+  { name: "advert-480.webp", width: 480, height: 270 },
+  { name: "advert-960.webp", width: 960, height: 540 },
+  // The middle of the picture, as the tall boxes of a phone show it.
+  { name: "advert-tall.webp", width: 800, height: 1000 },
+  { name: "advert-1600.webp", width: 1600, height: 900 },
+];
+
+/** Every size of an advert's picture. The first step keeps the work small, whatever somebody sends. */
+async function picturesOf(sent: Buffer) {
+  const { data, info } = await sharp(sent, { limitInputPixels: 60_000_000 })
+    .rotate()
+    .resize({ width: 1600, height: 900, fit: "cover" })
+    .raw()
+    .toBuffer({ resolveWithObject: true });
+  return Promise.all(
+    PICTURES.map(async ({ name, width, height }) => ({
+      name,
+      data: await sharp(data, { raw: info }).resize({ width, height, fit: "cover" }).webp({ quality: 74 }).toBuffer(),
+    })),
+  );
+}
 
 /** No contact stands in the text: a click opens the one that was approved. */
 const words = (least: number, most: number) =>
@@ -257,17 +280,12 @@ export function localAdvertRoutes(app: FastifyInstance) {
         if (bytes > PICTURE_BYTES) throw new AppError("FILE_REFUSED", { extra: { most: PICTURE_BYTES } });
         parts.push(part);
       }
-      const data = await sharp(Buffer.concat(parts), { limitInputPixels: 60_000_000 })
-        .rotate()
-        .resize({ width: 1600, height: 900, fit: "cover" })
-        .webp({ quality: 74 })
-        .toBuffer()
-        .catch(() => {
-          throw new AppError("FILE_REFUSED");
-        });
+      const made = await picturesOf(Buffer.concat(parts)).catch(() => {
+        throw new AppError("FILE_REFUSED");
+      });
       const file = crypto.randomUUID();
-      const picture = publicAddress(file, "advert.webp");
-      await save(`public/${file}/advert.webp`, data);
+      const picture = publicAddress(file, "advert-1600.webp");
+      await Promise.all(made.map(({ name, data }) => save(`public/${file}/${name}`, data)));
       const saved = await asAccount(db, person.id, (trx) =>
         trx
           .updateTable("campaign")

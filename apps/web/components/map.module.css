@@ -36,6 +36,21 @@
   color: var(--text-soft);
 }
 
+.wait::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--grey-100);
+  animation: pulse 1.4s ease-in-out infinite alternate;
+}
+
+@keyframes pulse {
+  to {
+    opacity: 0.45;
+  }
+}
+
 .off {
   margin: 0;
   padding: 18px 20px;

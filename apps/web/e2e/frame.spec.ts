@@ -1,5 +1,7 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
-import { stateOf } from "./people";
+import { noWorker, stateOf } from "./people";
+
+test.use(noWorker);
 
 const banner = (page: Page) => page.getByRole("banner");
 const hindi = (page: Page) => banner(page).getByRole("link", { name: "हिन्दी" });

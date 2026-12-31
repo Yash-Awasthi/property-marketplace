@@ -1,6 +1,9 @@
 /** Runs the built website. */
+
+import { createReadStream, globSync, statSync } from "node:fs";
 import { createServer } from "node:http";
 import { connect } from "node:net";
+import { extname, join } from "node:path";
 
 const { env } = process;
 // React answers a third slower without it.
@@ -25,6 +28,42 @@ const { handler } = await import("./dist/server/entry.mjs");
 // Only `pnpm demo` names this address. A real site has its map from Caddy.
 const LOCAL_MAP = "/offline-map";
 const maps = env.MAP_KEY === LOCAL_MAP ? await import("./lib/offline-map-files.ts") : undefined;
+const TYPES = {
+  ".js": "text/javascript; charset=utf-8",
+  ".mjs": "text/javascript; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
+  ".svg": "image/svg+xml",
+  ".wasm": "application/wasm",
+};
+const FILES = join(import.meta.dirname, "dist/client");
+/** Packed by the build (astro.config.mjs). Only names found here are ever opened. */
+const packed = new Map(
+  globSync("{_astro,icons}/**/*.br", { cwd: FILES }).map((name) => [
+    `/${name.replaceAll("\\", "/").slice(0, -3)}`,
+    { path: join(FILES, name), size: statSync(join(FILES, name)).size },
+  ]),
+);
+const FOR_GOOD = "public, max-age=31536000, immutable";
+/** These keep their names when they change, so a browser asks again after a day. */
+const FOR_A_DAY = "public, max-age=86400, stale-while-revalidate=604800";
+
+/** True when the file went out. */
+function sendPacked(request, response) {
+  const name = request.url?.split("?")[0] ?? "";
+  const type = TYPES[extname(name)];
+  const file = type && packed.get(name);
+  if (!file || request.method !== "GET" || !/\bbr\b/.test(request.headers["accept-encoding"] ?? "")) return false;
+  response.writeHead(200, {
+    "Content-Type": type,
+    "Content-Encoding": "br",
+    "Content-Length": file.size,
+    "Cache-Control": name.startsWith("/_astro/") ? FOR_GOOD : FOR_A_DAY,
+    Vary: "Accept-Encoding",
+  });
+  createReadStream(file.path).pipe(response);
+  return true;
+}
+
 const server = createServer((request, response) => {
   for (const [name, value] of Object.entries(HEADERS)) response.setHeader(name, value);
   if (maps && request.url?.startsWith(`${LOCAL_MAP}/`)) {
@@ -32,7 +71,9 @@ const server = createServer((request, response) => {
     maps.sendMapFile(request, response);
     return;
   }
-  if (request.url?.startsWith("/fonts/")) response.setHeader("Cache-Control", "public, max-age=31536000, immutable");
+  if (sendPacked(request, response)) return;
+  if (request.url?.startsWith("/fonts/")) response.setHeader("Cache-Control", FOR_GOOD);
+  if (/^\/(photos|icons)\//.test(request.url ?? "")) response.setHeader("Cache-Control", FOR_A_DAY);
   handler(request, response);
 });
 

@@ -2,6 +2,7 @@
 
 import { type ReactNode, useMemo, useState } from "react";
 import account from "@/app/[lang]/account/account.module.css";
+import { WithAnswers } from "@/components/answers";
 import { Badge, Problem, Waiting } from "@/components/forms";
 import { Guard } from "@/components/guard";
 import { Nothing } from "@/components/nothing";
@@ -9,9 +10,11 @@ import { Player } from "@/components/player";
 import { NoticeFirst } from "@/components/privacy-notice";
 import ui from "@/components/ui.module.css";
 import { useAction, useLoad } from "@/components/use";
+import { advertPicture } from "@/lib/advert-picture";
 import { api } from "@/lib/api";
 import { dayTime, money } from "@/lib/format";
 import type { Language } from "@/lib/site";
+import { useTab } from "@/lib/tabs";
 import { pick, statusName } from "@/lib/text";
 import type { Me, Page } from "@/lib/types";
 import { Audit, StateRules, Switches } from "./admin";
@@ -51,7 +54,13 @@ interface Asked {
   id: string;
 }
 
-export const Console = (props: Asked) => (
+export const Console = ({ answers, ...props }: Asked & { answers?: string }) => (
+  <WithAnswers answers={answers}>
+    <Desk {...props} />
+  </WithAnswers>
+);
+
+export const Desk = (props: Asked) => (
   <Guard lang={props.lang}>
     <NoticeFirst lang={props.lang}>
       <Work {...props} />
@@ -59,8 +68,12 @@ export const Console = (props: Asked) => (
   </Guard>
 );
 
-function Work({ lang, name, id }: Asked) {
+const anyTab = () => true;
+const nothing = () => {};
+
+function Work({ lang, ...first }: Asked) {
   const t = pick(lang);
+  const { name, id } = useTab(`/${lang}/staff`, first, anyTab, nothing);
   const me = useLoad<Me>("/me");
   const queues = useLoad<{ items: { name: string; waiting: number }[] }>("/staff/queues");
   if (queues.error?.code === "PASSKEY_NEEDED") {
@@ -445,7 +458,9 @@ function QueueRow({
     return (
       <>
         <h2>{row.typedAddress ?? row.headline}</h2>
-        {row.picture && <img src={row.picture} width={320} alt="" />}
+        {row.picture && (
+          <img src={row.picture} srcSet={advertPicture(row.picture).srcSet} sizes="320px" width={320} alt="" />
+        )}
         {row.video && (
           // biome-ignore lint/a11y/useMediaCaption: a business sends no captions
           <Player lang={lang} src={row.video.url} poster={row.video.poster} preload="none" width={320} />

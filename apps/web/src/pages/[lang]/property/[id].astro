@@ -1,4 +1,5 @@
 ---
+import { createHash } from "node:crypto";
 import { about } from "@/app/[lang]/property/[id]/about";
 import { LiveNote } from "@/app/[lang]/property/[id]/live-note";
 import { Compare, Contact, LandRecord, MyPlace, PropertyMap, Save } from "@/app/[lang]/property/[id]/parts";
@@ -35,6 +36,23 @@ if (!property) return new Response(null, { status: 404 });
 if (property.movedTo) return Astro.redirect(`/${lang}/property/${property.movedTo}`, 307);
 if (property.page === "closed") Astro.response.status = 410;
 const closed = isClosed(property);
+// What a reader must not see an old one of. public/sw.js compares it.
+const state = [
+  property.page,
+  property.frozen,
+  property.sellers.map((one) => [one.offerId, one.intent, one.pricePaise]),
+];
+Astro.response.headers.set(
+  "x-state",
+  createHash("sha256").update(JSON.stringify(state)).digest("base64url").slice(0, 16),
+);
+// Without our own map the last three are not there, and nothing is asked for.
+if (!closed) {
+  Astro.response.headers.set(
+    "x-later",
+    "components/map.tsx lib/map-files.ts lib/own-map.ts maplibre-gl-worker.mjs maplibre-gl.css",
+  );
+}
 const { id } = property;
 const [similar, history, distances, adverts, prices] = await Promise.all([
   get<SimilarReply>(`/properties/${id}/similar`).catch(none),

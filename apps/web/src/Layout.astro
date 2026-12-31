@@ -77,9 +77,6 @@ const fonts = lang === "hi" ? ["noto-devanagari-1", "schibsted-latin-1"] : ["sch
         <meta name="twitter:title" content={shared.title} />
         <meta name="twitter:description" content={description} />
         <meta name="twitter:image" content={shared.image.url} />
-    {fonts.map((font) => (
-      <link rel="preload" href={`/fonts/${font}.woff2`} as="font" type="font/woff2" crossorigin="anonymous" />
-    ))}
     <script>
       import "~/early";
     </script>
@@ -104,5 +101,9 @@ const fonts = lang === "hi" ? ["noto-devanagari-1", "schibsted-latin-1"] : ["sch
       </Fragment>
     )}
     {!plain && !staff && <BottomBar lang={lang} />}
+    {/* Here and not above, or on a weak line the letters hold up the page. Until they come the words stand in others. */}
+    {fonts.map((font) => (
+      <link rel="preload" href={`/fonts/${font}.woff2`} as="font" type="font/woff2" crossorigin="anonymous" />
+    ))}
   </body>
 </html>

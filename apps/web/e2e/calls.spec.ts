@@ -1,7 +1,8 @@
 import { type Browser, expect, type Page, test } from "@playwright/test";
-import { stateOf, type Who } from "./people";
+import { noWorker, stateOf, type Who } from "./people";
 
 test.use({
+  ...noWorker,
   launchOptions: { args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"] },
 });
 test.describe.configure({ mode: "serial" });

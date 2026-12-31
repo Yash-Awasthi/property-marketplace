@@ -1,6 +1,8 @@
 import { expect, type Page, test } from "@playwright/test";
 import { axe } from "./inspect";
-import { stateOf } from "./people";
+import { noWorker, stateOf } from "./people";
+
+test.use(noWorker);
 
 // The build has no key, so on localhost it draws the stand-in map.
 const keyed = Boolean(process.env.MAP_SUPPLIER && process.env.MAP_KEY);

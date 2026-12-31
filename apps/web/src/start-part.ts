@@ -7,7 +7,9 @@ type Run = ReturnType<typeof start>;
 /** Starts a part of a page as Astro does, and says when it runs, for early.ts. */
 export default function startPart(island: HTMLElement): Run {
   const run = start(island);
-  return (Part, props, slots, how) => {
+  return async (Part, props, slots, how) => {
+    // A part may have a part of its own to wait for. When that does not come, it says so itself.
+    await (Part as { ready?: (props: unknown) => Promise<unknown> }).ready?.(props)?.catch(() => {});
     function Marked(given: Record<string, unknown>) {
       const [, again] = useState(false);
       // React has just put its own values into the fields. What was typed goes back before the browser does

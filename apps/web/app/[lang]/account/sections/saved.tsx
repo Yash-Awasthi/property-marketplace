@@ -201,7 +201,9 @@ function Changed({ lang, change }: { lang: Language; change: PriceChange }) {
 
 function Note({ lang, id, about }: { lang: Language; id: string; about: string }) {
   const t = pick(lang);
-  const [text, setText] = useState(() => noteOf(id));
+  const [text, setText] = useState("");
+  // Only this browser has it, so the server cannot draw it.
+  useEffect(() => setText(noteOf(id)), [id]);
   return (
     <details style={{ flex: "1 1 260px" }}>
       <summary style={{ paddingBlock: 11, fontWeight: 560 }}>

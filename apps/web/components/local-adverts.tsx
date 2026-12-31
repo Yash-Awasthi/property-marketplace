@@ -1,3 +1,4 @@
+import { advertPicture } from "@/lib/advert-picture";
 import { pick } from "@/lib/pick";
 import type { Language } from "@/lib/site";
 import { businessKind } from "@/lib/text";
@@ -25,6 +26,42 @@ export interface Adverts {
 
 const MOST = 5;
 
+type Shape = "side" | "banner" | "popup" | "first";
+/**
+ * How wide the whole picture is, of which a box may show only the middle. Three points for each pixel are more than
+ * anybody sees on it, so the sharpest phones get two.
+ */
+const SIZES: Record<Shape, string> = {
+  side: "(min-width: 1680px) 480px, 380px",
+  banner: "(max-width: 640px) and (min-resolution: 2.6dppx) 68vw, (max-width: 640px) 100vw, 375px",
+  popup: "80vw",
+  first: "80vw",
+};
+
+function Picture({ address, shape }: { address: string; shape: Shape }) {
+  const { src, srcSet, tall } = advertPicture(address);
+  const img = (
+    <img
+      src={src}
+      srcSet={srcSet}
+      sizes={srcSet && SIZES[shape]}
+      alt=""
+      width={320}
+      height={240}
+      loading="lazy"
+      decoding="async"
+      data-click=""
+    />
+  );
+  if (!tall || (shape !== "popup" && shape !== "first")) return img;
+  return (
+    <picture>
+      <source media="(max-width: 640px)" srcSet={tall} />
+      {img}
+    </picture>
+  );
+}
+
 /**
  * Up to five adverts that take turns in one box, and the offer of the box itself while it is not full.
  * src/adverts.ts turns them, counts what was in view and opens what was clicked.
@@ -37,7 +74,7 @@ function AdvertShow({
 }: {
   lang: Language;
   items: LocalAdvert[];
-  shape: "side" | "banner" | "popup";
+  shape: Shape;
   /** Which one is first, so that two boxes on a page do not show the same. */
   start?: number;
 }) {
@@ -60,21 +97,26 @@ function AdvertShow({
     "aria-label": t(`${index + 1} of ${count}`, `${count} में से ${index + 1}`),
   });
   return (
-    <section className={styles.show} data-show="" data-shape={shape} aria-label={t("Adverts", "विज्ञापन")}>
+    <section
+      className={styles.show}
+      data-show=""
+      data-shape={shape === "first" ? "banner" : shape}
+      aria-label={t("Adverts", "विज्ञापन")}
+    >
       {shown.map((item, index) => (
         <div key={item.id} {...slide(index)} data-advert={item.id} data-token={item.token}>
           {item.video ? (
             <Player
               lang={lang}
               src={item.video.url}
-              poster={item.video.poster}
+              data-poster={item.video.poster}
               preload="none"
               width={320}
               height={180}
               aria-label={t(`Video of ${item.business}`, `${item.business} का वीडियो`)}
             />
           ) : (
-            item.picture && <img src={item.picture} alt="" width={320} height={240} loading="lazy" data-click="" />
+            item.picture && <Picture address={item.picture} shape={shape} />
           )}
           <div className={styles.words}>
             <small>
@@ -144,7 +186,7 @@ export function AdvertBanner({
   if (!adverts?.places.banner) return null;
   return (
     <aside className={`${styles.banner} ${first ? styles.home : ""}`} aria-label={t("Adverts", "विज्ञापन")}>
-      <AdvertShow lang={lang} items={adverts.items} shape="banner" />
+      <AdvertShow lang={lang} items={adverts.items} shape={first ? "first" : "banner"} />
       {first && (
         <button type="button" className={styles.close} data-close-advert>
           {t("Close this advert", "यह विज्ञापन बंद करें")}

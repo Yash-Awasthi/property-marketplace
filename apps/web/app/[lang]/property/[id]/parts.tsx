@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { BlockedNote, useBlocked } from "@/components/blocked";
+import { MapGround } from "@/components/bones";
 import { Field, Problem } from "@/components/forms";
 import { Icon } from "@/components/icon";
 import type { Spot } from "@/components/map";
@@ -19,7 +20,10 @@ import type { Locality } from "@/lib/types";
 import { usefulAct } from "@/lib/useful";
 import styles from "./property.module.css";
 
-const PlaceMap = dynamic(() => import("@/components/map").then((module) => module.PlaceMap), { ssr: false });
+const PlaceMap = dynamic(() => import("@/components/map").then((module) => module.PlaceMap), {
+  ssr: false,
+  meanwhile: <MapGround />,
+});
 
 /** Each map load is paid for, so the page starts this only when the reader is near. */
 export function PropertyMap({
@@ -44,16 +48,14 @@ export function PropertyMap({
   const [points] = useState([{ id: null, at, label: exact ? t("Here", "यहाँ") : t("Locality", "इलाका") }]);
   return (
     <div style={{ minHeight: mounted ? 400 : undefined }}>
-      {mounted && (
-        <PlaceMap
-          lang={lang}
-          center={at}
-          zoom={zoom}
-          shape={shape}
-          points={points}
-          label={exact ? t("Map with the exact place", "सही जगह का नक्शा") : t("Map of the locality", "इलाके का नक्शा")}
-        />
-      )}
+      <PlaceMap
+        lang={lang}
+        center={at}
+        zoom={zoom}
+        shape={shape}
+        points={points}
+        label={exact ? t("Map with the exact place", "सही जगह का नक्शा") : t("Map of the locality", "इलाके का नक्शा")}
+      />
       <a
         className={styles.rera}
         href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(exact || !place ? `${at[1]},${at[0]}` : place)}`}

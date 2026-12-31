@@ -12,6 +12,7 @@ beforeAll(async () => {
   home = mkdtempSync(join(tmpdir(), "map-files-"));
   mkdirSync(join(home, "map"));
   writeFileSync(join(home, "map", "a.pmtiles"), "0123456789");
+  writeFileSync(join(home, "map", "0-255.pbf"), "letters".repeat(50));
   writeFileSync(join(home, "secret"), "no");
   server = createServer((asked, reply) => sendMapFile(asked, reply, join(home, "map")));
   await new Promise<void>((done) => {
@@ -56,6 +57,20 @@ test("a file is given whole or in part", async () => {
 
 test("a question for the head has the size and no content", async () => {
   expect(await ask("/a.pmtiles", undefined, "HEAD")).toMatchObject({ status: 200, text: "", length: "10" });
+});
+
+test("letters are packed, and every file is named by its content for the next time", async () => {
+  const { port } = server.address() as AddressInfo;
+  const letters = await fetch(`http://127.0.0.1:${port}/0-255.pbf`, { headers: { "accept-encoding": "br" } });
+  expect(letters.headers.get("content-encoding")).toBe("br");
+  expect(Number(letters.headers.get("content-length"))).toBeLessThan(350);
+  expect(await letters.text()).toBe("letters".repeat(50));
+  const plain = await fetch(`http://127.0.0.1:${port}/0-255.pbf`, { headers: { "accept-encoding": "identity" } });
+  expect(plain.headers.get("content-encoding")).toBe(null);
+  const map = await fetch(`http://127.0.0.1:${port}/a.pmtiles`, { headers: { range: "bytes=0-3" } });
+  expect(map.headers.get("cache-control")).toBe("public, max-age=86400");
+  expect(map.headers.get("etag")).toMatch(/^"[\w.-]+"$/);
+  expect(map.headers.get("etag")).not.toBe(letters.headers.get("etag"));
 });
 
 test("nothing is given that is missing, a folder or outside the folder", async () => {

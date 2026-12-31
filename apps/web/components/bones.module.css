@@ -1,0 +1,54 @@
+.bones {
+  display: grid;
+  gap: 14px;
+  width: 100%;
+  min-height: 60vh;
+  align-content: start;
+}
+
+.title,
+.row {
+  display: block;
+  border-radius: var(--round);
+  background: var(--grey-100);
+  animation: pulse 1.4s ease-in-out infinite alternate;
+}
+
+.title {
+  width: min(16rem, 60%);
+  height: 30px;
+}
+
+.row {
+  height: 108px;
+}
+
+/* As high as .frame in map.module.css. A page that gives that one another height finds this one by the same name. */
+.frame {
+  display: none;
+  height: 400px;
+  border-radius: var(--round-l);
+  background: var(--grey-100);
+  animation: pulse 1.4s ease-in-out infinite alternate;
+}
+
+@media (scripting: enabled) {
+  .frame {
+    display: block;
+  }
+}
+
+.row:nth-child(3) {
+  animation-delay: 0.15s;
+}
+
+.row:nth-child(4) {
+  animation-delay: 0.3s;
+}
+
+/* Only the opacity moves, which even a weak phone draws without effort. */
+@keyframes pulse {
+  to {
+    opacity: 0.45;
+  }
+}

@@ -83,11 +83,21 @@ test("files get no page policy, keep their type and are named for good by the bu
     expect(policyOf(answer.headers()), path).toBe("");
     expect(answer.headers()["x-content-type-options"], path).toBe("nosniff");
   }
+  // A page that is the same for everybody may be kept and is asked about each time. All others are never stored.
   const page = await request.get("/en");
-  expect(page.headers()["cache-control"]).toContain("no-store");
+  expect(page.headers()["cache-control"]).toBe("private, no-cache");
+  for (const path of ["/en/sign-in", "/en/no-such-page"])
+    expect((await request.get(path)).headers()["cache-control"], path).toContain("no-store");
   const file = /\/_astro\/[^"]+\.js/.exec(await page.text())![0];
   for (const path of [file, "/fonts/schibsted-latin-1.woff2"])
     expect((await request.get(path)).headers()["cache-control"], path).toContain("immutable");
+});
+
+test("a page that is still the same is not sent again, and keeps the policy it came with", async ({ request }) => {
+  const { etag } = (await request.get("/en/legal/privacy")).headers();
+  const again = await request.get("/en/legal/privacy", { headers: { "if-none-match": etag! } });
+  expect(again.status()).toBe(304);
+  expect(policyOf(again.headers())).toBe("");
 });
 
 test("one address for each page", async ({ request }) => {

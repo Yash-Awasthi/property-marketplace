@@ -32,7 +32,7 @@ export function AccountView({ lang, name, id, features, experts, section }: Prop
   };
   return (
     <div className={name === "messages" && id ? `${styles.account} ${styles.alone}` : styles.account}>
-      <nav className={styles.tabs} aria-label={t("My account", "मेरा खाता")}>
+      <nav className={styles.tabs} data-tabs="" aria-label={t("My account", "मेरा खाता")}>
         <label className={styles.all}>
           <input type="checkbox" />
           {t("All pages", "सभी पेज")}

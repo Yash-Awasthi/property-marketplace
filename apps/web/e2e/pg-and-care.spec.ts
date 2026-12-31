@@ -77,6 +77,8 @@ test("a PG is listed with its rooms, found by its price for a bed, and hidden wh
   await fits(guest);
   const found = async () => {
     await go(guest, "/en/search?intent=rent&type=pg&sharing=2&maxPrice=7400&minPrice=7300");
+    // The browser may show a list again for three minutes. Loading the page again always asks for a new one.
+    await guest.reload({ waitUntil: "networkidle" });
     return guest.locator(`a[href*="${path.split("/").at(-1)}"]`).count();
   };
   await expect.poll(found, { timeout: 45_000 }).toBeGreaterThan(0);

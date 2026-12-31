@@ -1,7 +1,11 @@
 import { type Browser, expect, type Page, test } from "@playwright/test";
-import { stateOf } from "./people";
+import { noWorker, stateOf } from "./people";
 
-test.use({ viewport: { width: 375, height: 740 }, hasTouch: true });
+test.use({
+  ...noWorker,
+  viewport: { width: 375, height: 740 },
+  hasTouch: true,
+});
 
 const ADDRESS = "Green House, Canal road, Tatibandh, Raipur";
 

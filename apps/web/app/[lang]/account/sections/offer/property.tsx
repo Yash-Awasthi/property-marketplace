@@ -1,6 +1,7 @@
 "use client";
 
 import { type FormEvent, useRef, useState } from "react";
+import { MapGround } from "@/components/bones";
 import { Field, Problem } from "@/components/forms";
 import type { Spot } from "@/components/map";
 import ui from "@/components/ui.module.css";
@@ -14,7 +15,10 @@ import type { OwnOffer } from "@/lib/types";
 import { PinStep } from "../../../list/pin-step";
 import type { SellerOffer } from "./why";
 
-const PlaceMap = dynamic(() => import("@/components/map").then((module) => module.PlaceMap), { ssr: false });
+const PlaceMap = dynamic(() => import("@/components/map").then((module) => module.PlaceMap), {
+  ssr: false,
+  meanwhile: <MapGround />,
+});
 
 /** The corners without the last one, which repeats the first. */
 const cornersOf = (offer: SellerOffer): Spot[] => offer.boundaryGeojson?.coordinates[0]?.slice(0, -1) ?? [];

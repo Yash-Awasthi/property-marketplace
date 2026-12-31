@@ -500,6 +500,11 @@
     order: -1;
   }
 
+  /* On a weak line the page is drawn while it still arrives. The words wait for the photos above them, or they jump. */
+  .top:not(:has(+ *)) > .head {
+    visibility: hidden;
+  }
+
   .summary > a {
     justify-self: stretch;
   }

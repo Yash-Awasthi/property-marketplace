@@ -424,3 +424,70 @@ dialog::backdrop {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* The shape of the next page while it is on its way (src/meanwhile.ts). Only the opacity moves. */
+[data-meanwhile] {
+  position: fixed;
+  z-index: 20;
+  inset: 0;
+  overflow: hidden;
+  background: var(--white);
+}
+
+[data-meanwhile] > div {
+  display: grid;
+  gap: 16px;
+  max-width: calc(var(--width) + 2 * var(--gutter));
+  margin: 0 auto;
+  padding: clamp(20px, 3.4vw, 44px) var(--gutter);
+}
+
+[data-bone] {
+  display: block;
+  min-height: 20px;
+  border-radius: var(--round);
+}
+
+[data-bone]:empty {
+  background: var(--grey-100);
+  animation: wait 0.9s ease-in-out infinite alternate;
+}
+
+[data-bone="photo"] {
+  aspect-ratio: 4 / 3;
+  max-height: 56vh;
+  border-radius: var(--round-l);
+  background-position: center;
+  background-size: cover;
+}
+
+[data-bone="photo"][style*="url"] {
+  animation: none;
+}
+
+[data-bone="title"] {
+  width: fit-content;
+  min-width: 45%;
+  min-height: 34px;
+  font-size: 1.625rem;
+  font-weight: 700;
+}
+
+[data-bone="line"]:empty {
+  width: 72%;
+}
+
+[data-bone="row"] {
+  height: 108px;
+}
+
+[data-bone="card"] {
+  height: 156px;
+  border-radius: var(--round-l);
+}
+
+@keyframes wait {
+  to {
+    opacity: 0.45;
+  }
+}

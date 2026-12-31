@@ -30,7 +30,41 @@ for (const advert of document.querySelectorAll<HTMLElement>("[data-advert]")) {
   for (const part of advert.querySelectorAll("[data-click]")) part.addEventListener("click", open);
 }
 
+const pictureOf = (slide: HTMLElement) => slide.querySelector<HTMLImageElement>("img[data-click]");
+for (const picture of document.querySelectorAll<HTMLImageElement>("[data-slide] img[data-click]")) {
+  if (picture.complete) continue;
+  picture.dataset.waits = "";
+  for (const end of ["load", "error"])
+    picture.addEventListener(end, () => delete picture.dataset.waits, { once: true });
+}
+
+/** Asks for the picture of an advert before it is seen. All others wait, and boxes that a screen does not show ask for none. */
+export function prepare(slide: HTMLElement) {
+  const video = slide.querySelector<HTMLVideoElement>("video[data-poster]");
+  if (video) {
+    video.poster = video.dataset.poster!;
+    delete video.dataset.poster;
+  }
+  const picture = pictureOf(slide);
+  if (picture) picture.loading = "eager";
+  return picture;
+}
+const near = new IntersectionObserver(
+  (entries) => {
+    for (const { isIntersecting, target } of entries) {
+      if (!isIntersecting) continue;
+      near.unobserve(target);
+      prepare(target.querySelector<HTMLElement>("[data-slide]:not([hidden])")!);
+    }
+  },
+  { rootMargin: "300px" },
+);
+for (const show of document.querySelectorAll("[data-show]")) near.observe(show);
+
 const EACH_MS = 6000;
+/** The next picture is asked for this long before its turn, and on a weak line the turn waits for it a little. */
+const EARLY_MS = 3000;
+const PATIENCE_MS = 6000;
 const SLIDE = { duration: 620, easing: "cubic-bezier(0.22, 1, 0.36, 1)" };
 const still = matchMedia("(prefers-reduced-motion: reduce)");
 
@@ -47,6 +81,7 @@ for (const [place, show] of document.querySelectorAll<HTMLElement>("[data-show]"
     const from = slides[now]!;
     now = (now + by + slides.length) % slides.length;
     const to = slides[now]!;
+    prepare(to);
     from.querySelector("video")?.pause();
     to.hidden = false;
     for (const [index, dot] of dots.entries()) dot.toggleAttribute("data-now", index === now);
@@ -81,10 +116,10 @@ for (const [place, show] of document.querySelectorAll<HTMLElement>("[data-show]"
       show.matches(read) ||
       slides.some((slide) => slide.querySelector("video")?.paused === false);
     since = busy ? Math.min(since, 0) : since + 1000;
-    if (since < EACH_MS) return;
+    if (since < EACH_MS - EARLY_MS) return;
+    const picture = prepare(slides[(now + 1) % slides.length]!);
+    if (since < EACH_MS || (since < EACH_MS + PATIENCE_MS && picture?.complete === false)) return;
     since = 0;
     turn(1);
   }, 1000);
 }
-
-export {};
