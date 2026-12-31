@@ -240,7 +240,7 @@
   .menu {
     position: sticky;
     top: calc(20px + var(--under));
-    max-height: calc(100vh - 40px);
+    max-height: calc(100svh - 40px);
     margin-left: -14px;
     overflow-y: auto;
     transition: top var(--slow) var(--out);

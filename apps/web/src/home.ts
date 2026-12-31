@@ -1,3 +1,4 @@
+import { closeOutside } from "@/lib/close-outside";
 import { forgetRecent, recent } from "@/lib/recent";
 import "./suggest";
 
@@ -44,9 +45,7 @@ if (popup && fresh) {
   // Without its picture it opens too, only later.
   const there = Promise.race([pictured().catch(() => {}), wait(8000)]);
   void Promise.all([wait(1200), there]).then(open);
-  popup.addEventListener("click", (event) => {
-    if (event.target === popup) popup.close();
-  });
+  closeOutside(popup);
 }
 
 /** The land and the sums stand further down, and load when they come near. */

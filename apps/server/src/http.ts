@@ -100,6 +100,12 @@ export function buildHttp(db: Db): FastifyInstance {
     const changes = CHANGES.has(request.method) || request.headers.upgrade !== undefined;
     if (changes && origin !== env.SITE_URL && (origin || request.headers.cookie)) throw new AppError("WRONG_ORIGIN");
     const { url = "", config } = request.routeOptions;
+    // Another site may show our pictures and lead to our addresses, and load nothing else.
+    if (!url.startsWith("/v1/files/")) {
+      reply.header("cross-origin-resource-policy", "same-origin");
+      const { "sec-fetch-site": from, "sec-fetch-mode": how } = request.headers;
+      if (from === "cross-site" && how !== "navigate") throw new AppError("WRONG_ORIGIN");
+    }
     if (QUIET.test(url)) return;
     const person = await findPerson(db, request.cookies[SESSION_COOKIE]);
     actFor(person?.id);

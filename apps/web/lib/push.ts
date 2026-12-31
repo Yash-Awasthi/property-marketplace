@@ -1,5 +1,7 @@
 import { ApiError, api } from "./api";
+import { showBadge } from "./badge";
 import { leaving } from "./leaving";
+import { forgetPush, keepPushFor, pushKept } from "./push-kept";
 
 export type PushState = "off" | "on" | "refused" | "unsupported" | "home" | "failed";
 
@@ -28,22 +30,14 @@ const send = (subscription: PushSubscription) => {
   return api("/me/push-subscriptions", { method: "POST", body: { endpoint, keys } });
 };
 
-const KEPT = "push-kept";
-/** A new session has to name this browser again. */
-export const forgetPush = () => {
-  try {
-    sessionStorage.removeItem(KEPT);
-  } catch {}
-};
-
 /** Notices belong to a session, so a browser that allowed them says so again, once in each tab. */
 export async function keepPush(accountId: string): Promise<void> {
   try {
-    if (Notification.permission !== "granted" || sessionStorage.getItem(KEPT) === accountId) return;
+    if (Notification.permission !== "granted" || pushKept() === accountId) return;
     const subscription = await current();
     if (!subscription) return;
     await send(subscription);
-    sessionStorage.setItem(KEPT, accountId);
+    keepPushFor(accountId);
   } catch {}
 }
 
@@ -62,6 +56,7 @@ export async function signOut(): Promise<void> {
     throw problem;
   });
   forgetPush();
+  showBadge(0);
   await subscription?.unsubscribe().catch(() => {});
 }
 

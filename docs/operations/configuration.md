@@ -171,6 +171,15 @@ Needed before `SWITCHES="registers=on"`: permission for each register, an adapte
 4. So that a number without WhatsApp gets its SMS at once and not after 30 seconds: set `WHATSAPP_APP_SECRET` (from the settings of the app) and `WHATSAPP_VERIFY` (a long word of your own), then enter `https://<site>/v1/whatsapp/notices` with that word as the webhook of the app, and subscribe to `messages`.
 5. Meta receives the mobile number and the code. Name it in the privacy notice first, and check where it stores them.
 
+### Codes that a phone fills in
+
+With `SMS_CODE_LINE=on` an SMS with a code ends in the line `@<site> #<code>`. Android and iPhones then offer the code on our site, and on no other. The line is a part of the registered text, so:
+
+1. Set it in `site.env` and run `manage sms-texts`. Register the two new texts of `sign_in_code` with the SMS sender. Until they are approved, set it back to `off`, or the networks drop every code.
+2. Enter the numbers of the new templates in `SMS_TEMPLATES`, set it to `on` and restart the API.
+
+The Hindi text then takes two messages, and costs twice as much.
+
 ### Payments
 
 `payment-company.ts` is the one place that talks to a payment company: payment page, state of a payment, refund, list of a day, and the message signed on the bytes as they came. The adapter for Razorpay (`payment-razorpay.ts`) uses its payment links.

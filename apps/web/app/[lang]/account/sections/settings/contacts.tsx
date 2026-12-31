@@ -159,8 +159,11 @@ export function Contacts({ lang, me, reload }: { lang: Language; me: Me; reload:
               <input
                 {...field}
                 className={ui.input}
+                // biome-ignore lint/a11y/noAutofocus: the person has just asked for this code
+                autoFocus
                 inputMode="numeric"
                 autoComplete="one-time-code"
+                enterKeyHint="done"
                 required
                 pattern="[0-9]{6}"
                 value={code}
@@ -191,6 +194,10 @@ export function Contacts({ lang, me, reload }: { lang: Language; me: Me; reload:
                 className={ui.input}
                 required
                 maxLength={120}
+                enterKeyHint="send"
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
                 value={contact}
                 onChange={(event) => setContact(event.target.value)}
               />

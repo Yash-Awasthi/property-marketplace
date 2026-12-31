@@ -224,16 +224,27 @@ React is about 65 of that and loads only where something needs it.
 - After the first touch, key or scroll, links that a reader touches or looks at are fetched early (`src/next-page.ts`): up to four, two on 3G and none on 2G or with data saver.
 - On a weak phone our own map draws fewer points and does not fade (`lib/own-map.ts`). Its pins stand as soon as it can move. Streets and names follow.
 - The window with adverts opens when its picture is there, or after 8 seconds. The next picture is fetched three seconds before its turn.
+- A page closes its live connection when it is left, so that the browser can keep it whole for the way back (`lib/live.ts`).
+
+## What the reader has set
+
+- Letters follow the size chosen for the whole phone. Pages hold at twice the usual size on a screen of 360 pixels (`apps/web/e2e/own-device.spec.ts`).
+- With more contrast asked for, lines and small words get darker and the glass goes. In the colours of the system, lines show buttons and what is chosen (`app/globals.css`, `app/controls.css`).
+- A phone that reads codes out of messages fills them in, if the SMS names the site (`SMS_CODE_LINE`).
+- The icon of the installed site shows the number of new notices.
 
 ## Security
 
 ### Access
 
 - Users sign in with a one-time code or a passkey. Codes expire in 5 minutes, allow 5 attempts and are limited by number, device and network to stop SMS abuse.
+- Where a passkey was used before, the sign-in field offers it among its suggestions. When one was removed here, the password manager is told and stops offering it (`apps/web/lib/passkey.ts`).
 - Sessions are random values in secure cookies, stored as hashes and revocable from the account page.
 - Staff need a passkey: staff requests are refused in any session that was started with a code. Access follows the role, is granted for a limited time for private documents, and is logged.
 - Every request checks ownership on the server. Tests cover each role against each action.
 - The database applies row rules to every table that is not public, so a missed check in the API still shows nothing. The person is named inside each transaction, which works with a shared connection pool.
+
+- Another site can show our pictures and lead to our pages. It gets no answer of the API, no script and no hold of our window (`apps/server/src/http.ts`, `apps/web/start.mjs`, `deploy/Caddyfile`).
 
 ### Data
 

@@ -161,6 +161,7 @@ export function PayForm({ lang, id }: { lang: Language; id: string }) {
             className={ui.input}
             minLength={2}
             maxLength={120}
+            autoComplete="name"
             placeholder={me.data?.name}
             value={form.name}
             onChange={(event) => setForm({ ...form, name: event.target.value })}

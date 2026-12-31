@@ -91,6 +91,12 @@ export async function endFreshCheck(page: Page) {
   ]);
 }
 
+/** As if the person had removed them all somewhere else. */
+export async function dropPasskeys(page: Page) {
+  const { id } = await (await page.request.get("/v1/me")).json();
+  await query("delete from passkey where account_id = $1", [id]);
+}
+
 /** All are held open together, so no two are the same. */
 async function freePorts(count: number) {
   const held = await Promise.all(

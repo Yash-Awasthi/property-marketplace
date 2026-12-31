@@ -458,7 +458,7 @@
   }
 
   .top .show {
-    height: clamp(300px, (100vh - 64px) / 2, 460px);
+    height: clamp(300px, (100svh - 64px) / 2, 460px);
   }
 
   body:has(.side) {

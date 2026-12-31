@@ -5,6 +5,7 @@ import { Field, Problem } from "@/components/forms";
 import ui from "@/components/ui.module.css";
 import { useAction, useLoad } from "@/components/use";
 import { api } from "@/lib/api";
+import { tellName } from "@/lib/passkey";
 import { pick } from "@/lib/pick";
 import type { Language } from "@/lib/site";
 import type { Me } from "@/lib/types";
@@ -32,7 +33,9 @@ export function Profile({ lang, me }: { lang: Language; me: Me }) {
       quietTo: Number(to),
       homeDistrictId: district || null,
     };
-    if (await run(() => api("/me", { method: "PATCH", body }))) setSaved(true);
+    if (!(await run(() => api("/me", { method: "PATCH", body })))) return;
+    setSaved(true);
+    if (name.trim() !== me.name) void tellName(name.trim()).catch(() => {});
   };
   return (
     <section className={ui.section}>
@@ -45,6 +48,7 @@ export function Profile({ lang, me }: { lang: Language; me: Me }) {
               className={ui.input}
               required
               maxLength={80}
+              autoComplete="name"
               value={name}
               onChange={(event) => setName(event.target.value)}
             />

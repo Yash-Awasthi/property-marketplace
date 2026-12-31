@@ -1,4 +1,5 @@
 /** What the header and the page do for somebody signed in: the number of notices, a restriction and calls. */
+import { showBadge } from "@/lib/badge";
 import { pick } from "@/lib/pick";
 import { forgetWho } from "@/lib/signed-in";
 import type { Language } from "@/lib/site";
@@ -11,7 +12,7 @@ export function start(link: HTMLAnchorElement | null, lang: Language) {
 
   /** An answer or nothing. The header works without one, so no fault is shown. */
   const ask = <T>(path: string): Promise<T | null> =>
-    fetch(`/v1${path}`, { headers: { "accept-language": lang } }).then(
+    fetch(`/v1${path}`, { headers: { "accept-language": lang }, priority: "low" }).then(
       (reply) => (reply.ok ? (reply.json() as Promise<T>) : null),
       () => null,
     );
@@ -20,7 +21,10 @@ export function start(link: HTMLAnchorElement | null, lang: Language) {
     // The page of notices marks all of them read, so a number there would be out of date at once.
     const here = location.pathname === `/${lang}/account`;
     const kept = keptWho();
-    if (here) forgetWho();
+    if (here) {
+      forgetWho();
+      showBadge(0);
+    }
     if (kept) {
       if (!here) count(link, kept.unread);
       // Asked a moment ago, on the page before.
@@ -38,6 +42,7 @@ export function start(link: HTMLAnchorElement | null, lang: Language) {
   }
 
   function count(link: HTMLAnchorElement, unread: number) {
+    showBadge(unread);
     for (const old of link.querySelectorAll("[data-unread]")) old.remove();
     if (unread > 0) {
       const [count, words] = [document.createElement("span"), document.createElement("span")];

@@ -85,7 +85,7 @@ Staff work is reached by a button on the first page of the account. No menu name
 | `/en/seller/<id>` | Anyone | A seller: checks, public offers, reviews after visits |
 | `/en/services` | Anyone | Local businesses that advertise now, by category and name. Linked from the adverts |
 | `/en/shared-visit/<token>` | Anyone | Time, place and first name of a planned visit, for someone trusted. Ends after the visit |
-| `/en/sign-in` | Anyone | Code to a mobile number or email, or a passkey. New people give a name. With WhatsApp switched on the code goes there first, an SMS follows when WhatsApp says that the number does not have it and is offered after 30 seconds, and numbers from abroad work |
+| `/en/sign-in` | Anyone | Code to a mobile number or email, or a passkey, which the field also offers where one was used before. New people give a name. With WhatsApp switched on the code goes there first, an SMS follows when WhatsApp says that the number does not have it and is offered after 30 seconds, and numbers from abroad work |
 | `/en/site.webmanifest` | Anyone | Lets a phone put the site on the home screen |
 | `/en/staff/<path>` | Signed in | Staff work, listed below. People without a staff role are refused |
 | `/en/stop-change/<token>` | Anyone | Stops a change of mobile number or email, from the old one |

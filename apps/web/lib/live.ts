@@ -106,6 +106,16 @@ export function connect({ onOpen, onEvent, onState, stays }: Handlers) {
       }, HIDDEN_REST_MS);
     }
   };
+  /** The browser keeps a page for the way back only when its connection is closed. */
+  const put = () => {
+    clearTimeout(timer);
+    const old = socket;
+    socket = null;
+    old?.close();
+  };
+  const shownAgain = ({ persisted }: PageTransitionEvent) => persisted && seen();
+  window.addEventListener("pagehide", put);
+  window.addEventListener("pageshow", shownAgain);
   window.addEventListener("online", wake);
   document.addEventListener("visibilitychange", seen);
   window.addEventListener("pointerdown", hurry);
@@ -118,6 +128,8 @@ export function connect({ onOpen, onEvent, onState, stays }: Handlers) {
       closed = true;
       clearTimeout(timer);
       clearTimeout(rest);
+      window.removeEventListener("pagehide", put);
+      window.removeEventListener("pageshow", shownAgain);
       window.removeEventListener("online", wake);
       document.removeEventListener("visibilitychange", seen);
       window.removeEventListener("pointerdown", hurry);

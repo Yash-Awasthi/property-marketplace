@@ -50,6 +50,8 @@ const fonts = lang === "hi" ? ["noto-devanagari-1", "schibsted-latin-1"] : ["sch
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=0.5, maximum-scale=2" />
+    {/* Letters follow the size that somebody chose for the whole phone. */}
+    <meta name="text-scale" content="scale" />
     <meta name="theme-color" content="#7d1538" />
     <title>{heading ? `${heading} | ${SITE_NAME}` : `${SITE_NAME}: ${copy.title}`}</title>
     <meta name="description" content={description} />

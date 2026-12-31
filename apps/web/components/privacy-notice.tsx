@@ -3,7 +3,6 @@
 import type { ReactNode } from "react";
 import { api } from "@/lib/api";
 import { pick } from "@/lib/pick";
-import { signOut } from "@/lib/push";
 import type { Language } from "@/lib/site";
 import type { Me } from "@/lib/types";
 import { Problem } from "./forms";
@@ -21,7 +20,7 @@ export function PrivacyNotice({ lang, agreed, left }: { lang: Language; agreed: 
     });
   const leave = () =>
     run(async () => {
-      await signOut();
+      await (await import("@/lib/push")).signOut();
       left();
     });
   return (

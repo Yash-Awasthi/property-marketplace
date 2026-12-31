@@ -29,6 +29,7 @@ const handlers: Record<string, Handler> = {};
 const shown = vi.fn();
 const opened = vi.fn();
 const told = vi.fn();
+const badge = vi.fn(async () => {});
 const worker = {
   addEventListener: (name: string, handler: Handler) => {
     handlers[name] = handler;
@@ -37,6 +38,7 @@ const worker = {
   clients: { openWindow: opened, get: async () => ({ postMessage: told }) },
   caches,
   location: { origin: SITE, host: "site.test" },
+  navigator: { setAppBadge: badge },
 };
 new Function("self", readFileSync(new URL("../public/sw.js", import.meta.url), "utf8"))(worker);
 
@@ -81,6 +83,7 @@ beforeEach(async () => {
   clock += 86_400_000;
   vi.setSystemTime(clock);
   for (const mock of [shown, opened, told, network]) mock.mockReset();
+  badge.mockClear();
   stores.clear();
   const offline = await caches.open("offline-3");
   for (const lang of ["en", "hi"]) await offline.put(`/offline/${lang}.html`, new Response(`offline ${lang}`));
@@ -92,6 +95,7 @@ it("takes the name of the site from the message", () => {
   expect(shown).toHaveBeenCalledWith("Another name", expect.objectContaining({ body: "A new message" }));
   push(() => ({ text: "A new message" }));
   expect(shown).toHaveBeenLastCalledWith("site.test", expect.anything());
+  expect(badge).toHaveBeenCalledTimes(2);
 });
 
 it("shows nothing and does not stop on bad data", () => {
@@ -101,6 +105,7 @@ it("shows nothing and does not stop on bad data", () => {
   for (const json of [broken, () => null, () => "text", () => ({}), () => ({ text: 5 })]) push(json);
   handlers.push!({ data: null, waitUntil: () => {} });
   expect(shown).not.toHaveBeenCalled();
+  expect(badge).not.toHaveBeenCalled();
 });
 
 it("opens only addresses of this site", () => {
@@ -224,6 +229,10 @@ it("gets a page early once, and the tap on its link waits for that one", async (
   arrive(page("early"));
   expect(await tapped).toBe("early");
   expect(network).toHaveBeenCalledTimes(1);
+  expect(network.mock.calls[0]![1]).toMatchObject({ priority: "low" });
+  network.mockResolvedValue(page("asked for"));
+  await ask("/en/property/2");
+  expect(network.mock.calls[1]![1]).not.toHaveProperty("priority");
 });
 
 it("keeps the styles a page carried, tells the site of them and gives them to the next page", async () => {

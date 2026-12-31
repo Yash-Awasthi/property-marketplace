@@ -1,5 +1,6 @@
 /** A closer look at a property without leaving the list. The card is a link and works without this. */
 import ui from "@/components/ui.module.css";
+import { closeOutside } from "@/lib/close-outside";
 import { money } from "@/lib/format";
 import { pick } from "@/lib/pick";
 import type { Language } from "@/lib/site";
@@ -76,9 +77,7 @@ function pictures(property: Property, alt: string) {
 }
 
 const dialog = make("dialog", styles.look);
-dialog.addEventListener("click", (event) => {
-  if (event.target === dialog) dialog.close();
-});
+closeOutside(dialog);
 dialog.addEventListener("keydown", ({ key }) => {
   const by = key === "ArrowRight" ? 1 : key === "ArrowLeft" ? -1 : 0;
   if (by) dialog.querySelector("[data-step]")?.dispatchEvent(new CustomEvent("step", { detail: by }));

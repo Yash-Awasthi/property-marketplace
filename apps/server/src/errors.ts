@@ -17,6 +17,11 @@ const ERRORS = {
     "This changed since you opened it. Check the newer version.",
     "आपके खोलने के बाद इसमें बदलाव हुआ है। नया रूप देखें।",
   ],
+  PASSKEY_UNKNOWN: [
+    404,
+    "This passkey was removed from the account. Sign in another way, then add it again.",
+    "यह पासकी खाते से हटा दी गई है। किसी और तरीके से साइन इन करें, फिर इसे दोबारा जोड़ें।",
+  ],
   CODE_WRONG: [422, "This code is wrong or has expired.", "यह कोड गलत है या इसकी समय सीमा खत्म हो गई।"],
   NO_SMS: [
     422,

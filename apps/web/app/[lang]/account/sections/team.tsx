@@ -173,6 +173,7 @@ function Open({ lang, opened }: { lang: Language; opened: () => void }) {
               required
               minLength={2}
               maxLength={120}
+              autoComplete="organization"
               value={name}
               onChange={(event) => setName(event.target.value)}
             />
@@ -399,6 +400,10 @@ function InviteForm({ lang, data, reload }: { lang: Language; data: OfficeData; 
               className={ui.input}
               required
               maxLength={120}
+              autoComplete="off"
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
               value={contact}
               onChange={(event) => setContact(event.target.value)}
             />

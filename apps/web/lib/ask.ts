@@ -1,3 +1,4 @@
+import { closeOutside } from "./close-outside";
 import { pressAgain, pressed } from "./press";
 
 /** A question before something that is hard to undo. The way back comes first and has the focus. */
@@ -17,7 +18,7 @@ export function ask(question: string, yes: string, more?: string): Promise<boole
   dialog.append(form);
   document.body.append(dialog);
   dialog.showModal();
-  dialog.addEventListener("click", (event) => event.target === dialog && dialog.close());
+  closeOutside(dialog);
   return new Promise((resolve) => {
     dialog.addEventListener("close", () => {
       const agreed = dialog.returnValue === "yes";

@@ -1,3 +1,4 @@
+import { markTyped } from "@/lib/mark-typed";
 import { icon, make, makeRoom, nameOf, openLayer, put, say, stand } from "./layer";
 
 /** From this many choices on, typing is faster than looking. */
@@ -100,6 +101,7 @@ export function openList(field: HTMLSelectElement) {
   find?.addEventListener("input", () => {
     const sought = find.value.trim().toLowerCase();
     for (const item of values.keys()) item.hidden = !item.textContent!.toLowerCase().includes(sought);
+    markTyped(list, sought);
     const left = rows();
     none.textContent = left.length ? "" : say("Nothing with this name.", "इस नाम से कुछ नहीं मिला।");
     mark(left[0]);
@@ -168,6 +170,7 @@ export function suggestFor(field: HTMLInputElement) {
         return item;
       }),
     );
+    markTyped(list, sought);
     if (!fits.length) return hide();
     const first = !shown();
     if (first) panel.showPopover();
