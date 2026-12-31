@@ -21,7 +21,11 @@ const HEADERS = {
   "X-Content-Type-Options": "nosniff",
   "Referrer-Policy": "strict-origin-when-cross-origin",
   "Permissions-Policy": "camera=(self), microphone=(self), geolocation=(self), payment=()",
+  // A page of another site that opened ours gets no hold of it.
+  "Cross-Origin-Opener-Policy": "same-origin-allow-popups",
 };
+/** Other sites, as a search for pictures, may show our pictures and nothing else. The API says so for its own. */
+const FOR_OTHERS = /^\/(photos|icons|icon\.svg|share-picture|v1)(?![\w-])/;
 
 env.ASTRO_NODE_AUTOSTART = "disabled";
 const { handler } = await import("./dist/server/entry.mjs");
@@ -66,6 +70,7 @@ function sendPacked(request, response) {
 
 const server = createServer((request, response) => {
   for (const [name, value] of Object.entries(HEADERS)) response.setHeader(name, value);
+  if (!FOR_OTHERS.test(request.url ?? "")) response.setHeader("Cross-Origin-Resource-Policy", "same-origin");
   if (maps && request.url?.startsWith(`${LOCAL_MAP}/`)) {
     request.url = request.url.slice(LOCAL_MAP.length);
     maps.sendMapFile(request, response);

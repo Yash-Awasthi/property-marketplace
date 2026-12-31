@@ -20,6 +20,8 @@ import { settings } from "../settings.ts";
 import { freshUntil, startSession } from "./identity.ts";
 
 const rpID = new URL(env.SITE_URL).hostname;
+/** The account as the password manager knows it. */
+const handleOf = (accountId: string) => Buffer.from(accountId.replaceAll("-", ""), "hex");
 const answer = z.looseObject({
   id: z.string().max(1000),
   response: z.looseObject({ clientDataJSON: z.string().max(5000) }),
@@ -92,7 +94,11 @@ export async function passkeys(app: FastifyInstance) {
       .select(["credentialId", "name", "createdAt", "lastUsedAt"])
       .orderBy("createdAt")
       .execute();
-    return { items: rows.map(({ credentialId, ...row }) => ({ id: credentialId.toString("base64url"), ...row })) };
+    return {
+      rpId: rpID,
+      userId: handleOf(person.id).toString("base64url"),
+      items: rows.map(({ credentialId, ...row }) => ({ id: credentialId.toString("base64url"), ...row })),
+    };
   });
 
   app.post("/auth/passkeys/new", async (request) => {
@@ -103,7 +109,7 @@ export async function passkeys(app: FastifyInstance) {
       rpName: env.SITE_NAME,
       rpID,
       userName: person.name,
-      userID: new Uint8Array(Buffer.from(person.id.replaceAll("-", ""), "hex")),
+      userID: new Uint8Array(handleOf(person.id)),
       attestationType: "none",
       excludeCredentials: existing.map((row) => ({ id: row.credentialId.toString("base64url") })),
       authenticatorSelection: { residentKey: "required", userVerification: "required" },
@@ -192,7 +198,9 @@ export async function passkeys(app: FastifyInstance) {
         .selectAll()
         .executeTakeFirst(),
     );
-    if (!key || asked.accountId !== owner || (owner && key.accountId !== owner)) throw new AppError("CODE_WRONG");
+    if (asked.accountId !== owner || (owner && key && key.accountId !== owner)) throw new AppError("CODE_WRONG");
+    // The browser then tells the password manager, which stops offering it.
+    if (!key) throw new AppError("PASSKEY_UNKNOWN");
     const checked = await verifyAuthenticationResponse({
       response: body as unknown as AuthenticationResponseJSON,
       expectedChallenge: asked.challenge,

@@ -115,6 +115,23 @@ test("a code goes by WhatsApp, and by SMS when that fails or is asked for", asyn
   await expect(second.sendCodeText("+447700900123", "Code", "123456", "en")).rejects.toThrow("500");
 });
 
+test("a code by SMS names the site for the phone only where the longer text is registered", async () => {
+  const phone = "+919000000001";
+  const plain = await withSettings({ SMS_PROVIDER: "inbox" });
+  expect(await plain.sendCodeText(phone, "123456 is your code.", "123456", "en")).toBe("sms");
+  expect(plain.lastText(phone)).toBe("123456 is your code.");
+  const named = await withSettings({ SMS_PROVIDER: "inbox", EMAIL_PROVIDER: "inbox", SMS_CODE_LINE: "on" });
+  await named.sendCodeText(phone, "123456 is your code.", "123456", "en");
+  // The last line, without a port and with nothing behind the code, or no phone reads it.
+  expect(named.lastText(phone)).toBe("123456 is your code.\n@localhost #123456");
+  await named.sendCodeText("person@example.com", "123456 is your code.", "123456", "en");
+  expect(named.lastText("person@example.com")).toBe("123456 is your code.");
+  const { smsTexts } = await import("../src/sms-texts.ts");
+  const codes = smsTexts([]).filter(([name]) => name.startsWith("sign_in_code"));
+  expect(codes).toHaveLength(2);
+  for (const [, text] of codes) expect(text.endsWith("\n@localhost #{#var#}")).toBe(true);
+});
+
 test("a form is sent when the provider wants one, and a refusal is an error", async () => {
   const { got, url } = await provider(500);
   const { sendText } = await withSettings({

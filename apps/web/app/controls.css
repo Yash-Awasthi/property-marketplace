@@ -53,9 +53,7 @@
 }
 
 /* What the browser fills in itself keeps the colours of the field. */
-input:-webkit-autofill,
-select:-webkit-autofill,
-textarea:-webkit-autofill {
+:is(input, select, textarea):is(:-webkit-autofill, :autofill) {
   -webkit-text-fill-color: var(--ink);
   transition: background-color 0s 99999s !important;
 }
@@ -565,6 +563,7 @@ select[data-open],
 
 .own-body {
   display: flex;
+  overscroll-behavior: contain;
   min-height: 0;
   overflow-y: auto;
 }
@@ -978,9 +977,43 @@ button[data-work="failed"]::after {
   }
 }
 
+/* Shadows and backgrounds are gone here, so lines say what they said. */
 @media (forced-colors: active) {
   :where(input[type="checkbox"], input[type="radio"]) {
     appearance: auto;
+  }
+
+  :root {
+    --sign-more: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 256 256' fill='%23808080'%3E%3Cpath d='M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z'/%3E%3C/svg%3E");
+  }
+
+  /* A drawing keeps the colour it was given, unless it takes that of the words beside it. */
+  .icon {
+    color: inherit !important;
+  }
+
+  :where(button, [class*="button"], progress, meter) {
+    outline: 1px solid ButtonBorder;
+    outline-offset: -1px;
+  }
+
+  dialog,
+  .suggest,
+  .own-panel,
+  .own-tip,
+  .own-fault {
+    border: 1px solid CanvasText;
+  }
+
+  :is(
+    [aria-pressed="true"],
+    [aria-selected="true"],
+    [data-at],
+    [aria-current]:not([aria-current="false"]),
+    input:checked + span
+  ):not(:focus-visible) {
+    outline: 2px solid Highlight !important;
+    outline-offset: -2px;
   }
 }
 
@@ -1225,6 +1258,24 @@ body * {
 @keyframes bar-in {
   from {
     opacity: 0;
+  }
+}
+
+@media (prefers-contrast: more) {
+  html,
+  body * {
+    scrollbar-color: var(--ink) var(--white);
+  }
+
+  .page-bar {
+    --thumb-wide: 10px;
+    --thumb-firm: 1;
+  }
+
+  .page-bar > i::before {
+    background: var(--ink);
+    box-shadow: 0 0 0 2px var(--white);
+    backdrop-filter: none;
   }
 }
 

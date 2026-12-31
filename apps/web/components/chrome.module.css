@@ -422,7 +422,8 @@
     justify-items: center;
     min-height: 62px;
     color: var(--grey-600);
-    font-size: 0.8125rem;
+    /* Five words side by side can grow only as far as the screen is wide. */
+    font-size: min(0.8125rem, 3.7vw);
     font-weight: 580;
     text-decoration: none;
   }

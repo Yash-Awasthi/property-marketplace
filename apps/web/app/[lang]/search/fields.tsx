@@ -82,6 +82,9 @@ export function Words({ shown: { lang, chosen, faults, cities, city, nearMe, ask
           id="search-q"
           name="q"
           type="search"
+          enterKeyHint="search"
+          autoCorrect="off"
+          spellCheck={false}
           form="search-filters"
           className={ui.input}
           defaultValue={chosen.words}
@@ -155,6 +158,9 @@ export function MainFields({ shown }: Props) {
           <input
             {...field}
             type="search"
+            enterKeyHint="search"
+            autoCorrect="off"
+            spellCheck={false}
             defaultValue={places[0]?.kind === "city" ? "" : placeName}
             placeholder={search.example}
             maxLength={200}

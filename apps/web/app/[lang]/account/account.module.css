@@ -123,7 +123,7 @@
   .tabs a[aria-current="page"] {
     grid-column: 1 / -1;
     order: -1;
-    padding-right: 130px;
+    padding-right: 8.2em;
     background: none;
   }
 
@@ -171,6 +171,20 @@
 
   .all:focus-within {
     outline: 3px solid var(--brand-bright);
+  }
+}
+
+/* With large letters both do not fit on one line. */
+@media (max-width: 18em) {
+  .tabs a[aria-current="page"] {
+    padding-right: 14px;
+  }
+
+  .all {
+    position: relative;
+    inset: auto;
+    order: -1;
+    justify-content: space-between;
   }
 }
 

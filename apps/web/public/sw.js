@@ -75,7 +75,7 @@ async function keep(url, answer, from) {
 }
 
 /** Asks the site. A page that is still the same comes as a word, not as a page. */
-async function ask(url, old, referrer) {
+async function ask(url, old, referrer, early) {
   const from = Date.now();
   const held = await (await self.caches.open(STYLES)).keys();
   const answer = await fetch(url, {
@@ -85,13 +85,15 @@ async function ask(url, old, referrer) {
     },
     credentials: "same-origin",
     redirect: "manual",
+    // What nobody has asked for yet lets everything else pass.
+    ...(early && { priority: "low" }),
     ...(referrer && { referrer }),
   });
   return { answer: answer.status === 304 && old ? old : answer, from };
 }
 
 /** A page from the site, kept for the next time if the site allows it. */
-async function get(url, old, { referrer, wait } = {}) {
+async function get(url, old, { referrer, wait, early } = {}) {
   const shared = await coming.get(url);
   if (shared) return shared.clone();
   let share;
@@ -104,7 +106,7 @@ async function get(url, old, { referrer, wait } = {}) {
     if (coming.get(url) === mine) coming.delete(url);
   };
   try {
-    const { answer, from } = await ask(url, old, referrer);
+    const { answer, from } = await ask(url, old, referrer, early);
     // Copied only when it is kept, or a large file would lie in the memory of a small phone.
     if (!answer.headers.get("x-keep")) {
       over();
@@ -157,7 +159,7 @@ async function keepStyles(files) {
 async function getEarly(urls) {
   for (const url of urls) {
     const old = await find(url).catch(() => null);
-    if (!old || age(old) >= KEEP_MS) await get(url, old).catch(() => {});
+    if (!old || age(old) >= KEEP_MS) await get(url, old, { early: true }).catch(() => {});
   }
 }
 
@@ -205,7 +207,9 @@ self.addEventListener("push", (event) => {
   const name = typeof title === "string" && title ? title : self.location.host;
   // A message with the tag of an earlier one takes its place, and sounds again.
   const options = { body: text, icon: "/icons/icon-192.png", data: { url }, ...(tag && { tag, renotify: true }) };
-  event.waitUntil(self.registration.showNotification(name, options));
+  // The number comes with the next page. Until then a dot says that there is something.
+  const dot = self.navigator?.setAppBadge?.().catch(() => {});
+  event.waitUntil(Promise.all([self.registration.showNotification(name, options), dot]));
 });
 
 self.addEventListener("notificationclick", (event) => {

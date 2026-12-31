@@ -79,7 +79,10 @@ document.addEventListener("focusout", ({ target }) => {
 
 // The list of the browser goes as soon as somebody comes to such a field.
 document.addEventListener("focusin", ({ target }) => {
-  if (!(target instanceof HTMLInputElement) || !target.hasAttribute("list")) return;
+  if (!(target instanceof HTMLInputElement)) return;
+  if (target.autocomplete === "one-time-code" && "OTPCredential" in window)
+    void import("./text-code").then(({ waitForCode }) => waitForCode(target));
+  if (!target.hasAttribute("list")) return;
   target.dataset.list = target.getAttribute("list")!;
   target.removeAttribute("list");
   void import("./list").then(({ suggestFor }) => suggestFor(target));

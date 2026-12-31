@@ -166,6 +166,7 @@ function BusinessForm({ lang, business, saved }: { lang: Language; business: Bus
                 required
                 minLength={2}
                 maxLength={120}
+                autoComplete="organization"
                 value={form.name}
                 onChange={(event) => setForm({ ...form, name: event.target.value })}
               />
@@ -213,6 +214,7 @@ function BusinessForm({ lang, business, saved }: { lang: Language; business: Bus
                 {...field}
                 className={ui.input}
                 type="url"
+                autoComplete="url"
                 pattern="https://.*"
                 maxLength={300}
                 value={form.website}
@@ -230,6 +232,7 @@ function BusinessForm({ lang, business, saved }: { lang: Language; business: Bus
                 {...field}
                 className={ui.input}
                 inputMode="tel"
+                autoComplete="tel-national"
                 pattern="[1-9][0-9]{9}"
                 value={form.phone}
                 onChange={(event) => setForm({ ...form, phone: event.target.value })}

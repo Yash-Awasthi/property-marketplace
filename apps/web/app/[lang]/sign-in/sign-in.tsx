@@ -8,8 +8,9 @@ import ui from "@/components/ui.module.css";
 import { useAction } from "@/components/use";
 import { ApiError, api } from "@/lib/api";
 import { latin } from "@/lib/format";
+import { passkeyHere } from "@/lib/passkey-here";
 import { pick } from "@/lib/pick";
-import { forgetPush } from "@/lib/push";
+import { forgetPush } from "@/lib/push-kept";
 import type { Language } from "@/lib/site";
 import styles from "./sign-in.module.css";
 
@@ -28,24 +29,30 @@ interface Sent {
   smsToo: boolean;
 }
 
+/** The question to a passkey ends after five minutes. */
+const ASK_AGAIN_MS = 4 * 60_000;
+
 /** A second code asked for at once usually only crosses the first one on its way. */
 const AGAIN_S = 30;
 
 /** How the field for the contact reads, by what is open. */
 type Words = [en: string, hi: string];
-const CONTACT: Record<"both" | "phone" | "email", { type: string; label: Words; fault: Words }> = {
+const CONTACT: Record<"both" | "phone" | "email", { type: string; fills: string; label: Words; fault: Words }> = {
   both: {
     type: "text",
+    fills: "username",
     label: ["Mobile number or email", "मोबाइल नंबर या ईमेल"],
     fault: ["Enter a 10-digit Indian mobile number or an email address", "10 अंकों का भारतीय मोबाइल नंबर या ईमेल लिखें"],
   },
   phone: {
     type: "tel",
+    fills: "tel",
     label: ["Mobile number", "मोबाइल नंबर"],
     fault: ["Enter a 10-digit Indian mobile number", "10 अंकों का भारतीय मोबाइल नंबर लिखें"],
   },
   email: {
     type: "email",
+    fills: "email",
     label: ["Email address", "ईमेल पता"],
     fault: ["Enter an email address", "ईमेल पता लिखें"],
   },
@@ -74,6 +81,7 @@ export function SignIn({
   const [name, setName] = useState("");
   const [adult, setAdult] = useState(false);
   const [passkeys, setPasskeys] = useState(false);
+  const [offers, setOffers] = useState(0);
   const [sent, setSent] = useState<Sent>({ by: "sms", smsToo: false });
   const [late, setLate] = useState(false);
   const [test, setTest] = useState<string | null>(null);
@@ -147,15 +155,31 @@ export function SignIn({
 
   const withPasskey = () =>
     run(async () => {
-      const { startAuthentication } = await import("@simplewebauthn/browser");
-      const optionsJSON = await api<Parameters<typeof startAuthentication>[0]["optionsJSON"]>(
-        "/auth/passkey-sessions/new",
-        { method: "POST", body: {} },
-      );
-      const answer = await startAuthentication({ optionsJSON }).catch(() => null);
-      if (!answer) return;
-      done(await api<Entered>("/auth/passkey-sessions", { method: "POST", body: answer }));
+      const { askPasskey, enterWith } = await import("@/lib/passkey");
+      const given = await askPasskey();
+      if (given) done(await enterWith<Entered>(given));
+      // The question in the field gave way to this one.
+      else setOffers((count) => count + 1);
     });
+
+  // Somebody who has a passkey here also finds it among the suggestions of the field.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: it hangs on the step and not on what is typed
+  useEffect(() => {
+    if (step !== "contact" || !passkeyHere()) return;
+    let left = false;
+    const offer = async () => {
+      const { askPasskey, enterWith } = await import("@/lib/passkey");
+      const given = left ? null : await askPasskey(true).catch(() => null);
+      if (given && !left) await run(async () => done(await enterWith<Entered>(given)));
+    };
+    void offer();
+    const again = setInterval(() => document.visibilityState === "visible" && void offer(), ASK_AGAIN_MS);
+    return () => {
+      left = true;
+      clearInterval(again);
+      void import("@/lib/passkey").then(({ stopAsking }) => stopAsking());
+    };
+  }, [step, offers]);
 
   return (
     <div className={styles.split}>
@@ -215,7 +239,11 @@ export function SignIn({
                   className={ui.input}
                   required
                   type={way.type}
-                  autoComplete="username"
+                  autoComplete={`${way.fills} webauthn`}
+                  enterKeyHint="send"
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
                   value={contact}
                   onChange={(event) => setContact(event.target.value)}
                 />
@@ -264,6 +292,7 @@ export function SignIn({
                       required
                       inputMode="numeric"
                       autoComplete="one-time-code"
+                      enterKeyHint="done"
                       pattern="[0-9 ]{6,7}"
                       placeholder="000000"
                       value={code}
@@ -309,6 +338,7 @@ export function SignIn({
                       required
                       maxLength={80}
                       autoComplete="name"
+                      enterKeyHint="done"
                       value={name}
                       onChange={(event) => setName(event.target.value)}
                     />

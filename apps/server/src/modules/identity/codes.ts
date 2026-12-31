@@ -8,7 +8,7 @@ import { AppError } from "../../errors.ts";
 import { languageOf } from "../../http.ts";
 import { addressOf, codesRunLow, count, countSms, limit, today, untilMidnight } from "../../limits.ts";
 import { settings } from "../../settings.ts";
-import { type CodeWay, canReach, sendCodeText, sendText, smsToo } from "../../sms.ts";
+import { type CodeWay, canReach, codeSms, sendCodeText, sendText, smsToo } from "../../sms.ts";
 import { accountOf, browserKnows } from "./shared.ts";
 
 const HOUR = 3600;
@@ -191,7 +191,7 @@ export const codeUndelivered = bySystem(async (db: Db, messageId: string, to: st
       .select(["language", "noticeLanguage"])
       .executeTakeFirst());
   const language = person && (person.noticeLanguage ?? person.language) === "hi" ? "hi" : "en";
-  await sendText(to, CODE_TEXT[language](code), "sign_in_code", language);
+  await sendText(to, codeSms(CODE_TEXT[language](code), code), "sign_in_code", language);
   return true;
 });
 

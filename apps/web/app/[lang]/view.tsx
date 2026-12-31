@@ -96,6 +96,9 @@ export function HomeView({
                   type="search"
                   placeholder={search.example}
                   autoComplete="off"
+                  enterKeyHint="search"
+                  autoCorrect="off"
+                  spellCheck={false}
                   maxLength={80}
                 />
               </div>

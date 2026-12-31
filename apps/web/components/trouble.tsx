@@ -78,6 +78,9 @@ export function TroublePage({ lang, kind, again }: { lang: Language; kind: Troub
             className={ui.input}
             name="place"
             type="search"
+            enterKeyHint="search"
+            autoCorrect="off"
+            spellCheck={false}
             aria-label={t("Locality or village", "इलाका या गाँव")}
             placeholder={t("Locality or village", "इलाका या गाँव")}
           />

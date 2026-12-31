@@ -57,6 +57,7 @@ export function Messages({ lang }: SectionProps) {
               <input
                 className={ui.input}
                 type="search"
+                enterKeyHint="search"
                 maxLength={80}
                 aria-label={t("Name of the other person", "दूसरे व्यक्ति का नाम")}
                 placeholder={t("Name of the other person", "दूसरे व्यक्ति का नाम")}

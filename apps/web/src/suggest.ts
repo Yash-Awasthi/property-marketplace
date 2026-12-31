@@ -75,6 +75,7 @@ for (const [number, box] of document.querySelectorAll<HTMLElement>("[data-sugges
     title.textContent = heading ?? "";
     title.role = "presentation";
     list.replaceChildren(...(heading ? [title] : []), ...parts);
+    if (!heading) void import("@/lib/mark-typed").then(({ markTyped }) => markTyped(list, input.value));
     list.hidden = !choices.length;
     input.ariaExpanded = String(choices.length > 0);
   };

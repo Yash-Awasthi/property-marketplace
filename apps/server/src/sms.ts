@@ -19,6 +19,10 @@ const byText = (to: string) => providerFor(to) !== "off" && !abroad(to);
 /** A closed channel is known before anyone waits for a message that never comes. */
 export const canReach = (to: string) => byText(to) || (!to.includes("@") && codesByWhatsApp);
 
+/** A phone reads the last line, and offers the code on the site named there and nowhere else. */
+export const codeSms = (text: string, code: string) =>
+  env.SMS_CODE_LINE === "on" ? `${text}\n@${new URL(env.SITE_URL).hostname} #${code}` : text;
+
 const WAIT = 10_000;
 const mail = env.SMTP_URL
   ? createTransport(
@@ -136,8 +140,9 @@ export async function sendCodeText(
       if (!byText(to)) throw error;
     }
   }
-  await sendText(to, text, "sign_in_code", language);
-  return to.includes("@") ? "email" : "sms";
+  const byEmail = to.includes("@");
+  await sendText(to, byEmail ? text : codeSms(text, code), "sign_in_code", language);
+  return byEmail ? "email" : "sms";
 }
 
 /** Whether a second try by SMS makes sense after this way. */

@@ -144,6 +144,13 @@
     0 16px 28px -12px rgb(125 21 56 / 72%);
 }
 
+/* Letters so large that the words may need a second line. */
+@media (max-width: 18em) {
+  .button {
+    white-space: normal;
+  }
+}
+
 .button:active {
   transform: scale(0.97);
   transition-duration: 90ms;
@@ -296,6 +303,11 @@ label.field,
   border-color: var(--brand);
   outline: 0;
   box-shadow: 0 0 0 4px rgb(157 33 73 / 22%);
+}
+
+/* What was written cannot be right, and the person has left the field. One that we emptied ourselves is not meant. */
+.input:user-invalid:not([value=""], :focus) {
+  border-color: var(--wrong);
 }
 
 .input[aria-invalid="true"],
@@ -512,6 +524,13 @@ label.field,
 
 .facts dd:empty::before {
   content: "–";
+}
+
+/* Nothing to read out. */
+@supports (content: "–" / "") {
+  .facts dd:empty::before {
+    content: "–" / "";
+  }
 }
 
 .facts dd {

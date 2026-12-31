@@ -121,6 +121,30 @@
   }
 }
 
+@media (prefers-contrast: more), (prefers-reduced-transparency: reduce) {
+  :root {
+    --glass: var(--white);
+    --glass-line: var(--line);
+    --blur: none;
+  }
+}
+
+@media (prefers-contrast: more) {
+  :root {
+    --grey-200: #a1929a;
+    --grey-300: #86757a;
+    --grey-500: #57474c;
+    --grey-600: #3a2a30;
+    --grey-700: var(--ink);
+    --brand: #66102d;
+    --brand-bright: #7d1538;
+    --proof: #124a30;
+    --wait: #573302;
+    --wrong: #842504;
+    --field-line: var(--ink);
+  }
+}
+
 /* The adverts beside a page begin here, see advert.module.css. */
 [data-beside] {
   anchor-name: --beside;
@@ -341,6 +365,12 @@ summary {
   background: var(--brand-tint);
 }
 
+/* The letters somebody typed, in what was found for them: lib/mark-typed.ts */
+::highlight(typed) {
+  background-color: var(--brand-tint);
+  color: var(--brand);
+}
+
 dialog {
   border: 0;
   border-radius: var(--round-l);
@@ -348,9 +378,14 @@ dialog {
   color: var(--ink);
   background: var(--white);
   box-shadow: var(--lift-3);
+  /* What is scrolled here, or beside it, does not move the page below. */
+  overscroll-behavior: contain;
 }
 
 dialog::backdrop {
+  /* Only what could scroll can keep the scrolling to itself. */
+  overflow: hidden;
+  overscroll-behavior: contain;
   background: rgb(46 14 25 / 54%);
   backdrop-filter: blur(6px);
 }
@@ -362,6 +397,20 @@ dialog::backdrop {
 
   dialog[open]::backdrop {
     animation: show var(--mid) linear;
+  }
+
+  /* On the way out it stays on top for a moment, in browsers that can hold it there. */
+  dialog,
+  dialog::backdrop {
+    transition-duration: var(--fast);
+    transition-property: opacity, display, overlay;
+    transition-behavior: allow-discrete;
+  }
+
+  dialog:not([open]),
+  dialog:not([open])::backdrop {
+    opacity: 0;
+    pointer-events: none;
   }
 
   @view-transition {

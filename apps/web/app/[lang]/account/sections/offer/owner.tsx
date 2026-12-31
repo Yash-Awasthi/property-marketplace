@@ -217,6 +217,10 @@ function AskOwner({
             {...field}
             className={ui.input}
             required
+            autoComplete="off"
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
             value={contact}
             onChange={(event) => setContact(event.target.value)}
           />

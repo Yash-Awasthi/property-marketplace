@@ -83,6 +83,9 @@ export function Offers({ lang }: SectionProps) {
               <input
                 className={ui.input}
                 type="search"
+                enterKeyHint="search"
+                autoCorrect="off"
+                spellCheck={false}
                 maxLength={80}
                 aria-label={t("Address or locality", "पता या इलाका")}
                 placeholder={t("Address or locality", "पता या इलाका")}

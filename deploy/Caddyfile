@@ -60,6 +60,7 @@ http://:8080 {
 			header Cache-Control "public, max-age=31536000, immutable"
 			header Strict-Transport-Security "max-age=63072000; includeSubDomains"
 			header X-Content-Type-Options nosniff
+			header Cross-Origin-Resource-Policy same-origin
 			root * /srv/static
 			# The build packs these files once, smaller than the edge would.
 			file_server {
@@ -71,6 +72,8 @@ http://:8080 {
 		handle_path /map/* {
 			header Cache-Control "public, max-age=86400"
 			header X-Content-Type-Options nosniff
+			# Other sites have no use for it, and would use our line.
+			header Cross-Origin-Resource-Policy same-origin
 			# The edge packs only what it knows the kind of.
 			@letters path *.pbf
 			header @letters Content-Type application/x-protobuf

@@ -5,7 +5,7 @@ The list of requests is compared with the code in `apps/server/src/modules` by `
 ## General rules
 
 - Base path `/v1`. JSON in UTF-8. Times in UTC. Money in paise as whole numbers, named with `Paise`.
-- Sign-in uses a secure cookie that pages cannot read. A request that changes data is refused when it comes from another site.
+- Sign-in uses a secure cookie that pages cannot read. A request that changes data is refused when it comes from another site. Another site can load pictures, and nothing else.
 - Every change request carries `Idempotency-Key`, a unique value made by the browser. Repeating it returns the first result.
 - Editing carries `If-Match` with the version. If someone else saved first, the reply is 409 with the newer version.
 - Search uses `after`, an opaque position marker. Other lists are short and return the newest first.
@@ -402,10 +402,10 @@ The list of requests is compared with the code in `apps/server/src/modules` by `
 | POST `/auth/fresh/passkey/new` | Signed in, also banned | A question to the passkey, to confirm it is the same person |
 | POST `/auth/fresh/passkey` | Signed in, also banned | The answer to it |
 | POST `/auth/passkey-sessions/new` | Anyone | A question to a passkey, for sign-in |
-| POST `/auth/passkey-sessions` | Anyone | Sign in with the answer |
+| POST `/auth/passkey-sessions` | Anyone | Sign in with the answer. `PASSKEY_UNKNOWN` when that passkey was removed |
 | DELETE `/auth/passkeys/{id}` | Signed in, also leaving, with a fresh code | Remove a passkey |
 | POST `/auth/passkeys/new` | Signed in, also leaving, with a fresh code | Begin a new passkey |
-| GET `/auth/passkeys` | Signed in | Own passkeys |
+| GET `/auth/passkeys` | Signed in | Own passkeys, with the site and the account as a password manager knows them |
 | POST `/auth/passkeys` | Signed in, also leaving, with a fresh code | Save the new passkey |
 
 ### Places

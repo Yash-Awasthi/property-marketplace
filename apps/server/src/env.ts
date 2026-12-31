@@ -123,6 +123,8 @@ const schema = z.object({
   SMS_FORMAT: z.enum(["json", "form"]).default("json"),
   /** Our registered template number for each message, with _hi for Hindi. A message without one is not sent. */
   SMS_TEMPLATES: json(words).default({}),
+  /** Ends an SMS with a code in a line for the phone, which then fills the code in on our site. Part of the template. */
+  SMS_CODE_LINE: z.enum(["on", "off"]).default("off"),
   /** Notices that go by email and never by SMS, so they need no template. */
   SMS_BY_EMAIL: list.default([]),
   /** Codes go by WhatsApp first and by SMS when that fails. "cloud" is the Cloud API of Meta. */

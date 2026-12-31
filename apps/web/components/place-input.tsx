@@ -96,6 +96,8 @@ export function PlaceInput({
         aria-autocomplete="list"
         aria-activedescendant={active >= 0 ? `${id}-${active}` : undefined}
         autoComplete="off"
+        autoCorrect="off"
+        spellCheck={false}
         value={text}
         onChange={(event) => {
           setText(event.target.value);
