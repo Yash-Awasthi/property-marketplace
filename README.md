@@ -71,8 +71,8 @@ Open **http://localhost:4310**. The first start takes about a minute, because it
 | Command | What it does |
 | --- | --- |
 | `pnpm dev` | The whole system, with a small invented market |
-| `pnpm demo` | The same with about 370 properties and a year of prices, to show to people. Not together with `pnpm dev` |
-| `pnpm map` | Fetches the map of Chhattisgarh, about 230 MB. `pnpm map india` fetches the whole country, about 5.5 GB |
+| `pnpm demo` | The same with about 370 properties and a year of prices, to show to people, and with the map. Not together with `pnpm dev` |
+| `pnpm map` | Fetches the map of Chhattisgarh, about 230 MB. `pnpm demo` does this by itself. `pnpm map india` fetches the whole country, about 5.5 GB, and is then shown instead |
 | `pnpm check` | Lint, borders, documents, types, tests and build |
 | `pnpm --filter web e2e` | Browser tests, after `pnpm build` |
 

@@ -22,8 +22,16 @@ const HEADERS = {
 
 env.ASTRO_NODE_AUTOSTART = "disabled";
 const { handler } = await import("./dist/server/entry.mjs");
+// Only `pnpm demo` names this address. A real site has its map from Caddy.
+const LOCAL_MAP = "/offline-map";
+const maps = env.MAP_KEY === LOCAL_MAP ? await import("./lib/offline-map-files.ts") : undefined;
 const server = createServer((request, response) => {
   for (const [name, value] of Object.entries(HEADERS)) response.setHeader(name, value);
+  if (maps && request.url?.startsWith(`${LOCAL_MAP}/`)) {
+    request.url = request.url.slice(LOCAL_MAP.length);
+    maps.sendMapFile(request, response);
+    return;
+  }
   if (request.url?.startsWith("/fonts/")) response.setHeader("Cache-Control", "public, max-age=31536000, immutable");
   handler(request, response);
 });
