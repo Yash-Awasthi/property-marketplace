@@ -1,4 +1,4 @@
-import { boxOf, fit, inner } from "@/lib/scale";
+import { boxOf, fit, inner, scale } from "@/lib/scale";
 
 /** A list or a calendar over the page. On a small screen it comes up from the lower edge as a sheet. */
 export interface Layer {
@@ -51,24 +51,59 @@ export function put(field: HTMLInputElement | HTMLSelectElement, value: string) 
 const SMALL = "(max-width: 640px)";
 const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-/** Below the field, or above it where more room is. */
-export function stand(panel: HTMLElement, field: HTMLElement, least: number, most = 440) {
-  const box = boxOf(field);
+/** The least height in which a list can be read and scrolled. */
+const LEAST = 160;
+/** A field can be drawn as a larger box than its own, with its name inside. */
+const boxAround = (field: HTMLElement) => boxOf(field.closest("[data-cell]") ?? field);
+const roomBelow = (field: HTMLElement) => inner().height - boxAround(field).bottom - 16;
+
+/**
+ * Always below the field, never over what stands above it. What does not fit scrolls. A field with `data-columns`
+ * first puts its list in two columns. Returns how high it would be with room enough.
+ */
+export function stand(panel: HTMLElement, field: HTMLElement, least: number, most = 440): number {
+  const box = boxAround(field);
   const screen = inner();
-  const width = Math.min(Math.max(box.width, least), screen.width - 16);
-  // The words above the field stay readable, or go out of sight as a whole.
-  const words = (field as HTMLInputElement).labels?.[0];
-  const label = words && boxOf(words);
-  const top = label && box.top - label.top < 40 ? Math.min(box.top, label.top) : box.top;
-  const [below, above] = [screen.height - box.bottom - 16, top - 16];
-  panel.style.width = `${width}px`;
+  const below = roomBelow(field);
+  const list = panel.querySelector<HTMLElement>("[role=listbox]");
+  // Measured at its full height the list would lose its place.
+  const read = list?.scrollTop ?? 0;
+  const set = (wanted: number) => {
+    const width = Math.min(Math.max(box.width, wanted), screen.width - 16);
+    panel.style.width = `${width}px`;
+    panel.style.left = `${Math.max(8, Math.min(box.left, screen.width - width - 8))}px`;
+  };
   panel.style.maxHeight = "";
-  const up = below < Math.min(panel.scrollHeight, most > 440 ? 470 : 340) && above > below;
-  panel.style.maxHeight = `${Math.max(140, Math.min(up ? above : below, most))}px`;
-  panel.style.left = `${Math.max(8, Math.min(box.left, screen.width - width - 8))}px`;
-  panel.style.top = up ? "auto" : `${box.bottom + 6}px`;
-  panel.style.bottom = up ? `${screen.height - top + 6}px` : "auto";
-  panel.dataset.up = up ? "" : "no";
+  if (list) delete list.dataset.rows;
+  set(least);
+  if (list && field.dataset.columns !== undefined && panel.scrollHeight > below) {
+    const rows = Math.ceil(list.children.length / 2);
+    list.dataset.rows = String(rows);
+    list.style.setProperty("--rows", String(rows));
+    set(430);
+  }
+  const wanted = Math.min(panel.scrollHeight, most);
+  const height = Math.max(LEAST, Math.min(below, most));
+  panel.style.maxHeight = `${height}px`;
+  if (list) {
+    list.toggleAttribute("data-scrolls", list.scrollHeight > list.clientHeight + 1);
+    list.scrollTop = read;
+  }
+  // Where the page cannot make room, the lower edge of the screen holds the list.
+  panel.style.top = `${Math.min(box.bottom + 6, screen.height - Math.min(wanted, height) - 8)}px`;
+  return wanted;
+}
+
+/** Moves the page a little when hardly anything of a list, or not the whole of a calendar, fits below the field. */
+export function makeRoom(field: HTMLElement, height: number, whole = false) {
+  const missing = (whole ? height : Math.min(height, LEAST)) - roomBelow(field);
+  if (missing <= 0) return;
+  let from: HTMLElement | null = field.parentElement;
+  while (from && !(from.scrollHeight > from.clientHeight && /auto|scroll/.test(getComputedStyle(from).overflowY)))
+    from = from.parentElement;
+  // A field near the top of a low screen stays in sight.
+  const by = Math.min(whole ? missing : missing + 80, Math.max(0, boxAround(field).top - 90));
+  (from ?? document.scrollingElement!).scrollBy({ top: by * scale(), behavior: calm() ? "instant" : "smooth" });
 }
 
 let open: { field: HTMLElement; layer: Layer } | undefined;
@@ -103,15 +138,21 @@ export function openLayer(field: HTMLElement, kind: string, least: number, close
     close();
   });
   host.showPopover();
-  const place = () => {
+  const most = kind === "own-calendar" ? 560 : 440;
+  const place = (event?: Event) => {
     if (!field.isConnected) return close(false);
-    if (!sheet) stand(panel, field, least, kind === "own-calendar" ? 560 : 440);
+    // The list itself moves nothing.
+    if (event?.target instanceof Node && panel.contains(event.target)) return;
+    if (!sheet) stand(panel, field, least, most);
   };
   addEventListener("scroll", place, { capture: true, passive: true });
   addEventListener("resize", place);
   field.dataset.open = "";
   const from = sheet ? "translateY(100%)" : "translateY(-6px) scale(0.985)";
-  requestAnimationFrame(place);
+  requestAnimationFrame(() => {
+    if (sheet || open?.layer !== layer) return;
+    makeRoom(field, stand(panel, field, least, most), kind === "own-calendar");
+  });
   panel.animate(calm() ? [{ opacity: 0 }, {}] : [{ opacity: sheet ? 1 : 0, transform: from }, {}], {
     duration: sheet ? 260 : 150,
     easing: "cubic-bezier(0.22, 1, 0.36, 1)",

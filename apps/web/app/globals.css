@@ -180,7 +180,6 @@ html {
   text-size-adjust: 100%;
   scroll-behavior: smooth;
   scroll-padding-top: calc(var(--under) + 12px);
-  scrollbar-color: var(--grey-300) transparent;
   interpolate-size: allow-keywords;
 }
 

@@ -94,7 +94,6 @@
     radial-gradient(circle at 1px 1px, rgb(125 21 56 / 7%) 1px, transparent 1.4px) 0 0 / 22px 22px,
     linear-gradient(175deg, #fdf5ef, #fbeef2 55%, var(--grey-50));
   list-style: none;
-  scrollbar-width: thin;
 }
 
 /* A short chat begins at the lower edge, beside the field. */
@@ -341,7 +340,6 @@
   font: inherit;
   resize: none;
   field-sizing: content;
-  scrollbar-width: thin;
 }
 
 .write textarea:focus-visible {

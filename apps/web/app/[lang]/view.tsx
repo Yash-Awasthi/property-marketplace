@@ -78,9 +78,9 @@ export function HomeView({
                   <span>{search.rent}</span>
                 </label>
               </fieldset>
-              <label className={styles.field}>
+              <label className={styles.field} data-cell="">
                 <span>{search.type}</span>
-                <select name="type" defaultValue="any">
+                <select name="type" defaultValue="any" data-columns="">
                   {[["any", search.anyType] as const, ...typeChoices(lang)].map(([value, label]) => (
                     <option key={value} value={value} data-icon={value === "any" ? "list" : typeIcon(value)}>
                       {label}

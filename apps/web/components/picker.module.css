@@ -117,7 +117,11 @@
   overscroll-behavior: contain;
   outline: 0;
   list-style: none;
-  scrollbar-width: thin;
+}
+
+/* From the seventh on it scrolls, and has room for the bar beside the rows. */
+.list:has(> :nth-child(7)) {
+  padding-right: 24px;
 }
 
 .list > div {

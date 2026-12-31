@@ -18,7 +18,8 @@ const LIMITS: [name: string, limit: number, address: (page: Page) => Promise<str
   ["list", 116, () => "/en/list"],
 ];
 
-test.use({ viewport: { width: 412, height: 839 } });
+// With a finger, because what is only for a mouse is not loaded on a phone.
+test.use({ viewport: { width: 412, height: 839 }, hasTouch: true, isMobile: true });
 
 for (const [name, limit, address] of LIMITS) {
   test(`the ${name} page stays light`, async ({ page }) => {
