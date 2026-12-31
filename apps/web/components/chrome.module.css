@@ -16,9 +16,9 @@
 .header {
   position: relative;
   z-index: 20;
-  /* Name and menu share one line at every width. Only a notice stands below them. */
-  display: grid;
-  grid-template-columns: auto auto 1fr;
+  /* Name and menu share one line at every width. Only letters made much larger may need a second. */
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 4px 20px;
   container: header / inline-size;
@@ -108,9 +108,7 @@
 
 .nav {
   display: flex;
-  grid-column: 3;
   align-items: center;
-  justify-self: end;
   gap: 2px;
 }
 
@@ -182,8 +180,8 @@
 
 .mark {
   display: flex;
+  flex: 1 1 100%;
   flex-wrap: wrap;
-  grid-column: 1 / -1;
   gap: 4px 12px;
   padding: 12px 18px;
   border-radius: var(--round);
@@ -612,6 +610,11 @@ html:is(:not([data-top]), [data-clear]) [data-over-photo] .header :focus-visible
 @media (max-width: 374px) {
   .header {
     column-gap: 4px;
+  }
+
+  /* On the pages of the staff the first one goes where the name goes. */
+  .panel + .nav > a:first-child {
+    display: none;
   }
 
   .nav.nav > a,
