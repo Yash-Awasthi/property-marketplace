@@ -4,7 +4,7 @@ export default defineConfig({
   testDir: "e2e",
   globalSetup: "./e2e/stack.ts",
   fullyParallel: true,
-  // The free runner of a private repository has two cores.
+  // The site, its API, worker and database share the runner with the browsers.
   workers: process.env.CI ? 2 : 4,
   forbidOnly: !!process.env.CI,
   reporter: "line",
