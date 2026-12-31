@@ -1,14 +1,19 @@
 import { defineMiddleware } from "astro:middleware";
+import { createHash } from "node:crypto";
 import type { MiddlewareNext } from "astro";
 import { keepPage, keptPage, keyOf } from "@/lib/kept-pages";
 import { pagePolicy, REPORT_ONLY } from "@/lib/page-policy";
 import { complete, HELD, nameOf, pressed } from "@/lib/send-page";
+import { THEME_SCRIPT } from "@/lib/theme";
 
 /** Astro names the hashes of its own scripts and styles in a policy, of which only they are used. */
 const hashes = (policy: string, rule: string) =>
   import.meta.env.DEV
     ? "'unsafe-inline'"
     : (new RegExp(`(?:^|;)\\s*${rule} ([^;]*)`).exec(policy)?.[1]?.match(/'sha\d+-[^']+'/g) ?? []).join(" ");
+
+/** Beside a hash 'unsafe-inline' would not count. */
+const THEME = import.meta.env.DEV ? "" : ` 'sha256-${createHash("sha256").update(THEME_SCRIPT).digest("base64")}'`;
 
 /** Set while the site is worked on: every page then says so, and the API answers for itself. */
 const CLOSED = process.env.MAINTENANCE === "on";
@@ -44,7 +49,7 @@ async function made(url: URL, next: MiddlewareNext): Promise<Response> {
   const { headers } = answer;
   if (!headers.get("content-type")?.startsWith("text/html")) return answer;
   const own = headers.get("content-security-policy") ?? "";
-  const policy = pagePolicy({ script: hashes(own, "script-src"), style: hashes(own, "style-src") });
+  const policy = pagePolicy({ script: `${hashes(own, "script-src")}${THEME}`, style: hashes(own, "style-src") });
   headers.set("content-type", "text/html; charset=utf-8");
   headers.set("cache-control", "private, no-cache, no-store, max-age=0, must-revalidate");
   headers.set(

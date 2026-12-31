@@ -4,6 +4,7 @@ import { addProtocol, type GeoJSONSource, Map as LibreMap, Marker, setWorkerUrl 
 import { Protocol } from "pmtiles";
 import type { Land } from "./map-files";
 import { type Bounds, type MapOptions, outside, SHADE, type Spot, type SupplierMap } from "./map-supplier";
+import { isBlack } from "./theme";
 
 /**
  * Our own map of India, from files that deploy/map.sh gets each month. OpenStreetMap draws the streets and names. It
@@ -40,6 +41,32 @@ const COLOURS = {
   subplace_label: "#6d4a57",
   subplace_label_halo: "#ffffff",
 };
+const BLACK: typeof COLOURS = {
+  ...namedFlavor("black"),
+  background: "#000000",
+  earth: "#070506",
+  buildings: "#151012",
+  park_a: "#0b150d",
+  park_b: "#0d1a10",
+  wood_a: "#0b150d",
+  wood_b: "#0d1a10",
+  scrub_a: "#0a120b",
+  scrub_b: "#0c160d",
+  water: "#0a1c26",
+  minor_a: "#2b2326",
+  other: "#241d20",
+  minor_casing: "#070506",
+  major: "#43352a",
+  major_casing_early: "#070506",
+  major_casing_late: "#070506",
+  highway: "#6a4a22",
+  highway_casing_early: "#070506",
+  highway_casing_late: "#070506",
+  city_label: "#f5eff1",
+  city_label_halo: "#000000",
+  subplace_label: "#c9b8be",
+  subplace_label_halo: "#000000",
+};
 
 /** The supplier counts zoom for tiles of 512 pixels, this site for tiles of 256. */
 const OFFSET = 1;
@@ -63,7 +90,10 @@ export function ownMap(folder: string, land: Land, box: HTMLElement, options: Ma
   protocol.add(land.archive);
   const lang = document.documentElement.lang.slice(0, 2);
   const weak = isWeak();
-  const drawn = layers("land", COLOURS, { lang }).filter(({ id }) => !/^(boundaries|places_(region|country))/.test(id));
+  const black = isBlack();
+  const drawn = layers("land", black ? BLACK : COLOURS, { lang }).filter(
+    ({ id }) => !/^(boundaries|places_(region|country))/.test(id),
+  );
   // A tile shows nothing until the letters of all its names are here. On a slow line the streets come first.
   const words = drawn.filter(({ type }) => type === "symbol");
   const ground = drawn.filter(({ type }) => type !== "symbol");
@@ -77,7 +107,11 @@ export function ownMap(folder: string, land: Land, box: HTMLElement, options: Ma
       "text-size": ["interpolate", ["linear"], ["zoom"], 10, 13, 15, 17] as never,
       "text-max-width": 7,
     },
-    paint: { "text-color": "#3a1a26", "text-halo-color": "#ffffff", "text-halo-width": 1.6 },
+    paint: {
+      "text-color": black ? "#f5eff1" : "#3a1a26",
+      "text-halo-color": black ? "#000000" : "#ffffff",
+      "text-halo-width": 1.6,
+    },
   };
   const wordsAtOnce = lettersHere;
   const map = new LibreMap({
@@ -119,14 +153,14 @@ export function ownMap(folder: string, land: Land, box: HTMLElement, options: Ma
           type: "line",
           source: "lines",
           filter: ["==", ["get", "kind"], "state"],
-          paint: { "line-color": "#a58a94", "line-width": 1.2, "line-dasharray": [3, 2] },
+          paint: { "line-color": black ? "#7d6c72" : "#a58a94", "line-width": 1.2, "line-dasharray": [3, 2] },
         },
         {
           id: "line-india",
           type: "line",
           source: "lines",
           filter: ["==", ["get", "kind"], "india"],
-          paint: { "line-color": "#6b4a57", "line-width": 2 },
+          paint: { "line-color": black ? "#a3949a" : "#6b4a57", "line-width": 2 },
         },
         ...(wordsAtOnce ? [ownNames] : []),
         {
@@ -141,7 +175,7 @@ export function ownMap(folder: string, land: Land, box: HTMLElement, options: Ma
           type: "line",
           source: "ring",
           filter: ["==", ["geometry-type"], "LineString"],
-          paint: { "line-color": "#7d1538", "line-width": 3 },
+          paint: { "line-color": black ? "#ff8fb0" : "#7d1538", "line-width": 3 },
         },
       ],
     },

@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { buildSearch } from "../src/clock.ts";
 import { evaluateOffer } from "../src/publishing.ts";
+import { buildSearchRows } from "../src/search-row.ts";
 import { writeViews } from "../src/views.ts";
 import { type Client, startTest, type Test } from "./help.ts";
 import { maker } from "./make.ts";
@@ -178,6 +179,49 @@ test("a visitor counts once a day, and neither robots nor the seller count", asy
   await expect(writeViews(t.db)).rejects.toThrow();
   await t.owner.query("alter table offer_view_away rename to offer_view");
   expect(await views()).toBe(before + 2);
+});
+
+test("each account counts once for good on a property, and lists can be sorted by it", async () => {
+  const seller = await checkedSeller();
+  const [quiet, seen] = [await make.live(seller), await make.live(seller)];
+  const opened = async (who: Pick<Client, "get">, id: string) => (await who.get(`/properties/${id}/mine`)).body.views;
+  const one = await t.signIn("Looks around");
+  const other = await t.signIn("Looks as well");
+  expect(await opened(one, seen.propertyId)).toBe(1);
+  // Before and after it is saved, and as often as they like.
+  for (let at = 0; at < 3; at++) expect(await opened(one, seen.propertyId)).toBe(1);
+  await writeViews(t.db);
+  for (let at = 0; at < 3; at++) expect(await opened(one, seen.propertyId)).toBe(1);
+  expect((await one.get(`/properties/${seen.propertyId}`)).body.views).toBe(1);
+  expect(await opened(other, seen.propertyId)).toBe(2);
+  // Neither the seller nor somebody who is not signed in counts.
+  expect(await opened(seller, seen.propertyId)).toBe(1);
+  expect(await opened(t.client(), seen.propertyId)).toBeUndefined();
+  await writeViews(t.db);
+  await writeViews(t.db);
+  expect((await t.client().get(`/properties/${seen.propertyId}`)).body.views).toBe(2);
+  expect((await t.client().get(`/properties/${quiet.propertyId}`)).body.views).toBe(0);
+
+  const list = async (more = "") =>
+    (await t.client().get(`/search?sort=views&limit=50${more}`)).body.items as { id: string; views: number }[];
+  const items = await list();
+  expect(items[0]).toMatchObject({ id: seen.propertyId, views: 2 });
+  expect(items.map((item) => item.views)).toEqual(items.map((item) => item.views).sort((a, b) => b - a));
+  // The next build of the row keeps the number, and the marks name nobody.
+  await make.worker.transaction().execute((trx) => buildSearchRows(trx, [seen.propertyId]));
+  expect((await list("&minPrice=1&seller=owner"))[0]).toMatchObject({ id: seen.propertyId, views: 2 });
+  const { rows } = await t.owner.query("select viewer from property_viewer where property_id = $1", [seen.propertyId]);
+  expect(rows.map((row) => row.viewer.length)).toEqual([32, 32]);
+});
+
+test("a view that could not be saved is saved with the next ones", async () => {
+  const { propertyId } = await make.live(await checkedSeller());
+  await (await t.signIn("Comes while it fails")).get(`/properties/${propertyId}/mine`);
+  await t.owner.query("alter table property_viewer rename to property_viewer_away");
+  await expect(writeViews(t.db)).rejects.toThrow();
+  await t.owner.query("alter table property_viewer_away rename to property_viewer");
+  await writeViews(t.db);
+  expect((await t.client().get(`/properties/${propertyId}`)).body.views).toBe(1);
 });
 
 test("a page that the leaving of a seller closed counts its days afresh with a new public offer", async () => {

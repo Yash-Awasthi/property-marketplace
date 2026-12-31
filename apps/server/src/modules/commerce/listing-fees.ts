@@ -199,27 +199,12 @@ export function listingFees(app: FastifyInstance) {
   app.get("/staff/listing-prices", async (request) => {
     staff(request, "admin");
     const { noticeDays, lowestPaise } = settings.fees;
-    const picks = await db
-      .selectFrom("suggestedPick")
-      .innerJoin("offer", "offer.id", "suggestedPick.offerId")
-      .innerJoin("property", "property.id", "offer.propertyId")
-      .where("suggestedPick.endsAt", ">", now)
-      .select([
-        "suggestedPick.id",
-        "suggestedPick.reason",
-        "suggestedPick.endsAt",
-        "property.id as propertyId",
-        "property.typedAddress",
-      ])
-      .orderBy("suggestedPick.endsAt")
-      .execute();
     return {
       start: await feeStart(db),
       canBegin: switches.payments && !!company(),
       noticeDays,
       lowestPaise,
       items: await pricesNow(db).execute(),
-      picks,
     };
   });
 
@@ -327,63 +312,6 @@ export function listingFees(app: FastifyInstance) {
       );
       return { startsAt: body.startsAt };
     });
-  });
-
-  app.post("/staff/suggested", async (request, reply) => {
-    staff(request, "admin");
-    const body = z
-      .strictObject({ propertyId: z.uuid(), reason: z.string().trim().min(5).max(500) })
-      .parse(request.body);
-    const saved = await change(request, async (trx, person) => {
-      const offer = await trx
-        .selectFrom("offer")
-        .where("propertyId", "=", body.propertyId)
-        .where("status", "=", "live")
-        .where("sellerId", "!=", person.id)
-        .where(({ not, exists, selectFrom }) =>
-          not(
-            exists(
-              selectFrom("suggestedPick").whereRef("offerId", "=", "offer.id").where("endsAt", ">", now).select("id"),
-            ),
-          ),
-        )
-        .select("id")
-        .orderBy(sql`seller_role <> 'owner'`)
-        .orderBy("publishedAt")
-        .limit(1)
-        .executeTakeFirst();
-      if (!offer) throw new AppError("NOT_FOUND");
-      const row = await trx
-        .insertInto("suggestedPick")
-        .values({
-          offerId: offer.id,
-          reason: body.reason,
-          pickedBy: person.id,
-          endsAt: sql`now() + make_interval(days => ${settings.fees.pickDays})`,
-        })
-        .returning(["id", "endsAt"])
-        .executeTakeFirstOrThrow();
-      await audit(trx, person.id, "suggested.add", { type: "offer", id: offer.id }, body.reason);
-      return row;
-    });
-    return reply.status(201).send(saved);
-  });
-
-  app.delete("/staff/suggested/:id", async (request, reply) => {
-    staff(request, "admin");
-    const { id } = idParam.parse(request.params);
-    await change(request, async (trx, person) => {
-      const row = await trx
-        .updateTable("suggestedPick")
-        .set({ endsAt: now })
-        .where("id", "=", id)
-        .where("endsAt", ">", now)
-        .returning("offerId")
-        .executeTakeFirst();
-      if (!row) throw new AppError("WRONG_STEP");
-      await audit(trx, person.id, "suggested.end", { type: "offer", id: row.offerId }, null);
-    });
-    return reply.status(204).send();
   });
 
   /** Somebody called this seller about the end of the paid days. */

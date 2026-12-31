@@ -262,6 +262,11 @@ class Market {
       `market|${this.made++}`,
       id,
     ]);
+    await this.client.query(
+      `insert into property_viewer (property_id, viewer)
+       select $1, decode(md5(random()::text), 'hex') from generate_series(1, (random() * 90)::int)`,
+      [id],
+    );
     return { id, lat, lng, land };
   }
 

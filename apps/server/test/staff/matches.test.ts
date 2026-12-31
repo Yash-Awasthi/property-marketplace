@@ -158,6 +158,7 @@ const PLACES = [
   "property_merge.from_property",
   "property_merge.into_property",
   "property_submission.property_id",
+  "property_viewer.property_id",
   "referral.property_id",
   "saved_property.property_id",
   "search_row.property_id",
@@ -165,7 +166,15 @@ const PLACES = [
   "staff_approval.subject_id",
 ];
 /** What is written once and keeps what was true then. */
-const HISTORY = ["audit_event", "property_change", "property_merge", "staff_access", "staff_approval"];
+/** The marks of viewers are coded for one property, so they cannot move. */
+const HISTORY = [
+  "audit_event",
+  "property_change",
+  "property_merge",
+  "property_viewer",
+  "staff_access",
+  "staff_approval",
+];
 /** Worked out from the others, every few seconds. */
 const DERIVED = ["search_row"];
 /** Times and counters that move with every check. */

@@ -213,11 +213,13 @@ export function Workspace({
   id,
   myId,
   reviewer,
+  admin,
 }: {
   lang: Language;
   id: string;
   myId: string;
   reviewer: boolean;
+  admin: boolean;
 }) {
   const t = pick(lang);
   const { data, error, reload } = useLoad<Full>(`/staff/properties/${encodeURIComponent(id)}`);
@@ -245,8 +247,11 @@ export function Workspace({
           [t("Frozen", "रोकी गई"), property.status === "frozen" && t("Yes", "हाँ")],
         ]}
       />
-      <p>
+      <p className={ui.row}>
         <a href={`/${lang}/property/${property.id}`}>{t("Public page", "सार्वजनिक पेज")}</a>
+        {admin && !own && (
+          <a href={`/${lang}/staff/top/${property.id}`}>{t("Put it on top of the results", "नतीजों में सबसे ऊपर रखें")}</a>
+        )}
       </p>
       {own && reviewer && (
         <p className={ui.note}>

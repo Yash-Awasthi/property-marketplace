@@ -46,6 +46,7 @@ import { PlaceReviewRow } from "./queues/place-reviews";
 import { SignalReview, SignalRow } from "./queues/signals";
 import { DisputedVisits, VisitRow } from "./queues/visits";
 import styles from "./staff.module.css";
+import { TopPlaces } from "./top-places";
 import { propertyPath, Workspace } from "./workspace";
 
 interface Asked {
@@ -141,6 +142,7 @@ function Work({ lang, ...first }: Asked) {
     ],
     ...(admin && {
       professionals: [t("Lawyers and surveyors", "वकील और सर्वेयर"), <Professionals key="professionals" lang={lang} />],
+      top: [t("Top of the results", "नतीजों में सबसे ऊपर"), <TopPlaces key="top" lang={lang} id={id} />],
       "listing-fees": [t("Fee for listings", "लिस्टिंग की फ़ीस"), <ListingFees key="listing-fees" lang={lang} />],
       rules: [t("State rules", "राज्य के नियम"), <StateRules key="rules" lang={lang} myId={me.data.id} />],
       places: [t("Places", "जगहें"), <PlaceImports key="places" lang={lang} myId={me.data.id} />],
@@ -179,7 +181,7 @@ function Work({ lang, ...first }: Asked) {
         </h1>
         <div className={`${ui.section} ${styles.work}`}>
           {name === "" && <Overview lang={lang} groups={groups} />}
-          {onProperty && <Workspace lang={lang} id={id} myId={me.data.id} reviewer={reviewer} />}
+          {onProperty && <Workspace lang={lang} id={id} myId={me.data.id} reviewer={reviewer} admin={admin} />}
           {tools[name]?.[1]}
           {name === "complaints" && id ? (
             <Complaint lang={lang} number={id} reviewer={reviewer} />

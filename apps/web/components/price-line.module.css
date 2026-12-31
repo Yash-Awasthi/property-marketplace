@@ -35,9 +35,9 @@
   position: absolute;
   width: 11px;
   height: 11px;
-  border: 2.5px solid var(--white);
+  border: 2.5px solid var(--paper);
   border-radius: 50%;
-  background: var(--brand);
+  background: var(--fill);
   box-shadow: 0 2px 6px rgb(90 13 39 / 40%);
   transform: translate(-50%, -50%);
 }

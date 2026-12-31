@@ -114,6 +114,7 @@ function start(land: HTMLElement, element: HTMLCanvasElement, ctx: CanvasRenderi
     requestAnimationFrame(placeCard);
   });
   resize.observe(element);
+  new MutationObserver(redraw).observe(document.documentElement, { attributeFilter: ["data-theme"] });
 
   const point = (event: MouseEvent) => {
     const box = element.getBoundingClientRect();

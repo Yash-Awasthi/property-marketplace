@@ -70,7 +70,7 @@
   height: 18px;
   border: 3px solid var(--white);
   border-radius: 50%;
-  background: var(--brand);
+  background: var(--fill);
   box-shadow: 0 3px 10px rgb(69 16 34 / 46%);
   content: "";
   transition: scale var(--mid) var(--out);
@@ -94,7 +94,7 @@
   height: 12px;
   border: 2px solid var(--brand);
   border-radius: 50%;
-  background: var(--white);
+  background: var(--paper);
   box-shadow: 0 2px 6px rgb(69 16 34 / 30%);
   content: "";
   transition: scale var(--mid) var(--out);
@@ -120,7 +120,7 @@
   display: flex;
   overflow: hidden;
   border-radius: var(--round);
-  background: var(--white);
+  background: var(--paper);
   box-shadow: var(--lift-3);
   pointer-events: auto;
 }

@@ -35,7 +35,7 @@ export function Decide({
 }: {
   lang: Language;
   path: string;
-  method?: "POST" | "PUT";
+  method?: "POST" | "PUT" | "PATCH";
   choices: Choice[];
   // biome-ignore lint/suspicious/noExplicitAny: every route answers in its own shape
   done: (answer?: any) => void;

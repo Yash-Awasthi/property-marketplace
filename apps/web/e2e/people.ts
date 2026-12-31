@@ -267,6 +267,21 @@ export async function staffPage(browser: Browser, path: string, as: SignedIn = s
   return page;
 }
 
+/** For a stack of its own, where nobody is signed in yet. */
+export async function signInState(browser: Browser, number: string) {
+  const context = await browser.newContext({ baseURL: process.env.E2E_URL });
+  const page = await context.newPage();
+  await go(page, "/en/sign-in?next=/en/account");
+  await page.getByLabel(/mobile/i).fill(number);
+  await page.getByRole("button", { name: /code/i }).click();
+  await expect(page.getByLabel(/code/i)).toBeVisible();
+  await page.getByLabel(/code/i).fill(await codeIn(page, number));
+  await page.waitForURL((url) => url.pathname === "/en/account");
+  const state = await context.storageState();
+  await context.close();
+  return state;
+}
+
 /** The kind of a paper starts with a capital letter, and a note about another paper does not. */
 export const exactly = (text: string) => new RegExp(text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
 

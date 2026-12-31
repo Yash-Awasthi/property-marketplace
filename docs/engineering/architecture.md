@@ -215,6 +215,7 @@ React is about 65 of that and loads only where something needs it.
 | Answers of the account and the control panel | Memory of the open page (`lib/kept-answers.ts`) | 3 minutes. Shown at once and asked for again behind it when older than 10 seconds |
 | For the header: the number of new notices, a restriction | Storage of the tab (`lib/who.ts`) | 3 minutes, and never past signing out |
 | Styles | Service worker | Until a new build. The worker names them in `x-styles`, and the page then leaves them out |
+| Light or black (lib/theme.ts) | Storage of the device | Until it is changed in the settings. A script in the head of every page sets it before the first paint, and the policy names its hash |
 | Pieces of our own map, 300 at most | Cache Storage (`lib/map-files.ts`) | Until the map of the next month |
 
 - Any change that a person makes empties the pages and the answers. So does signing out.

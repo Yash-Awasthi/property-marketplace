@@ -1,4 +1,5 @@
 import { cardOf, PropertyCard } from "@/components/property-card";
+import { TopCard } from "@/components/top-card";
 import ui from "@/components/ui.module.css";
 import type { About } from "@/lib/page-data";
 import { pick } from "@/lib/pick";
@@ -9,10 +10,13 @@ import styles from "../projects/projects.module.css";
 function Listings({ lang, data, rent }: { lang: Language; data: SearchReply | null; rent: boolean }) {
   const t = pick(lang);
   if (!data) return <p>{t("Listings could not be loaded.", "लिस्टिंग लोड नहीं हो सकीं।")}</p>;
-  if (!data.items.length) return <p>{t("No listings right now.", "अभी कोई लिस्टिंग नहीं है।")}</p>;
+  if (!data.items.length && !data.top.length) return <p>{t("No listings right now.", "अभी कोई लिस्टिंग नहीं है।")}</p>;
   return (
     <div className={styles.list} data-beside={rent ? "" : undefined}>
-      {data.items.slice(0, 6).map((item) => (
+      {data.top.map((item) => (
+        <TopCard layout="tile" key={item.id} lang={lang} item={item} rent={rent} />
+      ))}
+      {data.items.slice(0, Math.max(0, 6 - data.top.length)).map((item) => (
         <PropertyCard layout="tile" key={item.id} {...cardOf(lang, item, rent)} />
       ))}
     </div>

@@ -17,7 +17,7 @@
 .land::after {
   position: absolute;
   inset: 0;
-  background: linear-gradient(in oklch 180deg, #f6e6e2 0%, rgb(246 230 226 / 0%) 34%);
+  background: linear-gradient(in oklch 180deg, var(--night-rose, #f6e6e2) 0%, transparent 34%);
   content: "";
   pointer-events: none;
 }
@@ -95,7 +95,7 @@
   padding: 6px 16px;
   border: 0;
   border-radius: 22px;
-  background: var(--white);
+  background: var(--paper);
   box-shadow: var(--lift-2);
   font-weight: 580;
   cursor: pointer;

@@ -12,7 +12,7 @@ import { mean, signInPath, useAction, useKept, wasMeant } from "@/components/use
 import { api, looksSignedIn } from "@/lib/api";
 import { choose, comparing } from "@/lib/compare";
 import dynamic from "@/lib/dynamic";
-import { distance } from "@/lib/format";
+import { distance, viewed } from "@/lib/format";
 import { landFact, recordDates } from "@/lib/land-text";
 import { pick } from "@/lib/pick";
 import type { Language } from "@/lib/site";
@@ -89,8 +89,16 @@ export function Save({ lang, id, saved }: { lang: Language; id: string; saved: b
   useEffect(() => {
     if (!looksSignedIn()) return;
     const meant = wasMeant(`save:${id}`);
-    api<{ saved: boolean }>(`/properties/${id}/mine`).then(
-      (mine) => (meant && !mine.saved ? save(true) : setOn(mine.saved)),
+    api<{ saved: boolean; views: number }>(`/properties/${id}/mine`).then(
+      (mine) => {
+        // The page was made before this view.
+        const views = document.querySelector<HTMLElement>("[data-views]");
+        if (views && mine.views) {
+          views.hidden = false;
+          views.lastElementChild!.textContent = viewed(mine.views, lang);
+        }
+        return meant && !mine.saved ? save(true) : setOn(mine.saved);
+      },
       () => {},
     );
   }, [id]);

@@ -20,6 +20,7 @@ Last updated: [date]. Version: [number].
 | Whether land has a tribal owner                 | Apply land law                                              | Needed to list. Only reviewers see it                  |
 | Messages, visits and call details               | Let you communicate, and handle reports                     | Needed to use these features                           |
 | Call recording                                  | Keep a record for both people                               | Your choice. Both must agree each time                 |
+| A coded mark that your account opened a property | Count each account once in its number of views. Nobody can read from it who looked | Needed |
 | Saved searches and alerts                       | Tell you about matching properties                          | Your choice                                            |
 | Payment details held by us                      | Invoices, tax and refunds                                   | Only if you buy something. We do not hold card numbers |
 | Device and access logs | Security and legal duties | Needed |
@@ -58,6 +59,7 @@ If you delete your account, your listings close at once and your data is no long
 | The date of the last confirmed report about a false listing of yours | As long as your account |
 | A listing that ended: its description, media, checks and papers | 1 year |
 | Price and status history of a listing | 3 years |
+| The coded mark that an account opened a property | As long as the property is on the site |
 | Your name, consents and nominee after you delete the account | 1 year |
 | Phone and email after you delete the account | Kept encrypted and not used, 1 year, then erased |
 | Payments, invoices and refunds | As long as tax law asks [confirm] |

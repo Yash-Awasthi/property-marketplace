@@ -133,9 +133,9 @@ test("the browser learns its saved mark, and its view is counted", async () => {
   const buyer = await t.signIn("Buyer");
   const url = `/properties/${propertyId}/mine`;
   const agent = { "user-agent": "Mozilla/5.0" };
-  expect((await buyer.get(url, agent)).body).toEqual({ saved: false });
+  expect((await buyer.get(url, agent)).body).toEqual({ saved: false, views: 1 });
   await buyer.put(`/me/saved/${propertyId}`);
-  expect((await buyer.get(url, agent)).body).toEqual({ saved: true });
+  expect((await buyer.get(url, agent)).body).toEqual({ saved: true, views: 1 });
   expect((await t.client().get(url, agent)).body).toEqual({ saved: false });
   await writeViews(t.db);
   const { rows } = await t.owner.query("select sum(views)::int as views from offer_day where offer_id = $1", [offerId]);

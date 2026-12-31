@@ -1,6 +1,12 @@
 .budget {
   padding: clamp(48px, 6vw, 84px) max(var(--gutter), (100% - var(--width)) / 2);
-  background: linear-gradient(in oklch 180deg, var(--white), #fff1e4 34%, #fce8e8 74%, var(--white));
+  background: linear-gradient(
+    in oklch 180deg,
+    var(--paper),
+    var(--night-warm, #fff1e4) 34%,
+    var(--night-rose, #fce8e8) 74%,
+    var(--paper)
+  );
   scroll-margin-top: 20px;
 }
 
@@ -63,13 +69,13 @@
 .sliders input::-webkit-slider-runnable-track {
   height: 6px;
   border-radius: 3px;
-  background: linear-gradient(90deg, var(--brand) var(--done), #e9d3d3 var(--done));
+  background: linear-gradient(90deg, var(--fill) var(--done), var(--night-line, #e9d3d3) var(--done));
 }
 
 .sliders input::-moz-range-track {
   height: 6px;
   border-radius: 3px;
-  background: linear-gradient(90deg, var(--brand) var(--done), #e9d3d3 var(--done));
+  background: linear-gradient(90deg, var(--fill) var(--done), var(--night-line, #e9d3d3) var(--done));
 }
 
 .sliders input::-webkit-slider-thumb {
@@ -79,7 +85,7 @@
   margin-top: -11px;
   border: 0;
   border-radius: 50%;
-  background: var(--white);
+  background: var(--paper);
   box-shadow:
     inset 0 0 0 7px var(--brand),
     0 6px 14px -4px rgb(125 21 56 / 55%);
@@ -91,7 +97,7 @@
   height: 28px;
   border: 0;
   border-radius: 50%;
-  background: var(--white);
+  background: var(--paper);
   box-shadow:
     inset 0 0 0 7px var(--brand),
     0 6px 14px -4px rgb(125 21 56 / 55%);
@@ -113,7 +119,7 @@
   padding: 8px 36px 8px 14px;
   border: 1px solid var(--field-line);
   border-radius: var(--round);
-  background: var(--sign-more) right 12px center / 17px no-repeat var(--white);
+  background: var(--sign-more) right 12px center / 17px no-repeat var(--paper);
   cursor: pointer;
 }
 

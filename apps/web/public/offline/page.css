@@ -72,3 +72,13 @@ li {
   border-bottom: 1px solid #e8dfe1;
   overflow-wrap: anywhere;
 }
+@media screen {
+  [data-theme="black"] body {
+    background: #000;
+    color: #f5eff1;
+    color-scheme: dark;
+  }
+  [data-theme="black"] li {
+    border-color: #2a2225;
+  }
+}

@@ -46,11 +46,17 @@
 }
 
 .dawn {
-  background: linear-gradient(in oklch 180deg, var(--white), #fdf3ee 34%, #fbeeee 72%, var(--white));
+  background: linear-gradient(
+    in oklch 180deg,
+    var(--paper),
+    var(--night-warm, #fdf3ee) 34%,
+    var(--night-rose, #fbeeee) 72%,
+    var(--paper)
+  );
 }
 
 .pale {
-  background: linear-gradient(in oklch 180deg, var(--white), var(--grey-50) 24%, var(--grey-50) 76%, var(--white));
+  background: linear-gradient(in oklch 180deg, var(--paper), var(--grey-50) 24%, var(--grey-50) 76%, var(--paper));
 }
 
 .soft {

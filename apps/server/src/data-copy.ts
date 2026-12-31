@@ -327,6 +327,10 @@ export const DOWNLOAD: Record<keyof DB, Part> = {
   ),
   propertyIdentity: FRAUD,
   propertyMerge: STAFF,
+  propertyViewer: left(
+    "Coded marks for counting each account once for a property. They do not say which account it was.",
+    "हर खाते को एक संपत्ति के लिए एक ही बार गिनने के कोड वाले निशान। इनसे पता नहीं चलता कि खाता किसका था।",
+  ),
   propertySubmission: give("propertyFacts", "r.property_id, r.offer_id, r.facts, r.created_at", account),
   pushSubscription: give("browserNotices", "r.endpoint, r.created_at", account),
   queueClaim: STAFF,

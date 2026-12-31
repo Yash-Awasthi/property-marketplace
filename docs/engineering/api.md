@@ -113,7 +113,7 @@ The list of requests is compared with the code in `apps/server/src/modules` by `
 | POST `/staff/land-records/{id}` | Reviewer | Close the case of a record that differs from the listing |
 | PUT `/staff/listing-fee` | Admin | Sets the first day of the fee, at least 30 days ahead, or null to stop it |
 | POST `/staff/listing-prices/{id}/end` | Admin | Ends a price. Where none is left, listing is free |
-| GET `/staff/listing-prices` | Admin | Prices, first day and the suggested listings |
+| GET `/staff/listing-prices` | Admin | Prices and the first day |
 | POST `/staff/listing-prices` | Admin | A new price. It replaces the present one for the same case |
 | GET `/staff/money` | Admin | Refunds that are stuck or late, and differences of the daily comparison |
 | POST `/staff/payment-differences/{id}/explain` | Admin | Closes a difference with a reason |
@@ -125,7 +125,10 @@ The list of requests is compared with the code in `apps/server/src/modules` by `
 | POST `/staff/properties/{id}/land-record` | Reviewer | Save an official land record with its source |
 | POST `/staff/refunds/{id}/again` | Admin | Sends a refused refund again |
 | DELETE `/staff/suggested/{id}` | Admin | Takes it down again |
-| POST `/staff/suggested` | Admin | Puts a property above the results for 30 days, with a reason |
+| PATCH `/staff/suggested/{id}` | Admin | Changes its label or its days, with a reason |
+| PUT `/staff/suggested/order` | Admin | The order in which the suggested ones stand |
+| POST `/staff/suggested` | Admin | Puts a property above the results as suggested or sponsored for 1 to 365 days, with a reason |
+| GET `/staff/top` | Admin | Everything that stands above the results: picks of the staff and paid places, how often each was shown, and why one is not shown now |
 | GET `/trust-report` | Anyone | Published trust figures |
 
 ### Conversations

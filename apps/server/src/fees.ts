@@ -104,25 +104,32 @@ export interface Top {
   sellerRole: string;
 }
 
-/** The places above the results: first those that paid, taking turns, then those an administrator picked. */
+/**
+ * The places above the results: first the sponsored ones, taking turns, then the suggested ones in the order of the
+ * administrator. Each kind has places of its own, so neither pushes the other out.
+ */
 export const topOffers = bySystem(
   async (db: Db, matching: { from: RawBuilder<unknown>; where: RawBuilder<unknown> }): Promise<Top[]> => {
     const { from, where } = matching;
     const { rows } = await sql<Top>`
       with wanted as (
-        select t.offer_id, 'sponsored' as label from fee_place t
+        select t.offer_id, 'sponsored' as label, 0 as position from fee_place t
           where t.sponsored and t.ended_at is null and t.stopped_at is null and t.paid_until > now() and ${sponsoredNow}
             and t.offer_id is not null and fee_start() <= now()
-        union all select offer_id, 'suggested' from suggested_pick where ends_at > now()
+        union all select offer_id, case when sponsored then 'sponsored' else 'suggested' end,
+          case when sponsored then 0 else position end from suggested_pick where ends_at > now()
       ), found as (
-        select distinct on (p.id) o.id as offer_id, p.id as property_id, w.label, o.price_paise,
+        select distinct on (p.id) o.id as offer_id, p.id as property_id, w.label, w.position, o.price_paise,
           coalesce(office_name(o.organisation_id), a.display_name) as seller, o.seller_role
         from ${from} join wanted w on w.offer_id = o.id join account a on a.id = o.seller_id
         where ${where} and p.status = 'open'
           and not exists (select 1 from fraud_signal f where f.offer_id = o.id and f.decided_at is null)
-        order by p.id, w.label, random()
+        order by p.id, w.label, w.position, random()
+      ), placed as (
+        select *, row_number() over (partition by label order by position, random()) as at from found
       )
-      select * from found order by label, random() limit ${settings.fees.top}`.execute(db);
+      select offer_id, property_id, label, price_paise, seller, seller_role from placed
+      where at <= ${settings.fees.top} order by label, at`.execute(db);
     return rows;
   },
 );

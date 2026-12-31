@@ -42,6 +42,8 @@
 
   /* One family of greys, all with the warmth of the brand colour. */
   --white: #fff;
+  /* What a page and its boxes are made of. White itself stays for words on a picture or a filled button. */
+  --paper: #fff;
   --grey-25: #fcfafa;
   --grey-50: #f8f4f5;
   --grey-100: #f1ebec;
@@ -67,6 +69,19 @@
   --wrong-tint: #fdebe3;
   --gold: #f0a02f;
 
+  /* Filled, with white words on it. */
+  --fill: var(--brand);
+  --fill-deep: var(--brand-deep);
+  --fill-bright: var(--brand-bright);
+  --fill-proof: var(--proof);
+  --fill-wrong: var(--wrong);
+
+  /* For a colour that something shows through. */
+  --veil: 255 252 251;
+  --tone: 125 21 56;
+  --edge: 90 13 39;
+  --glow: 157 33 73;
+
   --text-soft: var(--grey-600);
   --line: var(--grey-200);
   --field-line: #9a878d;
@@ -86,7 +101,7 @@
   --lift-2: 0 2px 4px rgb(90 13 39 / 5%), 0 16px 36px -14px rgb(90 13 39 / 24%);
   --lift-3: 0 4px 10px rgb(69 16 34 / 8%), 0 32px 72px -24px rgb(69 16 34 / 38%);
 
-  --glass: rgb(255 252 251 / 84%);
+  --glass: rgb(var(--veil) / 84%);
   --glass-line: rgb(255 255 255 / 62%);
   --blur: blur(22px) saturate(1.5);
 
@@ -115,6 +130,86 @@
   --bar: 0px;
 }
 
+/*
+ * Chosen in the settings of an account and set by lib/theme.ts before the first paint. Black is the black of a screen
+ * that is off, and what floats has a line around it, as a shadow cannot be seen. Paper stays white. Where a style
+ * names a light tint of its own, it names the one here that takes its place: var(--night-rose, #f8e9e6).
+ */
+@media screen {
+  :root[data-theme="black"] {
+    color-scheme: dark;
+
+    --paper: #000;
+    --grey-25: #080607;
+    --grey-50: #0d0a0b;
+    --grey-100: #171214;
+    --grey-200: #2a2225;
+    --grey-300: #47393e;
+    --grey-500: #9a8b90;
+    --grey-600: #b9abaf;
+    --grey-700: #d8cdd0;
+    --ink: #f5eff1;
+
+    --brand: #ff8fb0;
+    --brand-deep: #ffb8cb;
+    --brand-bright: #ff6f99;
+    --brand-tint: #2e0d19;
+    --brand-wash: #14060b;
+
+    --proof: #6ccf9d;
+    --proof-tint: #0a2116;
+    --wait: #f0b45c;
+    --wait-tint: #261a06;
+    --wrong: #ff9070;
+    --wrong-tint: #2a0f06;
+
+    --fill: #a62a54;
+    --fill-deep: #7d1538;
+    --fill-bright: #bb3565;
+    --fill-proof: #1f7a50;
+    --fill-wrong: #c2410c;
+
+    --field-line: #7d6c72;
+    --dawn: linear-gradient(in oklch 165deg, #150a05 0%, #14070b 46%, #0a0708 100%);
+
+    --veil: 12 9 10;
+    --tone: 255 122 160;
+    --edge: 255 214 226;
+    --glow: 255 111 153;
+
+    --lift-1: 0 0 0 1px #1d1719;
+    --lift-2: 0 0 0 1px var(--line);
+    --lift-3: 0 0 0 1px var(--grey-300), 0 24px 60px rgb(0 0 0 / 80%);
+
+    --glass: rgb(10 7 8 / 84%);
+    --glass-line: rgb(255 255 255 / 10%);
+
+    --night-warm: #0f0805;
+    --night-rose: #12070b;
+    --night-raised: #1b1417;
+    --night-mine: #3c1020;
+    --night-line: #2a2225;
+    --night-ring: #6b3a4b;
+    --night-alarm: #74341f;
+    --night-leaf: #1c4a34;
+    --night-blue: #74bdf7;
+    --night-soft: #a3949a;
+    --night-veil: 40 28 33;
+    --night-bar: #0c090a;
+    --night-shut: #000;
+    --night-shade: 0 0 0;
+
+    --sign-more: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 256 256' fill='%23b9abaf'%3E%3Cpath d='M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z'/%3E%3C/svg%3E");
+    --sign-info: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 256 256' fill='%23b9abaf'%3E%3Cpath d='M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm0,192a88,88,0,1,1,88-88A88.1,88.1,0,0,1,128,216Zm16-40a8,8,0,0,1-8,8,16,16,0,0,1-16-16V128a8,8,0,0,1,0-16,16,16,0,0,1,16,16v40A8,8,0,0,1,144,176ZM112,84a12,12,0,1,1,12,12A12,12,0,0,1,112,84Z'/%3E%3C/svg%3E");
+    --sign-alarm: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 256 256' fill='%23ff9070'%3E%3Cpath d='M236.8,188.09,149.35,36.22h0a24.76,24.76,0,0,0-42.7,0L19.2,188.09a23.51,23.51,0,0,0,0,23.72A24.35,24.35,0,0,0,40.55,224h174.9a24.35,24.35,0,0,0,21.33-12.19A23.51,23.51,0,0,0,236.8,188.09ZM120,104a8,8,0,0,1,16,0v40a8,8,0,0,1-16,0Zm8,88a12,12,0,1,1,12-12A12,12,0,0,1,128,192Z'/%3E%3C/svg%3E");
+    --sign-fault: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 256 256' fill='%23ff9070'%3E%3Cpath d='M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm-8,56a8,8,0,0,1,16,0v56a8,8,0,0,1-16,0Zm8,104a12,12,0,1,1,12-12A12,12,0,0,1,128,184Z'/%3E%3C/svg%3E");
+    --sign-good: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 256 256' fill='%236ccf9d'%3E%3Cpath d='M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm45.66,85.66-56,56a8,8,0,0,1-11.32,0l-24-24a8,8,0,0,1,11.32-11.32L112,148.69l50.34-50.35a8,8,0,0,1,11.32,11.32Z'/%3E%3C/svg%3E");
+    --sign-wait: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 256 256' fill='%23f0b45c'%3E%3Cpath d='M200,75.64V40a16,16,0,0,0-16-16H72A16,16,0,0,0,56,40V76a16.07,16.07,0,0,0,6.4,12.8L114.67,128,62.4,167.2A16.07,16.07,0,0,0,56,180v36a16,16,0,0,0,16,16H184a16,16,0,0,0,16-16V180.36a16.09,16.09,0,0,0-6.35-12.77L141.27,128l52.38-39.59A16.09,16.09,0,0,0,200,75.64ZM184,180.36V216H72V180l48-36v24a8,8,0,0,0,16,0V144.08Zm0-104.72L178.23,80H77.33L72,76V40H184Z'/%3E%3C/svg%3E");
+    --sign-day: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ff8fb0' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3.5' y='5' width='17' height='15.5' rx='3'/%3E%3Cpath d='M3.5 10h17M8 3v4M16 3v4'/%3E%3C/svg%3E");
+    --sign-shut: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23b9abaf' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M7 7l10 10M17 7L7 17'/%3E%3C/svg%3E");
+  }
+}
+
 @media (max-width: 720px) {
   body:has(nav[data-bar]) {
     --bar: 62px;
@@ -122,8 +217,9 @@
 }
 
 @media (prefers-contrast: more), (prefers-reduced-transparency: reduce) {
-  :root {
-    --glass: var(--white);
+  :root,
+  :root[data-theme="black"] {
+    --glass: var(--paper);
     --glass-line: var(--line);
     --blur: none;
   }
@@ -141,6 +237,19 @@
     --proof: #124a30;
     --wait: #573302;
     --wrong: #842504;
+    --field-line: var(--ink);
+  }
+
+  :root[data-theme="black"] {
+    --grey-200: #7d6c72;
+    --grey-300: #a3949a;
+    --grey-500: #d8cdd0;
+    --grey-600: #ebe2e5;
+    --grey-700: var(--ink);
+    --brand: #ffb8cb;
+    --proof: #a5ecc8;
+    --wait: #ffd9a1;
+    --wrong: #ffbca8;
     --field-line: var(--ink);
   }
 }
@@ -209,7 +318,7 @@ html {
 
 body {
   margin: 0;
-  background: var(--white);
+  background: var(--paper);
   color: var(--ink);
   font-family: "Site Sans", "Site Wait", system-ui, sans-serif;
   font-size: 1.0625rem;
@@ -225,7 +334,7 @@ body:lang(hi) {
 }
 
 ::selection {
-  background: #f3c9d6;
+  background: var(--night-mine, #f3c9d6);
   color: var(--ink);
 }
 
@@ -335,7 +444,7 @@ summary {
   width: max(100%, min(340px, calc(100vw - 2 * var(--gutter))));
   padding: 8px;
   border-radius: var(--round-l);
-  background: rgb(255 252 251 / 96%);
+  background: rgb(var(--veil) / 96%);
   color: var(--ink);
   box-shadow: var(--lift-3);
   backdrop-filter: var(--blur);
@@ -376,7 +485,7 @@ dialog {
   border-radius: var(--round-l);
   padding: 24px;
   color: var(--ink);
-  background: var(--white);
+  background: var(--paper);
   box-shadow: var(--lift-3);
   /* What is scrolled here, or beside it, does not move the page below. */
   overscroll-behavior: contain;
@@ -386,7 +495,7 @@ dialog::backdrop {
   /* Only what could scroll can keep the scrolling to itself. */
   overflow: hidden;
   overscroll-behavior: contain;
-  background: rgb(46 14 25 / 54%);
+  background: rgb(var(--night-shade, 46 14 25) / 54%);
   backdrop-filter: blur(6px);
 }
 
@@ -480,7 +589,7 @@ dialog::backdrop {
   z-index: 20;
   inset: 0;
   overflow: hidden;
-  background: var(--white);
+  background: var(--paper);
 }
 
 [data-meanwhile] > div {

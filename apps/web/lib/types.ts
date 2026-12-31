@@ -21,6 +21,8 @@ export interface Card {
   sellers: number;
   confirmed: string;
   frozen: boolean;
+  /** Accounts that opened it, each counted once. */
+  views: number;
   photo: Variant[] | null;
   /** The first five photos of all sellers, for the collage. */
   photos?: Variant[][];
@@ -170,6 +172,7 @@ export interface Property {
   available: boolean;
   frozen: boolean;
   saved: boolean;
+  views: number;
   sellers: Seller[];
   media: MediaItem[];
   rules: {

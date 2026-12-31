@@ -8,7 +8,7 @@
   margin-left: auto;
   padding: 0 7px;
   border-radius: 12px;
-  background: var(--brand);
+  background: var(--fill);
   color: var(--white);
   font-size: 0.875rem;
   font-weight: 660;
@@ -107,7 +107,7 @@
   height: 100%;
   padding: 20px;
   border-radius: var(--round-l);
-  background: linear-gradient(in oklch 150deg, #fff4ec, #fbe6ea);
+  background: linear-gradient(in oklch 150deg, var(--night-warm, #fff4ec), var(--night-rose, #fbe6ea));
   color: var(--ink);
   font-weight: 580;
   text-decoration: none;
@@ -198,7 +198,7 @@
 }
 
 .switches > li[data-on] {
-  background: linear-gradient(in oklch 150deg, #fff4ec, #fbe6ea);
+  background: linear-gradient(in oklch 150deg, var(--night-warm, #fff4ec), var(--night-rose, #fbe6ea));
 }
 
 .switches details[open] > summary {

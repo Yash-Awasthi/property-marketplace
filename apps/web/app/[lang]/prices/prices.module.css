@@ -201,9 +201,9 @@
   bottom: -5px;
   width: 6px;
   margin-left: -3px;
-  border: 1.5px solid var(--white);
+  border: 1.5px solid var(--paper);
   border-radius: 3px;
-  background: var(--brand-deep);
+  background: var(--fill-deep);
 }
 
 @media (max-width: 860px) {

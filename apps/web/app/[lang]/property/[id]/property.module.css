@@ -166,7 +166,7 @@
 }
 
 .sellers > li[data-first] {
-  background: linear-gradient(in oklch 170deg, #fff8f1, #fdf4f5 70%);
+  background: linear-gradient(in oklch 170deg, var(--night-warm, #fff8f1), var(--night-rose, #fdf4f5) 70%);
 }
 
 .about,
@@ -282,7 +282,7 @@
   width: 24px;
   height: 24px;
   border-radius: 50%;
-  background: var(--sign-good) center / 24px no-repeat var(--white);
+  background: var(--sign-good) center / 24px no-repeat var(--paper);
   content: "";
 }
 
@@ -292,7 +292,7 @@
   bottom: -8px;
   left: 11px;
   width: 2px;
-  background: linear-gradient(#b7d8c4, #dcebe2);
+  background: linear-gradient(var(--night-leaf, #b7d8c4), var(--night-leaf, #dcebe2));
   content: "";
 }
 

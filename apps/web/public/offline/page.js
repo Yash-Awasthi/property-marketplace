@@ -1,4 +1,11 @@
 // The page without a connection. The list is written by the saved page (components/offline-list.ts).
+try {
+  // As lib/theme.ts does on the site.
+  const theme = localStorage.getItem("theme");
+  if (theme === "black" || (theme === "device" && matchMedia("(prefers-color-scheme: dark)").matches))
+    document.documentElement.dataset.theme = "black";
+} catch {}
+
 const again = () => location.reload();
 document.getElementById("again").addEventListener("click", again);
 

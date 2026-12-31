@@ -85,7 +85,7 @@ beforeEach(async () => {
   for (const mock of [shown, opened, told, network]) mock.mockReset();
   badge.mockClear();
   stores.clear();
-  const offline = await caches.open("offline-3");
+  const offline = await caches.open("offline-4");
   for (const lang of ["en", "hi"]) await offline.put(`/offline/${lang}.html`, new Response(`offline ${lang}`));
 });
 afterEach(() => void vi.useRealTimers());

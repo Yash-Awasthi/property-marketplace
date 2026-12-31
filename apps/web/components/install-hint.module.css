@@ -8,7 +8,7 @@
   margin: 0 auto;
   padding: 20px;
   border-radius: var(--round-l);
-  background: rgb(255 252 251 / 96%);
+  background: rgb(var(--veil) / 96%);
   box-shadow: var(--lift-3);
   backdrop-filter: var(--blur);
   animation: rise var(--slow) var(--out);

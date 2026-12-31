@@ -4,6 +4,8 @@
  * It is an illustration and never uses real property data.
  */
 
+import { isBlack } from "./theme";
+
 export type Point = readonly [number, number];
 export type PlotKind = "field" | "pond" | "plot" | "house" | "building";
 
@@ -246,8 +248,22 @@ export interface Scene {
   raised: ReadonlyMap<Plot, number>;
 }
 
+/** The same land at night: what is palest by day stays the lightest, on almost black ground. */
+const nights = new Map<string, string>();
+function night(day: string) {
+  let dark = nights.get(day);
+  if (!dark) {
+    const parts = [1, 3, 5].map((at) => Math.round(40 * (Number.parseInt(day.slice(at, at + 2), 16) / 255) ** 3));
+    dark = `rgb(${parts.join(" ")})`;
+    nights.set(day, dark);
+  }
+  return dark;
+}
+
 export function draw(ctx: CanvasRenderingContext2D, plots: Plot[], view: View, scene: Scene) {
   const { width, height, scale } = view;
+  const black = isBlack();
+  const tone = black ? night : (day: string) => day;
 
   const trace = (shape: Point[], up: number) => {
     ctx.beginPath();
@@ -287,18 +303,18 @@ export function draw(ctx: CanvasRenderingContext2D, plots: Plot[], view: View, s
     return x > -120 && x < width + 120 && y > -80 && y < height + 140 * scale;
   };
 
-  ctx.fillStyle = ROAD;
+  ctx.fillStyle = tone(ROAD);
   ctx.fillRect(0, 0, width, height);
 
   const visible = plots.filter(seen);
   for (const plot of visible) {
     if (scene.raised.get(plot)) {
-      paint(plot.shape, 0, "#9b7a78");
+      paint(plot.shape, 0, black ? "#000" : "#9b7a78");
       continue;
     }
-    paint(plot.shape, 0, plot.fill);
+    paint(plot.shape, 0, tone(plot.fill));
     if (plot.furrows.length) {
-      ctx.strokeStyle = "rgba(120,70,70,.13)";
+      ctx.strokeStyle = black ? "rgba(255,205,215,.07)" : "rgba(120,70,70,.13)";
       ctx.lineWidth = Math.max(0.6, 1.1 * scale);
       ctx.beginPath();
       for (const [a, b] of plot.furrows) {
@@ -312,9 +328,9 @@ export function draw(ctx: CanvasRenderingContext2D, plots: Plot[], view: View, s
   for (const plot of visible) {
     const lift = (scene.raised.get(plot) ?? 0) * 34;
     if (lift) {
-      block(plot.shape, 0, lift, "#f0a02f", "#c97b1c", "#fff6ea");
+      block(plot.shape, 0, lift, "#f0a02f", "#c97b1c", black ? "#2a2225" : "#fff6ea");
       trace(plot.shape, lift);
-      ctx.strokeStyle = "#fff";
+      ctx.strokeStyle = black ? "#ff8fb0" : "#fff";
       ctx.lineWidth = Math.max(1.5, 2.2 * scale);
       ctx.stroke();
     }
@@ -324,11 +340,11 @@ export function draw(ctx: CanvasRenderingContext2D, plots: Plot[], view: View, s
     const grown = smooth(wait, wait + 0.4, scene.growth);
     if (!grown) continue;
     const top = lift + plot.height * grown;
-    const [lit, shade, roof] = lift ? CHOSEN : PAINTS[plot.paint]!;
+    const [lit, shade, roof] = lift ? CHOSEN : (PAINTS[plot.paint]!.map(tone) as [string, string, string]);
     block(plot.footprint, lift, top, lit, shade, roof);
 
     if (plot.kind === "building" && grown === 1) {
-      ctx.strokeStyle = lift ? "rgba(255,255,255,.4)" : "rgba(120,60,70,.17)";
+      ctx.strokeStyle = lift ? "rgba(255,255,255,.4)" : black ? "rgba(255,205,215,.08)" : "rgba(120,60,70,.17)";
       ctx.lineWidth = Math.max(0.7, 1.5 * scale);
       ctx.beginPath();
       plot.footprint.forEach((a, i) => {
@@ -343,7 +359,7 @@ export function draw(ctx: CanvasRenderingContext2D, plots: Plot[], view: View, s
     }
     if (plot.hasTank && grown === 1) {
       const [x, y] = toScreen(plot.centre, top, view);
-      ctx.fillStyle = lift ? "#f3c9d6" : "#c0a29d";
+      ctx.fillStyle = lift ? "#f3c9d6" : tone("#c0a29d");
       ctx.fillRect(x - 2.6 * scale, y - 6.5 * scale, 5.2 * scale, 6.5 * scale);
     }
   }

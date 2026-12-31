@@ -65,8 +65,8 @@ test("a form of the account keeps what is typed and pressed before its own code 
   await page.goto(`/en/account/offers/${id}`, { waitUntil: "commit" });
   const words = page.getByLabel("Description", { exact: true });
   await words.fill("Typed before the code was here");
-  // All the rest of the page runs by now.
-  await expect(page.getByRole("link", { name: "My account", exact: true }).first()).toBeVisible();
+  // All the rest of the page runs by now. The other tests may have left notices, which the name counts.
+  await expect(page.getByRole("link", { name: /^My account/ }).first()).toBeVisible();
   await page.waitForTimeout(1500);
   const asked = page.waitForRequest((request) => request.method() !== "GET" && request.url().includes(id));
   await page.locator("form").filter({ has: words }).getByRole("button", { name: "Save", exact: true }).click();

@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { Icon } from "@/components/icon";
 import { PriceLine } from "@/components/price-line";
 import ui from "@/components/ui.module.css";
-import { askedPrice, day, distance, money, sizeOf } from "@/lib/format";
+import { askedPrice, day, distance, money, sizeOf, viewed } from "@/lib/format";
 import { homeName, type Intent, placeName } from "@/lib/paths";
 import type { Language } from "@/lib/site";
 import { pick, roleName, statusName } from "@/lib/text";
@@ -170,6 +170,11 @@ export function PropertyView({
               {sizeOf(property, lang)}
               {latest && t(`. Confirmed available ${day(latest, lang)}`, `। उपलब्धता की पुष्टि ${day(latest, lang)}`)}
             </p>
+            {!closed && !preview && (
+              <p className={ui.help} data-views="" hidden={!property.views}>
+                <Icon name="eye" /> <span>{viewed(property.views, lang)}</span>
+              </p>
+            )}
           </div>
           {!closed && (
             <div className={styles.summary}>

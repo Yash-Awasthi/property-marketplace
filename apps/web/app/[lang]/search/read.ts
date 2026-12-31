@@ -384,6 +384,7 @@ export async function searchOf(raw: Raw, lang: Language, get: Get, kept?: string
     ["price_high", t("Highest price first", "सबसे ज़्यादा कीमत पहले")],
     ["area_low", t("Smallest area first", "सबसे छोटा क्षेत्रफल पहले")],
     ["area_high", t("Largest area first", "सबसे बड़ा क्षेत्रफल पहले")],
+    ["views", t("Most viewed first", "सबसे ज़्यादा देखी गई पहले")],
   ];
   const orMore = (count: string) => t(`${count} or more`, `${count} या अधिक`);
   const every: { name: string; many: boolean; choices: [string, string][] }[] = [

@@ -12,7 +12,7 @@
   display: flex;
   overflow: hidden;
   border-radius: var(--round-l);
-  background: linear-gradient(in oklch 150deg, #f8e9e6, var(--grey-100));
+  background: linear-gradient(in oklch 150deg, var(--night-rose, #f8e9e6), var(--grey-100));
   touch-action: pan-y;
   user-select: none;
 }
@@ -85,7 +85,7 @@
   left: 12px;
   padding: 5px 12px;
   border-radius: 15px;
-  background: rgb(255 252 251 / 94%);
+  background: rgb(var(--veil) / 94%);
   color: var(--ink);
   font-size: 0.875rem;
   font-weight: 600;
@@ -254,7 +254,7 @@
 
   .cover .all:hover,
   .chips button:hover {
-    background: var(--white);
+    background: var(--paper);
   }
 }
 
@@ -267,7 +267,7 @@
   padding: 0 clamp(12px, 2vw, 28px) 16px;
   overflow: hidden auto;
   border-radius: 0;
-  background: linear-gradient(in oklch 180deg, #2a1119, #1b0a10);
+  background: linear-gradient(in oklch 180deg, var(--night-shut, #2a1119), var(--night-shut, #1b0a10));
   color: #fbf3f5;
 }
 
@@ -510,7 +510,7 @@
   padding: 10px 22px;
   border: 0;
   border-radius: var(--round);
-  background: var(--white);
+  background: var(--paper);
   color: var(--brand-deep);
   font-weight: 620;
   cursor: pointer;

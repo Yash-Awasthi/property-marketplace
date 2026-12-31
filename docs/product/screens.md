@@ -127,8 +127,8 @@ Buy or rent, type and place, with a drawn map of land. Then, each only when it h
 - Main fields: buy or rent, place, type, lowest and highest price, bedrooms. A place name that exists more than once shows the others with their district.
 - More filters: seller role, area, exact bedrooms, bathrooms, furnishing, floor, age, parking, facing, ready or being built, offered since, seen by our staff, no brokerage. For a PG: people in one room and meals. Each choice shows how many results it leaves.
 - Map with groups, search in the part shown, a drawn area, and a distance around a point (5 km at first, at most 100). It needs a map key. Without one the page shows the list.
-- At most three places above the first page of results: sponsored ones, which are paid for and take turns, then ones that an administrator suggested. They match every filter and carry their label. The order below is the same without them.
-- Order: best checked, newest, price or area up or down. The default order is explained at `/legal/ranking`.
+- Above the first page of results, in every order: at most three sponsored places, which are paid for and take turns, then at most three that an administrator suggested. They match every filter and carry their label. The order below is the same without them.
+- Order: best checked, newest, price or area up or down, most viewed. The default order is explained at `/legal/ranking`.
 - Each filter is shown as a chip and can be removed. An empty result names the filter that removes most. When no property has all typed words, those that lack one word follow under a heading that says so.
 - 20 results on a page. A search can be saved, with alerts at once, daily, weekly or never.
 
@@ -136,7 +136,7 @@ Buy or rent, type and place, with a drawn map of land. Then, each only when it h
 
 ![A property with its sellers](../images/property.webp)
 
-1. Title, address, area, last confirmation. Prices, with links to the loan and cost tools. Save, compare, share.
+1. Title, address, area, last confirmation, and how many accounts opened it. An account counts once however often it comes back; the seller and visitors who are not signed in do not count. Prices, with links to the loan and cost tools. Save, compare, share.
 2. Photos, video, 360 views, 3D models and scans, floor plans and tours.
 3. Key facts, then links to the parts of the page.
 4. Sellers. The owner whose papers were checked comes first and is marked, then more checks passed, then the latest confirmation: name, office, role, rating, usual time to answer, price, the brokerage the buyer pays or none, all costs, checks that open to say what was looked at, papers given and reviewed, description, contact, report. Without a proven owner there is a link to claim the property.
@@ -194,7 +194,7 @@ The yes to the exact place is compulsory. An offer without it cannot be sent, al
 | `/account/office` | Office | Open or join an office, people and their rights, invitations, registrations of the office |
 | `/account/import` | Many listings at once | Upload a table and pictures, test it, start it, take it back. For a building or society: one paper for all rows, and one press that sends every complete listing for checking |
 | `/account/partners` | Own programs | Keys for programs, addresses for events, team sign-in |
-| `/account/settings` | Settings | Name, quiet hours, language, mobile number and email, identity check, notices, consents, passkeys, where one is signed in, nominee, copy of the data, correction, deletion |
+| `/account/settings` | Settings | Look of the site on this device (light, black, or as the device is set), name, quiet hours, language, mobile number and email, identity check, notices, consents, passkeys, where one is signed in, nominee, copy of the data, correction, deletion |
 
 <!-- end of list -->
 
@@ -279,7 +279,8 @@ An empty list for campaigns, second looks at passes and differing land records i
 | `/staff/joined` Joined properties | Reviewer | Joined properties, and the request to separate them |
 | `/staff/people` People | Reviewer, Support | Find a person. Reviewers restrict and ask for a ban, administrators also change roles, reset passkeys and refund |
 | `/staff/professionals` Lawyers and surveyors | Admin | Add, change and take off lawyers and surveyors |
-| `/staff/listing-fees` Fee for listings | Admin | The price table, the first day of the fee, and the listings suggested above the results |
+| `/staff/top` Top of the results | Admin | What stands above the results: add a property as suggested or sponsored, change the label, the days or the order, take it down. Paid places are listed beside them |
+| `/staff/listing-fees` Fee for listings | Admin | The price table and the first day of the fee |
 | `/staff/rules` State rules | Admin | Every rule of a state in versions, opening and closing a state |
 | `/staff/places` Places | Admin | Bring in localities and landmarks from a file, take a file back |
 | `/staff/signal-review` Signals looked at | Admin | How often signals were wrong, and who is hit more often |

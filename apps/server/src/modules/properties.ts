@@ -12,7 +12,7 @@ import { saleWaits } from "../sales.ts";
 import { switches } from "../settings.ts";
 import { rulesFor } from "../state-rules.ts";
 import { travelTimes } from "../travel-time.ts";
-import { countViews, writeViews } from "../views.ts";
+import { countViews, viewsWith, writeViews } from "../views.ts";
 import { shownProperty, visibility } from "../visibility.ts";
 import { answerTime } from "./leads.ts";
 import { belongs } from "./offers.ts";
@@ -219,6 +219,7 @@ export async function properties(app: FastifyInstance) {
     const set = await db.transaction().execute((trx) => rulesFor(trx, property.stateCode));
 
     countViews(request, sellers);
+    const views = closed ? 0 : await viewsWith(db, id, sellers, request.person?.id);
     const saved =
       request.person &&
       (await db
@@ -265,6 +266,7 @@ export async function properties(app: FastifyInstance) {
       sellers,
       media,
       saved: Boolean(saved),
+      views,
       rules: set && {
         stampDutyPercent: set.rules.stampDutyPercent,
         registrationPercent: set.rules.registrationPercent,
@@ -302,7 +304,8 @@ export async function properties(app: FastifyInstance) {
       kept.offers.catch(() => viewed.delete(id));
     }
     // An offer that closed within the minute may count once more. Its row is still there.
-    countViews(request, await kept.offers);
+    const offers = await kept.offers;
+    countViews(request, offers);
     const saved =
       request.person &&
       (await db
@@ -311,7 +314,10 @@ export async function properties(app: FastifyInstance) {
         .where("propertyId", "=", id)
         .select("propertyId")
         .executeTakeFirst());
-    return { saved: Boolean(saved) };
+    return {
+      saved: Boolean(saved),
+      ...(request.person && { views: await viewsWith(db, id, offers, request.person.id) }),
+    };
   });
 
   app.get("/properties/:id/sellers", async (request) => {

@@ -169,6 +169,7 @@ const DIRECTION = {
   price_high: "desc",
   area_low: "asc",
   area_high: "desc",
+  views: "desc",
 } as const;
 
 /**
@@ -183,6 +184,7 @@ function reachable(input: Filters, take: number): RawBuilder<unknown> | null {
   if (input.sort === "price_high") return sql`s.high between coalesce(${last(sql`min(key)`)}, 0) and ${most}`;
   if (input.sort === "area_low") return sql`s.area_sqft <= coalesce(${last(sql`max(key)`)}, ${most})`;
   if (input.sort === "area_high") return sql`s.area_sqft >= coalesce(${last(sql`min(key)`)}, 0)`;
+  if (input.sort === "views") return sql`s.views >= coalesce(${last(sql`min(key)`)}, 0)`;
   if (input.sort === "newest")
     return sql`s.latest between coalesce(${last(sql`min(key)`)}, '-infinity') and 'infinity'`;
   if (input.near) return null;
@@ -197,6 +199,7 @@ function sortKey(input: Filters, m: string, few: boolean): RawBuilder<unknown> {
   if (input.sort === "newest") return column(`${m}.published`, sql`interval '0'`);
   if (input.sort === "price_low") return column(`${m}.low`);
   if (input.sort === "price_high") return column(`${m}.high`);
+  if (input.sort === "views") return column("s.views");
   if (input.sort !== "best") return column("s.area_sqft");
   const changes: RawBuilder<unknown>[] = [];
   if (m === "m") {
@@ -234,7 +237,7 @@ export function rowPage(input: Filters, take: number, skip: number, extra: RawBu
   ) => sql`s.property_id as id, s.type, ${sql.ref(m)}.low, ${sql.ref(m)}.high,
     ${sql.ref(m)}.sellers, s.low as all_low, s.high as all_high, s.sellers as all_sellers, ${sql.ref(m)}.confirmed,
     ${sql.ref(m)}.published, ${at.latitude} as latitude, ${at.longitude} as longitude, ${at.exact} as exact_place,
-    s.area_sqft, s.bedrooms, s.frozen,
+    s.area_sqft, s.bedrooms, s.frozen, s.views,
     s.places[1] as place, ${key} as key`;
   const first = sql`order by key ${direction}, id desc limit ${take + skip}`;
   const whole = sql`select ${columns("s")} from ${rows}
@@ -257,7 +260,7 @@ export function rowPage(input: Filters, take: number, skip: number, extra: RawBu
   return sql`
     with found as (${found}), page as (select * from found ${order} limit ${take} offset ${skip})
     select r.id, r.type, p.typed_address, r.latitude, r.longitude, r.exact_place, r.area_sqft, r.bedrooms,
-      r.low, r.high, r.sellers, r.all_low, r.all_high, r.all_sellers, r.confirmed, r.published, r.frozen,
+      r.low, r.high, r.sellers, r.all_low, r.all_high, r.all_sellers, r.confirmed, r.published, r.frozen, r.views,
       l.name_en, l.name_hi, l.district,
       (select m.variants from media m join offer o on o.id = m.offer_id
         where o.property_id = r.id and o.status = 'live' and m.kind = 'photo' and m.state = 'ready'

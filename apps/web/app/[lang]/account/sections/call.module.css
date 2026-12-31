@@ -11,7 +11,7 @@
   padding: 18px;
   overflow-y: auto;
   border-radius: var(--round-l);
-  background: var(--white);
+  background: var(--paper);
   box-shadow: var(--lift-3);
   animation: arrive var(--slow) var(--out);
 }
@@ -32,5 +32,5 @@
 .videos video {
   width: 100%;
   border-radius: var(--round);
-  background: var(--ink);
+  background: var(--night-raised, var(--ink));
 }

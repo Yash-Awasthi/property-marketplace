@@ -7,6 +7,7 @@ import { localAdvertRoutes } from "./commerce/local-adverts.ts";
 import { payments } from "./commerce/payments.ts";
 import { professionals } from "./commerce/professionals.ts";
 import { push } from "./commerce/push.ts";
+import { top } from "./commerce/top.ts";
 import { trustReport } from "./commerce/trust-report.ts";
 
 export { isOn } from "./commerce/features.ts";
@@ -16,6 +17,7 @@ export async function commerce(app: FastifyInstance) {
   features(app);
   payments(app);
   listingFees(app);
+  top(app);
   campaigns(app);
   localAdvertRoutes(app);
   professionals(app);

@@ -139,7 +139,7 @@ export const filters = z.strictObject({
   /** Within this many kilometres of a chosen place such as an office. */
   near: place.optional(),
   within: number.positive().max(100).default(5),
-  sort: z.enum(["best", "newest", "price_low", "price_high", "area_low", "area_high"]).default("best"),
+  sort: z.enum(["best", "newest", "price_low", "price_high", "area_low", "area_high", "views"]).default("best"),
 });
 export type Filters = z.infer<typeof filters> & {
   /** How many of the typed words a property may lack. Set by the program, never by the address. */
