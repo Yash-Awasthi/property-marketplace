@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { MapGround } from "@/components/bones";
 import { Problem } from "@/components/forms";
 import { Icon } from "@/components/icon";
 import type { IconName } from "@/components/icon-names";
@@ -19,7 +20,10 @@ import type { Language } from "@/lib/site";
 import { usefulAct } from "@/lib/useful";
 import styles from "./search.module.css";
 
-const PlaceMap = dynamic(() => import("@/components/map").then((module) => module.PlaceMap), { ssr: false });
+const PlaceMap = dynamic(() => import("@/components/map").then((module) => module.PlaceMap), {
+  ssr: false,
+  meanwhile: <MapGround />,
+});
 
 type Query = Record<string, string>;
 

@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { close, daysAhead, digits, fits, go, newPerson, phone, see, staffPage, stateOf } from "./people";
+import { close, daysAhead, digits, fits, go, newPerson, phone, pictures, see, staffPage, stateOf } from "./people";
 import { allowAdverts } from "./stack";
 
 // The switches are the same for everybody.
@@ -33,6 +33,7 @@ test("a local business is approved, advertises near a place, and a click opens i
   await page.reload({ waitUntil: "networkidle" });
   await page.getByLabel("Headline").fill(headline);
   await page.getByLabel("One sentence").fill("Two rooms in one day, with the paint.");
+  await page.getByLabel("Picture, if you want").setInputFiles(await pictures(page, 1));
   await expect(page.getByRole("option", { name: "The website (add it above)" })).toBeDisabled();
   const found = page.waitForResponse((reply) => /\/v1\/localities.*Ambikapur/i.test(decodeURIComponent(reply.url())));
   await page.getByRole("combobox", { name: /locality or village/i }).pressSequentially("Ambikapur");
@@ -80,6 +81,9 @@ test("a local business is approved, advertises near a place, and a click opens i
   };
   await keep();
   await expect(card).toContainText(`Advert, ${name}, Painters`);
+  const image = card.locator("img");
+  await expect(image).toHaveAttribute("srcset", /advert-480\.webp 480w/);
+  await expect.poll(() => image.evaluate((it: HTMLImageElement) => it.naturalWidth)).toBeGreaterThan(0);
   await card.scrollIntoViewIfNeeded();
   expect((await seen).ok()).toBe(true);
   await fits(visitor);

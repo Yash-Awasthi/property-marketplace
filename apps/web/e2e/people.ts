@@ -13,6 +13,10 @@ export const PEOPLE = {
 export type Who = keyof typeof PEOPLE;
 
 export const stateOf = (who: Who) => `test-results/.people/${who}.json`;
+/** For tests that answer a request themselves: what passes through a worker never comes to them. */
+export const noWorker = { serviceWorkers: "block" } as const;
+/** The same for what a page of the account or the staff opens with: the page asks for it and does not bring it. */
+export const asksItself = { ...noWorker, extraHTTPHeaders: { "x-answers": "none" } } as const;
 
 /*
  * What the whole journeys share. Every person and property is new each time, so the journeys

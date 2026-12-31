@@ -103,6 +103,8 @@ test("an owner lists a house and it becomes public after the checks", async ({ b
   await owner.getByLabel("Ownership papers").setInputFiles(paper);
   await expect(send).toBeEnabled({ timeout: 25_000 });
   await send.click();
+  // Photos say "Being checked" too, before anything is sent.
+  await expect(send).toHaveCount(0);
   await expect(owner.getByText("Being checked").first()).toBeVisible();
 
   const reviewer = await open(browser, "reviewer", "/en/staff/authority");

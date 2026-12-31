@@ -175,7 +175,9 @@ Village, tehsil and district are stored as official codes, not typed text. Text 
 
 - Pages are rendered on the server. The website keeps the answers it asks the API for five minutes and a whole property page for ten seconds. A price or status change clears them at once.
 - Private pages and exact unit numbers are never cached publicly.
-- Images are resized and served as WebP, with space reserved so the page does not jump.
+- Images are resized and served as WebP, with space reserved so the page does not jump. The picture of an advert is kept in four sizes, one of them tall for phones. An advert from before has one, which still works.
+- The last step of every page is `apps/web/lib/send-page.ts`. It writes the styles into the page, names the scripts it needs at its end, and packs it with Brotli. Scripts and styles are packed once, by the build.
+- A page of the account or the control panel arrives with its answers in it. The server draws the section once to learn what it asks for, asks the API next door, and gives up after 0.8 seconds, when the browser asks by itself (`lib/answers-for.ts`).
 - Colonies and sectors have no official list for India. The seller chooses a city or locality, sets the pin and types the name freely. Every five minutes `src/clock/areas.ts` makes an area of three sellers who use one name within 2 km of each other. Its middle and size come from the pins. The keys of a property are made with the nearest official place, so a new or joined area never changes them.
 - Search reads one prepared row for each public property (`search_row`), with indexes for place, map, price and words.
 - The areas of adverts and the pins of listings are also kept as H3 cells, made in the server with `h3-js`, so "which adverts cover this pin" is one look in an index. The exact distance is checked afterwards. Cells group things and never stand for a distance. A hidden pin is never turned into a cell that others can see.
@@ -202,7 +204,26 @@ React is about 65 of that and loads only where something needs it.
 - The sections far down the home page are laid out when somebody comes near them (`content-visibility`).
 - Past 200% or below 50% zoom the page scales itself back (`src/zoom.ts`, `lib/scale.ts`), so it looks as at the limit. The part that does it loads only then.
 - The next page is fetched early by rules the browser reads from `/next-page.json`: a property, place, project, guide or legal text when the pointer rests on its link, a search only when its link is pressed.
+- A large part further down, such as the map of a property, is fetched once the reader scrolls (`src/next-page.ts`), about 435 kB with its program. With data saver or on 2G it waits until it is near.
 - A whole property page is kept for ten seconds (`apps/web/lib/kept-pages.ts`), so one that many people open at once is made once. A change of the property removes its page at once. The page holds nothing about the reader. `PAGE_KEEP_SECONDS=0` or the switch `publicPages` turns it off.
+
+### What a browser keeps
+
+| What | Where | For how long |
+| --- | --- | --- |
+| Public pages, 40 at most | Service worker (`public/sw.js`) | 3 minutes. An older one is asked about again, and is not sent when it is the same |
+| Answers of the account and the control panel | Memory of the open page (`lib/kept-answers.ts`) | 3 minutes. Shown at once and asked for again behind it when older than 10 seconds |
+| For the header: the number of new notices, a restriction | Storage of the tab (`lib/who.ts`) | 3 minutes, and never past signing out |
+| Styles | Service worker | Until a new build. The worker names them in `x-styles`, and the page then leaves them out |
+| Pieces of our own map, 300 at most | Cache Storage (`lib/map-files.ts`) | Until the map of the next month |
+
+- Any change that a person makes empties the pages and the answers. So does signing out.
+- No page and no other answer of an account is written to the device by this. These pages stay `no-store`.
+- A property kept for more than 15 seconds is checked while it is read. When its price or status is another one, the page says so and offers the new one.
+- Between two pages the shape of the next one is shown (`src/meanwhile.ts`), and pulsing shapes stand where something is still on its way (`components/bones.tsx`).
+- After the first touch, key or scroll, links that a reader touches or looks at are fetched early (`src/next-page.ts`): up to four, two on 3G and none on 2G or with data saver.
+- On a weak phone our own map draws fewer points and does not fade (`lib/own-map.ts`). Its pins stand as soon as it can move. Streets and names follow.
+- The window with adverts opens when its picture is there, or after 8 seconds. The next picture is fetched three seconds before its turn.
 
 ## Security
 

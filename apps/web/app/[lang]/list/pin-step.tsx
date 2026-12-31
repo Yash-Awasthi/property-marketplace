@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { MapGround } from "@/components/bones";
 import { Field } from "@/components/forms";
 import type { Spot } from "@/components/map";
 import ui from "@/components/ui.module.css";
@@ -10,7 +11,10 @@ import { latin } from "@/lib/format";
 import { pick } from "@/lib/pick";
 import type { Language } from "@/lib/site";
 
-const PlaceMap = dynamic(() => import("@/components/map").then((module) => module.PlaceMap), { ssr: false });
+const PlaceMap = dynamic(() => import("@/components/map").then((module) => module.PlaceMap), {
+  ssr: false,
+  meanwhile: <MapGround />,
+});
 
 /** Longitude, then latitude: the bounds the server accepts. */
 const INDIA = [

@@ -31,6 +31,8 @@ export interface MapPoint {
 /** Closer to India than this, so that little of its border is ever in view. */
 const MIN_ZOOM = 8;
 const MAX_ZOOM = 18;
+/** For the program of the map, which is large for a weak line, and then for the first drawing. */
+const LOAD_MS = 60_000;
 const WAIT_MS = 15_000;
 
 const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));
@@ -117,7 +119,7 @@ export function PlaceMap(props: Props) {
     const fail = () => {
       if (!gone) setState("failed");
     };
-    const timer = setTimeout(fail, WAIT_MS);
+    let timer = setTimeout(fail, LOAD_MS);
     const report = () => {
       const view = made!.view();
       setLevel(view.zoom);
@@ -129,13 +131,16 @@ export function PlaceMap(props: Props) {
       process.env.MAP_SUPPLIER === "own"
         ? { open: true }
         : api<{ open: boolean }>("/map-loads", { method: "POST" }).catch(() => ({ open: true }));
-    Promise.all([supplier(), counted])
+    const { clientWidth: width, clientHeight: height } = holder;
+    Promise.all([supplier({ center: latest.current.center, zoom, width, height }), counted])
       .then(([create, { open }]) => {
         if (gone) return;
         if (!open) {
           clearTimeout(timer);
           return setState("none");
         }
+        clearTimeout(timer);
+        timer = setTimeout(fail, WAIT_MS);
         made = create(holder, {
           center: latest.current.center,
           zoom,

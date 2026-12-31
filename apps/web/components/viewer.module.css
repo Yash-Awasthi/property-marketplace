@@ -71,6 +71,12 @@
     visibility: visible;
     transition: none;
   }
+
+  /* The first photo has the line for itself. After it only those beside the one being looked at are fetched. */
+  :root[data-loading] .photos button:not(:first-child) img,
+  .photos button:not([data-on], [data-on] + button, :has(+ [data-on])) img {
+    display: none;
+  }
 }
 
 .altered {

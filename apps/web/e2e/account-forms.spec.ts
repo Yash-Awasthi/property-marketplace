@@ -1,5 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
-import { stateOf } from "./people";
+import { asksItself, stateOf } from "./people";
+
+test.use(asksItself);
 
 // The server is answered for here, because these states take many steps or a fault to reach.
 

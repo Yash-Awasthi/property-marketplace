@@ -1,7 +1,9 @@
 ---
-import { Section } from "@/app/[lang]/account/section";
-import { tabOf } from "@/app/[lang]/account/tabs";
+import { createElement } from "react";
+import { Section, Tabs } from "@/app/[lang]/account/section";
+import { fileOf, tabOf } from "@/app/[lang]/account/tabs";
 import { AccountView, type Offered } from "@/app/[lang]/account/view";
+import { answersFor } from "@/lib/answers-for";
 import { none, reader } from "@/lib/server-api";
 import { isLanguage } from "@/lib/site";
 import Layout from "~/Layout.astro";
@@ -15,14 +17,17 @@ const here = ["account", ...path].join("/");
 if (!Astro.cookies.has("signed_in")) {
   return Astro.redirect(`/${lang}/sign-in?next=${encodeURIComponent(`/${lang}/${here}`)}`, 307);
 }
+Astro.response.headers.set("x-parts", fileOf(name, id));
 const get = reader(Astro, lang);
-const [features, experts] = await Promise.all([
+await Section.ready({ name, id });
+const [answers, features, experts] = await Promise.all([
+  answersFor(createElement(Tabs, { lang, name, id }), get, Astro.request),
   get<Offered["features"]>("/features").catch(none),
   get<Offered["experts"]>("/professionals").catch(none),
 ]);
 ---
 <Layout lang={lang} path={`/${here}`} title={tab.name[lang === "hi" ? 1 : 0]}>
   <AccountView lang={lang} name={name} id={id} features={features} experts={experts}>
-    <Section slot="section" client:load lang={lang} name={name} id={id} />
+    <Section slot="section" client:load lang={lang} name={name} id={id} answers={answers} />
   </AccountView>
 </Layout>

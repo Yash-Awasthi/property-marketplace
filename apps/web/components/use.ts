@@ -3,27 +3,50 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError, api, looksSignedIn } from "@/lib/api";
 import { forgetChosen } from "@/lib/compare";
+import { changesSoFar, isSure, keepAnswer, keptAnswer } from "@/lib/kept-answers";
 import { showWork, signSeen } from "@/lib/press";
 import { forgetRecent } from "@/lib/recent";
 import { forgetSearches } from "@/lib/recent-searches";
 import { forgetNotes } from "@/lib/saved-notes";
 import type { Language } from "@/lib/site";
+import { useFirstAnswer } from "./answers";
 
-/** Loads something and keeps the last good copy on screen while it loads again. */
+/**
+ * Loads something and keeps the last good copy on screen while it loads again. What came with the page, or was heard
+ * a moment ago, is there at once.
+ */
 export function useLoad<T>(path: string | null) {
-  const [data, setData] = useState<T | null>(null);
+  const first = useFirstAnswer(path);
+  const [data, setData] = useState<T | null>((first.value as T) ?? null);
   const [error, setError] = useState<ApiError | null>(null);
   const [round, setRound] = useState(0);
+  const loaded = useRef(0);
+  const begun = useRef(false);
   // biome-ignore lint/correctness/useExhaustiveDependencies: a new round asks for a fresh copy
   useEffect(() => {
+    const again = begun.current;
+    begun.current = true;
     if (!path) {
       setData(null);
       setError(null);
       return;
     }
+    // Asked for again by hand, a copy is not enough.
+    if (round === loaded.current) {
+      if (first.came && !again) return;
+      const kept = keptAnswer(path);
+      if (kept !== undefined) {
+        setData(kept as T);
+        setError(null);
+        if (isSure(path)) return;
+      }
+    }
+    loaded.current = round;
+    const asked = changesSoFar();
     const stop = new AbortController();
     api<T>(path, { signal: stop.signal }).then(
       async (value) => {
+        keepAnswer(path, value, asked);
         await signSeen();
         if (stop.signal.aborted) return;
         setData(value);

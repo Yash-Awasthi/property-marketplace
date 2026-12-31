@@ -1,6 +1,16 @@
 "use client";
 
-import { createElement, type ReactNode, useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import {
+  type CSSProperties,
+  createElement,
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import dynamic from "@/lib/dynamic";
 import { photoLabel } from "@/lib/names";
 import { pick } from "@/lib/pick";
@@ -17,6 +27,11 @@ const ScanViewer = dynamic(() => import("./scan-viewer").then((module) => module
 
 const sizes = (item: MediaItem) => item.variants.map((variant) => `${variant.url} ${variant.width}w`).join(", ");
 const biggest = (item: MediaItem) => item.variants.at(-1)!;
+/** The small copy, which the card has often fetched already, stands in until the large one is there. */
+const standIn = ({ variants }: MediaItem): CSSProperties | undefined =>
+  variants.length > 1
+    ? { backgroundImage: `url("${variants[0]!.url}")`, backgroundSize: "cover", backgroundPosition: "center" }
+    : undefined;
 
 /** A loading sign until the view reports that it is there, and words if it never will be. */
 function Waiting({ lang, children }: { lang: Language; children: (done: () => void, fail: () => void) => ReactNode }) {
@@ -219,12 +234,14 @@ export function Gallery({ media, title, lang }: { media: MediaItem[]; title: str
                 key={item.id}
                 type="button"
                 data-on={index === slide ? "" : undefined}
+                style={index ? undefined : standIn(item)}
                 onClick={() => show("photo", index)}
               >
                 <img
                   src={item.variants[0]!.url}
                   srcSet={sizes(item)}
-                  sizes={`(max-width: 719px) 100vw, ${photos.length === 1 ? 1248 : index && photos.length > 2 ? 330 : 640}px`}
+                  // Beyond two and a half points for each pixel the eye sees no more, but the line has to carry it.
+                  sizes={`(max-width: 719px) and (min-resolution: 2.6dppx) 68vw, (max-width: 719px) 100vw, ${photos.length === 1 ? 1248 : index && photos.length > 2 ? 330 : 640}px`}
                   width={biggest(item).width}
                   height={biggest(item).height}
                   alt={describe(item, index)}

@@ -1,5 +1,7 @@
 import { expect, test } from "@playwright/test";
-import { newPerson, stateOf } from "./people";
+import { asksItself, newPerson, stateOf } from "./people";
+
+test.use(asksItself);
 
 test("a closer look opens over the results and leaves them as they were", async ({ page }) => {
   await page.goto("/en/search?intent=sale");

@@ -1,5 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
-import { fits, stateOf } from "./people";
+import { asksItself, fits, stateOf } from "./people";
+
+test.use(asksItself);
 
 // Money is answered here: the fee is off in these tests, and the server has tests of its own for it.
 

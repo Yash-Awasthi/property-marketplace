@@ -1,10 +1,9 @@
 import { layers, namedFlavor } from "@protomaps/basemaps";
-import { addProtocol, type GeoJSONSource, Map as LibreMap, Marker, setWorkerUrl } from "maplibre-gl";
-import worker from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
-import "maplibre-gl/dist/maplibre-gl.css";
 import type { Feature, FeatureCollection } from "geojson";
+import { addProtocol, type GeoJSONSource, Map as LibreMap, Marker, setWorkerUrl } from "maplibre-gl";
 import { Protocol } from "pmtiles";
-import { type MapOptions, outside, SHADE, type Spot, type SupplierMap } from "./map-supplier";
+import type { Land } from "./map-files";
+import { type Bounds, type MapOptions, outside, SHADE, type Spot, type SupplierMap } from "./map-supplier";
 
 /**
  * Our own map of India, from files that deploy/map.sh gets each month. OpenStreetMap draws the streets and names. It
@@ -13,6 +12,8 @@ import { type MapOptions, outside, SHADE, type Spot, type SupplierMap } from "./
  */
 
 const SQUARE = 3;
+/** The most names that one answer holds (apps/server/src/modules/places.ts). */
+const MOST_NAMES = 200;
 const COLOURS = {
   ...namedFlavor("light"),
   background: "#f3ebe8",
@@ -43,34 +44,48 @@ const COLOURS = {
 /** The supplier counts zoom for tiles of 512 pixels, this site for tiles of 256. */
 const OFFSET = 1;
 
-const headOf = (address: string) =>
-  fetch(address, { method: "HEAD" }).then(
-    (reply) => reply.ok,
-    () => false,
-  );
-
-/** The map in this folder. While developing it may be a smaller one or none. */
-export async function mapIn(folder: string): Promise<string | null> {
-  for (const name of ["india", "chhattisgarh"]) {
-    const file = `${folder}/${name}.pmtiles`;
-    if (await headOf(file)) return file;
-  }
-  return null;
-}
-
 type Shapes = FeatureCollection;
 const nothing: Shapes = { type: "FeatureCollection", features: [] };
 
-let started = false;
+/** A phone with little memory or few cores draws fewer points and does not fade, so that it follows the finger. */
+const isWeak = () =>
+  ((navigator as { deviceMemory?: number }).deviceMemory ?? 8) <= 4 || (navigator.hardwareConcurrency ?? 8) <= 4;
 
-export function ownMap(folder: string, file: string, box: HTMLElement, options: MapOptions): SupplierMap {
-  if (!started) {
-    started = true;
-    setWorkerUrl(worker);
-    addProtocol("pmtiles", new Protocol().tile);
+let protocol: Protocol | undefined;
+let lettersHere = false;
+
+export function ownMap(folder: string, land: Land, box: HTMLElement, options: MapOptions): SupplierMap {
+  if (!protocol) {
+    protocol = new Protocol();
+    setWorkerUrl(land.worker);
+    addProtocol("pmtiles", protocol.tile);
   }
+  protocol.add(land.archive);
   const lang = document.documentElement.lang.slice(0, 2);
+  const weak = isWeak();
+  const drawn = layers("land", COLOURS, { lang }).filter(({ id }) => !/^(boundaries|places_(region|country))/.test(id));
+  // A tile shows nothing until the letters of all its names are here. On a slow line the streets come first.
+  const words = drawn.filter(({ type }) => type === "symbol");
+  const ground = drawn.filter(({ type }) => type !== "symbol");
+  const ownNames = {
+    id: "own-names",
+    type: "symbol" as const,
+    source: "names",
+    layout: {
+      "text-field": ["get", "name"] as never,
+      "text-font": [lang === "hi" ? "Noto Sans Devanagari Regular v1" : "Noto Sans Medium"],
+      "text-size": ["interpolate", ["linear"], ["zoom"], 10, 13, 15, 17] as never,
+      "text-max-width": 7,
+    },
+    paint: { "text-color": "#3a1a26", "text-halo-color": "#ffffff", "text-halo-width": 1.6 },
+  };
+  const wordsAtOnce = lettersHere;
   const map = new LibreMap({
+    pixelRatio: Math.min(devicePixelRatio, weak ? 2 : 3),
+    fadeDuration: weak ? 0 : 300,
+    // The map is only of India, and its tiles do not grow old while somebody looks at them.
+    renderWorldCopies: false,
+    refreshExpiredTiles: false,
     container: box,
     center: options.center,
     zoom: options.zoom - OFFSET,
@@ -89,7 +104,7 @@ export function ownMap(folder: string, file: string, box: HTMLElement, options: 
       sources: {
         land: {
           type: "vector",
-          url: `pmtiles://${file}`,
+          url: `pmtiles://${land.archive.source.getKey()}`,
           attribution: '<a href="https://www.openstreetmap.org/copyright">© OpenStreetMap</a>',
         },
         lines: { type: "geojson", data: nothing, attribution: "Borders: Survey of India" },
@@ -97,7 +112,8 @@ export function ownMap(folder: string, file: string, box: HTMLElement, options: 
         ring: { type: "geojson", data: nothing },
       },
       layers: [
-        ...layers("land", COLOURS, { lang }).filter(({ id }) => !/^(boundaries|places_(region|country))/.test(id)),
+        ...ground,
+        ...(wordsAtOnce ? words : []),
         {
           id: "line-state",
           type: "line",
@@ -112,18 +128,7 @@ export function ownMap(folder: string, file: string, box: HTMLElement, options: 
           filter: ["==", ["get", "kind"], "india"],
           paint: { "line-color": "#6b4a57", "line-width": 2 },
         },
-        {
-          id: "own-names",
-          type: "symbol",
-          source: "names",
-          layout: {
-            "text-field": ["get", "name"],
-            "text-font": [lang === "hi" ? "Noto Sans Devanagari Regular v1" : "Noto Sans Medium"],
-            "text-size": ["interpolate", ["linear"], ["zoom"], 10, 13, 15, 17],
-            "text-max-width": 7,
-          },
-          paint: { "text-color": "#3a1a26", "text-halo-color": "#ffffff", "text-halo-width": 1.6 },
-        },
+        ...(wordsAtOnce ? [ownNames] : []),
         {
           id: "ring-area",
           type: "fill",
@@ -145,7 +150,6 @@ export function ownMap(folder: string, file: string, box: HTMLElement, options: 
   // The box around it has the focus and the keys.
   map.getCanvas().tabIndex = -1;
   map.getCanvas().dataset.map = "own";
-  map.once("load", options.ready);
 
   const squares = new Map<string, Feature[]>();
   const loadLines = async () => {
@@ -172,20 +176,25 @@ export function ownMap(folder: string, file: string, box: HTMLElement, options: 
   // Names of colonies that this site knows, which OpenStreetMap may not have.
   const names = new Map<string, Feature>();
   let asked: AbortController | undefined;
+  /** Where all names are known, so that a small step asks for nothing. */
+  let covered: Bounds | undefined;
   const loadNames = async () => {
     if (map.getZoom() < 10) return;
+    const [[west, south], [east, north]] = map.getBounds().toArray();
+    if (covered && west >= covered[0] && south >= covered[1] && east <= covered[2] && north <= covered[3]) return;
     asked?.abort();
     asked = new AbortController();
-    const around = map
-      .getBounds()
-      .toArray()
-      .flat()
-      .map((value) => value.toFixed(3));
-    const reply = await fetch(`/v1/map-names?box=${around.join(",")}`, { signal: asked.signal });
+    const [aside, above] = [(east - west) / 2, (north - south) / 2];
+    const around: Bounds = [west - aside, south - above, east + aside, north + above];
+    const reply = await fetch(`/v1/map-names?box=${around.map((value) => value.toFixed(3)).join(",")}`, {
+      signal: asked.signal,
+    });
     if (!reply.ok) return;
     const { items } = (await reply.json()) as {
       items: { id: string; nameEn: string; nameHi: string | null; longitude: number; latitude: number }[];
     };
+    // A full answer may have left some out.
+    covered = items.length < MOST_NAMES ? around : undefined;
     for (const item of items) {
       names.set(item.id, {
         type: "Feature",
@@ -194,26 +203,45 @@ export function ownMap(folder: string, file: string, box: HTMLElement, options: 
       });
     }
     void map.getSource<GeoJSONSource>("names")?.setData({ ...nothing, features: [...names.values()] });
-    // The same name is not written twice.
+    hideDoubles();
+  };
+  const placeLayers = new Map<string, unknown>();
+  /** The same name is not written twice. */
+  const hideDoubles = () => {
     const known = [...names.values()].map((feature) => feature.properties!.en as string);
     for (const [layer, filter] of placeLayers) {
       // The style is written in the older form of filters, which does not mix with the newer one.
       map.setFilter(layer, ["all", filter, ["!in", "name", ...known], ["!in", "name:en", ...known]] as never);
     }
   };
-  const placeLayers = new Map<string, unknown>();
   const settled = () => {
     // Without these the map still shows its streets.
     loadLines().catch(() => {});
     loadNames().catch(() => {});
   };
-  map.once("load", () => {
+  let gone = false;
+  const written = () => {
     for (const layer of ["places_locality", "places_subplace"]) {
       const filter = map.getFilter(layer);
       if (filter) placeLayers.set(layer, filter);
     }
+    if (names.size) hideDoubles();
+  };
+  // The pins need only the ground to stand on. The tiles come in below them.
+  map.once("style.load", () => {
+    if (wordsAtOnce) written();
+    else {
+      void land.letters().then(() => {
+        lettersHere = true;
+        if (gone) return;
+        for (const layer of words) map.addLayer(layer, "line-state");
+        map.addLayer(ownNames, "ring-area");
+        written();
+      });
+    }
     settled();
     map.on("moveend", settled);
+    options.ready();
   });
   map.on("move", options.moving);
   map.on("moveend", (event) => options.moved(Boolean(event.originalEvent)));
@@ -278,6 +306,7 @@ export function ownMap(folder: string, file: string, box: HTMLElement, options: 
       });
     },
     remove: () => {
+      gone = true;
       asked?.abort();
       map.remove();
     },

@@ -32,6 +32,21 @@ export const TABS: Record<string, Tab> = {
 };
 
 /** The tab of an address under /account, or nothing when there is no such page. */
+/** The file of a tab where it is not called like the tab: for the list, and for one entry of it. */
+const FILES: Record<string, [string, string?]> = {
+  "": ["notices"],
+  offers: ["offers", "offer"],
+  claim: ["offers", "claim"],
+  messages: ["messages", "chat"],
+  office: ["team"],
+  import: ["bulk"],
+};
+/** Named to the browser with the page, so that it does not find out late (lib/send-page.ts). */
+export function fileOf(name: string, id: string): string {
+  const [list, one] = FILES[name] ?? [name];
+  return `app/[lang]/account/sections/${(id && one) || list}.tsx`;
+}
+
 export function tabOf(path: string[]): Tab | undefined {
   const [name = "", id = ""] = path;
   const tab = Object.hasOwn(TABS, name) ? TABS[name] : undefined;

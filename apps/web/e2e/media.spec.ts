@@ -1,5 +1,7 @@
 import { type Browser, expect, type Page, test } from "@playwright/test";
-import { stateOf } from "./people";
+import { asksItself, stateOf } from "./people";
+
+test.use(asksItself);
 
 test.describe.configure({ mode: "serial" });
 

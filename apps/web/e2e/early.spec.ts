@@ -1,4 +1,7 @@
 import { expect, test } from "@playwright/test";
+import { noWorker, stateOf } from "./people";
+
+test.use(noWorker);
 
 test("what is typed and pressed before the page runs is not lost", async ({ page }) => {
   let start = () => {};
@@ -39,6 +42,40 @@ test("a sum typed before the page runs is worked out", async ({ page }) => {
   await expect(page.getByLabel("Loan amount")).toHaveValue("25 lakh");
 });
 
+test("a form of the account keeps what is typed and pressed before its own code is here", async ({ browser }) => {
+  const context = await browser.newContext({ storageState: stateOf("broker"), baseURL: process.env.E2E_URL });
+  const page = await context.newPage();
+  const { items } = await (await page.request.get("/v1/me/offers")).json();
+  const { id } = items.find((item: { intent: string }) => item.intent === "sale");
+  let start = () => {};
+  const held = new Promise<void>((done) => {
+    start = done;
+  });
+  await page.route(/\/_astro\/offer\..*\.js/, async (route) => {
+    await held;
+    await route.continue();
+  });
+  // Only the question counts. The offer stays as it is for the other tests.
+  await page.route(`**/v1/offers/${id}*/**`, (route) =>
+    route.request().method() === "GET" ? route.continue() : route.abort(),
+  );
+  await page.route(`**/v1/offers/${id}`, (route) =>
+    route.request().method() === "GET" ? route.continue() : route.abort(),
+  );
+  await page.goto(`/en/account/offers/${id}`, { waitUntil: "commit" });
+  const words = page.getByLabel("Description", { exact: true });
+  await words.fill("Typed before the code was here");
+  // All the rest of the page runs by now.
+  await expect(page.getByRole("link", { name: "My account", exact: true }).first()).toBeVisible();
+  await page.waitForTimeout(1500);
+  const asked = page.waitForRequest((request) => request.method() !== "GET" && request.url().includes(id));
+  await page.locator("form").filter({ has: words }).getByRole("button", { name: "Save", exact: true }).click();
+  start();
+  expect((await asked).postData()).toContain("Typed before the code was here");
+  await expect(words).toHaveValue("Typed before the code was here");
+  expect(new URL(page.url()).search).toBe("");
+  await context.close();
+});
 test("a button whose part is not loaded yet works at the first tap", async ({ page }) => {
   const loaded: string[] = [];
   page.on("request", (request) => request.resourceType() === "script" && loaded.push(request.url()));

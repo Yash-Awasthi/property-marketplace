@@ -1,6 +1,7 @@
 "use client";
 
 import { type FormEvent, useEffect, useRef, useState } from "react";
+import { MapGround } from "@/components/bones";
 import { Choices, Field, Problem, Waiting } from "@/components/forms";
 import type { Spot } from "@/components/map";
 import { PlaceInput } from "@/components/place-input";
@@ -22,7 +23,10 @@ import { ProjectPick } from "./project-pick";
 const PropertyMap = dynamic(() => import("@/app/[lang]/property/[id]/parts").then((module) => module.PropertyMap), {
   ssr: false,
 });
-const PlaceMap = dynamic(() => import("@/components/map").then((module) => module.PlaceMap), { ssr: false });
+const PlaceMap = dynamic(() => import("@/components/map").then((module) => module.PlaceMap), {
+  ssr: false,
+  meanwhile: <MapGround />,
+});
 
 interface Form {
   step: number;

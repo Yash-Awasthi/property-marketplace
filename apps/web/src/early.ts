@@ -5,6 +5,11 @@
  */
 type Field = HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement;
 
+// Styles hold back what can wait until the first view is complete.
+const root = document.documentElement;
+root.dataset.loading = "";
+addEventListener("load", () => delete root.dataset.loading, { once: true });
+
 const GIVE_UP_MS = 30_000;
 const waiting = new Map<Element, { again: () => void; until: number }>();
 

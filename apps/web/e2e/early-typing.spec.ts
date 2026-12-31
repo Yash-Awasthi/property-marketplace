@@ -1,4 +1,7 @@
 import { expect, test } from "@playwright/test";
+import { noWorker } from "./people";
+
+test.use(noWorker);
 
 test("a number typed before the scripts have run is the one that is sent", async ({ page }) => {
   await page.route("**/v1/auth/codes", (route) => route.fulfill({ json: { sent: true } }));

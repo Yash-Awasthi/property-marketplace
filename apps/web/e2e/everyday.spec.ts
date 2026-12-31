@@ -1,5 +1,7 @@
 import { type Browser, expect, type Page, type Route, test } from "@playwright/test";
-import { codeIn, digits, stateOf, type Who } from "./people";
+import { asksItself, codeIn, digits, stateOf, type Who } from "./people";
+
+test.use(asksItself);
 
 /** What a person has chosen or typed stays as they meant it. Rare states are given by the test, not made. */
 

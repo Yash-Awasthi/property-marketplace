@@ -1,4 +1,5 @@
 import { type ChildProcess, spawn } from "node:child_process";
+import { randomBytes } from "node:crypto";
 import { existsSync } from "node:fs";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
@@ -46,6 +47,8 @@ const env = {
   SITE_URL: `http://localhost:${webPort}`,
   SITE_NAME: process.env.SITE_NAME ?? "Naksha",
   API_URL: `http://127.0.0.1:${apiPort}`,
+  // The website keeps answers only with a secret. What is shown to people should be as fast as the real site.
+  ...(show && { REFRESH_SECRET: process.env.REFRESH_SECRET ?? randomBytes(32).toString("hex") }),
   FILES_DIR: files,
   // Not real. The live site does not start without a real officer.
   GRIEVANCE_OFFICER: process.env.GRIEVANCE_OFFICER ?? "Sample Officer (not a real person)",

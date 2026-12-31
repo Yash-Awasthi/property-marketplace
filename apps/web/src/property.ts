@@ -14,18 +14,26 @@ if (id && path && name) {
 
 const note = document.querySelector<HTMLElement>("[data-live-note]");
 const propertyId = note?.dataset.liveNote;
+function sayChanged() {
+  if (!note || note.querySelector("p")) return;
+  note.append(note.querySelector("template")!.content.cloneNode(true));
+  note.querySelector("button")!.addEventListener("click", () => location.reload());
+}
 // Only somebody signed in has a live connection.
 if (note && propertyId && looksSignedIn()) {
   const { connect } = await import("@/lib/live");
   connect({
     onOpen: (send) => send({ type: "property.watch", propertyId }),
     onEvent: (event) => {
-      if (event.type !== "offer.changed" || note.querySelector("p")) return;
-      note.append(note.querySelector("template")!.content.cloneNode(true));
-      note.querySelector("button")!.addEventListener("click", () => location.reload());
+      if (event.type === "offer.changed") sayChanged();
     },
   });
 }
+
+// A page shown again from this browser was checked meanwhile (public/sw.js).
+navigator.serviceWorker?.addEventListener("message", ({ data }) => {
+  if (data?.changed === location.href.split("#")[0]) sayChanged();
+});
 
 const visit = document.querySelector<HTMLElement>("[data-visit-list]");
 if (visit) {

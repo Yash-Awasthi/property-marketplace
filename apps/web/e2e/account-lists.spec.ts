@@ -1,5 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
-import { stateOf } from "./people";
+import { asksItself, stateOf } from "./people";
+
+test.use(asksItself);
 
 // The lists are answered here, so that each can be seen empty and full.
 

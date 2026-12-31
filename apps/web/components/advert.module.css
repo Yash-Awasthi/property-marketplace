@@ -31,6 +31,22 @@
   cursor: pointer;
 }
 
+.slide picture {
+  display: contents;
+}
+
+/* Until the picture is there. */
+.slide img[data-waits] {
+  background: var(--grey-100);
+  animation: pulse 1.4s ease-in-out infinite alternate;
+}
+
+@keyframes pulse {
+  to {
+    opacity: 0.45;
+  }
+}
+
 .words {
   display: grid;
   gap: 6px;

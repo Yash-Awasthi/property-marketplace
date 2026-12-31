@@ -6,6 +6,7 @@ import { type ApiError, api, onFreshCheck } from "@/lib/api";
 import { duration, latin } from "@/lib/format";
 import { pick } from "@/lib/pick";
 import type { Language } from "@/lib/site";
+import { Bones } from "./bones";
 import ui from "./ui.module.css";
 import { signInPath, useAction } from "./use";
 
@@ -152,11 +153,14 @@ export function Waiting({ error, lang, retry }: { error: ApiError | null; lang: 
     );
   }
   return (
-    <p className={ui.waiting} role="status">
-      {slow
-        ? t("Still loading. The connection is slow.", "अभी लोड हो रहा है। कनेक्शन धीमा है।")
-        : t("Loading", "लोड हो रहा है")}
-    </p>
+    <div className={ui.stack}>
+      <p className={slow ? ui.waiting : ui.hidden} role="status">
+        {slow
+          ? t("Still loading. The connection is slow.", "अभी लोड हो रहा है। कनेक्शन धीमा है।")
+          : t("Loading", "लोड हो रहा है")}
+      </p>
+      <Bones />
+    </div>
   );
 }
 

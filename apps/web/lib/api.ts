@@ -1,4 +1,5 @@
 import { type FieldProblem, fieldText } from "./field-text";
+import { somethingChanged } from "./kept-answers";
 
 /** Old browsers, and pages without HTTPS, cannot make a random id, and every change needs one. */
 if (typeof window !== "undefined" && typeof crypto.randomUUID !== "function") {
@@ -187,7 +188,9 @@ async function call<T>(
   let asked = false;
   for (;;) {
     try {
-      return await send<T>(path, request, signal, gone);
+      const answer = await send<T>(path, request, signal, gone);
+      if (change) somethingChanged(path);
+      return answer;
     } catch (error) {
       if (!(error instanceof ApiError)) throw error;
       if (error.code === "SMALL_TASK" && !solved) {

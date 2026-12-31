@@ -1,6 +1,8 @@
 import { type Browser, expect, type Page, test } from "@playwright/test";
 import { inspect } from "./inspect";
-import { stateOf, type Who } from "./people";
+import { asksItself, stateOf, type Who } from "./people";
+
+test.use(asksItself);
 
 /** A small phone. */
 const PHONE = { viewport: { width: 360, height: 740 }, isMobile: true, hasTouch: true };
