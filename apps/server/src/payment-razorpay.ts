@@ -33,6 +33,8 @@ const PAGE = 100;
 const PAGES = 50;
 const REFUND = { pending: "sent", processed: "completed", failed: "failed" } as const;
 const ourIdOf = (notes: unknown) => (notes as { ourId?: unknown } | null)?.ourId;
+/** A link or refund made by hand on their website has no number of ours. */
+const isOurs = (ourId: unknown) => z.uuid().safeParse(ourId).success;
 const refundOf = (one: z.infer<typeof refund>) => ({ state: REFUND[one.status], reference: one.id, reason: null });
 
 /** Payments over their payment links, so no card or bank number ever comes to us. */
@@ -151,17 +153,18 @@ export function razorpay({
       const body = JSON.parse(raw.toString("utf8"));
       const eventId = headers["x-razorpay-event-id"];
       const at = body.payload ?? {};
-      if (body.event === "payment_link.paid") {
+      const ourId = String(at.payment_link?.entity?.reference_id ?? "").slice(0, 36);
+      if (body.event === "payment_link.paid" && isOurs(ourId)) {
         return {
           id: eventId,
           type: "payment.paid",
           reference: at.payment?.entity?.id,
-          ourId: String(at.payment_link?.entity?.reference_id ?? "").slice(0, 36),
+          ourId,
           amountPaise: at.payment?.entity?.amount,
         };
       }
       const one = at.refund?.entity;
-      if ((body.event === "refund.processed" || body.event === "refund.failed") && ourIdOf(one?.notes)) {
+      if ((body.event === "refund.processed" || body.event === "refund.failed") && isOurs(ourIdOf(one?.notes))) {
         return {
           id: eventId,
           type: body.event === "refund.processed" ? "refund.completed" : "refund.failed",

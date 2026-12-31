@@ -30,3 +30,21 @@ it("drops what is old, damaged or forgotten", () => {
   forgetRecent();
   expect(recent()).toEqual([]);
 });
+
+it("reads what is no list as nothing, and keeps a page for just under 30 days", () => {
+  for (const text of ["{", "5", '{"id":"a"}', "null"]) {
+    store.set("recent", text);
+    expect(recent(), text).toEqual([]);
+  }
+  vi.useFakeTimers({ now: 1_800_000_000_000 });
+  try {
+    const at = (days: number, more = 0) => 1_800_000_000_000 - days * 86_400_000 + more;
+    store.set(
+      "recent",
+      JSON.stringify([{ id: "young", at: at(30, 1) }, { id: "old", at: at(30) }, null, { id: 5, at: at(0) }, "text"]),
+    );
+    expect(recent().map((item) => item.id)).toEqual(["young"]);
+  } finally {
+    vi.useRealTimers();
+  }
+});

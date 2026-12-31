@@ -43,7 +43,7 @@ function inDigits(value: string): string {
   });
   return text
     .replace(REPEATED, (all, digit: string) => digit.repeat(/^(?:triple|ट्रिपल)/.test(all) ? 3 : 2))
-    .replace(/(?<=\d)o(?=[\do]|\b)/gi, "0");
+    .replace(/(?<=\do*)o(?=[\do]|\b)/gi, "0");
 }
 
 /** A mobile number written in digits or words, whole or in pieces. */

@@ -1,5 +1,4 @@
 import { createWriteStream } from "node:fs";
-import type { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import type { FastifyInstance } from "fastify";
 import sharp from "sharp";
@@ -11,7 +10,7 @@ import { audit } from "../../audit.ts";
 import { asAccount, now, sql } from "../../db.ts";
 import { AppError } from "../../errors.ts";
 import { inTemp, publicAddress, remove, save, stores } from "../../files.ts";
-import { change, idParam, limit, signedIn, staff } from "../../http.ts";
+import { bytesOf, change, idParam, limit, signedIn, staff } from "../../http.ts";
 import { enqueue } from "../../jobs.ts";
 import { addressOf } from "../../limits.ts";
 import { notify } from "../../notify.ts";
@@ -314,7 +313,7 @@ export function localAdvertRoutes(app: FastifyInstance) {
     await inTemp(async (path) => {
       let bytes = 0;
       await pipeline(
-        request.body as Readable,
+        bytesOf(request),
         async function* (parts: AsyncIterable<Buffer>) {
           for await (const part of parts) {
             bytes += part.length;
@@ -379,7 +378,7 @@ export function localAdvertRoutes(app: FastifyInstance) {
   // For everybody ---------------------------------------------------------------
 
   /** By the locality and never by the pin of a property, which may be hidden. */
-  app.get("/local-adverts", async (request) => {
+  app.get("/local-adverts", { config: { reads: "typing" } }, async (request) => {
     const { locality, property } = z
       .object({ locality: z.uuid().optional(), property: z.uuid().optional() })
       .parse(request.query);
@@ -431,7 +430,7 @@ export function localAdvertRoutes(app: FastifyInstance) {
   });
 
   /** Businesses with an advert that runs now. Being in this list cannot be bought apart from it. */
-  app.get("/businesses", async (request) => {
+  app.get("/businesses", { config: { reads: "page" } }, async (request) => {
     const { category } = z.object({ category: z.enum(BUSINESS_KINDS).optional() }).parse(request.query);
     if (!(await isOn(db, "advertising"))) return { open: false, items: [] };
     const items = await asSystem(() =>
@@ -459,7 +458,7 @@ export function localAdvertRoutes(app: FastifyInstance) {
     return { open: true, items };
   });
 
-  app.get("/businesses/:id", async (request) => {
+  app.get("/businesses/:id", { config: { reads: "page" } }, async (request) => {
     const { id } = idParam.parse(request.params);
     const row = await asSystem(() =>
       db.selectFrom("business").where("id", "=", id).where("state", "=", "approved").select(SHOWN).executeTakeFirst(),

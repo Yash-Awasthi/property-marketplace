@@ -1,5 +1,5 @@
 import { execFile } from "node:child_process";
-import { createHash, generateKeyPairSync, randomBytes, sign } from "node:crypto";
+import { randomBytes } from "node:crypto";
 import { resolve } from "node:path";
 import { promisify } from "node:util";
 import pg from "pg";
@@ -10,6 +10,7 @@ import { env } from "../../src/env.ts";
 import { SESSION_COOKIE } from "../../src/http.ts";
 import { startJobs, stopJobs } from "../../src/jobs.ts";
 import { lastText } from "../../src/sms.ts";
+import { authenticator } from "../authenticator.ts";
 
 const NAME = "roles_test";
 // An own database that starts empty, with the switch as in production. This runs before the settings are read.
@@ -94,63 +95,6 @@ async function byCode(phone: string) {
   const reply = await visitor.post("/auth/sessions", { contact: phone, code, name: "Person", adult: true });
   expect(reply.status, JSON.stringify(reply.body)).toBe(201);
   return { ...client(reply.session), id: reply.body.id as string, phone };
-}
-
-const sha256 = (data: Buffer | string) => createHash("sha256").update(data).digest();
-/** The few shapes of CBOR a passkey needs. */
-const bytes = (data: Buffer) =>
-  Buffer.concat([data.length < 24 ? Buffer.from([0x40 + data.length]) : Buffer.from([0x58, data.length]), data]);
-const text = (value: string) => Buffer.concat([Buffer.from([0x60 + value.length]), Buffer.from(value)]);
-
-/** A passkey kept in memory, answering as a phone or computer would. */
-function authenticator() {
-  const { publicKey, privateKey } = generateKeyPairSync("ec", { namedCurve: "prime256v1" });
-  const jwk = publicKey.export({ format: "jwk" });
-  const id = randomBytes(16);
-  const rp = sha256(new URL(env.SITE_URL).hostname);
-  const said = (type: string, challenge: string) =>
-    Buffer.from(JSON.stringify({ type, challenge, origin: env.SITE_URL, crossOrigin: false }));
-  const answer = (response: object) => ({
-    id: id.toString("base64url"),
-    rawId: id.toString("base64url"),
-    type: "public-key",
-    clientExtensionResults: {},
-    response,
-  });
-  return {
-    id: id.toString("base64url"),
-    register(challenge: string) {
-      const key = Buffer.concat([
-        Buffer.from([0xa5, 0x01, 0x02, 0x03, 0x26, 0x20, 0x01, 0x21]),
-        bytes(Buffer.from(jwk.x!, "base64url")),
-        Buffer.from([0x22]),
-        bytes(Buffer.from(jwk.y!, "base64url")),
-      ]);
-      const data = Buffer.concat([rp, Buffer.from([0x45]), Buffer.alloc(4 + 16), Buffer.from([0, id.length]), id, key]);
-      const attestation = Buffer.concat([
-        Buffer.from([0xa3]),
-        text("fmt"),
-        text("none"),
-        text("attStmt"),
-        Buffer.from([0xa0]),
-        text("authData"),
-        bytes(data),
-      ]);
-      return answer({
-        clientDataJSON: said("webauthn.create", challenge).toString("base64url"),
-        attestationObject: attestation.toString("base64url"),
-      });
-    },
-    signIn(challenge: string) {
-      const data = Buffer.concat([rp, Buffer.from([0x05, 0, 0, 0, 1])]);
-      const client = said("webauthn.get", challenge);
-      return answer({
-        clientDataJSON: client.toString("base64url"),
-        authenticatorData: data.toString("base64url"),
-        signature: sign("sha256", Buffer.concat([data, sha256(client)]), privateKey).toString("base64url"),
-      });
-    },
-  };
 }
 
 async function add(person: Client, key = authenticator()) {

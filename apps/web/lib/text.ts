@@ -221,6 +221,10 @@ export const reasonText = label({
   ],
   not_a_model: ["Not a GLB model", "यह GLB मॉडल नहीं है"],
   not_a_scan: ["Not a scan in PLY, SPZ or SPLAT form", "यह PLY, SPZ या SPLAT स्कैन नहीं है"],
+  model_packed: [
+    "The model is compressed in a way that this site cannot open. Export it without Draco, Meshopt or KTX2.",
+    "मॉडल ऐसे कंप्रेस किया गया है कि यह साइट उसे खोल नहीं सकती। इसे Draco, Meshopt या KTX2 के बिना एक्सपोर्ट करें।",
+  ],
   scan_is_a_model: ["This is a 3D model. Send it as one.", "यह 3D मॉडल है। इसे उसी रूप में भेजें।"],
   outside_files: ["The model loads files from other addresses", "मॉडल दूसरी जगह से फ़ाइलें लेता है"],
   wrong_type: ["Send a PDF, JPEG, PNG or WebP file", "PDF, JPEG, PNG या WebP फ़ाइल भेजें"],

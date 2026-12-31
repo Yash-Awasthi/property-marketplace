@@ -56,8 +56,17 @@ export const day = (value: string | Date, lang: Language) =>
   date(value, lang, { day: "numeric", month: "short", year: "numeric" });
 export const month = (value: string | Date, lang: Language) => date(value, lang, { month: "long", year: "numeric" });
 export const time = (value: string | Date, lang: Language) => date(value, lang, { hour: "numeric", minute: "2-digit" });
+const year = (value: string | Date) => date(value, "en", { year: "numeric" });
+/** With the year when it is not this one. */
 export const dayTime = (value: string | Date, lang: Language) =>
-  date(value, lang, { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+  date(value, lang, {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    ...(year(value) !== year(new Date()) && { year: "numeric" }),
+    hour: "numeric",
+    minute: "2-digit",
+  });
 
 /** What a date and time field shows for this moment. Such fields are in India time on every device. */
 export const fieldTime = (value: Date) => new Date(value.getTime() + 330 * 60_000).toISOString().slice(0, 16);

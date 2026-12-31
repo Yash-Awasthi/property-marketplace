@@ -244,7 +244,7 @@ export async function places(app: FastifyInstance) {
   });
 
   /** What others in this city called their colony, society or sector. */
-  app.get("/localities/:id/areas", async (request, reply) => {
+  app.get("/localities/:id/areas", { config: { reads: "typing" } }, async (request, reply) => {
     const { id } = idParam.parse(request.params);
     const { q } = z.object({ q: z.string().trim().min(1).max(80) }).parse(request.query);
     const sounds = soundsOf(q).filter((sound) => sound.length > 1);

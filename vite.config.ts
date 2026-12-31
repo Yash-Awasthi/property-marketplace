@@ -87,10 +87,29 @@ export default defineConfig({
     },
   },
   test: {
+    // Pages and controls run in a browser, so these numbers leave them out.
+    coverage: {
+      include: ["apps/server/src/**/*.ts", "apps/web/lib/**/*.ts"],
+      reporter: ["text-summary", "json-summary"],
+      reportsDirectory: "test-results/coverage",
+      // One part of the tests cannot reach them: `check.yml` puts the parts together first.
+      thresholds: process.env.PART
+        ? undefined
+        : {
+            "apps/server/src/**": { lines: 94, branches: 84 },
+            "apps/web/lib/**": { lines: 49, branches: 49 },
+          },
+    },
     projects: [
+      { test: { name: "scripts", root: "scripts", include: ["*.test.mjs"] } },
       {
         resolve: { alias: { "@": join(import.meta.dirname, "apps/web") } },
-        test: { name: "web", root: "apps/web", include: ["**/*.test.ts"], exclude: ["**/node_modules/**", "e2e/**"] },
+        test: {
+          name: "web",
+          root: "apps/web",
+          include: ["**/*.test.{ts,tsx}"],
+          exclude: ["**/node_modules/**", "e2e/**"],
+        },
       },
       {
         test: {

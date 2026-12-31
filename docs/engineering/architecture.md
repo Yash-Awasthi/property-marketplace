@@ -68,7 +68,7 @@ API and workers are built from one codebase with strict modules. They share one 
 | Payments | Licensed payment company, hosted page | Card details never touch our servers |
 | Files | One small file module. A folder on one machine, or any S3-compatible store with a public and a private bucket | Moves by copying files (`manage move-files`) |
 | Map | Our own from OpenStreetMap, drawn by MapLibre. Mappls or Google can take its place, behind `apps/web/lib/map-supplier.ts` | No price for each view ([how to switch it on](../operations/configuration.md#map)) |
-| 360, 3D models and 3D scans | Our own small WebGL 360 viewer, and model-viewer 4 for GLB models | Loaded only when opened |
+| 360, 3D models and 3D scans | Our own small WebGL 360 viewer, and model-viewer 4 for GLB models | Loaded only when opened. Models packed with Draco, Meshopt or KTX2 are refused at upload, because their unpackers come from other websites |
 | Media processing | sharp for images, FFmpeg for videos in 720p and 480p, and tesseract.js to find phone numbers in pictures, in the worker | Free, and separate from the site |
 | Malware scan | The worker asks our own ClamAV service. A file waits when it does not answer | Free |
 | Packaging | Node.js runs the source under systemd, or in two container images ([deploy/containers](../../deploy/containers/README.md)). Development uses an embedded PostgreSQL | The same programs and settings everywhere |
@@ -261,7 +261,7 @@ React is about 65 of that and loads only where something needs it.
 - The website program has no database password, storage keys or supplier secrets. React stays at 19.3.1 or later, because earlier server packages have a critical flaw.
 - Critical security updates are applied within 48 hours, others within 14 days.
 - Install scripts are blocked but for two, both for Linux, versions are locked, and builds hold no production secrets.
-- Packages are checked for known flaws and the history for secrets by the workflow (`.github/workflows/check.yml`). It runs for each pull request and on `main`, with the tests in parts side by side.
+- Packages are checked for known flaws and the history for secrets by the workflow (`.github/workflows/check.yml`). It runs for each pull request and on `main`. The tests run in parts side by side, which `scripts/part.mjs` makes about equal by the times in `scripts/test-times.json`. `done` is the one check to require before a merge.
 
 ### Main threats
 

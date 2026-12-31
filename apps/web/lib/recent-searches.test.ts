@@ -41,3 +41,20 @@ it("survives broken storage and forgets", () => {
   forgetSearches();
   expect(searches()).toEqual([]);
 });
+
+it("reads what is no list as nothing, and keeps a search for just under 30 days", () => {
+  for (const text of ["{", "5", '{"name":"a"}', "null"]) {
+    kept.set("searches", text);
+    expect(searches(), text).toEqual([]);
+  }
+  vi.useFakeTimers({ now: 1_800_000_000_000 });
+  const edge = 1_800_000_000_000 - 30 * 86_400_000;
+  kept.set(
+    "searches",
+    JSON.stringify([
+      { path: "/search?q=young", name: "young", at: edge + 1 },
+      { path: "/search?q=old", name: "old", at: edge },
+    ]),
+  );
+  expect(searches().map((item) => item.name)).toEqual(["young"]);
+});

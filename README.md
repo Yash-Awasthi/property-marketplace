@@ -75,6 +75,7 @@ Open **http://localhost:4310**. The first start takes about a minute, because it
 | `pnpm map` | Fetches the map of Chhattisgarh, about 230 MB. `pnpm demo` does this by itself. `pnpm map india` fetches the whole country, about 5.5 GB, and is then shown instead |
 | `pnpm check` | Lint, borders, documents, types, tests and build |
 | `pnpm --filter web e2e` | Browser tests, after `pnpm build` |
+| `pnpm test:breaks` | Breaks the rules in small ways, one by one, and shows what no test noticed |
 
 Sign in with one of these numbers. The code appears on the sign-in page.
 

@@ -75,6 +75,31 @@ addEventListener(
   true,
 );
 
+/** The strip of photos a finger came down on before it could follow. */
+let strip: { element: Element; x: number } | undefined;
+
+addEventListener(
+  "pointerdown",
+  ({ target, clientX: x, pointerType }) => {
+    const element = pointerType !== "mouse" && target instanceof Element && target.closest("[data-hero]");
+    strip = element && isEarly(element) ? { element, x } : undefined;
+  },
+  true,
+);
+// The part can start while the finger is still moving, but it follows only a finger that it saw come down.
+addEventListener(
+  "pointerup",
+  ({ clientX }) => {
+    const by = strip ? clientX - strip.x : 0;
+    if (!strip || Math.abs(by) < 40) return;
+    const { element } = strip;
+    const turn = () => element.parentElement!.querySelector<HTMLElement>(`[data-step="${by < 0 ? 1 : -1}"]`)?.click();
+    if (isEarly(element)) keep(element, turn);
+    else turn();
+  },
+  true,
+);
+
 // The Enter key sends a form without a tap, and the browser would load the page again.
 addEventListener(
   "submit",

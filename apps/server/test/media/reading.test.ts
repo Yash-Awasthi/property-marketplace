@@ -2,7 +2,7 @@ import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import sharp from "sharp";
-import { afterAll, beforeAll, expect, test } from "vitest";
+import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { connect } from "../../src/db.ts";
 import { env } from "../../src/env.ts";
 import { hasAadhaarNumber, isAadhaarCard, isMasked, verhoeff } from "../../src/identity-number.ts";
@@ -375,20 +375,55 @@ test("marks of an editing program set the label", async () => {
   expect(rows[0]).toEqual({ altered: true, altered_found: true });
 });
 
-test("a 3D model must carry everything inside it", async () => {
-  const glb = (model: object) => {
-    const json = Buffer.from(JSON.stringify(model).padEnd(Math.ceil(JSON.stringify(model).length / 4) * 4));
+describe("models", () => {
+  /** `said`: the length that the head of the file gives, when it is not the true one. */
+  const glb = (model: object | string, said: { file?: number; json?: number } = {}) => {
+    const words = typeof model === "string" ? model : JSON.stringify(model);
+    const json = Buffer.from(words.padEnd(Math.ceil(words.length / 4) * 4));
     const head = Buffer.alloc(20);
     head.write("glTF", 0, "latin1");
     head.writeUInt32LE(2, 4);
-    head.writeUInt32LE(20 + json.length, 8);
-    head.writeUInt32LE(json.length, 12);
+    head.writeUInt32LE(said.file ?? 20 + json.length, 8);
+    head.writeUInt32LE(said.json ?? json.length, 12);
     head.write("JSON", 16, "latin1");
     return Buffer.concat([head, json]);
   };
-  expect((await clean(cleanGlb, glb({ meshes: [{}] }))).problem).toBeNull();
-  expect((await clean(cleanGlb, glb({ meshes: [{}], images: [{ uri: "https://spy.example/x.png" }] }))).problem).toBe(
-    "outside_files",
-  );
-  expect((await clean(cleanGlb, Buffer.from("glTF"))).problem).toBe("not_a_model");
+  const meshes = [{}];
+  const problem = async (file: Buffer) => (await clean(cleanGlb, file)).problem;
+
+  test("a 3D model must carry everything inside it", async () => {
+    expect(await problem(glb({ meshes }))).toBeNull();
+    expect(await problem(glb({ meshes, images: [{ uri: "data:image/png;base64,AA==" }, {}] }))).toBeNull();
+    for (const uri of ["https://spy.example/x.png", "//spy.example/x.bin", "x.bin"]) {
+      expect(await problem(glb({ meshes, images: [{ uri }] }))).toBe("outside_files");
+      expect(await problem(glb({ meshes, buffers: [{}, { uri }] }))).toBe("outside_files");
+    }
+  });
+
+  test("one that our pages could not unpack is refused before anybody waits for it", async () => {
+    for (const name of [
+      "KHR_draco_mesh_compression",
+      "EXT_meshopt_compression",
+      "KHR_meshopt_compression",
+      "KHR_texture_basisu",
+    ]) {
+      expect(await problem(glb({ meshes, extensionsUsed: [name] }))).toBe("model_packed");
+      expect(await problem(glb({ meshes, extensionsRequired: [name] }))).toBe("model_packed");
+    }
+    // Other additions change only how it looks.
+    expect(await problem(glb({ meshes, extensionsUsed: ["KHR_materials_unlit"] }))).toBeNull();
+  });
+
+  test("a file that is none, or is cut off, is refused", async () => {
+    expect(await problem(Buffer.from("glTF"))).toBe("not_a_model");
+    expect(await problem(glb({ meshes: [] }))).toBe("not_a_model");
+    expect(await problem(glb({}))).toBe("not_a_model");
+    const first = glb({ meshes });
+    first.writeUInt32LE(1, 4);
+    expect(await problem(first)).toBe("not_a_model");
+    expect(await problem(glb({ meshes }).subarray(0, -4))).toBe("damaged");
+    expect(await problem(glb({ meshes }, { file: 9999 }))).toBe("damaged");
+    expect(await problem(glb({ meshes }, { json: 0xffffffff }))).toBe("damaged");
+    expect(await problem(glb("{not json}"))).toBe("damaged");
+  });
 });

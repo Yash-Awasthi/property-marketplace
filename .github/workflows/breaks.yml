@@ -1,0 +1,44 @@
+name: breaks
+
+# Breaks the rules of the product in thousands of small ways and fails when their tests notice too few of them.
+on:
+  pull_request:
+    paths:
+      - apps/server/src/*.ts
+      - apps/server/test/*.test.ts
+      - apps/server/test/rules/**
+      - apps/web/lib/**
+      - stryker.config.mjs
+      - vitest.rules.config.ts
+  schedule:
+    - cron: "30 21 * * 6" # Sunday, 3:00 in India
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: breaks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  breaks:
+    name: breaks (${{ matrix.part }} of 4)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: ./.github/actions/setup
+      - run: pnpm test:breaks
+        env:
+          PART: ${{ matrix.part }}/4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: failure()
+        with:
+          name: breaks-${{ matrix.part }}
+          path: test-results/breaks.json
+          retention-days: 7

@@ -1,11 +1,10 @@
 /** The archive of pictures, sent in parts the way every other upload is. */
-import type { Readable } from "node:stream";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { asAccount, type Db, type Trx } from "../../db.ts";
 import { AppError } from "../../errors.ts";
 import { remove, size, stores, TooLarge, withOwnCopy, writePart } from "../../files.ts";
-import { change, idParam, limit, signedIn } from "../../http.ts";
+import { bytesOf, change, idParam, limit, signedIn } from "../../http.ts";
 import { settings } from "../../settings.ts";
 import { ensureRoom } from "../../storage.ts";
 import { later } from "../media.ts";
@@ -127,8 +126,9 @@ export function archiveRoutes(app: FastifyInstance) {
     }
     const have = await arrived(key, bytes);
     if (have !== offset) throw new AppError("UPLOAD_OFFSET", { extra: { offset: have } });
+    const part = bytesOf(request);
     try {
-      return { offset: await writePart(key, offset, request.body as Readable, bytes) };
+      return { offset: await writePart(key, offset, part, bytes) };
     } catch (error) {
       if (error instanceof TooLarge) throw new AppError("FILE_REFUSED");
       request.log.error({ err: error }, "upload not written");

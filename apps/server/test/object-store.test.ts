@@ -310,6 +310,52 @@ test("files are copied once, compared, and go on after a stop", async () => {
   expect(await moveFiles(null, root, remote)).toMatchObject({ copied: 0, same: 2, finished: true });
 });
 
+test("a picture gets its new address only once the store has every size of it", async () => {
+  const root = join(folder, "addresses");
+  const seller = await t.signIn("Vera moves");
+  const made = await seller.post("/offers", {
+    publicPlace: "1",
+    intent: "sale",
+    sellerRole: "owner",
+    property: await make.home(),
+    terms: make.SALE,
+  });
+  const offerId = made.body.id;
+  const add = async (...names: string[]) => {
+    const id = crypto.randomUUID();
+    const variants = names.map((name) => ({ width: 480, height: 360, url: `/v1/files/${id}/${name}` }));
+    await t.owner.query(
+      "insert into media (id, offer_id, kind, state, variants, public_key) values ($1, $2, 'video', 'ready', $3, $4)",
+      [id, offerId, JSON.stringify(variants), `/v1/files/${id}/video.mp4`],
+    );
+    return id;
+  };
+  const [whole, half] = [await add("480.webp"), await add("480.webp", "960.webp")];
+  await put(root, `public/${whole}/480.webp`, "small");
+  await put(root, `public/${whole}/video.mp4`, "film");
+  // Hidden for now. It moves too, or it would be lost when it is shown again.
+  await put(root, `hidden/${half}/480.webp`, "small");
+  await put(root, `hidden/${half}/video.mp4`, "film");
+  stores.remote = remote;
+  const owner = `postgres://owner:dev-only@localhost:${PORT}/${DATABASE}`;
+  const addresses = async (id: string) =>
+    (await t.owner.query("select variants, public_key from media where id = $1", [id])).rows[0]!;
+  expect((await moveFiles(owner, root, remote)).addresses).toBe(1);
+  expect(await addresses(whole)).toEqual({
+    variants: [{ width: 480, height: 360, url: `${PUBLIC}/public/${whole}/480.webp` }],
+    public_key: `${PUBLIC}/public/${whole}/video.mp4`,
+  });
+  expect((await addresses(half)).public_key).toBe(`/v1/files/${half}/video.mp4`);
+
+  await put(root, `hidden/${half}/960.webp`, "large");
+  expect((await moveFiles(owner, root, remote)).addresses).toBe(1);
+  expect((await addresses(half)).variants.map(({ url }: { url: string }) => url)).toEqual([
+    `${PUBLIC}/public/${half}/480.webp`,
+    `${PUBLIC}/public/${half}/960.webp`,
+  ]);
+  expect((await moveFiles(owner, root, remote)).addresses).toBe(0);
+});
+
 test("what the store does not have yet is read from the folder", async () => {
   const root = join(folder, "both");
   stores.local = folderStore(root);

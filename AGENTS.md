@@ -31,7 +31,8 @@ Both commands keep running: start them in the background and wait until http://l
 | `pnpm exec vp test run <words in the file name>` | While working. Not from an elevated shell |
 | `pnpm lint`, `pnpm typecheck` | While working |
 | `pnpm build`, then `pnpm --filter web e2e <file>` | After a visible change. Stop `pnpm dev` or `pnpm demo` first. Always build again after `pnpm demo` |
-| `pnpm check` | Before a commit |
+| `pnpm test:breaks` | After a change of a rule or its tests: breaks the rules one by one and shows what no test noticed |
+| `pnpm check`, `pnpm check:tests` | Before a commit |
 
 ## Where things are
 
@@ -49,6 +50,7 @@ Both commands keep running: start them in the background and wait until http://l
 ## Rules
 
 - Never change an existing file in `database`.
+- Never delete, skip or loosen a test to make it pass: correct the code. If the product should behave differently now, change the expected value and say so in the pull request. `pnpm check:tests` compares with `main`; only a person adds `--agreed` or the label `fewer-tests-agreed`.
 - Write every text in English and Hindi: `t("Save", "सहेजें")` with `t` from `pick(lang)`.
 - Check rights on the server and by row rules in the database, never only on the page.
 - Load React on a public page only where something needs it. `apps/web/e2e/page-size.spec.ts` holds the limits.

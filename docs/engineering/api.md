@@ -211,9 +211,9 @@ The list of requests is compared with the code in `apps/server/src/modules` by `
 | DELETE `/me/contacts/changes/{id}` | Signed in, also leaving | Take back a change of contact that waits |
 | POST `/me/contacts/changes/{id}` | Signed in, also restricted | Confirm the new contact with its code. It counts after 72 hours |
 | POST `/me/contacts` | Signed in, also restricted, with a fresh code | Ask for a new number or email |
-| GET `/me/data-requests/{id}/file` | Signed in | The copy of one's data, by its short link |
-| GET `/me/data-requests/{id}/link` | Signed in | A link to that copy, for a few minutes |
-| GET `/me/data-requests` | Signed in | Own requests with their state |
+| GET `/me/data-requests/{id}/file` | Signed in, also banned | The copy of one's data, by its short link |
+| GET `/me/data-requests/{id}/link` | Signed in, also banned | A link to that copy, for a few minutes |
+| GET `/me/data-requests` | Signed in, also banned | Own requests with their state |
 | POST `/me/data-requests` | Signed in, also banned, with a fresh code | Ask for a copy, a correction or the end of the account. An administrator cannot end theirs while fewer than two others would stay |
 | GET `/me/data` | Signed in, also banned | The earlier way to the copy of one's data |
 | DELETE `/me/nominee` | Signed in, also restricted, with a fresh code | Take the nominee back |
@@ -328,7 +328,7 @@ The list of requests is compared with the code in `apps/server/src/modules` by `
 | GET `/me/sale-reports` | Signed in | Those questions |
 | POST `/offers/{id}/authority` | Signed in | Send an ownership paper, or ask the owner for a yes |
 | GET `/offers/{id}/buyers` | Signed in | The people who wrote about this listing, those who visited first |
-| POST `/offers/{id}/capture/answer` | Anyone | The owner answers for the property with their account, when staff asked for new photos |
+| POST `/offers/{id}/capture/answer` | Signed in | The owner answers for the property with their account, when staff asked for new photos |
 | GET `/offers/{id}/capture` | Signed in | Whether photos made on the spot are needed, why, and what was sent last |
 | POST `/offers/{id}/capture` | Signed in | A new link for the camera page. The one before it ends |
 | POST `/offers/{id}/close` | Signed in, also restricted | Sold, let or withdrawn |
@@ -484,9 +484,9 @@ The list of requests is compared with the code in `apps/server/src/modules` by `
 | GET `/staff/accounts/{id}/payments` | Admin | Payments of a person, for a refund |
 | POST `/staff/accounts/find` | Reviewer, Support | Find one person by exact contact, with a recorded reason |
 | POST `/staff/approvals/{id}` | Reviewer | Approve or refuse what a colleague asked for, not about oneself or a property one sells |
-| POST `/staff/areas/{id}/join` | Staff | Joins a learned area to another place of the same town. Old links and saved searches still find it, and its reviews move along |
-| POST `/staff/areas/{id}/separate` | Staff | Takes a name out of an area it does not belong to |
-| GET `/staff/areas` | Staff | Learned areas with their other names and number of properties |
+| POST `/staff/areas/{id}/join` | Admin | Joins a learned area to another place of the same town. Old links and saved searches still find it, and its reviews move along |
+| POST `/staff/areas/{id}/separate` | Admin | Takes a name out of an area it does not belong to |
+| GET `/staff/areas` | Admin | Learned areas with their other names and number of properties |
 | GET `/staff/audit` | Admin | Search the record of decisions |
 | POST `/staff/authority/{id}/decision` | Reviewer | Pass or refuse a right to sell. A power of attorney needs its last day, a title may have one. `all` decides every listing the same paper was sent for. `approve` with the `mark` of the listing approves it too |
 | POST `/staff/authority/{id}/revoke` | Reviewer | Withdraw a passed one |
@@ -542,7 +542,7 @@ The list of requests is compared with the code in `apps/server/src/modules` by `
 | POST `/staff/reviews/{id}/action` | Reviewer | Hide or show a review or its reply |
 | POST `/staff/roles/remove` | Admin | Ask to take a staff role away |
 | POST `/staff/roles` | Admin | Ask to give a staff role |
-| GET `/staff/search-misses` | Staff | Searches that were not understood, the most frequent first |
+| GET `/staff/search-misses` | Admin | Searches that were not understood, the most frequent first |
 | POST `/staff/signals/{id}/decision` | Reviewer | Close a sign of unusual behaviour |
 | GET `/staff/signals/review` | Admin | How often signals were wrong in three months, and who is hit more often |
 | POST `/staff/signals/review` | Admin | Notes that the look was done |

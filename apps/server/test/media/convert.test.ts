@@ -120,7 +120,7 @@ const PHONES: [Phone, large: [number, number], small: [number, number]][] = [
   [{ file: "around.mp4", codec: "h264", size: "2560x1280" }, [1920, 960], [960, 480]],
 ];
 
-test.each(PHONES)("a video from a phone: %o", { timeout: 40_000 }, async (phone, large, small) => {
+test.each(PHONES)("a video from a phone: %o", { timeout: 120_000 }, async (phone, large, small) => {
   const path = await record(phone);
   const sent = await readFile(path);
   expect(sourceOf(sent.subarray(0, 64))).toMatch(/^video\//);

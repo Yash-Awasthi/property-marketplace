@@ -613,6 +613,12 @@ function squares(input: PropertyInput): string[] {
   return [...found];
 }
 
+/** A drawn boundary as maps read it: the first corner comes again as the last. */
+export const outline = (boundary: NonNullable<PropertyInput["boundary"]>) => ({
+  type: "Polygon",
+  coordinates: [[...boundary, boundary[0]]],
+});
+
 /** The facts of a seller as they stand in the shared record. */
 export const columnsOf = (input: PropertyInput, accountId: string) => ({
   typedAddress: input.typedAddress,
@@ -626,9 +632,7 @@ export const columnsOf = (input: PropertyInput, accountId: string) => ({
   ...(input.areaName && { areaName: input.areaName }),
   details: JSON.stringify({ ...input.details, area: input.area, identity: input.identity, addedBy: accountId }),
   boundary: input.boundary ? polygonText(input.boundary) : null,
-  boundaryGeojson: input.boundary
-    ? JSON.stringify({ type: "Polygon", coordinates: [[...input.boundary, input.boundary[0]]] })
-    : null,
+  boundaryGeojson: input.boundary ? JSON.stringify(outline(input.boundary)) : null,
   privateUnit: input.identity.unit ?? null,
 });
 

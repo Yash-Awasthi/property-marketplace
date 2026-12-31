@@ -213,7 +213,10 @@ export const buildingKey = (value: string) =>
 
 /** "Tower A", "Block-A" and "A" are one tower. */
 export const towerKey = (value: string) =>
-  numberKey(plain(value).replace(/\b(tower|block|wing|building|bldg)\b|टावर|टॉवर|ब्लॉक|विंग/gi, " "));
+  numberKey(plain(value).replace(/\b(tower|block|wing|building|bldg)\b|टावर|टॉवर|ब्लॉक|विंग/gi, " ")).replace(
+    /^\/+|\/+$/g,
+    "",
+  );
 
 /** "3rd floor" and "3" are one floor, and so are "ground" and "0". */
 export function floorKey(value: string): string {
