@@ -36,7 +36,8 @@ async function signIn(page: Page, phone: string, name?: string) {
   await page.getByLabel(/mobile/i).fill(phone);
   await page.getByRole("button", { name: "Send the code" }).click();
   const code = page.getByLabel("6-digit code");
-  await expect(code).toBeVisible();
+  // The tests ask for many codes from one address, so the browser may have to solve a small task first.
+  await expect(code).toBeVisible({ timeout: 40_000 });
   const { text } = await (await page.request.get(`/v1/dev/last-text?to=${phone}`)).json();
   await code.fill(/\b\d{6}\b/.exec(text)![0]);
   if (name) {
