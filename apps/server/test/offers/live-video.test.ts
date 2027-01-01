@@ -285,7 +285,7 @@ test("of two reviewers who act at once on one check only one is heard", async ()
         ).rows[0].n;
       await expect.poll(waiting, { timeout: 10_000 }).toBeGreaterThanOrEqual(requests.length);
       await holder.query("commit");
-      return (await Promise.all(replies)).map(({ status }) => status).sort();
+      return (await Promise.all(replies)).map(({ status }) => status).sort((a, b) => a - b);
     } finally {
       holder.release();
     }

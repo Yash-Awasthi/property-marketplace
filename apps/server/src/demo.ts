@@ -338,8 +338,18 @@ async function addSeats(client: pg.Client) {
        select $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, id, true from locality where official_code = $12
        on conflict do nothing`,
       [
-        ...[place.code, place.state, place.district, place.nameEn, place.nameHi, place.aliases, place.latitude],
-        ...[place.longitude, place.radiusKm, searchKeys([place.nameEn, place.nameHi]), place.kind, place.parent],
+        place.code,
+        place.state,
+        place.district,
+        place.nameEn,
+        place.nameHi,
+        place.aliases,
+        place.latitude,
+        place.longitude,
+        place.radiusKm,
+        searchKeys([place.nameEn, place.nameHi]),
+        place.kind,
+        place.parent,
       ],
     );
   }

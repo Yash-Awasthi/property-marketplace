@@ -172,7 +172,7 @@ test("two corrections at once keep one, and the other is told", async () => {
     ),
   );
   const [saved] = replies.filter(([, reply]) => (reply as { status: number }).status === 200);
-  expect(replies.map(([, reply]) => (reply as { status: number }).status).sort()).toEqual([200, 409]);
+  expect(replies.map(([, reply]) => (reply as { status: number }).status).sort((a, b) => a - b)).toEqual([200, 409]);
   expect((await pinOf(propertyId)).area).toBe(saved![0]);
 });
 

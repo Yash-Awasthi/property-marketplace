@@ -294,7 +294,7 @@ export async function searchOf(raw: Raw, lang: Language, get: Get, kept?: string
 
   const address = (change: Query) => {
     const next = new URLSearchParams({ ...chosen, ...change });
-    for (const [key, value] of [...next]) if (!value) next.delete(key);
+    for (const [key, value] of Array.from(next)) if (!value) next.delete(key);
     return `/${lang}/search?${next}`;
   };
   // What was written in words becomes filters in the address, each of which can then be changed or removed.
@@ -504,7 +504,12 @@ export async function searchOf(raw: Raw, lang: Language, get: Get, kept?: string
   const byDistance =
     centreOf && !chosen.near
       ? address({
-          ...{ locality: "", around: "", words: "", box: "", shape: "", at: "" },
+          locality: "",
+          around: "",
+          words: "",
+          box: "",
+          shape: "",
+          at: "",
           near: `${centreOf.longitude},${centreOf.latitude}`,
           within: "3",
           ...(byName ? { from: byName.id } : { from: centreOf.id, fromWords: chosen.words! }),
@@ -513,7 +518,10 @@ export async function searchOf(raw: Raw, lang: Language, get: Get, kept?: string
   const backToName =
     chosen.near && chosen.from
       ? address({
-          ...{ near: "", within: "", from: "", fromWords: "" },
+          near: "",
+          within: "",
+          from: "",
+          fromWords: "",
           locality: chosen.from,
           ...(chosen.fromWords && { words: chosen.fromWords }),
         })
@@ -537,7 +545,15 @@ export async function searchOf(raw: Raw, lang: Language, get: Get, kept?: string
     mentions: byName ? (lang === "hi" && byName.nameHi) || byName.nameEn : chosen.words,
     askNearMe: text("nearme") === "1",
     nearMe: address({
-      ...{ locality: "", around: "", near: "", within: "", from: "", fromWords: "", box: "", shape: "", at: "" },
+      locality: "",
+      around: "",
+      near: "",
+      within: "",
+      from: "",
+      fromWords: "",
+      box: "",
+      shape: "",
+      at: "",
       nearme: "1",
     }),
     address,

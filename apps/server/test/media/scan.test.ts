@@ -181,7 +181,7 @@ test("every number of a PLY is kept, whatever stands between them", async () => 
   expect(problem).toBeNull();
   const [x, y, z, ...size] = floats(out!);
   expect([x, y, z]).toEqual([1, -2, -3]);
-  [0.5, 0.25, 2].forEach((wanted, n) => void expect(size[n]).toBeCloseTo(wanted, 6));
+  for (const [n, wanted] of [0.5, 0.25, 2].entries()) expect(size[n]).toBeCloseTo(wanted, 6);
   const turned = [-2, 1, -4, 3].map((part) => Math.round((part / Math.sqrt(30)) * 128 + 128));
   expect(bytesOf(out!)).toEqual([199, 128, 56, 128, ...turned]);
 });
@@ -214,7 +214,7 @@ test("every number of an SPZ is kept", async () => {
   expect(problem).toBeNull();
   const [x, y, z, ...size] = floats(out!);
   expect([x, y, z]).toEqual([1.5, -2, 0.25]);
-  [1, Math.exp(-1), Math.exp(-2)].forEach((wanted, n) => void expect(size[n]).toBeCloseTo(wanted, 6));
+  for (const [n, wanted] of [1, Math.exp(-1), Math.exp(-2)].entries()) expect(size[n]).toBeCloseTo(wanted, 6);
   expect(bytesOf(out!)).toEqual([255, 151, 0, 255, 230, 205, 129, 129]);
 });
 

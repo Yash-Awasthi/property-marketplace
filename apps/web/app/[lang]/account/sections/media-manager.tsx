@@ -282,6 +282,7 @@ export function MediaManager({
       </button>
     );
     return (
+      // oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- its buttons move it without a mouse
       <li
         key={item.id}
         aria-label={title}

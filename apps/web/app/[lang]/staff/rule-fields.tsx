@@ -249,7 +249,7 @@ export function ruleLines(set: RuleSet, lang: Language): [string, string][] {
   };
   return (Object.keys(names) as (keyof typeof names)[]).map((key) => [
     names[key],
-    special[key] ?? String((draft as unknown as Record<string, unknown>)[key] ?? ""),
+    special[key] ?? String((draft as unknown as Record<string, string | number | boolean | null>)[key] ?? ""),
   ]);
 }
 

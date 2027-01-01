@@ -198,7 +198,7 @@ test("nothing is lost or doubled when the programs and the database are cut off"
     [chat.body.id],
   );
   expect(messages.length).toBeGreaterThan(100);
-  expect(messages.map((row) => row.id).sort()).toEqual([...sent].sort());
+  expect(messages.map((row): string => row.id).sort()).toEqual([...sent].sort());
   expect(messages.map((row) => Number(row.sequence))).toEqual(messages.map((_, index) => index + 1));
 
   const { rows: houses } = await owner.query(

@@ -71,10 +71,10 @@ async function draw({ data, number }: Ask): Promise<Buffer | null> {
   const { width, height } = page.getViewport({ scale: 1 });
   const viewport = page.getViewport({ scale: Math.min(1400 / width, 2000 / height, 3) });
   // The factory of pdfjs makes a canvas of @napi-rs/canvas, which it brings along.
-  type Canvas = NonNullable<Parameters<typeof page.render>[0]["canvas"]> & { toBuffer(type: string): Buffer };
+  type Canvas = { toBuffer(type: string): Buffer };
   const factory = pdf.canvasFactory as { create(width: number, height: number): { canvas: Canvas } };
   const { canvas } = factory.create(Math.ceil(viewport.width), Math.ceil(viewport.height));
-  await page.render({ canvas, viewport }).promise;
+  await page.render({ canvas: canvas as never, viewport }).promise;
   return canvas.toBuffer("image/png");
 }
 

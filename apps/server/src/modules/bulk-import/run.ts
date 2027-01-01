@@ -275,7 +275,10 @@ async function runOne(db: Db, run: Run, most: number): Promise<void> {
       .executeTakeFirstOrThrow(),
   );
   // Only who may add a listing by hand may have one added from a file.
-  if (stateOf(account) !== "active") return void (await stopped(db, run, "RESTRICTED", true));
+  if (stateOf(account) !== "active") {
+    await stopped(db, run, "RESTRICTED", true);
+    return;
+  }
   await stopped(db, run, null);
   for (let done = 0; done < most; done++) if (!(await nextRow(db, run))) break;
   await finish(db, run);

@@ -196,7 +196,6 @@ export function ShapeEditor({
   };
 
   return (
-    // biome-ignore lint/a11y/noStaticElementInteractions: each corner is a button with keys of its own
     <div
       ref={holder}
       className={styles.holder}

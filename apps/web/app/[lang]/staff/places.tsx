@@ -64,7 +64,8 @@ const fieldNames = (t: Pick): Record<string, string> => ({
   source: t("Source", "स्रोत"),
 });
 
-const written = (value: unknown) => (Array.isArray(value) ? value.join(", ") : String(value ?? ""));
+const written = (value: unknown) =>
+  Array.isArray(value) ? value.join(", ") : String((value as string | number | null | undefined) ?? "");
 
 export function PlaceImports({ lang, myId }: { lang: Language; myId: string }) {
   const t = pick(lang);

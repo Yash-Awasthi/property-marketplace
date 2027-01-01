@@ -81,7 +81,9 @@ test("only an owner asks for a call, at an hour when somebody calls, and one at 
 
   const owner = await t.signIn("Owner who wants a call");
   await owner.post("/offers", {
-    ...{ publicPlace: "1", intent: "sale", sellerRole: "owner" },
+    publicPlace: "1",
+    intent: "sale",
+    sellerRole: "owner",
     property: await make.home(),
   });
   expect((await owner.get("/me/care")).body.mayCall).toBe(true);
@@ -92,7 +94,9 @@ test("only an owner asks for a call, at an hour when somebody calls, and one at 
   expect(await code(at(9, 11))).toBe("time_soon");
   const first = await t.signIn("Other owner");
   await first.post("/offers", {
-    ...{ publicPlace: "1", intent: "sale", sellerRole: "owner" },
+    publicPlace: "1",
+    intent: "sale",
+    sellerRole: "owner",
     property: await make.home(),
   });
   const { number } = (await first.post("/me/care", call())).body;
@@ -103,7 +107,9 @@ test("only an owner asks for a call, at an hour when somebody calls, and one at 
 test("the number is seen only by the one who took the call, and each look is recorded", async () => {
   const owner = await t.signIn("Called owner");
   await owner.post("/offers", {
-    ...{ publicPlace: "1", intent: "sale", sellerRole: "owner" },
+    publicPlace: "1",
+    intent: "sale",
+    sellerRole: "owner",
     property: await make.home(),
   });
   const { number } = (await owner.post("/me/care", call())).body;

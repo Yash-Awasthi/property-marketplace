@@ -142,7 +142,9 @@ test("the letters that were typed are marked in what was found", async ({ page }
   await page.locator("#home-place").pressSequentially("Shank");
   await expect(page.locator(".suggest [role=option]").first()).toContainText(/shank/i);
   const marked = () =>
-    page.evaluate(() => [...(CSS.highlights.get("typed") ?? [])].map((range) => String(range).toLowerCase()));
+    page.evaluate(() =>
+      [...(CSS.highlights.get("typed") ?? [])].map((range) => (range as Range).toString().toLowerCase()),
+    );
   await expect.poll(marked).toContain("shank");
 });
 

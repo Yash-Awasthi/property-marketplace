@@ -28,7 +28,7 @@ async function live(who: Client | null, app = t.app, address?: string) {
     // Listening from the start, so the first event is not missed.
     {
       onInit: (made: WebSocket) => {
-        made.on("message", (raw) => events.push(JSON.parse(raw.toString())));
+        made.on("message", (raw) => events.push(JSON.parse((raw as Buffer).toString())));
         made.on("close", (reason) => {
           code = reason;
         });

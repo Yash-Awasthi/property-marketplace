@@ -8,7 +8,6 @@ export function Player({ lang, children, ...video }: ComponentProps<"video"> & {
   useEffect(() => void import("~/own/video"), []);
   return (
     <div className="own-video" data-still="">
-      {/* biome-ignore lint/a11y/useMediaCaption: people send these without a caption file */}
       <video playsInline {...video}>
         {children}
       </video>

@@ -78,6 +78,24 @@ test("a moved map stays where it is through a new order and a removed filter", a
   await expect(drawn(page)).toHaveAttribute("data-zoom", "13");
 });
 
+test("a map that nobody moved leaves the address alone, also in another size", async ({ page }) => {
+  // The address is written right before the places of the new view are asked for.
+  const asked = () => page.waitForRequest(/\/search\/map\?/);
+  let next = asked();
+  await page.goto("/en/search?intent=rent&view=map");
+  await next;
+  expect(value(page, "at")).toBeNull();
+
+  next = asked();
+  await page.getByRole("button", { name: "Large map" }).click();
+  await next;
+  expect(value(page, "view")).toBe("large");
+  expect(value(page, "at")).toBeNull();
+
+  await page.getByRole("button", { name: "Zoom in", exact: true }).click();
+  await expect(page).toHaveURL(/at=/);
+});
+
 test("a wrong value is named at its field and the rest stays", async ({ page }) => {
   await page.goto("/en/search?intent=sale&type=home&minPrice=cheap&bedrooms=many&box=1,2,3");
   await expect(page.getByLabel("Lowest price", { exact: true })).toHaveAttribute("aria-invalid", "true");

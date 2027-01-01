@@ -79,7 +79,9 @@ type Seller = { id: string; role: "owner" | "broker" | "builder" | "representati
 type Place = { id: string; latitude: number; longitude: number };
 
 /** What each kind of seller writes. Different words, as from different people. */
-function words(type: string, place: string, facts: Record<string, unknown>, rent: boolean): string {
+type Facts = Record<string, unknown> & { parking?: number; roadWidthFt?: number };
+
+function words(type: string, place: string, facts: Facts, rent: boolean): string {
   const opening: Record<string, string[]> = {
     home: [
       "Independent house on a quiet lane.",
@@ -253,9 +255,18 @@ class Market {
       `insert into property (type, state_code, locality_id, typed_address, pin_code, latitude, longitude, location_from, area_sqft, bedrooms, details, boundary, boundary_geojson, project_name)
        values ($1, 'CG', $2, $3, $4, $5, $6, 'map', $7, $8, $9, $10, $11, $12) returning id`,
       [
-        ...[p.type, localityId, p.address, p.pin, lat, lng, p.area, p.bedrooms ?? null],
-        ...[{ ...p.details, demonstration: true }, land ? polygonText(ring) : null],
-        ...[land ? { type: "Polygon", coordinates: [[...ring, ring[0]]] } : null, p.name ?? null],
+        p.type,
+        localityId,
+        p.address,
+        p.pin,
+        lat,
+        lng,
+        p.area,
+        p.bedrooms ?? null,
+        { ...p.details, demonstration: true },
+        land ? polygonText(ring) : null,
+        land ? { type: "Polygon", coordinates: [[...ring, ring[0]]] } : null,
+        p.name ?? null,
       ],
     );
     await this.client.query("insert into property_identity values ($1, 'municipal', $2)", [
@@ -286,15 +297,20 @@ class Market {
        values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, 'no', $13, now(), now() - make_interval(days => $14), now(),
          now(), 'demo', $15, case when $15::jsonb is not null then now() end, now() - make_interval(days => $14), $16, $17) returning id`,
       [
-        ...[place.id, seller.id, seller.role, o.rent ? "rent" : "sale", o.sold ? "closed" : "live", paise],
-        ...[o.rent ? (o.deposit ?? o.rupees * 2) * 100 : null, o.rent ? from(0, 4) * 500_00 : null, brokerage],
-        ...[
-          o.rent ? new Date(Date.now() + from(0, 40) * 86_400_000) : null,
-          o.rent ? 30 : null,
-          o.text,
-          this.rules,
-          days,
-        ],
+        place.id,
+        seller.id,
+        seller.role,
+        o.rent ? "rent" : "sale",
+        o.sold ? "closed" : "live",
+        paise,
+        o.rent ? (o.deposit ?? o.rupees * 2) * 100 : null,
+        o.rent ? from(0, 4) * 500_00 : null,
+        brokerage,
+        o.rent ? new Date(Date.now() + from(0, 40) * 86_400_000) : null,
+        o.rent ? 30 : null,
+        o.text,
+        this.rules,
+        days,
         o.rent || type === "project"
           ? null
           : { allAgree: "yes", ownerDied: "no", loan: often(0.2) ? "yes" : "no", courtCase: "no" },
@@ -414,37 +430,44 @@ class Market {
     const built = from(2004, 2025);
     const facts: Record<string, unknown> = {
       flat: {
-        ...{
-          bathrooms: Math.max(1, bedrooms! - from(0, 1)),
-          floor: from(0, floors),
-          totalFloors: floors,
-          builtYear: built,
-        },
-        ...{ furnishing: one(["none", "part", "part", "full"]), parking: from(0, 2), facing: one(FACING) },
-        ...{
-          water: one(["municipal", "both"]),
-          electricity: true,
-          identity: { building: block, tower: one(["A", "B", "C"]) },
-        },
+        bathrooms: Math.max(1, bedrooms! - from(0, 1)),
+        floor: from(0, floors),
+        totalFloors: floors,
+        builtYear: built,
+        furnishing: one(["none", "part", "part", "full"]),
+        parking: from(0, 2),
+        facing: one(FACING),
+        water: one(["municipal", "both"]),
+        electricity: true,
+        identity: { building: block, tower: one(["A", "B", "C"]) },
       },
       home: {
-        ...{ bathrooms: Math.max(1, bedrooms! - from(0, 1)), totalFloors: from(1, 3), builtYear: built },
-        ...{ furnishing: one(["none", "part", "full"]), parking: from(1, 2), facing: one(FACING) },
-        ...{ water: one(["municipal", "borewell", "both"]), electricity: true },
+        bathrooms: Math.max(1, bedrooms! - from(0, 1)),
+        totalFloors: from(1, 3),
+        builtYear: built,
+        furnishing: one(["none", "part", "full"]),
+        parking: from(1, 2),
+        facing: one(FACING),
+        water: one(["municipal", "borewell", "both"]),
+        electricity: true,
       },
       plot: {
-        ...{ landUse: "residential", diverted: true, roadWidthFt: one([20, 24, 30, 40, 60]), facing: one(FACING) },
-        ...{ water: one(["municipal", "borewell", "none"]), electricity: often(0.8) },
+        landUse: "residential",
+        diverted: true,
+        roadWidthFt: one([20, 24, 30, 40, 60]),
+        facing: one(FACING),
+        water: one(["municipal", "borewell", "none"]),
+        electricity: often(0.8),
         identity: { khasra: `${from(20, 900)}/${from(1, 9)}`, plot: String(number) },
       },
       commercial_unit: {
-        ...{
-          floor: from(0, 3),
-          totalFloors: from(3, 6),
-          areaKind: "carpet",
-          furnishing: one(["none", "part", "full"]),
-        },
-        ...{ builtYear: built, parking: from(0, 3), powerKw: from(3, 20) },
+        floor: from(0, 3),
+        totalFloors: from(3, 6),
+        areaKind: "carpet",
+        furnishing: one(["none", "part", "full"]),
+        builtYear: built,
+        parking: from(0, 3),
+        powerKw: from(3, 20),
       },
       building: {
         totalFloors: from(2, 5),
@@ -454,13 +477,11 @@ class Market {
         areaKind: "built_up",
       },
       farmland: {
-        ...{
-          landUse: "agricultural",
-          diverted: false,
-          water: "borewell",
-          electricity: true,
-          roadWidthFt: one([12, 20]),
-        },
+        landUse: "agricultural",
+        diverted: false,
+        water: "borewell",
+        electricity: true,
+        roadWidthFt: one([12, 20]),
         identity: { khasra: `${from(20, 900)}/${from(1, 9)}` },
       },
     }[type]!;
@@ -474,7 +495,12 @@ class Market {
       ? step((value * (type === "commercial_unit" ? 0.0052 : 0.0029)) | 0, 500)
       : step(value, value > 10_000_000 ? 500_000 : value > 3_000_000 ? 50_000 : 25_000);
     const at = await this.property({
-      ...{ type, place, pin, area, bedrooms, details: facts },
+      type,
+      place,
+      pin,
+      area,
+      bedrooms,
+      details: facts,
       address: `${address}, ${city === place ? "Chhattisgarh" : city}`,
     });
     const brokerOnly = often(0.25);
@@ -497,7 +523,11 @@ class Market {
     const units = from(40, 160);
     const ready = new Date(Date.now() + (100 - percent) * 12 * 86_400_000).toISOString().slice(0, 10);
     const at = await this.property({
-      ...{ type: "project", place, pin, area: from(60, 180) * 1000, name },
+      type: "project",
+      place,
+      pin,
+      area: from(60, 180) * 1000,
+      name,
       address: `${name}, ${one(ROADS)}`,
       details: { totalUnits: units, readyBy: ready, identity: { reraNumber: number } },
     });
@@ -518,8 +548,15 @@ class Market {
         `insert into project_unit_type (offer_id, name, bedrooms, carpet_sqft, built_up_sqft, price_paise, price_on, units_total, units_left, left_on, position)
          values ($1, $2, $3, $4, $5, $6, now(), $7, $8, now(), $9)`,
         [
-          ...[id, `${rooms} bedrooms`, rooms, 260 + rooms * 330, 330 + rooms * 420, price(rooms) * 100],
-          ...[total, from(2, total), position],
+          id,
+          `${rooms} bedrooms`,
+          rooms,
+          260 + rooms * 330,
+          330 + rooms * 420,
+          price(rooms) * 100,
+          total,
+          from(2, total),
+          position,
         ],
       );
     }
@@ -539,23 +576,30 @@ class Market {
   async hostel(owner: Seller, index: number) {
     const [place, city, pin, rate] = PLACES[[0, 1, 2, 6, 10, 14, 18, 19, 21, 21][index]!]!;
     const details = {
-      ...{
-        meals: one(["breakfast", "two", "three"]),
-        laundry: often(0.6),
-        cleaning: true,
-        internet: true,
-        parking: from(2, 8),
-      },
-      ...{ closesAt: one(["21:30", "22:00", "22:30"]), forWhom: (["women", "men", "everyone"] as const)[index % 3] },
-      ...{ furnishing: "full", totalFloors: from(2, 4), builtYear: from(2008, 2024) },
+      meals: one(["breakfast", "two", "three"]),
+      laundry: often(0.6),
+      cleaning: true,
+      internet: true,
+      parking: from(2, 8),
+      closesAt: one(["21:30", "22:00", "22:30"]),
+      forWhom: (["women", "men", "everyone"] as const)[index % 3],
+      furnishing: "full",
+      totalFloors: from(2, 4),
+      builtYear: from(2008, 2024),
     };
     const at = await this.property({
-      ...{ type: "pg", place, pin, area: from(18, 45) * 100, details },
+      type: "pg",
+      place,
+      pin,
+      area: from(18, 45) * 100,
+      details,
       address: `${one(BLOCKS)} Hostel, ${one(ROADS)}, ${place}, ${city === place ? "Chhattisgarh" : city}`,
     });
     const triple = step(rate + from(-300, 500), 100);
     const id = await this.offer(at, "pg", owner, {
-      ...{ rent: true, rupees: triple, deposit: triple },
+      rent: true,
+      rupees: triple,
+      deposit: triple,
       text: words("pg", place, details, true),
     });
     for (const [sharing, factor] of [
@@ -618,7 +662,12 @@ class Market {
       for (let index = 0; index < 3; index++) {
         const [place, city, pin, rate] = one(PLACES);
         const at = await this.property({
-          ...{ type: "flat", place, pin, area: 1050, bedrooms: 2, details: { bathrooms: 2 } },
+          type: "flat",
+          place,
+          pin,
+          area: 1050,
+          bedrooms: 2,
+          details: { bathrooms: 2 },
           address: `${one(BLOCKS)}, ${one(ROADS)}, ${place}, ${city}`,
         });
         const sold = {
@@ -655,8 +704,17 @@ class Market {
           `insert into locality_review (locality_id, author_id, water, power, noise, roads, safety, transport, body, lives, from_year, known_by, created_at)
            values ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'now', $10, 'own_word', now() - make_interval(days => $11))`,
           [
-            ...[place, buyers[(index + each * 9) % buyers.length]!.id, from(3, 5), from(3, 5), from(2, 5), from(2, 5)],
-            ...[from(3, 5), from(2, 5), said[(index + each) % said.length], from(2005, 2023), from(5, 200)],
+            place,
+            buyers[(index + each * 9) % buyers.length]!.id,
+            from(3, 5),
+            from(3, 5),
+            from(2, 5),
+            from(2, 5),
+            from(3, 5),
+            from(2, 5),
+            said[(index + each) % said.length],
+            from(2005, 2023),
+            from(5, 200),
           ],
         );
       for (const [type, share] of [

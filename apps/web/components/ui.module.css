@@ -1,3 +1,4 @@
+/* biome-ignore-all lint/complexity/noImportantStyles: a wait is shown also where motion is reduced */
 .page {
   width: 100%;
   max-width: calc(var(--width) + 2 * var(--gutter));
@@ -222,7 +223,7 @@
 
 .field > label,
 label.field,
-.group > legend {
+.group > :is(legend, .legend) {
   padding: 0;
   font-weight: 600;
 }

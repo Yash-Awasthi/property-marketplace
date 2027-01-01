@@ -314,7 +314,7 @@ test("merging moves every reference and separating puts each one back", { timeou
   expect(await count("match_decision where outcome = 'waiting' and $1 in (property_id, candidate_id)", [b])).toBe(0);
   const decided = await t.owner.query("select id, property_id, candidate_id, outcome from match_decision");
   const of = (id: string) => decided.rows.find((row) => row.id === id);
-  expect([of(toThird).property_id, of(toThird).candidate_id].sort()).toEqual([a, c].sort());
+  expect([of(toThird).property_id as string, of(toThird).candidate_id as string].sort()).toEqual([a, c].sort());
   expect(of(toFourth).outcome).toBe("different");
   expect(await count("saved_property where account_id = $1", [both.id])).toBe(1);
   expect(await count("comparison_item where account_id = $1", [both.id])).toBe(1);

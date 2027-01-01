@@ -18,7 +18,9 @@ test("a mobile number is found with any marks between its digits", async () => {
       fc.array(mark, { minLength: 9, maxLength: 9 }),
       fc.constantFrom("", "+91 ", "0", "91-"),
       (number, marks, code) => {
-        const text = [...number].map((digit, index) => digit + (marks[index] ?? "")).join("");
+        const text = Array.from(number)
+          .map((digit, index) => digit + (marks[index] ?? ""))
+          .join("");
         expect(hides(`Call me ${code}${text} today`), text).toBe(true);
       },
     ),
@@ -29,7 +31,9 @@ test("a mobile number is found with any marks between its digits", async () => {
 test("a mobile number is found in Hindi digits and with letters for zeros", async () => {
   await fc.assert(
     fc.property(mobile, (number) => {
-      const hindi = [...number].map((digit) => String.fromCharCode(0x966 + Number(digit))).join("");
+      const hindi = Array.from(number)
+        .map((digit) => String.fromCharCode(0x966 + Number(digit)))
+        .join("");
       expect(hides(`फ़ोन ${hindi}`)).toBe(true);
       expect(hides(`no ${number.replaceAll("0", "O")} ok`)).toBe(true);
     }),

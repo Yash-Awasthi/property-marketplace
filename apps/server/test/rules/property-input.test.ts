@@ -187,8 +187,8 @@ test.each<[string, (value: unknown) => object, unknown[], unknown[]]>([
   ],
   ["khasra", (khasra) => ({ identity: { khasra } }), ["1", "x".repeat(60)], [" ", "x".repeat(61)]],
 ])("%s has its limits", (_name, set, good, bad) => {
-  for (const value of good) expect(faults({ ...plot, ...set(value) }), `${value}`).toEqual([]);
-  for (const value of bad) expect(faults({ ...plot, ...set(value) }), `${value}`).not.toEqual([]);
+  for (const value of good) expect(faults({ ...plot, ...set(value) }), JSON.stringify(value)).toEqual([]);
+  for (const value of bad) expect(faults({ ...plot, ...set(value) }), JSON.stringify(value)).not.toEqual([]);
 });
 
 test("what nobody asked for is refused and not stored", () => {

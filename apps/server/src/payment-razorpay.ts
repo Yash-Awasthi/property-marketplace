@@ -149,7 +149,8 @@ export function razorpay({
     },
     notice: (raw, headers) => {
       const expected = createHmac("sha256", noticeSecret).update(raw).digest();
-      if (!same(expected, Buffer.from(String(headers["x-razorpay-signature"] ?? ""), "hex"))) return null;
+      if (!same(expected, Buffer.from(String((headers["x-razorpay-signature"] as string | undefined) ?? ""), "hex")))
+        return null;
       const body = JSON.parse(raw.toString("utf8"));
       const eventId = headers["x-razorpay-event-id"];
       const at = body.payload ?? {};

@@ -1,3 +1,4 @@
+/* biome-ignore-all lint/complexity/noImportantStyles: these beat the browser's own styles or the rule for less motion */
 /* Every control of the browser in our own look. The behaviour is in src/own and lib/press.ts. */
 
 :root {

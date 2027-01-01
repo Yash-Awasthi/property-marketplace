@@ -21,14 +21,14 @@ const filled = {
   STORE_PRIVATE_KEY_ID: "2",
   STORE_PRIVATE_SECRET: "b",
 };
-const complaints = (source: Record<string, string | undefined>) => {
+const complaints = (source: Record<string, string | undefined>): string[] => {
   try {
     readSettings(source);
   } catch (error) {
     return (error as Error).message
       .split("\n")
       .slice(1)
-      .map((line) => line.split(":")[0]);
+      .map((line) => line.split(":")[0]!);
   }
   return [];
 };

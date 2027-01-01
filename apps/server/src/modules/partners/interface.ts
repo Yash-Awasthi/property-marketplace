@@ -139,7 +139,7 @@ async function differences(trx: Trx, offerId: string, sent: z.infer<typeof listi
       ? value.toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" })
       : typeof value === "object"
         ? JSON.stringify(value)
-        : String(value);
+        : String(value as string | number | boolean | undefined);
   const differs = (given: object, held: Record<string, unknown>, prefix = "") =>
     Object.entries(given)
       .filter(([name, value]) => value !== undefined && name in held && plain(held[name] ?? null) !== plain(value))

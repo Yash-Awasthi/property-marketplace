@@ -189,8 +189,10 @@ export function openCalendar(field: HTMLInputElement) {
     }
     event.preventDefault();
     if (by) at = near(dayOf(stamp(at) + by * DAY));
-    else if (event.key.startsWith("Page")) return (jump(event.key === "PageUp" ? -1 : 1), stay());
-    else {
+    else if (event.key.startsWith("Page")) {
+      jump(event.key === "PageUp" ? -1 : 1);
+      return stay();
+    } else {
       const week = new Date(stamp(at)).getUTCDay();
       at = near(dayOf(stamp(at) + (event.key === "Home" ? -week : 6 - week) * DAY));
     }

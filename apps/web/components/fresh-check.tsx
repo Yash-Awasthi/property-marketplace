@@ -69,7 +69,6 @@ function FreshCheck({ lang, done }: { lang: Language; done: (confirmed: boolean)
                 <input
                   {...field}
                   className={ui.input}
-                  // biome-ignore lint/a11y/noAutofocus: the person has just asked for this code
                   autoFocus
                   inputMode="numeric"
                   autoComplete="one-time-code"

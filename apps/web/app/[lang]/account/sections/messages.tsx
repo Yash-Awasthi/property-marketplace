@@ -146,7 +146,7 @@ function ChatList({ lang, query, filtered, news }: { lang: Language; query: stri
           return (
             <li key={chat.id}>
               <span className={styles.sign} data-new={fresh || undefined} aria-hidden="true">
-                {[...name][0]}
+                {Array.from(name)[0]}
               </span>
               <div className={`${ui.row} ${ui.between}`}>
                 <a href={`/${lang}/account/messages/${chat.id}`}>

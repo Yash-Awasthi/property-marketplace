@@ -33,12 +33,12 @@ export interface Entry {
 }
 
 export interface Store {
-  put(key: string, data: Buffer | { path: string }): Promise<void>;
+  put: (key: string, data: Buffer | { path: string }) => Promise<void>;
   /** From byte `from` to byte `to`, both counted. */
   open(key: string, from?: number, to?: number): Promise<Readable>;
   size(key: string): Promise<number>;
   /** A file or a folder. Nothing happens if it is not there. */
-  move(from: string, to: string): Promise<void>;
+  move: (from: string, to: string) => Promise<void>;
   /** A file or a folder. While a backup runs it is only set aside. */
   remove(key: string): Promise<void>;
   list(prefix?: string): AsyncGenerator<Entry>;

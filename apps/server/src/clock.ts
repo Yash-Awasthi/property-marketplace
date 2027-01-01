@@ -165,7 +165,9 @@ export const TASKS: readonly Task[] = [
     name: "month-parts",
     every: 24 * HOUR,
     limit: 60,
-    run: async (db) => void (await sql`select make_month_parts()`.execute(db)),
+    run: async (db) => {
+      await sql`select make_month_parts()`.execute(db);
+    },
   },
   { name: "on-call", every: 60, limit: 60, run: (db) => warnOnCall(db) },
 ];

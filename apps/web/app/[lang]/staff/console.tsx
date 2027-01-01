@@ -463,10 +463,7 @@ function QueueRow({
         {row.picture && (
           <img src={row.picture} srcSet={advertPicture(row.picture).srcSet} sizes="320px" width={320} alt="" />
         )}
-        {row.video && (
-          // biome-ignore lint/a11y/useMediaCaption: a business sends no captions
-          <Player lang={lang} src={row.video.url} poster={row.video.poster} preload="none" width={320} />
-        )}
+        {row.video && <Player lang={lang} src={row.video.url} poster={row.video.poster} preload="none" width={320} />}
         {row.videoState === "checking" && (
           <p>
             {t(

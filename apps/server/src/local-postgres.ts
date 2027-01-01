@@ -10,7 +10,7 @@ import { seed } from "./seed.ts";
 export async function startLocal(databaseDir: string, port: number, persistent: boolean) {
   let said = "";
   const hear = (text: unknown) => {
-    said = `${said}${text}\n`.slice(-2000);
+    said = `${said}${String(text)}\n`.slice(-2000);
   };
   const server = new EmbeddedPostgres({
     databaseDir,

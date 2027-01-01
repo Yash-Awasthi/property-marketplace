@@ -95,14 +95,14 @@ if (form && apply.length) {
     const { elements } = form;
     for (const name of new Set([...elements].map((field) => (field as HTMLInputElement).name))) {
       if (!name || ["city", "cityWas", "q", "place", "view", "at", "saved", "sort"].includes(name)) continue;
-      const value = given.getAll(name).filter(Boolean).join(",");
+      const value = (given.getAll(name) as string[]).filter(Boolean).join(",");
       if (name === "minPrice" || name === "maxPrice") {
         const paise = value && parseMoney(value);
         if (paise === null) return;
         query.set(name, String(paise));
       } else query.set(name, name === "intent" && value === "buy" ? "sale" : value === "any" ? "" : value);
     }
-    for (const [name, value] of [...query]) if (!value) query.delete(name);
+    for (const [name, value] of Array.from(query)) if (!value) query.delete(name);
     const reply = await fetch(`/v1/search?${query}`, { signal: request.signal }).catch(() => null);
     if (!reply?.ok) return;
     const { total, more } = (await reply.json()) as { total: number; more: boolean };

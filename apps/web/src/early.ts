@@ -37,9 +37,9 @@ addEventListener("part-runs", () => {
 
 function write(field: Field, value: string) {
   // React compares with the last value it saw, and this way of writing passes it by.
-  const { set } = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(field), "value")!;
+  const own = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(field), "value")!;
   field.value = "";
-  set!.call(field, value);
+  own.set!.call(field, value);
   field.dispatchEvent(new Event(field instanceof HTMLSelectElement ? "change" : "input", { bubbles: true }));
 }
 
@@ -71,6 +71,36 @@ addEventListener(
     event.preventDefault();
     event.stopImmediatePropagation();
     keep(button, () => button.click());
+  },
+  true,
+);
+
+// start-part.ts waits for the release: a part that starts under a finger moves the page, and the press lands beside its target.
+for (const type of ["pointerdown", "pointerup", "pointercancel"])
+  addEventListener(type, () => root.toggleAttribute("data-pressed", type === "pointerdown"), true);
+
+/** What a finger came down on. React finishes a part at once when it is pressed, so that part can still move away. */
+let aim: { element: HTMLElement; x: number; y: number } | undefined;
+
+addEventListener(
+  "pointerdown",
+  ({ target, clientX: x, clientY: y, button }) => {
+    const element =
+      button === 0 &&
+      target instanceof Element &&
+      target.closest<HTMLElement>("a, button, input, label, select, textarea");
+    aim = element && isEarly(element) ? { element, x, y } : undefined;
+  },
+  true,
+);
+addEventListener(
+  "pointerup",
+  ({ clientX: x, clientY: y }) => {
+    if (!aim || Math.hypot(x - aim.x, y - aim.y) > 10) return;
+    const { element } = aim;
+    if (element.contains(document.elementFromPoint(x, y))) return;
+    element.focus({ preventScroll: true });
+    element.click();
   },
   true,
 );

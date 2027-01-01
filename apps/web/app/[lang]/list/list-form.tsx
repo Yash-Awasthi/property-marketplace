@@ -185,7 +185,7 @@ export function ListForm({ lang }: { lang: Language }) {
         location.assign(`/${lang}/account/offers/${made.id}`);
       } catch (problem) {
         if (problem instanceof ApiError && problem.code === "ALREADY_LISTED") {
-          location.assign(`/${lang}/account/offers/${problem.extra.offerId}`);
+          location.assign(`/${lang}/account/offers/${problem.extra.offerId as string}`);
         } else if (problem instanceof ApiError && problem.code === "POSSIBLE_MATCH") {
           setMatches({ same: false, items: problem.extra.candidates as Candidate[] });
         } else throw problem;
@@ -313,7 +313,12 @@ export function ListForm({ lang }: { lang: Language }) {
               options={typeChoices(lang)}
               onChange={(type) =>
                 change({
-                  ...{ type, details: {}, identity: {}, boundary: [], projectName: "", bedrooms: "" },
+                  type,
+                  details: {},
+                  identity: {},
+                  boundary: [],
+                  projectName: "",
+                  bedrooms: "",
                   ...(type === "pg" && {
                     intent: "rent",
                     role: ["owner", "representative"].includes(form.role ?? "") ? form.role : null,
@@ -357,7 +362,10 @@ export function ListForm({ lang }: { lang: Language }) {
               value={form.place}
               onChange={(place) =>
                 change({
-                  ...{ place, at: null, placed: false, boundary: [] },
+                  place,
+                  at: null,
+                  placed: false,
+                  boundary: [],
                   // A colony of the place before is not in this one.
                   ...(place?.id !== form.place?.id && { areaName: "" }),
                 })

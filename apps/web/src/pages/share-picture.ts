@@ -138,12 +138,12 @@ export const GET: APIRoute = async (visit) => {
   const place = query.get("place");
   const type = query.get("type") ?? "";
   const intent = query.get("intent") === "rent" ? "rent" : "sale";
-  const words = (lang: Language): Promise<Words | null> | Words => {
+  const words = async (lang: Language): Promise<Words | null> => {
     if (property !== null)
-      return idAtEnd(property) === property ? ofProperty(property, lang, reader(visit, lang)) : Promise.resolve(null);
+      return idAtEnd(property) === property ? ofProperty(property, lang, reader(visit, lang)) : null;
     if (place !== null) {
       const known = idAtEnd(place) === place && Object.hasOwn(PLACE_KINDS, type);
-      return known ? ofPlace(place, type as Kind, intent, lang, reader(visit, lang)) : Promise.resolve(null);
+      return known ? ofPlace(place, type as Kind, intent, lang, reader(visit, lang)) : null;
     }
     return { heading: COPY[lang].title };
   };

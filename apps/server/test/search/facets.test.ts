@@ -49,7 +49,7 @@ afterAll(async () => {
 
 type Counts = Record<string, Record<string, number>>;
 const get = async (path: string, filters: Record<string, string>) =>
-  (await t.client().get(`${path}?${new URLSearchParams(filters)}`)).body;
+  (await t.client().get(`${path}?${new URLSearchParams(filters).toString()}`)).body;
 const counts = async (filters: Record<string, string>) => (await get("/search/facets", filters)).counts as Counts;
 
 const SEARCHES: Record<string, string>[] = [
@@ -121,7 +121,7 @@ test("choices that do not exist are refused with a reason", async () => {
     string,
     string
   >[]) {
-    expect((await t.client().get(`/search?${new URLSearchParams(filters)}`)).status).toBe(400);
+    expect((await t.client().get(`/search?${new URLSearchParams(filters).toString()}`)).status).toBe(400);
   }
 });
 

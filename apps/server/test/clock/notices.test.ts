@@ -45,7 +45,7 @@ async function put(
   );
   return rows[0].id as string;
 }
-const resultsOf = async (accountId: string) =>
+const resultsOf = async (accountId: string): Promise<string[]> =>
   (
     await t.owner.query(
       "select result from notification where account_id = $1 and channel <> 'site' order by created_at, id",

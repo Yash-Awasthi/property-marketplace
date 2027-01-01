@@ -29,6 +29,7 @@ async function opened(page: Page, path: string, shown: boolean): Promise<string[
   const { marked, hit, says } = await page.evaluate(() => ({
     marked: document.querySelectorAll("[data-hostile]").length,
     hit: (window as { hit?: number }).hit ?? 0,
+    // biome-ignore lint/performance/useDomNodeTextContent: only what a reader sees counts, not the text of scripts
     says: document.body.innerText.includes("<b data-hostile>"),
   }));
   return [

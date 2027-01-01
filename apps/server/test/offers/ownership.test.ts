@@ -130,8 +130,12 @@ test("small plots side by side wait for a look at a layout without RERA", { time
          details, created_at)
        values ('plot', 'CG', $1, 'Beside it, Kachna, Raipur', '492001', $2, $3, 'map', $4, $5, now() - make_interval(days => $6)) returning id`,
       [
-        ...[centre.localityId, centre.latitude + near.at[0], centre.longitude + near.at[1], near.sqft ?? 1500],
-        ...[{ identity: { khasra: near.khasra } }, near.days ?? 0],
+        centre.localityId,
+        centre.latitude + near.at[0],
+        centre.longitude + near.at[1],
+        near.sqft ?? 1500,
+        { identity: { khasra: near.khasra } },
+        near.days ?? 0,
       ],
     );
     await sql(

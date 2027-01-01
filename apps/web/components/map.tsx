@@ -64,7 +64,7 @@ interface Props {
   onShape?: (ring: Spot[]) => void;
   /** The shape can be changed by hand. Called with each finished change. */
   onEdit?: (ring: Spot[]) => void;
-  onView?: (box: [number, number, number, number], zoom: number) => void;
+  onView?: (box: [number, number, number, number], zoom: number, center: Spot) => void;
   className?: string;
   /** For a map that also has a large form. The words around a small one are left out. */
   large?: boolean;
@@ -124,7 +124,7 @@ export function PlaceMap(props: Props) {
       const view = made!.view();
       setLevel(view.zoom);
       const round = (value: number) => Math.round(value * 1e5) / 1e5;
-      latest.current.onView?.(view.bounds.map(round) as [number, number, number, number], view.zoom);
+      latest.current.onView?.(view.bounds.map(round) as [number, number, number, number], view.zoom, view.center);
     };
     // Counted for the budget of a paid map. If the count does not answer, the map opens.
     const counted =

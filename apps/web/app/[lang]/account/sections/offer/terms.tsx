@@ -1,6 +1,6 @@
 "use client";
 
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useId, useState } from "react";
 import { Choices, Field, Problem } from "@/components/forms";
 import ui from "@/components/ui.module.css";
 import { useAction, useKept } from "@/components/use";
@@ -57,6 +57,7 @@ export function Terms({
   const form = withEdits(stored, edits);
   const [saved, setSaved] = useState(false);
   const { busy, error, run } = useAction();
+  const asked = useId();
   const set = (key: keyof typeof form, value: string) => {
     setSaved(false);
     setEdits((old) => ({ ...old, [key]: { from: stored[key], to: value } }));
@@ -265,8 +266,11 @@ export function Terms({
           onChange={(value) => set("tribalLand", value)}
         />
         {asks && (
-          <fieldset className={ui.group}>
-            <legend>{labels.ownership}</legend>
+          // biome-ignore lint/a11y/useSemanticElements: Chrome keeps nothing in place inside a fieldset, so its message would move the questions
+          <div role="group" aria-labelledby={asked} className={ui.group}>
+            <p id={asked} className={ui.legend}>
+              {labels.ownership}
+            </p>
             <p className={ui.help}>
               {t(
                 "Buyers see these answers with their date, as your own words. A dispute or an answer you do not know is no refusal: our staff look at it first.",
@@ -305,7 +309,7 @@ export function Terms({
             {(faults.ownership ?? error?.fields.ownership) && (
               <p className={ui.fault}>{faults.ownership ?? error?.fields.ownership}</p>
             )}
-          </fieldset>
+          </div>
         )}
         <Problem error={error} lang={lang} />
         {offer.waitingDescription && (

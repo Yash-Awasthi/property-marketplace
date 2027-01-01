@@ -193,7 +193,6 @@ function CaptureFiles({ lang, capture }: { lang: Language; capture: NonNullable<
           return (
             <figure key={file.id}>
               {file.kind === "video" ? (
-                // biome-ignore lint/a11y/useMediaCaption: evidence for staff, nothing was written down
                 <Player lang={lang} src={url} width={240} preload="none" />
               ) : (
                 <a href={url} target="_blank" rel="noreferrer">
