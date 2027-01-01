@@ -1,6 +1,7 @@
 import { gzipSync } from "node:zlib";
-import { expect, type Request, test } from "@playwright/test";
+import { expect, type Page, type Request, test } from "@playwright/test";
 import { axe } from "./inspect";
+import { noWorker } from "./people";
 
 /** Photos have their own limit. A wide window shows more of them at once. Everything else keeps the one it had before. */
 const IMAGES = { phone: 150_000, desktop: 230_000 };
@@ -87,25 +88,52 @@ test.describe("speed", () => {
   });
 });
 
-test("the first screen of a phone stands still while the rest of it is being read", async ({ page }) => {
-  await page.setViewportSize({ width: 412, height: 839 });
-  const title = () => page.locator("#first").evaluate((first) => first.getBoundingClientRect().y);
-  // A slow phone shows what it has read so far, here up to the first choice of the search.
+/** A slow device shows what it has read so far. This is the page read up to a place in it. */
+async function readUpTo(page: Page, place: string) {
   await page.route(
     "**/en",
     async (route) => {
       const response = await route.fetch();
       const body = await response.text();
-      await route.fulfill({ response, body: body.slice(0, body.indexOf("</legend>")) });
+      await route.fulfill({ response, body: body.slice(0, body.indexOf(place, body.indexOf('id="first"'))) });
     },
     { times: 1 },
   );
   await page.goto("/en");
+}
+
+test("the first screen of a phone stands still while the rest of it is being read", async ({ page }) => {
+  await page.setViewportSize({ width: 412, height: 839 });
+  const title = () => page.locator("#first").evaluate((first) => first.getBoundingClientRect().y);
+  await readUpTo(page, "</legend>");
   await expect(page.getByRole("button", { name: "Search", exact: true })).toHaveCount(0);
   const early = await title();
   await page.goto("/en");
   await expect(page.getByRole("button", { name: "Search", exact: true })).toBeVisible();
   expect(Math.abs((await title()) - early)).toBeLessThan(2);
+});
+
+test.describe("on a wide screen", () => {
+  // The worker would fetch the whole page past the cut.
+  test.use(noWorker);
+  for (const [width, height] of [
+    [641, 900],
+    [820, 1180],
+    [1366, 768],
+  ] as const) {
+    test(`the words of the first screen come with the whole search, ${width} wide`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      for (const place of ["</h1>", "</legend>", "</form>"]) {
+        await readUpTo(page, place);
+        await expect(page.locator("#first")).toBeAttached();
+        await expect(page.locator("#first")).toBeHidden();
+        await expect(page.getByRole("banner")).toBeVisible();
+      }
+      await page.goto("/en");
+      await expect(page.locator("#first")).toBeVisible();
+      await expect(page.getByRole("button", { name: "Search", exact: true })).toBeVisible();
+    });
+  }
 });
 
 test("raises the plot that is pointed at or tapped", async ({ page, isMobile }) => {

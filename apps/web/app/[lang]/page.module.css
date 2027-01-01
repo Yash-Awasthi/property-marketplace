@@ -565,6 +565,13 @@
   }
 }
 
+/* The words stand at the bottom here, so what is read after them would push them up. They wait until all of it is there. */
+@media (min-width: 641px) {
+  .hero:not(:has(~ main)) .intro {
+    visibility: hidden;
+  }
+}
+
 @media (max-width: 960px) {
   .grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));

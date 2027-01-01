@@ -71,7 +71,10 @@ test("what is switched off, and what is chosen already, changes nothing", async 
     select(FRUIT.slice(0, 5), (name) => (name === "Banana" ? "disabled" : "")),
   );
   await field.click();
-  await list.getByRole("option", { name: "Banana" }).click({ force: true });
+  const banana = list.getByRole("option", { name: "Banana" });
+  // A forced press does not wait until the list has its place, and would land beside it.
+  await banana.hover();
+  await banana.click({ force: true });
   await expect(list).toBeVisible();
   await list.getByRole("option", { name: "Apple" }).click();
   await expect(list).toHaveCount(0);
