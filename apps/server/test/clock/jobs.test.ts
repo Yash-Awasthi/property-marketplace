@@ -403,8 +403,8 @@ test("unusual behaviour is shown to a reviewer once, and changes nothing by itse
   expect(odd).toHaveLength(1);
   expect((await seller.get(`/offers/${offerId}`)).body.status).toBe("live");
   const seen = { reason: "Family sale, price confirmed" };
-  expect((await reviewer!.post(`/staff/signals/${odd[0]!.id}/decision`, seen)).status).toBe(200);
-  expect((await reviewer!.post(`/staff/signals/${odd[0]!.id}/decision`, seen)).body.code).toBe("WRONG_STEP");
+  expect((await reviewer!.post(`/staff/signals/${odd[0]!.id as string}/decision`, seen)).status).toBe(200);
+  expect((await reviewer!.post(`/staff/signals/${odd[0]!.id as string}/decision`, seen)).body.code).toBe("WRONG_STEP");
 });
 
 test("known signals do not fill the limit, so a new one is still found", async () => {

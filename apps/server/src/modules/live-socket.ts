@@ -355,7 +355,7 @@ export async function liveSocket(app: FastifyInstance) {
     let waiting = Promise.resolve();
     socket.on("message", (raw) => {
       connection.alive = true;
-      const text = raw.toString();
+      const text = (raw as Buffer).toString();
       noteRead(connection, text);
       waiting = waiting.then(() => handle(text));
     });

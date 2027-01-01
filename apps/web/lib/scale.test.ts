@@ -69,5 +69,5 @@ test("places on the screen in the lengths that a style takes", () => {
   expect(scale()).toBe(2);
   expect(inner()).toEqual({ width: 500, height: 300 });
   const element = { getBoundingClientRect: () => ({ left: 10, top: 20, width: 30, height: 40 }) };
-  expect({ ...boxOf(element as unknown as Element) }).toEqual({ left: 5, top: 10, width: 15, height: 20 });
+  expect(boxOf(element as unknown as Element)).toEqual({ left: 5, top: 10, width: 15, height: 20 });
 });

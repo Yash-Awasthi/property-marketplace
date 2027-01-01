@@ -117,7 +117,7 @@ const exists = (path: string) =>
 
 /** Finished backups only, oldest first. */
 export async function listBackups(dir: string): Promise<string[]> {
-  const names = (await readdir(join(dir, "runs")).catch(() => [])).sort();
+  const names = (await readdir(join(dir, "runs")).catch((): string[] => [])).sort();
   const done = await Promise.all(names.map((name) => exists(join(dir, "runs", name, "manifest"))));
   return names.filter((_, index) => done[index]);
 }

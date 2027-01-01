@@ -108,7 +108,7 @@ test("a ban is appealed, heard by somebody new and lifted by two people", async 
     "select action from audit_event where subject_id = any($1) and action in ('account.suspend', 'offer.remove')",
     [[seller.id, offerId]],
   );
-  expect(recorded.map((row) => row.action).sort()).toEqual(["account.suspend", "offer.remove"]);
+  expect(recorded.map((row): string => row.action).sort()).toEqual(["account.suspend", "offer.remove"]);
 
   const back = await t.signIn("Banned seller", seller.phone);
   const account = await back.post("/me/appeal", { reason: "These papers are my own" });
@@ -558,7 +558,7 @@ test("of two reviewers who answer an appeal at once, one decides it", async () =
     await act(one, person.id, "restrict");
     const { number } = (await person.post("/me/appeal", { reason: "These papers are my own" })).body;
     const replies = await Promise.all([decide(two, number, "kept"), decide(third, number, "changed")]);
-    expect(replies.map((reply) => reply.status).sort()).toEqual([200, 409]);
+    expect(replies.map((reply) => reply.status).sort((a, b) => a - b)).toEqual([200, 409]);
   }
 });
 

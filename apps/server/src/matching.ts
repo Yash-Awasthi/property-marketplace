@@ -274,7 +274,7 @@ export function compareKeys(a: string, b: string): "same" | "different" | "unkno
 function mayBeOneNumber(a: string, b: string): boolean {
   const digits = (text: string) => text.replace(/\D/g, "");
   if (digits(a) !== digits(b)) return false;
-  const [few, many] = [a, b].map((text) => [...text.replace(/\d/g, "")]).sort((x, y) => x.length - y.length);
+  const [few, many] = [a, b].map((text) => Array.from(text.replace(/\d/g, ""))).sort((x, y) => x.length - y.length);
   return few!.every((letter) => {
     const at = many!.indexOf(letter);
     if (at >= 0) many!.splice(at, 1);

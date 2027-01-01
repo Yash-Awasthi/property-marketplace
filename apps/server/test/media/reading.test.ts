@@ -228,7 +228,9 @@ test("an unknown track is blanked together with its data, and the video is kept"
 });
 
 /** A made-up number that only has the right check digit. */
-const number = [..."0123456789"].map((last) => `23412341234${last}`).find(verhoeff)!;
+const number = Array.from("0123456789")
+  .map((last) => `23412341234${last}`)
+  .find(verhoeff)!;
 const spaced = number.replace(/(\d{4})(?=\d)/g, "$1 ");
 const masked = `XXXX XXXX ${number.slice(8)}`;
 

@@ -515,6 +515,6 @@ export const factValue = label({
 /** The value of one fact of a property in words, with its unit. */
 export function factText(lang: Language, key: string, value: unknown): string {
   if (key === "readyBy") return day(String(value), lang);
-  if (key === "roadWidthFt") return `${value} ${lang === "hi" ? "फुट" : "ft"}`;
+  if (key === "roadWidthFt") return `${String(value)} ${lang === "hi" ? "फुट" : "ft"}`;
   return factValue(lang, String(value));
 }

@@ -603,6 +603,11 @@
     min-height: min(92svh, 760px);
   }
 
+  /* A slow phone paints this while it still reads the search, which would push up what stands at the bottom. */
+  .intro {
+    justify-content: flex-start;
+  }
+
   .photo {
     object-position: 70% 50%;
   }

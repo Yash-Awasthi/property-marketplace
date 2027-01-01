@@ -1,3 +1,4 @@
+/* biome-ignore-all lint/complexity/noImportantStyles: less motion is for every element, and what is hidden stays hidden */
 @font-face {
   font-family: "Site Sans";
   src: url("/fonts/schibsted-latin-1.woff2") format("woff2");
@@ -34,6 +35,27 @@
   size-adjust: 101.1%;
   ascent-override: 97%;
   descent-override: 26%;
+  line-gap-override: 0%;
+}
+
+/* The same for a Linux computer that has neither. Its usual font is much wider. */
+@font-face {
+  font-family: "Site Wait Wide";
+  src: local("DejaVu Sans");
+  font-weight: 400 599;
+  size-adjust: 91.5%;
+  ascent-override: 107%;
+  descent-override: 28%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: "Site Wait Wide";
+  src: local("DejaVu Sans Bold");
+  font-weight: 600 900;
+  size-adjust: 85%;
+  ascent-override: 115%;
+  descent-override: 31%;
   line-gap-override: 0%;
 }
 
@@ -320,7 +342,7 @@ body {
   margin: 0;
   background: var(--paper);
   color: var(--ink);
-  font-family: "Site Sans", "Site Wait", system-ui, sans-serif;
+  font-family: "Site Sans", "Site Wait", "Site Wait Wide", system-ui, sans-serif;
   font-size: 1.0625rem;
   font-weight: 420;
   font-variant-numeric: slashed-zero;

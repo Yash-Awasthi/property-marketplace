@@ -101,7 +101,11 @@ export default defineConfig({
   session: false,
   // Only the hashes of Astro's own scripts and styles are used: src/middleware.ts puts them in the page policy.
   security: { csp: true },
+  // No page is written in Markdown, and its colours for code would need inline styles.
+  markdown: { syntaxHighlight: false },
   vite: {
+    // The viewer of 3D models is one file of 1,024 kB, loaded only by who opens a model. page-size.spec.ts holds the pages.
+    build: { chunkSizeWarningLimit: 1100 },
     plugins: [offlineMapFiles, partsList],
     server: { proxy: { "/v1": { target: env.API_URL ?? "http://127.0.0.1:4320", ws: true } } },
     define,

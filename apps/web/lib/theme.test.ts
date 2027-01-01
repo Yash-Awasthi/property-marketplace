@@ -1,3 +1,4 @@
+import { compileFunction } from "node:vm";
 import { afterEach, expect, test, vi } from "vitest";
 import { chooseTheme, chosenTheme, isBlack, THEME_SCRIPT } from "./theme";
 
@@ -26,7 +27,7 @@ function browser(kept: string | null | undefined, dark = false) {
   vi.stubGlobal("matchMedia", () => screen);
   vi.stubGlobal("addEventListener", (name: string, act: () => void) => listeners.set(name, act));
   vi.stubGlobal("dispatchEvent", (event: Event) => listeners.get(event.type)?.());
-  new Function(THEME_SCRIPT)();
+  compileFunction(THEME_SCRIPT)();
   return { page, colour, screen, store, turn: () => listeners.get("screen")!() };
 }
 

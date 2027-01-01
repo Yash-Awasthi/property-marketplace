@@ -37,9 +37,9 @@ export class ApiError extends Error {
   readonly extra: Record<string, unknown>;
 
   constructor(status: number, body: Record<string, unknown>) {
-    super(String(body.message ?? ""));
+    super(typeof body.message === "string" ? body.message : "");
     this.status = status;
-    this.code = String(body.code ?? "OFFLINE");
+    this.code = typeof body.code === "string" ? body.code : "OFFLINE";
     this.fields = fieldsOf(body);
     this.extra = body;
   }

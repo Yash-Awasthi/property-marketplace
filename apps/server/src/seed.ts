@@ -156,8 +156,19 @@ const HINDI_DISTRICTS: Record<string, string> = {
 
 /** Towns of their own. Every other place of the Raipur list, but for the villages, lies in Raipur city. */
 const CITIES = new Set([
-  ...["Nava Raipur", "Abhanpur", "Arang", "Durg", "Bhilai", "Bilaspur", "Korba", "Raigarh", "Rajnandgaon"],
-  ...["Dhamtari", "Mahasamund", "Jagdalpur", "Ambikapur"],
+  "Nava Raipur",
+  "Abhanpur",
+  "Arang",
+  "Durg",
+  "Bhilai",
+  "Bilaspur",
+  "Korba",
+  "Raigarh",
+  "Rajnandgaon",
+  "Dhamtari",
+  "Mahasamund",
+  "Jagdalpur",
+  "Ambikapur",
 ]);
 const VILLAGES = new Set(["Mandir Hasaud", "Mana"]);
 

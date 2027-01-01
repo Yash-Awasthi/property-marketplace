@@ -31,9 +31,7 @@ interface Row {
 const HEADER =
   "code,old_code,kind,state,district,tehsil,name_en,name_hi,aliases,latitude,longitude,radius_km,pin_codes,parent";
 const line = ({ code, old = "", kind = "locality", state = "OD", name, at = [20.3, 85.8], ...row }: Row) =>
-  [
-    ...[code, old, kind, state, "Khordha", "", name, row.hi, row.aliases, ...at, row.radius, row.pins, row.parent],
-  ].join();
+  [code, old, kind, state, "Khordha", "", name, row.hi, row.aliases, ...at, row.radius, row.pins, row.parent].join();
 const propose = (kind: string, file: string, who = admin) =>
   who.post("/staff/place-imports", { kind, fileName: "places.csv", file, reason: why });
 const send = (...rows: Row[]) => propose("locality", [HEADER, ...rows.map(line)].join("\n"));
@@ -203,7 +201,7 @@ test("two administrators who approve at once add a file once", async () => {
   await t.makeStaff(third.id, "admin");
   const sent = await send({ code: "race-1", name: "Racepur" });
   const replies = await Promise.all([second, third, second].map((who) => answer(sent.body.id, "approved", who)));
-  expect(replies.map((reply) => reply.status).sort()).toEqual([200, 409, 409]);
+  expect(replies.map((reply) => reply.status).sort((a, b) => a - b)).toEqual([200, 409, 409]);
   expect(await rows("select count(*)::int as n from locality where official_code = 'race-1'")).toEqual([{ n: 1 }]);
 });
 

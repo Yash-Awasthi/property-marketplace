@@ -204,7 +204,7 @@ export const numberKey = (value: string) =>
   plain(value)
     .toUpperCase()
     .replace(/[\\\-–—]/g, "/")
-    .replace(/[^A-Z0-9/\u0900-\u097F]/g, "")
+    .replace(/[^\u0900-\u097FA-Z0-9/]/g, "")
     .replace(/(^|\/)0+(?=\d)/g, "$1");
 
 /** Building names keep their numbers and lose words that people add or leave out. */

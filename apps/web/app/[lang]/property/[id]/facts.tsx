@@ -94,13 +94,13 @@ export function Facts({ property, lang }: { property: PageData; lang: Language }
   const bedrooms = bedroomsOf(property, lang);
   const notGiven = t("Not given", "नहीं बताया");
   const { demonstration: _demonstration, area: _area, ...details } = property.details;
-  const { landUse, roadWidthFt, ...rest } = details;
+  const { landUse, roadWidthFt, ...rest } = details as typeof details & { landUse?: string; roadWidthFt?: number };
   const business = isBusiness(property.type);
   const missing = business ? BUSINESS_FACTS.filter((key) => details[key] === undefined) : [];
   // Land always shows these three in this order, so that a gap is seen.
   const ofLand: [string, string][] = land
     ? [
-        [factName(lang, "landUse"), landUse ? factValue(lang, String(landUse)) : notGiven],
+        [factName(lang, "landUse"), landUse ? factValue(lang, landUse) : notGiven],
         [
           t("Road access", "सड़क से पहुँच"),
           roadWidthFt ? t(`${roadWidthFt} ft road`, `${roadWidthFt} फुट की सड़क`) : notGiven,

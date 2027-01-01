@@ -25,7 +25,7 @@ export function CorrectionRow({ lang, row, done }: { lang: Language; row: Row; d
       ? none
       : typeof value === "object"
         ? JSON.stringify(value)
-        : factValue(lang, String(value));
+        : factValue(lang, String(value as string | number | boolean));
   return (
     <>
       <h2>{row.typedAddress}</h2>
@@ -36,7 +36,7 @@ export function CorrectionRow({ lang, row, done }: { lang: Language; row: Row; d
           ...Object.entries(proposed).map(([key, value]): [string, ReactNode] => [
             propertyPart(lang, key),
             <Fragment key={key}>
-              {String(row[key] ?? none)} → {typeof value === "object" ? JSON.stringify(value) : String(value)}
+              {String(row[key] ?? none)} → {typeof value === "string" ? value : JSON.stringify(value)}
             </Fragment>,
           ]),
           ...Object.entries(details ?? {}).map(([key, value]): [string, ReactNode] => [

@@ -137,7 +137,7 @@ test("reports and looked-up land records end after a year, but not while an appe
   );
   await deleteOldData(make.worker);
   const reports = await t.owner.query("select id from complaint where id = any($1)", [[old, recent, appealed]]);
-  expect(reports.rows.map((row) => row.id).sort()).toEqual([recent, appealed].sort());
+  expect(reports.rows.map((row): string => row.id).sort()).toEqual([recent, appealed].sort());
   const records = await t.owner.query("select id from land_record where id = any($1)", [rows.map((row) => row.id)]);
   expect(records.rowCount).toBe(1);
 });
@@ -146,7 +146,7 @@ test("every table has a period or a reason to stay", async () => {
   const { rows } = await t.owner.query(
     "select table_name as name from information_schema.tables where table_schema = 'public' and table_type = 'BASE TABLE'",
   );
-  expect(Object.keys(RULES).map(tableName).sort()).toEqual(rows.map((row) => row.name).sort());
+  expect(Object.keys(RULES).map(tableName).sort()).toEqual(rows.map((row): string => row.name).sort());
 });
 
 /** Stops the deleting for one person, as an order does. */
@@ -233,7 +233,7 @@ test("a held chat message goes after ninety days, but not while an order or an o
   ]);
   await deleteOldData(make.worker);
   const left = await t.owner.query("select id from held_message where id = any($1)", [[...keys.values()]]);
-  expect(left.rows.map((row) => row.id).sort()).toEqual([keys.get(ordered.id), keys.get(reported.id)].sort());
+  expect(left.rows.map((row): string => row.id).sort()).toEqual([keys.get(ordered.id)!, keys.get(reported.id)!].sort());
 });
 
 test("clearing one month of the security log leaves the rows of other months and of held accounts", async () => {

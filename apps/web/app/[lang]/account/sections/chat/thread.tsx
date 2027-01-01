@@ -67,14 +67,12 @@ export function Thread({
                 {message.details.documentId && <SharedFile lang={lang} id={message.details.documentId} />}
                 <small className={styles.meta}>
                   {!mine && !message.warning && message.kind !== "system" && (
-                    <>
-                      <a href={`/${lang}/report?type=message&id=${message.id}`} title={t("Report", "शिकायत करें")}>
-                        <Icon name="flag" size={14} />
-                        <span className={ui.hidden}>
-                          {t("Report", "शिकायत करें")}: {message.body}
-                        </span>
-                      </a>
-                    </>
+                    <a href={`/${lang}/report?type=message&id=${message.id}`} title={t("Report", "शिकायत करें")}>
+                      <Icon name="flag" size={14} />
+                      <span className={ui.hidden}>
+                        {t("Report", "शिकायत करें")}: {message.body}
+                      </span>
+                    </a>
                   )}
                   {time(message.sentAt, lang)}
                   {mine && (

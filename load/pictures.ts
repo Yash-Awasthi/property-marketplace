@@ -33,4 +33,4 @@ export async function draw(filesDir: string): Promise<void> {
 export const sizesOf = (type: string, seed: string, view: string) => `(select jsonb_agg(jsonb_build_object(
   'width', width, 'height', width * 3 / 4,
   'url', '/v1/files/sample-' || ${type} || '-' || abs(${seed} % ${EACH}) || '-' || abs(${view} % ${VIEWS}) || '/' || width || '.webp') order by width)
-  from unnest(array[${WIDTHS}]) width)`;
+  from unnest(array[${WIDTHS.join(",")}]) width)`;

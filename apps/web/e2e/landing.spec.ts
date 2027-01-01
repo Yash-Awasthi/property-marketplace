@@ -86,6 +86,28 @@ test.describe("speed", () => {
     expect(seen.shift).toBeLessThan(0.1);
   });
 });
+
+test("the first screen of a phone stands still while the rest of it is being read", async ({ page }) => {
+  await page.setViewportSize({ width: 412, height: 839 });
+  const title = () => page.locator("#first").evaluate((first) => first.getBoundingClientRect().y);
+  // A slow phone shows what it has read so far, here up to the first choice of the search.
+  await page.route(
+    "**/en",
+    async (route) => {
+      const response = await route.fetch();
+      const body = await response.text();
+      await route.fulfill({ response, body: body.slice(0, body.indexOf("</legend>")) });
+    },
+    { times: 1 },
+  );
+  await page.goto("/en");
+  await expect(page.getByRole("button", { name: "Search", exact: true })).toHaveCount(0);
+  const early = await title();
+  await page.goto("/en");
+  await expect(page.getByRole("button", { name: "Search", exact: true })).toBeVisible();
+  expect(Math.abs((await title()) - early)).toBeLessThan(2);
+});
+
 test("raises the plot that is pointed at or tapped", async ({ page, isMobile }) => {
   await page.goto("/en");
   // The land is drawn once it comes near.

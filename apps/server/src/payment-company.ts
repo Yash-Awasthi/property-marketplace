@@ -68,7 +68,7 @@ export interface PaymentCompany {
 export function signedNotice(raw: Buffer, headers: Record<string, unknown>): unknown {
   if (!env.PAYMENT_SECRET) return null;
   const expected = createHmac("sha256", env.PAYMENT_SECRET).update(raw).digest();
-  const given = Buffer.from(String(headers["x-signature"] ?? ""), "hex");
+  const given = Buffer.from(String((headers["x-signature"] as string | undefined) ?? ""), "hex");
   if (!same(expected, given)) return null;
   try {
     return JSON.parse(raw.toString("utf8"));

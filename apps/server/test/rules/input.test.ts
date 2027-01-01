@@ -14,7 +14,12 @@ const NUMBER = "234123412346";
 const checked = fc
   .tuple(fc.integer({ min: 2, max: 9 }), fc.stringMatching(/^\d{10}$/))
   .map(([first, rest]) => `${first}${rest}`)
-  .map((eleven) => [..."0123456789"].map((last) => eleven + last).find(verhoeff)!);
+  .map(
+    (eleven) =>
+      Array.from("0123456789")
+        .map((last) => eleven + last)
+        .find(verhoeff)!,
+  );
 
 test("the last digit proves a number, and no single wrong or swapped digit passes", async () => {
   expect(verhoeff("2363")).toBe(true);

@@ -79,10 +79,14 @@ export function top(app: FastifyInstance) {
         .where("propertyId", "=", body.propertyId)
         .where("status", "=", "live")
         .where("sellerId", "!=", person.id)
-        .where(({ not, exists, selectFrom }) =>
-          not(
-            exists(
-              selectFrom("suggestedPick").whereRef("offerId", "=", "offer.id").where("endsAt", ">", now).select("id"),
+        .where((eb) =>
+          eb.not(
+            eb.exists(
+              eb
+                .selectFrom("suggestedPick")
+                .whereRef("offerId", "=", "offer.id")
+                .where("endsAt", ">", now)
+                .select("id"),
             ),
           ),
         )

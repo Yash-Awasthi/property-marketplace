@@ -24,8 +24,10 @@ beforeAll(async () => {
   ({ lastText } = await import("../../src/sms.ts"));
   const real = fetch;
   vi.stubGlobal("fetch", async (...given: Parameters<typeof fetch>) => {
-    if (!String(given[0]).startsWith("https://whatsapp.test")) return real(...given);
-    sent.by = String(JSON.parse(String(given[1]!.body)).template.components[0].parameters[0].text);
+    const [asked, how] = given;
+    if (!(asked instanceof Request ? asked.url : String(asked)).startsWith("https://whatsapp.test"))
+      return real(...given);
+    sent.by = String(JSON.parse(how!.body as string).template.components[0].parameters[0].text);
     return Response.json({ messages: [{ id: `wamid.${++number}` }] });
   });
   t = await startTest();
@@ -90,7 +92,7 @@ test("Meta is answered only with the word that we agreed on", async () => {
     t
       .client()
       .get(
-        `/whatsapp/notices?${new URLSearchParams({ "hub.mode": "subscribe", "hub.verify_token": word, "hub.challenge": "12345" })}`,
+        `/whatsapp/notices?${new URLSearchParams({ "hub.mode": "subscribe", "hub.verify_token": word, "hub.challenge": "12345" }).toString()}`,
       );
   expect((await look("wrong")).status).toBe(404);
   const right = await look(VERIFY);

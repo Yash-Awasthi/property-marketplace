@@ -425,8 +425,8 @@ export function SearchMap({
   }, [first, Boolean(box)]);
   const request = useRef<AbortController | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  /** The first report is the map as it opened, which is not a move. */
-  const reported = useRef(false);
+  /** Where the map opened or was last moved to. A map also reports a box of another size, which is not a move. */
+  const stands = useRef<number[]>(undefined);
   const stop = useCallback(() => {
     clearTimeout(timer.current);
     request.current?.abort();
@@ -438,18 +438,19 @@ export function SearchMap({
   }, [firstView]);
 
   const moved = useCallback(
-    (bounds: [number, number, number, number], zoom: number) => {
+    (bounds: [number, number, number, number], zoom: number, middle: Spot) => {
       setBox(bounds.join(","));
       stop();
       const now = new AbortController();
       request.current = now;
-      const byMove = reported.current;
-      reported.current = true;
+      const place = [...middle, zoom];
+      const before = stands.current ?? place;
+      stands.current = before;
       timer.current = setTimeout(() => {
-        if (byMove) {
-          const [west, south, east, north] = bounds;
-          const middle = [(west + east) / 2, (south + north) / 2].map((value) => value.toFixed(5));
-          const next = [...middle, Math.round(zoom * 10) / 10, query.locality ?? ""].join(",");
+        if (place.some((value, index) => Math.abs(value - before[index]!) > 1e-6)) {
+          stands.current = place;
+          const spot = middle.map((value) => value.toFixed(5));
+          const next = [...spot, Math.round(zoom * 10) / 10, query.locality ?? ""].join(",");
           setAt(next);
           keep("at", next);
         }
@@ -493,7 +494,7 @@ export function SearchMap({
     if (next) setStart(startFrom(at));
     else {
       stop();
-      reported.current = false;
+      stands.current = undefined;
       setBox(null);
       setPoints([]);
       setDrawing(false);

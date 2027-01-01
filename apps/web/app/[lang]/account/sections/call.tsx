@@ -483,7 +483,7 @@ export function CallWindow({ lang }: { lang: Language }) {
         stop(stream);
         s.stream = null;
         setCall({ ...starting, id: made.id, medium: made.medium, mine: false, taken: false });
-        return void (await answer());
+        return await answer();
       }
       setCall({ ...starting, id: made.id });
       live.current?.send({ type: "call.alive", callId: made.id });

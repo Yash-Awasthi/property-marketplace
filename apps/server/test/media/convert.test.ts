@@ -73,10 +73,17 @@ interface Phone {
 async function record({ file, codec, size, audio, turned, fps = 30 }: Phone): Promise<string> {
   const path = fresh(file);
   await ffmpeg([
-    ...["-f", "lavfi", "-i", `testsrc=size=${size}:rate=${fps}:duration=1`],
+    "-f",
+    "lavfi",
+    "-i",
+    `testsrc=size=${size}:rate=${fps}:duration=1`,
     ...(audio ? ["-f", "lavfi", "-i", "sine=duration=1", "-c:a", audio] : []),
     ...CODECS[codec],
-    ...["-metadata", `location=${PLACE}`, "-metadata", "title=Asha phone", path],
+    "-metadata",
+    `location=${PLACE}`,
+    "-metadata",
+    "title=Asha phone",
+    path,
   ]);
   if (turned) await turn(path, turned);
   return path;
@@ -175,8 +182,16 @@ async function position(): Promise<Buffer> {
 async function heic({ width = 640, height = 480, turns = 0, place = false, brand = "heic", claims = [0, 0] } = {}) {
   const path = fresh("still.mp4");
   await ffmpeg([
-    ...["-f", "lavfi", "-i", `testsrc=size=${width}x${height}:rate=1:duration=1`, "-frames:v", "1"],
-    ...[...CODECS.hevc, "-tag:v", "hvc1", path],
+    "-f",
+    "lavfi",
+    "-i",
+    `testsrc=size=${width}x${height}:rate=1:duration=1`,
+    "-frames:v",
+    "1",
+    ...CODECS.hevc,
+    "-tag:v",
+    "hvc1",
+    path,
   ]);
   const mp4 = await readFile(path);
   const inside = (type: string) => {

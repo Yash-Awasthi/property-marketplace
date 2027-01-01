@@ -89,7 +89,7 @@ it("turns the shape of a spot with it, and writes only the spots asked for", () 
   const parts = [cells[12]! & 0xffff, cells[13]! >>> 16, cells[14]! >>> 16];
   // The squares of 1, 0.5 and 2 in this order.
   const near = (bits: number) => 2 ** (((bits >> 10) & 31) - 15) * (1 + (bits & 1023) / 1024);
-  [1, 0.25, 4].forEach((wanted, n) => void expect(near(parts[n]!)).toBeCloseTo(wanted, 1));
+  for (const [n, wanted] of [1, 0.25, 4].entries()) expect(near(parts[n]!)).toBeCloseTo(wanted, 1);
 });
 
 it("draws the farthest first along any way of looking", () => {
@@ -109,7 +109,7 @@ it("draws the farthest first along any way of looking", () => {
   // All at one depth: each is still drawn once.
   const flat = new Uint32Array(5);
   farFirst(new Float32Array(spots(Array(5).fill([1, 1, 1]))), 5, [1, 0, 0], flat);
-  expect([...flat].sort()).toEqual([0, 1, 2, 3, 4]);
+  expect([...flat].sort((a, b) => a - b)).toEqual([0, 1, 2, 3, 4]);
 });
 
 it("reaches as far as the longest side of the room, in any order of the spots", () => {

@@ -11,18 +11,47 @@ import { runStack } from "./stack";
 /** Names, units and codes that are written so in Hindi too, beside those `englishWords` knows. */
 const NAMES = new Set([
   // The site itself, and the link to its English pages.
-  ...["Naksha", "English"],
+  "Naksha",
+  "English",
   // Indian shorthand that has no Hindi form in use.
-  ...["OTP", "BHK", "EMI", "QR", "TDS", "GPS"],
+  "OTP",
+  "BHK",
+  "EMI",
+  "QR",
+  "TDS",
+  "GPS",
   // File formats and sizes.
-  ...["PDF", "JPEG", "PNG", "WebP", "GLB", "CSV", "MB", "GB"],
-  ...["MP4", "MOV", "WebM", "PLY", "SPZ", "SPLAT"],
+  "PDF",
+  "JPEG",
+  "PNG",
+  "WebP",
+  "GLB",
+  "CSV",
+  "MB",
+  "GB",
+  "MP4",
+  "MOV",
+  "WebM",
+  "PLY",
+  "SPZ",
+  "SPLAT",
   // Browsers and systems a person signed in with, and the number of the paper P-II.
-  ...["Chrome", "Android", "Linux", "II"],
+  "Chrome",
+  "Android",
+  "Linux",
+  "II",
   // Keys of a keyboard, the program a browser runs, the authority that issues Aadhaar.
-  ...["Enter", "Backspace", "JavaScript", "UIDAI"],
+  "Enter",
+  "Backspace",
+  "JavaScript",
+  "UIDAI",
   // State codes, language codes, and the two halves of a day as Indian Hindi writes them.
-  ...["CG", "UP", "hi", "en", "am", "pm"],
+  "CG",
+  "UP",
+  "hi",
+  "en",
+  "am",
+  "pm",
 ]);
 
 /** Said as they stand: the body computer incidents go to, and the choice on the UIDAI site. */

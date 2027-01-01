@@ -476,7 +476,7 @@ const giveBack = (paymentId: string, amountPaise: number) =>
 test("two halves at the same moment go back, and more than was paid is refused", async () => {
   const { paymentId } = await buy("Both halves");
   const replies = await Promise.all([59_00, 59_00, 59_00].map((sum) => giveBack(paymentId, sum)));
-  expect(replies.map((reply) => reply.status).sort()).toEqual([201, 201, 409]);
+  expect(replies.map((reply) => reply.status).sort((a, b) => a - b)).toEqual([201, 201, 409]);
 });
 
 test("a refused refund is not sent again when the sum went back another way", async () => {

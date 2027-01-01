@@ -28,11 +28,11 @@ export function guarded(label: string) {
       stoppedUntil = 0;
     },
     /** Null when the supplier is down, slow or wrong. */
-    async ask<R>(
+    ask: async <R>(
       shape: z.ZodType<R>,
       run: (signal: AbortSignal) => Promise<unknown>,
       tries = limits.tries,
-    ): Promise<R | null> {
+    ): Promise<R | null> => {
       if (stoppedUntil > Date.now()) return null;
       let fault = "down";
       for (let turn = 0; turn < tries; turn++) {

@@ -138,7 +138,9 @@ test("signing out is in the menu of the account", async ({ browser }) => {
     const ask = window.fetch;
     window.fetch = async (...asked) => {
       const answer = await ask(...asked);
-      if (String(asked[0]).endsWith("/sessions/current")) await new Promise((done) => setTimeout(done, 1500));
+      const [input] = asked;
+      if ((input instanceof Request ? input.url : String(input)).endsWith("/sessions/current"))
+        await new Promise((done) => setTimeout(done, 1500));
       return answer;
     };
   });

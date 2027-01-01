@@ -239,7 +239,7 @@ test("of two reviewers who decide one signal at once only the first is kept", as
     await expect.poll(waiting, { timeout: 10_000 }).toBeGreaterThanOrEqual(2);
     await holder.query("commit");
     const statuses = (await Promise.all(replies)).map(({ status }) => status);
-    expect([...statuses].sort()).toEqual([200, 409]);
+    expect([...statuses].sort((a, b) => a - b)).toEqual([200, 409]);
     const { rows } = await t.owner.query("select note from fraud_signal where id = $1", [signal.id]);
     expect(rows[0].note).toBe(`Decided by ${statuses.indexOf(200)}`);
   } finally {

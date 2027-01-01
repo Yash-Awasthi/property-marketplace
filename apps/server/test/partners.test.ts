@@ -151,7 +151,7 @@ test("a listing comes in once for each reference, with the consent of the site",
   expect(same.body.code).toBe("ALREADY_LISTED");
   const listed = await program().get("/partner/listings", bearer(key));
   expect(listed.body.items.map((item: { id: string }) => item.id).sort()).toEqual(
-    [offerId, first.body.listing.id].sort(),
+    [offerId, first.body.listing.id as string].sort(),
   );
   expect((await program().get("/partner/listings/A-1", bearer(key))).body.id).toBe(first.body.listing.id);
 });

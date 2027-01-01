@@ -208,7 +208,7 @@ function Entry({ lang, lead }: { lang: Language; lead: Lead }) {
   return (
     <li>
       <span className={styles.sign} data-new={lead.waits || undefined} aria-hidden="true">
-        {[...lead.buyerName][0]}
+        {Array.from(lead.buyerName)[0]}
       </span>
       <div className={`${ui.row} ${ui.between}`}>
         <a href={`/${lang}/account/messages/${lead.id}`}>

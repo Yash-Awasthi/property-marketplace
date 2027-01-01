@@ -131,8 +131,11 @@ export function openList(field: HTMLSelectElement) {
   requestAnimationFrame(() => mark(start));
 }
 
-/** Suggestions below a field in which anything can be written. The field keeps the focus. */
-export function suggestFor(field: HTMLInputElement) {
+/**
+ * Suggestions below a field in which anything can be written. The field keeps the focus.
+ * `used`: somebody has typed or pressed there already.
+ */
+export function suggestFor(field: HTMLInputElement, used: boolean) {
   const source = document.getElementById(field.dataset.list ?? "") as HTMLDataListElement | null;
   if (!source || field.dataset.suggests !== undefined) return;
   field.dataset.suggests = "";
@@ -228,5 +231,5 @@ export function suggestFor(field: HTMLInputElement) {
   });
   addEventListener("scroll", place, { capture: true, passive: true });
   addEventListener("resize", place);
-  if (field.value === "") fill();
+  if (field.value === "" || (used && document.activeElement === field)) fill();
 }

@@ -167,7 +167,9 @@ const lastDay = bySystem(async (db: Db) => {
 
 /** Faults that browsers told of since this process started. */
 let pageFaults = 0;
-export const countPageFault = () => void pageFaults++;
+export const countPageFault = () => {
+  pageFaults++;
+};
 
 const snake = (name: string) => `site_${name.replace(/[A-Z]/g, (letter) => `_${letter.toLowerCase()}`)}`;
 

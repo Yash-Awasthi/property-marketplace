@@ -159,7 +159,7 @@ test("every table is in the download or has a reason for being left out", async 
   const { rows } = await t.owner.query(
     "select table_name as name from information_schema.tables where table_schema = 'public' and table_type = 'BASE TABLE'",
   );
-  expect(Object.keys(DOWNLOAD).map(tableName).sort()).toEqual(rows.map((row) => row.name).sort());
+  expect(Object.keys(DOWNLOAD).map(tableName).sort()).toEqual(rows.map((row): string => row.name).sort());
 });
 
 test("the copy holds all of 30,000 messages, both sides of a chat, and the papers", { timeout: 120_000 }, async () => {
@@ -393,7 +393,7 @@ test("an administrator does not delete the account while too few others stay", a
   await t.makeStaff(third.id, "admin");
   // Of two who leave at once, one stays.
   const replies = await Promise.all([leave(first), leave(second)]);
-  expect(replies.map((reply) => reply.status).sort()).toEqual([201, 409]);
+  expect(replies.map((reply) => reply.status).sort((a, b) => a - b)).toEqual([201, 409]);
 });
 
 test("requests that wait for staff are limited in a day", async () => {

@@ -122,7 +122,7 @@ test.describe("the hint to keep the site on the phone", () => {
   const offer = (page: Page, outcome: string) =>
     page.evaluate((chosen) => {
       const event = Object.assign(new Event("beforeinstallprompt", { cancelable: true }), {
-        prompt: async () => void localStorage.setItem("prompted", "yes"),
+        prompt: async () => localStorage.setItem("prompted", "yes"),
         userChoice: Promise.resolve({ outcome: chosen }),
       });
       dispatchEvent(event);

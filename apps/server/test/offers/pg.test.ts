@@ -49,7 +49,10 @@ async function open(name: string, rooms: object[] = [TWO, ONE], details?: object
 }
 
 const search = async (query: Record<string, string>) =>
-  (await t.client().get(`/search?${new URLSearchParams(query)}`)).body.items as { id: string; low: number }[];
+  (await t.client().get(`/search?${new URLSearchParams(query).toString()}`)).body.items as {
+    id: string;
+    low: number;
+  }[];
 const found = async (query: Record<string, string>, id: string) => (await search(query)).some((item) => item.id === id);
 
 test("a house shows its cheapest free bed, and leaves the search when it is full", async () => {
@@ -123,7 +126,9 @@ test("who a house is for is asked, kept and searched only with the switch", asyn
     expect(await found({ intent: "rent", type: "pg", forWhom: "women" }, propertyId)).toBe(true);
     expect(await found({ intent: "rent", type: "pg", forWhom: "men" }, propertyId)).toBe(false);
     const home = await seller.post("/offers", {
-      ...{ publicPlace: "1", intent: "rent", sellerRole: "owner" },
+      publicPlace: "1",
+      intent: "rent",
+      sellerRole: "owner",
       property: { ...(await make.home()), details: { forWhom: "women" } },
     });
     expect(home.status).toBe(400);
@@ -146,7 +151,9 @@ test("a house is to let, by its owner or an operator whose lease names its last 
   const { rows } = await t.owner.query("select id, document_id from authority where offer_id = $1", [id]);
   const decide = (more: object) =>
     reviewer!.post(`/staff/authority/${rows[0].id}/decision`, {
-      ...{ result: "passed", reason: "Lease read", documentId: rows[0].document_id },
+      result: "passed",
+      reason: "Lease read",
+      documentId: rows[0].document_id,
       ...more,
     });
   expect((await decide({})).body.problems.expiresOn.code).toBe("needed");
@@ -180,7 +187,9 @@ test("the house beside the building of its owner has a page of its own", async (
   const pg = await owner.post("/offers", { publicPlace: "1", intent: "rent", sellerRole: "owner", property: place });
   const { details: _, ...same } = place;
   const sale = await owner.post("/offers", {
-    ...{ publicPlace: "1", intent: "sale", sellerRole: "owner" },
+    publicPlace: "1",
+    intent: "sale",
+    sellerRole: "owner",
     property: { ...same, type: "building" },
   });
   expect(sale.status).toBe(201);
@@ -188,7 +197,8 @@ test("the house beside the building of its owner has a page of its own", async (
 });
 
 test("words ask for a house to let", async () => {
-  const read = async (q: string) => (await t.client().get(`/search/words?${new URLSearchParams({ q })}`)).body.filters;
+  const read = async (q: string) =>
+    (await t.client().get(`/search/words?${new URLSearchParams({ q }).toString()}`)).body.filters;
   expect(await read("pg for girls under 8000")).toMatchObject({ type: "pg", intent: "rent", maxPrice: "800000" });
   expect(await read("लड़कों के लिए पीजी")).toMatchObject({ type: "pg", intent: "rent" });
   expect(await read("pg for girls")).not.toHaveProperty("words");

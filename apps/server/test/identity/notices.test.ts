@@ -84,7 +84,7 @@ test("the eleventh browser takes the place of the oldest", async () => {
   await add(1);
   expect((await add(11)).status).toBe(204);
   const { rows } = await t.owner.query("select endpoint from push_subscription where account_id = $1", [person.id]);
-  expect(rows.map((row) => row.endpoint).sort()).toEqual([1, 3, 4, 5, 6, 7, 8, 9, 10, 11].map(endpoint).sort());
+  expect(rows.map((row): string => row.endpoint).sort()).toEqual([1, 3, 4, 5, 6, 7, 8, 9, 10, 11].map(endpoint).sort());
 });
 
 test("a browser belongs to the session that registered it last, until it is taken back", async () => {

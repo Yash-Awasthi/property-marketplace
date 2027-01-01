@@ -1,3 +1,4 @@
+/* biome-ignore-all lint/complexity/noImportantStyles: the bar of a chosen switch slides also where motion is reduced */
 .choose {
   position: relative;
   z-index: 3;

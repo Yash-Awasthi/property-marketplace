@@ -42,7 +42,7 @@ async function live(who: Client | null, origin = env.SITE_URL) {
       socket: socketFrom(),
     },
     {
-      onInit: (made: WebSocket) => made.on("message", (raw) => events.push(JSON.parse(raw.toString()))),
+      onInit: (made: WebSocket) => made.on("message", (raw) => events.push(JSON.parse((raw as Buffer).toString()))),
     },
   );
   return {

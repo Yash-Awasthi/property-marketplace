@@ -239,7 +239,7 @@ export function Chat({ lang, id }: SectionProps) {
               <span className={ui.hidden}>{t("All messages", "सभी संदेश")}</span>
             </a>
             <span className={styles.face} aria-hidden="true">
-              {[...otherName.trim()][0]}
+              {Array.from(otherName.trim())[0]}
             </span>
             <div>
               <h1>{otherName}</h1>

@@ -15,7 +15,7 @@ const kindOfPage = (address: unknown) => {
 };
 /** "inline" and "eval" as they are, an address without its path. */
 const originOf = (address: unknown) => {
-  const text = String(address ?? "");
+  const text = typeof address === "string" ? address : "";
   if (/^[a-z-]{1,20}$/.test(text)) return text;
   return URL.canParse(text) ? `${new URL(text).protocol}//${new URL(text).host}`.slice(0, 100) : "unknown";
 };
@@ -51,7 +51,7 @@ function fault({ name, stack, page, build }: Record<string, unknown>) {
   const now = Date.now();
   if (faults.until <= now) faults = { count: 0, until: now + HOUR };
   if (++faults.count > MOST_FAULTS) return;
-  const short = (text: unknown, most: number) => String(text ?? "").slice(0, most);
+  const short = (text: unknown, most: number) => (typeof text === "string" ? text.slice(0, most) : "");
   console.warn(
     JSON.stringify({
       msg: "page fault",

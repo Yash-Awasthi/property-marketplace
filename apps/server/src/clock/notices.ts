@@ -53,13 +53,20 @@ async function send(db: Db, notice: Notice): Promise<void> {
     console.error("notice not sent", notice.id, (error as Error).message);
     return "failed" as const;
   });
-  if (result === "sent") return void (await save(db, notice.id, { result, sentAt: now }));
+  if (result === "sent") {
+    await save(db, notice.id, { result, sentAt: now });
+    return;
+  }
   // The total of a day starts again at midnight in India.
   if (result === "no_room") {
     const morning = sql`(date_trunc('day', now() at time zone 'Asia/Kolkata') + interval '32 hours') at time zone 'Asia/Kolkata'`;
-    return void (await save(db, notice.id, { handedOverAt: null, nextTryAt: morning }));
+    await save(db, notice.id, { handedOverAt: null, nextTryAt: morning });
+    return;
   }
-  if (result !== "failed") return void (await save(db, notice.id, { result, handedOverAt: null }));
+  if (result !== "failed") {
+    await save(db, notice.id, { result, handedOverAt: null });
+    return;
+  }
   const wait = retryMinutes[notice.attempts];
   await save(db, notice.id, {
     handedOverAt: null,

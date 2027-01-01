@@ -101,8 +101,16 @@ function run(job: Video, args: string[]): Promise<{ code: number | null; log: st
 }
 
 const source = (job: Video & { input: string }, mostPixels = 40_000_000) => [
-  ...["-protocol_whitelist", "file", "-max_pixels", String(mostPixels), "-max_alloc", "500000000"],
-  ...["-f", job.format, "-i", `file:${job.input}`],
+  "-protocol_whitelist",
+  "file",
+  "-max_pixels",
+  String(mostPixels),
+  "-max_alloc",
+  "500000000",
+  "-f",
+  job.format,
+  "-i",
+  `file:${job.input}`,
 ];
 
 /** What the converter says about a file. It ends with an error, as nothing is to be written. */
@@ -130,12 +138,54 @@ const fit = (side: number) =>
   `scale=w='if(gt(iw,ih),-2,trunc(min(${side},iw)/2)*2)':h='if(gt(iw,ih),trunc(min(${side},ih)/2)*2,-2)'`;
 
 const written = (rate: number, path: string, most: number) => [
-  ...["-map", "0:a:0?", "-t", String(most), "-c:v", "libx264", "-preset", "veryfast", "-crf", "23"],
-  ...["-maxrate", `${rate}k`, "-bufsize", `${2 * rate}k`, "-pix_fmt", "yuv420p", "-profile:v", "main"],
-  ...["-g", "60", "-c:a", "aac", "-ac", "2", "-ar", "48000", "-b:a", "96k", "-sn", "-dn"],
+  "-map",
+  "0:a:0?",
+  "-t",
+  String(most),
+  "-c:v",
+  "libx264",
+  "-preset",
+  "veryfast",
+  "-crf",
+  "23",
+  "-maxrate",
+  `${rate}k`,
+  "-bufsize",
+  `${2 * rate}k`,
+  "-pix_fmt",
+  "yuv420p",
+  "-profile:v",
+  "main",
+  "-g",
+  "60",
+  "-c:a",
+  "aac",
+  "-ac",
+  "2",
+  "-ar",
+  "48000",
+  "-b:a",
+  "96k",
+  "-sn",
+  "-dn",
   // Nothing of what the phone wrote about the place, the time or itself is carried over.
-  ...["-map_metadata", "-1", "-map_metadata:s", "-1", "-map_chapters", "-1", "-fflags", "+bitexact"],
-  ...["-flags:v", "+bitexact", "-flags:a", "+bitexact", "-movflags", "+faststart", "-f", "mp4", path],
+  "-map_metadata",
+  "-1",
+  "-map_metadata:s",
+  "-1",
+  "-map_chapters",
+  "-1",
+  "-fflags",
+  "+bitexact",
+  "-flags:v",
+  "+bitexact",
+  "-flags:a",
+  "+bitexact",
+  "-movflags",
+  "+faststart",
+  "-f",
+  "mp4",
+  path,
 ];
 
 async function video(job: Job & { task: "video" }): Promise<Movie> {
@@ -148,10 +198,17 @@ async function video(job: Job & { task: "video" }): Promise<Movie> {
   const slower = sent.fps > 31 ? "fps=30," : "";
   const most = job.mostSeconds + 1;
   const made = await run(job, [
-    ...["-threads", "2", ...source(job, job.mostPixels), "-filter_complex"],
+    "-threads",
+    "2",
+    ...source(job, job.mostPixels),
+    "-filter_complex",
     `[0:V:0]${slower}split=2[a][b];[a]${fit(around ? 960 : 720)}[large];[b]${fit(480)}[small]`,
-    ...["-map", "[large]", ...written(around ? 4000 : 2500, large, most)],
-    ...["-map", "[small]", ...written(1000, small, most)],
+    "-map",
+    "[large]",
+    ...written(around ? 4000 : 2500, large, most),
+    "-map",
+    "[small]",
+    ...written(1000, small, most),
   ]);
   if (made.code !== 0) throw new Refused("damaged");
   const big = await probe(job, large, "mov");
@@ -159,7 +216,12 @@ async function video(job: Job & { task: "video" }): Promise<Movie> {
   if (!big.seconds) throw new Refused("damaged");
   if (big.seconds > job.mostSeconds) throw new Refused("too_long_video");
   const still = await run(job, [
-    ...["-ss", big.seconds > 2 ? "1" : "0", "-i", `file:${large}`, "-frames:v", "1"],
+    "-ss",
+    big.seconds > 2 ? "1" : "0",
+    "-i",
+    `file:${large}`,
+    "-frames:v",
+    "1",
     join(job.out, "poster.png"),
   ]);
   if (still.code !== 0) throw new Refused("damaged");
@@ -176,8 +238,13 @@ async function video(job: Job & { task: "video" }): Promise<Movie> {
 async function frames(job: Job & { task: "frames" }): Promise<object> {
   const made = await run(job, [
     ...source(job),
-    ...["-vf", `fps=1/${job.every}:round=up,scale=1024:1024:force_original_aspect_ratio=decrease`],
-    ...["-frames:v", String(job.most), "-f", "image2", join(job.out, "%04d.jpg")],
+    "-vf",
+    `fps=1/${job.every}:round=up,scale=1024:1024:force_original_aspect_ratio=decrease`,
+    "-frames:v",
+    String(job.most),
+    "-f",
+    "image2",
+    join(job.out, "%04d.jpg"),
   ]);
   if (made.code !== 0) throw new Refused("damaged");
   return {};

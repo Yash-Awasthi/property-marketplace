@@ -22,7 +22,7 @@ test("every type of property the server knows can be chosen, in both languages",
       .split("PROPERTY_TYPES = [")[1]!
       .split("]")[0]!
       .matchAll(/"(\w+)"/g),
-  ].map(([, type]) => type);
+  ].map(([, type]) => type!);
   expect(known).toContain("home");
   expect(
     typeChoices("en")

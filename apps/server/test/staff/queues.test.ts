@@ -100,7 +100,7 @@ test("a case belongs to one person until it is released, ends or is taken over",
   const [id] = (await signals((await t.signIn("Claimed about")).id, 1)) as [string];
 
   const both = await Promise.all([claim(one, id), claim(two, id)]);
-  expect(both.map((reply) => reply.status).sort()).toEqual([200, 409]);
+  expect(both.map((reply) => reply.status).sort((a, b) => a - b)).toEqual([200, 409]);
   const [winner, loser] = both[0]!.status === 200 ? [one, two] : [two, one];
   expect(both.find((reply) => reply.status === 409)!.body.code).toBe("CLAIMED");
   expect((await claim(winner, id)).status).toBe(200);

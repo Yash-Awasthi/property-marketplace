@@ -162,6 +162,23 @@ test.describe("suggestions", () => {
     await expect(list).toHaveCount(0);
   });
 
+  test("come for what was typed before their code was here", async ({ page }) => {
+    let start = () => {};
+    const held = new Promise<void>((done) => {
+      start = done;
+    });
+    await page.route(/\/_astro\/list\.[^/]+\.js/, async (route) => {
+      await held;
+      await route.continue();
+    });
+    const { field, list } = await put(page, html);
+    await field.click();
+    await field.pressSequentially("ban");
+    await expect(list).toHaveCount(0);
+    start();
+    await expect(list.getByRole("option")).toHaveText(["Banana"]);
+  });
+
   test("are taken with a finger", async ({ browser }) => {
     const context = await browser.newContext({ hasTouch: true, baseURL: process.env.E2E_URL });
     const page = await context.newPage();

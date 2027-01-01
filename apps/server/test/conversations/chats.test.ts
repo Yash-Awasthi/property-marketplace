@@ -47,7 +47,7 @@ async function live(who: Client | null, origin = env.SITE_URL) {
       socket: socketFrom(),
     },
     {
-      onInit: (made: WebSocket) => made.on("message", (raw) => events.push(JSON.parse(raw.toString()))),
+      onInit: (made: WebSocket) => made.on("message", (raw) => events.push(JSON.parse((raw as Buffer).toString()))),
     },
   );
   return {
@@ -312,7 +312,7 @@ test("500 chats and 300 offers are listed to the last one, in order, with filter
   expect((await busy.get("/conversations?q=%25")).body.items).toEqual([]);
 
   const one = all[0]!;
-  const ofProperty = await pages(busy, `/conversations?property=${one.propertyId}&limit=1`);
+  const ofProperty = await pages(busy, `/conversations?property=${one.propertyId as string}&limit=1`);
   expect(ids(ofProperty)).toEqual(await inOrder("offer_id = $2", [one.offerId]));
 
   await t.owner.query("update offer set status = 'closed' where id = $1", [one.offerId]);
@@ -332,7 +332,7 @@ test("500 chats and 300 offers are listed to the last one, in order, with filter
   expect(first.body.next).toBeTruthy();
   expect(ids(await pages(busy, "/me/offers"))).toEqual(ids(rows));
   expect(ids(await pages(busy, "/me/offers?limit=7&state=closed"))).toEqual([one.offerId]);
-  expect(ids(await pages(busy, `/me/offers?property=${one.propertyId}`))).toEqual([one.offerId]);
+  expect(ids(await pages(busy, `/me/offers?property=${one.propertyId as string}`))).toEqual([one.offerId]);
   expect(await pages(busy, "/me/offers?q=station%20road&limit=90")).toHaveLength(300);
   expect(await pages(busy, "/me/offers?q=shankar%20nagar")).toHaveLength(300);
   expect(await pages(busy, "/me/offers?q=nowhere")).toEqual([]);

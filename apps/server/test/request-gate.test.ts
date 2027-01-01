@@ -8,7 +8,7 @@ const disk = vi.hoisted(() => ({ full: false }));
 vi.mock("node:fs/promises", async (original) => {
   const real = await original<typeof import("node:fs/promises")>();
   const writeFile: typeof real.writeFile = (path, ...rest) =>
-    disk.full && String(path).includes(".ready-")
+    disk.full && typeof path === "string" && path.includes(".ready-")
       ? Promise.reject(Object.assign(new Error("no space"), { code: "ENOSPC" }))
       : real.writeFile(path, ...rest);
   return { ...real, default: { ...real, writeFile }, writeFile };

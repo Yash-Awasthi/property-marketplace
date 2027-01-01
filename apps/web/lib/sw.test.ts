@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { compileFunction } from "node:vm";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 type Handler = (event: unknown) => void;
@@ -40,7 +41,7 @@ const worker = {
   location: { origin: SITE, host: "site.test" },
   navigator: { setAppBadge: badge },
 };
-new Function("self", readFileSync(new URL("../public/sw.js", import.meta.url), "utf8"))(worker);
+compileFunction(readFileSync(new URL("../public/sw.js", import.meta.url), "utf8"), ["self"])(worker);
 
 const push = (json: () => unknown) => handlers.push!({ data: { json }, waitUntil: () => {} });
 const click = (url: unknown) =>
@@ -249,7 +250,7 @@ it("keeps the styles a page carried, tells the site of them and gives them to th
 });
 
 it("keeps no more than forty pages, the newest", async () => {
-  network.mockImplementation(async (url) => page(String(url)));
+  network.mockImplementation(async (url) => page(url instanceof Request ? url.url : String(url)));
   for (let at = 0; at < 45; at++) await ask(`/en/property/${at}`);
   const names = [...stores.get("pages-1")!.files.keys()].filter((name) => !name.endsWith("/kept-city"));
   expect(names).toHaveLength(40);

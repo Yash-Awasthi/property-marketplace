@@ -51,7 +51,7 @@ const google = (key: string): PlaceFinder => ({
       bounds: `${south},${west}|${south + 0.6},${west + 0.6}`,
       key,
     });
-    const reply = await fetch(`https://maps.googleapis.com/maps/api/geocode/json?${query}`, {
+    const reply = await fetch(`https://maps.googleapis.com/maps/api/geocode/json?${query.toString()}`, {
       signal,
       redirect: "error",
     });

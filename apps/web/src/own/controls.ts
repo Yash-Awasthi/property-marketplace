@@ -85,7 +85,16 @@ document.addEventListener("focusin", ({ target }) => {
   if (!target.hasAttribute("list")) return;
   target.dataset.list = target.getAttribute("list")!;
   target.removeAttribute("list");
-  void import("./list").then(({ suggestFor }) => suggestFor(target));
+  // What is typed or pressed before that file is here counts too.
+  let used = false;
+  const use = () => {
+    used = true;
+  };
+  for (const type of ["input", "click"]) target.addEventListener(type, use);
+  void import("./list").then(({ suggestFor }) => {
+    for (const type of ["input", "click"]) target.removeEventListener(type, use);
+    suggestFor(target, used);
+  });
 });
 
 let told = false;

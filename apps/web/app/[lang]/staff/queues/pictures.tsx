@@ -65,7 +65,6 @@ export function Pictures({ lang }: { lang: Language }) {
             <div className={ui.row}>
               {item.files.map((file) =>
                 file.endsWith(".mp4") ? (
-                  // biome-ignore lint/a11y/useMediaCaption: a seller's clip of a property has no captions
                   <Player lang={lang} key={file} src={file} preload="metadata" width={280} />
                 ) : file.endsWith(".splat") ? (
                   <Scan key={file} src={file} lang={lang} />
